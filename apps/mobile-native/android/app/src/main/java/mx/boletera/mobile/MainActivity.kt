@@ -156,7 +156,10 @@ private fun RaizApp(initialIntent: Intent?) {
     val googleDisponible by vm.googleDisponible.collectAsState()
     val avisoContrasenaQuitada by vm.avisoContrasenaQuitada.collectAsState()
     val vencida by vm.sesionVencida.collectAsState()
-    var registrando by rememberSaveable { mutableStateOf(false) }
+    val codigo by vm.codigo.collectAsState()
+    val olvideEnviado by vm.olvideEnviado.collectAsState()
+    // El arranque con la placa se ve una vez por apertura, solo si no hay sesión (con sesión se abre directo en la app).
+    var arranqueVisto by rememberSaveable { mutableStateOf(false) }
     // El selector de Google se dibuja sobre la Activity: la llamada sale de aquí (y se cancela si la pantalla se va),
     // no del ViewModel, que no debe guardar una Activity.
     val actividad = LocalContext.current
@@ -170,26 +173,40 @@ private fun RaizApp(initialIntent: Intent?) {
     LaunchedEffect(sesion.logueado) { if (sesion.logueado) vm.refrescarCuenta() }
 
     if (!sesion.logueado) {
+        val esEquipo = vencida != null && vencida?.perfil != Perfil.COMPRADOR
         // Si venció la sesión de una persona del equipo, Entrar usa la piel sobria de su interfaz y dice «Tu sesión venció».
         TemaDePerfil(vencida?.perfil ?: Perfil.COMPRADOR) {
-            if (registrando && (vencida == null || vencida?.perfil == Perfil.COMPRADOR)) {
-                BackHandler { registrando = false }
-                RegistroScreen(
-                    ui = authUi,
-                    onCrear = vm::crearCuenta,
-                    onVolver = { registrando = false; vm.limpiarAuth() },
-                    googleDisponible = googleDisponible,
-                    onGoogle = alGoogle,
-                )
-            } else {
+            if (esEquipo) {
+                // El equipo (taquilla, puerta, promotor, admin) sigue entrando con contraseña: su turno y su cola siguen en el teléfono.
                 LoginScreen(
                     ui = authUi,
                     onEntrar = vm::entrar,
                     onOlvide = vm::olvideContrasena,
-                    onCrearCuenta = { registrando = true; vm.limpiarAuth() },
+                    onCrearCuenta = { },
                     googleDisponible = googleDisponible,
                     onGoogle = alGoogle,
                     vencida = vencida,
+                )
+            } else if (!arranqueVisto && codigo.pendiente == null && vencida == null) {
+                SplashMarca { arranqueVisto = true }
+            } else {
+                EntradaComprador(
+                    ui = authUi,
+                    codigo = codigo,
+                    olvideEnviado = olvideEnviado,
+                    vencida = vencida,
+                    googleDisponible = googleDisponible,
+                    onPedirCodigo = vm::pedirCodigo,
+                    onVerificar = vm::verificarCodigo,
+                    onReenviar = vm::reenviarCodigo,
+                    onVolverDeCodigo = vm::volverDeCodigo,
+                    onCrear = vm::crearCuentaConCodigo,
+                    onEntrarConClave = vm::entrar,
+                    onOlvide = vm::olvideContrasena,
+                    onVolverDeOlvide = vm::volverDeOlvide,
+                    onGoogle = alGoogle,
+                    onOtraCuenta = vm::usarOtraCuenta,
+                    onLimpiar = vm::limpiarAuth,
                 )
             }
         }
@@ -371,6 +388,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         onOlvidar = vm::olvidar,
                         onReenviar = vm::reenviar,
                         onVerCartelera = { irATab(Tab.Inicio.route) },
+                        proximosEventos = remember(catalogo.events) { catalogo.events.take(8).map { it.aCard() } },
+                        onAbrirEvento = { nav.navigate("evento/${Uri.encode(it.slug)}") },
                     )
                 }
                 if (dosPaneles) {
@@ -983,6 +1002,14 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     private val _authUi = MutableStateFlow(AuthUi())
     val authUi: StateFlow<AuthUi> = _authUi
 
+    /** Entrar sin contraseña: el código de 6 dígitos que se mandó al correo y sigue vivo (sobrevive a cerrar la app). */
+    private val _codigo = MutableStateFlow(CodigoUi(pendiente = session.codigoPendiente()))
+    val codigo: StateFlow<CodigoUi> = _codigo
+
+    /** Correo al que se mandó el enlace de «¿Olvidaste tu contraseña?»: enseña la pantalla «Revisa tu correo». */
+    private val _olvideEnviado = MutableStateFlow<String?>(null)
+    val olvideEnviado: StateFlow<String?> = _olvideEnviado
+
     /** La sesión de una persona del equipo venció: Entrar dice «Tu sesión venció» (G4). null = la pantalla de siempre. */
     private val _sesionVencida = MutableStateFlow(if (session.isLoggedIn()) null else session.sesionVencida())
     val sesionVencida: StateFlow<SesionVencidaInfo?> = _sesionVencida
@@ -1230,6 +1257,139 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         }
     }
 
+    /**
+     * Pide el código de 6 dígitos al correo. El servidor contesta igual exista o no la cuenta, y no manda otro antes de 45 s:
+     * si ya hay uno vivo para ese correo, se vuelve a esa pantalla sin pedirlo otra vez.
+     */
+    fun pedirCodigo(correo: String) {
+        if (_authUi.value.busy || _authUi.value.busyGoogle) return
+        val c = correo.trim()
+        ReglasAlta.errorCorreo(c)?.let { _authUi.value = AuthUi(error = it); return }
+        val previo = session.codigoPendiente()?.takeIf { it.correo.equals(c, ignoreCase = true) }
+        viewModelScope.launch {
+            val ahora = System.currentTimeMillis()
+            if (previo != null && ReglasCodigo.segundosParaReenviar(previo.enviadoEnMs, ahora) > 0) {
+                _codigo.value = CodigoUi(pendiente = previo)
+                _authUi.value = AuthUi()
+                return@launch
+            }
+            if (previo != null && !ReglasCodigo.quedanEnvios(previo.envios, ahora)) {
+                _authUi.value = AuthUi(error = textoDeTopeDeEnvios(ReglasCodigo.minutosParaOtroEnvio(previo.envios, ahora)))
+                return@launch
+            }
+            _authUi.value = AuthUi(busy = true)
+            try {
+                val vigencia = session.pedirCodigo(api, c)
+                val p = previo?.conEnvio(ahora, vigencia) ?: CodigoPendiente.nuevo(c, ahora, vigencia, deAlta = false)
+                session.guardarCodigoPendiente(p)
+                _codigo.value = CodigoUi(pendiente = p)
+                _authUi.value = AuthUi()
+            } catch (e: CancellationException) {
+                _authUi.value = AuthUi()
+                throw e
+            } catch (e: Exception) {
+                _authUi.value = AuthUi(error = errorDeCodigo(e).mensaje)
+            }
+        }
+    }
+
+    /** Crear cuenta con dos datos: el servidor crea la cuenta (si falta) y manda el código; la sesión llega al verificarlo. */
+    fun crearCuentaConCodigo(nombreCompleto: String, correo: String, preventas: Boolean) {
+        if (_authUi.value.busy || _authUi.value.busyGoogle) return
+        viewModelScope.launch {
+            _authUi.value = AuthUi(busy = true)
+            try {
+                val ahora = System.currentTimeMillis()
+                val vigencia = session.registrarSinContrasena(api, nombreCompleto, correo, preventas)
+                val p = CodigoPendiente.nuevo(correo, ahora, vigencia, deAlta = true)
+                session.guardarCodigoPendiente(p)
+                _codigo.value = CodigoUi(pendiente = p)
+                _authUi.value = AuthUi()
+            } catch (e: CancellationException) {
+                _authUi.value = AuthUi()
+                throw e
+            } catch (e: Exception) {
+                _authUi.value = AuthUi(error = errorDeCodigo(e).mensaje)
+            }
+        }
+    }
+
+    /** Cambia los 6 dígitos por la sesión. Un código pegado o autollenado entra solo; el doble toque no manda dos veces. */
+    fun verificarCodigo(texto: String) {
+        val actual = _codigo.value
+        val p = actual.pendiente ?: return
+        if (actual.verificando) return
+        val ahora = System.currentTimeMillis()
+        when {
+            !ReglasCodigo.completo(texto) -> { _codigo.value = actual.copy(error = ErrorCodigo.Incompleto, aviso = null); return }
+            // Ya venció: no se gasta un intento del servidor para que lo diga.
+            ReglasCodigo.vencio(p.venceEnMs, ahora) -> { _codigo.value = actual.copy(error = ErrorCodigo.Vencido, aviso = null); return }
+        }
+        viewModelScope.launch {
+            _codigo.value = _codigo.value.copy(verificando = true, error = null, aviso = null)
+            try {
+                session.verificarCodigo(api, p.correo, texto)
+                _codigo.value = CodigoUi()
+                _authUi.value = AuthUi()
+                publicarSesion()
+                bootstrap()
+            } catch (e: CancellationException) {
+                _codigo.value = _codigo.value.copy(verificando = false)
+                throw e
+            } catch (e: Exception) {
+                _codigo.value = _codigo.value.copy(verificando = false, error = errorDeCodigo(e))
+            }
+        }
+    }
+
+    /** «Reenviar código»: solo pasados los 45 s y mientras no se llegue a 5 por hora. */
+    fun reenviarCodigo() {
+        val actual = _codigo.value
+        val p = actual.pendiente ?: return
+        if (actual.reenviando || actual.verificando) return
+        val ahora = System.currentTimeMillis()
+        if (ReglasCodigo.segundosParaReenviar(p.enviadoEnMs, ahora) > 0) return
+        if (!ReglasCodigo.quedanEnvios(p.envios, ahora)) {
+            _codigo.value = actual.copy(error = ErrorCodigo.Otro(textoDeTopeDeEnvios(ReglasCodigo.minutosParaOtroEnvio(p.envios, ahora))))
+            return
+        }
+        viewModelScope.launch {
+            _codigo.value = _codigo.value.copy(reenviando = true, error = null, aviso = null)
+            try {
+                val vigencia = session.pedirCodigo(api, p.correo)
+                val nuevo = p.conEnvio(System.currentTimeMillis(), vigencia)
+                session.guardarCodigoPendiente(nuevo)
+                _codigo.value = CodigoUi(pendiente = nuevo, aviso = "Te mandamos otro código. El anterior ya no sirve.")
+            } catch (e: CancellationException) {
+                _codigo.value = _codigo.value.copy(reenviando = false)
+                throw e
+            } catch (e: Exception) {
+                _codigo.value = _codigo.value.copy(reenviando = false, error = errorDeCodigo(e))
+            }
+        }
+    }
+
+    /** «Cambiar correo» o atrás desde el código: se olvida el código pendiente y se vuelve a Entrar. */
+    fun volverDeCodigo() {
+        session.limpiarCodigoPendiente()
+        _codigo.value = CodigoUi()
+        _authUi.value = AuthUi()
+    }
+
+    /** De «Revisa tu correo» (enlace de contraseña) de vuelta a Entrar. */
+    fun volverDeOlvide() {
+        _olvideEnviado.value = null
+        _authUi.value = AuthUi()
+    }
+
+    /** «Usar otra cuenta» en la sesión vencida: se olvida el correo recordado. */
+    fun usarOtraCuenta() {
+        session.limpiarSesionVencida()
+        _authUi.value = AuthUi()
+        _codigo.value = CodigoUi()
+        publicarSesion()
+    }
+
     fun olvideContrasena(correo: String) {
         if (!ReglasRegistro.correoValido(correo)) {
             _authUi.value = AuthUi(error = "Escribe tu correo arriba y vuelve a tocar «¿Olvidaste tu contraseña?».")
@@ -1240,6 +1400,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             runCatching { api.post("auth/forgot-password", JSONObject().put("email", correo.trim()), auth = false) }
             // Misma respuesta exista o no la cuenta: no revela qué correos están registrados.
             _authUi.value = AuthUi(aviso = "Si ese correo tiene cuenta, te mandamos un enlace para crear otra contraseña.")
+            _olvideEnviado.value = correo.trim()
         }
     }
 
@@ -1935,6 +2096,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         session.logout()
         abonos.limpiar()
         _cuenta.value = AccountState()
+        _codigo.value = CodigoUi()
+        _olvideEnviado.value = null
         if (cuentaEliminada) {
             _cartera.value = EstadoCartera()
             _authUi.value = AuthUi(aviso = "Tu cuenta se eliminó.")

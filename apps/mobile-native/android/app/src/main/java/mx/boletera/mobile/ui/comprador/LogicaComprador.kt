@@ -424,3 +424,54 @@ fun cifrasComprador(carteras: List<Wallet>, ahora: Long, ventasActivas: Int): Li
         if (ventasActivas > 0) add(CifraPerfil("$ventasActivas", plural(ventasActivas, "Venta activa", "Ventas activas")))
     }
 }
+
+/* ── Boletos v2: héroe del próximo evento, filas y pasados (SISTEMA-V2 «Boletos») ── */
+
+private fun diaDeEpoca(iso: String): Long {
+    val (a, m, d) = iso.split('-').map { it.toInt() }
+    val c = java.util.GregorianCalendar(TimeZone.getTimeZone("UTC"))
+    c.clear()
+    c.set(a, m - 1, d)
+    return c.timeInMillis / DIA_MS
+}
+
+/** Días de calendario (México) que faltan para el evento: 0 = hoy, 1 = mañana, negativo = ya fue. Null sin fecha. */
+fun diasParaEvento(iso: String?, ahora: Long): Int? {
+    val ms = FormatoEquipo.parseInstante(iso) ?: return null
+    return (diaDeEpoca(FormatoEquipo.fechaIsoDelDiaMx(ms)) - diaDeEpoca(FormatoEquipo.fechaIsoDelDiaMx(ahora))).toInt()
+}
+
+/** El chip del héroe: «HOY · 8:00 P. M.», «MAÑANA · 8:00 P. M.» o «EN 12 DÍAS». Null si el evento no trae fecha. */
+fun etiquetaProximidad(iso: String?, ahora: Long): String? {
+    val d = diasParaEvento(iso, ahora) ?: return null
+    val hora = horaDe(iso).uppercase()
+    return when {
+        d <= 0 -> "HOY · $hora"
+        d == 1 -> "MAÑANA · $hora"
+        else -> "EN $d DÍAS"
+    }
+}
+
+/** «2 boletos» o «1 boleto». */
+fun textoCantidadBoletos(n: Int): String = if (n == 1) "1 boleto" else "$n boletos"
+
+/** «2 boletos · Pista General»: la zona si todos son de la misma; «N zonas» si no hay una sola; sin zona, solo la cantidad. */
+fun resumenDeGrupo(grupo: GrupoBoletos): String {
+    val zonas = grupo.boletos.mapNotNull { it.boleto.section?.trim()?.takeIf { s -> s.isNotEmpty() } }.distinct()
+    val cuantos = textoCantidadBoletos(grupo.boletos.size)
+    return when {
+        zonas.isEmpty() -> cuantos
+        zonas.size == 1 -> "$cuantos · ${zonas.first()}"
+        else -> "$cuantos · ${zonas.size} zonas"
+    }
+}
+
+/** Lo que dice la fila de un evento pasado: «Asististe» si algún boleto se usó, «No usado» si no. */
+fun estadoDePasado(grupo: GrupoBoletos): String =
+    if (grupo.boletos.any { it.boleto.status.equals("USED", ignoreCase = true) }) "Asististe" else "No usado"
+
+/** ¿Algún boleto vigente (que aún sirve para entrar)? Sin esto el héroe no ofrece «Mostrar QR». */
+fun hayBoletoUtilizable(grupo: GrupoBoletos): Boolean = grupo.boletos.any { it.boleto.esUtilizable }
+
+/** Primer boleto que se puede mostrar en la puerta (o el primero si ninguno): lo que abre «Mostrar QR». */
+fun boletoParaMostrar(grupo: GrupoBoletos): BoletoDeEvento = grupo.boletos.firstOrNull { it.boleto.esUtilizable } ?: grupo.boletos.first()
