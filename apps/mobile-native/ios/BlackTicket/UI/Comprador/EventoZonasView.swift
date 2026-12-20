@@ -222,7 +222,7 @@ struct EventoZonasView: View {
         VStack(spacing: Esp.s) {
             // Con la tarjeta de la zona a la vista (iPad), su botón ya lleva a los asientos: aquí no se repite.
             if !(modelo.ofertaId.map { (id: String) -> Bool in tarjetaMuestraLaZona(id) } ?? false) {
-                BotonBT(titulo: "Elegir asientos", estilo: .primario, alto: Alto.toque, tamano: 16) {
+                BotonBT(titulo: "Elegir asientos", estilo: piel.v2 ? .secundario : .primario, alto: Alto.toque, tamano: 16) {
                     modelo.pedirAsientosEnElMapa()
                 }
                 .accessibilityIdentifier("ficha.elegirAsientos")

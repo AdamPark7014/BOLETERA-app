@@ -75,7 +75,9 @@ extension CapturasUITests {
         let limiteComprar = Date().addingTimeInterval(15)
         while !(comprar.exists && comprar.isEnabled) && Date() < limiteComprar { pausa(0.5) }
         guard comprar.exists, comprar.isEnabled, pulsarDeCompra(comprar) else {
-            omitir("compra: «Comprar» no se pudo pulsar tras elegir la zona (etiqueta «\(comprar.label)»)")
+            // `label` de un elemento que no existe registra «Failed to get matching snapshot» y tapa el motivo real: solo se lee si está.
+            let etiquetaDelPie: String = comprar.exists ? comprar.label : "el botón no existe"
+            omitir("compra: «Comprar» no se pudo pulsar tras elegir la zona (\(etiquetaDelPie))")
             volcar("sin-comprar")
             return
         }

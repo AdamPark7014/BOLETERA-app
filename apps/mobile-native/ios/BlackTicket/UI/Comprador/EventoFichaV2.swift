@@ -26,43 +26,51 @@ struct EventoHeroeV2: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            CarteleraCartel(
-                url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id,
-                conGlifo: false, titulo: evento.title
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            LinearGradient(
-                stops: [
-                    .init(color: Color.black.opacity(0.35), location: 0),
-                    .init(color: Color.black.opacity(0), location: 0.28),
-                    .init(color: noche.canvas.opacity(0.55), location: 0.62),
-                    .init(color: noche.canvas.opacity(0.96), location: 1)
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            VStack(alignment: .leading, spacing: Esp.s) {
-                if !sobretitulo.isEmpty {
-                    Text(sobretitulo)
-                        .btRol(BtLetra.overline)
-                        .foregroundStyle(noche.gold)
-                        .lineLimit(2)
-                }
-                Text(evento.title)
-                    .btRol(BtLetra.hero)
-                    .foregroundStyle(noche.text1)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(4)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityAddTraits(.isHeader)
+        // La base es un bloque vacío del ancho que le dan y del alto del cartel: la imagen, el velo y el texto van en `overlay`,
+        // que NO le cambian el tamaño. Antes eran hijos de un `ZStack` y la imagen (`scaledToFill`) lo ensanchaba más que la
+        // pantalla: toda la columna de la ficha quedaba corrida a la izquierda y cortada («A EN EL FORO», captura de CI 20-12).
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: alto)
+            .overlay {
+                CarteleraCartel(
+                    url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id,
+                    conGlifo: false, titulo: evento.title
+                )
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.bottom, Esp.m)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: alto)
-        .clipped()
-        .padding(.top, -superior)
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: Color.black.opacity(0.35), location: 0),
+                        .init(color: Color.black.opacity(0), location: 0.28),
+                        .init(color: noche.canvas.opacity(0.55), location: 0.62),
+                        .init(color: noche.canvas.opacity(0.96), location: 1)
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: Esp.s) {
+                    if !sobretitulo.isEmpty {
+                        Text(sobretitulo)
+                            .btRol(BtLetra.overline)
+                            .foregroundStyle(noche.gold)
+                            .lineLimit(2)
+                    }
+                    Text(evento.title)
+                        .btRol(BtLetra.hero)
+                        .foregroundStyle(noche.text1)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(4)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Esp.margen)
+                .padding(.bottom, Esp.m)
+            }
+            .clipped()
+            .padding(.top, -superior)
     }
 }
 

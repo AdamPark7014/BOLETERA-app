@@ -114,7 +114,7 @@ struct TarjetaDeZonaMapa: View {
             // El botón lleva el MISMO margen a los dos lados (MAPA-R6-10: ≈16 pt a la izquierda y ≈4 a la derecha).
             switch accion {
             case .elegirAsientos:
-                BotonBT(titulo: "Elegir asientos", estilo: .primario, alto: Alto.toque, tamano: 16) {
+                BotonBT(titulo: "Elegir asientos", estilo: piel.v2 ? .secundario : .primario, alto: Alto.toque, tamano: 16) {
                     alVerAsientos()
                 }
                 .padding(.horizontal, Esp.m)

@@ -394,7 +394,8 @@ final class PinturaMapa: @unchecked Sendable {
         for i in 0..<n {
             let z = zonas.zonas[i]
             if !enVentana(z, ventana) || i == datos.zonaElegida { continue }
-            let atenuar = (hayElegida && z.elegible) ? 0.8 : 1.0
+            // Con una zona elegida las demás bajan (sistema v2: la elegida es lo único brillante del plano).
+            let atenuar = (hayElegida && z.elegible) ? 0.55 : 1.0
             let conAsientos = z.seccion.tieneAsientos ? 1 - 0.74 * t : 1.0
             mundo.fill(rutas[i], with: .color(rellenos[i].opacity(atenuar * conAsientos)))
         }

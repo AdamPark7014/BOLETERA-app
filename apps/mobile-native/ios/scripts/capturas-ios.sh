@@ -126,9 +126,12 @@ esac
 # Noche NO manda nada a la app (es la que trae por omisión) y el teléfono va en claro; Marfil manda `-apariencia claro` y el teléfono
 # va en oscuro: así se ve que la app sigue su propia marca y no la del sistema. Campo 8 de la variante: apariencia que se le manda.
 SIM_FAMILIA="$FAMILIA"
-if [[ ",$PERFILES," == *",fase1,"* ]]; then
-  PERFILES=""
+# `fase1-compra` / `fase1-comprador` sacan solo esa mitad (para repetir una fase sin gastar los 10 minutos de la otra).
+if [[ ",$PERFILES," == *",fase1,"* || ",$PERFILES," == *",fase1-compra,"* || ",$PERFILES," == *",fase1-comprador,"* ]]; then
   FASE1_PERFILES="comprador,compra"
+  [[ ",$PERFILES," == *",fase1-compra,"* ]] && FASE1_PERFILES="compra"
+  [[ ",$PERFILES," == *",fase1-comprador,"* ]] && FASE1_PERFILES="comprador"
+  PERFILES=""
   case "$GRUPO" in
     iphone-vertical)
       VARIANTES=("noche-402|vertical|0|light|$FASE1_PERFILES||tarjeta|" "marfil-402|vertical|0|dark|$FASE1_PERFILES||tarjeta|claro")
