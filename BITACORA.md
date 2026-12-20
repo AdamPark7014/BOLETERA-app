@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:00 (México) · claude-code · teléfono, ronda 6 (sin desplegar)
+
+- Revisores frescos ronda 5: panel 6.8, tienda 6.3.
+- Commits en main: `9f0111b8` escáner sin avisos repetidos; `a5d063bb` cabecera del panel con rayo dorado; `27aaec39` puntos de venta con «Ver los N eventos» y botones; `c8f41a42` «‹ Cartelera» en lugar de migas; `cefa9156` pie corto de app; `c9cf6983` automatizaciones, «Ver más órdenes» y verificación con color; `b72f7032` hoja de compra más baja y segmentados iguales; `83a6afe6` sin «Continuar» repetido; `08654e86` cabecera solo con marca cuando hay barra inferior y héroe sin repetir; `cafc551c` abonos (agotado compacto, 24 h); `df72f12c` artistas sin «·» huérfano; `6d2aad32` «Más» con color; `ab33c705` equipo como filas de Ajustes.
+- Verificación: tsc admin/web en verde; capturas a 390 en `hiperpulida\movil\r6\`.
+- Pendiente: ronda 6 de revisores; mapa del recinto (etiquetas encimadas, leyenda), entrar sin Apple/ver contraseña, gráfica del tablero, eventos sin agrupar por mes. Sin desplegar.
+
 ## 20-12-2026, 01:30 (México) · claude-code · teléfono, rondas 4 y 5: un solo precio, escáner, órdenes y tienda pareja (sin desplegar)
 
 - Pedido de Adam: «La uiux de teléfonos… tiene un 2 de 10… utiliza múltiples capataces… y procesos en general» y «Aplica todo de la forma más profesional que tú consideres».
