@@ -119,10 +119,10 @@ final class AdminR8CabeceraTests: XCTestCase {
         XCTAssertFalse(AdminHoyR8.repiteConteoEnLaTarjeta)
     }
 
-    // MARK: ADM-R7-02, tercer intento: la cabecera del teléfono se mide y el ScrollView reserva ese alto
+    // MARK: ADM-R7-02, intentos 3 y 4: la cabecera del teléfono va encima del ScrollView y su copia invisible le guarda el sitio
 
-    /// Solo el teléfono en vertical con letra normal mide la cabecera; la tableta (ancho regular) sigue anclada como estaba.
-    func testSoloElTelefonoEnVerticalConLetraNormalMideLaCabecera() {
+    /// Solo el teléfono en vertical con letra normal usa la cabecera de encima; la tableta (ancho regular) sigue anclada.
+    func testSoloElTelefonoEnVerticalConLetraNormalUsaLaCabeceraDeEncima() {
         XCTAssertEqual(
             AdminHoyR8.estiloDeLaCabecera(letraGrande: false, alturaCompacta: false, anchoCompacto: true), .medida)
         XCTAssertEqual(
@@ -159,45 +159,37 @@ final class AdminR8CabeceraTests: XCTestCase {
         }
     }
 
-    /// Sin cabecera medida (anclada o libre) el ScrollView no reserva nada, tenga la medida que tenga guardada.
-    func testSinCabeceraMedidaNoSeReservaNada() {
-        for medido in [0, 70, 118, 400] as [CGFloat] {
-            XCTAssertEqual(AdminHoyR8.altoReservado(medido: medido, estilo: .libre), 0)
-            XCTAssertEqual(AdminHoyR8.altoReservado(medido: medido, estilo: .anclada), 0)
-        }
+    /// Solo con la cabecera encima del ScrollView (`medida`) el subtítulo sale en renglones fijos, una pieza por renglón: sin
+    /// `ViewThatFits`, la cabecera mide lo mismo al calcular su tamaño y al colocarse (era 105 pt contra 118 pt).
+    func testSoloConLaCabeceraMedidaElSubtituloVaEnRenglonesFijos() {
+        let piezas = ["Sábado 19 de diciembre", "Demo Boletera"]
+        XCTAssertEqual(
+            AdminHoyR8.renglonesFijosDelSubtitulo(piezas: piezas, estilo: .medida),
+            ["Sábado 19 de diciembre", "Demo Boletera"])
+        // Tableta y cabecera que se desplaza: nil = lo acomoda `AdminLineaDeDatos` como siempre.
+        XCTAssertNil(AdminHoyR8.renglonesFijosDelSubtitulo(piezas: piezas, estilo: .anclada))
+        XCTAssertNil(AdminHoyR8.renglonesFijosDelSubtitulo(piezas: piezas, estilo: .libre))
     }
 
-    /// Con la cabecera medida se reserva exactamente lo medido; mientras no hay medida (o es inválida) el mínimo, nunca un
-    /// número negativo ni NaN.
-    func testLaReservaEsLoMedidoOElMinimoYNuncaNegativaNiNaN() {
-        XCTAssertEqual(AdminHoyR8.altoReservado(medido: 118, estilo: .medida), 118)
-        XCTAssertEqual(AdminHoyR8.altoReservado(medido: 130.5, estilo: .medida), 130.5)
-        for invalido in [0, -5, -0.0, CGFloat.nan, CGFloat.infinity, -CGFloat.infinity] as [CGFloat] {
-            let reservado = AdminHoyR8.altoReservado(medido: invalido, estilo: .medida)
-            XCTAssertEqual(reservado, AdminHoyR8.altoMinimoDeLaCabecera)
-            XCTAssertFalse(reservado.isNaN)
-            XCTAssertGreaterThan(reservado, 0)
-        }
+    /// Con `medida` el subtítulo sin organización es un solo renglón; las piezas vacías o con espacios de más se limpian
+    /// igual que en `AdminLineaDeDatos`.
+    func testLosRenglonesFijosLimpianLasPiezasYAceptanUnaSola() {
+        XCTAssertEqual(
+            AdminHoyR8.renglonesFijosDelSubtitulo(piezas: ["Sábado 19 de diciembre"], estilo: .medida),
+            ["Sábado 19 de diciembre"])
+        XCTAssertEqual(
+            AdminHoyR8.renglonesFijosDelSubtitulo(piezas: ["  Sábado 19 ", "", "Demo Boletera\n"], estilo: .medida),
+            ["Sábado 19", "Demo Boletera"])
+        XCTAssertEqual(AdminHoyR8.renglonesFijosDelSubtitulo(piezas: [], estilo: .medida), [])
     }
 
-    /// El mínimo es lo menos que puede medir la cabecera: el botón «Buscar» (48 pt), el aire de arriba y el de abajo.
-    func testElMinimoDeLaCabeceraEsLoMenosQuePuedeMedir() {
-        XCTAssertEqual(AdminHoyR8.altoMinimoDeLaCabecera, Alto.toque + AdminHoyR8.aireSuperior + Esp.s)
-    }
-
-    /// Sin ciclos de layout: una variación menor al umbral, o una medida inválida, no cambia la reserva.
-    func testLaMedidaIgnoraVariacionesMenoresAlUmbralYLasInvalidas() {
-        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 118))
-        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 118.3))
-        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 117.8))
-        XCTAssertTrue(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 118.5))
-        XCTAssertTrue(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 155))
-        XCTAssertTrue(AdminHoyR8.debeActualizarLaMedida(actual: 0, nueva: 118))
-        XCTAssertTrue(AdminHoyR8.debeActualizarLaMedida(actual: .nan, nueva: 118))
-        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: .nan))
-        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: .infinity))
-        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: -10))
-        XCTAssertGreaterThan(AdminHoyR8.umbralDeLaMedida, 0)
+    /// El subtítulo fijo es la misma forma que `AdminLineaDeDatos` usa cuando no cabe en un renglón: la última, una pieza por
+    /// renglón. Con `medida` la cabecera se ve igual que antes en un iPhone donde ya salía en dos renglones.
+    func testLosRenglonesFijosSonLaUltimaFormaDeLaLineaDeDatos() {
+        let piezas = ["Sábado 19 de diciembre", "Demo Boletera"]
+        XCTAssertEqual(
+            AdminHoyR8.renglonesFijosDelSubtitulo(piezas: piezas, estilo: .medida),
+            AdminLineaDeDatosLogica.candidatos(piezas).last)
     }
 }
 

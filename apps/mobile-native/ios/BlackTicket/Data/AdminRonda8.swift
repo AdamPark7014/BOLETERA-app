@@ -84,15 +84,15 @@ enum AdminHoyR8 {
         cabeceraFija ? clave : "cabecera-libre"
     }
 
-    // MARK: Cabecera con el alto medido (ADM-R7-02, tercer intento)
+    // MARK: Cabecera encima del desplazamiento (ADM-R7-02, intentos 3 y 4)
 
     /// Cómo va la cabecera de Hoy:
     /// - `libre`: se desplaza con el contenido (letra grande, teléfono acostado). Nada cambia ahí.
     /// - `anclada`: encabezado de sección anclado en el ScrollView (`pinnedViews`). Es el de la tableta (ancho regular), que
     ///   ya se veía bien: no se toca.
-    /// - `medida`: teléfono en vertical con letra normal. La cabecera va fuera del ScrollView, encima, y el ScrollView
-    ///   reserva arriba EL ALTO QUE ESA CABECERA MIDE de verdad (no el que `LazyVStack` le calculaba a la sección): con la
-    ///   anclada, el selector Hoy / 7 días / 30 días quedaba ≈20 pt bajo la cabecera ya en el primer dibujo.
+    /// - `medida`: teléfono en vertical con letra normal. La cabecera de verdad va fuera del ScrollView, encima; dentro del
+    ///   ScrollView, arriba del selector, va una COPIA invisible de la misma cabecera que le guarda el sitio: el selector
+    ///   Hoy / 7 días / 30 días queda por construcción debajo de lo que se ve, sin números medidos de por medio.
     enum EstiloCabecera: Equatable {
         case libre
         case anclada
@@ -104,27 +104,15 @@ enum AdminHoyR8 {
         return anchoCompacto ? .medida : .anclada
     }
 
-    /// Alto con el que se reserva el sitio de la cabecera mientras todavía no hay medida: lo mínimo que puede medir (el botón
-    /// «Buscar» de 48 pt, el aire de arriba de 14 pt y el de abajo de 8 pt). En cuanto hay medida se usa la medida.
-    static let altoMinimoDeLaCabecera: CGFloat = 70
-
-    /// Variación del alto medido que se ignora: el layout no se vuelve a calcular por fracciones de punto.
-    static let umbralDeLaMedida: CGFloat = 0.5
-
-    /// Lo que el ScrollView reserva arriba para la cabecera. Solo con `medida`; en cualquier otro estilo, 0 (ahí la cabecera va
-    /// dentro del ScrollView). Nunca negativo ni NaN: sin medida válida usa el mínimo.
-    static func altoReservado(medido: CGFloat, estilo: EstiloCabecera) -> CGFloat {
-        guard estilo == .medida else { return 0 }
-        guard medido.isFinite, medido > 0 else { return altoMinimoDeLaCabecera }
-        return medido
-    }
-
-    /// ¿Hay que guardar la nueva medida? No si es inválida (NaN, infinita, negativa) ni si varía menos que el umbral: así
-    /// la reserva no cambia por ruido y no puede haber un ciclo de layout.
-    static func debeActualizarLaMedida(actual: CGFloat, nueva: CGFloat) -> Bool {
-        guard nueva.isFinite, nueva >= 0 else { return false }
-        guard actual.isFinite else { return true }
-        return abs(nueva - actual) >= umbralDeLaMedida
+    /// Los renglones del subtítulo de la cabecera cuando NO hay que dejar que `ViewThatFits` decida (solo con `medida`):
+    /// una pieza por renglón, siempre. La causa del selector recortado (≈13 pt en `22ef1d1e`) estaba aquí: «Sábado 19 de
+    /// diciembre · Demo Boletera» mide ≈252 pt y el hueco del texto en un iPhone 16 Pro ≈250 pt, así que `ViewThatFits`
+    /// elegía un renglón al calcular el tamaño de la cabecera (alto 105 pt) y dos al colocarla (alto 118 pt): lo medido
+    /// era menor que lo dibujado. Sin esa decisión el alto de la cabecera es el mismo en toda pasada de layout.
+    /// `nil` = otro estilo: el subtítulo lo acomoda `AdminLineaDeDatos` como siempre.
+    static func renglonesFijosDelSubtitulo(piezas: [String], estilo: EstiloCabecera) -> [String]? {
+        guard estilo == .medida else { return nil }
+        return AdminLineaDeDatosLogica.limpiar(piezas)
     }
 }
 

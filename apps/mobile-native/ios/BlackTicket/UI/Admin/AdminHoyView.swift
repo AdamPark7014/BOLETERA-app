@@ -4,16 +4,6 @@ import SwiftUI
 // Pestaña «Hoy»: lo vendido, comparado con ayer A ESTA MISMA HORA, ingresos por canal y el ritmo de venta de los
 // próximos eventos. Se refresca sola cada 30 s mientras se ve. Cada cifra se toca y lleva a su lista de órdenes.
 
-/// Alto que de verdad mide la cabecera de Hoy cuando va encima del ScrollView (`EstiloCabecera.medida`, ADM-R7-02).
-private struct AdminAltoCabeceraHoyClave: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        let siguiente: CGFloat = nextValue()
-        if siguiente > 0 { value = siguiente }
-    }
-}
-
 @MainActor
 struct AdminHoyView: View {
     let modelo: AdminHoyModelo
@@ -32,12 +22,11 @@ struct AdminHoyView: View {
     @Environment(\.horizontalSizeClass) private var claseHorizontal
     @Environment(SessionStore.self) private var sesion
     @State private var fichaAbierta: AdminEventoFicha?
-    /// Alto medido de la cabecera cuando va encima del ScrollView (solo `EstiloCabecera.medida`); 0 mientras no hay medida.
-    @State private var altoCabecera: CGFloat = 0
 
     /// El renglón del título (logo, «HOLA, ADMIN», buscar) se queda fijo arriba con letra normal y el teléfono de pie
     /// (ADM-R6-01): ya no queda bajo el degradado de la barra de estado ni se corta al abrir la pestaña. En la tableta
-    /// (ancho regular) va anclada dentro del ScrollView; en el teléfono, encima, con el alto medido (ADM-R7-02).
+    /// (ancho regular) va anclada dentro del ScrollView; en el teléfono, encima, con una copia invisible que guarda su sitio
+    /// dentro del ScrollView (ADM-R7-02).
     private var estiloCabecera: AdminHoyR8.EstiloCabecera {
         AdminHoyR8.estiloDeLaCabecera(
             letraGrande: Adaptable.esLetraGrande(tamanoLetra),
@@ -55,13 +44,12 @@ struct AdminHoyView: View {
                 let estilo: AdminHoyR8.EstiloCabecera = estiloCabecera
                 // `anclada` es el camino de la tableta (ancho regular) y no cambia: encabezado de sección anclado en el ScrollView.
                 let fija: Bool = estilo == .anclada
-                // Lo que el ScrollView deja libre arriba para la cabecera de `medida` (0 en los otros dos estilos).
-                let reservado: CGFloat = AdminHoyR8.altoReservado(medido: altoCabecera, estilo: estilo)
                 // ADM-R7-02: la cabecera fija (título Y pastilla «En vivo») va anclada en la tableta. En el teléfono en vertical
-                // el encabezado anclado dejaba el selector Hoy / 7 días / 30 días ≈20 pt bajo la cabecera YA en el primer
-                // dibujo (capturas `eb18fff`, también con el `.id`): la sección se colocaba con un alto de cabecera menor al
-                // que se dibuja. Ahí (`medida`) la cabecera va ENCIMA del ScrollView, se mide con un `GeometryReader` y el
-                // ScrollView reserva arriba exactamente ese alto: el selector arranca justo debajo de lo que se ve.
+                // el selector Hoy / 7 días / 30 días quedaba bajo la cabecera ya en el primer dibujo (≈22 pt con el encabezado
+                // anclado, ≈13 pt midiéndola con un `GeometryReader`): el alto que se calculaba para la cabecera era MENOR al
+                // que se dibujaba porque `ViewThatFits` del subtítulo elegía un renglón al medir y dos al colocar. Ahí
+                // (`medida`) el subtítulo ya no depende de `ViewThatFits`, la cabecera va ENCIMA del ScrollView y dentro del
+                // ScrollView una copia invisible de la MISMA cabecera le guarda el sitio al selector: sin números medidos.
                 let desplazable = ScrollView {
                     if fija {
                         LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
@@ -80,16 +68,19 @@ struct AdminHoyView: View {
                             }
                         }
                     } else if estilo == .medida {
-                        VStack(alignment: .leading, spacing: Esp.m) {
-                            selectorPeriodo
-                            contenido(columnas: columnas)
+                        VStack(alignment: .leading, spacing: 0) {
+                            // El sitio de la cabecera de encima: la misma vista, invisible y fuera de VoiceOver y de los toques.
+                            espacioDeLaCabecera
+                            VStack(alignment: .leading, spacing: Esp.m) {
+                                selectorPeriodo
+                                contenido(columnas: columnas)
+                            }
+                            .padding(.horizontal, Esp.margen)
+                            .padding(.top, Esp.s)
+                            .padding(.bottom, Esp.l)
+                            .frame(maxWidth: Adaptable.anchoContenido)
+                            .frame(maxWidth: .infinity)
                         }
-                        .padding(.horizontal, Esp.margen)
-                        // El alto de la cabecera (medido) y el mismo aire que tenía bajo ella: Esp.s.
-                        .padding(.top, reservado + Esp.s)
-                        .padding(.bottom, Esp.l)
-                        .frame(maxWidth: Adaptable.anchoContenido)
-                        .frame(maxWidth: .infinity)
                     } else {
                         VStack(alignment: .leading, spacing: Esp.m) {
                             cabecera
@@ -113,9 +104,6 @@ struct AdminHoyView: View {
                     ZStack(alignment: .top) {
                         desplazable
                         cabeceraMedida
-                    }
-                    .onPreferenceChange(AdminAltoCabeceraHoyClave.self) { (nuevo: CGFloat) in
-                        if AdminHoyR8.debeActualizarLaMedida(actual: altoCabecera, nueva: nuevo) { altoCabecera = nuevo }
                     }
                 } else {
                     desplazable
@@ -157,13 +145,34 @@ struct AdminHoyView: View {
         return [dia]
     }
 
+    /// El subtítulo. Con `medida` va siempre una pieza por renglón (misma forma, mismo alto en toda pasada de layout: sin
+    /// `ViewThatFits`, ver `AdminHoyR8.renglonesFijosDelSubtitulo`); en los demás estilos lo acomoda `AdminLineaDeDatos`.
+    @ViewBuilder private var subtituloDeLaCabecera: some View {
+        if let renglones = AdminHoyR8.renglonesFijosDelSubtitulo(piezas: piezasDelSubtitulo, estilo: estiloCabecera) {
+            VStack(alignment: .leading, spacing: Esp.mini / 2) {
+                ForEach(Array(renglones.enumerated()), id: \.offset) { _, texto in
+                    Text(texto)
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.tintaSuave)
+                        .multilineTextAlignment(.leading)
+                        .tnum()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(renglones.joined(separator: ", "))
+        } else {
+            AdminLineaDeDatos(piezas: piezasDelSubtitulo, fuente: Tipo.secundario)
+        }
+    }
+
     private var encabezadoDeTexto: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(tituloCabecera.uppercased())
                 .font(Tipografia.titulo(26))
                 .foregroundStyle(piel.tinta)
                 .accessibilityAddTraits(.isHeader)
-            AdminLineaDeDatos(piezas: piezasDelSubtitulo, fuente: Tipo.secundario)
+            subtituloDeLaCabecera
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -206,18 +215,26 @@ struct AdminHoyView: View {
             .background(piel.fondo)
     }
 
-    /// La cabecera de `medida` (teléfono en vertical): encima del ScrollView y avisando de su alto REAL. No depende de lo que
-    /// el ScrollView reserva, así que la medida no puede entrar en un ciclo de layout. `fixedSize` vertical: ocupa su alto
-    /// natural aunque el contenedor le proponga toda la pantalla.
-    private var cabeceraMedida: some View {
+    /// La cabecera de `medida` en su alto natural. Se usa dos veces: la de verdad, encima del ScrollView, y su copia invisible
+    /// dentro del ScrollView. `fixedSize` vertical: ocupa su alto natural aunque el contenedor le proponga toda la pantalla,
+    /// igual en las dos.
+    private var cabeceraDeAltoNatural: some View {
         cabeceraAnclada
             .fixedSize(horizontal: false, vertical: true)
-            .background(
-                GeometryReader { (proxy: GeometryProxy) in
-                    Color.clear.preference(key: AdminAltoCabeceraHoyClave.self, value: proxy.size.height)
-                }
-            )
+    }
+
+    /// La cabecera de `medida` (teléfono en vertical): fija encima del ScrollView, con su fondo para tapar lo que se desplaza.
+    private var cabeceraMedida: some View {
+        cabeceraDeAltoNatural
             .accessibilitySortPriority(1)
+    }
+
+    /// Dentro del ScrollView, arriba del selector: la misma cabecera, sin verse, sin toques y sin VoiceOver. Solo le guarda el
+    /// sitio: su alto es siempre el de la de encima, porque es la misma vista con los mismos datos y el mismo ancho.
+    private var espacioDeLaCabecera: some View {
+        cabeceraDeAltoNatural
+            .hidden()
+            .accessibilityHidden(true)
     }
 
     private var botonBuscar: some View {
