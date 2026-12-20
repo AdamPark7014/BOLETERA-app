@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import BlackTicket
 
@@ -233,7 +234,7 @@ final class RecintosMotorTests: XCTestCase {
     func testUnaZonaProtegidaSoloAceptaCambiarElColor() throws {
         var doc = try cargarMapa()
         doc.secciones[0].bloqueada = true
-        let r = MotorMapa.aplicar(doc, try ops(#"[{"op":"rename","zone":"z1","name":"Otra"},{"op":"recolor","zone":"z1","color":"#112233"}]"#), prefijo: "tst")
+        let r = MotorMapa.aplicar(doc, try ops(##"[{"op":"rename","zone":"z1","name":"Otra"},{"op":"recolor","zone":"z1","color":"#112233"}]"##), prefijo: "tst")
         XCTAssertEqual(r.doc.secciones[0].nombre, "Platea", "la zona protegida no se renombra")
         XCTAssertEqual(r.doc.secciones[0].color.lowercased(), "#112233")
         XCTAssertEqual(r.omitidas.count, 1)
