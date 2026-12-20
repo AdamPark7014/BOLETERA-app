@@ -4060,3 +4060,17 @@ button.kpi:focus-visible {
     fill: currentColor;
   }
 }
+
+/* Teléfono: la campana no está pegada a la orilla, así que su panel se salía por la izquierda (auditoría 20-12).
+   Se ancla a la pantalla, de orilla a orilla, debajo de la cabecera. */
+@media (max-width: 640px) {
+  .root.root .bellPanel {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 72px);
+    right: 16px;
+    left: 16px;
+    width: auto;
+    max-height: calc(100dvh - 180px);
+    overflow-y: auto;
+  }
+}
