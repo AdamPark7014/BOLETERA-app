@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation';
 import { StageArt, TicketButton, TicketState, formatNumber } from '@boletera/ui';
 import { hasCapability } from '@/lib/permissions';
 import { listEvents, type EventRow } from '@/lib/platform-api';
+import { useEventSalesPace } from '@/lib/queries/metrics';
+import { paceStatus } from '../dashboard/_lib/derive';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from './_shared/api-state';
 import { AdminFrame, useAdminFrame } from './_ticket/AdminFrame';
 import { Segment } from './_ticket/controls';
@@ -35,6 +37,9 @@ function EventsBody() {
   const [when, setWhen] = useState<'proximos' | 'pasados' | 'borradores'>('proximos');
   const token = session.token;
   const canCreate = hasCapability(session.role, 'events.manage');
+  // El mismo ritmo que el Tablero: un evento «Crítico» allá no puede decir solo «En venta» aquí (revisión r14).
+  const pace = useEventSalesPace();
+  const paceById = new Map((pace.data?.events ?? []).map((row) => [row.eventId, paceStatus(row)]));
 
   useEffect(() => {
     if (!token) {
@@ -186,6 +191,14 @@ function EventsBody() {
                             futuro está «En venta» en la tienda, o «Agotado» si ya no hay cupo. */}
                         {event.status === 'SCHEDULED' && cap > 0 && sold >= cap ? (
                           <span className={styles.chipWarn}>Agotado</span>
+                        ) : event.status === 'SCHEDULED' &&
+                          when === 'proximos' &&
+                          paceById.get(event.id) === 'critical' ? (
+                          <span className={styles.chipDanger}>Vende lento</span>
+                        ) : event.status === 'SCHEDULED' &&
+                          when === 'proximos' &&
+                          paceById.get(event.id) === 'attention' ? (
+                          <span className={styles.chipWarn}>Vende abajo del ritmo</span>
                         ) : event.status === 'SCHEDULED' && when === 'proximos' ? (
                           <span className={styles.chipOk}>En venta</span>
                         ) : (
