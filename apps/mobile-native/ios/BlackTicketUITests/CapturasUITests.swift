@@ -302,6 +302,18 @@ final class CapturasUITests: XCTestCase {
             cerrarTeclado()
         }
 
+        // La alternativa: «Entrar con contraseña» (el código por correo es lo principal desde el 20-12-2026).
+        if tocarIdOTexto("auth-entrar-modo-contrasena", "Entrar con contraseña", exacto: true) {
+            if buscar([app.secureTextFields.firstMatch], timeout: 8) != nil {
+                subirAlInicio(3)
+                capturar("entrar-contrasena-vacio")
+            } else {
+                omitir("entrar-contrasena-vacio: no apareció el campo de contraseña tras «Entrar con contraseña»")
+            }
+        } else {
+            omitir("entrar-contrasena-vacio: no se encontró «Entrar con contraseña»")
+        }
+
         // «¿Olvidaste tu contraseña?» con el correo vacío: solo avisa que falta el correo.
         if tocarIdOTexto("auth-entrar-olvide", "Olvidaste") {
             let aviso = porEtiqueta("Escribe tu correo")
@@ -317,6 +329,21 @@ final class CapturasUITests: XCTestCase {
             omitir("entrar-olvide-aviso: no se encontró «¿Olvidaste tu contraseña?»")
         }
 
+        // La contraseña escrita (de mentira): sus puntos y el ojo quedan centrados en la caja, ocultos y a la vista.
+        let claveFalsa = app.secureTextFields.firstMatch
+        if claveFalsa.exists, llenar(claveFalsa, "ClaveDePrueba1") {
+            subirAlInicio(3)
+            capturar("entrar-contrasena-escrita", nota: "contraseña de mentira escrita y oculta")
+            let mostrar = botonPorEtiqueta("Mostrar contraseña")
+            if mostrar.exists {
+                tocarVisible(mostrar)
+                pausa(0.8)
+                capturar("entrar-contrasena-visible", nota: "con el ojo abierto")
+            }
+        } else {
+            omitir("entrar-contrasena-escrita: no se pudo escribir en el campo de contraseña")
+        }
+
         // AUTH-R3-02 y AUTH-R4-01: el enlace «¿Primera vez? Crea tu cuenta» se aparta A PROPÓSITO mientras el teclado está
         // abierto (la app no lo deja bajo las teclas), y «¿Olvidaste tu contraseña?» con el correo vacío deja el foco en el
         // campo Correo. En iPhone acostado y con letra grande el guion buscaba el enlace con el teclado arriba y no lo
@@ -325,160 +352,72 @@ final class CapturasUITests: XCTestCase {
         lanzar("auth")
         guard buscar([app.textFields.firstMatch], timeout: 40) != nil else {
             volcar("sin-entrar-para-registro")
-            omitir("crear-cuenta-paso1: no volvió la pantalla Entrar para abrir el registro")
+            omitir("crear-cuenta: no volvió la pantalla Entrar para abrir el registro")
             return
         }
         pausa(1)
         crearCuentaPasos()
     }
 
-    /// Crear cuenta: paso 1 vacío, con errores, lleno de datos FALSOS, paso 2 y su error de contraseña corta.
-    /// El botón «Crear cuenta» no se toca nunca (ni existe un camino para hacerlo en este archivo).
+    /// Crear cuenta (un solo paso y sin contraseña desde el 20-12-2026): vacío, con errores, lleno de datos FALSOS y con la casilla
+    /// de términos sin marcar. «Crear cuenta» solo se toca con la casilla sin marcar (o con todo vacío): la app lo rechaza en el
+    /// teléfono y NO llama al servidor, así que no se crea nada ni se manda ningún código.
     func crearCuentaPasos() {
         subirAlInicio(3)
         guard tocarIdOTexto("auth-entrar-crear-cuenta", "Crea tu cuenta") else {
-            omitir("crear-cuenta-paso1: no se encontró el enlace «Crea tu cuenta» ni con scroll")
+            omitir("crear-cuenta: no se encontró el enlace «Crea tu cuenta» ni con scroll")
             volcar("sin-enlace-crear-cuenta")
             return
         }
         // Solo se guarda si de verdad es el registro (si fuera Entrar, saldría con el nombre de otra pantalla).
-        let encabezadoPaso1 = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Paso 1 de 2")).firstMatch
-        let continuar = porId("auth-registro-continuar")
-        guard buscar([encabezadoPaso1, continuar], timeout: 12) != nil else {
-            omitir("crear-cuenta-paso1: tocar «Crea tu cuenta» no abrió el registro (sigue Entrar)")
+        let crear = porId("auth-registro-crear")
+        guard buscar([crear], timeout: 12) != nil else {
+            omitir("crear-cuenta: tocar «Crea tu cuenta» no abrió el registro (sigue Entrar)")
             volcar("sin-registro")
             return
         }
         pausa(1)
-        capturar("crear-cuenta-paso1")
+        capturar("crear-cuenta")
 
-        // «Continuar» vacío: un error por campo.
-        if tocarIdOTexto("auth-registro-continuar", "Continuar", exacto: true) {
-            if esperarErroresDeCampo() {
-                subirAlInicio(3)
-                capturar("crear-cuenta-paso1-errores")
-            } else {
-                omitir("crear-cuenta-paso1-errores: no aparecieron errores tras «Continuar»")
-                volcar("sin-errores-registro")
-            }
+        // «Crear cuenta» vacío: un error por campo (la app lo rechaza en el teléfono; `tocar` se niega a este botón a propósito,
+        // por eso va por coordenada, y solo mientras NO haya nada que enviar).
+        _ = desplazarHasta(crear, maximo: 4)
+        crear.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        pausa(1)
+        if esperarErroresDeCampo() {
+            subirAlInicio(3)
+            capturar("crear-cuenta-errores")
+        } else {
+            omitir("crear-cuenta-errores: no aparecieron errores tras «Crear cuenta» vacío")
+            volcar("sin-errores-registro")
         }
 
-        // Datos falsos de prueba (nada se envía: el paso 1 solo valida en el teléfono).
+        // Datos falsos de prueba (nada se envía: sin la casilla de términos la app no manda nada).
         subirAlInicio(3)
-        let nombre = app.textFields.element(boundBy: 0)
-        let apellido = app.textFields.element(boundBy: 1)
-        let correo = campoConMarcador("tucorreo@ejemplo.com", respaldo: 2)
-        let celular = campoConMarcador("222 123 4567", respaldo: 3)
+        let nombre = campoConMarcador("Tu nombre y apellido", respaldo: 0)
+        let correo = campoConMarcador("tucorreo@ejemplo.com", respaldo: 1)
         let lleno = llenarEncadenado([
-            (nombre, "Prueba"),
-            (apellido, "Muestra"),
-            (correo, "registro-prueba@ci.example.com"),
-            (celular, "2221234567")
-        ], cerrarAlFinal: !letraGrande)
+            (nombre, "Prueba Muestra"),
+            (correo, "registro-prueba@ci.example.com")
+        ], cerrarAlFinal: true)
         if !lleno {
-            omitir("crear-cuenta-paso2: no se pudieron llenar los cuatro campos del paso 1")
+            omitir("crear-cuenta-lleno: no se pudieron llenar el nombre y el correo")
             volcar("sin-llenar-registro")
             return
         }
-        // R7 (AUTH-R6, `paso1-lleno` en letra grande): con el teclado todavía abierto y el celular completo se fotografía el
-        // paso 1 lleno; después se cierra el teclado (ahí la tecla «Ir» ya puede pasar al paso 2, y está bien).
-        var paso1LlenoCapturado = false
-        if letraGrande && celular.exists {
-            let valorCelular = (celular.value as? String) ?? ""
-            let digitosCelular = valorCelular == celular.placeholderValue ? "" : valorCelular.filter { $0.isNumber }
-            if digitosCelular == "2221234567" {
-                capturar("crear-cuenta-paso1-lleno", nota: "letra grande, fotografiado con el teclado abierto antes de que «Ir» pase al paso 2")
-                paso1LlenoCapturado = true
-            }
-        }
-        // En horizontal el celular llegó a quedarse con 4 dígitos (el teclado numérico perdió el foco a media escritura):
-        // se comprueba lo que quedó escrito y, si faltan dígitos, se borra y se vuelve a escribir.
-        asegurarDigitos(celular, "2221234567")
         subirAlInicio(3)
-        let encabezadoPaso2 = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Paso 2 de 2")).firstMatch
-        // Con letra grande, la tecla «Ir» del último campo (el celular) ya manda el formulario al cerrar el teclado: la pantalla
-        // que sigue es el paso 2 y la captura «paso1-lleno» saldría con otro contenido (r6 la guardó con el paso 2 adentro).
-        if encabezadoPaso2.waitForExistence(timeout: 1.5) {
-            if !paso1LlenoCapturado {
-                omitir("crear-cuenta-paso1-lleno: al cerrar el teclado del celular la tecla «Ir» ya pasó al paso 2 (se sigue desde ahí)")
-            }
-        } else {
-            if !paso1LlenoCapturado { capturar("crear-cuenta-paso1-lleno") }
-            guard tocarIdOTexto("auth-registro-continuar", "Continuar", exacto: true) else {
-                omitir("crear-cuenta-paso2: no se pudo pulsar «Continuar» con el paso 1 lleno")
-                return
-            }
-        }
-        guard buscar([encabezadoPaso2, app.secureTextFields.firstMatch], timeout: 12) != nil else {
-            // AUTH-R4-01: antes no había forma de saber por qué «Continuar» no pasó. Se anota lo que quedó escrito en cada campo
-            // y el texto de cada error a la vista, para distinguir un defecto de la app de un guion que escribió mal.
-            omitir("crear-cuenta-paso2: no se llegó al paso 2 (¿falló la validación del paso 1?). " + resumenDeCampos())
-            volcar("sin-paso2")
-            return
-        }
-        pausa(1)
-        capturar("crear-cuenta-paso2")
+        capturar("crear-cuenta-lleno")
 
-        // Contraseña CORTA de mentira (5 caracteres). El error de la contraseña sale solo al intentar crear la cuenta (la regla
-        // «8 caracteres o más» es la indicación de antes): se toca «Crear cuenta» ÚNICAMENTE con esta contraseña, que la app
-        // rechaza en el teléfono (`paso2Valido` es falso y sale antes de llamar a `modelo.registrar`): no viaja nada al
-        // servidor y no se crea ninguna cuenta. Con una contraseña de 8 o más caracteres este guion NUNCA toca el botón.
-        let clave = app.secureTextFields.firstMatch
-        if clave.exists, llenar(clave, "corta") {
-            let largo = ((clave.value as? String) ?? "").count
-            let crear = porId("auth-registro-crear")
-            // Cómo se ve el campo con la contraseña corta YA escrita (antes de tocar «Crear cuenta»): en la captura del
-            // error el campo salía sin puntos y no se sabía si era el guion o la app.
-            if largo > 0 && largo < 8 {
-                capturar("crear-cuenta-paso2-clave-escrita", nota: "\(largo) caracteres escritos")
-                // Con el ojo se enseña lo escrito: si «corta» se lee, el guion sí escribió y los puntos de la contraseña no se
-                // ven (defecto de la app); si el campo sigue vacío, el que falló fue el guion. Solo muestra y vuelve a ocultar.
-                let mostrar = botonPorEtiqueta("Mostrar contraseña")
-                if mostrar.exists {
-                    tocarVisible(mostrar)
-                    pausa(0.8)
-                    capturar("crear-cuenta-paso2-clave-visible", nota: "con el ojo abierto")
-                    let ocultar = botonPorEtiqueta("Ocultar contraseña")
-                    if ocultar.exists {
-                        tocarVisible(ocultar)
-                        pausa(0.8)
-                    }
-                }
-            }
-            if largo > 0 && largo < 8 && crear.waitForExistence(timeout: 4) {
-                _ = desplazarHasta(crear, maximo: 4)
-                // `tocar` se niega a todo lo que diga «Crear cuenta» (regla `prohibidos`): por eso el error de la contraseña corta
-                // nunca se capturaba (AUTH-R4-01, omitido en r4 y r5). Excepción única y acotada: solo con la contraseña de
-                // 1 a 7 caracteres comprobada arriba, que la app rechaza en el teléfono sin llamar al servidor.
-                crear.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                pausa(1)
-            }
-            if esperarErroresDeCampo(segundos: 4) {
-                // R7: al fallar «Crear cuenta» la app devuelve el foco a la contraseña y reabre el teclado; con un campo seguro
-                // enfocado la captura no pinta el teclado y el error quedaba a medias. Primero se fotografía con el teclado (si
-                // está), luego se cierra y se fotografía el error limpio, con el campo y sus puntos a la vista.
-                if app.keyboards.count > 0 {
-                    capturar("crear-cuenta-paso2-errores-teclado", nota: "con el teclado abierto (puede no pintarse con el campo seguro enfocado)")
-                    cerrarTeclado()
-                    pausa(0.6)
-                }
-                capturar("crear-cuenta-paso2-errores", nota: "teclado cerrado")
-            } else {
-                omitir("crear-cuenta-paso2-errores: no apareció el error de la contraseña corta")
-                volcar("sin-error-clave")
-            }
-        }
-        // R7: el paso 2 con el teclado abierto y la clave escrita (cuando el teclado se pueda fotografiar): se enfoca la
-        // contraseña y se escribe una más, de mentira; la captura sale con el teclado si el sistema lo pinta.
-        let claveDeNuevo = app.secureTextFields.firstMatch
-        if claveDeNuevo.exists {
-            escribir(claveDeNuevo, "x")
-            if app.keyboards.count > 0 {
-                capturar("crear-cuenta-paso2-teclado", nota: "contraseña con foco y el teclado abierto")
-            } else {
-                omitir("crear-cuenta-paso2-teclado: el teclado no se abrió en el paso 2")
-            }
-            cerrarTeclado()
+        // Con los datos puestos y la casilla de términos SIN marcar, «Crear cuenta» solo muestra el error de la casilla.
+        _ = desplazarHasta(crear, maximo: 4)
+        crear.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        pausa(1)
+        let terminos = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Acepta los términos")).firstMatch
+        if buscar([terminos], timeout: 4) != nil {
+            capturar("crear-cuenta-terminos", nota: "datos puestos y casilla sin marcar: el error de la casilla, sin llamar al servidor")
+        } else {
+            omitir("crear-cuenta-terminos: no apareció el error de la casilla de términos")
+            volcar("sin-error-terminos")
         }
     }
 
@@ -2275,6 +2214,9 @@ final class CapturasUITests: XCTestCase {
         app = XCUIApplication()
         var argumentos: [String] = conservarSesion ? [] : ["-BT_REINICIAR_SESION", "1"]
         argumentos += ["-AppleLanguages", "(es-MX)", "-AppleLocale", "es_MX"]
+        // El simulador no incluye el contenido de un campo seguro en las capturas: solo en esta compilación la app dibuja los
+        // puntos de la contraseña encima (`AuthRonda8.puntosPropiosActivos`). En un teléfono de verdad no existe esa capa.
+        argumentos += ["-BT_PUNTOS_PROPIOS", "1"]
         if letraMaxima {
             argumentos += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         } else if letraGrande {
@@ -2328,6 +2270,13 @@ final class CapturasUITests: XCTestCase {
             volcar("sin-pantalla-entrar")
             XCTFail("No apareció la pantalla Entrar para \(rol)")
             return false
+        }
+        // Desde el 20-12-2026 «Entrar» abre con el código por correo; las cuentas de prueba entran con contraseña: se pasa a esa
+        // opción (quien venció su sesión del equipo ya abre en contraseña y no trae el enlace).
+        let alternar = porId("auth-entrar-modo-contrasena")
+        if alternar.waitForExistence(timeout: 3) {
+            _ = tocar(alternar)
+            pausa(0.9)
         }
         // Recién abierta la app, el primer toque a veces no da el foco (iPad acostado): se reintenta antes de escribir.
         for _ in 0..<4 where !tieneFoco(correo) {

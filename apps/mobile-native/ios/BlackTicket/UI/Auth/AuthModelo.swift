@@ -29,6 +29,52 @@ final class AuthModelo {
         }
     }
 
+    /// «Enviar código»: manda el código de 6 dígitos al correo. Devuelve cuántos segundos vive, o `nil` si no salió (el motivo
+    /// queda en `error`, con la frase de `ErrorCodigo`). Un solo envío a la vez.
+    func pedirCodigo(sesion: SessionStore, correo: String) async -> Int? {
+        guard !ocupado, ocupadoSocial == nil else { return nil }
+        ocupado = true
+        error = nil
+        aviso = nil
+        defer { ocupado = false }
+        do {
+            let vigencia: Int = try await sesion.pedirCodigo(correo: correo)
+            Haptica.exito()
+            return vigencia
+        } catch {
+            if esCancelacion(error) { return nil }
+            self.error = ErrorCodigo.desde(error).mensaje
+            Haptica.error()
+            return nil
+        }
+    }
+
+    /// «Crear cuenta» sin contraseña: nombre completo y correo; el API crea la cuenta y manda el código. Devuelve cuántos
+    /// segundos vive el código, o `nil` si no salió.
+    func registrarSinClave(sesion: SessionStore, nombre: String, correo: String) async -> Int? {
+        guard !ocupado, ocupadoSocial == nil else { return nil }
+        ocupado = true
+        error = nil
+        aviso = nil
+        defer { ocupado = false }
+        do {
+            let vigencia: Int = try await sesion.registrarSinClave(nombre: nombre, correo: correo)
+            Haptica.exito()
+            return vigencia
+        } catch {
+            if esCancelacion(error) { return nil }
+            // Un 400 del alta («Escribe un correo válido.») trae su propia frase; lo demás, la del código.
+            self.error = mensajeDeAlta(error)
+            Haptica.error()
+            return nil
+        }
+    }
+
+    private func mensajeDeAlta(_ error: Error) -> String {
+        if let api = error as? ApiError, api.codigo == 400 { return api.mensaje }
+        return ErrorCodigo.desde(error).mensaje
+    }
+
     func registrar(sesion: SessionStore, datos: DatosRegistro) async {
         guard !ocupado, ocupadoSocial == nil else { return }
         ocupado = true

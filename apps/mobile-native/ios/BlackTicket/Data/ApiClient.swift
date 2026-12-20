@@ -17,7 +17,8 @@ final class CajaDeToken: @unchecked Sendable {
 /// - Ante un 503 de saturación espera `Retry-After` (2 s por omisión) y reintenta, hasta 4 veces. Con
 ///   `reintentar503: false` el 503 sale tal cual: entrar con Google o Apple y borrar la cuenta con una cuenta de
 ///   Google o Apple usan un 503 para decir «esto no está configurado», no «estamos saturados».
-/// - Un 401 con sesión (`auth: true`) avisa a `alNoAutorizado`: la app cierra la sesión.
+/// - Un 401 con sesión (`auth: true`) avisa a `alNoAutorizado`: la app cierra la sesión. Salvo que no lo haya dado la API
+///   (candado del entorno de pruebas, proxy): eso sale como «No pudimos conectar…» y la sesión se queda (`ApiError.esDeOtroServidor`).
 /// - Los errores salen como `ApiError` con mensaje en español.
 final class ApiClient: @unchecked Sendable {
 
@@ -264,8 +265,9 @@ final class ApiClient: @unchecked Sendable {
             if (200..<300).contains(http.statusCode) { return datos }
 
             let error = ApiError.desde(codigo: http.statusCode, cuerpo: datos, reintentarEn: espera)
-            // Un 401 con el token de una orden suelta no es sesión vencida.
-            if http.statusCode == 401 && auth && bearer == nil { alNoAutorizado?() }
+            // Un 401 con el token de una orden suelta no es sesión vencida. Tampoco lo es el que contesta otro servidor (el
+            // candado del entorno de pruebas, un proxy): cerrar la sesión por eso fue lo que repetía «Tu sesión venció».
+            if http.statusCode == 401 && auth && bearer == nil && !error.esDeOtroServidor { alNoAutorizado?() }
             throw error
         }
         throw ultimo503 ?? ApiError.saturado

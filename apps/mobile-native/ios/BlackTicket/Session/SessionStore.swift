@@ -188,6 +188,47 @@ final class SessionStore {
         }
     }
 
+    /// `POST /auth/code/request`: manda al correo el código de 6 dígitos. El servidor responde igual exista o no la cuenta (no
+    /// revela correos). Devuelve cuántos segundos vive el código. Un 503 aquí es «no podemos mandar códigos», no saturación: sin
+    /// reintentos.
+    @discardableResult
+    func pedirCodigo(correo: String) async throws -> Int {
+        let datos = try await api.post(
+            "auth/code/request",
+            json: ["email": correo.trimmingCharacters(in: .whitespacesAndNewlines)],
+            auth: false,
+            reintentar503: false
+        )
+        return ReglasCodigo.vigencia(de: datos)
+    }
+
+    /// `POST /auth/code/verify`: cambia el código por la misma sesión que da `auth/login`.
+    func verificarCodigo(correo: String, codigo: String) async throws {
+        let datos = try await api.post(
+            "auth/code/verify",
+            json: [
+                "email": correo.trimmingCharacters(in: .whitespacesAndNewlines),
+                "code": ReglasCodigo.soloDigitos(codigo),
+            ],
+            auth: false,
+            reintentar503: false
+        )
+        try guardarAcceso(datos, metodo: "codigo")
+    }
+
+    /// Alta sin contraseña (Adam, 20-12-2026): nombre completo y correo. El API crea la cuenta si falta y manda el código; la
+    /// sesión sale de `verificarCodigo`. Devuelve cuántos segundos vive el código.
+    @discardableResult
+    func registrarSinClave(nombre: String, correo: String) async throws -> Int {
+        let datos = try await api.post(
+            "auth/register",
+            json: ReglasAlta.cuerpo(nombre: nombre, correo: correo),
+            auth: false,
+            reintentar503: false
+        )
+        return ReglasCodigo.vigencia(de: datos)
+    }
+
     func registrar(_ datos: DatosRegistro) async throws {
         let respuesta = try await api.post("auth/register", json: ValidadorRegistro.cuerpo(datos), auth: false)
         try guardarAcceso(respuesta)

@@ -253,9 +253,12 @@ struct CampoAcceso: View {
         // AUTH-R7-02: con letra de accesibilidad el marcador va en su versión corta y cabe entero (antes: «Crea una contra…»).
         let textoMarcador: String = AuthRonda8.marcador(marcador, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
         let ayudaMarcador: Text = Text(textoMarcador).foregroundStyle(colorMarcador)
-        // AUTH-R6-01: con una contraseña escrita y oculta, el campo seguro lleva el texto transparente y los puntos los dibuja
-        // SwiftUI encima (`PuntosDeClave`). Vacío, el campo se ve como siempre (con su marcador).
-        let puntosPropios: Bool = AuthRonda8.mostrarPuntos(segura: segura, visible: visible, cantidad: texto.count)
+        // AUTH-R6-01: solo en la compilación de capturas (`-BT_PUNTOS_PROPIOS 1`; ver `AuthRonda8.puntosPropiosActivos`) el campo
+        // seguro lleva el texto transparente y los puntos los dibuja SwiftUI encima (`PuntosDeClave`). En un teléfono de verdad
+        // no hay capa propia: el campo del sistema trae sus puntos, su cursor y el autorrelleno, y nada se «encima» (Adam,
+        // 20-12-2026).
+        let puntosPropios: Bool = AuthRonda8.puntosPropiosActivos
+            && AuthRonda8.mostrarPuntos(segura: segura, visible: visible, cantidad: texto.count)
         Group {
             if segura && !visible {
                 SecureField("", text: $texto, prompt: ayudaMarcador)
@@ -284,6 +287,11 @@ struct CampoAcceso: View {
         }
         .accessibilityLabel(titulo)
         .accessibilityIdentifier(identificador)
+        // El campo llena TODO el alto de la caja (56 pt o más con letra grande) y su contenido va centrado en ese alto: el
+        // texto, los puntos y el marcador quedan en el mismo eje que el ojo (el `HStack` los centra a todos), y no cambian de
+        // altura al mostrar u ocultar la contraseña (el campo seguro y el de texto miden distinto por sí solos). Los puntos
+        // propios (solo en capturas) se dibujan sobre esa misma caja, no sobre el alto que cada campo quiera.
+        .frame(maxWidth: .infinity, minHeight: AuthRonda8.altoCampo(forma: forma), alignment: .leading)
         .overlay(alignment: .leading) {
             if puntosPropios {
                 PuntosDeClave(cantidad: texto.count)

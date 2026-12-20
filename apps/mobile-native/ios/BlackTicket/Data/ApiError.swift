@@ -25,6 +25,9 @@ struct ApiError: Error, LocalizedError, Equatable {
     var esSinSenal: Bool { codigo == 0 }
     var esNoAutorizado: Bool { codigo == 401 }
     var esSinPermiso: Bool { codigo == 403 }
+    /// La respuesta no vino de la API de Black Ticket sino de algo que está delante (el candado del entorno de pruebas, un
+    /// proxy, una página de error). No es un fallo de la cuenta: ni «contraseña incorrecta» ni «tu sesión venció».
+    var esDeOtroServidor: Bool { razon == Self.razonOtroServidor }
 
     static let sinConexion = ApiError(
         codigo: 0,
@@ -32,14 +35,41 @@ struct ApiError: Error, LocalizedError, Equatable {
         mensajeServidor: nil, razon: nil, codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil
     )
 
+    /// Lo que se le dice a la persona cuando contesta algo que no es la API (candado de pruebas, proxy, página de error).
+    static let mensajeSinServidor = "No pudimos conectar con Black Ticket. Intenta en un momento."
+    /// Marca en `razon` de un error que no vino de la API.
+    static let razonOtroServidor = "OTRO_SERVIDOR"
+
     static let saturado = ApiError(
         codigo: 503,
         mensaje: "El servidor está saturado. Intenta de nuevo en unos segundos.",
         mensajeServidor: nil, razon: nil, codigoError: nil, reintentarEnSegundos: 2, cuerpo: nil
     )
 
+    /// Frases con las que el candado del entorno de pruebas contesta 401 a todo («Entorno de prueba: inicia sesión en
+    /// /_acceso»). Esa respuesta no es de la API: no dice nada de la cuenta.
+    private static let marcasDeCandado = ["entorno de prueba", "/_acceso"]
+
+    /// ¿Esta respuesta 401 la dio otro servidor y no la API? La API contesta siempre un JSON de Nest (`message`, a veces
+    /// `statusCode`, `error` o `code`) y NUNCA mezcla esas frases; un proxy o un candado contesta HTML, texto suelto o su propio
+    /// JSON. Un cuerpo vacío o ausente se queda como 401 de la API (no hay con qué contradecirlo).
+    static func esRespuestaAjena(codigo: Int, cuerpo: Data?) -> Bool {
+        guard codigo == 401, let cuerpo, !cuerpo.isEmpty else { return false }
+        guard let objeto = (try? JSONSerialization.jsonObject(with: cuerpo)) as? [String: Any] else { return true }
+        let texto: String = ((objeto["message"] as? String) ?? "").lowercased()
+        return marcasDeCandado.contains { (marca: String) -> Bool in texto.contains(marca) }
+    }
+
     /// Arma el error a partir de la respuesta HTTP.
     static func desde(codigo: Int, cuerpo: Data?, reintentarEn: Int? = nil) -> ApiError {
+        if esRespuestaAjena(codigo: codigo, cuerpo: cuerpo) {
+            // Se cuenta como un fallo del servidor (502) y no como 401: así nada lo toma por «sesión vencida» ni por
+            // «credenciales malas», y las colas sin señal (puerta, taquilla) lo reintentan como cualquier otro 5xx.
+            return ApiError(
+                codigo: 502, mensaje: mensajeSinServidor, mensajeServidor: nil, razon: razonOtroServidor,
+                codigoError: nil, reintentarEnSegundos: reintentarEn, cuerpo: cuerpo
+            )
+        }
         var servidor: String?
         var codigoError: String?
         var razon: String?

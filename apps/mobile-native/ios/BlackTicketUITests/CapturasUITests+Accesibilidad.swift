@@ -165,14 +165,14 @@ extension CapturasUITests {
         if buscar([app.textFields.firstMatch], timeout: 40) != nil {
             capturar("entrar-vacio")
             if tocarIdOTexto("auth-entrar-crear-cuenta", "Crea tu cuenta") {
-                if buscar([porId("auth-registro-continuar")], timeout: 12) != nil {
+                if buscar([porId("auth-registro-crear")], timeout: 12) != nil {
                     pausa(1)
-                    capturar("crear-cuenta-paso1")
+                    capturar("crear-cuenta")
                 } else {
-                    omitir("crear-cuenta-paso1: no se abrió el registro")
+                    omitir("crear-cuenta: no se abrió el registro")
                 }
             } else {
-                omitir("crear-cuenta-paso1: no se encontró «Crea tu cuenta»")
+                omitir("crear-cuenta: no se encontró «Crea tu cuenta»")
             }
         } else {
             omitir("entrar-vacio: no apareció la pantalla Entrar")

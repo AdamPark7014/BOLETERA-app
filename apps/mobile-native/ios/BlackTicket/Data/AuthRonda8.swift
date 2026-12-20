@@ -22,6 +22,20 @@ enum AuthRonda8 {
         segura && !visible && cantidad > 0
     }
 
+    /// ¿Esta compilación dibuja los puntos propios encima del campo seguro? SOLO en la compilación de pruebas y cuando el
+    /// guion de capturas lo pide (`-BT_PUNTOS_PROPIOS 1`): el simulador no incluye el contenido de un campo seguro en las
+    /// capturas y sin los puntos la contraseña escrita parecía un campo vacío. En un teléfono de verdad (TestFlight y tiendas)
+    /// NO: ahí manda el campo del sistema, con sus puntos, su cursor y el autorrelleno. Con los dos juntos la contraseña salía
+    /// «encimada» (Adam, 20-12-2026): los puntos del sistema, los propios y, con el autorrelleno de contraseña segura, hasta el
+    /// texto de la sugerencia, todo en el mismo renglón.
+    static var puntosPropiosActivos: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "BT_PUNTOS_PROPIOS")
+        #else
+        return false
+        #endif
+    }
+
     /// Un punto por carácter escrito (con tope). Un solo «•» por carácter, sin espacios: así el ancho se parece al del campo
     /// seguro del sistema y el cursor, que sigue siendo el del campo real, queda al final de los puntos.
     static func puntosClave(cantidad: Int) -> String {
@@ -166,6 +180,8 @@ enum AuthRonda8 {
     static let ordenRegistroPaso1: [AuthCampo] = [.nombre, .apellido, .correo, .celular]
     /// Lo que se ve en «Protege tu cuenta» (paso 2), en el orden de la pantalla: la contraseña y la casilla de términos.
     static let ordenRegistroPaso2: [AuthCampo] = [.contrasenaNueva, .terminos]
+    /// Los campos del alta de dos datos (nombre completo y correo, más la casilla de términos), en el orden de la pantalla.
+    static let ordenAlta: [AuthCampo] = [.nombre, .correo, .terminos]
 
     // MARK: AUTH-R7-02 · marcadores cortos con letra grande
 

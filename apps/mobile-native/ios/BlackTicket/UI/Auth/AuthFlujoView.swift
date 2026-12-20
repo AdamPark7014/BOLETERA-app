@@ -4,12 +4,18 @@ import UIKit
 /// Todo lo que se ve sin sesión: Entrar y Crear cuenta. Fondo negro con brillo dorado, la marca de siempre.
 struct AuthFlujoView: View {
     @State private var creando = false
+    /// El código que se mandó al correo y se espera: lo abren Entrar (con código) y Crear cuenta. La pantalla del código se
+    /// apila encima de la que lo pidió; «Atrás» o «Cambiar correo» vuelven a ella.
+    @State private var codigo: CodigoModelo?
 
     var body: some View {
         NavigationStack {
-            EntrarView(alCrearCuenta: { creando = true })
+            EntrarView(alCrearCuenta: { creando = true }, alCodigo: { (m: CodigoModelo) in codigo = m })
                 .navigationDestination(isPresented: $creando) {
-                    CrearCuentaView()
+                    CrearCuentaView(alCodigo: { (m: CodigoModelo) in codigo = m })
+                }
+                .navigationDestination(item: $codigo) { (m: CodigoModelo) in
+                    CodigoView(modelo: m)
                 }
         }
         .tint(Marca.doradoSuave)
@@ -92,8 +98,15 @@ struct ZonaMensaje: View {
     }
 }
 
-/// Entrar: correo, contraseña y dos salidas («¿Olvidaste tu contraseña?» y «Crea tu cuenta»).
-/// Los errores salen por campo, después de tocarlo o de intentar entrar; el botón nunca se apaga.
+/// Cómo se entra: con el código de 6 dígitos que llega al correo (lo principal, desde el 20-12-2026) o con la contraseña (la
+/// alternativa: la usa el equipo —taquilla, puerta, promotor, admin— y quien ya tenía contraseña).
+enum ModoEntrada: Equatable {
+    case codigo
+    case contrasena
+}
+
+/// Entrar: correo y «Enviar código» (lo principal); «Entrar con contraseña» abre la contraseña con «¿Olvidaste tu contraseña?».
+/// Sale también «Crea tu cuenta». Los errores salen por campo, después de tocarlo o de intentar entrar; el botón nunca se apaga.
 ///
 /// El acomodo lo decide `MarcoAcceso`: en teléfono el botón «Entrar» queda fijo abajo (nunca tapado por el teclado) y
 /// «¿Olvidaste tu contraseña?» y el enlace de alta van en línea, a la vista; acostado, la marca con Apple y Google a un lado y
@@ -104,8 +117,13 @@ struct EntrarView: View {
     @Environment(\.piel) private var piel
 
     let alCrearCuenta: () -> Void
+    /// Se llamó a `auth/code/request` y salió: la pantalla del código va encima.
+    let alCodigo: (CodigoModelo) -> Void
 
     @State private var modelo = AuthModelo()
+    /// Lo que eligió la persona; sin elegir, el código, salvo para quien venció su sesión del equipo (esas cuentas entran con
+    /// contraseña).
+    @State private var modoElegido: ModoEntrada?
     @State private var correo = ""
     @State private var contrasena = ""
     @State private var tocoCorreo = false
@@ -118,6 +136,8 @@ struct EntrarView: View {
 
     /// La persona del equipo cuya sesión venció; `nil` en la pantalla de siempre.
     private var vencida: SesionVencidaInfo? { sesion.sesionVencidaInfo }
+
+    private var modo: ModoEntrada { modoElegido ?? (vencida != nil ? .contrasena : .codigo) }
 
     private var errCorreo: String? {
         tocoCorreo ? ValidadorRegistro.errorCorreo(correo) : nil
@@ -164,7 +184,10 @@ struct EntrarView: View {
             }
             MensajeAcceso(
                 cabecera: cabecera,
-                intro: vencida.map { TextosSesionVencida.texto(perfil: $0.perfil) } ?? "Entra para ver y mostrar tus boletos.",
+                intro: vencida.map { TextosSesionVencida.texto(perfil: $0.perfil) }
+                    ?? (modo == .codigo
+                        ? "Escribe tu correo y te mandamos un código para entrar."
+                        : "Entra con tu correo y tu contraseña."),
                 error: modelo.error, aviso: modelo.aviso,
                 esencial: vencida != nil
             )
@@ -193,7 +216,31 @@ struct EntrarView: View {
         }
     }
 
-    private var formulario: some View {
+    @ViewBuilder private var formulario: some View {
+        if modo == .codigo {
+            formularioCodigo
+        } else {
+            formularioContrasena
+        }
+    }
+
+    /// Lo principal: solo el correo. El código llega ahí; sin contraseña que recordar.
+    private var formularioCodigo: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            CampoAcceso(
+                id: .correo, identificador: "auth-entrar-correo", enfoque: $enfoque,
+                titulo: "Correo", texto: $correo, marcador: "tucorreo@ejemplo.com",
+                teclado: .emailAddress, contenido: .emailAddress, mayusculas: .never,
+                error: errCorreo,
+                alPerderEnfoque: { if !correo.isEmpty { tocoCorreo = true } },
+                alAceptar: { enviarCodigo() }
+            )
+            enlaceDeModo(titulo: "Entrar con contraseña", identificador: "auth-entrar-modo-contrasena", destino: .contrasena)
+        }
+    }
+
+    /// La alternativa: correo y contraseña, con «¿Olvidaste tu contraseña?» pegado bajo el campo (AUTH-R3-03).
+    private var formularioContrasena: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
             CampoAcceso(
                 id: .correo, identificador: "auth-entrar-correo", enfoque: $enfoque,
@@ -206,7 +253,6 @@ struct EntrarView: View {
                 siguiente: .contrasena,
                 alPerderEnfoque: { if !correo.isEmpty { tocoCorreo = true } }
             )
-            // «¿Olvidaste tu contraseña?» va pegado bajo el campo, a la derecha, y a la vista sin desplazar (AUTH-R3-03).
             VStack(alignment: .leading, spacing: 0) {
                 CampoAcceso(
                     id: .contrasena, identificador: "auth-entrar-contrasena", enfoque: $enfoque,
@@ -215,21 +261,53 @@ struct EntrarView: View {
                     alPerderEnfoque: { if !contrasena.isEmpty { tocoClave = true } },
                     alAceptar: { entrar() }
                 )
-                HStack {
-                    Spacer(minLength: 0)
-                    Button(action: olvide) {
-                        Text("¿Olvidaste tu contraseña?")
-                            .font(Tipo.secundarioSemi)
-                            .foregroundStyle(piel.acento)
-                            .multilineTextAlignment(.trailing)
-                            .frame(minHeight: Alto.toque)
-                            .contentShape(Rectangle())
+                // «Entrar con código» a la izquierda y «¿Olvidaste…?» a la derecha; con letra grande, uno bajo el otro.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Esp.m) {
+                        enlaceDeModo(titulo: "Entrar con código", identificador: "auth-entrar-modo-codigo", destino: .codigo)
+                            .fixedSize()
+                        Spacer(minLength: 0)
+                        botonOlvide
                     }
-                    .buttonStyle(EstiloPresionado())
-                    .accessibilityIdentifier("auth-entrar-olvide")
+                    VStack(alignment: .leading, spacing: 0) {
+                        enlaceDeModo(titulo: "Entrar con código", identificador: "auth-entrar-modo-codigo", destino: .codigo)
+                        botonOlvide
+                    }
                 }
             }
         }
+    }
+
+    private var botonOlvide: some View {
+        Button(action: olvide) {
+            Text("¿Olvidaste tu contraseña?")
+                .font(Tipo.secundarioSemi)
+                .foregroundStyle(piel.acento)
+                .multilineTextAlignment(.trailing)
+                .frame(minHeight: Alto.toque)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityIdentifier("auth-entrar-olvide")
+    }
+
+    /// El texto que cambia de código a contraseña y al revés. Conserva el correo escrito.
+    private func enlaceDeModo(titulo: String, identificador: String, destino: ModoEntrada) -> some View {
+        Button {
+            modoElegido = destino
+            modelo.error = nil
+            modelo.aviso = nil
+            ayudaOlvide = false
+            tocoClave = false
+        } label: {
+            Text(titulo)
+                .font(Tipo.secundarioSemi)
+                .foregroundStyle(piel.acento)
+                .frame(minHeight: Alto.toque, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityIdentifier(identificador)
     }
 
     /// «Entrar» y/o «¿Primera vez? Crea tu cuenta» (no se le ofrece a quien ya tiene cuenta y solo venció su sesión). El marco
@@ -237,8 +315,12 @@ struct EntrarView: View {
     private func botonesEntrar(_ parte: ParteAcciones) -> some View {
         VStack(spacing: Esp.s) {
             if parte != .enlace {
-                BotonBT(titulo: "Entrar", cargando: modelo.ocupado, accion: entrar)
-                    .accessibilityIdentifier("auth-entrar-boton")
+                // El mismo identificador en los dos modos: es «el botón principal de Entrar».
+                BotonBT(
+                    titulo: modo == .codigo ? "Enviar código" : "Entrar", cargando: modelo.ocupado,
+                    accion: modo == .codigo ? enviarCodigo : entrar
+                )
+                .accessibilityIdentifier("auth-entrar-boton")
             }
             if parte != .boton && vencida == nil {
                 enlaceCrearCuenta
@@ -264,6 +346,26 @@ struct EntrarView: View {
         ayudaOlvide = false
         if modelo.error != nil { modelo.error = nil }
         if modelo.aviso != nil { modelo.aviso = nil }
+    }
+
+    /// «Enviar código»: valida el correo en el teléfono y pide el código. Si salió, la pantalla del código va encima.
+    private func enviarCodigo() {
+        tocoCorreo = true
+        ayudaOlvide = false
+        guard ValidadorRegistro.errorCorreo(correo) == nil, !modelo.ocupado else {
+            if ValidadorRegistro.errorCorreo(correo) != nil {
+                enfoque = .correo
+                peticion = AuthRonda8.siguientePeticion(campo: .correo, anterior: peticion)
+                Haptica.aviso()
+            }
+            return
+        }
+        let c = correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task {
+            if let vigencia = await modelo.pedirCodigo(sesion: sesion, correo: c) {
+                alCodigo(CodigoModelo(correo: c, deAlta: false, vigenciaSegundos: vigencia))
+            }
+        }
     }
 
     private func entrar() {
