@@ -35,6 +35,25 @@ const EVENT_KEY = 'boletera_scanner_event';
 
 type GateEvent = { id: string; title: string; startsAt: string };
 
+/** La función que la puerta controla hoy: empieza hoy (día local) o empezó hace menos de 6 h; la más cercana. */
+function pickTodayEvent(list: GateEvent[], now: number): GateEvent | null {
+  let best: GateEvent | null = null;
+  let bestGap = Infinity;
+  for (const e of list) {
+    const t = Date.parse(e.startsAt);
+    if (Number.isNaN(t)) continue;
+    const sameDay = new Date(t).toDateString() === new Date(now).toDateString();
+    const justStarted = t <= now && t > now - 6 * 3_600_000;
+    if (!sameDay && !justStarted) continue;
+    const gap = Math.abs(t - now);
+    if (gap < bestGap) {
+      best = e;
+      bestGap = gap;
+    }
+  }
+  return best;
+}
+
 type QueuedScan = {
   id: string;
   raw: string;
@@ -215,7 +234,19 @@ function ScannerBody() {
       // Funciones de la organización del operador (JWT). La puerta controla UNA:
       // sin ella el API aceptaba boletos de cualquier otro evento.
       adminApi<GateEvent[]>('/taquilla/events', token)
-        .then((list) => setEvents(Array.isArray(list) ? list : []))
+        .then((list) => {
+          const all = Array.isArray(list) ? list : [];
+          setEvents(all);
+          // Sin función elegida (o la guardada ya no es de esta organización), la puerta arranca con la de hoy:
+          // el botón de la cámara no queda bloqueado en el primer paso (revisión r8, 20-12-2026).
+          const saved = fromLink ?? localStorage.getItem(EVENT_KEY);
+          if (saved && all.some((e) => e.id === saved)) return;
+          const today = pickTodayEvent(all, Date.now());
+          if (today) {
+            setEventId(today.id);
+            localStorage.setItem(EVENT_KEY, today.id);
+          }
+        })
         .catch(() => setEvents([]));
     }
     for (const item of readQueue()) seenRef.current.set(item.raw, item.at);

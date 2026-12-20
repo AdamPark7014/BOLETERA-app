@@ -121,7 +121,11 @@ export function CameraScanner({ onScan, disabled }: Props) {
       >
         {active ? 'Detener cámara' : 'Escanear con cámara'}
       </TicketButton>
-      {error ? <p className={styles.cameraNote}>{error}</p> : null}
+      {error ? (
+        <p className={styles.cameraNote}>{error}</p>
+      ) : disabled && !active ? (
+        <p className={styles.cameraHint}>Elige la función arriba para abrir la cámara.</p>
+      ) : null}
       {active ? <video ref={videoRef} className={styles.video} playsInline muted /> : null}
     </div>
   );

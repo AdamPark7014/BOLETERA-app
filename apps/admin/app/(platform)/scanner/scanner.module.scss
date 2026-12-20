@@ -881,9 +881,18 @@ $border: var(--bl-gray-300);
 
   /* Sin función elegida la cámara se ve apagada pero legible, no gris sobre gris. */
   .camera.camera :global(button):disabled {
-    border: 0;
-    background: rgba(214, 178, 122, 0.35);
-    color: rgba(18, 14, 8, 0.85);
+    /* Antes dorado lavado con texto oscuro (≈2:1, revisión r8): ahora superficie del panel, texto legible y borde
+       punteado que dice «falta un paso». */
+    border: 1px dashed rgba(214, 178, 122, 0.45);
+    background: var(--bt-pro-elevated, #1b1b20);
+    color: var(--bt-pro-text-2, #a1a1a8);
     opacity: 1;
   }
+}
+
+/* Falta un paso, no es un error: texto secundario, no rojo. */
+.cameraHint {
+  margin: 8px 0 0;
+  color: var(--bt-pro-text-2, #a1a1a8);
+  font-size: 14px;
 }
