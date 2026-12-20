@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 06:30 (México) · claude-code · cupones de campaña que no se apagaban (en main, SIN publicar)
+
+Commit 4052255e. El hilo de la app encontró que pausar o terminar una campaña no apagaba su código.
+- `gateCode` (campaign-execution.service): un CAMP-, LOY- o PS… solo vale con la campaña ACTIVA, dentro de sus fechas y
+  en su propio evento. Si no, responde con el motivo (en pausa, terminó, sin publicar o de otro evento). Lo usan el
+  cobro (`pricing.calculatePrice`) y `POST campaigns/validate-code`.
+- `usageLimit` null significa sin límite y 0 significa ningún uso, en el cobro y en validate-code.
+- Los PS… de preventa ya descuentan: el descuento sale de la campaña. Cada PS… vale una sola vez (`usedCodes`) y hasta
+  el cupo. Se marcan al abrir la orden en todos los métodos de pago, porque no tienen fila Promotion.
+- `recordPromotionUse` sube `redeemed` también con el CAMP-/LOY- de la campaña.
+- Rutas nuevas: `PATCH campaigns/:id` (nombre, fechas, cupo, límite por persona, descuento; valida y sincroniza
+  Promotion; el cupo no baja de lo usado; un porcentaje no pasa de 100) y `DELETE campaigns/:id` (solo sin usos; si ya
+  se usó responde 409 «termínala»).
+- Notado, no tocado: dos compras simultáneas con el mismo PS… pueden pasar las dos, porque `usedCodes` vive en el
+  metadata del evento y se escribe sin candado.
+- Pruebas: 122 suites, 1,083 pruebas en verde.
+
 ## 20-12-2026, 06:12 (México) · claude-code · Android Admin M-ADMIN-2b: reembolsos con `Idempotency-Key` (el API ya la reconoce) y Finanzas con «Ver la orden»
 
 Encargo del coordinador (API `5fa3e6e8`/`acf116ae` en main, aún sin publicar): `admin/orders/:id/refund` acepta `Idempotency-Key` y, si se repite, contesta el primer reembolso con `replayed: true`; FINANCE ya lee la lista y el detalle de órdenes (sin el código de cada boleto). Solo `data/Admin*` y `ui/admin`.

@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 06:30 · claude-code · cupones 4052255e (estado de campaña apaga código, 0=0, PS… descuentan, PATCH/DELETE campañas) en main SIN publicar.
 > 20-12 06:12 · claude-code · Android Admin M-ADMIN-2b: reembolso con `Idempotency-Key` (huella = importe, misma llave tras perder la respuesta, 3 intentos, `replayed` = éxito, un envío por orden), FINANCE con lista y detalle de órdenes sin códigos de boleto; 1,349 pruebas verdes en clon limpio; sin captura (emulador ocupado) y sin reembolso real. Siguiente: M-ADMIN-3 (campañas, artistas y promotores, abonos y membresías, marca).
 > 20-12 06:15 · claude-code · iOS Admin M-EVENTOS (`55e5dc70`, `b1878480`, `1975e9e1`): crear con IA o paso a paso, editar por secciones, publicar con arreglos, duplicar, cancelar con dryRun y «Recintos y mapas» (solo ADMIN, SUPER_ADMIN, VENUE_MANAGER; nunca Promotor). ios-build 50620629398 verde, 2,933 pruebas, 0 fallas; SIN capturas de lo nuevo (faltan modos en BlackTicketUITests). Detalle en BITACORA.
 > 20-12 06:10 · claude-code · reembolsos 5fa3e6e8+acf116ae (candado, idempotencia, saldo, cierre atómico, org en admin, FINANCE) en main SIN publicar; espera el sí de Adam con 3e837193, ca77faee, a7946254.
