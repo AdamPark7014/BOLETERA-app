@@ -8,6 +8,7 @@ import {
   UseGuards,
   Request,
   ForbiddenException,
+  Patch,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -167,6 +168,22 @@ export class TaquillaPosController {
   @ApiOperation({ summary: 'Mint a shareable order link' })
   async shareLink(@Request() req: { user: JwtUser }, @Param('orderId') orderId: string) {
     return await this.posService.shareLink(orderId, posOrgScope(req.user), actorOf(req.user));
+  }
+
+  /** Pone o corrige el correo del comprador de una venta ya cobrada (misma organización, auditado). */
+  @Patch('orders/:orderId/buyer')
+  @ApiOperation({ summary: 'Set or fix the buyer email of a paid box office sale' })
+  async updateBuyer(
+    @Request() req: { user: JwtUser },
+    @Param('orderId') orderId: string,
+    @Body() body: { email?: string; name?: string; phone?: string }
+  ) {
+    return await this.posService.updateBuyer(
+      orderId,
+      body ?? {},
+      posOrgScope(req.user),
+      actorOf(req.user)
+    );
   }
 
   @Get('receipt/:orderId')

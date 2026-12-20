@@ -54,3 +54,64 @@ describe('Enlace de la compra desde taquilla', () => {
     });
   });
 });
+
+describe('Correo del comprador en una venta de taquilla', () => {
+  const build = (order: Record<string, unknown> | null) => {
+    const prisma = {
+      order: {
+        findUnique: jest.fn().mockResolvedValue(order),
+        update: jest.fn().mockImplementation(({ data }) => ({
+          id: 'o1',
+          publicId: 'BT-1',
+          buyerName: 'Antes',
+          buyerPhone: null,
+          ...data,
+        })),
+      },
+      auditEvent: { create: jest.fn() },
+    };
+    const svc = new TaquillaPosService(prisma as never, {} as never, {} as never);
+    return { svc, prisma };
+  };
+  const paid = {
+    id: 'o1',
+    publicId: 'BT-1',
+    organizationId: 'org',
+    status: 'COMPLETED',
+    channel: 'TAQUILLA',
+    buyerEmail: 'taquilla+t1@pos.boletera.local',
+    buyerName: 'Antes',
+    buyerPhone: null,
+  };
+
+  it('pone el correo y lo audita con el valor anterior', async () => {
+    const { svc, prisma } = build(paid);
+    const r = await svc.updateBuyer(
+      'o1',
+      { email: ' Ana@Correo.MX ', phone: '222 123 4567' },
+      'org',
+      'u1'
+    );
+    expect(r).toEqual(
+      expect.objectContaining({ buyerEmail: 'ana@correo.mx', buyerPhone: '+522221234567' })
+    );
+    const audit = prisma.auditEvent.create.mock.calls[0][0].data;
+    expect(audit.action).toBe('pos.order_buyer_updated');
+    expect(audit.metadata.before.email).toBe('taquilla+t1@pos.boletera.local');
+  });
+
+  it('rechaza otra organización, correos inválidos y ventas no cobradas', async () => {
+    await expect(build(paid).svc.updateBuyer('o1', { email: 'a@b.mx' }, 'otra')).rejects.toThrow(
+      'Order not found'
+    );
+    await expect(
+      build(paid).svc.updateBuyer('o1', { email: 'no-es-correo' }, 'org')
+    ).rejects.toThrow('correo');
+    await expect(
+      build({ ...paid, status: 'PENDING' }).svc.updateBuyer('o1', { email: 'a@b.mx' }, 'org')
+    ).rejects.toThrow('cobrada');
+    await expect(
+      build({ ...paid, channel: 'WEB' }).svc.updateBuyer('o1', { email: 'a@b.mx' }, 'org')
+    ).rejects.toThrow('taquilla');
+  });
+});

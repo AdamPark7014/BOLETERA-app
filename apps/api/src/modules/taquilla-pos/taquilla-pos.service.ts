@@ -5,6 +5,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService, orderShareUrl } from '../orders/orders.service';
+import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isDevRuntime } from '../../common/runtime';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
 
@@ -614,6 +615,84 @@ export class TaquillaPosService {
     return { orderId: order.id, shareUrl: link.shareUrl };
   }
 
+  /**
+   * Pone o corrige el correo (y nombre o teléfono) del comprador de una venta de taquilla ya
+   * cobrada, para que le llegue el código de 6 dígitos del QR. Misma organización, auditado
+   * con el valor anterior. No toca boletos ni dinero.
+   */
+  async updateBuyer(
+    orderId: string,
+    data: { email?: string; name?: string; phone?: string },
+    organizationId?: string,
+    actorId?: string
+  ) {
+    const email = String(data?.email ?? '')
+      .trim()
+      .toLowerCase();
+    if (!isRealBuyerEmail(email) || email.length > 255) {
+      throw new BadRequestException('Escribe un correo válido.');
+    }
+    const name = data?.name === undefined ? undefined : String(data.name).trim().slice(0, 120);
+    let phone: string | null | undefined;
+    if (data?.phone !== undefined) {
+      const digits = String(data.phone).replace(/\D/g, '');
+      if (digits && digits.length < 10)
+        throw new BadRequestException('El teléfono va a 10 dígitos.');
+      phone = digits ? `+52${digits.slice(-10)}` : null;
+    }
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        publicId: true,
+        organizationId: true,
+        status: true,
+        channel: true,
+        buyerEmail: true,
+        buyerName: true,
+        buyerPhone: true,
+      },
+    });
+    if (!order || (organizationId && order.organizationId !== organizationId)) {
+      throw new BadRequestException('Order not found');
+    }
+    if (order.channel !== SalesChannel.TAQUILLA && order.channel !== SalesChannel.COURTESY) {
+      throw new BadRequestException('Solo se corrigen ventas de taquilla.');
+    }
+    if (order.status !== 'COMPLETED') {
+      throw new BadRequestException('Solo se corrige una venta cobrada.');
+    }
+    const updated = await this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        buyerEmail: email,
+        ...(name ? { buyerName: name } : {}),
+        ...(phone !== undefined ? { buyerPhone: phone } : {}),
+      },
+      select: { id: true, publicId: true, buyerEmail: true, buyerName: true, buyerPhone: true },
+    });
+    await this.prisma.auditEvent.create({
+      data: {
+        action: 'pos.order_buyer_updated',
+        entityType: 'Order',
+        entityId: order.id,
+        organizationId: order.organizationId,
+        userId: actorId,
+        metadata: {
+          before: { email: order.buyerEmail, name: order.buyerName, phone: order.buyerPhone },
+          after: { email: updated.buyerEmail, name: updated.buyerName, phone: updated.buyerPhone },
+        },
+      },
+    });
+    return {
+      orderId: updated.id,
+      publicId: updated.publicId,
+      buyerEmail: updated.buyerEmail,
+      buyerName: updated.buyerName,
+      buyerPhone: updated.buyerPhone,
+    };
+  }
+
   async generateReceipt(orderId: string, terminalId: string, organizationId?: string) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
@@ -1047,6 +1126,8 @@ export class TaquillaPosService {
         quantity: o.items.reduce((s, i) => s + i.quantity, 0),
         createdAt: o.createdAt.toISOString(),
         isComp: Boolean((o as { posOps?: { isComp?: boolean } }).posOps?.isComp),
+        /** null cuando la venta se hizo sin correo (`taquilla+…@pos.boletera.local`). */
+        buyerEmail: isRealBuyerEmail(o.buyerEmail) ? o.buyerEmail : null,
       })),
     };
   }
