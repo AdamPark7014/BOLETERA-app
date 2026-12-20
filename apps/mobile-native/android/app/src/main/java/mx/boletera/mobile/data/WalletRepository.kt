@@ -37,6 +37,7 @@ class WalletRepository(context: Context) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
+        .addInterceptor(HostDeTienda.Interceptor())
         .build()
 
     fun ordenesGuardadas(): List<String> =

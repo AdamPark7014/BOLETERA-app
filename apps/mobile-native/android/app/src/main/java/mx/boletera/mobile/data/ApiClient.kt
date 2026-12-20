@@ -39,6 +39,8 @@ class ApiClient(private val session: SessionStore) {
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS)
         .writeTimeout(12, TimeUnit.SECONDS)
+        // `X-Tenant-Host`: de qué organización es la cartelera cuando el API vive en su propio host (ver HostDeTienda).
+        .addInterceptor(HostDeTienda.Interceptor())
         .build()
 
     private val base: String

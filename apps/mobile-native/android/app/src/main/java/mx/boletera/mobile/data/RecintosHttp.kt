@@ -33,6 +33,7 @@ class RecintosHttp(private val api: ApiClient, private val session: SessionStore
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(100, TimeUnit.SECONDS)
         .writeTimeout(100, TimeUnit.SECONDS)
+        .addInterceptor(HostDeTienda.Interceptor())
         .build()
 
     private val base: String get() = BuildConfig.API_BASE_URL.trimEnd('/')
