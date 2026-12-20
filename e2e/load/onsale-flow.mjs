@@ -1,8 +1,11 @@
 /**
- * Flujo sala → apartado → orden → demo-confirm bajo carga.
+ * Flujo sala → apartado → orden → demo-confirm bajo carga, como lo hace un comprador real:
+ * sesión de invitado firmada (`POST inventory/session`), fila con esa sesión, apartado y, si el
+ * antibots pide reto (428), se resuelve la prueba de trabajo y se reintenta con el pase corto.
  * Uso:
  *   DATABASE_URL=... API_URL=http://127.0.0.1:4000/api/v1 BUYERS=500 WAVE=100 node e2e/load/onsale-flow.mjs
  */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -22,6 +25,8 @@ const API = process.env.API_URL ?? 'http://127.0.0.1:4000/api/v1';
 const BUYERS = Number(process.env.BUYERS ?? 500);
 const WAVE = Number(process.env.WAVE ?? 100);
 const CAPACITY = Number(process.env.CAPACITY ?? BUYERS);
+// Tarjeta por omisión: SPEI y OXXO se apagan cuando el proveedor no los habilita (403 «Paga con tarjeta»).
+const PAYMENT_METHOD = process.env.PAYMENT_METHOD ?? 'CARD';
 const prisma = new PrismaClient();
 const stamp = Date.now();
 const slug = `carga-${stamp}`;
@@ -126,34 +131,47 @@ async function seed() {
   return { org, event, offer };
 }
 
-async function waitPass(eventId, memberId, timeoutMs = 90_000) {
+async function waitPass(eventId, sessionId, timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const st = await (
       await fetchRetry(
-        `${API}/waiting-room/${eventId}/status?memberId=${encodeURIComponent(memberId)}`
+        `${API}/waiting-room/${eventId}/status?sessionId=${encodeURIComponent(sessionId)}`
       )
     ).json();
     if (st.admitted && st.pass) return st.pass;
-    await sleep(250);
+    await sleep(500);
   }
   throw new Error('timeout waiting pass');
 }
 
-async function oneBuyer(i, ctx, holdLat) {
-  // Pase firmado con memberId; inventory valida contra sessionId → mismo id.
-  const sessionId = `m-${i}-${stamp}`;
-  const join = await fetchRetry(`${API}/waiting-room/${ctx.event.id}/join`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ memberId: sessionId, sessionId }),
-  });
-  if (!join.ok) {
-    return { ok: false, stage: 'join', status: join.status, s5: join.status >= 500 };
+function leadingZeroBits(buf) {
+  let bits = 0;
+  for (const byte of buf) {
+    if (byte === 0) {
+      bits += 8;
+      continue;
+    }
+    for (let i = 7; i >= 0; i--) {
+      if ((byte >> i) & 1) return bits;
+      bits++;
+    }
   }
-  const pass = await waitPass(ctx.event.id, sessionId);
-  const t0 = performance.now();
-  const holdRes = await fetchRetry(`${API}/inventory/holds`, {
+  return bits;
+}
+
+/** Prueba de trabajo del reto antibots: sha256(salt:challengeId:counter) con `bits` ceros al frente. */
+function solvePow({ salt, challengeId, bits }) {
+  for (let counter = 0; ; counter++) {
+    const digest = createHash('sha256').update(`${salt}:${challengeId}:${counter}`).digest();
+    if (leadingZeroBits(digest) >= bits) return String(counter);
+  }
+}
+
+const challenges = { asked: 0, solved: 0 };
+
+async function hold(ctx, sessionId, pass, clearanceToken) {
+  return fetchRetry(`${API}/inventory/holds`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -162,8 +180,51 @@ async function oneBuyer(i, ctx, holdLat) {
       quantity: 1,
       sessionId,
       queuePass: pass,
+      ...(clearanceToken ? { clearanceToken } : {}),
     }),
   });
+}
+
+async function oneBuyer(i, ctx, holdLat) {
+  // Sesión de invitado firmada por el servidor: la fila y el apartado la exigen.
+  const ses = await fetchRetry(`${API}/inventory/session`, { method: 'POST' });
+  if (!ses.ok) return { ok: false, stage: 'session', status: ses.status, s5: ses.status >= 500 };
+  const { sessionId } = await ses.json();
+  const join = await fetchRetry(`${API}/waiting-room/${ctx.event.id}/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId }),
+  });
+  if (!join.ok) {
+    return { ok: false, stage: 'join', status: join.status, s5: join.status >= 500 };
+  }
+  const pass = await waitPass(ctx.event.id, sessionId);
+  const t0 = performance.now();
+  let holdRes = await hold(ctx, sessionId, pass);
+  if (holdRes.status === 428) {
+    challenges.asked++;
+    const body = await holdRes.json().catch(() => ({}));
+    if (!body.challenge?.challengeId) {
+      return { ok: false, stage: 'challenge', status: 428, s5: false };
+    }
+    const counter = solvePow(body.challenge);
+    const solved = await fetchRetry(`${API}/inventory/challenge/solve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, challengeId: body.challenge.challengeId, counter }),
+    });
+    if (!solved.ok) {
+      return {
+        ok: false,
+        stage: 'challenge-solve',
+        status: solved.status,
+        s5: solved.status >= 500,
+      };
+    }
+    challenges.solved++;
+    const { clearanceToken } = await solved.json();
+    holdRes = await hold(ctx, sessionId, pass, clearanceToken);
+  }
   holdLat.push(performance.now() - t0);
   if (!holdRes.ok) {
     return { ok: false, stage: 'hold', status: holdRes.status, s5: holdRes.status >= 500 };
@@ -184,11 +245,18 @@ async function oneBuyer(i, ctx, holdLat) {
       holdIds,
       buyerName: `Carga ${i}`,
       buyerEmail: `carga-${i}-${stamp}@load.local`,
-      paymentMethod: 'SPEI',
+      paymentMethod: PAYMENT_METHOD,
     }),
   });
   if (!orderRes.ok) {
-    return { ok: false, stage: 'order', status: orderRes.status, s5: orderRes.status >= 500 };
+    const detail = (await orderRes.text().catch(() => '')).slice(0, 160);
+    return {
+      ok: false,
+      stage: 'order',
+      status: orderRes.status,
+      s5: orderRes.status >= 500,
+      detail,
+    };
   }
   const order = await orderRes.json();
   const publicId = order.publicId ?? order.order?.publicId;
@@ -247,7 +315,16 @@ const sold = await prisma.ticket.count({ where: { eventId: ctx.event.id, status:
 const ok = results.filter((r) => r.ok).length;
 const s5 = results.filter((r) => r.s5).length;
 const fail = results.length - ok;
-const oversell = sold > CAPACITY;
+// La emisión de boletos va en segundo plano: al terminar la ola puede haber órdenes pagadas cuyos
+// boletos aún no pasan a SOLD. La sobreventa se mide con lo vendido en órdenes completadas.
+const completedQty =
+  (
+    await prisma.orderItem.aggregate({
+      where: { order: { eventId: ctx.event.id, status: 'COMPLETED' } },
+      _sum: { quantity: true },
+    })
+  )._sum.quantity ?? 0;
+const oversell = Math.max(sold, completedQty) > CAPACITY;
 const byStage = {};
 for (const r of results.filter((x) => !x.ok)) {
   byStage[r.stage] = (byStage[r.stage] ?? 0) + 1;
@@ -258,12 +335,16 @@ const summary = {
   fail,
   s5xx: s5,
   sold,
+  sold_in_orders: completedQty,
   capacity: CAPACITY,
   oversell,
   hold_p50_ms: pct(holdLat, 0.5),
   hold_p95_ms: pct(holdLat, 0.95),
   hold_n: holdLat.length,
   fail_by_stage: byStage,
+  challenges,
+  // Las tres primeras fallas con su respuesta: sin esto, «order: 5000» no dice por qué.
+  first_failures: results.filter((r) => !r.ok).slice(0, 3),
 };
 console.log(JSON.stringify(summary));
 

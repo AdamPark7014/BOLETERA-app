@@ -49,7 +49,7 @@ Fuente: `C:\dev\tmp\boletera-demo\PRUEBA-AL-LIMITE.md` (14-11-2026) y medición 
 
 Concurrent-hold 100 compradores: **0 sobreventa** (1 ACTIVE / 1 HELD).
 
-Después (código nuevo en repo): pendiente de rebuild del contenedor API; ver `.ai/drafts/resultado-09.md`.
+Después: ver «Después — medido 20-12-2026» abajo.
 
 ## Después (objetivo / verificación)
 
@@ -63,6 +63,29 @@ Tras caché Redis + singleflight, ETag, reintento web en 503, pase de fila atado
 | Lectura cartelera/ficha | Sube vs ~110/170 rps gracias a Redis (medir con `catalog-read.mjs`) |
 
 Repite con ~5,000 y ~20,000 compradores simulados (sala + apartado + confirmación demo) y anota la fila «después» en la tabla de arriba.
+
+### Después — medido 20-12-2026 (laptop, sin Docker para la API)
+
+API compilada (`dist`) en `:4010` con Postgres 17 nativo y Redis 7 (contenedor `bt-redis-demo`), throttle alto
+(`THROTTLE_LIMIT`, `THROTTLE_BURST_LIMIT`, `HOLD_THROTTLE_LIMIT`, `GUEST_SESSION_ISSUE_LIMIT`,
+`WAITING_ROOM_JOIN_LIMIT`, `WAITING_ROOM_STATUS_LIMIT`, `HUMAN_CHALLENGE_ISSUE_LIMIT` en 1,000,000),
+`PRISMA_CONNECTION_LIMIT=40`, `NODE_ENV=development` y `PAYMENTS_DEMO=1`. Flujo completo por comprador con
+`e2e/load/onsale-flow.mjs`: sesión firmada → fila → reto antibots (prueba de trabajo) → apartado → orden con tarjeta →
+confirmación demo. Todos los compradores salen de la misma máquina y resuelven su reto ahí mismo.
+
+| Escenario                       | Compraron | Fallaron            | 5xx | Sobreventa | Apartado p50 / p95 | Duración |
+| ------------------------------- | --------: | ------------------- | --: | ---------- | ------------------ | -------: |
+| 5,000 compradores, 15,000 lug.  |     5,000 | 0                   |   0 | No         | 17.7 s / 21.8 s    |  7.3 min |
+| 20,000 compradores, 15,000 lug. |    15,000 | 5,000 (409 agotado) |   0 | No         | 34.0 s / 43.6 s    |   28 min |
+
+- Con 20,000 contra 15,000 se vendieron exactamente 15,000 (órdenes completadas) y los 5,000 restantes recibieron 409
+  al apartar: 0 sobreventa, 0 errores 5xx.
+- La latencia del apartado incluye resolver el reto antibots en la misma laptop que corre la API, la base y los 20,000
+  clientes: no es lo que vería un comprador real; sirve para comparar rondas en esta máquina.
+- Los boletos pasan a `SOLD` en segundo plano: al terminar la ola el conteo de `SOLD` va atrás de las órdenes pagadas.
+- Trampas: sin los límites por variable de arriba todo muere en 429 desde una sola IP; con el `.env` raíz la API toma
+  `NODE_ENV=production` y rechaza el pago demo (403 «Paga con tarjeta»). SPEI/OXXO solo existen con Banorte real: el
+  script paga con tarjeta por omisión (`PAYMENT_METHOD`).
 
 ## Pool de Prisma
 
