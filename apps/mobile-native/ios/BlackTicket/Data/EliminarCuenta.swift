@@ -16,45 +16,60 @@ import Observation
 //    ya se gastaron aunque la baja no se hiciera).
 //  - 409 SOLE_ADMIN, ACTIVE_RESALE, PENDING_PAYOUT y TRY_AGAIN: se muestra su mensaje.
 //  - Con 200 sí se borra todo lo que hay en el teléfono (ver `LimpiezaLocal`).
+//  - Una cuenta SIN contraseña (entra con código al correo) confirma con ese código: `POST auth/code/request` y luego la baja con
+//    `{ code }`. El código es de un solo uso y el API lo gasta ANTES de revisar el resto: tras un rechazo de negocio (boletos
+//    futuros, reventa activa…) la segunda llamada necesita un código NUEVO, igual que con Google o Apple.
 
 /// Con qué se demuestra que la cuenta es de quien la pide borrar.
 enum MetodoReauth: String, Equatable, CaseIterable {
     case contrasena
     case google
     case apple
+    /// El código de 6 dígitos que llega al correo (cuentas sin contraseña). Su `rawValue` es el mismo «codigo» con que se guarda
+    /// la forma de entrar (`SessionStore.metodoDeAcceso`).
+    case codigo
 
     /// El proveedor social de este método, si lo es.
     var proveedor: ProveedorSocial? {
         switch self {
-        case .contrasena: return nil
+        case .contrasena, .codigo: return nil
         case .google: return .google
         case .apple: return .apple
         }
     }
 
-    /// Lo que el API llama a este método en `methods` («password», «google», «apple»).
+    /// Lo que el API llama a este método en `methods` («password», «google», «apple», «code»).
     init?(claveDelApi: String) {
         switch claveDelApi.lowercased() {
         case "password": self = .contrasena
         case "google": self = .google
         case "apple": self = .apple
+        case "code": self = .codigo
         default: return nil
         }
     }
 
-    /// «Google», «Apple»; para la contraseña, «tu contraseña».
-    var nombre: String { proveedor?.nombre ?? "tu contraseña" }
+    /// «Google», «Apple»; para la contraseña, «tu contraseña»; para el código, «el código de tu correo».
+    var nombre: String {
+        switch self {
+        case .contrasena: return "tu contraseña"
+        case .codigo: return "el código de tu correo"
+        case .google, .apple: return proveedor?.nombre ?? "tu contraseña"
+        }
+    }
 }
 
 /// La reconfirmación que se manda. Nada de esto se imprime.
 enum Reautenticacion: CustomStringConvertible, CustomDebugStringConvertible {
     case contrasena(String)
     case social(PruebaSocial)
+    case codigo(String)
 
     var description: String {
         switch self {
         case .contrasena: return "Reautenticacion.contrasena(•••)"
         case .social(let prueba): return "Reautenticacion.social(\(prueba.proveedor.rawValue), •••)"
+        case .codigo: return "Reautenticacion.codigo(•••)"
         }
     }
     var debugDescription: String { description }
@@ -69,6 +84,11 @@ enum Reautenticacion: CustomStringConvertible, CustomDebugStringConvertible {
 
     var esContrasena: Bool {
         if case .contrasena = self { return true }
+        return false
+    }
+
+    var esCodigo: Bool {
+        if case .codigo = self { return true }
         return false
     }
 }
@@ -93,6 +113,8 @@ struct BoletoPorPerder: Equatable, Identifiable {
 enum MotivoBaja: Equatable {
     case contrasenaIncorrecta
     case identidadIncorrecta
+    /// El código del correo no coincide, venció o se agotaron los intentos.
+    case codigoIncorrecto
     case faltaCredencial
     case adminUnico
     case reventaActiva
@@ -139,7 +161,14 @@ enum BajaLogica {
             return ["password": clave]
         case .social(let prueba):
             return ["provider": prueba.proveedor.clave, "idToken": prueba.idToken, "nonce": prueba.nonce]
+        case .codigo(let codigo):
+            return ["code": String(codigo.filter { $0.isASCII && $0.isNumber })]
         }
+    }
+
+    /// Los 6 dígitos que se escriben: solo cifras, sin espacios ni guiones (aunque se pegue «123 456»).
+    static func codigoLimpio(_ texto: String) -> String {
+        String(String(texto.filter { $0.isASCII && $0.isNumber }).prefix(6))
     }
 
     /// `confirmar=true` acepta perder los boletos de eventos que aún no pasan.
@@ -259,6 +288,8 @@ enum BajaLogica {
             let texto: String
             if metodos.contains(.contrasena) {
                 texto = "Escribe tu contraseña para eliminar tu cuenta."
+            } else if metodos.contains(.codigo) && !metodos.contains(.apple) && !metodos.contains(.google) {
+                texto = "Te mandamos un código a tu correo. Escríbelo para eliminar tu cuenta."
             } else if metodos.contains(.apple) && !metodos.contains(.google) {
                 texto = "Tu cuenta entra con Apple. Confírmala con Apple para eliminarla."
             } else {
@@ -286,6 +317,11 @@ enum BajaLogica {
             if usada?.esContrasena == true {
                 return .rechazada(RechazoBaja(motivo: .contrasenaIncorrecta, mensaje: "La contraseña no es correcta."))
             }
+            if usada?.esCodigo == true {
+                return .rechazada(RechazoBaja(
+                    motivo: .codigoIncorrecto, mensaje: delServidor ?? "No pudimos validar el código. Pide uno nuevo."
+                ))
+            }
             return .rechazada(RechazoBaja(
                 motivo: .identidadIncorrecta,
                 mensaje: delServidor ?? "No pudimos confirmar tu identidad. Inténtalo de nuevo."
@@ -295,6 +331,13 @@ enum BajaLogica {
             let proveedor: ProveedorSocial = usada?.proveedor ?? .google
             return .rechazada(RechazoBaja(
                 motivo: .identidadIncorrecta, mensaje: ErroresSociales.deApi(e, proveedor: proveedor).mensaje
+            ))
+        }
+        // El código del correo que no coincide, venció o se agotó llega como un 400 con su texto («El código no coincide. Te
+        // quedan 2 intentos.»), sin `code`: se marca en el campo del código.
+        if e.codigo == 400 && usada?.esCodigo == true {
+            return .rechazada(RechazoBaja(
+                motivo: .codigoIncorrecto, mensaje: delServidor ?? "El código no coincide. Pide uno nuevo."
             ))
         }
         if e.codigo == 403 {
@@ -321,10 +364,29 @@ enum BajaLogica {
 
 protocol ServicioBaja {
     func eliminar(_ reauth: Reautenticacion, confirmar: Bool) async throws -> ResultadoBaja
+    /// Manda al correo de la cuenta el código de 6 dígitos con el que se confirma la baja (cuentas sin contraseña).
+    func pedirCodigo() async throws
+}
+
+extension ServicioBaja {
+    func pedirCodigo() async throws {}
 }
 
 struct BajaApi: ServicioBaja {
     let api: ApiClient
+    /// El correo de la cuenta: a él llega el código.
+    var correo: String? = nil
+
+    /// `POST auth/code/request`. Un 503 aquí es «no podemos mandar códigos», no saturación: sin reintentos.
+    func pedirCodigo() async throws {
+        guard let correo, !correo.isEmpty else {
+            throw ApiError(
+                codigo: 400, mensaje: "No encontramos el correo de tu cuenta. Escribe a soporte para eliminarla.",
+                mensajeServidor: nil, razon: nil, codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil
+            )
+        }
+        _ = try await api.post("auth/code/request", json: ["email": correo], auth: false, reintentar503: false)
+    }
 
     func eliminar(_ reauth: Reautenticacion, confirmar: Bool) async throws -> ResultadoBaja {
         do {
@@ -365,6 +427,15 @@ struct EstadoBaja: Equatable {
     var sesionVencida = false
     var boletos: [BoletoPorPerder] = []
     var totalBoletos = 0
+    /// Los 6 dígitos que se escriben (método `.codigo`).
+    var codigo = ""
+    /// Ya se mandó un código al correo (y todavía no se gastó).
+    var codigoPedido = false
+    var pidiendoCodigo = false
+    /// Error que se marca EN el campo del código.
+    var errorCodigo: String?
+    /// El código del correo es una forma válida de confirmar para esta cuenta (entró con código, o el API lo ofreció).
+    var ofreceCodigo = false
 }
 
 /// Lo que pasa en la hoja de «Eliminar mi cuenta», sin pantallas ni red: se prueba sin Mac ni simulador de red.
@@ -395,7 +466,7 @@ final class FlujoBaja {
     }
 
     private static func disponible(_ metodo: MetodoReauth, _ disponibles: Set<MetodoReauth>) -> Bool {
-        metodo == .contrasena || disponibles.contains(metodo)
+        metodo == .contrasena || metodo == .codigo || disponibles.contains(metodo)
     }
 
     private static func mensajeSinProveedor(_ metodo: MetodoReauth) -> String {
@@ -405,6 +476,7 @@ final class FlujoBaja {
 
     private static func estadoInicial(metodo: MetodoReauth, disponibles: Set<MetodoReauth>) -> EstadoBaja {
         var inicial = EstadoBaja(metodo: metodo)
+        inicial.ofreceCodigo = metodo == .codigo
         if !disponible(metodo, disponibles) {
             inicial.soloSoporte = true
             inicial.mensaje = mensajeSinProveedor(metodo)
@@ -418,6 +490,29 @@ final class FlujoBaja {
         estado.mensaje = nil
     }
 
+    func escribirCodigo(_ texto: String) {
+        estado.codigo = BajaLogica.codigoLimpio(texto)
+        estado.errorCodigo = nil
+        estado.mensaje = nil
+    }
+
+    /// «Mandarme el código» / «Mandar otro código»: un código nuevo al correo de la cuenta. Un envío a la vez.
+    func pedirCodigo() async {
+        guard !estado.pidiendoCodigo, !estado.enviando, estado.paso != .eliminada, !estado.soloSoporte else { return }
+        estado.pidiendoCodigo = true
+        estado.mensaje = nil
+        estado.errorCodigo = nil
+        defer { estado.pidiendoCodigo = false }
+        do {
+            try await servicio.pedirCodigo()
+            estado.codigoPedido = true
+            estado.codigo = ""
+        } catch {
+            if esCancelacion(error) { return }
+            estado.mensaje = (error as? ApiError)?.mensaje ?? "No pudimos mandarte el código. Inténtalo de nuevo."
+        }
+    }
+
     /// La persona escoge con qué confirmar (una cuenta que tiene contraseña Y Google pide la contraseña aunque haya
     /// entrado con Google). Con un proveedor no disponible en esta versión no se puede escoger.
     func cambiarMetodo(_ nuevo: MetodoReauth) {
@@ -428,6 +523,9 @@ final class FlujoBaja {
         estado.errorContrasena = nil
         estado.soloSoporte = false
         estado.contrasena = ""
+        estado.codigo = ""
+        estado.codigoPedido = false
+        estado.errorCodigo = nil
     }
 
     /// Vuelve al principio (la persona cerró la hoja o dijo «Conservar mi cuenta»).
@@ -444,6 +542,17 @@ final class FlujoBaja {
         if inicio.metodo == .contrasena && inicio.contrasena.isEmpty {
             estado.errorContrasena = "Escribe tu contraseña."
             return
+        }
+        if inicio.metodo == .codigo {
+            // Primero se pide el código; después se escribe y se confirma.
+            if !inicio.codigoPedido {
+                await pedirCodigo()
+                return
+            }
+            if inicio.codigo.count != 6 {
+                estado.errorCodigo = "Escribe los 6 dígitos del código."
+                return
+            }
         }
         estado.enviando = true
         estado.mensaje = nil
@@ -466,6 +575,8 @@ final class FlujoBaja {
                     estado.mensaje = mensaje
                     return
                 }
+            } else if estado.metodo == .codigo {
+                reauth = .codigo(estado.codigo)
             } else {
                 reauth = .contrasena(estado.contrasena)
             }
@@ -491,8 +602,22 @@ final class FlujoBaja {
             estado.paso = .confirmarBoletos
             estado.boletos = boletos
             estado.totalBoletos = total
+            // El API gastó el código antes de contar los boletos: la segunda llamada pide uno nuevo.
+            quemarCodigo()
         case .rechazada(let rechazo):
             switch rechazo.motivo {
+            case .codigoIncorrecto:
+                estado.errorCodigo = rechazo.mensaje
+                // Si el código se agotó o venció hay que pedir otro; si solo no coincidía, se puede volver a escribir.
+                let texto: String = rechazo.mensaje.lowercased()
+                if texto.contains("nuevo") || texto.contains("venci") {
+                    estado.codigoPedido = false
+                    estado.codigo = ""
+                }
+            case .adminUnico, .reventaActiva, .depositoPendiente, .reintentar:
+                estado.mensaje = rechazo.mensaje
+                estado.soloSoporte = rechazo.soloSoporte
+                quemarCodigo()
             case .contrasenaIncorrecta:
                 // Si ya estaba en la lista de boletos, vuelve al campo para que se vea dónde falló.
                 estado.paso = .pedirCredencial
@@ -509,9 +634,18 @@ final class FlujoBaja {
         }
     }
 
+    /// El código del correo es de un solo uso: ya se gastó, hay que pedir otro.
+    private func quemarCodigo() {
+        guard estado.metodo == .codigo else { return }
+        estado.codigo = ""
+        estado.codigoPedido = false
+        estado.errorCodigo = nil
+    }
+
     /// El API pidió otra forma de confirmar que la que se usó (la cuenta tiene o no contraseña).
     private func cambiarDeMetodo(_ rechazo: RechazoBaja) {
         var nuevo: MetodoReauth?
+        if rechazo.metodos.contains(.codigo) { estado.ofreceCodigo = true }
         if rechazo.metodos.contains(.contrasena) {
             nuevo = .contrasena
         } else {
@@ -521,6 +655,9 @@ final class FlujoBaja {
             estado.metodo = nuevo
             estado.mensaje = rechazo.mensaje
             estado.contrasena = ""
+            estado.codigo = ""
+            estado.codigoPedido = false
+            estado.errorCodigo = nil
             estado.paso = .pedirCredencial
         } else {
             let pedido = rechazo.metodos.first ?? .google

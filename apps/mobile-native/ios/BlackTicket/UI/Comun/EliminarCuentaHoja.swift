@@ -21,7 +21,7 @@ struct EliminarCuentaHoja: View {
 
     init(sesion: SessionStore) {
         _flujo = State(initialValue: FlujoBaja(
-            servicio: BajaApi(api: sesion.api),
+            servicio: BajaApi(api: sesion.api, correo: sesion.usuario?.email),
             metodoInicial: sesion.metodoDeAcceso,
             disponibles: DisponibilidadSocial.compartida.metodosDeReauth,
             // En cuanto el servidor confirma, se borra lo del teléfono y se sale: no depende de que la hoja siga aquí.
@@ -64,6 +64,8 @@ struct EliminarCuentaHoja: View {
                     Text("Tu cuenta entra con \(proveedor.nombre). Te pediremos confirmar con tu cuenta de \(proveedor.nombre).")
                         .font(Tipo.cuerpo).foregroundStyle(piel.tinta)
                         .fixedSize(horizontal: false, vertical: true)
+                } else if estado.metodo == .codigo {
+                    campoDelCodigo
                 } else {
                     Text("Para eliminarla, confirma que eres tú.").font(Tipo.cuerpo).foregroundStyle(piel.tinta)
                     CampoBT(
@@ -82,7 +84,10 @@ struct EliminarCuentaHoja: View {
                 if estado.soloSoporte {
                     BotonBT(titulo: "Escribir a soporte", accion: escribirASoporte)
                 } else {
-                    BotonBT(titulo: textoDelBoton(boletos: false), cargando: estado.enviando, peligro: true, accion: confirmar)
+                    BotonBT(
+                        titulo: textoDelBoton(boletos: false), cargando: estado.enviando || estado.pidiendoCodigo,
+                        peligro: true, accion: confirmar
+                    )
                     if !estado.enviando { alternativas }
                 }
                 BotonBT(titulo: "Conservar mi cuenta", estilo: .texto, accion: conservar)
@@ -92,12 +97,45 @@ struct EliminarCuentaHoja: View {
         }
     }
 
+    /// El código de 6 dígitos que llega al correo (cuentas sin contraseña). Mientras no se pida, solo se explica; cuando ya se
+    /// mandó, se escribe aquí y se puede pedir otro.
+    @ViewBuilder
+    private var campoDelCodigo: some View {
+        if estado.codigoPedido {
+            Text("Te mandamos un código de 6 dígitos a tu correo. Escríbelo para confirmar que eres tú.")
+                .font(Tipo.cuerpo).foregroundStyle(piel.tinta)
+                .fixedSize(horizontal: false, vertical: true)
+            CampoBT(
+                titulo: "Código de 6 dígitos",
+                texto: Binding(get: { estado.codigo }, set: { flujo.escribirCodigo($0) }),
+                marcador: "123456", teclado: .numberPad, contenido: .oneTimeCode, mayusculas: .never, corregir: false,
+                error: estado.errorCodigo,
+                alAceptar: { confirmar() }
+            )
+            .disabled(estado.enviando)
+            BotonBT(titulo: "Mandarme otro código", estilo: .texto, cargando: estado.pidiendoCodigo) {
+                Task { await flujo.pedirCodigo() }
+            }
+            .disabled(estado.enviando)
+        } else {
+            Text("Para eliminarla, confirma que eres tú: te mandamos un código de 6 dígitos a tu correo.")
+                .font(Tipo.cuerpo).foregroundStyle(piel.tinta)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     /// Una cuenta con contraseña Y Google pide la contraseña aunque se haya entrado con Google: se puede escoger.
     @ViewBuilder
     private var alternativas: some View {
         if estado.metodo != .contrasena {
             BotonBT(titulo: "Usar mi contraseña", estilo: .texto) { flujo.cambiarMetodo(.contrasena) }
+            if estado.ofreceCodigo && estado.metodo != .codigo {
+                BotonBT(titulo: "Confirmar con un código al correo", estilo: .texto) { flujo.cambiarMetodo(.codigo) }
+            }
         } else {
+            if estado.ofreceCodigo {
+                BotonBT(titulo: "Confirmar con un código al correo", estilo: .texto) { flujo.cambiarMetodo(.codigo) }
+            }
             if DisponibilidadSocial.compartida.apple {
                 BotonBT(titulo: "Confirmar con Apple", estilo: .texto) { flujo.cambiarMetodo(.apple) }
             }
@@ -124,10 +162,17 @@ struct EliminarCuentaHoja: View {
                 Text(faltan == 1 ? "Y 1 boleto más." : "Y \(faltan) boletos más.")
                     .font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
             }
+            if estado.metodo == .codigo {
+                // El código del paso anterior ya se gastó: para eliminar se pide uno nuevo.
+                campoDelCodigo
+            }
             mensaje
 
             VStack(spacing: Esp.s) {
-                BotonBT(titulo: textoDelBoton(boletos: true), cargando: estado.enviando, peligro: true, accion: confirmar)
+                BotonBT(
+                    titulo: textoDelBoton(boletos: true), cargando: estado.enviando || estado.pidiendoCodigo,
+                    peligro: true, accion: confirmar
+                )
                 BotonBT(titulo: "Conservar mi cuenta", estilo: .texto, accion: conservar)
                     .disabled(estado.enviando)
             }
@@ -147,6 +192,8 @@ struct EliminarCuentaHoja: View {
 
     private func textoDelBoton(boletos: Bool) -> String {
         if let proveedor = estado.metodo.proveedor { return "Confirmar con \(proveedor.nombre) y eliminar" }
+        // Con código, el primer toque lo manda al correo y el segundo elimina.
+        if estado.metodo == .codigo && !estado.codigoPedido { return "Mandarme el código" }
         return boletos ? "Eliminar y perder mis boletos" : "Eliminar mi cuenta"
     }
 
