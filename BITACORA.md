@@ -11,6 +11,19 @@ misma imagen que la que está en uso. Dejé `experiencebt-admin:rollback-2026122
 hilo de ExperienceBT publicó hace media hora. Los contenedores `ebt-*` siguen arriba. Disco: de 5.4 a 8.2 GB libres;
 alcanza para el próximo despliegue de Black Ticket (pide 6).
 
+## 20-12-2026, 02:30 (México) · claude-code · ronda 9 y páginas para tiendas (sin desplegar)
+
+- **Tiendas (pedido del coordinador):** página pública `/eliminar-cuenta` (Google Play la pide) y privacidad/términos
+  leyendo los datos del operador de `apps/web/lib/legal-datos.ts`; mientras falte uno, la página lo dice con la lista
+  (antes, en producción, quedaban «[X]» sin aviso). INAI → Secretaría Anticorrupción y Buen Gobierno (ley 20-03-2025);
+  pagos: CentumPay (Efevoo). Lo que solo Adam puede dar: `docs/legal/DATOS-PENDIENTES.md`. El portero 401 no se tocó.
+  Commit a4d77da9.
+- **Ronda 9** (revisores frescos sobre r9): tienda 5.5, panel 5.3. Arreglado: alertas del tablero debajo de las cifras
+  (270e2229); «Invitar» en Equipo, que estaba hecho y sin conectar (a3826a35); «Configurar cuenta» de Organización se
+  ocultaba en el teléfono por usar la clase del botón de la cabecera (6b793d6a).
+- Pendiente de estructura (no de color): navegación doble del panel (pastillas + barra), controles antes del mapa en
+  el paso de lugares, cifras del tablero que no cuadran entre sí, filtros/búsqueda en Eventos.
+
 ## 20-12-2026, 01:45 (México) · claude-code · API ola 1 de la app premium (`2eb131b9`, sin publicar) y CI
 
 Adam: «la app de plano yo creo es como un 4 de 10… analiza y ejecuta todo lo que falte para ser una boletera premium».
