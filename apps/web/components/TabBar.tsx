@@ -22,6 +22,11 @@ const HIDDEN_PREFIXES = [
   '/abonos',
 ];
 
+/** ¿La barra inferior se ve en esta ruta? El encabezado lo usa para no repetir la lupa donde ya está «Buscar». */
+export function tabBarShown(pathname: string): boolean {
+  return !HIDDEN_PREFIXES.some((p) => pathname.startsWith(p));
+}
+
 type Tab = { id: string; label: string; href: string; icon: React.ReactNode };
 
 const ICONS = {
@@ -66,7 +71,7 @@ export function TabBar() {
     return () => window.removeEventListener('bt:cuenta-tab', on);
   }, []);
 
-  if (HIDDEN_PREFIXES.some((p) => pathname.startsWith(p))) return null;
+  if (!tabBarShown(pathname)) return null;
 
   const tabs: Tab[] = [
     { id: 'explore', label: 'Explorar', href: '/', icon: ICONS.explore },

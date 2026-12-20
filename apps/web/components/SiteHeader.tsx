@@ -7,7 +7,7 @@ import { BrandLogo } from '@boletera/ui';
 import { getStoredUser, type AuthUser } from '@/lib/auth';
 import styles from './SiteHeader.module.scss';
 import { SearchBox } from '@/components/search/SearchBox';
-import { TabBar } from '@/components/TabBar';
+import { TabBar, tabBarShown } from '@/components/TabBar';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -122,7 +122,8 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
           )}
 
           <div className={styles.actions}>
-            {!compact && pathname !== '/' && !pathname.startsWith('/buscar') ? (
+            {/* La lupa solo donde no está la barra inferior (que ya trae «Buscar»): revisor 19-12. */}
+            {!compact && !tabBarShown(pathname) ? (
               <Link href="/buscar" className={styles.searchLink} aria-label="Buscar eventos">
                 <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                   <circle cx="11" cy="11" r="6.5" />
