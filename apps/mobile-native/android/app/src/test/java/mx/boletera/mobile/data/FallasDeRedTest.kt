@@ -64,4 +64,43 @@ class FallasDeRedTest {
         assertTrue(avisoDeCopias(CausaDeFalla.SERVIDOR).startsWith("No pudimos actualizar tus boletos"))
         assertFalse(avisoDeCopias(CausaDeFalla.SERVIDOR).contains("Sin señal"))
     }
+
+    // ── El candado del entorno de prueba no es la API ──
+
+    private val candado = """{"message":"Entorno de prueba: inicia sesión en /_acceso"}"""
+
+    @Test fun unCuatrocientosUnoDelCandadoNoEsLaSesionNiLaContrasena() {
+        assertTrue(esBloqueoDeEntorno(401, candado))
+        val e = ApiClient.parseError(401, candado)
+        assertEquals(503, e.code) // no es 401: no cierra la sesión ni gasta el token de renovación
+        assertEquals(CODIGO_ENTORNO_BLOQUEADO, e.errorCode)
+        assertEquals("No pudimos conectar con Black Ticket. Intenta en un momento.", e.message)
+        assertEquals(CausaDeFalla.SERVIDOR, causaDeFalla(e))
+        assertEquals(MENSAJE_SIN_CONEXION_CON_BT, textoDeFalla(e, "cargar tus boletos"))
+    }
+
+    @Test fun unCuatrocientosUnoDeUnaPaginaHtmlTampocoEsLaApi() {
+        assertTrue(esBloqueoDeEntorno(401, "<html><body>Acceso</body></html>"))
+        assertEquals(503, ApiClient.parseError(401, "<html>login</html>").code)
+        assertTrue(esBloqueoDeEntorno(401, """{"detalle":"ir a /_acceso"}"""))
+    }
+
+    @Test fun unCuatrocientosUnoDeLaApiDeVerdadSigueSiendoLaSesion() {
+        val nest = """{"statusCode":401,"message":"Invalid credentials","error":"Unauthorized"}"""
+        assertFalse(esBloqueoDeEntorno(401, nest))
+        assertEquals(401, ApiClient.parseError(401, nest).code)
+        assertFalse(esBloqueoDeEntorno(401, """{"message":"Unauthorized"}"""))
+        assertFalse(esBloqueoDeEntorno(401, ""))
+        assertFalse(esBloqueoDeEntorno(401, null))
+        // Solo el 401 cuenta: un 403 o un 404 con ese texto se tratan como siempre.
+        assertFalse(esBloqueoDeEntorno(403, candado))
+        assertEquals(403, ApiClient.parseError(403, candado).code)
+    }
+
+    @Test fun alEntrarConCodigoElCandadoDiceNoPudimosConectar() {
+        val e = ApiClient.parseError(401, candado)
+        assertEquals(MENSAJE_SIN_CONEXION_CON_BT, errorDeCodigo(e).mensaje)
+        // Y no el «No podemos mandar códigos» de un 503 de la API.
+        assertFalse(errorDeCodigo(e).mensaje.contains("códigos"))
+    }
 }

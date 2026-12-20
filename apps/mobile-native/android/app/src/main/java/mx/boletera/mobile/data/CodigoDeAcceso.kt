@@ -131,6 +131,7 @@ fun errorDeCodigo(e: Throwable?): ErrorCodigo {
     val texto = e.message
     val bajo = texto.lowercase()
     return when {
+        e.errorCode == CODIGO_ENTORNO_BLOQUEADO -> ErrorCodigo.Otro(MENSAJE_SIN_CONEXION_CON_BT)
         e.code == 429 -> ErrorCodigo.Limite
         e.code == 503 -> ErrorCodigo.SinServicio(
             if (bajo.contains("código") || bajo.contains("codigo")) texto

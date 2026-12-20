@@ -25,6 +25,33 @@ fun causaDeFalla(e: Throwable?): CausaDeFalla = when (e) {
     else -> CausaDeFalla.OTRA
 }
 
+/** Lo que se dice cuando algo que NO es la API (el candado del entorno de prueba, un proxy) contesta en su lugar. */
+const val MENSAJE_SIN_CONEXION_CON_BT = "No pudimos conectar con Black Ticket. Intenta en un momento."
+
+/** `errorCode` de la [ApiException] que sustituye a un 401 que no viene de la API. */
+const val CODIGO_ENTORNO_BLOQUEADO = "ENTORNO_BLOQUEADO"
+
+/**
+ * ¿Este 401 NO viene de la API? El candado del entorno de prueba (el «portero» de Traefik) contesta 401 con
+ * `{"message":"Entorno de prueba: inicia sesión en /_acceso"}` antes de que la petición llegue a la API; un proxy o una página
+ * de acceso contesta con HTML. La API de verdad siempre contesta 401 en JSON de Nest (`statusCode`, `error`) con SU mensaje.
+ * Un 401 así no es «correo o contraseña incorrectos» ni «tu sesión venció»: ni la credencial ni el token tuvieron la culpa, y
+ * jamás debe cerrar la sesión ni gastar el token de renovación.
+ */
+fun esBloqueoDeEntorno(codigoHttp: Int, cuerpo: String?): Boolean {
+    if (codigoHttp != 401) return false
+    val t = cuerpo?.trim().orEmpty()
+    if (t.isEmpty()) return false
+    if (t.contains("/_acceso", ignoreCase = true)) return true
+    val json = runCatching { org.json.JSONObject(t) }.getOrNull() ?: return true // 401 que no es JSON: no lo mandó la API
+    if (json.has("statusCode") || json.has("error")) return false // forma de error de la API (Nest)
+    return json.optString("message").trim().startsWith("Entorno de prueba", ignoreCase = true)
+}
+
+/** La falla que se levanta en lugar del 401 de un candado: 503 (no es sesión) con el texto de «no pudimos conectar». */
+fun fallaDeEntornoBloqueado(cuerpo: String?): ApiException =
+    ApiException(code = 503, message = MENSAJE_SIN_CONEXION_CON_BT, errorCode = CODIGO_ENTORNO_BLOQUEADO, body = cuerpo?.takeIf { it.isNotBlank() })
+
 /** Respuestas por omisión del servidor (NestJS y proxies): están en inglés y nunca deben llegar a la pantalla. */
 private val TEXTOS_EN_INGLES = setOf(
     "internal server error", "unauthorized", "forbidden", "not found", "bad request", "conflict", "too many requests",
@@ -59,7 +86,12 @@ fun mensajePorCodigo(codigo: Int): String = when (codigo) {
  * Lo que se le dice a la persona cuando [e] impidió [queSeIntentaba] («cargar tus boletos»): una frase en español, con
  * punto final, que distingue sin señal de error del servidor. Nunca el cuerpo crudo de la respuesta.
  */
-fun textoDeFalla(e: Throwable?, queSeIntentaba: String): String = when (causaDeFalla(e)) {
+fun textoDeFalla(e: Throwable?, queSeIntentaba: String): String = when {
+    e is ApiException && e.errorCode == CODIGO_ENTORNO_BLOQUEADO -> MENSAJE_SIN_CONEXION_CON_BT
+    else -> textoPorCausa(e, queSeIntentaba)
+}
+
+private fun textoPorCausa(e: Throwable?, queSeIntentaba: String): String = when (causaDeFalla(e)) {
     CausaDeFalla.SIN_SENAL -> "Sin señal. Revisa tu conexión e inténtalo de nuevo."
     CausaDeFalla.SESION -> "Tu sesión venció. Vuelve a entrar."
     CausaDeFalla.SERVIDOR -> "No pudimos $queSeIntentaba: el servidor no responde. Inténtalo en un momento."

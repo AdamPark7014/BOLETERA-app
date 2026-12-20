@@ -108,6 +108,7 @@ class WalletRepository(context: Context) {
             }.build()
             http.newCall(req).execute().use { res ->
                 val cuerpo = res.body?.string().orEmpty()
+                if (esBloqueoDeEntorno(res.code, cuerpo)) throw WalletException(MENSAJE_SIN_CONEXION_CON_BT, 503)
                 if (!res.isSuccessful) throw WalletException(mensajeDeError(res.code, cuerpo), res.code)
                 parseOrderWallet(JSONObject(cuerpo))
             }
@@ -128,6 +129,7 @@ class WalletRepository(context: Context) {
                 .build()
             http.newCall(req).execute().use { res ->
                 val cuerpo = res.body?.string().orEmpty()
+                if (esBloqueoDeEntorno(res.code, cuerpo)) throw WalletException(MENSAJE_SIN_CONEXION_CON_BT, 503)
                 if (!res.isSuccessful) {
                     // En «mis boletos» un 401 es la sesión, no «este boleto no es de esta cuenta».
                     val texto = if (res.code == 401) "Tu sesión venció. Vuelve a entrar." else mensajeDeError(res.code, cuerpo)

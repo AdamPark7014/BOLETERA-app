@@ -102,7 +102,7 @@ class ApiClient(private val session: SessionStore) {
                     val bytes = res.body?.bytes() ?: ByteArray(0)
                     if (!res.isSuccessful) {
                         val error = parseError(res.code, bytes.toString(Charsets.UTF_8))
-                        if (res.code == 401 && tokenUsado != null && !yaRenovo && session.refreshToken() != null) {
+                        if (error.code == 401 && tokenUsado != null && !yaRenovo && session.refreshToken() != null) {
                             renovar = error
                             return@use
                         }
@@ -166,7 +166,8 @@ class ApiClient(private val session: SessionStore) {
                     val wait = res.header("Retry-After")?.toIntOrNull()
                     val error = parseError(res.code, raw, wait)
                     // 401 con sesión y token de renovación: se intenta renovar UNA vez y se repite (fuera del `use`).
-                    if (res.code == 401 && tokenUsado != null && !yaRenovo && session.refreshToken() != null) {
+                    // Un 401 del candado del entorno de prueba ya viene convertido (no es 401): ahí no se renueva ni se sale.
+                    if (error.code == 401 && tokenUsado != null && !yaRenovo && session.refreshToken() != null) {
                         renovar = error
                         return@use
                     }
@@ -216,6 +217,7 @@ class ApiClient(private val session: SessionStore) {
         private val renovacion = Mutex()
 
         fun parseError(code: Int, raw: String, retryAfterSeconds: Int? = null): ApiException {
+            if (esBloqueoDeEntorno(code, raw)) return fallaDeEntornoBloqueado(raw)
             val o = runCatching { JSONObject(raw) }.getOrNull()
             // Un 5xx NUNCA enseña el cuerpo del servidor («Internal server error»): siempre el texto en español de la app
             // (COMP-A4-03). En los demás códigos se usa el mensaje propio del servidor salvo que sea uno técnico.
