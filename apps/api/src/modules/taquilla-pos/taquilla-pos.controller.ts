@@ -159,6 +159,16 @@ export class TaquillaPosController {
     return await this.posService.processPayment(data.orderId, data.paymentData);
   }
 
+  /**
+   * Enlace nuevo de la orden para mandarla por WhatsApp o correo (`{ shareUrl }`). El enlace
+   * abre la compra; para ver el QR sigue pidiendo el código de 6 dígitos del correo.
+   */
+  @Post('orders/:orderId/share-link')
+  @ApiOperation({ summary: 'Mint a shareable order link' })
+  async shareLink(@Request() req: { user: JwtUser }, @Param('orderId') orderId: string) {
+    return await this.posService.shareLink(orderId, posOrgScope(req.user), actorOf(req.user));
+  }
+
   @Get('receipt/:orderId')
   @ApiOperation({ summary: 'Generate receipt' })
   async generateReceipt(

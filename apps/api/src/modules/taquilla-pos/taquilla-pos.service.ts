@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
-import { OrdersService } from '../orders/orders.service';
+import { OrdersService, orderShareUrl } from '../orders/orders.service';
 import { isDevRuntime } from '../../common/runtime';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
 
@@ -493,9 +493,14 @@ export class TaquillaPosService {
     const processingTime = (Date.now() - startTime) / 1000;
     this.logger.log(`POS checkout ${processingTime.toFixed(2)}s → ${order.publicId}`);
 
+    // Enlace para mandarle la compra al cliente por WhatsApp o correo. Solo el token de la
+    // orden: el `deviceToken` NO sale de aquí, así que el QR sigue pidiendo el código del correo.
+    const accessToken = (order as { accessToken?: string }).accessToken ?? null;
     return {
       orderId: order.id,
       publicId: order.publicId,
+      /** `{WEB_URL}/orders/{publicId}?t=…`; null si fue una repetición (pedir `orders/:id/share-link`). */
+      shareUrl: accessToken ? orderShareUrl(order.publicId, accessToken) : null,
       total: Number(order.totalAmount),
       subtotal: Number(order.subtotal),
       fees: Number(order.fees),
@@ -590,6 +595,23 @@ export class TaquillaPosService {
       legacy: true,
       note: 'Use POST /taquilla/checkout — payment is captured during order creation',
     };
+  }
+
+  /** Enlace nuevo para reenviar la compra (reimpresión o el cobro no lo trajo). */
+  async shareLink(orderId: string, organizationId?: string, actorId?: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { id: true, organizationId: true, status: true, channel: true },
+    });
+    if (!order || (organizationId && order.organizationId !== organizationId)) {
+      throw new BadRequestException('Order not found');
+    }
+    if (order.status !== 'COMPLETED') {
+      throw new BadRequestException('Solo se comparte una venta cobrada.');
+    }
+    const link = await this.orders.mintShareLink(order.id);
+    this.logger.log(`POS enlace nuevo de la orden ${order.id} (por ${actorId ?? 'desconocido'})`);
+    return { orderId: order.id, shareUrl: link.shareUrl };
   }
 
   async generateReceipt(orderId: string, terminalId: string, organizationId?: string) {

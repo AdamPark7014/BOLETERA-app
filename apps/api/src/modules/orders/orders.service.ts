@@ -83,6 +83,13 @@ initDefaultProviders();
 /** Comisión de respaldo si la organización no la tiene configurada. */
 
 /** Vigencia del enlace de consulta que recibe el comprador invitado. */
+/** `{WEB_URL}/orders/{publicId}?t={token}`: el mismo enlace que lleva el correo de confirmación. */
+export function orderShareUrl(publicId: string, accessToken?: string | null): string {
+  const web = String(process.env.WEB_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const base = `${web}/orders/${encodeURIComponent(publicId)}`;
+  return accessToken ? `${base}?t=${encodeURIComponent(accessToken)}` : base;
+}
+
 const ACCESS_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Gracia del token anterior tras rotarlo al enviar el correo de confirmación. */
@@ -1673,6 +1680,30 @@ export class OrdersService {
     }
 
     throw new ForbiddenException('No tienes acceso a esta orden');
+  }
+
+  /**
+   * Enlace nuevo de la orden para mandarlo por WhatsApp o correo desde taquilla
+   * (`{WEB_URL}/orders/{publicId}?t=…`). El texto del token solo existe al crearlo, así
+   * que se rota como en el correo de confirmación: el anterior sigue valiendo 24 h.
+   * Abre la orden, no los boletos: para ver el QR sigue pidiendo el código del correo.
+   */
+  async mintShareLink(orderId: string): Promise<{ shareUrl: string; accessToken: string }> {
+    const token = randomBytes(32).toString('base64url');
+    const previous = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { publicId: true, accessTokenHash: true },
+    });
+    if (!previous) throw new NotFoundException('Order not found');
+    await this.prisma.order.update({
+      where: { id: orderId },
+      data: {
+        accessTokenHash: this.hashToken(token),
+        accessTokenAt: new Date(),
+        accessTokenPrevHash: previous.accessTokenHash ?? null,
+      },
+    });
+    return { shareUrl: orderShareUrl(previous.publicId, token), accessToken: token };
   }
 
   /**
