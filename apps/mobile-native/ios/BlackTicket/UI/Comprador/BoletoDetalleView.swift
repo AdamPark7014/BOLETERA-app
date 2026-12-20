@@ -58,7 +58,7 @@ struct BoletoDetalleView: View {
 
     /// Teléfono en horizontal: poca altura. El QR se achica y va primero para que se vea entero sin deslizar.
     private var enHorizontal: Bool { claseVertical == .compact }
-    private var ladoDelCodigo: CGFloat { enHorizontal ? 150 : 240 }
+    private var ladoDelCodigo: CGFloat { enHorizontal ? 150 : (piel.v2 ? 300 : 240) }
 
     init(modelo: BoletosModelo, eventoId: String, boletoInicial: String? = nil) {
         self.modelo = modelo
@@ -158,7 +158,31 @@ struct BoletoDetalleView: View {
         .scrollIndicators(.hidden)
     }
 
+    @ViewBuilder
     private func cabecera(_ evento: WalletEvent) -> some View {
+        if piel.v2 { cabeceraV2(evento) } else { cabeceraClasica(evento) }
+    }
+
+    /// v2: el nombre del evento en el rol de título y debajo, cuándo y dónde; sin mayúsculas gritadas.
+    private func cabeceraV2(_ evento: WalletEvent) -> some View {
+        VStack(alignment: .leading, spacing: Esp.mini) {
+            Text(evento.title)
+                .btRol(BtLetra.title)
+                .foregroundStyle(piel.bt.text1)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            let linea = CompradorBoletosLogica.lineaFechaYRecinto(evento)
+            if !linea.isEmpty {
+                Text(linea)
+                    .btRol(BtLetra.callout)
+                    .foregroundStyle(piel.bt.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func cabeceraClasica(_ evento: WalletEvent) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             // Con letra grande el título baja un escalón para no partirse en 3 renglones (COMP-R3-02).
             Text(evento.title.uppercased())
@@ -244,7 +268,64 @@ struct BoletoDetalleView: View {
 
     // MARK: Acciones
 
+    @ViewBuilder
     private func seccionAcciones(_ boleto: WalletTicket, _ cartera: Wallet) -> some View {
+        if piel.v2 { accionesV2(boleto, cartera) } else { accionesClasicas(boleto, cartera) }
+    }
+
+    /// v2: SOLO dos acciones a la vista (Transferir y Poner en reventa, en contorno: el protagonista es el QR) y lo demás
+    /// (reenviar, PDF) en el menú «Más».
+    private func accionesV2(_ boleto: WalletTicket, _ cartera: Wallet) -> some View {
+        let activo: Bool = boleto.esUtilizable
+        let permitido: PermisoTransferir = permiso(de: boleto)
+        let resumen = BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion)
+        let yaPaso: Bool = CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt)
+        let folio: String? = boleto.orderPublicId
+        return VStack(spacing: Esp.s) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Esp.s) {
+                    botonTransferir(resumen, activo: activo, permitido: permitido)
+                    botonReventa(resumen, activo: activo, yaPaso: yaPaso, permitido: permitido)
+                }
+                VStack(spacing: Esp.s) {
+                    botonTransferir(resumen, activo: activo, permitido: permitido)
+                    botonReventa(resumen, activo: activo, yaPaso: yaPaso, permitido: permitido)
+                }
+            }
+            if let folio {
+                Menu {
+                    Button {
+                        hoja = .reenviar(folio: folio, evento: cartera.event.title)
+                    } label: { Label { Text("Reenviar boletos") } icon: { Image("ph_envelope_simple") } }
+                    Button {
+                        descargarPdf(folio)
+                    } label: { Label { Text("Descargar PDF") } icon: { Image("ph_download_simple") } }
+                } label: {
+                    HStack(spacing: Esp.s) {
+                        IconoBT("ph_dots_three", tam: 22, relleno: false)
+                        Text("Más").btRol(BtLetra.bodyStrong)
+                    }
+                    .foregroundStyle(piel.bt.text2)
+                    .frame(maxWidth: .infinity, minHeight: BtTamano.tactilMinimo)
+                    .contentShape(Rectangle())
+                }
+                .disabled(!activo || extras.preparandoPdf)
+                .accessibilityLabel("Más acciones del boleto")
+            }
+        }
+    }
+
+    private func botonTransferir(_ resumen: BoletoResumen, activo: Bool, permitido: PermisoTransferir) -> some View {
+        BotonSecundario(titulo: "Transferir", icono: "paperplane.fill") { hoja = .transferir(resumen) }
+            .disabled(!activo || permitido != .permitida)
+    }
+
+    private func botonReventa(_ resumen: BoletoResumen, activo: Bool, yaPaso: Bool, permitido: PermisoTransferir) -> some View {
+        BotonSecundario(titulo: "Poner en reventa", icono: "tag.fill") { hoja = .reventa(resumen) }
+            .disabled(!activo || yaPaso || estaOfrecido(permitido))
+    }
+
+    private func accionesClasicas(_ boleto: WalletTicket, _ cartera: Wallet) -> some View {
         let activo: Bool = boleto.esUtilizable
         let permitido: PermisoTransferir = permiso(de: boleto)
         let resumen = BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion)

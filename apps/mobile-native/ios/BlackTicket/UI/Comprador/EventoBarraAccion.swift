@@ -11,6 +11,8 @@ struct EventoBarraAccion: View {
     @Environment(\.dynamicTypeSize) private var tamano
     let modelo: EventoModelo
     let evento: EventoCatalogo
+    /// «Elegir boletos» (sistema v2, todavía sin zona): lleva al mapa o a la lista de zonas. Los demás perfiles no lo usan.
+    var alElegirBoletos: () -> Void = {}
     @State private var verDesglose = false
     /// Lo que mide de verdad la fila del total y «Comprar» (0 = todavía sin medir): con él se decide si caben en una fila.
     @State private var anchoDeLaFila: CGFloat = 0
@@ -142,7 +144,16 @@ struct EventoBarraAccion: View {
 
     /// Mientras no hay zona elegida (la ficha ya no elige una de antemano): una línea con el botón APAGADO pero legible,
     /// no transparente: relleno gris liso (3:1 contra la barra) y letra clara (4.5:1), MAPA-R5-04. Android: «Elige una zona».
+    @ViewBuilder
     private var elegirZona: some View {
+        if piel.v2 {
+            EventoElegirBoletosV2(evento: evento, accion: alElegirBoletos)
+        } else {
+            elegirZonaClasica
+        }
+    }
+
+    private var elegirZonaClasica: some View {
         Text("Elige una zona")
             .font(Tipografia.texto(16, .bold))
             .foregroundStyle(Color(hex: BotonApagado.tinta))

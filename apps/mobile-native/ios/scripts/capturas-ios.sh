@@ -70,7 +70,7 @@ if command -v xcbeautify > /dev/null 2>&1; then PRETTY=xcbeautify; else PRETTY=c
 
 # --- Qué simulador y qué variantes lleva cada grupo -----------------------------------------------------------
 # Campos de cada variante, separados por «|»:
-#   variante | orientación | letra (0 normal, 1 grande AX L, 2 máxima AX XXXL) | apariencia | perfiles | ventas de la taquilla | método de compra
+#   variante | orientación | letra (0 normal, 1 grande AX L, 2 máxima AX XXXL) | apariencia | perfiles | ventas de la taquilla | método de compra | apariencia de la app
 # Ventas de la taquilla (BT_VENTAS): exacto, cambio, tarjeta y mixto, en ese orden, en la base desechable de ESTA máquina
 # (cada grupo tiene la suya; las cifras «Quedan N» y el Corte de una variante no las toca otro grupo).
 VENTAS_COMPLETAS="exacto,cambio,tarjeta,mixto"
@@ -118,6 +118,39 @@ case "$GRUPO" in
     ;;
 esac
 
+# --- Fase 1 de iOS (comprador, sistema v2): PERFILES=fase1 cambia las variantes del grupo --------------------------
+# Con `-f perfiles=fase1` cada grupo saca SOLO el comprador (recorrido y compra) en Noche y en Marfil, y con la letra normal o
+# la grande, en un iPhone de 402 pt (16 Pro) o de 375 pt (mini o SE). El grupo solo decide qué combinación le toca:
+#   iphone-vertical      Noche y Marfil, letra normal, 402 pt        iphone-letra-grande   Noche y Marfil, AX L, 402 pt
+#   iphone-horizontal    Noche y Marfil, letra normal, 375 pt        iphone-accesibilidad  Noche y Marfil, AX L, 375 pt
+# Noche NO manda nada a la app (es la que trae por omisión) y el teléfono va en claro; Marfil manda `-apariencia claro` y el teléfono
+# va en oscuro: así se ve que la app sigue su propia marca y no la del sistema. Campo 8 de la variante: apariencia que se le manda.
+SIM_FAMILIA="$FAMILIA"
+if [[ ",$PERFILES," == *",fase1,"* ]]; then
+  PERFILES=""
+  FASE1_PERFILES="comprador,compra"
+  case "$GRUPO" in
+    iphone-vertical)
+      VARIANTES=("noche-402|vertical|0|light|$FASE1_PERFILES||tarjeta|" "marfil-402|vertical|0|dark|$FASE1_PERFILES||tarjeta|claro")
+      ;;
+    iphone-letra-grande)
+      VARIANTES=("noche-ax-402|vertical|1|light|$FASE1_PERFILES||tarjeta|" "marfil-ax-402|vertical|1|dark|$FASE1_PERFILES||tarjeta|claro")
+      ;;
+    iphone-horizontal)
+      SIM_FAMILIA=iphone-375
+      VARIANTES=("noche-375|vertical|0|light|$FASE1_PERFILES||tarjeta|" "marfil-375|vertical|0|dark|$FASE1_PERFILES||tarjeta|claro")
+      ;;
+    iphone-accesibilidad)
+      SIM_FAMILIA=iphone-375
+      VARIANTES=("noche-ax-375|vertical|1|light|$FASE1_PERFILES||tarjeta|" "marfil-ax-375|vertical|1|dark|$FASE1_PERFILES||tarjeta|claro")
+      ;;
+    *)
+      echo "::error::perfiles=fase1 solo existe en iphone-vertical, iphone-letra-grande, iphone-horizontal e iphone-accesibilidad"
+      exit 2
+      ;;
+  esac
+fi
+
 # --- Compilar las pruebas una sola vez ------------------------------------------------------------------------
 FIRMA=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM=)
 
@@ -143,9 +176,9 @@ if [ "$COMPILO" -ne 0 ]; then
 fi
 
 # --- Simulador ------------------------------------------------------------------------------------------------
-echo "::group::[$GRUPO] Crear y arrancar el simulador ($FAMILIA)"
-SALIDA_SIM="$(python3 "$IOS_DIR/scripts/simulador-capturas.py" "$FAMILIA" "BlackTicket-capturas-$FAMILIA")" || {
-  echo "::error::No se pudo crear un simulador de la familia $FAMILIA"
+echo "::group::[$GRUPO] Crear y arrancar el simulador ($SIM_FAMILIA)"
+SALIDA_SIM="$(python3 "$IOS_DIR/scripts/simulador-capturas.py" "$SIM_FAMILIA" "BlackTicket-capturas-$SIM_FAMILIA")" || {
+  echo "::error::No se pudo crear un simulador de la familia $SIM_FAMILIA"
   exit 1
 }
 UDID="${SALIDA_SIM%%$'\t'*}"
@@ -330,7 +363,7 @@ correr_fase() {
 # --- Una vuelta por variante ----------------------------------------------------------------------------------
 TOTAL_VARIANTES=0
 for ENTRADA in "${VARIANTES[@]}"; do
-  IFS='|' read -r VAR ORIENT LETRA APARIENCIA BASE VENTAS METODO <<< "$ENTRADA"
+  IFS='|' read -r VAR ORIENT LETRA APARIENCIA BASE VENTAS METODO APP_APAR <<< "$ENTRADA"
   VARIANTE="$SLUG-$VAR"
   LISTA="$(perfiles_de "$VAR" "$BASE")"
   [ -n "$LISTA" ] || { echo "[$VARIANTE] ningún perfil pedido para esta variante; se omite"; continue; }
@@ -365,6 +398,8 @@ for ENTRADA in "${VARIANTES[@]}"; do
   # La compra de las capturas (testCompra) solo se autoriza en la fase 2; el método rota entre variantes.
   export TEST_RUNNER_BT_COMPRA=0
   export TEST_RUNNER_BT_COMPRA_METODO="${METODO:-tarjeta}"
+  # Apariencia que se le manda a la app (`-apariencia claro|oscuro`); vacío = la que trae por omisión (Noche en el comprador).
+  export TEST_RUNNER_BT_APARIENCIA_APP="${APP_APAR:-}"
 
   for FASE in 1 2 3 4 5; do
     DE_LA_FASE="$(perfiles_de_fase "$FASE" "$LISTA")"
@@ -424,7 +459,7 @@ xcrun simctl delete "$UDID" || true
 # (compra, estados, maxima y movimiento no son un perfil: se cuentan por el nombre de sus capturas.)
 FALTAN=0
 for ENTRADA in "${VARIANTES[@]}"; do
-  IFS='|' read -r VAR ORIENT LETRA APARIENCIA BASE VENTAS METODO <<< "$ENTRADA"
+  IFS='|' read -r VAR ORIENT LETRA APARIENCIA BASE VENTAS METODO APP_APAR <<< "$ENTRADA"
   VARIANTE="$SLUG-$VAR"
   LISTA="$(perfiles_de "$VAR" "$BASE")"
   for P in $(echo "$LISTA" | tr ',' ' '); do

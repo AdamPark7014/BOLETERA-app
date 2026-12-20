@@ -134,7 +134,7 @@ struct CodigoRotativoView: View {
             }
         }
         .frame(width: lado, height: lado)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Color.white, in: RoundedRectangle(cornerRadius: piel.v2 ? BtRadio.md : 16, style: .continuous))
         .accessibilityLabel("Código QR del boleto. Cambia cada \(RotatingTicketCode.rotationSeconds) segundos.")
     }
 

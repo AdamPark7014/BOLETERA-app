@@ -107,10 +107,11 @@ final class ComunR8DialogoYPerfilTests: XCTestCase {
         XCTAssertFalse(DialogoCierre.botonesEnFila(ancho: 520, letraGrande: true))
     }
 
-    /// COMP-R6-02: «Apariencia · Siempre oscura» no tenía flecha ni hacía nada. Solo el admin la ve.
+    /// COMP-R6-02: «Apariencia · Siempre oscura» no tenía flecha ni hacía nada. La ven donde se puede cambiar: el admin y, desde el
+    /// sistema v2 (Fase 1, Noche y Marfil), el comprador.
     func testLaFilaDeAparienciaSoloExisteDondeSePuedeCambiar() {
         XCTAssertTrue(PerfilFilasR8.muestraApariencia(perfil: .admin))
-        XCTAssertFalse(PerfilFilasR8.muestraApariencia(perfil: .comprador))
+        XCTAssertTrue(PerfilFilasR8.muestraApariencia(perfil: .comprador))
         XCTAssertFalse(PerfilFilasR8.muestraApariencia(perfil: .promotor))
         XCTAssertFalse(PerfilFilasR8.muestraApariencia(perfil: .taquilla))
         XCTAssertFalse(PerfilFilasR8.muestraApariencia(perfil: .puerta))

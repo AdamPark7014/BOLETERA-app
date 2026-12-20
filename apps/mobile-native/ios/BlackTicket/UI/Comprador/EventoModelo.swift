@@ -289,7 +289,7 @@ final class EventoModelo {
         tareaMapa = Task { [weak self] in
             let leido: MapaListo? = await Task.detached(priority: .userInitiated) { () -> MapaListo? in
                 guard let mapa = parseMapaDeFicha(datos: datos) else { return nil }
-                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas)
+                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas, paleta: PaletaMapa.oro)
                 return MapaListo(mapa: mapa, zonas: zonas, pintura: PinturaMapa(mapa: mapa, zonas: zonas))
             }.value
             guard let self, !Task.isCancelled, self.mapaUi.eventId == eventId else { return }
@@ -309,7 +309,7 @@ final class EventoModelo {
         tareaMapa?.cancel()
         tareaMapa = Task { [weak self] in
             let vista: MapaListo = await Task.detached(priority: .userInitiated) { () -> MapaListo in
-                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas)
+                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas, paleta: PaletaMapa.oro)
                 return MapaListo(mapa: mapa, zonas: zonas, pintura: PinturaMapa(mapa: mapa, zonas: zonas))
             }.value
             guard let self, !Task.isCancelled, self.mapaUi.eventId == eventId else { return }

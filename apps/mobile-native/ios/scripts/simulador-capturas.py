@@ -9,6 +9,7 @@ ningún tipo de la familia se pudo crear.
 Familias (de la que Adam pidió a la que sirve si la imagen de macOS no la trae):
   iphone  ->  «iPhone 16 Pro» (vertical y horizontal, letra grande y oscuro); si no, el iPhone Pro de número más
               alto (sin Max), luego cualquier iPhone numerado.
+  iphone-375 ->  iPhone de 375 pt de ancho (Fase 1 del sistema v2): «iPhone 13 mini», «iPhone 12 mini» o «iPhone SE (3rd generation)».
   ipad    ->  iPad de 11 pulgadas (Pro M4, Air M2/M3, Pro 3.ª gen.); si no, de 13 pulgadas; si no, cualquier iPad.
 
 No se fija ningún nombre a mano porque cada imagen de macOS trae los suyos: se toma el runtime de iOS MÁS NUEVO y se
@@ -77,7 +78,7 @@ def candidatos_ipad(nombres):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("iphone", "ipad"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("iphone", "iphone-375", "ipad"):
         print(__doc__, file=sys.stderr)
         return 2
     familia = sys.argv[1]
@@ -102,7 +103,13 @@ def main():
         if t.get("name") and t.get("identifier"):
             tipos[t["name"]] = t["identifier"]
 
-    orden = candidatos_iphone(list(tipos)) if familia == "iphone" else candidatos_ipad(list(tipos))
+    if familia == "iphone":
+        orden = candidatos_iphone(list(tipos))
+    elif familia == "iphone-375":
+        deseados = ["iPhone 13 mini", "iPhone 12 mini", "iPhone SE (3rd generation)"]
+        orden = [n for n in deseados if n in tipos] + [n for n in candidatos_iphone(list(tipos)) if n not in deseados]
+    else:
+        orden = candidatos_ipad(list(tipos))
     for nombre in orden:
         r = simctl("create", nombre_nuevo, tipos[nombre], runtime)
         udid = r.stdout.strip()

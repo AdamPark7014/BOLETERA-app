@@ -44,7 +44,7 @@ struct CheckoutResumen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            reloj
+            if !piel.v2 { reloj }
         }
         .tarjeta(piel)
     }
@@ -86,6 +86,7 @@ struct CheckoutFormulario: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if piel.v2 { CheckoutHeroeV2(modelo: modelo) }
             CheckoutResumen(modelo: modelo)
             if modelo.vencido {
                 vencido
@@ -95,7 +96,7 @@ struct CheckoutFormulario: View {
             }
             CheckoutDatos(modelo: modelo)
             CheckoutMetodos(modelo: modelo)
-            CheckoutTotal(modelo: modelo)
+            if !piel.v2 { CheckoutTotal(modelo: modelo) }
             if modelo.apartado.config.demo {
                 BannerAviso(texto: "Modo demostración: no se hace ningún cargo real.", tipo: .info)
             }
@@ -647,6 +648,38 @@ struct CheckoutPagado: View {
     let alTerminar: () -> Void
 
     var body: some View {
+        if piel.v2 { v2 } else { clasica }
+    }
+
+    private var v2: some View {
+        VStack(spacing: Esp.m) {
+            CheckoutPagadoV2(titulo: modelo.apartado.evento.title)
+            if sesion.usuario == nil {
+                BannerAviso(
+                    texto: "Te enviamos los boletos a \(modelo.correo). Entra con ese correo para verlos aquí.",
+                    tipo: .info
+                )
+            } else {
+                BotonPrincipal(titulo: "Ver mis boletos", icono: "ticket.fill") {
+                    let folio: String? = modelo.orden?.publicId
+                    alTerminar()
+                    nav?.irABoletos(abrirOrden: folio)
+                    cerrarHoja?()
+                }
+                .accessibilityIdentifier("checkout.ver-mis-boletos")
+            }
+            BotonSecundario(titulo: "Seguir explorando") {
+                alTerminar()
+                cerrarHoja?()
+            }
+            .accessibilityIdentifier("checkout.seguir-explorando")
+        }
+        .padding(.vertical, 8)
+        .padding(.top, PagoRonda8.margenSuperiorConfirmacion(ancho: medidas.ancho, alto: medidas.alto))
+        .frame(maxWidth: .infinity)
+    }
+
+    private var clasica: some View {
         VStack(spacing: 14) {
             IconoBT("checkmark.seal.fill", tam: 66)
                 .font(.system(size: 60))

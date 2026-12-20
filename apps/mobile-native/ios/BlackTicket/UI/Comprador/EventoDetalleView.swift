@@ -10,6 +10,10 @@ struct EventoDetalleView: View {
     /// El servidor tiene el asistente encendido (`GET smart-search/status`): solo entonces aparece su botón.
     @State private var asistenteActivo = false
     @State private var verAsistente = false
+    /// Sistema v2: el cartel va a sangre y los botones flotan sobre él; la barra de navegación del sistema se oculta
+    /// (lo decide `EventoContenido`, que sabe cómo se reparte la ficha).
+    @State private var conHeroe = false
+    @Environment(\.dismiss) private var cerrar
 
     /// `ofertaSugerida` y `cantidadSugerida` vienen del aviso de la lista de espera: la ficha abre con esa zona y esos
     /// boletos elegidos, y la compra sigue el flujo de siempre (con «¿Quiénes van?»).
@@ -28,10 +32,21 @@ struct EventoDetalleView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(piel.fondo, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar(conHeroe ? .hidden : .visible, for: .navigationBar)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     botonAsistente
                     botonCompartir
+                }
+            }
+            .background { if conHeroe { HabilitarGestoDeVolver() } }
+            .overlay(alignment: .top) {
+                if conHeroe, let evento = modelo.evento {
+                    EventoBarraFlotante(
+                        evento: evento, conAsistente: asistenteActivo,
+                        alVolver: { cerrar() }, alAsistente: { verAsistente = true }
+                    )
+                    .padding(.top, Esp.mini)
                 }
             }
             .sheet(isPresented: $verAsistente) {
@@ -66,7 +81,7 @@ struct EventoDetalleView: View {
                 .compradorAnchoLegible(Adaptable.anchoForma)
             }
         case .listo(let evento):
-            EventoContenido(modelo: modelo, evento: evento)
+            EventoContenido(modelo: modelo, evento: evento, alHeroe: { (activo: Bool) in conHeroe = activo })
         }
     }
 
@@ -130,8 +145,12 @@ struct EventoContenido: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
+    /// Avisa a la pantalla si la ficha se dibuja con el cartel a sangre (sistema v2): ella oculta la barra de navegación.
+    var alHeroe: (Bool) -> Void = { _ in }
     @State private var espera: EsperaPeticion?
     @State private var medida: CGSize = .zero
+    /// «Elegir boletos» de la barra de abajo: cada toque lleva al mapa (o a la lista de zonas).
+    @State private var pulsoElegirBoletos = 0
 
     private var puedeElegir: Bool {
         if case .libre = modelo.fila { return true }
@@ -181,6 +200,24 @@ struct EventoContenido: View {
         )
     }
 
+    /// El cartel a sangre (v2) solo en la columna del teléfono vertical: con dos paneles o dos columnas los botones flotantes
+    /// taparían el mapa, así que ahí se queda la barra de navegación del sistema.
+    private var usaHeroe: Bool {
+        guard piel.v2, medida.width > 0, medida.width < Adaptable.corteMedia else { return false }
+        if conPanelDeMapa || columnasSinMapa { return false }
+        if mapaALaVista && disposicion.modo == .columnaLetraGrande { return false }
+        return true
+    }
+
+    /// Alto del cartel a sangre: la mitad de la pantalla, entre 380 y 480 pt, contando la barra de estado.
+    private var altoHeroe: CGFloat {
+        min(max(medida.height * 0.5, 380), 480)
+    }
+
+    private var superiorDelHeroe: CGFloat {
+        MainActor.assumeIsolated { AreaSegura.arriba }
+    }
+
     var body: some View {
         Group {
             if conPanelDeMapa {
@@ -201,6 +238,7 @@ struct EventoContenido: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: usaHeroe, initial: true) { _, activo in alHeroe(activo) }
         .refreshable { await modelo.cargar(api: sesion.comprador) }
         .sheet(item: $espera) { (peticion: EsperaPeticion) in
             EventoListaEsperaHoja(evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad)
@@ -217,8 +255,14 @@ struct EventoContenido: View {
                     // la tarjeta, la leyenda y los controles caen en la misma pantalla (el alto del plano ya los cuenta).
                     if mapaALaVista { traerAlMapa(lector, destino: MapaDeFicha.idDelMapa, ancla: .top) }
                 }
+                .onChange(of: pulsoElegirBoletos) { _, _ in
+                    traerAlMapa(lector, destino: mapaALaVista ? MapaDeFicha.idDelMapa : Self.idDeLasZonas, ancla: .top)
+                }
         }
     }
+
+    /// La lista de zonas dentro del scroll de la ficha (a donde lleva «Elegir boletos» cuando el recinto no tiene mapa).
+    static let idDeLasZonas: String = "ficha-zonas"
 
     /// Desplaza la ficha hasta `destino` sin dejar el cartel del evento cortado a la mitad (MAPA-R5-03): siempre se pega el
     /// mapa arriba; el cartel sale entero de la pantalla en vez de quedar como una tira.
@@ -237,7 +281,15 @@ struct EventoContenido: View {
     private var unaColumnaConDesplazamiento: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if mapaALaVista {
+                if usaHeroe {
+                    // v2: el cartel a sangre con el título; cuándo y dónde justo debajo, ANTES del mapa.
+                    EventoHeroeV2(evento: evento, alto: altoHeroe, superior: superiorDelHeroe)
+                    if mapaALaVista {
+                        cuerpoConMapa(altoMapa: CGFloat(disposicion.altoPlano ?? Double(altoMapaFicha)))
+                    } else {
+                        cuerpo(altoMapa: altoDelMapa)
+                    }
+                } else if mapaALaVista {
                     // Cartel bajo, una línea de cuándo y dónde y el MAPA en la primera pantalla; la información completa
                     // baja debajo de la lista de zonas (MAPA-R3-03).
                     EventoEncabezadoCompacto(evento: evento)
@@ -256,7 +308,7 @@ struct EventoContenido: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EventoBarraAccion(modelo: modelo, evento: evento)
+            EventoBarraAccion(modelo: modelo, evento: evento, alElegirBoletos: { pulsoElegirBoletos += 1 })
         }
     }
 
@@ -310,7 +362,7 @@ struct EventoContenido: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EventoBarraAccion(modelo: modelo, evento: evento)
+            EventoBarraAccion(modelo: modelo, evento: evento, alElegirBoletos: { pulsoElegirBoletos += 1 })
         }
     }
 
@@ -359,7 +411,7 @@ struct EventoContenido: View {
                         }
                     }
                 }
-                EventoBarraAccion(modelo: modelo, evento: evento)
+                EventoBarraAccion(modelo: modelo, evento: evento, alElegirBoletos: { pulsoElegirBoletos += 1 })
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -410,7 +462,7 @@ struct EventoContenido: View {
                     .padding(.top, Esp.s)
                     .padding(.bottom, Esp.l)
                 }
-                EventoBarraAccion(modelo: modelo, evento: evento)
+                EventoBarraAccion(modelo: modelo, evento: evento, alElegirBoletos: { pulsoElegirBoletos += 1 })
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -439,6 +491,7 @@ struct EventoContenido: View {
     /// código, y al final los datos completos del evento, los artistas y la reventa.
     private func cuerpoConMapa(altoMapa: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 18) {
+            if usaHeroe { EventoDatos(evento: evento, parte: .cuandoDonde) }
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
             }
@@ -454,7 +507,8 @@ struct EventoContenido: View {
                 mapaAparte: true,
                 pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
             )
-            EventoDatos(evento: evento)
+            .id(Self.idDeLasZonas)
+            EventoDatos(evento: evento, parte: usaHeroe ? .resto : .todo)
             EventoArtistas(artistas: evento.artists)
             EventoReventa(evento: evento)
         }
@@ -479,6 +533,7 @@ struct EventoContenido: View {
                     conTarjetaDelMapa: conTarjetaDelMapa,
                     pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
                 )
+                .id(Self.idDeLasZonas)
             }
             EventoReventa(evento: evento)
         }
@@ -645,8 +700,20 @@ struct EventoInfoFila: View {
 }
 
 struct EventoDatos: View {
+    /// Qué parte de la tarjeta de datos se dibuja: todo (lo de siempre), solo cuándo y dónde (v2: va ANTES del mapa) o el resto
+    /// (taquilla, edad, WhatsApp: va al final).
+    enum Parte { case todo, cuandoDonde, resto }
+
     @Environment(\.piel) private var piel
     let evento: EventoCatalogo
+    var parte: Parte = .todo
+
+    private var hayResto: Bool {
+        let horario: Bool = !(evento.boxOfficeHours ?? "").isEmpty
+        let edad: Bool = !(evento.ageSummary ?? "").isEmpty
+        let wa: Bool = CompraEnlaces.urlWhatsapp(numero: evento.supportWhatsapp, titulo: evento.title, inicio: evento.startsAt) != nil
+        return horario || edad || wa
+    }
 
     private var fecha: String {
         let larga = CompraTextos.primeraMayuscula(Formato.fechaLarga(evento.startsAt))
@@ -664,18 +731,26 @@ struct EventoDatos: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            EventoInfoFila(icono: "calendar", color: BtAccion.marca, titulo: fecha, detalle: hora)
-            recinto
-            if let horario = evento.boxOfficeHours, !horario.isEmpty {
-                EventoInfoFila(icono: "clock.fill", color: BtAccion.marca, titulo: "Taquilla", detalle: horario)
+        if parte == .resto && !hayResto {
+            EmptyView()
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                if parte != .resto {
+                    EventoInfoFila(icono: "calendar", color: BtAccion.marca, titulo: fecha, detalle: hora)
+                    recinto
+                }
+                if parte != .cuandoDonde {
+                    if let horario = evento.boxOfficeHours, !horario.isEmpty {
+                        EventoInfoFila(icono: "clock.fill", color: BtAccion.marca, titulo: "Taquilla", detalle: horario)
+                    }
+                    if let edad = evento.ageSummary, !edad.isEmpty {
+                        EventoInfoFila(icono: "person.fill.checkmark", color: BtAccion.marca, titulo: edad)
+                    }
+                    whatsapp
+                }
             }
-            if let edad = evento.ageSummary, !edad.isEmpty {
-                EventoInfoFila(icono: "person.fill.checkmark", color: BtAccion.marca, titulo: edad)
-            }
-            whatsapp
+            .tarjeta(piel)
         }
-        .tarjeta(piel)
     }
 
     @ViewBuilder

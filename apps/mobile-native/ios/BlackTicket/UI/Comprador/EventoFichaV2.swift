@@ -1,0 +1,138 @@
+import SwiftUI
+
+// Ficha del evento, sistema v2 (solo el comprador): el cartel a sangre con el título encima, los botones de arriba en vidrio
+// (volver, asistente, compartir) y los datos de cuándo y dónde ANTES del mapa. La barra de navegación del sistema se oculta
+// mientras el cartel está a la vista: ya no hay un título de una línea cortado por debajo de la barra (COMP-R4-07).
+
+/// El cartel de la ficha: a todo el ancho, con la categoría y la fecha en dorado y el título grande al pie sobre un velo oscuro.
+/// Siempre es un bloque oscuro (como el héroe de Inicio): el texto es blanco en Noche y en Marfil.
+struct EventoHeroeV2: View {
+    let evento: EventoCatalogo
+    /// Alto TOTAL del cartel, contando lo que mide la barra de estado (el cartel sube hasta el borde de la pantalla).
+    let alto: CGFloat
+    /// Lo que mide la barra de estado: el cartel sube esto para quedar a sangre.
+    let superior: CGFloat
+
+    private var noche: BtColores { BtTemas.noche }
+
+    /// «SÁB 20 DIC · 20:30» en dorado; si la fecha no llegó, solo la categoría.
+    private var sobretitulo: String {
+        var partes: [String] = []
+        let categoria: String = CategoriaEvento.nombre(evento.category)
+        if !categoria.isEmpty { partes.append(categoria) }
+        let cuando: String = CompradorLogica.diaYHora(evento.startsAt)
+        if !cuando.isEmpty { partes.append(cuando) }
+        return partes.joined(separator: " · ").uppercased()
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            CarteleraCartel(
+                url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id,
+                conGlifo: false, titulo: evento.title
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            LinearGradient(
+                stops: [
+                    .init(color: Color.black.opacity(0.35), location: 0),
+                    .init(color: Color.black.opacity(0), location: 0.28),
+                    .init(color: noche.canvas.opacity(0.55), location: 0.62),
+                    .init(color: noche.canvas.opacity(0.96), location: 1)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            VStack(alignment: .leading, spacing: Esp.s) {
+                if !sobretitulo.isEmpty {
+                    Text(sobretitulo)
+                        .btRol(BtLetra.overline)
+                        .foregroundStyle(noche.gold)
+                        .lineLimit(2)
+                }
+                Text(evento.title)
+                    .btRol(BtLetra.hero)
+                    .foregroundStyle(noche.text1)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(4)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .padding(.horizontal, Esp.margen)
+            .padding(.bottom, Esp.m)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: alto)
+        .clipped()
+        .padding(.top, -superior)
+    }
+}
+
+/// Botón redondo de vidrio sobre el cartel (44 pt visibles, 48 de toque).
+struct EventoBotonVidrio: View {
+    let icono: String
+    let etiqueta: String
+    var accion: (() -> Void)? = nil
+
+    private var cara: some View {
+        IconoBT(icono, tam: 22, relleno: false)
+            .foregroundStyle(BtTemas.noche.text1)
+            .frame(width: BtTamano.tactilMinimo - 4, height: BtTamano.tactilMinimo - 4)
+            .btVidrio()
+            .frame(width: BtTamano.tactilMinimo, height: BtTamano.tactilMinimo)
+            .contentShape(Rectangle())
+    }
+
+    var body: some View {
+        if let accion {
+            Button(action: accion) { cara }
+                .buttonStyle(EstiloPresionado())
+                .accessibilityLabel(etiqueta)
+        } else {
+            cara.accessibilityLabel(etiqueta)
+        }
+    }
+}
+
+/// Los botones de arriba de la ficha con el cartel a sangre: volver a la izquierda; asistente y compartir a la derecha.
+struct EventoBarraFlotante: View {
+    let evento: EventoCatalogo
+    let conAsistente: Bool
+    let alVolver: () -> Void
+    let alAsistente: () -> Void
+
+    var body: some View {
+        HStack(spacing: Esp.s) {
+            EventoBotonVidrio(icono: "ph_caret_left", etiqueta: "Volver", accion: alVolver)
+            Spacer(minLength: 0)
+            if conAsistente {
+                EventoBotonVidrio(icono: "ph_sparkle", etiqueta: "Preguntar sobre este evento", accion: alAsistente)
+            }
+            ShareLink(
+                item: Configuracion.urlEvento(slug: evento.slug),
+                subject: Text(evento.title),
+                message: Text(CompraEnlaces.textoCompartir(evento))
+            ) {
+                EventoBotonVidrio(icono: "ph_export", etiqueta: "Compartir evento")
+            }
+        }
+        .padding(.horizontal, Esp.s)
+    }
+}
+
+/// La barra fija de abajo cuando todavía no hay zona elegida: una pastilla dorada VIVA («Elegir boletos · desde $X»). Al tocarla
+/// la ficha lleva al mapa (o a la lista de zonas); antes era un botón gris apagado que no hacía nada.
+struct EventoElegirBoletosV2: View {
+    let evento: EventoCatalogo
+    let accion: () -> Void
+
+    private var titulo: String {
+        if let desde = CarteleraLogica.desdeTexto(evento) { return "Elegir boletos · " + desde }
+        return "Elegir boletos"
+    }
+
+    var body: some View {
+        BotonPrincipal(titulo: titulo, tamano: 16, accion: accion)
+            .accessibilityLabel(titulo)
+            .accessibilityHint("Lleva al mapa para elegir la zona")
+            .accessibilityIdentifier("comprar-elige-zona")
+    }
+}

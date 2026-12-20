@@ -2276,6 +2276,10 @@ final class CapturasUITests: XCTestCase {
         if let red {
             argumentos += ["-BT_SIMULAR_RED", red]
         }
+        // Fase 1 (sistema v2): `claro` u `oscuro` fuerza la apariencia de la app (Marfil o Noche); vacío = la que trae por omisión.
+        if let apariencia = CapturasUITests.entorno["BT_APARIENCIA_APP"], ["claro", "oscuro", "auto"].contains(apariencia) {
+            argumentos += ["-apariencia", apariencia]
+        }
         if perfil == "puerta" {
             // El campo de demostración de Puerta (`#if DEBUG`) arranca visible.
             argumentos += ["-BT_DEMO_PUERTA_CAMPO", "1"]

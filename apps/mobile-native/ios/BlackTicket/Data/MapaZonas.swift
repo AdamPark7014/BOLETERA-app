@@ -15,6 +15,9 @@ enum PaletaMapa {
         0xF08A5D, // coral
         0xE67AA3, // rosa (más claro que el primer intento: con D95F8D ninguna tinta llegaba a 4.5:1)
     ]
+    /// Sistema v2 (comprador): una sola rampa dorada, de la zona más barata (marrón oscuro) a la más cara (champaña claro). El color
+    /// ya no cambia de tono: la marca es una sola y el precio se lee por la claridad. Mismos valores que `BtMapa.rampa`.
+    static let oro: [UInt32] = [0x3A3326, 0x5C4D31, 0x8E7344, 0xC6A56D, 0xE9D3A3]
     static let fondo: UInt32 = 0x050505
     static let agotada: UInt32 = 0x1C1C1C
     static let agotadaBorde: UInt32 = 0x3A3A3A
@@ -93,7 +96,8 @@ struct MapaZonas {
 enum ZonasMapa {
 
     /// Une cada sección del mapa con su oferta (`slug == zone`) y reparte los colores por precio.
-    static func construir(_ mapa: MapaRecinto, ofertas: [Oferta]) -> MapaZonas {
+    /// `paleta` es la rampa de colores por precio: el arcoíris de siempre (promotor y pruebas) o `PaletaMapa.oro` (comprador v2).
+    static func construir(_ mapa: MapaRecinto, ofertas: [Oferta], paleta: [UInt32] = PaletaMapa.niveles) -> MapaZonas {
         var porZona: [String: Oferta] = [:]
         for o in ofertas {
             guard let zona = o.zone, !MapaJSON.vacio(zona) else { continue }
@@ -106,7 +110,7 @@ enum ZonasMapa {
         for (_, o) in unidas {
             if let o, !o.agotada { precios.append(o.allInPrice) }
         }
-        let tramos = tramosDePrecio(precios)
+        let tramos = tramosDePrecio(precios, paleta: paleta)
 
         var zonas: [ZonaMapa] = []
         zonas.reserveCapacity(unidas.count)
@@ -152,7 +156,7 @@ enum ZonasMapa {
 
     /// Hasta seis tramos de precio. Con seis precios distintos o menos, cada uno es su tramo; con más, se reparten
     /// parejo (misma cantidad de precios por tramo) del más barato al más caro. Sin zonas a la venta, ningún tramo.
-    static func tramosDePrecio(_ precios: [Double]) -> [TramoPrecio] {
+    static func tramosDePrecio(_ precios: [Double], paleta: [UInt32] = PaletaMapa.niveles) -> [TramoPrecio] {
         var vistos = Set<Int>()
         var distintos: [Double] = []
         for p in precios {
@@ -161,7 +165,7 @@ enum ZonasMapa {
         }
         distintos.sort()
         if distintos.isEmpty { return [] }
-        let n = min(distintos.count, PaletaMapa.niveles.count)
+        let n = min(distintos.count, paleta.count)
         var tramos: [TramoPrecio] = []
         for i in 0..<n {
             let desde = i * distintos.count / n
@@ -170,10 +174,10 @@ enum ZonasMapa {
             let grupo = Array(distintos[desde..<min(fin, distintos.count)])
             let color: UInt32
             if n == 1 {
-                color = PaletaMapa.niveles[3]
+                color = paleta[min(3, paleta.count - 1)]
             } else {
-                let paso = Double(i * (PaletaMapa.niveles.count - 1)) / Double(n - 1)
-                color = PaletaMapa.niveles[Int(paso.rounded())]
+                let paso = Double(i * (paleta.count - 1)) / Double(n - 1)
+                color = paleta[Int(paso.rounded())]
             }
             tramos.append(TramoPrecio(indice: i, desde: grupo.first ?? 0, hasta: grupo.last ?? 0, color: color))
         }

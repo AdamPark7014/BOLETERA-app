@@ -24,6 +24,72 @@ struct BoletoPaginaView: View {
     }
 
     var body: some View {
+        if piel.v2 { pase } else { clasica }
+    }
+
+    // MARK: v2: el boleto como un pase de Wallet
+
+    /// Un talón dorado arriba («Boleto 1 de 3» y «EN VIVO»), el QR sobre una placa blanca de 300 pt y el lugar abajo en grande.
+    /// El talón es dorado en Noche y en Marfil (es la marca del pase); la tarjeta lleva la superficie del tema.
+    private var pase: some View {
+        let talon: BtColores = BtTemas.noche
+        return VStack(spacing: 0) {
+            HStack(spacing: Esp.s) {
+                Text(titulo.uppercased())
+                    .btRol(BtLetra.overline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: Esp.s)
+                estadoV2
+            }
+            .foregroundStyle(talon.onPrimary)
+            .padding(.horizontal, Esp.m)
+            .frame(minHeight: 44)
+            .background(talon.primaryFill)
+            VStack(spacing: Esp.m) {
+                if boleto.esUtilizable {
+                    CodigoRotativoView(boleto: boleto, eventId: eventId, lado: lado)
+                } else {
+                    BoletoInactivoView(boleto: boleto, alto: lado)
+                }
+                Text(boleto.ubicacion)
+                    .btRol(BtLetra.headline)
+                    .foregroundStyle(piel.bt.text1)
+                    .lineLimit(grande ? nil : 2)
+                    .minimumScaleFactor(grande ? 1 : 0.8)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, Esp.m)
+            .padding(.top, Esp.m)
+            .padding(.bottom, Esp.m + espacioInferior)
+        }
+        .frame(maxWidth: .infinity)
+        .background(piel.bt.surface2)
+        .clipShape(RoundedRectangle(cornerRadius: BtRadio.lg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: BtRadio.lg, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
+        .shadow(color: piel.bt.oscuro ? Color.clear : Color.black.opacity(0.08), radius: 16, x: 0, y: 6)
+        .padding(.horizontal, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(titulo). \(boleto.ubicacion)")
+    }
+
+    /// «EN VIVO» con un punto (el QR cambia solo) o el estado del boleto cuando ya no sirve.
+    @ViewBuilder
+    private var estadoV2: some View {
+        if boleto.esUtilizable {
+            HStack(spacing: 6) {
+                Circle().fill(BtTemas.noche.onPrimary).frame(width: 8, height: 8)
+                Text("EN VIVO").btRol(BtLetra.overline)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Text(CompradorBoletosLogica.estadoInactivo(boleto).titulo.uppercased())
+                .btRol(BtLetra.overline)
+        }
+    }
+
+    private var clasica: some View {
         VStack(spacing: 10) {
             encabezado
             if boleto.esUtilizable {
