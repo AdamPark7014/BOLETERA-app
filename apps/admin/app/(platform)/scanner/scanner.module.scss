@@ -896,3 +896,33 @@ $border: var(--bl-gray-300);
   color: var(--bt-pro-text-2, #a1a1a8);
   font-size: 14px;
 }
+
+/* Zona de acceso plegada bajo la función: renglón de 44 px con flecha, como una fila de ajustes. */
+.zoneMore {
+  margin-top: 4px;
+
+  > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    color: var(--bt-pro-text-2, #a1a1a8);
+    font-size: 14px;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '›';
+      font-size: 20px;
+      transition: transform 0.15s ease;
+    }
+  }
+
+  &[open] > summary::after {
+    transform: rotate(90deg);
+  }
+}

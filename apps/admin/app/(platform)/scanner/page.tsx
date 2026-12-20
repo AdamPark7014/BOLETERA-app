@@ -567,7 +567,7 @@ function ScannerBody() {
                 </p>
                 <p className={styles.idleText}>
                   {eventId
-                    ? 'Usa el lector, la cámara o escribe el código y pulsa Enter.'
+                    ? 'Apunta la cámara al QR, usa el lector o escribe el código.'
                     : 'Solo entran boletos de la función elegida.'}
                 </p>
               </>
@@ -738,7 +738,7 @@ function ScannerBody() {
           )}
 
           <div className={`${styles.sideBlock} ${styles.doorBlock}`}>
-            <h2 className={styles.label}>Puerta</h2>
+            <h2 className={styles.label}>Función de esta puerta</h2>
             <SheetSelect
               label="Función"
               value={eventId}
@@ -749,15 +749,22 @@ function ScannerBody() {
               }))}
               onChange={persistEvent}
             />
-            <Field
-              id="zone"
-              label="Zona de acceso"
-              hint="Vacío si la puerta no tiene zona registrada"
-              value={zoneId}
-              onChange={(event) => persistZone(event.target.value)}
-              placeholder="Identificador de la zona"
-              autoComplete="off"
-            />
+            {/* La zona casi nunca se usa: va plegada para que el guardia llegue directo a la cámara
+                (revisión r11: «un guardia no debe teclear un ID»). Abierta si ya tiene una. */}
+            <details className={styles.zoneMore} open={Boolean(zoneId.trim()) || undefined}>
+              <summary>
+                {zoneId.trim() ? `Zona ${zoneId.trim()}` : 'Limitar a una zona (opcional)'}
+              </summary>
+              <Field
+                id="zone"
+                label="Zona de acceso"
+                hint="Solo si esta puerta deja pasar a una zona del recinto"
+                value={zoneId}
+                onChange={(event) => persistZone(event.target.value)}
+                placeholder="Clave de la zona"
+                autoComplete="off"
+              />
+            </details>
           </div>
 
           <div className={`${styles.sideBlock} ${styles.cameraBlock}`}>
