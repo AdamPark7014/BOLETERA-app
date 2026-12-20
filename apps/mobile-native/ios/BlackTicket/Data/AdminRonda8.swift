@@ -83,6 +83,49 @@ enum AdminHoyR8 {
     static func identidadDelScroll(cabeceraFija: Bool, clave: String) -> String {
         cabeceraFija ? clave : "cabecera-libre"
     }
+
+    // MARK: Cabecera con el alto medido (ADM-R7-02, tercer intento)
+
+    /// Cómo va la cabecera de Hoy:
+    /// - `libre`: se desplaza con el contenido (letra grande, teléfono acostado). Nada cambia ahí.
+    /// - `anclada`: encabezado de sección anclado en el ScrollView (`pinnedViews`). Es el de la tableta (ancho regular), que
+    ///   ya se veía bien: no se toca.
+    /// - `medida`: teléfono en vertical con letra normal. La cabecera va fuera del ScrollView, encima, y el ScrollView
+    ///   reserva arriba EL ALTO QUE ESA CABECERA MIDE de verdad (no el que `LazyVStack` le calculaba a la sección): con la
+    ///   anclada, el selector Hoy / 7 días / 30 días quedaba ≈20 pt bajo la cabecera ya en el primer dibujo.
+    enum EstiloCabecera: Equatable {
+        case libre
+        case anclada
+        case medida
+    }
+
+    static func estiloDeLaCabecera(letraGrande: Bool, alturaCompacta: Bool, anchoCompacto: Bool) -> EstiloCabecera {
+        guard fijaLaCabecera(letraGrande: letraGrande, alturaCompacta: alturaCompacta) else { return .libre }
+        return anchoCompacto ? .medida : .anclada
+    }
+
+    /// Alto con el que se reserva el sitio de la cabecera mientras todavía no hay medida: lo mínimo que puede medir (el botón
+    /// «Buscar» de 48 pt, el aire de arriba de 14 pt y el de abajo de 8 pt). En cuanto hay medida se usa la medida.
+    static let altoMinimoDeLaCabecera: CGFloat = 70
+
+    /// Variación del alto medido que se ignora: el layout no se vuelve a calcular por fracciones de punto.
+    static let umbralDeLaMedida: CGFloat = 0.5
+
+    /// Lo que el ScrollView reserva arriba para la cabecera. Solo con `medida`; en cualquier otro estilo, 0 (ahí la cabecera va
+    /// dentro del ScrollView). Nunca negativo ni NaN: sin medida válida usa el mínimo.
+    static func altoReservado(medido: CGFloat, estilo: EstiloCabecera) -> CGFloat {
+        guard estilo == .medida else { return 0 }
+        guard medido.isFinite, medido > 0 else { return altoMinimoDeLaCabecera }
+        return medido
+    }
+
+    /// ¿Hay que guardar la nueva medida? No si es inválida (NaN, infinita, negativa) ni si varía menos que el umbral: así
+    /// la reserva no cambia por ruido y no puede haber un ciclo de layout.
+    static func debeActualizarLaMedida(actual: CGFloat, nueva: CGFloat) -> Bool {
+        guard nueva.isFinite, nueva >= 0 else { return false }
+        guard actual.isFinite else { return true }
+        return abs(nueva - actual) >= umbralDeLaMedida
+    }
 }
 
 // MARK: Raya de «lo que debería ir» (ADM-R6-02)

@@ -118,6 +118,87 @@ final class AdminR8CabeceraTests: XCTestCase {
     func testLaTarjetaDeVendidoNoRepiteLosBoletosNiLasOrdenes() {
         XCTAssertFalse(AdminHoyR8.repiteConteoEnLaTarjeta)
     }
+
+    // MARK: ADM-R7-02, tercer intento: la cabecera del teléfono se mide y el ScrollView reserva ese alto
+
+    /// Solo el teléfono en vertical con letra normal mide la cabecera; la tableta (ancho regular) sigue anclada como estaba.
+    func testSoloElTelefonoEnVerticalConLetraNormalMideLaCabecera() {
+        XCTAssertEqual(
+            AdminHoyR8.estiloDeLaCabecera(letraGrande: false, alturaCompacta: false, anchoCompacto: true), .medida)
+        XCTAssertEqual(
+            AdminHoyR8.estiloDeLaCabecera(letraGrande: false, alturaCompacta: false, anchoCompacto: false), .anclada)
+    }
+
+    /// Letra grande y teléfono acostado: la cabecera se desplaza con el contenido, sea cual sea el ancho. Nada cambia ahí.
+    func testConLetraGrandeOAcostadoLaCabeceraSigueLibreAunqueElAnchoSeaCompacto() {
+        for anchoCompacto in [false, true] {
+            XCTAssertEqual(
+                AdminHoyR8.estiloDeLaCabecera(letraGrande: true, alturaCompacta: false, anchoCompacto: anchoCompacto),
+                .libre)
+            XCTAssertEqual(
+                AdminHoyR8.estiloDeLaCabecera(letraGrande: false, alturaCompacta: true, anchoCompacto: anchoCompacto),
+                .libre)
+            XCTAssertEqual(
+                AdminHoyR8.estiloDeLaCabecera(letraGrande: true, alturaCompacta: true, anchoCompacto: anchoCompacto),
+                .libre)
+        }
+    }
+
+    /// El estilo libre es exactamente «la cabecera no se fija»: lo mismo que decía `fijaLaCabecera`.
+    func testElEstiloLibreCoincideConLaCabeceraQueNoSeFija() {
+        for letraGrande in [false, true] {
+            for alturaCompacta in [false, true] {
+                for anchoCompacto in [false, true] {
+                    let estilo = AdminHoyR8.estiloDeLaCabecera(
+                        letraGrande: letraGrande, alturaCompacta: alturaCompacta, anchoCompacto: anchoCompacto)
+                    XCTAssertEqual(
+                        estilo == .libre,
+                        !AdminHoyR8.fijaLaCabecera(letraGrande: letraGrande, alturaCompacta: alturaCompacta))
+                }
+            }
+        }
+    }
+
+    /// Sin cabecera medida (anclada o libre) el ScrollView no reserva nada, tenga la medida que tenga guardada.
+    func testSinCabeceraMedidaNoSeReservaNada() {
+        for medido in [0, 70, 118, 400] as [CGFloat] {
+            XCTAssertEqual(AdminHoyR8.altoReservado(medido: medido, estilo: .libre), 0)
+            XCTAssertEqual(AdminHoyR8.altoReservado(medido: medido, estilo: .anclada), 0)
+        }
+    }
+
+    /// Con la cabecera medida se reserva exactamente lo medido; mientras no hay medida (o es inválida) el mínimo, nunca un
+    /// número negativo ni NaN.
+    func testLaReservaEsLoMedidoOElMinimoYNuncaNegativaNiNaN() {
+        XCTAssertEqual(AdminHoyR8.altoReservado(medido: 118, estilo: .medida), 118)
+        XCTAssertEqual(AdminHoyR8.altoReservado(medido: 130.5, estilo: .medida), 130.5)
+        for invalido in [0, -5, -0.0, CGFloat.nan, CGFloat.infinity, -CGFloat.infinity] as [CGFloat] {
+            let reservado = AdminHoyR8.altoReservado(medido: invalido, estilo: .medida)
+            XCTAssertEqual(reservado, AdminHoyR8.altoMinimoDeLaCabecera)
+            XCTAssertFalse(reservado.isNaN)
+            XCTAssertGreaterThan(reservado, 0)
+        }
+    }
+
+    /// El mínimo es lo menos que puede medir la cabecera: el botón «Buscar» (48 pt), el aire de arriba y el de abajo.
+    func testElMinimoDeLaCabeceraEsLoMenosQuePuedeMedir() {
+        XCTAssertEqual(AdminHoyR8.altoMinimoDeLaCabecera, Alto.toque + AdminHoyR8.aireSuperior + Esp.s)
+    }
+
+    /// Sin ciclos de layout: una variación menor al umbral, o una medida inválida, no cambia la reserva.
+    func testLaMedidaIgnoraVariacionesMenoresAlUmbralYLasInvalidas() {
+        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 118))
+        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 118.3))
+        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 117.8))
+        XCTAssertTrue(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 118.5))
+        XCTAssertTrue(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: 155))
+        XCTAssertTrue(AdminHoyR8.debeActualizarLaMedida(actual: 0, nueva: 118))
+        XCTAssertTrue(AdminHoyR8.debeActualizarLaMedida(actual: .nan, nueva: 118))
+        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: .nan))
+        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: .infinity))
+        XCTAssertFalse(AdminHoyR8.debeActualizarLaMedida(actual: 118, nueva: -10))
+        XCTAssertGreaterThan(AdminHoyR8.umbralDeLaMedida, 0)
+    }
 }
 
 // MARK: Raya de «lo que debería ir» (ADM-R6-02)
