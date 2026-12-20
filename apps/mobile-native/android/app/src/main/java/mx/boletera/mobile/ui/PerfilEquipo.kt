@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.Perfil
+import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.ui.comun.Apariencia
 import mx.boletera.mobile.ui.comun.AvatarBT
@@ -295,9 +296,10 @@ fun PerfilEquipoScreen(
                                 onClick = { pasoEliminar = 1 },
                             ),
                         )
-                    } else {
+                    } else if (rol != nombreDeRol("SUPER_ADMIN")) {
                         // Las cuentas del equipo las crea y gobierna el administrador (TQ-G7, PU-G6): borrarla a mitad de
                         // un turno dejaría dinero o puertas sin responsable. Aquí se dice a quién pedirla; nada que tocar.
+                        // El Súper admin no tiene a quién pedírsela: la fila contradecía su rol y se quita (A6-ADM-11).
                         add(
                             DatosFila(
                                 "Baja de esta cuenta", Icons.Outlined.AdminPanelSettings,
@@ -435,7 +437,8 @@ fun PerfilEquipoScreen(
         1 -> ConfirmacionBT(
             titulo = "¿Eliminar tu cuenta?",
             mensaje = "Pierdes el acceso a tus boletos, tu historial y tus datos. No se puede deshacer.",
-            textoAccion = "Continuar",
+            // El botón destructivo dice lo que hace: «Continuar» escondía una baja definitiva (A6-COMP-11).
+            textoAccion = "Sí, eliminar mi cuenta",
             peligro = true,
             onConfirmar = { pasoEliminar = 2 },
             onCancelar = { pasoEliminar = 0 },

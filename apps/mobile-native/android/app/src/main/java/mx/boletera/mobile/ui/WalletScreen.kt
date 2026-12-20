@@ -46,6 +46,7 @@ import mx.boletera.mobile.data.CausaDeFalla
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.avisoDeCopias
 import mx.boletera.mobile.data.conPunto
+import mx.boletera.mobile.data.detalleSinRepetirTitulo
 import mx.boletera.mobile.data.WalletTicket
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
@@ -136,14 +137,16 @@ fun WalletScreen(
                 ) {
                     estado.error?.let {
                         item(key = "error") {
+                            val tituloError = when {
+                                estado.causa == CausaDeFalla.SIN_SENAL -> "Sin señal"
+                                estado.causa == CausaDeFalla.SESION -> "Tu sesión venció"
+                                hayBoletos -> "No pudimos actualizar"
+                                else -> "No pudimos cargar tus boletos"
+                            }
                             MensajeEstado(
-                                titulo = when {
-                                    estado.causa == CausaDeFalla.SIN_SENAL -> "Sin señal"
-                                    estado.causa == CausaDeFalla.SESION -> "Tu sesión venció"
-                                    hayBoletos -> "No pudimos actualizar"
-                                    else -> "No pudimos cargar tus boletos"
-                                },
-                                detalle = conPunto(it) + if (hayBoletos) " Tus boletos guardados siguen funcionando." else "",
+                                titulo = tituloError,
+                                detalle = detalleSinRepetirTitulo(tituloError, conPunto(it)) +
+                                    if (hayBoletos) " Tus boletos guardados siguen funcionando." else "",
                                 boton = "Reintentar",
                                 onBoton = onRefrescar,
                             )
@@ -153,6 +156,9 @@ fun WalletScreen(
 
                     when {
                         !hayBoletos && estado.cargando -> item(key = "cargando") { EsqueletoFilas(3) }
+                        // Con falla y sin copias en el teléfono no sabemos si hay boletos: decir «Aún no tienes boletos» contradecía
+                        // la tarjeta de arriba. Solo el error y su «Reintentar» (A6-COMP-09).
+                        !hayBoletos && estado.error != null -> Unit
                         !hayBoletos -> item(key = "sin") { SinBoletos(onVerCartelera) }
                         visibles.isEmpty() -> item(key = "vacio") {
                             if (segmento == 0) {

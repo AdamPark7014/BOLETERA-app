@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.AdminApi
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.esCorreoInterno
 import mx.boletera.mobile.data.OrdenAdmin
 import mx.boletera.mobile.data.OrdenDetalle
 import mx.boletera.mobile.data.clasificarError
@@ -175,7 +176,8 @@ internal fun DetalleOrden(
                 is EstadoDetalleOrden.Fallo -> EstadoError(e.error, alReintentar = { recarga++ })
                 is EstadoDetalleOrden.Listo -> {
                     val d = e.orden
-                    val correo = (d.correo ?: orden.correo)?.takeIf { it.isNotBlank() }
+                    // El correo técnico de Taquilla («taquilla+…@pos.boletera.local») no es de nadie: ni se pinta ni se ofrece «Escribir» (A6-ADM-10).
+                    val correo = (d.correo ?: orden.correo)?.takeIf { it.isNotBlank() && !esCorreoInterno(it) }
                     val telefono = d.telefono?.takeIf { it.isNotBlank() }
 
                     // Con quién se habla: el dato a la vista, y las acciones arriba (antes había que bajar tres pantallas).
@@ -264,6 +266,8 @@ internal fun DetalleOrden(
                     Carta {
                         FilaDato("Subtotal", FormatoEquipo.pesos(d.subtotal))
                         if (d.cargos > 0.0) FilaDato("Cargos por servicio", FormatoEquipo.pesos(d.cargos))
+                        // Sin este renglón el Total no sumaba a la vista: $1,920,000 + $192,000 ≠ $2,419,200 (A6-ADM-02).
+                        if (d.impuestos > 0.0) FilaDato("Impuestos", FormatoEquipo.pesos(d.impuestos))
                         if (d.descuento > 0.0) FilaDato("Descuento", "−" + FormatoEquipo.pesos(d.descuento))
                         Divisor()
                         FilaDato("Total", FormatoEquipo.pesos(d.total), fuerte = true)
@@ -284,7 +288,7 @@ internal fun DetalleOrden(
                                     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f).padding(end = Esp.S)) {
                                             Texto(b.codigo, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
-                                            Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 1)
+                                            Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
                                         }
                                         Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
                                     }
@@ -297,8 +301,7 @@ internal fun DetalleOrden(
                     if (confirmarReembolso) {
                         ConfirmacionBT(
                             titulo = "¿Pedir el reembolso de ${FormatoEquipo.pesos(d.total)}?",
-                            mensaje = "Se registra la solicitud de la orden ${d.folio}. El dinero se devuelve después desde el portal de pagos; " +
-                                "aquí solo queda la solicitud y no se puede deshacer.",
+                            mensaje = textoDeReembolso(d.folio, d.metodo, d.esDeTaquilla),
                             textoAccion = "Sí, pedir reembolso",
                             peligro = true,
                             onConfirmar = {
@@ -327,6 +330,18 @@ internal fun DetalleOrden(
         HojaBT(onCerrar = onCerrar, estado = hoja, contenido = contenidoOrden)
     }
 }
+
+/**
+ * Lo que la hoja de reembolso promete. Una venta en efectivo de Taquilla no tiene portal de pagos: el efectivo se devuelve en la
+ * caja y aquí solo queda el registro; decir «desde el portal de pagos» era falso (A6-ADM-09).
+ */
+fun textoDeReembolso(folio: String, metodo: String?, deTaquilla: Boolean): String =
+    if (deTaquilla || metodo.equals("CASH", ignoreCase = true)) {
+        "Se registra el reembolso de la orden $folio. Devuelve el efectivo en taquilla; aquí solo queda el registro y no se puede deshacer."
+    } else {
+        "Se registra la solicitud de la orden $folio. El dinero se devuelve después desde el portal de pagos; " +
+            "aquí solo queda la solicitud y no se puede deshacer."
+    }
 
 /** Un dato de contacto del comprador con su ícono: el correo o el teléfono a donde van los botones de arriba. */
 @Composable

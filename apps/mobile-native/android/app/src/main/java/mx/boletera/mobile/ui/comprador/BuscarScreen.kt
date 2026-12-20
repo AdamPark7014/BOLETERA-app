@@ -106,6 +106,17 @@ private const val MINIMO_PARA_NO_RELLENAR = 4
  * (teclado o micrófono) el buscador inteligente entiende frases como «rock este sábado, menos de $800»
  * y enseña lo que entendió en chips que se quitan con la ×.
  */
+/** Qué dice la lista de «Próximos eventos» cuando no trae ninguno (A6-COMP-01). */
+enum class EstadoProximos { CARGANDO, FALLA, VACIO }
+
+/** Con falla se dice la falla aunque el catálogo siga reintentando; el esqueleto es solo para cuando de verdad carga. */
+fun estadoDeProximos(cargando: Boolean, error: String?): EstadoProximos = when {
+    error != null && !cargando -> EstadoProximos.FALLA
+    cargando -> EstadoProximos.CARGANDO
+    error != null -> EstadoProximos.FALLA
+    else -> EstadoProximos.VACIO
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BuscarScreen(
@@ -118,6 +129,11 @@ fun BuscarScreen(
     onLimpiar: () -> Unit,
     onAbrir: (EventoCard) -> Unit,
     onReintentar: () -> Unit,
+    /** El catálogo de «Próximos eventos»: cargando, con falla (y su causa) o ya vacío de verdad (A6-COMP-01). */
+    catalogoCargando: Boolean = false,
+    catalogoError: String? = null,
+    catalogoCausa: CausaDeFalla? = null,
+    onReintentarCatalogo: () -> Unit = {},
     /** Verdadero solo cuando se llegó tocando la barra de búsqueda de Inicio. */
     enfocar: Boolean = false,
     onEnfoqueUsado: () -> Unit = {},
@@ -262,9 +278,29 @@ fun BuscarScreen(
                         if (proximos.isNotEmpty()) {
                             item(key = "proximos-t") { Encabezado("Próximos eventos") }
                             filasEnColumnas(proximos.take(8), columnas, clave = { it.id }, prefijo = "p") { e -> FilaEvento(e) { onAbrir(e) } }
-                        } else if (!estado.cargando) {
+                        } else {
+                            // Cuatro estados distintos, no una sola pantalla de barras grises: cargando (esqueleto), falla con su causa
+                            // y «Reintentar», sin señal, y vacío de verdad (A6-COMP-01).
                             item(key = "sin-proximos") {
-                                Box(Modifier.padding(horizontal = Adaptable.Margen)) { EsqueletoFilas(3) }
+                                Box(Modifier.padding(horizontal = Adaptable.Margen)) {
+                                    when (estadoDeProximos(catalogoCargando, catalogoError)) {
+                                        EstadoProximos.CARGANDO -> EsqueletoFilas(3)
+                                        EstadoProximos.FALLA -> MensajeEstado(
+                                            titulo = when (catalogoCausa) {
+                                                CausaDeFalla.SIN_SENAL -> "Sin señal"
+                                                CausaDeFalla.SESION -> "Tu sesión venció"
+                                                else -> "No pudimos cargar los eventos"
+                                            },
+                                            detalle = conPunto(catalogoError ?: "Inténtalo de nuevo"),
+                                            boton = "Reintentar",
+                                            onBoton = onReintentarCatalogo,
+                                        )
+                                        EstadoProximos.VACIO -> MensajeEstado(
+                                            titulo = "Aún no hay próximos eventos",
+                                            detalle = "Cuando se publique uno, aparece aquí. También puedes buscar por nombre, artista o ciudad.",
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

@@ -379,7 +379,10 @@ internal fun OrdenesPantalla(
                                         color = piel.tintaSuave,
                                     )
                                 }
-                                TituloSeccion(if (f.hayFiltros) cuantos(lista.ordenes.size, "orden", "órdenes") + if (lista.hayMas) " o más" else "" else "Últimas órdenes")
+                                // Sin filas el «0 órdenes» repetía el mensaje de vacío de abajo (A6-ADM-18).
+                                if (lista.ordenes.isNotEmpty()) {
+                                    TituloSeccion(if (f.hayFiltros) cuantos(lista.ordenes.size, "orden", "órdenes") + if (lista.hayMas) " o más" else "" else "Últimas órdenes")
+                                }
                             }
                         }
                         if (lista.ordenes.isEmpty()) {

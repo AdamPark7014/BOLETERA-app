@@ -228,11 +228,38 @@ data class OrdenDetalle(
     val subtotal: Double,
     val cargos: Double,
     val descuento: Double,
+    /** Lo que trae el servidor en `taxAmount`; null si la respuesta no lo manda (se deduce con [impuestosDeOrden]). */
+    val impuestosDeclarados: Double? = null,
     val total: Double,
     val reembolsado: Double,
 ) {
     val titulo: String
         get() = comprador?.takeIf { it.isNotBlank() } ?: correo ?: folio
+
+    /** Impuestos que se enseñan: los del servidor o, si no vienen, lo que falta para que la suma cuadre (A6-ADM-02). */
+    val impuestos: Double
+        get() = impuestosDeOrden(subtotal, cargos, descuento, total, impuestosDeclarados)
+
+    /** Una venta de Taquilla: efectivo, sin comprador que atender y sin cobro en línea que devolver. */
+    val esDeTaquilla: Boolean
+        get() = canal.equals("POS", ignoreCase = true) || canal.equals("BOX_OFFICE", ignoreCase = true) ||
+            canal.equals("TAQUILLA", ignoreCase = true)
+}
+
+/**
+ * Los impuestos de una orden para el renglón «Impuestos». Si el servidor los manda (y son mayores que cero) se usan tal cual;
+ * si no, son lo que falta para que `subtotal + cargos + impuestos − descuento == total`. Nunca negativos ni de centavos sueltos.
+ */
+fun impuestosDeOrden(subtotal: Double, cargos: Double, descuento: Double, total: Double, declarados: Double?): Double {
+    if (declarados != null && declarados > 0.004) return declarados
+    val faltante = Math.round((total - subtotal - cargos + descuento) * 100.0) / 100.0
+    return if (faltante > 0.004) faltante else 0.0
+}
+
+/** El correo interno de una venta de Taquilla (`taquilla+…@pos.boletera.local`) o cualquier dominio `.local` no es del comprador. */
+fun esCorreoInterno(correo: String?): Boolean {
+    val dominio = correo?.substringAfterLast('@', "")?.trim()?.lowercase().orEmpty()
+    return dominio.endsWith(".local") || dominio.endsWith(".invalid") || dominio.endsWith(".test")
 }
 
 private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
@@ -603,6 +630,7 @@ internal fun parseOrdenDetalle(raw: String): OrdenDetalle {
         subtotal = dinero("subtotal"),
         cargos = dinero("fees"),
         descuento = dinero("discountAmount"),
+        impuestosDeclarados = o.optString("taxAmount").toDoubleOrNull(),
         total = dinero("totalAmount"),
         reembolsado = reembolsado,
     )

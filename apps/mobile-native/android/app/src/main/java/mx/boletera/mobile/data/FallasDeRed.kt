@@ -67,6 +67,16 @@ fun textoDeFalla(e: Throwable?, queSeIntentaba: String): String = when (causaDeF
         ?: "No pudimos $queSeIntentaba. Inténtalo de nuevo."
 }
 
+/**
+ * Quita del cuerpo la frase que ya dice el título: «Sin señal» arriba y «Sin señal. Revisa tu conexión…» abajo era el mismo
+ * aviso dos veces (A6-COMP-09). Si no queda nada, se deja el texto entero.
+ */
+fun detalleSinRepetirTitulo(titulo: String, detalle: String): String {
+    val t = detalle.trim()
+    val prefijo = "$titulo. "
+    return if (t.startsWith(prefijo, ignoreCase = true)) t.substring(prefijo.length).trim().ifBlank { t } else t
+}
+
 /** Termina la frase con punto si no trae signo de cierre (evita «…momento Tus boletos…» al juntar dos frases). */
 fun conPunto(texto: String): String {
     val t = texto.trim()
