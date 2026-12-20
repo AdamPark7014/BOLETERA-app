@@ -157,10 +157,10 @@ internal fun PantallaMapa(
                 )
                 val sub = listOfNotNull(
                     diaLargo(event.startsAt).takeIf { it.isNotEmpty() },
-                    horaDe(event.startsAt).takeIf { it.isNotEmpty() },
-                    event.venueName,
+                    horaDe(event.startsAt).takeIf { it.isNotEmpty() && !letraGrande() },
+                    event.venueName.takeUnless { letraGrande() }, // con letra grande solo el día: lo demás ya está en la ficha y así no se corta
                 ).joinToString(" · ")
-                if (sub.isNotEmpty()) Text(sub, color = bt.text2, style = BtLetra.Caption.estilo, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                if (sub.isNotEmpty()) Text(sub, color = bt.text2, style = BtLetra.Caption.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             }
             // Mismo ancho que el botón de volver para que el título quede centrado de verdad.
             Spacer(Modifier.size(Alto.Toque))
@@ -238,7 +238,14 @@ private fun HojaMapa(
     Column(
         Modifier
             .fillMaxWidth()
-            .then(if (altura == AlturaHoja.Alta) Modifier.heightIn(max = altoPantalla * 0.9f) else Modifier)
+            // Con letra grande la hoja no pasa de la mitad: el mapa se sigue viendo y el botón dorado queda fijo abajo.
+            .then(
+                when {
+                    altura == AlturaHoja.Alta -> Modifier.heightIn(max = altoPantalla * 0.9f)
+                    grande -> Modifier.heightIn(max = altoPantalla * 0.6f)
+                    else -> Modifier
+                },
+            )
             .clip(forma)
             .background(bt.surface2)
             .border(1.dp, bt.hairline, forma)
@@ -352,11 +359,12 @@ private fun HojaMedia(
     Column(
         Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = Adaptable.Margen)
             .padding(bottom = Esp.M)
             .navigationBarsPadding(),
     ) {
+      // La información se desplaza si no cabe (letra grande); el botón dorado de abajo no se mueve nunca.
+      Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (z.color != null) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(z.color))
@@ -377,7 +385,7 @@ private fun HojaMedia(
             color = bt.text1,
             style = BtLetra.Figure.estilo,
         )
-        val resto = listOfNotNull(textoDisponibles(z.oferta), "incluye cargos e impuestos").joinToString(" · ")
+        val resto = listOfNotNull(textoDisponibles(z.oferta), "incluye cargos e impuestos".takeUnless { grande }).joinToString(" · ")
         Text(resto, color = bt.text2, style = BtLetra.Caption.estilo, modifier = Modifier.padding(top = 2.dp))
 
         Spacer(Modifier.height(Esp.S + Esp.Mini))
@@ -409,6 +417,7 @@ private fun HojaMedia(
             CampoBT(valor = codigo, onCambio = onCodigo, etiqueta = "Código de preventa")
         }
         error?.let { Text(it, color = bt.danger, style = BtLetra.Callout.estilo, modifier = Modifier.padding(top = Esp.S)) }
+      }
 
         Spacer(Modifier.height(Esp.M))
         val textoOro = when {

@@ -155,6 +155,27 @@ fun esquemaMaterial(c: BtColores): ColorScheme {
     }
 }
 
+/**
+ * Íconos de la barra de estado en claro mientras `activo`: sirve cuando debajo hay una foto oscura a sangre (héroe, cartel) aunque
+ * el tema sea Marfil, que de por sí los pone oscuros. Al dejar de estar activo, o al salir, vuelven a los del tema.
+ */
+@Composable
+fun IconosDeEstadoClaros(activo: Boolean) {
+    val vista = LocalView.current
+    if (vista.isInEditMode) return
+    val oscuro = Bt.colores.oscuro
+    SideEffect {
+        val ventana = vista.context.buscarActividad()?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(ventana, vista).isAppearanceLightStatusBars = if (activo) false else !oscuro
+    }
+    androidx.compose.runtime.DisposableEffect(oscuro) {
+        onDispose {
+            val ventana = vista.context.buscarActividad()?.window ?: return@onDispose
+            WindowCompat.getInsetsController(ventana, vista).isAppearanceLightStatusBars = !oscuro
+        }
+    }
+}
+
 private fun Context.buscarActividad(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.mapa
 
+import mx.boletera.mobile.ui.LocalBt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -718,8 +719,8 @@ private fun HojaDeZona(
         modifier
             .fillMaxWidth()
             .bringIntoViewRequester(aLaVista)
-            .background(Color(0xFF1A1A1A), forma)
-            .border(1.dp, Color(0xFF3A3A3A), forma)
+            .background(LocalBt.current.surface2, forma)
+            .border(1.dp, LocalBt.current.line, forma)
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(start = Esp.M, top = Esp.S, bottom = Esp.S, end = Esp.Mini),
     ) {

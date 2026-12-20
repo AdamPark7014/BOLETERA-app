@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -34,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +61,7 @@ import mx.boletera.mobile.data.conPunto
 import mx.boletera.mobile.ui.BtLetra
 import mx.boletera.mobile.ui.BtRadio
 import mx.boletera.mobile.ui.BtTemas
+import mx.boletera.mobile.ui.IconosDeEstadoClaros
 import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
@@ -219,6 +223,7 @@ fun InicioScreen(
                             ControlesDeCristal(ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar)
                         }
                     }
+                    IconosDeEstadoClaros(true)
                     val columnas = Adaptable.columnasLista((anchoUtil * 0.54f).value)
                     LazyColumn(
                         Modifier.weight(0.54f).fillMaxHeight(),
@@ -236,7 +241,11 @@ fun InicioScreen(
                     380.dp + arriba + 120.dp * (minOf(escala, 1.3f) - 1f),
                     maxHeight * 0.58f,
                 ).coerceAtLeast(300.dp + arriba)
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Esp.L)) {
+                val lista = rememberLazyListState()
+                // El héroe es una foto oscura bajo la barra de estado: sus íconos van claros hasta que el héroe sube y sale.
+                val heroeBajoLaBarra by remember { derivedStateOf { lista.firstVisibleItemIndex == 0 && lista.firstVisibleItemScrollOffset < 700 } }
+                IconosDeEstadoClaros(heroeBajoLaBarra)
+                LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = Esp.L)) {
                     if (cargando && eventos.isEmpty()) {
                         item { CajaEsqueleto(Modifier.fillMaxWidth().height(altoHeroe), radio = 0.dp) }
                     } else if (destacados.isNotEmpty()) {
@@ -443,13 +452,16 @@ private fun PaginaHero(evento: EventoCard, ahora: Long, difuminarAlFondo: Boolea
                     }
                 }
                 val textoBoton = if (evento.agotado) "Ver evento" else "Ver boletos"
+                // El héroe es siempre una foto oscura: su botón es el dorado de Noche también en Marfil (el de tinta se perdería en la foto).
                 if (grande) {
                     precioBloque(Modifier.fillMaxWidth())
-                    BotonBT(textoBoton, onClick, Modifier.padding(top = Esp.Mini))
+                    CompositionLocalProvider(LocalBt provides BtTemas.Noche) { BotonBT(textoBoton, onClick, Modifier.padding(top = Esp.Mini)) }
                 } else {
                     Row(Modifier.fillMaxWidth().padding(top = Esp.Mini), verticalAlignment = Alignment.Bottom) {
                         precioBloque(Modifier.weight(1f))
-                        BotonBT(textoBoton, onClick, anchoCompleto = false, modifier = Modifier.widthIn(min = 148.dp))
+                        CompositionLocalProvider(LocalBt provides BtTemas.Noche) {
+                            BotonBT(textoBoton, onClick, anchoCompleto = false, modifier = Modifier.widthIn(min = 148.dp))
+                        }
                     }
                 }
             }

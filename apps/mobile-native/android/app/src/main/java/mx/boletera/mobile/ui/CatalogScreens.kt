@@ -96,6 +96,7 @@ import mx.boletera.mobile.ui.mapa.asientosDeZona
 import mx.boletera.mobile.ui.mapa.construirZonas
 import mx.boletera.mobile.ui.mapa.resumenDeAsientos
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
 /**
  * Ficha del evento (ronda 2 del capataz, n.º 39 a 49): cartel con volver, compartir y guardar; fecha y
@@ -459,12 +460,16 @@ fun EventDetailScreen(
                             onElegir = { o -> elegirDeLista(o); alElegir() },
                             mapa = null,
                             hayMapa = false,
+                            conTitulo = false,
                         )
                     },
                 )
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    val desplazamiento = rememberScrollState()
+                    // El cartel es una foto oscura bajo la barra de estado: íconos claros hasta que el cartel sube y sale.
+                    if (mapaALaVista) IconosDeEstadoClaros(desplazamiento.value < 500)
+                    Column(Modifier.weight(1f).verticalScroll(desplazamiento)) {
                         if (mapaALaVista) {
                             // Ficha v2 (SISTEMA-V2 §5.2): cartel a sangre, la fecha primero, una tarjeta compacta que abre el mapa a
                             // pantalla completa, y la información debajo. La compra vive en el mapa (hoja inferior) y en la barra.
@@ -646,20 +651,33 @@ private fun TarjetaMapa(resumen: String, zonaElegida: String?, onClick: () -> Un
 @Composable
 private fun BarraElegirBoletos(desde: Double?, onClick: () -> Unit) {
     val bt = LocalBt.current
+    val grande = letraGrande()
     Column(Modifier.fillMaxWidth().background(bt.glass)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
-        Row(
-            Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                if (desde != null) {
-                    Text("desde", color = bt.text2, style = BtLetra.Caption.estilo)
-                    Text(precio(desde), color = bt.text1, style = BtLetra.Figure.estilo, maxLines = 2)
-                }
+        val precioDesde: @Composable (Modifier) -> Unit = { m ->
+            if (desde != null) Column(m) {
+                Text("desde", color = bt.text2, style = BtLetra.Caption.estilo)
+                TextoQueSeEncoge(precio(desde), style = BtLetra.Figure.estilo, color = bt.text1) // una sola línea: «$870.48» nunca se parte en dos
             }
-            Spacer(Modifier.width(Esp.M))
-            BotonBT("Elegir boletos", onClick, anchoCompleto = false, modifier = Modifier.widthIn(min = 168.dp))
+        }
+        if (grande) {
+            // Letra grande: el precio arriba y el botón a todo lo ancho; lado a lado no cabrían sin cortarse.
+            Column(
+                Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini),
+                verticalArrangement = Arrangement.spacedBy(Esp.S),
+            ) {
+                precioDesde(Modifier.fillMaxWidth())
+                BotonBT("Elegir boletos", onClick)
+            }
+        } else {
+            Row(
+                Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                precioDesde(Modifier.weight(1f))
+                Spacer(Modifier.width(Esp.M))
+                BotonBT("Elegir boletos", onClick, anchoCompleto = false, modifier = Modifier.widthIn(min = 168.dp))
+            }
         }
     }
 }
@@ -876,8 +894,10 @@ private fun SeccionZonas(
     mapa: (@Composable () -> Unit)? = null,
     /** Hay un mapa que tocar (no es el aviso de «sin mapa»): el subtítulo lo invita a usarlo. */
     hayMapa: Boolean = mapa != null,
+    /** En la hoja del mapa el título «Zonas» ya lo pone la hoja: no se repite «Elige tu zona». */
+    conTitulo: Boolean = true,
 ) {
-    Text(
+    if (conTitulo) Text(
         "Elige tu zona",
         modifier = Modifier.semantics { heading() },
         color = Marca.Tinta,
