@@ -38,7 +38,7 @@ enum class CapaVisor3D(val clave: String) {
 enum class PaletaVisor3D(val clave: String) { ORO("oro"), CATEGORIAS("categorias") }
 
 /** Una zona a la venta (la oferta del API). `zona` es el `zone` de la oferta: se une con el `slug` de la sección. */
-class ZonaPrecio3D(
+data class ZonaPrecio3D(
     val id: String,
     val zona: String,
     val nombre: String? = null,
@@ -53,7 +53,7 @@ class ZonaPrecio3D(
  * del API (texto): no se vuelve a armar, así un recinto de 17,600 asientos no se copia dos veces.
  * `estadoAsientosJson` es el `statusBySeat` de `GET 3d/events/{id}/interactive` (`{"idAsiento":"sold",…}`).
  */
-class DatosVisor3D(
+data class DatosVisor3D(
     val seatMapJson: String,
     val estadoAsientosJson: String? = null,
     val zonasPrecio: List<ZonaPrecio3D> = emptyList(),
@@ -125,6 +125,15 @@ class DatosVisor3D(
             )
         }
     }
+
+    /**
+     * Cambia cuando hay que volver a armar la escena. NO cuenta `seleccion`: los asientos elegidos se mandan aparte
+     * (`ControlVisor3D.fijarSeleccion`) para no reiniciar el visor con cada toque.
+     */
+    val claveCarga: Int
+        get() = listOf(
+            seatMapJson, estadoAsientosJson, interactiveJson, zonasPrecio, tema, moneda, calidad, modo, asientoId, capa, paleta, zonaResaltada,
+        ).hashCode()
 
     /** El JSON que lee `btVisor.cargarJson`. */
     fun aJson(): String {

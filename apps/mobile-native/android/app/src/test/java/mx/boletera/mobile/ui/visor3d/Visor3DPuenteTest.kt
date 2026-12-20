@@ -97,6 +97,21 @@ class Visor3DPuenteTest {
         assertNull(DatosVisor3D.desdeEvento("no es json"))
     }
 
+    @Test fun `la escena solo se rearma si cambia el contenido y no por la seleccion`() {
+        val base = DatosVisor3D(seatMapJson = seatMap, zonasPrecio = listOf(ZonaPrecio3D("o1", "luneta", precio = 950.0)), seleccion = listOf("a1"))
+        // Otra instancia con lo mismo: igual (así recomponer no reinicia el visor).
+        val copia = DatosVisor3D(seatMapJson = String(seatMap.toCharArray()), zonasPrecio = listOf(ZonaPrecio3D("o1", "luneta", precio = 950.0)), seleccion = listOf("a1"))
+        assertEquals(base, copia)
+        assertEquals(base.claveCarga, copia.claveCarga)
+        // Elegir o quitar asientos no cuenta (se manda aparte con fijarSeleccion).
+        assertEquals(base.claveCarga, base.copy(seleccion = listOf("a1", "a2")).claveCarga)
+        // Un precio, el estado de los asientos, el modo o la capa sí.
+        assertFalse(base.claveCarga == base.copy(zonasPrecio = listOf(ZonaPrecio3D("o1", "luneta", precio = 990.0))).claveCarga)
+        assertFalse(base.claveCarga == base.copy(estadoAsientosJson = """{"a1":"sold"}""").claveCarga)
+        assertFalse(base.claveCarga == base.copy(modo = ModoVisor3D.SEAT).claveCarga)
+        assertFalse(base.claveCarga == base.copy(capa = CapaVisor3D.PRECIO).claveCarga)
+    }
+
     @Test fun `un mapa vacio no se acepta`() {
         try {
             DatosVisor3D(seatMapJson = "  ")

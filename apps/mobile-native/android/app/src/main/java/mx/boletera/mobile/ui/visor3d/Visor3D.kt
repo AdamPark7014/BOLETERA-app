@@ -231,8 +231,8 @@ fun rememberControlVisor3D(): ControlVisor3D = remember { ControlVisor3D() }
 private val FONDO_ESCENA = BtTemas.Noche.canvas
 
 /**
- * @param datos lo que se dibuja; cámbialo (con `remember`) para cargar otro evento. Para cambios chicos (zona resaltada,
- *   asientos elegidos, modo) usa los métodos de [control]: no vuelven a armar la escena.
+ * @param datos lo que se dibuja; la escena se arma otra vez solo si cambia su contenido (no por ser otra instancia). Los
+ *   asientos elegidos (`datos.seleccion`) se actualizan sin reiniciar; para zona resaltada o modo usa los métodos de [control].
  * @param alVerPlano si no es `null`, el visor enseña el segmentado «Plano · 3D» y este es el que se llama al tocar
  *   «Plano» (la pantalla dueña cambia al mapa 2D). También es el camino del respaldo si el 3D no abre.
  * @param puedeVerDesdeAsiento enseña «Desde tu asiento» (con `true`, usa el último asiento tocado o el de `datos.seleccion`).
@@ -261,7 +261,7 @@ fun Visor3D(
     }
 
     // Datos nuevos: se arma el JSON fuera del hilo principal (un recinto grande son varios MB) y se manda.
-    LaunchedEffect(datos, control.generacion) {
+    LaunchedEffect(datos.claveCarga, control.generacion) {
         control.modo = datos.modo
         control.asientoId = datos.asientoId
         control.capa = datos.capa
@@ -269,6 +269,9 @@ fun Visor3D(
         val json = withContext(Dispatchers.Default) { datos.aJson() }
         control.cargar(json)
     }
+
+    // Los asientos elegidos cambian a cada toque: se mandan aparte, sin reiniciar la escena.
+    LaunchedEffect(datos.seleccion) { control.fijarSeleccion(datos.seleccion) }
 
     // Si la página no contesta, o la escena no arranca, se cae al respaldo en vez de dejar un esqueleto eterno.
     LaunchedEffect(control.generacion) {
