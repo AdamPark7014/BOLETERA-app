@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Field, TicketButton } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
 import { saveSession } from '@/lib/auth';
+import own from './login.module.scss';
 import purchase from '@/components/purchase/purchase.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -137,7 +138,7 @@ export default function LoginPage() {
             minLength={8}
           />
           {mode === 'login' ? (
-            <Link href="/login/forgot" className={purchase.link}>
+            <Link href="/login/forgot" className={own.forgot}>
               Olvidé la contraseña
             </Link>
           ) : null}
@@ -153,7 +154,7 @@ export default function LoginPage() {
         <div className={purchase.actions}>
           <button
             type="button"
-            className={purchase.link}
+            className={own.switchMode}
             onClick={() => {
               setShowErrors(false);
               setError('');

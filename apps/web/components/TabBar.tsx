@@ -16,7 +16,6 @@ const HIDDEN_PREFIXES = [
   '/checkout',
   '/cart',
   '/espera',
-  '/login',
   '/orders',
   // Abonos lleva su propia barra de total y compra fija abajo.
   '/abonos',
@@ -90,7 +89,8 @@ export function TabBar() {
     if (id === 'explore') return pathname === '/' || pathname.startsWith('/categoria');
     if (id === 'search') return pathname.startsWith('/buscar');
     if (id === 'tickets') return onCuenta && cuentaTab !== 'datos';
-    return onCuenta && cuentaTab === 'datos';
+    // Entrar es la cara de «Cuenta» sin sesión.
+    return (onCuenta && cuentaTab === 'datos') || pathname.startsWith('/login');
   };
 
   return (

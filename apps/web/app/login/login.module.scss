@@ -70,3 +70,38 @@
   @include bt.pill-primary;
   margin-top: 8px;
 }
+
+// Entrar como pantalla de app (revisor r3: «enlaces subrayados grandes»): «Olvidé la contraseña» discreto y a la
+// derecha, bajo su campo; cambiar a «Crear cuenta» es un botón secundario de ancho completo, no un enlace.
+.forgot {
+  display: inline-flex;
+  align-self: flex-end;
+  align-items: center;
+  min-height: 44px;
+  margin-top: -8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--text);
+  }
+}
+
+.switchMode {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.24));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:active {
+    background: rgba(255, 255, 255, 0.06);
+  }
+}

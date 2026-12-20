@@ -144,7 +144,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
               >
                 {initials(user)}
               </Link>
-            ) : (
+            ) : pathname.startsWith('/login') ? null : (
               <Link href="/login" className={styles.enter}>
                 Entrar
               </Link>
