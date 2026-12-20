@@ -1,7 +1,14 @@
 'use client';
 
 import type { JobView } from './api';
-import { STATUS_META, formatCount, intervalLabel, jobTitle, relativeTime } from './format';
+import {
+  STATUS_META,
+  type Tone,
+  formatCount,
+  intervalLabel,
+  jobTitle,
+  relativeTime,
+} from './format';
 import styles from './automations.module.scss';
 
 type Props = {
@@ -11,6 +18,11 @@ type Props = {
   /** Solo la plataforma ve cuántos procesó cada corrida; el ADMIN de una organización no. */
   detailVisible: boolean;
   onSelect: (name: string) => void;
+  /**
+   * Lo que el proceso encontró, no solo si corrió: «Chequeos de conciliación» corría bien y salía «Al día» mientras
+   * el aviso de arriba decía «2 chequeos con error» (revisión r9). Clave = nombre técnico del proceso.
+   */
+  findings?: Record<string, { label: string; tone: Tone } | undefined>;
 };
 
 /**
@@ -19,7 +31,7 @@ type Props = {
  * versión del marcado. Toda la fila abre el panel; el botón del nombre es el
  * camino por teclado.
  */
-export function JobsTable({ jobs, now, selected, detailVisible, onSelect }: Props) {
+export function JobsTable({ jobs, now, selected, detailVisible, onSelect, findings }: Props) {
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table}>
@@ -52,7 +64,8 @@ export function JobsTable({ jobs, now, selected, detailVisible, onSelect }: Prop
         </thead>
         <tbody>
           {jobs.map((job) => {
-            const meta = STATUS_META[job.status];
+            const found = job.status === 'ok' ? findings?.[job.name] : undefined;
+            const meta = found ?? STATUS_META[job.status];
             const title = jobTitle(job.name);
             return (
               <tr

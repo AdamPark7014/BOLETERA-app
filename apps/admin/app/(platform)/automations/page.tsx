@@ -17,7 +17,14 @@ import { JobPanel } from './JobPanel';
 import { JobsTable } from './JobsTable';
 import { NoticesSection } from './NoticesSection';
 import { ReconciliationSection } from './ReconciliationSection';
-import { automationHealth, relativeTime, sortJobs } from './format';
+import {
+  automationHealth,
+  failedNotices,
+  formatCount,
+  reconciliationCounts,
+  relativeTime,
+  sortJobs,
+} from './format';
 import styles from './automations.module.scss';
 
 /** Quién entra: el ADMIN de una organización y la plataforma. El resto ve «sin acceso». */
@@ -94,6 +101,24 @@ function Overview({ token }: { token: string }) {
   }, [reload]);
 
   const jobs = useMemo(() => (data ? sortJobs(data.jobs) : []), [data]);
+  const findings = useMemo(() => {
+    if (!data) return {};
+    const rec = reconciliationCounts(data.reconciliation);
+    const failed = failedNotices(data.notifications);
+    return {
+      'reconciliation-checks':
+        rec.errors + rec.warns > 0
+          ? {
+              label: `${formatCount(rec.errors + rec.warns)} por revisar`,
+              tone: rec.errors > 0 ? ('danger' as const) : ('warn' as const),
+            }
+          : undefined,
+      'drain-notification-outbox':
+        failed > 0
+          ? { label: `${formatCount(failed)} sin entregar`, tone: 'warn' as const }
+          : undefined,
+    };
+  }, [data]);
 
   // Primera carga fallida: pantalla de error con reintento. Si ya había datos, se
   // conservan y se avisa que lo mostrado puede estar atrasado.
@@ -166,6 +191,7 @@ function Overview({ token }: { token: string }) {
               selected={selected}
               detailVisible={data.detailVisible}
               onSelect={setSelected}
+              findings={findings}
             />
           </section>
         </>
