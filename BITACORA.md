@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 01:45 (México) · claude-code · API ola 1 de la app premium (`2eb131b9`, sin publicar) y CI
+
+Adam: «la app de plano yo creo es como un 4 de 10… analiza y ejecuta todo lo que falte para ser una boletera premium».
+El coordinador repartió la ola 1 de `PLAN-PREMIUM.md`; a mí me tocó la API.
+
+- `PATCH auth/me`: nombre completo (o nombre y apellido) y celular (+52, 10 dígitos). No cierra otras sesiones.
+- `POST auth/me/password`: pide la contraseña actual; una cuenta sin contraseña (solo código o Google/Apple) la crea
+  con el código de `auth/code/request`. Cierra las demás sesiones y devuelve una sesión nueva.
+  `EmailCodeLoginService.consumeCode` quedó aparte de `verifyCode` para eso.
+- `PATCH tickets/transfer/holder/:ticketId` `{ name }`: titular del boleto (lo que ve la puerta). Solo quien porta hoy
+  el boleto, activo, antes del evento y en eventos transferibles. Queda en auditoría.
+- `POST tickets/transfer/bulk` `{ transfers: [{ ticketId, toEmail, message? }] }`: reparte hasta 20 boletos; cada uno
+  pasa por las reglas de siempre y vuelve con su resultado.
+- Puerta: «puerta equivocada» con `zoneId` ya existía (`WRONG_GATE`); ahora los totales en vivo cuentan los rebotes por
+  puerta (`byGate[].wrongGate`, `wrongGateTotal`).
+- Reembolso voluntario: no se hizo, espera el sí de Adam.
+- CI: el paso de deriva de Prisma fallaba con P1003 (no existe `boletera_shadow`); ahora la crea antes.
+- Pruebas: API 113 suites, 1,030 pruebas en verde; tsc y eslint sin errores.
+
 ## 20-12-2026, 01:45 (México) · claude-code · envío a tiendas listo desde GitHub Actions (sin enviar nada a revisión)
 
 Adam: «mándala a revisión pero continúa llevándola a 10». Dejado listo el pipeline; **no se mandó nada a revisión**

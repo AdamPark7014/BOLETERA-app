@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 01:45 · claude-code · API ola 1 en main sin publicar (`2eb131b9`: auth/me, contraseña, titular, reparto, rebotes por puerta) y CI con base sombra; ver `BITACORA.md`.
 > 20-12 01:45 · claude-code · tiendas: flujos `android-play.yml`, `ios-testflight.yml`, `ios-revision.yml` + secretos cargados + llave de subida (`C:\dev\secrets\boletera-store`); builds firmadas verdes (runs 50595493522 y 50595495632); NO enviado a revisión: faltan dominio público, privacidad/términos finales, soporte, cuenta de revisión y capturas; ver `BITACORA.md` 01:45 y `apps/mobile-native/store/`.
 > 20-12 01:15 · claude-code · `fa0ba1c7` en producción (7 funciones de la app + migración push_devices); servidor con 5.4 GB libres, el próximo despliegue necesita 6; ver `BITACORA.md`.
 > 20-12 01:30 · claude-code · API: cartera con estado del evento, puertas, versión mínima y refresh, favoritos, PushDevice (migración), deshacer entrada, avisos y cortesías por correo con candado `BUYER_EMAILS_ENABLED` (sin desplegar); ver `BITACORA.md`.

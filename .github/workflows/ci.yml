@@ -73,6 +73,10 @@ jobs:
       # despliegue. Ver packages/database/prisma/migrations/README.md.
       - name: Verificar deriva entre schema.prisma y las migraciones
         run: |
+          # `migrate diff` no crea la base sombra (solo `migrate dev` lo hace): sin ella
+          # el paso falla con «database boletera_shadow does not exist».
+          PGPASSWORD=postgres psql -h localhost -U postgres -d boletera -v ON_ERROR_STOP=1 \
+            -c 'DROP DATABASE IF EXISTS boletera_shadow' -c 'CREATE DATABASE boletera_shadow'
           if ! pnpm --filter @boletera/database exec prisma migrate diff \
               --from-migrations ./prisma/migrations \
               --to-schema-datamodel ./prisma/schema.prisma \
