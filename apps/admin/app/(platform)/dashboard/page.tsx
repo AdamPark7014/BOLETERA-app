@@ -75,6 +75,14 @@ function failText(error: unknown): string {
   return 'No se pudo cargar. Intenta de nuevo en un momento.';
 }
 
+function alertActionLabel(alert: MetricsAlert): string {
+  if (alert.entityType === 'event') return 'Abrir evento';
+  if (alert.entityType === 'order' || alert.domain === 'orders') return 'Ver órdenes';
+  if (alert.domain === 'fraud') return 'Revisar fraude';
+  if (alert.domain === 'campaigns') return 'Abrir campañas';
+  return 'Revisar';
+}
+
 function alertActionHref(alert: MetricsAlert): string {
   return (
     alertHref(alert.entityType, alert.entityId) ??
@@ -584,11 +592,13 @@ function Alertas({ data }: { data: DashboardData }) {
               </p>
               <p className={styles.rowTitle}>{alert.title}</p>
               <p className={styles.quiet}>{alert.explanation}</p>
-              <Link
-                href={alertActionHref(alert)}
-                className={`${styles.panelLink} ${own.alertAction}`}
-              >
-                {alert.suggestedAction || `Ir a ${alert.entityLabel ?? 'detalle'}`}
+              {/* La sugerencia es texto; la acción es un botón que abre lo que hay que mover (revisión r12:
+                  «la alerta crítica es un párrafo con una flecha»). */}
+              {alert.suggestedAction ? (
+                <p className={own.alertTip}>{alert.suggestedAction}</p>
+              ) : null}
+              <Link href={alertActionHref(alert)} className={own.alertAction}>
+                {alertActionLabel(alert)}
               </Link>
             </li>
           ))}

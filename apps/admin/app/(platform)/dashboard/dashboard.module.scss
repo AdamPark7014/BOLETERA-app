@@ -655,12 +655,23 @@
 
 /* La acción de una alerta (revisor r6: «pegada al párrafo, subrayada en cada línea, a 6 px del borde»): renglón
    propio, sin subrayado, con flecha y aire abajo. */
+.alertTip {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* Botón de la alerta: píldora de vidrio con flecha, 44 px, como una acción y no como un enlace de texto. */
 .alertAction.alertAction {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-height: 44px;
-  margin-top: 6px;
+  margin-top: 10px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong, #34343a);
+  border-radius: 10px;
+  background: var(--bt-pro-elevated, #1b1b20);
   color: var(--text, #f5f5f7);
   font-weight: 600;
   text-decoration: none;
@@ -669,6 +680,10 @@
     content: '›';
     font-size: 18px;
     line-height: 1;
+  }
+
+  &:active {
+    opacity: 0.7;
   }
 }
 
