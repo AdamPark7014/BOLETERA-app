@@ -2405,17 +2405,10 @@ button.textLink {
 /* Paso de lugares en teléfono (revisión r15: «el mapa ocupa menos del 40 %»): la cabecera cabe en dos renglones
    cortos, el selector va a lo ancho y deja de brillar más que «Continuar». */
 @include bt.phone {
+  /* Sin «…»: regla de Adam «que no quede nada cortado» (revisión r16). Letra un poco menor para que quepa. */
   .topMeta.topMeta {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  .topTitle.topTitle {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    font-size: 13px;
+    line-height: 1.35;
   }
 
   .segment.segment {

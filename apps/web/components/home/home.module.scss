@@ -1016,7 +1016,14 @@
     grid-column: 1 / -1;
   }
 
-  .card[data-long='si'] .cardMedia {
+  /* Si la tarjeta de antes quedaría sola en su fila, también va a lo ancho (revisión r16: media fila vacía a mitad
+     de la lista). */
+  li:nth-child(odd):has(+ li > .card[data-long='si']) {
+    grid-column: 1 / -1;
+  }
+
+  .card[data-long='si'] .cardMedia,
+  li:nth-child(odd):has(+ li > .card[data-long='si']) .cardMedia {
     aspect-ratio: 16 / 9;
   }
 }

@@ -168,3 +168,20 @@
     }
   }
 }
+
+/* Teléfono: el título larguísimo toma el renglón completo, igual que en Categoría (revisión r16), y la tarjeta que
+   quedaría sola antes de él también. */
+@include bt.phone {
+  .grid {
+    grid-auto-flow: row dense;
+  }
+
+  .grid > [data-long='si'],
+  .grid > :nth-child(odd):has(+ [data-long='si']) {
+    grid-column: 1 / -1;
+  }
+
+  .grid > :nth-child(odd):has(+ [data-long='si']) [class*='cardMedia'] {
+    aspect-ratio: 16 / 9;
+  }
+}
