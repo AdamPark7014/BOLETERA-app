@@ -686,30 +686,23 @@ function ScannerBody() {
         </div>
 
         <aside className={styles.gateSide}>
-          {okCount + rejectCount === 0 ? (
-            <p className={styles.countersEmpty}>
-              Aún no hay escaneos en este equipo. Las entradas, el ritmo por minuto y los rechazos
-              aparecen con el primer boleto.
-            </p>
-          ) : (
-            <div className={styles.counters}>
-              <div className={styles.counter}>
-                <span>Entradas</span>
-                <strong>{okCount.toLocaleString('es-MX')}</strong>
-              </div>
-              <div className={styles.counter}>
-                <span>Por minuto</span>
-                <strong>{perMinute.toLocaleString('es-MX')}</strong>
-              </div>
-              <div className={styles.counter}>
-                <span>Rechazos</span>
-                <strong>{rejectCount.toLocaleString('es-MX')}</strong>
-              </div>
+          {/* Los contadores siempre, aun en cero: en la puerta es el dato que importa (revisión r13: un párrafo gris
+              ocupaba su lugar). */}
+          <div className={styles.counters}>
+            <div className={styles.counter}>
+              <span>Entradas</span>
+              <strong>{okCount.toLocaleString('es-MX')}</strong>
             </div>
-          )}
-          {okCount + rejectCount > 0 ? (
-            <p className={styles.counterNote}>Contadores de esta sesión en este equipo.</p>
-          ) : null}
+            <div className={styles.counter}>
+              <span>Por minuto</span>
+              <strong>{perMinute.toLocaleString('es-MX')}</strong>
+            </div>
+            <div className={styles.counter}>
+              <span>Rechazos</span>
+              <strong>{rejectCount.toLocaleString('es-MX')}</strong>
+            </div>
+          </div>
+          <p className={styles.counterNote}>Contadores de esta sesión en este equipo.</p>
 
           {/* Sin escaneos el aviso de arriba ya lo dice: el bloque aparece con el primer boleto. */}
           {log.length === 0 ? null : (

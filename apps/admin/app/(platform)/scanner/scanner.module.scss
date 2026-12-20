@@ -757,15 +757,17 @@ $border: var(--bl-gray-300);
   line-height: 1.5;
 }
 
+/* Teléfono: los tres contadores arriba de todo, en una franja de tres (revisión r13: «el dato que importa en la
+   puerta no está»). */
 @media (max-width: 640px) {
   .counters {
-    grid-template-columns: 1fr;
+    order: -4;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
 
-  .counter {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
+  .counterNote {
+    display: none;
   }
 }
 
@@ -804,8 +806,13 @@ $border: var(--bl-gray-300);
     order: -3;
   }
 
-  .cameraBlock {
+  /* El botón de la cámara va solo, sin tarjeta alrededor (revisión r13: «contenedor de más»). */
+  .cameraBlock.cameraBlock {
     order: -2;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 
   .resultIdle,
@@ -815,8 +822,10 @@ $border: var(--bl-gray-300);
     order: -1;
   }
 
+  /* En espera, un aviso corto y sin borde punteado (parecía una zona para soltar archivos, revisión r13). */
   .resultIdle {
-    min-height: 160px;
+    min-height: 120px;
+    border-style: solid;
   }
 
   .resultOk,
