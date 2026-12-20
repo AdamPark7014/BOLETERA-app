@@ -93,8 +93,9 @@ export default async function ArtistsPage() {
                     <strong>{a.name}</strong>
                     <span>
                       {a.upcomingCount} {a.upcomingCount === 1 ? 'fecha' : 'fechas'}
-                      {a.nextDate ? ` · próxima ${shortWhen(a.nextDate)}` : ''}
-                      {a.cities.length ? ` · ${a.cities.join(', ')}` : ''}
+                      {/* Espacio duro antes del «·»: al partir la línea el punto se queda arriba, no huérfano abajo. */}
+                      {a.nextDate ? `\u00a0· próxima ${shortWhen(a.nextDate)}` : ''}
+                      {a.cities.length ? `\u00a0· ${a.cities.join(', ')}` : ''}
                     </span>
                     {a.upcomingCount > 0 ? <em className={hub.tileCta}>Ver boletos</em> : null}
                   </div>
