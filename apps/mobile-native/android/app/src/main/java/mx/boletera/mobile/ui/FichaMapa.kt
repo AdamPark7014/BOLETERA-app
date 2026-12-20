@@ -131,6 +131,80 @@ internal fun PantallaMapa(
     }
     BackHandler { if (altura == AlturaHoja.Alta) altura = AlturaHoja.Reposo else onVolver() }
 
+    // Teléfono acostado (o pantalla ancha y baja): el mapa ocupa casi todo y la hoja pasa a un panel a la derecha. Con la barra de
+    // arriba y la hoja de abajo, el mapa se quedaba en una tira de ~200 dp inservible (SISTEMA-V2 §5.3, horizontal).
+    val pantalla = LocalConfiguration.current
+    val acostado = pantalla.screenWidthDp > pantalla.screenHeightDp && pantalla.screenHeightDp < 480
+    if (acostado) {
+        Row(Modifier.fillMaxSize().background(bt.canvas)) {
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                MapaSeccion(
+                    ui = mapaUi,
+                    zonas = zonas,
+                    ofertaElegidaId = elegida?.oferta?.id,
+                    asientosElegidos = asientosElegidos,
+                    enfoque = enfoque,
+                    maxAsientos = maxAsientos,
+                    onElegirZona = onElegirZona,
+                    onAsientos = onAsientos,
+                    onNecesitaAsientos = onNecesitaAsientos,
+                    onReintentarAsientos = onReintentarAsientos,
+                    modifier = Modifier.fillMaxSize(),
+                    aSangre = true,
+                )
+                // Volver y el nombre del evento flotan en cristal sobre el mapa: no le quitan alto.
+                Row(
+                    Modifier.align(Alignment.TopStart).statusBarsPadding().padding(Esp.S),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Esp.S),
+                ) {
+                    Box(
+                        Modifier
+                            .size(Alto.Toque)
+                            .clip(CircleShape)
+                            .background(bt.glass)
+                            .border(1.dp, bt.hairline, CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = "Volver al evento", onClick = onVolver),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
+                    Text(
+                        event.title,
+                        color = bt.text1,
+                        style = BtLetra.BodyStrong.estilo,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .widthIn(max = 280.dp)
+                            .clip(RoundedCornerShape(BtRadio.Pill))
+                            .background(bt.glass)
+                            .border(1.dp, bt.hairline, RoundedCornerShape(BtRadio.Pill))
+                            .padding(horizontal = Esp.M, vertical = Esp.S)
+                            .semantics { heading() },
+                    )
+                }
+            }
+            HojaMapa(
+                altura = destino,
+                onAltura = { altura = it },
+                elegida = elegida,
+                resumenZonas = resumenZonas,
+                onCantidad = onCantidad,
+                onQuitarAsientos = onQuitarAsientos,
+                onCerrarZona = { altura = AlturaHoja.Reposo; onCerrarZona() },
+                onVerAsientos = onVerAsientos,
+                onComprar = onComprar,
+                cargando = cargando,
+                error = error,
+                codigo = codigo,
+                onCodigo = onCodigo,
+                pideCodigo = pideCodigo,
+                listaDeZonas = listaDeZonas,
+                lateral = true,
+            )
+        }
+        return
+    }
+
     Column(Modifier.fillMaxSize().background(bt.canvas)) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Esp.S, vertical = Esp.S),
@@ -228,19 +302,22 @@ private fun HojaMapa(
     onCodigo: (String) -> Unit,
     pideCodigo: Boolean,
     listaDeZonas: @Composable (alElegir: () -> Unit) -> Unit,
+    /** Teléfono acostado: panel a la derecha, a todo el alto y sin asa (la lista de zonas se abre dentro del mismo panel). */
+    lateral: Boolean = false,
 ) {
     val bt = LocalBt.current
-    val forma = RoundedCornerShape(topStart = BtRadio.Xl, topEnd = BtRadio.Xl)
+    val forma = if (lateral) RoundedCornerShape(topStart = BtRadio.Xl, bottomStart = BtRadio.Xl) else RoundedCornerShape(topStart = BtRadio.Xl, topEnd = BtRadio.Xl)
     val altoPantalla = LocalConfiguration.current.screenHeightDp.dp
     val grande = letraGrande()
     val subir = { onAltura(if (altura == AlturaHoja.Reposo || altura == AlturaHoja.Media) AlturaHoja.Alta else altura) }
     val bajar = { onAltura(if (altura == AlturaHoja.Alta) AlturaHoja.Reposo else altura) }
     Column(
         Modifier
-            .fillMaxWidth()
+            .then(if (lateral) Modifier.width(340.dp).fillMaxHeight() else Modifier.fillMaxWidth())
             // Con letra grande la hoja no pasa de la mitad: el mapa se sigue viendo y el botón dorado queda fijo abajo.
             .then(
                 when {
+                    lateral -> Modifier
                     altura == AlturaHoja.Alta -> Modifier.heightIn(max = altoPantalla * 0.9f)
                     grande -> Modifier.heightIn(max = altoPantalla * 0.6f)
                     else -> Modifier
@@ -249,10 +326,11 @@ private fun HojaMapa(
             .clip(forma)
             .background(bt.surface2)
             .border(1.dp, bt.hairline, forma)
-            .animateContentSize(),
+            .then(if (lateral) Modifier.statusBarsPadding().padding(top = Esp.S) else Modifier.animateContentSize()),
     ) {
         // El asa: 36×4 visible, 48 dp de zona táctil. Arrastrar arriba abre la lista; abajo, la cierra. Un toque alterna.
-        Box(
+        // En el panel lateral no hay asa: «Ver todas las zonas» abre la lista dentro del panel.
+        if (!lateral) Box(
             Modifier
                 .fillMaxWidth()
                 .height(Alto.Toque - 8.dp)
@@ -284,8 +362,9 @@ private fun HojaMapa(
                 }
                 listaDeZonas { bajar() }
             }
-            elegida == null -> HojaReposo(resumenZonas, onVerZonas = subir)
+            elegida == null -> HojaReposo(resumenZonas, onVerZonas = subir, lateral = lateral, modifier = if (lateral) Modifier.weight(1f) else Modifier)
             else -> HojaMedia(
+                modifier = if (lateral) Modifier.weight(1f) else Modifier,
                 z = elegida,
                 grande = grande,
                 onCantidad = onCantidad,
@@ -314,11 +393,11 @@ private fun IconoCerrar(descripcion: String, onClick: () -> Unit) {
 
 /** Sin zona elegida: dice qué hacer y cuánto cuestan las zonas (≈ 132 dp). */
 @Composable
-private fun HojaReposo(resumenZonas: String, onVerZonas: () -> Unit) {
+private fun HojaReposo(resumenZonas: String, onVerZonas: () -> Unit, modifier: Modifier = Modifier, lateral: Boolean = false) {
     val bt = LocalBt.current
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen).padding(bottom = Esp.M).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+        modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen).padding(bottom = Esp.M).navigationBarsPadding(),
+        verticalArrangement = if (lateral) Arrangement.spacedBy(Esp.Mini, Alignment.CenterVertically) else Arrangement.spacedBy(Esp.Mini),
     ) {
         Text("Elige tu lugar en el mapa", color = bt.text1, style = BtLetra.Subhead.estilo, modifier = Modifier.semantics { heading() })
         if (resumenZonas.isNotEmpty()) Text(resumenZonas, color = bt.text2, style = BtLetra.Callout.estilo)
@@ -339,6 +418,7 @@ private fun HojaReposo(resumenZonas: String, onVerZonas: () -> Unit) {
 /** Con zona elegida: dónde, cuánto, cuántos y el único botón dorado. */
 @Composable
 private fun HojaMedia(
+    modifier: Modifier = Modifier,
     z: ZonaElegidaHoja,
     grande: Boolean,
     onCantidad: (Int) -> Unit,
@@ -357,7 +437,7 @@ private fun HojaMedia(
     val cantidad = if (porAsiento) z.asientos.size else z.cantidad
     val eligeAsientos = z.tieneAsientos && !porAsiento
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(horizontal = Adaptable.Margen)
             .padding(bottom = Esp.M)

@@ -85,6 +85,8 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
 import mx.boletera.mobile.ui.comprador.Adaptable
+import mx.boletera.mobile.ui.comun.animacionesActivas
+import mx.boletera.mobile.ui.comun.destello
 import mx.boletera.mobile.ui.comprador.AvisoDeEvento
 import mx.boletera.mobile.ui.comprador.avisoDeEvento
 import mx.boletera.mobile.ui.comprador.CartelEvento
@@ -536,6 +538,15 @@ private fun QrEnVivo(evento: WalletEvent, boleto: WalletTicket, lado: Dp) {
         RotatingTicketCode.payload(boleto.signingKey, boleto.id, evento.id, ahora)
     }
     val bitmap = remember(payload) { QrRenderer.generar(payload, 512) }
+    // Un barrido de 900 ms cada vez que el código cambia (y al abrir); con «Quitar animaciones» no se mueve nada.
+    val animar = animacionesActivas()
+    val barrido = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(RotatingTicketCode.windowAt(ahora), animar) {
+        if (animar) {
+            barrido.snapTo(0f)
+            barrido.animateTo(1f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
     val restanteMs = RotatingTicketCode.millisUntilNextWindow(ahora)
     val progreso by animateFloatAsState(
         targetValue = restanteMs / (RotatingTicketCode.ROTATION_SECONDS * 1000f),
@@ -553,6 +564,9 @@ private fun QrEnVivo(evento: WalletEvent, boleto: WalletTicket, lado: Dp) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
+                // Destello al cambiar de código (cada 15 s): dice «esto está vivo» sin tapar nada. Intensidad baja a propósito:
+                // sobre los módulos negros del QR deja ≥ 8:1 de contraste (probado en `DestelloDelQrTest`), lo que cualquier lector resuelve.
+                .destello({ barrido.value }, color = Marca.Dorado, intensidad = INTENSIDAD_DESTELLO_QR)
                 .background(BtPase.PlacaQr)
                 .padding(lado / 16.5f),
             verticalArrangement = Arrangement.spacedBy(lado / 33f),
@@ -577,6 +591,12 @@ private fun QrEnVivo(evento: WalletEvent, boleto: WalletTicket, lado: Dp) {
         Text("Cambia en ${(restanteMs / 1000) + 1} s", color = n.onGold, style = BtLetra.Caption.estilo.tnum())
     }
 }
+
+/**
+ * Fuerza del destello dorado sobre la placa del QR (blanca: un destello blanco no se vería). Más alto tiñe los módulos negros
+ * y le resta contraste al lector; con este valor siguen a más de 8:1 (`DestelloDelQrTest`).
+ */
+internal const val INTENSIDAD_DESTELLO_QR = 0.30f
 
 /** ¿El evento es hoy (día de la Ciudad de México)? Pone la pastilla «Hoy» en el cartel del pase. */
 private fun esHoy(iso: String?): Boolean {

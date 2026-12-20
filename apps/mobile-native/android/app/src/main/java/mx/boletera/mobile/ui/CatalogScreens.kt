@@ -345,15 +345,84 @@ fun EventDetailScreen(
         // Tableta vertical (MAPA-A4-12): un panel angosto y alto dejaba el mapa flotando con 35 % de negro arriba y abajo.
         // Ahí el mapa va ARRIBA, a todo lo ancho, y la lista debajo; el panel lateral solo es para pantallas apaisadas.
         val tabletaVertical = maxWidth.value >= Adaptable.CORTE_MEDIA && maxHeight.value > maxWidth.value
-        val panelMapa = dosColumnas && !tabletaVertical && !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
-        // Tableta: el mapa ocupa el 60 % del ancho; en un teléfono acostado, la mitad (M-05).
-        // Teléfono acostado (menos de 480 dp de alto): el mapa a 60 % del ancho y a toda la altura, el cartel bajito (A6-MAPA-04).
+        // Teléfono acostado (menos de 480 dp de alto).
         val telefonoAcostado = maxHeight.value < 480f
+        val altoDePantalla = maxHeight
+        // Con mapa, el teléfono acostado hace lo mismo que en vertical: la ficha primero y el mapa a pantalla completa después,
+        // con la hoja convertida en un panel a la derecha (antes: mapa chico, cartel enorme y la zona elegida repetida en dos lados).
+        val telefonoAcostadoConMapa = telefonoAcostado && maxWidth.value > maxHeight.value && !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
+        val panelMapa = dosColumnas && !tabletaVertical && !telefonoAcostadoConMapa && !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
+        // Tableta: el mapa ocupa el 60 % del ancho; en un teléfono acostado, la mitad (M-05).
         val pesoMapa = if ((maxWidth.value >= Adaptable.CORTE_MEDIA && maxHeight.value >= Adaptable.CORTE_MEDIA) || telefonoAcostado) 0.6f else 0.5f
         // Con mapa, el cartel se encoge y el mapa queda a la vista al entrar, sin desplazar (M-01).
         val mapaALaVista = !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
         // En una columna el mapa ocupa media pantalla (entre 300 y 480 dp): se ve el recinto entero y queda lista debajo.
         val altoMapa = (maxHeight.value * 0.5f).coerceIn(300f, if (tabletaVertical) 680f else 480f).dp
+        // El mapa a pantalla completa: en vertical con la hoja abajo, en un teléfono acostado con el panel a la derecha.
+        val pantallaMapa: @Composable () -> Unit = {
+            val zonaMapa = zonasMapa?.deOferta(offer?.id)
+            val elegidaHoja = offer?.let { o ->
+                ZonaElegidaHoja(
+                    oferta = o,
+                    nombre = resumenZona(niveles, o),
+                    color = zonaMapa?.let { z -> zonasMapa?.tramos?.getOrNull(z.tramo)?.let { Color(it.color) } },
+                    tieneAsientos = zonaMapa?.seccion?.tieneAsientos == true,
+                    cantidad = qty,
+                    tope = tope,
+                    total = totalPagar,
+                    asientos = asientos,
+                )
+            }
+            PantallaMapa(
+                event = event,
+                mapaUi = mapaUi ?: MapaUi.SinMapa,
+                zonas = zonasMapa,
+                elegida = elegidaHoja,
+                enfoque = enfoque,
+                maxAsientos = tope,
+                asientosElegidos = asientos,
+                onElegirZona = elegirDelMapa,
+                onAsientos = elegirAsientos,
+                onNecesitaAsientos = onNecesitaAsientos,
+                onReintentarAsientos = onReintentarAsientos,
+                onCantidad = { qty = it.coerceIn(1, tope) },
+                onQuitarAsientos = { asientos = emptyList() },
+                onCerrarZona = { selected = null; asientos = emptyList(); enfoque = null },
+                onVolver = { verMapa = false },
+                onVerAsientos = {
+                    val o = offer ?: return@PantallaMapa
+                    pedidosDeEnfoque += 1
+                    enfoque = EnfoqueMapa(o.id, pedidosDeEnfoque, asientos = true)
+                },
+                onComprar = { _ ->
+                    val o = offer
+                    if (o != null && !busy && !cargando) {
+                        busy = true
+                        onApartar(o, cantidad, code, mejorLugar, asientos.map { it.id })
+                        busy = false
+                    }
+                },
+                cargando = cargando,
+                error = error,
+                codigo = code,
+                onCodigo = { code = it },
+                pideCodigo = pideCodigo,
+                resumenZonas = resumenDeZonas(event.offers),
+                listaDeZonas = { alElegir ->
+                    SeccionZonas(
+                        niveles = niveles,
+                        seleccionada = offer,
+                        abiertos = abiertos,
+                        edadEvento = event.eventMinAge ?: 0,
+                        onAbrir = { n -> abiertos = if (n in abiertos) abiertos - n else abiertos + n },
+                        onElegir = { o -> elegirDeLista(o); alElegir() },
+                        mapa = null,
+                        hayMapa = false,
+                        conTitulo = false,
+                    )
+                },
+            )
+        }
         ContenidoCentrado {
             if (panelMapa) {
                 Row(Modifier.fillMaxSize()) {
@@ -387,6 +456,35 @@ fun EventDetailScreen(
                         barra(false)
                     }
                 }
+            } else if (telefonoAcostadoConMapa && verMapa) {
+                pantallaMapa()
+            } else if (telefonoAcostadoConMapa) {
+                // Ficha acostada: el cartel a un lado (a sangre, a todo el alto) y a la derecha lo que se lee y se toca.
+                val desplazamiento = rememberScrollState()
+                IconosDeEstadoClaros(true)
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(0.42f).fillMaxHeight()) {
+                        FichaCartel(event, tinta, altoDePantalla, guardado, onVolver, onGuardar, compartir, compacto = true)
+                    }
+                    Column(Modifier.weight(0.58f).fillMaxHeight()) {
+                        Column(Modifier.weight(1f).verticalScroll(desplazamiento)) {
+                            if (event.fechas.size > 1) {
+                                Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M)) { EligeFecha(event.fechas, event.id, onFecha) }
+                            }
+                            Spacer(Modifier.height(Esp.M))
+                            TarjetaMapa(
+                                resumen = resumenDeZonas(event.offers),
+                                zonaElegida = offer?.let { resumenZona(niveles, it) },
+                                onClick = { verMapa = true },
+                            )
+                            Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S), content = informacionSinFecha)
+                            if (event.allowResale) {
+                                Column(Modifier.padding(horizontal = Adaptable.Margen).padding(bottom = Esp.M)) { TarjetaReventa(onReventa) }
+                            }
+                        }
+                        barra(true)
+                    }
+                }
             } else if (dosColumnas && !(mapaALaVista && tabletaVertical)) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(0.46f).fillMaxHeight().verticalScroll(rememberScrollState())) {
@@ -402,68 +500,7 @@ fun EventDetailScreen(
                     }
                 }
             } else if (mapaALaVista && verMapa) {
-                val zonaMapa = zonasMapa?.deOferta(offer?.id)
-                val elegidaHoja = offer?.let { o ->
-                    ZonaElegidaHoja(
-                        oferta = o,
-                        nombre = resumenZona(niveles, o),
-                        color = zonaMapa?.let { z -> zonasMapa?.tramos?.getOrNull(z.tramo)?.let { Color(it.color) } },
-                        tieneAsientos = zonaMapa?.seccion?.tieneAsientos == true,
-                        cantidad = qty,
-                        tope = tope,
-                        total = totalPagar,
-                        asientos = asientos,
-                    )
-                }
-                PantallaMapa(
-                    event = event,
-                    mapaUi = mapaUi ?: MapaUi.SinMapa,
-                    zonas = zonasMapa,
-                    elegida = elegidaHoja,
-                    enfoque = enfoque,
-                    maxAsientos = tope,
-                    asientosElegidos = asientos,
-                    onElegirZona = elegirDelMapa,
-                    onAsientos = elegirAsientos,
-                    onNecesitaAsientos = onNecesitaAsientos,
-                    onReintentarAsientos = onReintentarAsientos,
-                    onCantidad = { qty = it.coerceIn(1, tope) },
-                    onQuitarAsientos = { asientos = emptyList() },
-                    onCerrarZona = { selected = null; asientos = emptyList(); enfoque = null },
-                    onVolver = { verMapa = false },
-                    onVerAsientos = {
-                        val o = offer ?: return@PantallaMapa
-                        pedidosDeEnfoque += 1
-                        enfoque = EnfoqueMapa(o.id, pedidosDeEnfoque, asientos = true)
-                    },
-                    onComprar = { _ ->
-                        val o = offer
-                        if (o != null && !busy && !cargando) {
-                            busy = true
-                            onApartar(o, cantidad, code, mejorLugar, asientos.map { it.id })
-                            busy = false
-                        }
-                    },
-                    cargando = cargando,
-                    error = error,
-                    codigo = code,
-                    onCodigo = { code = it },
-                    pideCodigo = pideCodigo,
-                    resumenZonas = resumenDeZonas(event.offers),
-                    listaDeZonas = { alElegir ->
-                        SeccionZonas(
-                            niveles = niveles,
-                            seleccionada = offer,
-                            abiertos = abiertos,
-                            edadEvento = event.eventMinAge ?: 0,
-                            onAbrir = { n -> abiertos = if (n in abiertos) abiertos - n else abiertos + n },
-                            onElegir = { o -> elegirDeLista(o); alElegir() },
-                            mapa = null,
-                            hayMapa = false,
-                            conTitulo = false,
-                        )
-                    },
-                )
+                pantallaMapa()
             } else {
                 Column(Modifier.fillMaxSize()) {
                     val desplazamiento = rememberScrollState()
