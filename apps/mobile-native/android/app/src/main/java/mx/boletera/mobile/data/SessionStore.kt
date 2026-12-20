@@ -126,6 +126,7 @@ class SessionStore(context: Context) {
             .remove(KEY_EMAIL)
             .remove(KEY_NAME)
             .remove(KEY_METODO)
+            .remove(KEY_CODIGO_PENDIENTE)
             .apply()
     }
 
@@ -231,6 +232,50 @@ class SessionStore(context: Context) {
     }
 
     /**
+     * Pide un código de 6 dígitos al correo (`auth/code/request`). La respuesta es la misma exista o no la cuenta; devuelve
+     * cuánto vive el código en segundos. Un 503 aquí es «no se pueden mandar códigos», no saturación: no se reintenta.
+     */
+    suspend fun pedirCodigo(api: ApiClient, email: String): Int {
+        val body = JSONObject().put("email", email.trim())
+        return parseVigenciaDeCodigo(api.post("auth/code/request", body, auth = false, reintentar503 = false))
+    }
+
+    /** Cambia el código por la sesión (la misma respuesta que `auth/login`). Uso único: no se guarda nada si el servidor rechaza. */
+    suspend fun verificarCodigo(api: ApiClient, email: String, codigo: String) {
+        val body = JSONObject().put("email", email.trim()).put("code", ReglasCodigo.soloDigitos(codigo))
+        guardarRespuestaDeAcceso(api.post("auth/code/verify", body, auth = false, reintentar503 = false), METODO_CODIGO)
+        limpiarCodigoPendiente()
+    }
+
+    /**
+     * Alta con dos campos: nombre completo y correo. No abre sesión: el servidor crea la cuenta (si falta) y manda el código,
+     * que se cambia por la sesión con [verificarCodigo]. Devuelve cuánto vive el código.
+     */
+    suspend fun registrarSinContrasena(api: ApiClient, nombreCompleto: String, email: String, marketingOptIn: Boolean): Int {
+        val body = JSONObject()
+            .put("fullName", ReglasAlta.nombreLimpio(nombreCompleto))
+            .put("email", email.trim())
+            .put("acceptTerms", true)
+            .put("marketingOptIn", marketingOptIn)
+        return parseVigenciaDeCodigo(api.post("auth/register", body, auth = false, reintentar503 = false))
+    }
+
+    /** El código que se mandó y todavía no se usó (cifrado con la sesión); null si no hay o ya venció. */
+    fun codigoPendiente(ahoraMs: Long = System.currentTimeMillis()): CodigoPendiente? =
+        CodigoPendiente.leer(prefs.getString(KEY_CODIGO_PENDIENTE, null), ahoraMs)
+
+    fun guardarCodigoPendiente(p: CodigoPendiente) {
+        prefs.edit().putString(KEY_CODIGO_PENDIENTE, p.toJson()).apply()
+    }
+
+    fun limpiarCodigoPendiente() {
+        prefs.edit().remove(KEY_CODIGO_PENDIENTE).apply()
+    }
+
+    /** Esta sesión empezó con un código al correo (y no con contraseña ni con Google). */
+    fun entroConCodigo(): Boolean = metodoDeAcceso() == METODO_CODIGO
+
+    /**
      * Relee la cuenta: si un admin cambió el rol, la app abre la interfaz nueva
      * sin cerrar sesión. 401 = el token ya no vale (rol cambiado o baja): fuera.
      */
@@ -292,6 +337,8 @@ class SessionStore(context: Context) {
         const val KEY_VENCIDA_PERFIL = "sesionVencidaPerfil"
         const val KEY_VENCIDA_CORREO = "sesionVencidaCorreo"
         const val KEY_VENCIDA_GOOGLE = "sesionVencidaGoogle"
+        const val KEY_CODIGO_PENDIENTE = "codigoPendiente"
+        const val METODO_CODIGO = "code"
         const val METODO_CONTRASENA = "password"
         const val METODO_GOOGLE = "google"
     }
