@@ -8,6 +8,7 @@ enum BoletoHoja: Identifiable {
     case reenviar(folio: String, evento: String)
     case compartir(BoletoArchivo)
     case mensaje(MensajeHoja)
+    case calendario(EventoParaCalendario)
 
     var id: String {
         switch self {
@@ -16,6 +17,7 @@ enum BoletoHoja: Identifiable {
         case .reenviar(let folio, _): return "reenviar-\(folio)"
         case .compartir(let archivo): return "compartir-\(archivo.id.uuidString)"
         case .mensaje(let mensaje): return "mensaje-\(mensaje.id.uuidString)"
+        case .calendario(let evento): return "calendario-\(evento.id)"
         }
     }
 }
@@ -257,6 +259,10 @@ struct BoletoDetalleView: View {
         if let aviso = AvisoDeEventoLogica.de(cartera.event) {
             AvisoDeEventoView(aviso: aviso)
         }
+        // Un boleto vigente de un evento que viene: invitación a los recordatorios mientras el sistema no se haya consultado.
+        if boleto.esUtilizable, !CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt) {
+            InvitacionARecordatorios()
+        }
         if CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt) && !cartera.event.cancelado {
             BannerAviso(texto: "Este evento ya pasó.", tipo: .info)
         }
@@ -296,6 +302,8 @@ struct BoletoDetalleView: View {
         let resumen = BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion)
         let yaPaso: Bool = CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt)
         let folio: String? = boleto.orderPublicId
+        // «Añadir al calendario» solo para un boleto vigente de un evento que aún no pasa.
+        let paraCalendario: EventoParaCalendario? = (activo && !yaPaso) ? RecordatoriosLogica.paraCalendario(cartera.event) : nil
         return VStack(spacing: Esp.s) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Esp.s) {
@@ -307,14 +315,21 @@ struct BoletoDetalleView: View {
                     botonReventa(resumen, activo: activo, yaPaso: yaPaso, permitido: permitido)
                 }
             }
-            if let folio {
+            if folio != nil || paraCalendario != nil {
                 Menu {
-                    Button {
-                        hoja = .reenviar(folio: folio, evento: cartera.event.title)
-                    } label: { Label { Text("Reenviar boletos") } icon: { Image("ph_envelope_simple") } }
-                    Button {
-                        descargarPdf(folio)
-                    } label: { Label { Text("Descargar PDF") } icon: { Image("ph_download_simple") } }
+                    if let eventoCal = paraCalendario {
+                        Button {
+                            hoja = .calendario(eventoCal)
+                        } label: { Label { Text("Añadir al calendario") } icon: { Image("ph_calendar_plus") } }
+                    }
+                    if let folio {
+                        Button {
+                            hoja = .reenviar(folio: folio, evento: cartera.event.title)
+                        } label: { Label { Text("Reenviar boletos") } icon: { Image("ph_envelope_simple") } }
+                        Button {
+                            descargarPdf(folio)
+                        } label: { Label { Text("Descargar PDF") } icon: { Image("ph_download_simple") } }
+                    }
                 } label: {
                     HStack(spacing: Esp.s) {
                         IconoBT("ph_dots_three", tam: 22, relleno: false)
@@ -360,6 +375,16 @@ struct BoletoDetalleView: View {
                 hoja = .reventa(resumen)
             }
             .disabled(!activo || yaPaso || estaOfrecido(permitido))
+            if let eventoCal = RecordatoriosLogica.paraCalendario(cartera.event), activo, !yaPaso {
+                BoletoAccionFila(
+                    icono: "calendar.badge.plus",
+                    color: Marca.dorado,
+                    titulo: "Añadir al calendario",
+                    detalle: "Con aviso un día y dos horas antes"
+                ) {
+                    hoja = .calendario(eventoCal)
+                }
+            }
             if let folio {
                 BoletoAccionFila(
                     icono: "envelope.fill",
@@ -449,6 +474,9 @@ struct BoletoDetalleView: View {
                 .presentationDetents([.medium, .large])
         case .mensaje(let mensaje):
             HojaMensajeView(mensaje: mensaje)
+        case .calendario(let evento):
+            AnadirAlCalendarioHoja(evento: evento, alTerminar: { hoja = nil })
+                .ignoresSafeArea()
         }
     }
 

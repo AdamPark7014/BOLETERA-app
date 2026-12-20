@@ -83,6 +83,10 @@ struct CompradorRaizView: View {
         .task(id: sesion.usuario?.id) {
             await GuardadosModelo.compartido.sincronizar(api: sesion.comprador, usuarioId: sesion.usuario?.id)
         }
+        // Los recordatorios (un día y dos horas antes) se ajustan solos cada vez que la cartera cambia.
+        .task(id: nav.carteras) {
+            await RecordatoriosLocales.reprogramar(carteras: nav.carteras)
+        }
         .onChange(of: escena) { _, nueva in
             if nueva == .active { Task { await nav.comprobarVersion(api: sesion.comprador) } }
         }
@@ -132,6 +136,7 @@ struct PerfilCompradorView: View {
     @State private var verTransferencias = false
     @State private var verDatos = false
     @State private var verGuardados = false
+    @State private var verRecordatorios = false
 
     private var ventasActivas: Int {
         CompradorLogica.ventasActivas(nav.ventas ?? [])
@@ -192,7 +197,18 @@ struct PerfilCompradorView: View {
                 colorIcono: ColoresDelPerfil.miCuenta,
                 accion: { verDatos = true }
             ),
+            DatosFila(
+                titulo: "Recordatorios",
+                icono: "ph_bell_ringing",
+                subtitulo: subtituloDeRecordatorios,
+                colorIcono: ColoresDelPerfil.miCuenta,
+                accion: { verRecordatorios = true }
+            ),
         ])
+    }
+
+    private var subtituloDeRecordatorios: String {
+        RecordatoriosLocales.activos ? "Un día y dos horas antes de tus eventos" : "Apagados"
     }
 
     private var subtituloDeGuardados: String {
@@ -236,6 +252,9 @@ struct PerfilCompradorView: View {
                 }
                 .navigationDestination(isPresented: $verGuardados) {
                     GuardadosView(alExplorar: irABuscar)
+                }
+                .navigationDestination(isPresented: $verRecordatorios) {
+                    AjustesDeRecordatoriosView()
                 }
         }
     }
