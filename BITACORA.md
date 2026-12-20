@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 01:55 (México) · claude-code · espacio en el servidor: copias viejas de ExperienceBT borradas
+
+Adam: «si borra lss copias viejas». Borré las imágenes de respaldo `experiencebt-admin:rollback-20261220-ronda8` y
+`-ronda9` y `experiencebt-api:rollback-20261220-recuperar`, y quité dos etiquetas de `experiencebt-worker` que eran la
+misma imagen que la que está en uso. Dejé `experiencebt-admin:rollback-20261220-ronda9b`, la más reciente, porque el
+hilo de ExperienceBT publicó hace media hora. Los contenedores `ebt-*` siguen arriba. Disco: de 5.4 a 8.2 GB libres;
+alcanza para el próximo despliegue de Black Ticket (pide 6).
+
 ## 20-12-2026, 01:45 (México) · claude-code · API ola 1 de la app premium (`2eb131b9`, sin publicar) y CI
 
 Adam: «la app de plano yo creo es como un 4 de 10… analiza y ejecuta todo lo que falte para ser una boletera premium».
