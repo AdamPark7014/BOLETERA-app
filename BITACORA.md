@@ -3,6 +3,30 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 22:30 (México) · claude-code · web en el teléfono como app: tienda, compra, panel y escáner (sin desplegar)
+
+- **Pedido de Adam (cita):** «La uiux de teléfonos y jerarquía visual de un móvil nativo app tiene un 2 de 10 de calificación
+  utiliza múltiples capataces para esto igual que la web y y procesos en general». La app nativa la lleva su propio hilo.
+- **Revisión:** capturas a 390×844 de 10 pantallas de tienda y 10 de panel (`C:\dev\datos\proyectos-claude\black-ticket\hiperpulida\movil`)
+  y tres revisores en paralelo: tienda 3/10, panel 3/10, procesos 3/10 (62 hallazgos con medidas).
+- **Commits (main, `Agente: claude-code`):**
+  - `12ab652e`, `d191c90d`: órdenes en tableta a 48 px, tarjetas del teléfono a media pantalla, rejilla de 4 px (capataz del panel 9.5).
+  - `c46534f7` tienda: barra inferior (Explorar, Buscar, Boletos, Cuenta; `components/TabBar.tsx`, se esconde en ficha, pago, fila
+    y entrar), cabecera de un renglón con lupa (buscador solo en Inicio), ficha con foto 16:10 arriba y título debajo, portada de 440 px,
+    dorado plano en `--bt-pro-gold-fill` y `TicketButton` (también panel), «Saltar al contenido» ya no aparece tras redirigir;
+    `/cuenta?tab=datos` abre Datos.
+  - `b73a8956` compra: entra con la zona más barata elegida (total y «Continuar» listos) y sin la cabecera del sitio (`data-bt-funnel`).
+  - `d97bfd72` panel: lupa de 44 px que se abre a lo ancho, «Modo día del evento» como chip, pestañas de 36 px, título de 28,
+    ingresos a renglón entero y cifras de dos en dos, sin «Sin base previa», módulo activo marcado (íconos con color, inactivos
+    atenuados: regla de Adam 04-12); escáner con función y cámara arriba, lectura continua (pausa 1.5 s, mismo código 3 s) y sin
+    teclado automático en el teléfono.
+- **Pendiente (siguiente ronda):** lista de órdenes en filas de 72 px con correo y aviso rojo arriba; equipo, recintos y reportes como
+  filas; tablero con «Hoy» recordado y lo crítico arriba; saltar la pantalla intermedia de la compra; código de acceso al boleto
+  sin contraseña para invitados y modo Puerta a pantalla completa; repetir revisores hasta 10.
+- **Decisión de Adam pendiente:** el escáner web no lee QR en iPhone (Safari sin `BarcodeDetector`); arreglo: agregar `jsqr`
+  (MIT). No instalé nada sin su sí.
+- **Despliegue:** nada. Capataz automático del panel en 9.5 (ronda 6); la ronda 7 se invalidó porque el admin de 3001 se cayó.
+
 ## 19-12-2026, 21:30 (México) · claude-code · app Android ronda 7b del capataz: lo funcional de Entrar/Crear, ficha, Mis abonos, perfil y mapa (sin desplegar)
 
 - **Pedido:** ronda 7b de lo pendiente en la app nativa Android (MEDIO primero). A mitad de la tarea el coordinador avisó que Adam calificó

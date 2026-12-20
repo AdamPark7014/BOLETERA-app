@@ -1,5 +1,6 @@
 # RELEVO
 
+> 19-12 22:30 · claude-code · web en el teléfono como app (2/10 de Adam): tienda con barra inferior y cabecera de un renglón, compra con zona más barata elegida, panel con lupa/chips/cifras 2×2 y escáner continuo arriba (`c46534f7`, `b73a8956`, `d97bfd72` sin desplegar); falta órdenes/equipo como filas, salto de pantalla intermedia, boleto sin contraseña y `jsqr` (sí de Adam); ver `BITACORA.md`.
 > 19-12 21:30 · claude-code · app Android ronda 7b en main sin desplegar (`963fbf2c`, `c9900ba6`): Entrar/Crear acostado, 2.0 y tableta, fecha arriba, Mis abonos, Notificaciones y ✓ en el mapa; 761 pruebas verdes; el resto es de estilo y espera el sistema visual v2; ver `BITACORA.md`.
 
 > 19-12 19:30 · claude-code · `29d198c0` en producción: código de 6 dígitos para ver el QR con el enlace del correo; asunto sin código en main (sale en el siguiente despliegue); ver `BITACORA.md`.
