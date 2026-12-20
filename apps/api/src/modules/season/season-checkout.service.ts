@@ -92,11 +92,15 @@ export class SeasonCheckoutService implements ExternalChargeHandler, OnModuleIni
         },
       },
     });
+    // Un abono sin funciones, o con todas ya pasadas, no se ofrece: comprarlo no da nada (auditoría 20-12-2026:
+    // la tienda mostraba un abono de «0 funciones» y otro con funciones de la semana anterior).
+    const sellable = passes.filter((p) => p.events.some((e) => e.event.startsAt > now));
     return {
       organization: { name: org.name },
-      passes: passes.map((p) => {
+      passes: sellable.map((p) => {
         const events = p.events
           .map((e) => e.event)
+          .filter((e) => e.startsAt > now)
           .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
         return {
           id: p.id,

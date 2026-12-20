@@ -135,3 +135,49 @@ describe('SeasonCheckoutService · compra de abono en línea', () => {
     await expect(svc.status('u1', 'ABO-X')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+describe('SeasonCheckoutService · abonos a la venta', () => {
+  it('no ofrece abonos sin funciones ni con todas sus funciones pasadas, y solo lista las que vienen', async () => {
+    const ev = (id: string, iso: string) => ({
+      event: { id, slug: id, title: id, startsAt: new Date(iso), image: null },
+    });
+    const base = {
+      description: null,
+      seasonLabel: null,
+      startsAt: new Date('2026-12-01T00:00:00Z'),
+      endsAt: new Date('2027-06-01T00:00:00Z'),
+      price: new Prisma.Decimal(1500),
+      currency: 'MXN',
+      benefits: [],
+      venue: null,
+      soldQuantity: 0,
+      maxQuantity: 10,
+    };
+    const { svc } = build({
+      organization: { findUnique: jest.fn().mockResolvedValue({ id: 'org1', name: 'Org' }) },
+      seasonPass: {
+        findMany: jest.fn().mockResolvedValue([
+          { ...base, id: 'vacio', slug: 'vacio', name: 'Vacío', events: [] },
+          {
+            ...base,
+            id: 'pasado',
+            slug: 'pasado',
+            name: 'Pasado',
+            events: [ev('a', '2027-01-01T20:00:00Z')],
+          },
+          {
+            ...base,
+            id: 'vigente',
+            slug: 'vigente',
+            name: 'Vigente',
+            events: [ev('b', '2027-01-05T20:00:00Z'), ev('c', '2027-02-01T20:00:00Z')],
+          },
+        ]),
+      },
+    });
+    const out = await svc.publicPasses('org', NOW);
+    expect(out.passes.map((p) => p.id)).toEqual(['vigente']);
+    expect(out.passes[0].eventCount).toBe(1);
+    expect(out.passes[0].events.map((e) => e.slug)).toEqual(['c']);
+  });
+});
