@@ -10,6 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import mx.boletera.mobile.ui.BtTemas
 import org.junit.Test
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -258,15 +259,21 @@ class CarteleraTest {
     }
 
     @Test
-    fun laBarraEsDoradaConElActivoClaroYElInactivoGrisSobreElFondo() {
-        // Ronda 2 del capataz (n.º 23): sin colores por módulo; activo #C4A882, inactivo #8A8378.
-        assertEquals(0xFFC4A882.toInt(), TintasBarra.Activo.toArgb())
-        assertEquals(0xFF8A8378.toInt(), TintasBarra.Inactivo.toArgb())
-        assertNotEquals("Activo e inactivo no pueden ser iguales", TintasBarra.Activo.toArgb(), TintasBarra.Inactivo.toArgb())
-        assertTrue("Activo ${contraste(TintasBarra.Activo, TintasBarra.Fondo)} < 3:1", contraste(TintasBarra.Activo, TintasBarra.Fondo) >= 3.0)
-        assertTrue("Inactivo ${contraste(TintasBarra.Inactivo, TintasBarra.Fondo)} < 3:1", contraste(TintasBarra.Inactivo, TintasBarra.Fondo) >= 3.0)
-        // El activo se distingue del inactivo por algo más que el color: el indicador dorado.
-        assertTrue(TintasBarra.Indicador.alpha > 0f)
+    fun laBarraDeV2SeLeeEnNocheYEnMarfilConElActivoEnOroYElInactivoGris() {
+        // SISTEMA-V2 §3.4: activa = glifo y etiqueta en oro (en Marfil, el «gold-ink»); inactiva = gris claro del tema.
+        for (tema in listOf(BtTemas.Noche, BtTemas.Marfil)) {
+            val fondo = TintasBarra.fondo(tema)
+            val activo = TintasBarra.activo(tema)
+            val inactivo = TintasBarra.inactivo(tema)
+            assertNotEquals("Activo e inactivo no pueden ser iguales", activo.toArgb(), inactivo.toArgb())
+            assertTrue("Activo ${contraste(activo, fondo)} < 4.5:1 (oscuro=${tema.oscuro})", contraste(activo, fondo) >= 4.5)
+            assertTrue("Inactivo ${contraste(inactivo, fondo)} < 4.5:1 (oscuro=${tema.oscuro})", contraste(inactivo, fondo) >= 4.5)
+            assertTrue("El glifo activo debe verse (3:1)", contraste(TintasBarra.glifoActivo(tema), fondo) >= 3.0)
+            // El activo se distingue del inactivo por algo más que el color: la pastilla dorada y el glifo relleno.
+            assertTrue(TintasBarra.indicador(tema).alpha > 0f)
+        }
+        assertEquals(0xFFE7C993.toInt(), TintasBarra.activo(BtTemas.Noche).toArgb())
+        assertEquals(0xFF7D5F33.toInt(), TintasBarra.activo(BtTemas.Marfil).toArgb())
     }
 
     @Test

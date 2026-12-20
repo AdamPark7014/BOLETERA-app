@@ -17,13 +17,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +46,7 @@ import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.comun.Ph
 
 private val FondoCampo = MedidasComprador.FondoTarjeta
 private val BordeCampo = MedidasComprador.BordeTarjeta
@@ -286,7 +280,7 @@ private fun Cabecera(
                     .clickable(role = Role.Button, onClickLabel = "Elegir ciudad", onClick = onCiudad),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
+                Icon(Ph.MapPin, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(Esp.Mini))
                 Text(
                     ciudad ?: "Todas las ciudades",
@@ -296,7 +290,7 @@ private fun Cabecera(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Marca.DoradoSuave)
+                Icon(Ph.CaretDown, contentDescription = null, tint = Marca.DoradoSuave)
             }
         }
         Box(
@@ -329,7 +323,7 @@ private fun BarraBusqueda(onBuscar: () -> Unit, onMicrofono: () -> Unit) = ConLe
             .padding(start = Esp.M),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Search, contentDescription = null, tint = Marca.TintaSuave, modifier = Modifier.size(20.dp))
+        Icon(Ph.MagnifyingGlass, contentDescription = null, tint = Marca.TintaSuave, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(Esp.S + Esp.Mini))
         Text(
             "Artista, evento o ciudad",
@@ -340,7 +334,7 @@ private fun BarraBusqueda(onBuscar: () -> Unit, onMicrofono: () -> Unit) = ConLe
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = onMicrofono, modifier = Modifier.size(MedidasComprador.AltoCampo)) {
-            Icon(Icons.Outlined.Mic, contentDescription = "Buscar con la voz", tint = Marca.DoradoSuave)
+            Icon(Ph.Microphone, contentDescription = "Buscar con la voz", tint = Marca.DoradoSuave)
         }
     }
 }
@@ -374,7 +368,7 @@ private fun TarjetaBoletoHoy(boletos: List<BoletoDeEvento>, onAbrir: (BoletoDeEv
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Marca.Negro, modifier = Modifier.size(20.dp))
+            Icon(Ph.QrCode, contentDescription = null, tint = Marca.Negro, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(Esp.S))
             Text("Mostrar QR", color = Marca.Negro, style = Tipo.Secundario.negrita(), maxLines = 1)
         }

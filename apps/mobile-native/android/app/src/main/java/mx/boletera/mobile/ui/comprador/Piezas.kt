@@ -12,26 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ConfirmationNumber
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +33,34 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
+import mx.boletera.mobile.R
+import mx.boletera.mobile.ui.BtColores
+import mx.boletera.mobile.ui.BtRadio
+import mx.boletera.mobile.ui.BtTamano
+import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
@@ -58,6 +68,7 @@ import mx.boletera.mobile.ui.comun.tnum
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.Ph
 
 /* ── Cartel del evento: imagen del API sobre su tinta ── */
 
@@ -128,77 +139,81 @@ fun rememberDictado(onTexto: (String) -> Unit, noDisponible: () -> Unit): () -> 
     }
 }
 
-/* ── Barra inferior: Inicio · Buscar · Boletos · Perfil, toda en dorado ── */
+/* ── Barra de pestañas v2: Inicio · Buscar · Boletos · Perfil ── */
 
 /**
- * Colores de la barra (ronda 2 del capataz, n.º 23): activo dorado claro con indicador dorado y los
- * inactivos en gris cálido. Sin colores por módulo: la jerarquía es activo contra inactivo.
+ * Colores de la barra de pestañas, del tema vivo (SISTEMA-V2 §3.4): activa = glifo relleno en oro sobre un lavado
+ * dorado de 56×32 y etiqueta gold-soft (en Marfil, el «gold-ink»); inactiva = contorno gris claro. Cero íconos de colores.
+ * Son funciones puras del tema para que la prueba compruebe el contraste en Noche y en Marfil.
  */
 object TintasBarra {
-    val Fondo = Color(0xFF0D0D0D)
-    val Activo = Marca.DoradoSuave          // #C4A882
-    val Inactivo = Color(0xFF8A8378)
-    val Indicador = Activo.copy(alpha = 0.16f)
+    fun fondo(c: BtColores): Color = c.surface1
+    fun activo(c: BtColores): Color = c.goldText
+    fun inactivo(c: BtColores): Color = c.text2
+    fun indicador(c: BtColores): Color = c.goldWash
+    fun glifoActivo(c: BtColores): Color = if (c.oscuro) c.gold else c.goldText
 }
 
+/**
+ * Un elemento de la barra. `insignia` es cuántos boletos tocan pronto: la barra solo enseña UN PUNTO (nunca un número)
+ * cuando hay al menos uno, y `itemsBarra` ya solo cuenta los de un evento en menos de 24 h.
+ */
 class ItemBarra(
     val ruta: String,
     val etiqueta: String,
-    val icono: ImageVector,
-    val iconoActivo: ImageVector,
+    @DrawableRes val icono: Int,
+    @DrawableRes val iconoActivo: Int,
     val insignia: Int = 0,
 )
 
 fun itemsBarra(boletosProximos: Int): List<ItemBarra> = listOf(
-    ItemBarra("inicio", "Inicio", Icons.Outlined.Home, Icons.Filled.Home),
-    ItemBarra("buscar", "Buscar", Icons.Outlined.Search, Icons.Filled.Search),
-    ItemBarra("boletos", "Boletos", Icons.Outlined.ConfirmationNumber, Icons.Filled.ConfirmationNumber, boletosProximos),
-    ItemBarra("perfil", "Perfil", Icons.Outlined.Person, Icons.Filled.Person),
+    ItemBarra("inicio", "Inicio", R.drawable.ph_house, R.drawable.ph_house_fill),
+    ItemBarra("buscar", "Buscar", R.drawable.ph_magnifying_glass, R.drawable.ph_magnifying_glass_fill),
+    ItemBarra("boletos", "Boletos", R.drawable.ph_ticket, R.drawable.ph_ticket_fill, boletosProximos),
+    ItemBarra("perfil", "Perfil", R.drawable.ph_user, R.drawable.ph_user_fill),
 )
 
+/** Glifo de 24 dp dentro de la pastilla de 56×32 del activo; con evento próximo lleva un punto dorado arriba a la derecha. */
 @Composable
-private fun IconoDeBarra(item: ItemBarra, activo: Boolean) {
-    BadgedBox(
-        badge = {
-            if (item.insignia > 0) {
-                // Crema con aro del color de la barra: se distingue del ícono dorado que tapa.
-                Badge(
-                    containerColor = Marca.Tinta,
-                    contentColor = Marca.Negro,
-                    modifier = Modifier
-                        .offset(x = 2.dp)
-                        .border(1.5.dp, TintasBarra.Fondo, CircleShape),
-                ) {
-                    Text(
-                        if (item.insignia > 9) "9+" else item.insignia.toString(),
-                        style = Tipo.Etiqueta.tnum().negrita(),
-                    )
-                }
-            }
-        },
+private fun GlifoDeBarra(item: ItemBarra, activo: Boolean) {
+    val bt = LocalBt.current
+    Box(
+        Modifier
+            .size(BtTamano.PildoraPestanaAncho, BtTamano.PildoraPestanaAlto)
+            .clip(RoundedCornerShape(BtRadio.Pill))
+            .background(if (activo) TintasBarra.indicador(bt) else Color.Transparent),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
-            if (activo) item.iconoActivo else item.icono,
-            contentDescription = if (item.insignia > 0) "${item.etiqueta}, ${item.insignia} próximos" else item.etiqueta,
+            ImageVector.vectorResource(if (activo) item.iconoActivo else item.icono),
+            contentDescription = null,
+            tint = if (activo) TintasBarra.glifoActivo(bt) else TintasBarra.inactivo(bt),
+            modifier = Modifier.size(BtTamano.IconoAccion),
         )
+        if (item.insignia > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 2.dp, end = 13.dp)
+                    .size(9.dp)
+                    .border(2.dp, TintasBarra.fondo(bt), CircleShape)
+                    .background(bt.gold, CircleShape),
+            )
+        }
     }
 }
 
-@Composable
-private fun coloresDeBarra() = NavigationBarItemDefaults.colors(
-    selectedIconColor = TintasBarra.Activo,
-    selectedTextColor = TintasBarra.Activo,
-    unselectedIconColor = TintasBarra.Inactivo,
-    unselectedTextColor = TintasBarra.Inactivo,
-    indicatorColor = TintasBarra.Indicador,
-)
+private fun descripcionDeItem(item: ItemBarra): String =
+    if (item.insignia > 0) "${item.etiqueta}, tienes un evento pronto" else item.etiqueta
 
-/** Etiqueta de la navegación: una sola línea de 12 sp; con letra enorme se acorta con «…» y nunca se parte («Mis / ventas»). */
+/** Etiqueta de 12 sp, una sola línea: con letra enorme se acorta con «…» y nunca se parte. */
 @Composable
 private fun EtiquetaDeBarra(texto: String, activo: Boolean) {
+    val bt = LocalBt.current
     Text(
         texto,
         style = if (activo) Tipo.Etiqueta.seminegrita() else Tipo.Etiqueta,
+        color = if (activo) TintasBarra.activo(bt) else TintasBarra.inactivo(bt),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
@@ -207,19 +222,35 @@ private fun EtiquetaDeBarra(texto: String, activo: Boolean) {
 
 @Composable
 fun BarraComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> Unit) {
+    val bt = LocalBt.current
     // La letra de la barra no pasa de 1.3 (capataz r3, B-03): con 2.0 las etiquetas se tocaban y la barra se comía la pantalla.
     ConLetraAcotada {
-        NavigationBar(containerColor = TintasBarra.Fondo, contentColor = Marca.Tinta, tonalElevation = 0.dp) {
-            items.forEach { item ->
-                val activo = rutaActual == item.ruta
-                NavigationBarItem(
-                    selected = activo,
-                    onClick = { onIr(item.ruta) },
-                    icon = { IconoDeBarra(item, activo) },
-                    label = { EtiquetaDeBarra(item.etiqueta, activo) },
-                    alwaysShowLabel = true,
-                    colors = coloresDeBarra(),
-                )
+        Column(Modifier.fillMaxWidth().background(bt.glass)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .heightIn(min = BtTamano.BarraPestanas)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .selectableGroup(),
+            ) {
+                items.forEach { item ->
+                    val activo = rutaActual == item.ruta
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = BtTamano.TactilMinimo)
+                            .clip(RoundedCornerShape(BtRadio.Md))
+                            .selectable(selected = activo, role = Role.Tab, onClick = { onIr(item.ruta) })
+                            .semantics { contentDescription = descripcionDeItem(item) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        GlifoDeBarra(item, activo)
+                        EtiquetaDeBarra(item.etiqueta, activo)
+                    }
+                }
             }
         }
     }
@@ -233,30 +264,34 @@ fun RielComprador(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> 
 
 @Composable
 private fun RielCompradorInterno(items: List<ItemBarra>, rutaActual: String, onIr: (String) -> Unit) {
-    NavigationRail(
-        modifier = Modifier.width(80.dp),
-        containerColor = TintasBarra.Fondo,
-        contentColor = Marca.Tinta,
-        header = {},
-    ) {
-        Spacer(Modifier.weight(1f))
-        items.forEach { item ->
-            val activo = rutaActual == item.ruta
-            NavigationRailItem(
-                selected = activo,
-                onClick = { onIr(item.ruta) },
-                icon = { IconoDeBarra(item, activo) },
-                label = { EtiquetaDeBarra(item.etiqueta, activo) },
-                alwaysShowLabel = true,
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = TintasBarra.Activo,
-                    selectedTextColor = TintasBarra.Activo,
-                    unselectedIconColor = TintasBarra.Inactivo,
-                    unselectedTextColor = TintasBarra.Inactivo,
-                    indicatorColor = TintasBarra.Indicador,
-                ),
-            )
+    val bt = LocalBt.current
+    Row(Modifier.fillMaxHeight().background(bt.glass)) {
+        Column(
+            Modifier
+                .width(80.dp)
+                .fillMaxHeight()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+                .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            items.forEach { item ->
+                val activo = rutaActual == item.ruta
+                Column(
+                    Modifier
+                        .width(72.dp)
+                        .heightIn(min = BtTamano.TactilMinimo)
+                        .clip(RoundedCornerShape(BtRadio.Md))
+                        .selectable(selected = activo, role = Role.Tab, onClick = { onIr(item.ruta) })
+                        .semantics { contentDescription = descripcionDeItem(item) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    GlifoDeBarra(item, activo)
+                    EtiquetaDeBarra(item.etiqueta, activo)
+                }
+            }
         }
-        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxHeight().width(1.dp).background(bt.hairline))
     }
 }

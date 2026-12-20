@@ -29,12 +29,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,6 +72,7 @@ import mx.boletera.mobile.ui.comun.OpcionHoja
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.Ph
 
 /** Lo que enseña la pantalla Buscar: lo escrito, lo que entendió el buscador y lo que encontró. */
 data class BuscarState(
@@ -189,16 +184,16 @@ fun BuscarScreen(
                 textStyle = Tipo.Cuerpo,
                 shape = RoundedCornerShape(MedidasComprador.RadioBoton),
                 placeholder = { Text(EJEMPLO_BUSQUEDA, color = Marca.TintaSuave, style = Tipo.Cuerpo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = Marca.TintaSuave) },
+                leadingIcon = { Icon(Ph.MagnifyingGlass, contentDescription = null, tint = Marca.TintaSuave) },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (estado.consulta.isNotEmpty()) {
                             IconButton(onClick = onLimpiar, modifier = Modifier.size(Alto.Toque)) {
-                                Icon(Icons.Filled.Close, contentDescription = "Borrar lo escrito", tint = Marca.TintaSuave)
+                                Icon(Ph.X, contentDescription = "Borrar lo escrito", tint = Marca.TintaSuave)
                             }
                         }
                         IconButton(onClick = dictar, modifier = Modifier.size(Alto.Toque)) {
-                            Icon(Icons.Outlined.Mic, contentDescription = "Buscar con la voz", tint = Marca.DoradoSuave)
+                            Icon(Ph.Microphone, contentDescription = "Buscar con la voz", tint = Marca.DoradoSuave)
                         }
                     }
                 },
@@ -463,7 +458,7 @@ private fun ChipFiltro(texto: String, activo: Boolean, onClick: () -> Unit) {
             maxLines = 1,
         )
         Icon(
-            Icons.Filled.KeyboardArrowDown,
+            Ph.CaretDown,
             contentDescription = null,
             tint = if (activo) Marca.DoradoSuave else Marca.TintaSuave,
             modifier = Modifier.size(20.dp),

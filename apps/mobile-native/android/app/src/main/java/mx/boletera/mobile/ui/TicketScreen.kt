@@ -16,12 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -67,6 +61,7 @@ import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.comun.Ph
 
 private val Papel = Color(0xFFF5F2EB)
 private val TintaPapel = Color(0xFF111111)
@@ -215,7 +210,7 @@ private fun BarraSuperior(indice: Int, total: Int, onVolver: () -> Unit, onReenv
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onVolver, modifier = Modifier.size(Alto.Toque)) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = Marca.Tinta)
+            Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = Marca.Tinta)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -242,7 +237,7 @@ private fun BarraSuperior(indice: Int, total: Int, onVolver: () -> Unit, onReenv
             if (onReenviar != null) {
                 IconButton(onClick = onReenviar, enabled = !resendBusy, modifier = Modifier.size(Alto.Toque)) {
                     Icon(
-                        Icons.Outlined.Email,
+                        Ph.EnvelopeSimple,
                         contentDescription = if (resendBusy) "Enviando a tu correo" else "Reenviar a mi correo",
                         tint = if (resendBusy) Marca.Borde else Marca.Tinta,
                     )
@@ -557,15 +552,15 @@ private fun BarraAccionesInterna(
 ) {
     val modifier = Modifier
     val transferir: @Composable (Modifier) -> Unit = { m ->
-        Accion("Transferir", Icons.AutoMirrored.Outlined.ArrowForward, boleto.esUtilizable, m) { onTransferir(boleto) }
+        Accion("Transferir", Ph.ArrowRight, boleto.esUtilizable, m) { onTransferir(boleto) }
     }
     val vender: @Composable (Modifier) -> Unit = { m ->
-        Accion("Vender", Icons.Outlined.Sell, boleto.esUtilizable, m) { onVender(boleto) }
+        Accion("Vender", Ph.Tag, boleto.esUtilizable, m) { onVender(boleto) }
     }
     val pdf: @Composable (Modifier) -> Unit = { m ->
         Accion(
             if (pdfBusy) "…" else "PDF",
-            Icons.Outlined.FileDownload,
+            Ph.DownloadSimple,
             onDescargarPdf != null && !pdfBusy,
             m,
             descripcion = "Descargar PDF",

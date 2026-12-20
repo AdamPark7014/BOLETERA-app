@@ -4,7 +4,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import mx.boletera.mobile.ui.Fuentes
+import mx.boletera.mobile.ui.BtLetra
 
 /**
  * Espaciado: solo múltiplos de 8 (y la mitad, 4, para pegar una ayuda a su campo).
@@ -43,46 +43,31 @@ object Alto {
 }
 
 /**
- * Escala de tipo: siete tamaños y nada más (48 · 28 · 24 · 20 · 16 · 14 · 12).
- * Los dos grandes van con la letra de títulos (Archivo condensado); el resto, con
- * Archivo a ancho normal (`Fuentes.Texto`). Las cifras llevan `tnum` para no bailar.
+ * Escala de tipo: los nombres de siempre, ahora con los roles de `BtLetra` (SISTEMA-V2 §3.1, generados de
+ * `bt-mobile.tokens.json`): títulos en Archivo condensado, texto y cifras en Archivo. Las pantallas nuevas usan
+ * `BtLetra.*.estilo` directo; estos nombres quedan para las que aún no migran.
  */
 object Tipo {
-    /** 48: pantalla de bienvenida. */
-    val Display = TextStyle(
-        fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Black, fontSize = 48.sp, lineHeight = 48.sp,
-    )
+    /** display 48/48: «Entrar», «¡Listo!», vacíos con voz. */
+    val Display = BtLetra.Display.estilo
 
-    /** 28: título de pantalla (TopBarBT). */
-    val Titulo = TextStyle(
-        fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Black, fontSize = 28.sp, lineHeight = 32.sp,
-    )
+    /** title 32/36: título grande de pantalla (TopBarBT). */
+    val Titulo = BtLetra.Title.estilo
 
-    /** 24: nombre de persona, cifra grande. */
-    val Grande = TextStyle(
-        fontFamily = Fuentes.Texto, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp,
-    )
+    /** figure 28/32, Bold tabular: cifra grande y nombre de persona. */
+    val Grande = BtLetra.Figure.estilo
 
-    /** 20: encabezado de sección. */
-    val Subtitulo = TextStyle(
-        fontFamily = Fuentes.Texto, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp,
-    )
+    /** subhead 20/24: título de hoja, zona, tarjeta grande. */
+    val Subtitulo = BtLetra.Subhead.estilo
 
-    /** 16: texto corrido, botones, campos. */
-    val Cuerpo = TextStyle(
-        fontFamily = Fuentes.Texto, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp,
-    )
+    /** body 16/24: texto corrido, botones, campos. */
+    val Cuerpo = BtLetra.Body.estilo
 
-    /** 14: texto secundario, ayudas, subtítulos. */
-    val Secundario = TextStyle(
-        fontFamily = Fuentes.Texto, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp,
-    )
+    /** callout 14/20: texto secundario, ayudas, subtítulos. */
+    val Secundario = BtLetra.Callout.estilo
 
-    /** 12: etiquetas y pies. Nada va más chico. */
-    val Etiqueta = TextStyle(
-        fontFamily = Fuentes.Texto, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
-    )
+    /** caption 12/16: etiquetas y pies. Nada va más chico. */
+    val Etiqueta = BtLetra.Caption.estilo
 }
 
 /** Cifras tabulares: los dígitos miden lo mismo y las columnas no bailan. */

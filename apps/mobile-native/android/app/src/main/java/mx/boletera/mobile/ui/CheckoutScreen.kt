@@ -13,11 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -57,6 +53,7 @@ import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
 import mx.boletera.mobile.data.validarTipos
 import java.time.Instant
+import mx.boletera.mobile.ui.comun.Ph
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -231,7 +228,7 @@ fun CheckoutScreen(
                         onClick = { onElegirTipo(tipo.id, elegidos - 1) },
                         enabled = elegidos > 0 && !busy,
                         modifier = Modifier.semantics { contentDescription = "Quitar un boleto ${tipo.name}" },
-                    ) { Icon(Icons.Filled.Remove, contentDescription = null, tint = if (elegidos > 0) Marca.Tinta else Marca.Borde) }
+                    ) { Icon(Ph.Minus, contentDescription = null, tint = if (elegidos > 0) Marca.Tinta else Marca.Borde) }
                     Text(
                         "$elegidos",
                         color = Marca.Tinta,
@@ -242,7 +239,7 @@ fun CheckoutScreen(
                         onClick = { onElegirTipo(tipo.id, elegidos + 1) },
                         enabled = elegidos < tope && !busy,
                         modifier = Modifier.semantics { contentDescription = "Agregar un boleto ${tipo.name}" },
-                    ) { Icon(Icons.Filled.Add, contentDescription = null, tint = if (elegidos < tope) Marca.Tinta else Marca.Borde) }
+                    ) { Icon(Ph.Plus, contentDescription = null, tint = if (elegidos < tope) Marca.Tinta else Marca.Borde) }
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -318,7 +315,7 @@ fun CheckoutScreen(
                 Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                     if (elegido) {
                         Box(Modifier.size(24.dp).background(Marca.Dorado, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = Marca.Negro, modifier = Modifier.size(16.dp))
+                            Icon(Ph.Check, contentDescription = "Elegido", tint = Marca.Negro, modifier = Modifier.size(16.dp))
                         }
                     } else {
                         Box(Modifier.size(22.dp).border(1.5.dp, MedidasComprador.BordeChip, CircleShape))

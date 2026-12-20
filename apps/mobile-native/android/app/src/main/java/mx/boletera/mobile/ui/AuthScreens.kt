@@ -31,10 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -108,6 +104,7 @@ import mx.boletera.mobile.ui.comun.barrasYTeclado
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.soloDigitosCelular
 import mx.boletera.mobile.ui.comun.tecladoVisible
+import mx.boletera.mobile.ui.comun.Ph
 
 /*
  * Entrar y Crear cuenta. Reglas de esta pantalla (capataz r1 y r2):
@@ -234,7 +231,7 @@ private fun BannerBT(texto: String, esError: Boolean) {
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            if (esError) Icons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle,
+            if (esError) Ph.WarningCircle else Ph.CheckCircle,
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(20.dp),
@@ -707,9 +704,9 @@ private fun RequisitoDeClave(texto: String, cumple: Boolean, falla: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             when {
-                cumple -> Icons.Outlined.CheckCircle
-                falla -> Icons.Outlined.ErrorOutline
-                else -> Icons.Outlined.RadioButtonUnchecked
+                cumple -> Ph.CheckCircle
+                falla -> Ph.WarningCircle
+                else -> Ph.Circle
             },
             contentDescription = if (cumple) "Cumple" else null,
             tint = color,

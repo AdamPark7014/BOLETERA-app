@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -204,7 +202,7 @@ fun EleccionBT(
                         if (op.detalle != null) Text(op.detalle, style = Tipo.Secundario, color = piel.tintaSuave)
                     }
                     if (op.elegida) {
-                        Icon(Icons.Filled.Check, contentDescription = "Elegida", tint = piel.acento, modifier = Modifier.size(24.dp))
+                        Icon(Ph.Check, contentDescription = "Elegida", tint = piel.acento, modifier = Modifier.size(24.dp))
                     }
                 }
             }

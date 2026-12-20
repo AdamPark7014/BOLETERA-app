@@ -7,11 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,6 +71,7 @@ import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.comun.Ph
 
 /*
  * Abonos de temporada del comprador (paridad con la web `/abonos` y `/abonos/pago/:id`).
@@ -272,7 +268,7 @@ private fun TarjetaDeAbono(a: Abono, elegido: Boolean, onClick: () -> Unit) {
             when {
                 a.agotado -> Insignia("Agotado", piel.peligro.copy(alpha = 0.18f), piel.peligro, Modifier.padding(start = Esp.S))
                 elegido -> Icon(
-                    Icons.Outlined.Check,
+                    Ph.Check,
                     contentDescription = "Elegido",
                     tint = piel.acento,
                     modifier = Modifier.padding(start = Esp.S).size(24.dp),
@@ -307,7 +303,7 @@ private fun DetalleDeAbono(a: Abono) {
             EtiquetaDeSeccion("Incluye")
             a.beneficios.forEach { b ->
                 Row(Modifier.padding(vertical = Esp.Mini), verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Outlined.Check, contentDescription = null, tint = piel.exito, modifier = Modifier.size(20.dp))
+                    Icon(Ph.Check, contentDescription = null, tint = piel.exito, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(Esp.S))
                     Text(b, style = Tipo.Cuerpo, color = piel.tinta, modifier = Modifier.weight(1f))
                 }
@@ -349,7 +345,7 @@ private fun OpcionesDeCompra(
     CartaAbono {
         EtiquetaDeSeccion("¿Cuántos abonos?")
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PasoDeCantidad(Icons.Outlined.Remove, "Quitar un abono", cantidad > ABONOS_CANTIDAD_MIN) { onCantidad(cantidad - 1) }
+            PasoDeCantidad(Ph.Minus, "Quitar un abono", cantidad > ABONOS_CANTIDAD_MIN) { onCantidad(cantidad - 1) }
             Text(
                 "$cantidad",
                 style = Tipo.Subtitulo.tnum().negrita(),
@@ -358,7 +354,7 @@ private fun OpcionesDeCompra(
                 maxLines = 1,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            PasoDeCantidad(Icons.Outlined.Add, "Agregar un abono", cantidad < ABONOS_CANTIDAD_MAX) { onCantidad(cantidad + 1) }
+            PasoDeCantidad(Ph.Plus, "Agregar un abono", cantidad < ABONOS_CANTIDAD_MAX) { onCantidad(cantidad + 1) }
             Spacer(Modifier.width(Esp.S))
             Text(
                 if (cantidad == 1) "abono" else "abonos",
@@ -510,7 +506,7 @@ private fun TarjetaDeAbonoComprado(c: AbonoComprado, modifier: Modifier, onVerBo
     CartaAbono(modifier) {
         // «Mis abonos» solo trae compras ya pagadas (`season/mine`): el estado se dice con palabra, ícono y color (A6-COMP-08).
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Estado: pagado" }) {
-            Icon(Icons.Outlined.Check, contentDescription = null, tint = piel.exito, modifier = Modifier.size(16.dp))
+            Icon(Ph.Check, contentDescription = null, tint = piel.exito, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(Esp.Mini + 2.dp))
             Text("Pagado", style = Tipo.Etiqueta.seminegrita(), color = piel.exito)
         }
@@ -707,7 +703,7 @@ private fun DatoDePago(etiqueta: String, valor: String, copiable: Boolean = fals
         if (copiable) {
             IconButton(onClick = { copiar(ctx, valor); copiado = true }, modifier = Modifier.size(Alto.Toque)) {
                 Icon(
-                    if (copiado) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                    if (copiado) Ph.Check else Ph.Copy,
                     contentDescription = if (copiado) "Copiado" else "Copiar $etiqueta",
                     tint = if (copiado) piel.exito else piel.tintaSuave,
                     modifier = Modifier.size(22.dp),

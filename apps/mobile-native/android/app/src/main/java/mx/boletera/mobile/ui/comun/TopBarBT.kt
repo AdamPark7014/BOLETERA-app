@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -29,7 +27,7 @@ import mx.boletera.mobile.ui.LocalPiel
  * Encabezado único de toda pantalla de la app (en lugar de los cinco «volver» que había).
  *
  * Dos renglones: arriba la flecha de 48 dp (solo si hay a dónde volver) y las acciones a la derecha;
- * abajo el título en Archivo condensado de 28 sp pegado al margen, con un subtítulo opcional de 14 sp.
+ * abajo el título grande (`title`, Archivo condensado de 32 sp) pegado al margen, con un subtítulo opcional de 14 sp.
  * El trazo de la flecha cae exactamente en el margen, así flecha, título y contenido van en la
  * misma línea. Con `compacto = true` (teclado abierto) todo cabe en un solo renglón de 48 dp.
  *
@@ -125,6 +123,6 @@ fun TopBarBT(
 private fun BotonAtras(onAtras: () -> Unit) {
     val piel = LocalPiel.current
     IconButton(onClick = onAtras, modifier = Modifier.size(Alto.Toque)) {
-        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = piel.tinta)
+        Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = piel.tinta)
     }
 }

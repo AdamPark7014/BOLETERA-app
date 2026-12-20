@@ -230,6 +230,20 @@ fun boletosProximos(carteras: List<Wallet>, ahora: Long): Int =
         .distinctBy { it.id }
         .size
 
+/**
+ * Boletos vigentes de un evento que empieza dentro de las próximas `horas` (y que aún no termina). La barra de pestañas
+ * enseña un punto en Boletos con 24 h; la app abre directo en Boletos con 48 h (SISTEMA-V2 §3.4).
+ */
+fun boletosEnHoras(carteras: List<Wallet>, ahora: Long, horas: Int): Int =
+    carteras.filter { w ->
+        val inicio = FormatoEquipo.parseInstante(w.event.startsAt)
+        !eventoYaPaso(w.event.startsAt, ahora) && inicio != null && inicio - ahora <= horas * 60L * 60 * 1000
+    }
+        .flatMap { it.tickets }
+        .filter { it.esUtilizable }
+        .distinctBy { it.id }
+        .size
+
 /* ── Imágenes ── */
 
 /**

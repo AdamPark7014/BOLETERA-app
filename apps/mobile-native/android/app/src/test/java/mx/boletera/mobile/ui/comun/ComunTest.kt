@@ -2,6 +2,7 @@ package mx.boletera.mobile.ui.comun
 
 import androidx.compose.ui.text.AnnotatedString
 import mx.boletera.mobile.data.Perfil
+import mx.boletera.mobile.ui.BtTemas
 import mx.boletera.mobile.ui.Pieles
 import mx.boletera.mobile.ui.ReglasRegistro
 import mx.boletera.mobile.ui.formatoCelular
@@ -69,23 +70,37 @@ class ComunTest {
     }
 
     @Test
-    fun `solo el admin tiene piel clara y oscura`() {
-        assertTrue(Pieles.tieneVariantes(Perfil.ADMIN))
-        listOf(Perfil.COMPRADOR, Perfil.PROMOTOR, Perfil.TAQUILLA, Perfil.PUERTA).forEach {
-            assertFalse(Pieles.tieneVariantes(it))
-            assertEquals(Pieles.de(it), Pieles.de(it, oscuro = true))
+    fun `una sola marca con Noche y Marfil y el quiosco siempre en Noche`() {
+        // SISTEMA-V2: ya no hay pieles por perfil. Comprador, Admin y Promotor admiten Marfil; Taquilla y Puerta son quiosco.
+        listOf(Perfil.COMPRADOR, Perfil.ADMIN, Perfil.PROMOTOR).forEach {
+            assertTrue(Pieles.tieneVariantes(it))
+            assertTrue(Pieles.de(it, oscuro = true).oscura)
+            assertFalse(Pieles.de(it, oscuro = false).oscura)
         }
-        assertFalse(Pieles.de(Perfil.ADMIN, oscuro = false).oscura)
-        assertTrue(Pieles.de(Perfil.ADMIN, oscuro = true).oscura)
-        assertEquals(Pieles.Admin, Pieles.de(Perfil.ADMIN))
+        listOf(Perfil.TAQUILLA, Perfil.PUERTA).forEach {
+            assertFalse(Pieles.tieneVariantes(it))
+            assertEquals(Pieles.de(it, oscuro = false), Pieles.de(it, oscuro = true))
+            assertTrue(Pieles.de(it, oscuro = false).oscura)
+        }
+        // Noche es el de omisión.
+        assertEquals(Pieles.Noche, Pieles.de(Perfil.ADMIN))
+        assertEquals(Pieles.Noche, Pieles.de(Perfil.COMPRADOR))
+        // Los cinco perfiles comparten fondo y color de acción: lo único propio de cada uno es el matiz del avatar.
+        val fondos = Perfil.entries.map { Pieles.de(it, oscuro = true).fondo }.toSet()
+        assertEquals(1, fondos.size)
+        assertEquals(BtTemas.Noche.canvas, Pieles.Noche.fondo)
+        assertEquals(BtTemas.Marfil.canvas, Pieles.Marfil.fondo)
     }
 
     @Test
-    fun `el modo de apariencia se lee de su clave y por omision es automatico`() {
+    fun `el modo de apariencia se lee de su clave y Noche es el de omision de la app`() {
         assertEquals(ModoApariencia.OSCURO, ModoApariencia.deClave("oscuro"))
         assertEquals(ModoApariencia.CLARO, ModoApariencia.deClave("claro"))
+        assertEquals(ModoApariencia.AUTOMATICO, ModoApariencia.deClave("auto"))
         assertEquals(ModoApariencia.AUTOMATICO, ModoApariencia.deClave(null))
         assertEquals(ModoApariencia.AUTOMATICO, ModoApariencia.deClave("otra cosa"))
+        // La app arranca en Noche: sin preferencia guardada, el modo es Oscura.
+        assertEquals(ModoApariencia.OSCURO, ModoApariencia.deClave(null, porOmision = ModoApariencia.OSCURO))
     }
 
     @Test

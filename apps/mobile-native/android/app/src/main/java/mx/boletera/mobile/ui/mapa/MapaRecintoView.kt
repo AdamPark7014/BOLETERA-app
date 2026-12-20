@@ -29,11 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -105,6 +100,7 @@ import mx.boletera.mobile.ui.comun.tnum
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import mx.boletera.mobile.ui.comun.Ph
 
 /*
  * Mapa del recinto del comprador (capataz §2o). Va arriba de la lista de zonas en la ficha del evento:
@@ -507,12 +503,12 @@ private fun ColumnScope.MapaLienzo(
         // Los controles flotan dentro del plano (MAPA-A4-01): la barra de compra de la página ya no los tapa. Acercar y
         // alejar, en la esquina de arriba a la derecha; «Ver todo» solo cuando hay algo que volver a ver (con zoom).
         Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-            BotonMapa(Icons.Filled.Add, "Acercar el mapa", { control.acercar(1.8f) })
-            BotonMapa(Icons.Filled.Remove, "Alejar el mapa", { control.acercar(1f / 1.8f) })
+            BotonMapa(Ph.Plus, "Acercar el mapa", { control.acercar(1.8f) })
+            BotonMapa(Ph.Minus, "Alejar el mapa", { control.acercar(1f / 1.8f) })
         }
         if (!control.enEncuadre) {
             ChipVerTodo(
-                Icons.Filled.ZoomOutMap,
+                Ph.ArrowsOut,
                 onClick = { pastilla = null; control.verTodo() },
                 modifier = Modifier.align(Alignment.TopStart).padding(Esp.Mini),
             )
@@ -733,7 +729,7 @@ private fun HojaDeZona(
                     .size(Alto.Toque)
                     .clickable(role = Role.Button, onClickLabel = "Cerrar", onClick = onCerrar),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Close, contentDescription = "Cerrar", tint = Marca.TintaSuave, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Ph.X, contentDescription = "Cerrar", tint = Marca.TintaSuave, modifier = Modifier.size(20.dp)) }
         }
         if (verAsientos) {
             BotonSecundario("Elegir asientos", onVerAsientos, Modifier.fillMaxWidth().padding(end = Esp.S, top = Esp.Mini))

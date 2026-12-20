@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -130,7 +127,7 @@ fun FilaBT(
             if (marcada) {
                 Spacer(Modifier.width(Esp.S))
                 Icon(
-                    Icons.Filled.Check,
+                    Ph.Check,
                     contentDescription = "Abierta",
                     tint = piel.tinta,
                     modifier = Modifier.size(24.dp),
@@ -138,7 +135,7 @@ fun FilaBT(
             } else if (chevron && onClick != null) {
                 Spacer(Modifier.width(Esp.S))
                 Icon(
-                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    Ph.CaretRight,
                     contentDescription = null,
                     tint = piel.tintaSuave,
                     modifier = Modifier.size(24.dp),

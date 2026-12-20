@@ -19,22 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.MailOutline
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.PointOfSale
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,23 +65,28 @@ import mx.boletera.mobile.ui.comun.abrirWhatsApp
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.comun.Ph
 
 /** Ícono y color propios de cada interfaz: el mismo en el menú, el perfil y el cambio de interfaz. */
+@Composable
 fun iconoDePerfil(p: Perfil): ImageVector = when (p) {
-    Perfil.COMPRADOR -> Icons.Outlined.ConfirmationNumber
-    Perfil.ADMIN -> Icons.Outlined.Insights
-    Perfil.PROMOTOR -> Icons.Outlined.ShowChart
-    Perfil.TAQUILLA -> Icons.Outlined.PointOfSale
-    Perfil.PUERTA -> Icons.Outlined.QrCodeScanner
+    Perfil.COMPRADOR -> Ph.Ticket
+    Perfil.ADMIN -> Ph.ChartLineUp
+    Perfil.PROMOTOR -> Ph.ChartLine
+    Perfil.TAQUILLA -> Ph.CashRegister
+    Perfil.PUERTA -> Ph.Scan
 }
 
-/** `oscuro = true` pide el tono para fondo oscuro: el Admin pasa de tinta negra a dorado. */
+/**
+ * Matiz del perfil: SOLO el anillo del avatar, el mosaico del cambiador y la serie 1 de las gráficas (`BtPerfiles`).
+ * `oscuro = true` pide el tono para fondo oscuro (Noche).
+ */
 fun colorDePerfil(p: Perfil, oscuro: Boolean = false): Color = when (p) {
-    Perfil.COMPRADOR -> Color(0xFFA68A6B)
-    Perfil.ADMIN -> if (oscuro) Color(0xFFA68A6B) else Color(0xFF141414)
-    Perfil.PROMOTOR -> Color(0xFF1E7A55)
-    Perfil.TAQUILLA -> Color(0xFFD9901F)
-    Perfil.PUERTA -> Color(0xFF15803D)
+    Perfil.COMPRADOR -> BtPerfiles.Comprador.de(oscuro)
+    Perfil.ADMIN -> BtPerfiles.Admin.de(oscuro)
+    Perfil.PROMOTOR -> BtPerfiles.Promotor.de(oscuro)
+    Perfil.TAQUILLA -> BtPerfiles.Taquilla.de(oscuro)
+    Perfil.PUERTA -> BtPerfiles.Puerta.de(oscuro)
 }
 
 private fun descripcion(p: Perfil): String = when (p) {
@@ -276,13 +265,13 @@ fun PerfilEquipoScreen(
             GrupoBT(
                 titulo = "Mi cuenta",
                 filas = buildList {
-                    celular?.let { add(DatosFila("Celular", Icons.Outlined.PhoneAndroid, valor = formatoCelular(it), chevron = false)) }
+                    celular?.let { add(DatosFila("Celular", Ph.DeviceMobile, valor = formatoCelular(it), chevron = false)) }
                     // Solo donde la persona puede elegir (Admin). En los demás perfiles la fila no hacía nada: se quita (r2 G-05).
                     if (variantes) {
                         add(
                             DatosFila(
                                 titulo = "Apariencia",
-                                icono = Icons.Outlined.DarkMode,
+                                icono = Ph.Moon,
                                 valor = Apariencia.modo.etiqueta,
                                 chevron = true,
                                 onClick = { verApariencia = true },
@@ -293,7 +282,7 @@ fun PerfilEquipoScreen(
                         // Avisos de tus boletos: el permiso vive en los ajustes del teléfono, un toque (A6-COMP-04).
                         add(
                             DatosFila(
-                                "Notificaciones", Icons.Outlined.Notifications,
+                                "Notificaciones", Ph.Bell,
                                 subtitulo = "Avisos de tus boletos y eventos",
                                 chevron = true,
                                 onClick = { abrirAjustesDeNotificaciones(contexto) },
@@ -302,7 +291,7 @@ fun PerfilEquipoScreen(
                         // Es de la cuenta, no de lo legal: va con ella y al final, aparte de lo que se usa a diario.
                         add(
                             DatosFila(
-                                "Eliminar mi cuenta", Icons.Outlined.DeleteOutline, peligro = true, chevron = false,
+                                "Eliminar mi cuenta", Ph.Trash, peligro = true, chevron = false,
                                 onClick = { pasoEliminar = 1 },
                             ),
                         )
@@ -312,7 +301,7 @@ fun PerfilEquipoScreen(
                         // El Súper admin no tiene a quién pedírsela: la fila contradecía su rol y se quita (A6-ADM-11).
                         add(
                             DatosFila(
-                                "Baja de esta cuenta", Icons.Outlined.AdminPanelSettings,
+                                "Baja de esta cuenta", Ph.UserGear,
                                 subtitulo = "La da de baja el administrador de tu cuenta. Pídesela a esa persona.",
                                 chevron = false,
                             ),
@@ -329,7 +318,7 @@ fun PerfilEquipoScreen(
                     if (BuildConfig.SOPORTE_WHATSAPP.isNotBlank()) {
                         add(
                             DatosFila(
-                                "Escribir por WhatsApp", Icons.Outlined.Chat, subtitulo = "Te respondemos en el día",
+                                "Escribir por WhatsApp", Ph.ChatCircle, subtitulo = "Te respondemos en el día",
                                 onClick = {
                                     abrirWhatsApp(
                                         contexto, BuildConfig.SOPORTE_WHATSAPP,
@@ -341,7 +330,7 @@ fun PerfilEquipoScreen(
                     }
                     add(
                         DatosFila(
-                            "Escribir a soporte", Icons.Outlined.MailOutline, subtitulo = "Te respondemos por correo",
+                            "Escribir a soporte", Ph.EnvelopeSimple, subtitulo = "Te respondemos por correo",
                             onClick = {
                                 escribirCorreo(
                                     contexto, BuildConfig.SOPORTE_EMAIL, "Ayuda con Black Ticket",
@@ -359,11 +348,11 @@ fun PerfilEquipoScreen(
                 titulo = "Legal",
                 filas = listOf(
                     DatosFila(
-                        "Términos de uso", Icons.Outlined.Description,
+                        "Términos de uso", Ph.FileText,
                         onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) },
                     ),
                     DatosFila(
-                        "Aviso de privacidad", Icons.Outlined.PrivacyTip,
+                        "Aviso de privacidad", Ph.ShieldCheck,
                         onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) },
                     ),
                 ),
@@ -376,7 +365,7 @@ fun PerfilEquipoScreen(
                 texto = "Cerrar sesión",
                 onClick = { verSalir = true },
                 estilo = EstiloBoton.Secundario,
-                icono = Icons.AutoMirrored.Outlined.Logout,
+                icono = Ph.SignOut,
             )
             Spacer(Modifier.height(Esp.M))
             Text(

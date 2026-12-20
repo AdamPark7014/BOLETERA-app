@@ -18,19 +18,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -103,6 +90,7 @@ import mx.boletera.mobile.ui.mapa.ZonaMapa
 import mx.boletera.mobile.ui.mapa.asientosDeZona
 import mx.boletera.mobile.ui.mapa.construirZonas
 import mx.boletera.mobile.ui.mapa.resumenDeAsientos
+import mx.boletera.mobile.ui.comun.Ph
 
 /**
  * Ficha del evento (ronda 2 del capataz, n.º 39 a 49): cartel con volver, compartir y guardar; fecha y
@@ -461,11 +449,11 @@ private fun FichaCartel(
                 ),
             ),
         )
-        BotonCartel(Icons.AutoMirrored.Outlined.ArrowBack, "Volver", onVolver, Modifier.align(Alignment.TopStart).padding(Esp.S))
+        BotonCartel(Ph.ArrowLeft, "Volver", onVolver, Modifier.align(Alignment.TopStart).padding(Esp.S))
         Row(Modifier.align(Alignment.TopEnd).padding(Esp.S), horizontalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-            BotonCartel(Icons.Outlined.Share, "Compartir", onCompartir)
+            BotonCartel(Ph.Export, "Compartir", onCompartir)
             BotonCartel(
-                if (guardado) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                if (guardado) Ph.HeartFill else Ph.Heart,
                 if (guardado) "Quitar de guardados" else "Guardar el evento",
                 onGuardar,
                 tinta = if (guardado) Marca.DoradoSuave else Marca.Tinta,
@@ -522,7 +510,7 @@ private fun FichaInformacion(
         val cuando = diaYHora(event.startsAt)
         if (cuando.isNotEmpty()) {
             FilaInfo(
-                icono = Icons.Outlined.CalendarMonth,
+                icono = Ph.CalendarBlank,
                 titulo = cuando,
                 detalle = null,
                 accion = "Añadir al calendario",
@@ -531,7 +519,7 @@ private fun FichaInformacion(
         }
         if (event.venueName != null || event.city != null) {
             FilaInfo(
-                icono = Icons.Outlined.LocationOn,
+                icono = Ph.MapPin,
                 titulo = event.venueName ?: event.city.orEmpty(),
                 // Sin repetir la ciudad que la dirección ya trae al final («…, Monterrey, N. L., Monterrey», C-m5).
                 detalle = direccionSinRepetir(event.venueAddress, event.city.takeIf { event.venueName != null }),
@@ -794,7 +782,7 @@ private fun EncabezadoNivel(nivel: NivelZonas, abierto: Boolean, elegida: ZonaVi
             }
         }
         Icon(
-            if (abierto) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+            if (abierto) Ph.CaretUp else Ph.CaretDown,
             contentDescription = null,
             tint = Marca.DoradoSuave,
         )
@@ -862,7 +850,7 @@ private fun FilaZona(z: ZonaVista, elegida: Boolean, edadEvento: Int, mostrarNiv
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
             if (elegida) {
                 Box(Modifier.size(24.dp).background(Marca.Dorado, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Check, contentDescription = "Elegida", tint = Marca.Negro, modifier = Modifier.size(16.dp))
+                    Icon(Ph.Check, contentDescription = "Elegida", tint = Marca.Negro, modifier = Modifier.size(16.dp))
                 }
             } else {
                 Box(Modifier.size(22.dp).border(1.5.dp, if (agotada) Marca.Borde else MedidasComprador.BordeChip, CircleShape))
@@ -951,7 +939,7 @@ private fun SeccionBoletos(
                 style = Tipo.Etiqueta,
             )
         }
-        BotonPaso(Icons.Filled.Remove, "Quitar un boleto", habilitado = cantidad > 1) { onCantidad(cantidad - 1) }
+        BotonPaso(Ph.Minus, "Quitar un boleto", habilitado = cantidad > 1) { onCantidad(cantidad - 1) }
         Text(
             "$cantidad",
             modifier = Modifier.widthIn(min = Alto.Toque).semantics { contentDescription = "${FormatoEquipo.boletos(cantidad)}" },
@@ -959,7 +947,7 @@ private fun SeccionBoletos(
             style = Tipo.Subtitulo.tnum().negrita(),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        BotonPaso(Icons.Filled.Add, "Agregar un boleto", habilitado = cantidad < tope) { onCantidad(cantidad + 1) }
+        BotonPaso(Ph.Plus, "Agregar un boleto", habilitado = cantidad < tope) { onCantidad(cantidad + 1) }
     }
     if (oferta != null && oferta.buyerTypePrices.isNotEmpty()) {
         Text(
@@ -1037,7 +1025,7 @@ private fun AsientosElegidos(
                     ) {
                         Text(a.descripcion, color = Marca.Tinta, style = Tipo.Secundario.seminegrita().tnum())
                         Spacer(Modifier.width(Esp.Mini))
-                        Icon(Icons.Filled.Close, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
+                        Icon(Ph.X, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -1133,7 +1121,7 @@ private fun BarraCompra(
     val enlace: @Composable () -> Unit = {
         Text(if (verDesglose) "Ocultar desglose" else "Ver desglose", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita())
         Icon(
-            if (verDesglose) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+            if (verDesglose) Ph.CaretDown else Ph.CaretUp,
             contentDescription = null,
             tint = Marca.DoradoSuave,
             modifier = Modifier.size(20.dp),

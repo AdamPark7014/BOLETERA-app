@@ -18,9 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SheetValue
@@ -76,6 +73,7 @@ import mx.boletera.mobile.ui.comun.FilaBT
 import mx.boletera.mobile.ui.comun.HojaBT
 import mx.boletera.mobile.ui.comun.Tipo
 import java.lang.ref.WeakReference
+import mx.boletera.mobile.ui.comun.Ph
 
 /*
  * «Eliminar mi cuenta» (DELETE /auth/me). Contrato y reglas en `data/EliminarCuenta.kt`; aquí solo la hoja.
@@ -326,7 +324,7 @@ private fun ColumnScope.PasoDeBoletos(
         e.boletos.forEachIndexed { i, b ->
             FilaBT(
                 titulo = b.evento,
-                icono = Icons.Outlined.ConfirmationNumber,
+                icono = Ph.Ticket,
                 subtitulo = detalleDeBoleto(b),
                 chevron = false,
                 divisor = i < e.boletos.lastIndex,
@@ -369,7 +367,7 @@ private fun Mensaje(texto: String?, extra: String? = null) {
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.Top,
     ) {
-        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = piel.peligro, modifier = Modifier.size(20.dp))
+        Icon(Ph.WarningCircle, contentDescription = null, tint = piel.peligro, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(Esp.S + Esp.Mini))
         Text(t, style = Tipo.Secundario, color = piel.tinta, modifier = Modifier.weight(1f))
     }

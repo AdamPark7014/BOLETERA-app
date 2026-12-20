@@ -7,6 +7,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
@@ -20,21 +21,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
 import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.ui.comun.Apariencia
 import mx.boletera.mobile.ui.comun.ConVentana
-import mx.boletera.mobile.ui.comun.Tipo
 
 /**
- * Cada perfil tiene su propia piel, para que nadie confunda la app del público con
- * la del equipo (maqueta aprobada en el lienzo «un login, cuatro interfaces»):
- * comprador oscuro de cine, admin claro de datos, promotor verde, taquilla ámbar
- * con letra grande y puerta azul noche con la cámara al frente.
+ * Black Ticket v2: una sola marca. Ya no hay «pieles por perfil»: los cinco perfiles comparten Noche (por omisión) y
+ * Marfil (SISTEMA-V2 §2). `Piel` queda como la vista de los colores del tema para las pantallas que ya la usaban;
+ * sus valores salen de `BtTemas` (generado de `bt-mobile.tokens.json`), no de colores escritos a mano.
  *
- * Solo el Admin trae las dos variantes (claro y oscuro); las demás son fijas por diseño.
- * El usuario escoge Automática / Clara / Oscura en Perfil (`Apariencia`); ver `Pieles.tieneVariantes`.
+ * Lo único que cambia de un perfil a otro es el matiz del anillo del avatar y de la serie 1 de las gráficas
+ * (`BtPerfiles`). Taquilla y Puerta son quiosco: siempre Noche, no tienen selector de apariencia.
  */
 data class Piel(
     val fondo: Color,
@@ -53,63 +52,44 @@ data class Piel(
 )
 
 object Pieles {
-    val Comprador = Piel(
-        fondo = Marca.Fondo, superficie = Color(0xFF141414), borde = Marca.Borde,
-        // Acento en dorado vivo (el de la maqueta): con el dorado apagado los botones parecían deshabilitados (r2 A-m1).
-        tinta = Marca.Tinta, tintaSuave = Marca.TintaSuave, acento = Marca.DoradoSuave, sobreAcento = Marca.Negro,
-        destacado = Color(0xFF1A1A1A), sobreDestacado = Marca.Tinta,
-        exito = Marca.Exito, aviso = Marca.Aviso, peligro = Marca.Peligro, oscura = true,
-    )
-    val Admin = Piel(
-        fondo = Color(0xFFF6F3EE), superficie = Color.White, borde = Color(0xFFE8E2D8),
-        tinta = Color(0xFF141414), tintaSuave = Color(0xFF5E564C), acento = Color(0xFF141414),
-        sobreAcento = Marca.Dorado, destacado = Color(0xFF000000), sobreDestacado = Marca.Tinta,
-        exito = Color(0xFF2F9E6B), aviso = Color(0xFFB86E0A), peligro = Color(0xFFC0392B), oscura = false,
-    )
-    /**
-     * Admin de noche: fondo #121210 y tinta clara. El dorado pasa a ser el acento (en claro es
-     * negro con letra dorada) para que botones y enlaces sigan leyéndose; las tarjetas «destacadas»
-     * se levantan un poco sobre el fondo en vez de hundirse en negro puro.
-     */
-    val AdminOscuro = Piel(
-        fondo = Color(0xFF121210), superficie = Color(0xFF1C1B18), borde = Color(0xFF2E2C27),
-        tinta = Color(0xFFF2EEE6), tintaSuave = Color(0xFFB3AB9D), acento = Color(0xFFC4A882),
-        sobreAcento = Color(0xFF141414), destacado = Color(0xFF2A2721), sobreDestacado = Color(0xFFF5F2EB),
-        exito = Color(0xFF5FD39B), aviso = Color(0xFFE6A94A), peligro = Color(0xFFF28B82), oscura = true,
-    )
-    val Promotor = Piel(
-        fondo = Color(0xFFF3F6F2), superficie = Color.White, borde = Color(0xFFDDE6DF),
-        tinta = Color(0xFF14201A), tintaSuave = Color(0xFF4F5D55), acento = Color(0xFF1E7A55),
-        sobreAcento = Color.White, destacado = Color(0xFF0F3D2B), sobreDestacado = Color(0xFFEAF5EE),
-        exito = Color(0xFF1E7A55), aviso = Color(0xFFB4791A), peligro = Color(0xFFC0392B), oscura = false,
-    )
-    val Taquilla = Piel(
-        fondo = Color(0xFF16130F), superficie = Color(0xFF221D16), borde = Color(0xFF3A3226),
-        tinta = Color(0xFFFBF6EE), tintaSuave = Color(0xFFD9CDBB), acento = Color(0xFFF2B54A),
-        sobreAcento = Color(0xFF1A1205), destacado = Color(0xFF3A2C14), sobreDestacado = Color(0xFFFBF6EE),
-        exito = Color(0xFF8EE3B5), aviso = Color(0xFFFFD58A), peligro = Color(0xFFFF8A80), oscura = true,
-    )
-    val Puerta = Piel(
-        fondo = Color(0xFF0B0F14), superficie = Color(0xFF151C24), borde = Color(0xFF1C242E),
-        tinta = Color.White, tintaSuave = Color(0xFFC8D2DE), acento = Color(0xFF4ADE80),
-        sobreAcento = Color(0xFF0B0F14), destacado = Color(0xFF15803D), sobreDestacado = Color.White,
-        exito = Color(0xFF15803D), aviso = Color(0xFFB45309), peligro = Color(0xFFB91C1C), oscura = true,
+    private fun de(c: BtColores) = Piel(
+        fondo = c.canvas,
+        superficie = c.surface2,
+        borde = c.line,
+        tinta = c.text1,
+        tintaSuave = c.text2,
+        // Acento: oro como relleno o texto que se lea sobre el fondo del tema (en Marfil, el «gold-ink»).
+        acento = if (c.oscuro) c.gold else c.goldText,
+        sobreAcento = if (c.oscuro) c.onGold else c.surface2,
+        // Tarjeta «héroe»: levantada en Noche, tinta profunda en Marfil.
+        destacado = if (c.oscuro) c.surface3 else c.text1,
+        sobreDestacado = if (c.oscuro) c.text1 else c.canvas,
+        exito = c.success,
+        aviso = c.warn,
+        peligro = c.danger,
+        oscura = c.oscuro,
     )
 
-    /** Piel de reposo del perfil (la clara, para el Admin). */
-    fun de(perfil: Perfil): Piel = de(perfil, oscuro = false)
+    val Noche = de(BtTemas.Noche)
+    val Marfil = de(BtTemas.Marfil)
 
-    /** Piel del perfil con la variante pedida; los perfiles de una sola piel ignoran `oscuro`. */
-    fun de(perfil: Perfil, oscuro: Boolean): Piel = when (perfil) {
-        Perfil.COMPRADOR -> Comprador
-        Perfil.ADMIN -> if (oscuro) AdminOscuro else Admin
-        Perfil.PROMOTOR -> Promotor
-        Perfil.TAQUILLA -> Taquilla
-        Perfil.PUERTA -> Puerta
-    }
+    // Nombres de antes: la misma marca para todos.
+    val Comprador = Noche
+    val Admin = Marfil
+    val AdminOscuro = Noche
+    val Promotor = Marfil
+    val Taquilla = Noche
+    val Puerta = Noche
 
-    /** ¿Este perfil tiene piel clara y oscura? Solo entonces el selector de Apariencia cambia algo. */
-    fun tieneVariantes(perfil: Perfil): Boolean = perfil == Perfil.ADMIN
+    /** Piel de reposo del perfil: Noche, la marca. */
+    fun de(perfil: Perfil): Piel = de(perfil, oscuro = true)
+
+    /** Piel del perfil con la variante pedida; el quiosco (Taquilla y Puerta) ignora `oscuro` y siempre es Noche. */
+    fun de(perfil: Perfil, oscuro: Boolean): Piel =
+        if (!tieneVariantes(perfil) || oscuro) Noche else Marfil
+
+    /** ¿Este perfil admite Marfil? Todos menos el quiosco (Taquilla y Puerta), que siempre va en Noche. */
+    fun tieneVariantes(perfil: Perfil): Boolean = perfil != Perfil.TAQUILLA && perfil != Perfil.PUERTA
 }
 
 val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }
@@ -121,21 +101,11 @@ val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }
  */
 @Composable
 fun TemaDePerfil(perfil: Perfil, content: @Composable () -> Unit) {
-    val oscuro = Apariencia.resolverOscuro(isSystemInDarkTheme())
+    val oscuro = !Pieles.tieneVariantes(perfil) || Apariencia.resolverOscuro(isSystemInDarkTheme())
+    val colores = BtTemas.de(oscuro)
     val p = Pieles.de(perfil, oscuro)
-    val esquema = if (p.oscura) {
-        darkColorScheme(
-            primary = p.acento, onPrimary = p.sobreAcento, background = p.fondo, surface = p.superficie,
-            onBackground = p.tinta, onSurface = p.tinta, outline = p.borde, error = p.peligro,
-            surfaceVariant = p.superficie, onSurfaceVariant = p.tintaSuave,
-        )
-    } else {
-        lightColorScheme(
-            primary = p.acento, onPrimary = p.sobreAcento, background = p.fondo, surface = p.superficie,
-            onBackground = p.tinta, onSurface = p.tinta, outline = p.borde, error = p.peligro,
-            surfaceVariant = p.fondo, onSurfaceVariant = p.tintaSuave,
-        )
-    }
+    // El tema vivo para `Marca.*` (estado de Compose: al cambiar, las pantallas se recomponen).
+    if (Bt.colores !== colores) Bt.colores = colores
     val vista = LocalView.current
     if (!vista.isInEditMode) {
         SideEffect {
@@ -147,13 +117,41 @@ fun TemaDePerfil(perfil: Perfil, content: @Composable () -> Unit) {
             if (Build.VERSION.SDK_INT >= 29) ventana.isNavigationBarContrastEnforced = false
         }
     }
-    CompositionLocalProvider(LocalPiel provides p) {
-        MaterialTheme(colorScheme = esquema, typography = TipografiaMarca) {
+    CompositionLocalProvider(LocalPiel provides p, LocalBt provides colores) {
+        MaterialTheme(colorScheme = esquemaMaterial(colores), typography = TipografiaMarca) {
             // Regla única de tamaño de ventana: en tableta agranda letra y objetivos (ver `comun/Ventana.kt`).
             ConVentana {
                 Surface(modifier = Modifier.fillMaxSize(), color = p.fondo, contentColor = p.tinta, content = content)
             }
         }
+    }
+}
+
+/** Los colores del tema vivo para las pantallas nuevas (`LocalBt.current.text1`, `.gold`…). */
+val LocalBt = staticCompositionLocalOf { BtTemas.Noche }
+
+/** Esquema Material 3 armado solo con tokens: el botón principal, los campos y las hojas heredan Noche o Marfil. */
+fun esquemaMaterial(c: BtColores): ColorScheme {
+    val primario = if (c.oscuro) c.gold else c.text1
+    val sobrePrimario = if (c.oscuro) c.onGold else c.goldSoft
+    return if (c.oscuro) {
+        darkColorScheme(
+            primary = primario, onPrimary = sobrePrimario, secondary = c.goldSoft, onSecondary = c.onGold,
+            background = c.canvas, onBackground = c.text1, surface = c.surface2, onSurface = c.text1,
+            surfaceVariant = c.surface3, onSurfaceVariant = c.text2, outline = c.controlLine, outlineVariant = c.line,
+            error = c.danger, onError = c.canvas, scrim = c.scrim,
+            surfaceContainerLowest = c.canvas, surfaceContainerLow = c.surface1, surfaceContainer = c.surface2,
+            surfaceContainerHigh = c.surface3, surfaceContainerHighest = c.surface4,
+        )
+    } else {
+        lightColorScheme(
+            primary = primario, onPrimary = sobrePrimario, secondary = c.goldText, onSecondary = c.surface2,
+            background = c.canvas, onBackground = c.text1, surface = c.surface2, onSurface = c.text1,
+            surfaceVariant = c.surface3, onSurfaceVariant = c.text2, outline = c.controlLine, outlineVariant = c.line,
+            error = c.danger, onError = c.surface2, scrim = c.scrim,
+            surfaceContainerLowest = c.surface2, surfaceContainerLow = c.canvas, surfaceContainer = c.surface2,
+            surfaceContainerHigh = c.surface3, surfaceContainerHighest = c.surface4,
+        )
     }
 }
 
@@ -167,24 +165,23 @@ private fun Context.buscarActividad(): Activity? {
 }
 
 /**
- * Tipografía de Material con la escala de siete tamaños de la app (ver `ui/comun/Escala.kt`):
- * display, headline y title grande con la letra de títulos (Archivo condensado); body, label y
- * title medio y chico con Archivo a ancho normal.
+ * Tipografía de Material con los roles de `BtLetra` (SISTEMA-V2 §3.1): títulos en Archivo condensado, texto y cifras en
+ * Archivo. Regular y SemiBold para el texto; Bold solo en cifras.
  */
 val TipografiaMarca: Typography = Typography(
-    displayLarge = Tipo.Display,
-    displayMedium = Tipo.Titulo,
-    displaySmall = Tipo.Titulo,
-    headlineLarge = Tipo.Titulo,
-    headlineMedium = Tipo.Titulo,
-    headlineSmall = Tipo.Titulo.copy(fontSize = 24.sp, lineHeight = 28.sp),
-    titleLarge = Tipo.Titulo.copy(fontSize = 20.sp, lineHeight = 24.sp),
-    titleMedium = Tipo.Cuerpo.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-    titleSmall = Tipo.Secundario.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
-    bodyLarge = Tipo.Cuerpo,
-    bodyMedium = Tipo.Secundario,
-    bodySmall = Tipo.Etiqueta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
-    labelLarge = Tipo.Secundario.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
-    labelMedium = Tipo.Etiqueta,
-    labelSmall = Tipo.Etiqueta,
+    displayLarge = BtLetra.Display.estilo,
+    displayMedium = BtLetra.Hero.estilo,
+    displaySmall = BtLetra.Title.estilo,
+    headlineLarge = BtLetra.Title.estilo,
+    headlineMedium = BtLetra.Headline.estilo,
+    headlineSmall = BtLetra.Headline.estilo,
+    titleLarge = BtLetra.Headline.estilo,
+    titleMedium = BtLetra.BodyStrong.estilo,
+    titleSmall = BtLetra.Callout.estilo.copy(fontWeight = FontWeight.SemiBold),
+    bodyLarge = BtLetra.Body.estilo,
+    bodyMedium = BtLetra.Callout.estilo,
+    bodySmall = BtLetra.Caption.estilo.copy(fontWeight = FontWeight.Normal),
+    labelLarge = BtLetra.Callout.estilo.copy(fontWeight = FontWeight.SemiBold),
+    labelMedium = BtLetra.Caption.estilo,
+    labelSmall = BtLetra.Caption.estilo,
 )

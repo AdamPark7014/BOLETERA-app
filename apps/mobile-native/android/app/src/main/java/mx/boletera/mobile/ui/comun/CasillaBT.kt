@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,7 +64,7 @@ fun CasillaBT(
                 contentAlignment = Alignment.Center,
             ) {
                 if (marcada) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = piel.sobreAcento, modifier = Modifier.size(16.dp))
+                    Icon(Ph.Check, contentDescription = null, tint = piel.sobreAcento, modifier = Modifier.size(16.dp))
                 }
             }
             Box(Modifier.weight(1f).padding(vertical = Esp.S)) { contenido() }
@@ -79,7 +76,7 @@ fun CasillaBT(
                 verticalAlignment = Alignment.Top,
             ) {
                 Icon(
-                    Icons.Outlined.ErrorOutline,
+                    Ph.WarningCircle,
                     contentDescription = null,
                     tint = piel.peligro,
                     modifier = Modifier.padding(top = 2.dp).size(16.dp),

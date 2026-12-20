@@ -15,10 +15,6 @@ import mx.boletera.mobile.ui.comun.ventana
 import mx.boletera.mobile.ui.comun.DosPaneles
 import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CardMembership
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Sell
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.cifrasComprador
@@ -95,6 +91,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.ui.comun.Ph
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -620,20 +617,20 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val filasCompras = buildList {
                     add(
                         DatosFila(
-                            "Abonos de temporada", Icons.Outlined.CardMembership,
+                            "Abonos de temporada", Ph.IdentificationCard,
                             subtitulo = "Compra y consulta tus abonos",
                             onClick = { nav.navigate("abonos") },
                         ),
                     )
                     add(
                         DatosFila(
-                            "Mis ventas en reventa", Icons.Outlined.Sell,
+                            "Mis ventas en reventa", Ph.Tag,
                             subtitulo = if (activas > 0) "$activas ${if (activas == 1) "anuncio activo" else "anuncios activos"}" else "Boletos que pusiste a la venta",
                             onClick = { nav.navigate("reventa?tab=ventas") },
                         ),
                     )
                     if (puntosDeVenta.ciudades.isNotEmpty()) {
-                        add(DatosFila("Puntos de venta", Icons.Outlined.Place, subtitulo = "Dónde comprar en persona", onClick = { nav.navigate("puntos") }))
+                        add(DatosFila("Puntos de venta", Ph.MapPin, subtitulo = "Dónde comprar en persona", onClick = { nav.navigate("puntos") }))
                     }
                 }
                 // En tableta y en horizontal el perfil no se estira: columna centrada de 640 dp como los demás formularios.

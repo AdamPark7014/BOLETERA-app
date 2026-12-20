@@ -32,8 +32,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,13 +58,18 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import mx.boletera.mobile.ui.Fuentes
+import mx.boletera.mobile.ui.Bt
+import mx.boletera.mobile.ui.BtLetra
+import mx.boletera.mobile.ui.BtRadio
+import mx.boletera.mobile.ui.BtTamano
+import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.TopBarBT
@@ -86,15 +89,17 @@ import mx.boletera.mobile.ui.comun.tnum
 object MedidasComprador {
     /** Margen lateral común a los cinco perfiles (`Esp.Margen`, 16 dp). */
     val MargenH = Esp.Margen
-    val RadioBoton = Radio.Boton
-    val AltoBoton = Alto.Boton
+    val RadioBoton = BtRadio.Pill
+    val AltoBoton = BtTamano.Boton
     val AltoCampo = Alto.Campo
-    val RadioChip = Radio.Chip
-    val FondoTarjeta = Color(0xFF141414)
-    val BordeTarjeta = Color(0xFF2A2A2A)
-    val BordeChip = Color(0xFF3A3A3A)
-    val BordeBarra = Color(0xFF1F1F1F)
-    val FondoBarra = Color(0xFF0D0D0D)
+    val RadioChip = BtRadio.Pill
+
+    // Superficies del tema vivo (Noche o Marfil): nada de colores escritos a mano.
+    val FondoTarjeta: Color get() = Bt.colores.surface2
+    val BordeTarjeta: Color get() = Bt.colores.line
+    val BordeChip: Color get() = Bt.colores.controlLine
+    val BordeBarra: Color get() = Bt.colores.hairline
+    val FondoBarra: Color get() = Bt.colores.glass
 }
 
 /* ── Botones y título: los de la base común ── */
@@ -143,47 +148,64 @@ fun BarraTitulo(
 
 /* ── Chips ── */
 
-/** Chip de 48 dp (el alto táctil completo). Activo = relleno crema. */
+/**
+ * Chip de 40 dp (zona táctil de 48). Seleccionado = lavado dorado + filo dorado + letra gold-soft: ya no es lo más
+ * brillante de la pantalla (SISTEMA-V2 §3.4).
+ */
 @Composable
 fun ChipBT(texto: String, activo: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val forma = RoundedCornerShape(MedidasComprador.RadioChip)
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(BtRadio.Pill)
     Box(
         modifier
             .heightIn(min = Alto.Toque)
-            .clip(forma)
-            .then(
-                if (activo) Modifier.background(Marca.Tinta)
-                else Modifier.border(BorderStroke(1.dp, MedidasComprador.BordeChip), forma),
-            )
-            .selectable(selected = activo, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = Esp.M),
+            .selectable(selected = activo, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            texto,
-            color = if (activo) Marca.Negro else Marca.Tinta,
-            style = if (activo) Tipo.Secundario.seminegrita() else Tipo.Secundario,
-            maxLines = 1,
-        )
+        Box(
+            Modifier
+                .heightIn(min = BtTamano.Chip)
+                .clip(forma)
+                .background(if (activo) bt.goldWash else bt.surface2)
+                .border(BorderStroke(if (activo) 1.dp else 1.dp, if (activo) bt.gold else bt.line), forma)
+                .padding(horizontal = Esp.M),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                texto,
+                color = if (activo) bt.goldText else bt.text1,
+                style = if (activo) Tipo.Secundario.seminegrita() else Tipo.Secundario.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+            )
+        }
     }
 }
 
 /** Chip dorado que se puede quitar con la ×. */
 @Composable
 fun ChipQuitable(texto: String, onQuitar: () -> Unit) {
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(BtRadio.Pill)
     Row(
         Modifier
             .heightIn(min = Alto.Toque)
-            .clip(RoundedCornerShape(MedidasComprador.RadioChip))
-            .background(Marca.Dorado.copy(alpha = 0.22f))
             .semantics(mergeDescendants = true) { contentDescription = "$texto. Quitar" }
-            .clickable(role = Role.Button, onClickLabel = "Quitar $texto", onClick = onQuitar)
-            .padding(start = Esp.M, end = Esp.S + Esp.Mini),
+            .clickable(role = Role.Button, onClickLabel = "Quitar $texto", onClick = onQuitar),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(texto, color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita(), maxLines = 2)
-        Spacer(Modifier.width(Esp.S))
-        Icon(Icons.Filled.Close, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(16.dp))
+        Row(
+            Modifier
+                .heightIn(min = BtTamano.Chip)
+                .clip(forma)
+                .background(bt.goldWash)
+                .border(BorderStroke(1.dp, bt.gold), forma)
+                .padding(start = Esp.M, end = Esp.S + Esp.Mini),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(texto, color = bt.goldText, style = Tipo.Secundario.seminegrita(), maxLines = 2)
+            Spacer(Modifier.width(Esp.S))
+            Icon(Ph.X, contentDescription = null, tint = bt.goldText, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -193,7 +215,7 @@ fun Insignia(texto: String, fondo: Color, tinta: Color, modifier: Modifier = Mod
     Text(
         texto,
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(BtRadio.Xs))
             .background(fondo)
             .padding(horizontal = Esp.S, vertical = Esp.Mini),
         color = tinta,
@@ -202,26 +224,28 @@ fun Insignia(texto: String, fondo: Color, tinta: Color, modifier: Modifier = Mod
     )
 }
 
-/** Fecha en insignia sobre el cartel: «14» y «DIC». */
+/** Fecha en vidrio sobre el cartel: «8» y «ENE» (44 dp, esquina de 12). Siempre letra clara: va sobre una foto. */
 @Composable
 fun InsigniaFecha(iso: String?, modifier: Modifier = Modifier) {
     val f = diaYMes(iso) ?: return
     Column(
         modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.Black.copy(alpha = 0.74f))
-            .padding(horizontal = Esp.S, vertical = Esp.Mini),
+            .size(44.dp)
+            .clip(RoundedCornerShape(BtRadio.Sm))
+            .background(Bt.colores.scrim.copy(alpha = 0.50f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(BtRadio.Sm)),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             f.first,
-            style = Tipo.Subtitulo.tnum().copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold, lineHeight = 22.sp),
-            color = Marca.Tinta,
+            style = BtLetra.Figure.estilo.copy(fontSize = 18.sp, lineHeight = 18.sp),
+            color = Color.White,
         )
         Text(
-            f.second,
-            style = Tipo.Etiqueta.negrita().copy(letterSpacing = 1.sp, lineHeight = 14.sp),
-            color = Marca.DoradoSuave,
+            f.second.uppercase(),
+            style = BtLetra.Overline.estilo.copy(fontSize = 10.sp, lineHeight = 12.sp),
+            color = Color.White,
         )
     }
 }
@@ -229,22 +253,22 @@ fun InsigniaFecha(iso: String?, modifier: Modifier = Modifier) {
 /* ── Tarjetas de evento (Inicio y Buscar) ── */
 
 /**
- * «desde $982.80» o «Agotado», sin cortar nunca la cifra: puede ocupar dos renglones («desde» y el
- * precio) y la tarjeta crece con la letra grande.
+ * «Desde $982.80» o «Agotado», sin cortar nunca la cifra: puede ocupar dos renglones y la tarjeta crece con la letra
+ * grande. El precio va en blanco (text1): si todo es oro, nada es acción (SISTEMA-V2 §4).
  */
 @Composable
 fun PrecioDesde(e: EventoCard, modifier: Modifier = Modifier) {
-    val texto = if (e.agotado) "Agotado" else e.precioDesde?.let { "desde ${precio(it)}" } ?: return
+    val texto = if (e.agotado) "Agotado" else e.precioDesde?.let { "Desde ${precio(it)}" } ?: return
     Text(
         texto,
         modifier = modifier,
-        color = if (e.agotado) Marca.Aviso else Marca.DoradoSuave,
+        color = if (e.agotado) Marca.Aviso else Marca.Tinta,
         style = Tipo.Secundario.tnum().seminegrita(),
         maxLines = 2,
     )
 }
 
-/** Tarjeta de carril: cartel con la fecha en insignia, título, lugar corto y precio. */
+/** Tarjeta de carril: cartel 3:4 con la fecha en vidrio, título, lugar corto y «Desde $…» en blanco. */
 @Composable
 fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
     val escala = escalaDeLetra()
@@ -254,13 +278,13 @@ fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
     Column(
         Modifier
             .width(a)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(BtRadio.Md))
             .clickable(role = Role.Button, onClickLabel = "Ver ${e.titulo}", onClick = onClick),
     ) {
         Box {
             CartelEvento(
                 e.imagen, tinta,
-                Modifier.fillMaxWidth().height(a * 0.65f).clip(RoundedCornerShape(14.dp)),
+                Modifier.fillMaxWidth().height(a * 4f / 3f).clip(RoundedCornerShape(BtRadio.Md)),
                 anchoPx = 480,
             )
             InsigniaFecha(e.inicio, Modifier.align(Alignment.TopStart).padding(Esp.S))
@@ -269,7 +293,7 @@ fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
             e.titulo,
             modifier = Modifier.padding(top = Esp.S),
             color = Marca.Tinta,
-            style = Tipo.Cuerpo.seminegrita(),
+            style = BtLetra.BodyStrong.estilo,
             maxLines = if (grande) 3 else 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -293,13 +317,13 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(BtRadio.Md))
             .background(MedidasComprador.FondoTarjeta)
             .clickable(role = Role.Button, onClickLabel = "Ver ${e.titulo}", onClick = onClick)
             .padding(Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CartelEvento(e.imagen, tinta, Modifier.size(80.dp).clip(RoundedCornerShape(12.dp)), anchoPx = 320)
+        CartelEvento(e.imagen, tinta, Modifier.size(80.dp).clip(RoundedCornerShape(BtRadio.Sm)), anchoPx = 320)
         Spacer(Modifier.width(Esp.S + Esp.Mini))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Esp.Mini / 2)) {
             Text(
@@ -324,7 +348,7 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
                     if (recinto != null) append(recinto)
                     if (recinto != null && precioTxt != null) append(if (separar) "\n" else " · ")
                     if (precioTxt != null) {
-                        withStyle(SpanStyle(color = if (e.agotado) Marca.Aviso else Marca.DoradoSuave, fontWeight = FontWeight.SemiBold)) {
+                        withStyle(SpanStyle(color = if (e.agotado) Marca.Aviso else Marca.Tinta, fontWeight = FontWeight.SemiBold)) {
                             append(precioTxt)
                         }
                     }
@@ -361,7 +385,7 @@ fun MensajeEstado(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(BtRadio.Md))
             .background(MedidasComprador.FondoTarjeta)
             .padding(Esp.M + Esp.Mini),
         verticalArrangement = Arrangement.spacedBy(Esp.Mini),
@@ -381,8 +405,8 @@ fun MensajeEstado(
 
 /* ── Esqueletos con brillo ── */
 
-private val BaseEsqueleto = Color(0xFF161616)
-private val BrilloEsqueleto = Color(0xFF262626)
+private val BaseEsqueleto: Color get() = Bt.colores.surface2
+private val BrilloEsqueleto: Color get() = Bt.colores.surface4
 
 @Composable
 private fun rememberDesplazamientoBrillo(): Float {
@@ -463,8 +487,9 @@ fun EsqueletoFilas(cuantas: Int = 4, modifier: Modifier = Modifier) {
 /* ── Control segmentado: dos o tres opciones, una activa ── */
 
 /**
- * «Próximos | Pasados», «Mejor lugar | Lugar libre en la zona»: la activa va rellena en crema.
- * Alto mínimo de 48 dp: con letra grande el texto baja a dos renglones y el control crece, no corta.
+ * «Próximos | Pasados», «Mejor lugar | Lugar libre en la zona»: control segmentado en pastilla; la opción activa lleva el
+ * pulgar `surface4` (en Marfil, blanco con sombra suave). Alto mínimo de 48 dp: con letra grande el texto baja a dos
+ * renglones y el control crece, no corta.
  */
 @Composable
 fun Segmentado(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
@@ -474,14 +499,16 @@ fun Segmentado(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit, mo
 
 @Composable
 private fun SegmentadoInterno(opciones: List<String>, elegida: Int, onElegir: (Int) -> Unit, modifier: Modifier) {
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(BtRadio.Pill)
     Row(
         modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = Alto.Toque)
             .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(MedidasComprador.RadioBoton))
-            .background(MedidasComprador.FondoTarjeta)
-            .border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(MedidasComprador.RadioBoton))
+            .clip(forma)
+            .background(if (bt.oscuro) bt.surface2 else bt.surface3)
+            .border(1.dp, if (bt.oscuro) bt.line else Color.Transparent, forma)
             .padding(3.dp),
     ) {
         opciones.forEachIndexed { i, texto ->
@@ -491,15 +518,15 @@ private fun SegmentadoInterno(opciones: List<String>, elegida: Int, onElegir: (I
                     .weight(1f)
                     .fillMaxHeight()
                     .heightIn(min = Alto.Toque - 6.dp)
-                    .clip(RoundedCornerShape(MedidasComprador.RadioBoton - 3.dp))
-                    .background(if (activa) Marca.Tinta else Color.Transparent)
+                    .clip(forma)
+                    .background(if (activa) (if (bt.oscuro) bt.surface4 else bt.surface2) else Color.Transparent)
                     .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     texto,
-                    color = if (activa) Marca.Negro else Marca.Tinta,
-                    style = if (activa) Tipo.Secundario.negrita() else Tipo.Secundario,
+                    color = if (activa) bt.text1 else bt.text2,
+                    style = Tipo.Secundario.seminegrita(),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     modifier = Modifier.padding(horizontal = Esp.S, vertical = Esp.Mini),

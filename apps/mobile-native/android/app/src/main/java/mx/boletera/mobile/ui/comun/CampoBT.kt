@@ -18,10 +18,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -156,7 +152,7 @@ fun CampoBT(
         {
             IconButton(onClick = { verClave = !verClave }) {
                 Icon(
-                    if (verClave) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    if (verClave) Ph.EyeSlash else Ph.Eye,
                     contentDescription = if (verClave) "Ocultar contraseña" else "Ver contraseña",
                     tint = piel.tintaSuave,
                 )
@@ -276,7 +272,7 @@ fun CampoBT(
             ) {
                 if (error != null) {
                     Icon(
-                        Icons.Outlined.ErrorOutline,
+                        Ph.WarningCircle,
                         contentDescription = null,
                         tint = piel.peligro,
                         modifier = Modifier.padding(top = 2.dp).size(16.dp),

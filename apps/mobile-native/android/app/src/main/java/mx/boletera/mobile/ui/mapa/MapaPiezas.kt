@@ -35,10 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +69,7 @@ import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.comun.Ph
 
 /** Con las animaciones del sistema apagadas («Quitar animaciones»), el mapa se mueve sin resortes ni brillos. */
 @Composable
@@ -262,7 +259,7 @@ internal fun SinMapaAviso(modifier: Modifier = Modifier) {
             .semantics(mergeDescendants = true) { contentDescription = "Este evento no tiene mapa. Elige tu zona en la lista." },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Map, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(28.dp))
+        Icon(Ph.MapTrifold, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(28.dp))
         Spacer(Modifier.width(Esp.S + Esp.Mini))
         Column(Modifier.weight(1f)) {
             Text("Este evento no tiene mapa", color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita())
@@ -301,7 +298,7 @@ internal fun AvisoSinSenalAsientos(onReintentar: () -> Unit, modifier: Modifier 
             .padding(start = Esp.M, end = Esp.Mini, top = Esp.S),
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = Marca.Aviso, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+            Icon(Ph.WifiSlash, contentDescription = null, tint = Marca.Aviso, modifier = Modifier.padding(top = 2.dp).size(20.dp))
             Spacer(Modifier.width(Esp.S))
             Text("Sin señal. No vimos los asientos.", color = Marca.Tinta, style = Tipo.Secundario, modifier = Modifier.weight(1f))
         }
@@ -384,7 +381,7 @@ fun EsqueletoFicha(onVolver: () -> Unit) {
                     .padding(Esp.S)
                     .size(Alto.Toque),
             ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = Marca.Tinta)
+                Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = Marca.Tinta)
             }
             Box(Modifier.align(Alignment.BottomStart).padding(Esp.M).fillMaxWidth(0.55f).height(24.dp).background(base, RoundedCornerShape(6.dp)))
         }

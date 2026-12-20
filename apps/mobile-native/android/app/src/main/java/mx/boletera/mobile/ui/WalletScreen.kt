@@ -9,12 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -75,6 +69,7 @@ import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.comun.Ph
 
 private val FondoTarjeta = MedidasComprador.FondoTarjeta
 
@@ -219,7 +214,7 @@ private fun AvisoDeCopias(causa: CausaDeFalla?, onReintentar: () -> Unit) {
     if (c == CausaDeFalla.SIN_SENAL) {
         BannerSinSenal(avisoDeCopias(c))
     } else {
-        BannerSinSenal(avisoDeCopias(c), icono = Icons.Outlined.ErrorOutline, accion = "Reintentar", onAccion = onReintentar)
+        BannerSinSenal(avisoDeCopias(c), icono = Ph.WarningCircle, accion = "Reintentar", onAccion = onReintentar)
     }
 }
 
@@ -227,7 +222,7 @@ private fun AvisoDeCopias(causa: CausaDeFalla?, onReintentar: () -> Unit) {
 @Composable
 private fun BannerSinSenal(
     texto: String,
-    icono: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.CloudOff,
+    icono: androidx.compose.ui.graphics.vector.ImageVector = Ph.CloudSlash,
     accion: String? = null,
     onAccion: () -> Unit = {},
 ) {
@@ -305,7 +300,7 @@ private fun SinBoletos(onVerCartelera: () -> Unit) {
             Modifier.size(72.dp).background(Marca.Dorado.copy(alpha = 0.16f), RoundedCornerShape(24.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.ConfirmationNumber, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(34.dp))
+            Icon(Ph.Ticket, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(34.dp))
         }
         Text("Aún no tienes boletos", style = Tipo.Subtitulo, color = Marca.Tinta, textAlign = TextAlign.Center)
         Text(
@@ -444,7 +439,7 @@ private fun GrupoDeBoletos(
             }
             Box(Modifier.align(Alignment.TopEnd)) {
                 IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Más opciones del boleto", tint = Marca.TintaSuave)
+                    Icon(Ph.DotsThreeVertical, contentDescription = "Más opciones del boleto", tint = Marca.TintaSuave)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Color(0xFF1C1C1C)) {
                     DropdownMenuItem(
@@ -486,7 +481,7 @@ private fun FilaBoleto(b: BoletoDeEvento, etiqueta: String?, pasado: Boolean, gr
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
+            Icon(Ph.QrCode, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("Mostrar QR", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita(), maxLines = 1)
         }

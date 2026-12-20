@@ -9,9 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,6 +51,7 @@ import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.tintaDeEvento
 import org.json.JSONArray
+import mx.boletera.mobile.ui.comun.Ph
 
 /**
  * Reventa oficial. Ya no es pestaña: se entra desde el boleto («Vender», con ese boleto elegido)
@@ -398,7 +396,7 @@ private fun PestanaVentas(
                         )
                     }
                     Icon(
-                        if (verClabe) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                        if (verClabe) Ph.CaretUp else Ph.CaretDown,
                         contentDescription = null,
                         tint = Marca.DoradoSuave,
                     )
