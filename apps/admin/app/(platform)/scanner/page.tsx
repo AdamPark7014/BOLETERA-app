@@ -727,7 +727,8 @@ function ScannerBody() {
           </div>
 
           <div className={`${styles.sideBlock} ${styles.cameraBlock}`}>
-            <CameraScanner onScan={runScan} disabled={loading} />
+            {/* Sin función elegida la cámara no tiene contra qué validar: se apaga hasta elegirla. */}
+            <CameraScanner onScan={runScan} disabled={loading || !eventId} />
             {queued > 0 && online ? (
               <TicketButton variant="secondary" onClick={() => void flushQueue()}>
                 Subir {queued} {queued === 1 ? 'escaneo' : 'escaneos'}
