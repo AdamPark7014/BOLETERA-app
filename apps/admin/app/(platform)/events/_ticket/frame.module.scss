@@ -4011,3 +4011,48 @@ button.kpi:focus-visible {
     }
   }
 }
+
+/* «Modo día del evento»: texto en escritorio, rayo dorado de 44 px en el teléfono. */
+.dayIcon {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .root.root .dayButton {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    border-radius: 12px;
+    background: var(--bt-pro-gold, #d6b27a);
+    color: #120e08;
+  }
+
+  .root.root .dayText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Logo a la izquierda y las acciones juntas a la derecha, con la lupa al final. */
+  .root.root .topBrand {
+    margin-right: auto;
+  }
+
+  .root.root .topBrand ~ .search {
+    margin-left: 0;
+  }
+
+  .root.root .dayIcon {
+    display: block;
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
+  }
+}

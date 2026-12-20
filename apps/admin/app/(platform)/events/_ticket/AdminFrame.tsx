@@ -440,8 +440,16 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                 </Link>
               ) : null}
               {dayHref ? (
-                <Link href={dayHref} className={styles.goldButton}>
-                  Modo día del evento
+                <Link
+                  href={dayHref}
+                  className={`${styles.goldButton} ${styles.dayButton}`}
+                  aria-label="Modo día del evento"
+                >
+                  {/* En el teléfono queda el ícono (revisor r4: la píldora de 160 px saturaba la cabecera). */}
+                  <svg aria-hidden="true" className={styles.dayIcon} viewBox="0 0 24 24">
+                    <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z" />
+                  </svg>
+                  <span className={styles.dayText}>Modo día del evento</span>
                 </Link>
               ) : null}
             </header>
