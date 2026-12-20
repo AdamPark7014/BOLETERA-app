@@ -146,7 +146,9 @@ export function EventStage({
   const hero = sizedImage(bannerImage || image, 2400);
   const poster = image || bannerImage;
   const about = description?.trim() || '';
-  const canBuy = hasOffer && !stock.soldOut;
+  // Igual que la API (6 h de gracia para la taquilla de la noche): una función que ya pasó no ofrece comprar.
+  const isPast = Date.now() >= new Date(startsAt).getTime() + 6 * 3_600_000;
+  const canBuy = hasOffer && !stock.soldOut && !isPast;
 
   if (stage === 'zona') {
     return (
@@ -229,7 +231,9 @@ export function EventStage({
         </span>
         <span className={styles.heroShade} />
         <div className={styles.heroCopy}>
-          {stock.soldOut || stock.label.startsWith('Últimos') ? (
+          {isPast ? (
+            <span className={styles.badge}>Ya pasó</span>
+          ) : stock.soldOut || stock.label.startsWith('Últimos') ? (
             <span className={styles.badge}>{stock.soldOut ? 'Agotado' : 'Últimos lugares'}</span>
           ) : null}
           <h1
@@ -267,26 +271,28 @@ export function EventStage({
             </div>
           ) : null}
           <div className={styles.heroLinks}>
-            <a
-              className={styles.textLink}
-              href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${new Date(
-                startsAt
-              )
-                .toISOString()
-                .replace(/[-:]/g, '')
-                .replace(/\.\d{3}/, '')}/${new Date(new Date(startsAt).getTime() + 3 * 3600_000)
-                .toISOString()
-                .replace(/[-:]/g, '')
-                .replace(
-                  /\.\d{3}/,
-                  ''
-                )}&details=${encodeURIComponent(about || title)}&location=${encodeURIComponent([venueName, venueAddress, venueCity].filter(Boolean).join(', '))}`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Agregar al calendario"
-            >
-              Calendario
-            </a>
+            {isPast ? null : (
+              <a
+                className={styles.textLink}
+                href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${new Date(
+                  startsAt
+                )
+                  .toISOString()
+                  .replace(/[-:]/g, '')
+                  .replace(/\.\d{3}/, '')}/${new Date(new Date(startsAt).getTime() + 3 * 3600_000)
+                  .toISOString()
+                  .replace(/[-:]/g, '')
+                  .replace(
+                    /\.\d{3}/,
+                    ''
+                  )}&details=${encodeURIComponent(about || title)}&location=${encodeURIComponent([venueName, venueAddress, venueCity].filter(Boolean).join(', '))}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Agregar al calendario"
+              >
+                Calendario
+              </a>
+            )}
             {venueAddress || venueCity ? (
               <a
                 className={styles.textLink}
@@ -324,7 +330,15 @@ export function EventStage({
       {dateSwitcher}
 
       <div className={`${styles.fichaMain}${canBuy ? ` ${ficha.fichaWithDock}` : ''}`}>
-        {!hasOffer || stock.soldOut ? (
+        {isPast ? (
+          <section className={styles.panel} style={{ marginTop: 16 }}>
+            <h2 className={styles.h2}>Esta función ya pasó</h2>
+            <p className={styles.muted}>Mira lo que viene en la cartelera.</p>
+            <Link href="/events" className={styles.primary}>
+              Ver la cartelera
+            </Link>
+          </section>
+        ) : !hasOffer || stock.soldOut ? (
           <section className={styles.panel}>
             <h2 className={styles.h2}>{stock.soldOut ? 'Agotado' : 'Pronto a la venta'}</h2>
             <p className={styles.muted}>
