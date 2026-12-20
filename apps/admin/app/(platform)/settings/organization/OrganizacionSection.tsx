@@ -231,7 +231,7 @@ function DepositCallout({ canConfigure }: { canConfigure: boolean }) {
           </p>
         </div>
         {canConfigure ? (
-          <Link href="/settings/payments" className={styles.ghostButton}>
+          <Link href="/settings/payments" className={perfil.calloutAction}>
             Configurar cuenta
           </Link>
         ) : null}

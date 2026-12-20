@@ -127,3 +127,20 @@
     }
   }
 }
+
+/* La acción del aviso tenía la clase del botón de la cabecera, que se oculta en el teléfono: el aviso más importante
+   quedaba sin salida (revisión r9). Clase propia, visible siempre. */
+.calloutAction {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--bt-pro-gold-fill, #d6b27a);
+  color: #120e08;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
