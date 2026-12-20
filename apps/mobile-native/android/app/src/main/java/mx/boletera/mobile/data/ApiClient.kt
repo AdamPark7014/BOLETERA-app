@@ -1,6 +1,8 @@
 package mx.boletera.mobile.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.BuildConfig
 import okhttp3.MediaType.Companion.toMediaType
@@ -57,6 +59,12 @@ class ApiClient(private val session: SessionStore) {
         reintentar503: Boolean = true,
     ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503)
 
+    suspend fun put(
+        path: String,
+        json: JSONObject? = null,
+        auth: Boolean = true,
+    ): String = request("PUT", path, json?.toString(), auth)
+
     suspend fun patch(
         path: String,
         json: JSONObject? = null,
@@ -75,11 +83,14 @@ class ApiClient(private val session: SessionStore) {
         withContext(Dispatchers.IO) {
             val url = if (path.startsWith("http")) path else "$base/${path.trimStart('/')}"
             var lastError: ApiException? = null
+            var yaRenovo = false
             for (attempt in 1..4) {
                 val builder = Request.Builder().url(url).get()
                     .header("Accept", "application/pdf, application/octet-stream, */*")
+                val tokenUsado = if (auth) session.accessToken() else null
+                var renovar: ApiException? = null
                 if (auth) {
-                    session.accessToken()?.let { builder.header("Authorization", "Bearer $it") }
+                    tokenUsado?.let { builder.header("Authorization", "Bearer $it") }
                 }
                 http.newCall(builder.build()).execute().use { res ->
                     if (res.code == 503) {
@@ -89,8 +100,20 @@ class ApiClient(private val session: SessionStore) {
                         return@use
                     }
                     val bytes = res.body?.bytes() ?: ByteArray(0)
-                    if (!res.isSuccessful) throw parseError(res.code, bytes.toString(Charsets.UTF_8))
+                    if (!res.isSuccessful) {
+                        val error = parseError(res.code, bytes.toString(Charsets.UTF_8))
+                        if (res.code == 401 && tokenUsado != null && !yaRenovo && session.refreshToken() != null) {
+                            renovar = error
+                            return@use
+                        }
+                        throw error
+                    }
                     return@withContext bytes
+                }
+                if (renovar != null) {
+                    yaRenovo = true
+                    if (renovarSesion(tokenUsado) != null) continue
+                    throw renovar!!
                 }
             }
             throw lastError ?: ApiException(
@@ -110,12 +133,16 @@ class ApiClient(private val session: SessionStore) {
     ): String = withContext(Dispatchers.IO) {
         val url = if (path.startsWith("http")) path else "$base/${path.trimStart('/')}"
         var last503: ApiException? = null
+        var yaRenovo = false
         for (attempt in 1..4) {
             val builder = Request.Builder().url(url)
+            val tokenUsado = if (auth) session.accessToken() else null
+            var renovar: ApiException? = null
             val media = body?.toRequestBody(jsonType)
             when (method) {
                 "GET" -> builder.get()
                 "POST" -> builder.post(media ?: "".toRequestBody(jsonType))
+                "PUT" -> builder.put(media ?: "".toRequestBody(jsonType))
                 "PATCH" -> builder.patch(media ?: "".toRequestBody(jsonType))
                 "DELETE" -> if (media != null) builder.delete(media) else builder.delete()
                 else -> error("Método no soportado: $method")
@@ -137,9 +164,20 @@ class ApiClient(private val session: SessionStore) {
                 }
                 if (!res.isSuccessful) {
                     val wait = res.header("Retry-After")?.toIntOrNull()
-                    throw parseError(res.code, raw, wait)
+                    val error = parseError(res.code, raw, wait)
+                    // 401 con sesión y token de renovación: se intenta renovar UNA vez y se repite (fuera del `use`).
+                    if (res.code == 401 && tokenUsado != null && !yaRenovo && session.refreshToken() != null) {
+                        renovar = error
+                        return@use
+                    }
+                    throw error
                 }
                 return@withContext raw
+            }
+            if (renovar != null) {
+                yaRenovo = true
+                if (renovarSesion(tokenUsado) != null) continue
+                throw renovar!!
             }
         }
         throw last503 ?: ApiException(
@@ -149,7 +187,34 @@ class ApiClient(private val session: SessionStore) {
         )
     }
 
+    /**
+     * Cambia el token de renovación por una sesión nueva (`POST auth/refresh`, de un solo uso). Devuelve el token de acceso nuevo,
+     * o null si ya no hay con qué renovar o el servidor lo rechazó (entonces la persona vuelve a Entrar). Varias llamadas que
+     * reciben 401 a la vez hacen UNA sola renovación: las demás ven el token nuevo y repiten. Sin señal, la falla de red sube tal
+     * cual: no es «sesión vencida» y no debe sacar a nadie.
+     */
+    suspend fun renovarSesion(tokenUsado: String?): String? = renovacion.withLock {
+        val actual = session.accessToken()
+        if (actual != null && actual != tokenUsado) return@withLock actual
+        val refresh = session.refreshToken() ?: return@withLock null
+        try {
+            val raw = request("POST", "auth/refresh", JSONObject().put("refreshToken", refresh).toString(), auth = false, reintentar503 = false)
+            if (session.guardarSesionRenovada(raw)) session.accessToken() else null
+        } catch (e: ApiException) {
+            // Rechazado (401/400) = ese token ya no sirve: se olvida para no insistir. Un 5xx no lo quema (se puede reintentar).
+            if (e.code == 401 || e.code == 400) {
+                session.limpiarRenovacion()
+                null
+            } else {
+                throw e
+            }
+        }
+    }
+
     companion object {
+        /** Una renovación a la vez en todo el proceso (el token es de un solo uso). */
+        private val renovacion = Mutex()
+
         fun parseError(code: Int, raw: String, retryAfterSeconds: Int? = null): ApiException {
             val o = runCatching { JSONObject(raw) }.getOrNull()
             // Un 5xx NUNCA enseña el cuerpo del servidor («Internal server error»): siempre el texto en español de la app

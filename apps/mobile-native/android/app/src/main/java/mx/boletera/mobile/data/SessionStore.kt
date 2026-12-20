@@ -46,6 +46,23 @@ class SessionStore(context: Context) {
     }
 
     fun accessToken(): String? = prefs.getString(KEY_ACCESS, null)?.takeIf { it.isNotBlank() }
+
+    /** Token de renovación (de un solo uso): cambia un 401 por una sesión nueva sin volver a entrar. Null en sesiones viejas. */
+    fun refreshToken(): String? = prefs.getString(KEY_REFRESH, null)?.takeIf { it.isNotBlank() }
+
+    /** El servidor rechazó el token de renovación (ya usado, vencido o revocado): no se vuelve a intentar con él. */
+    fun limpiarRenovacion() {
+        prefs.edit().remove(KEY_REFRESH).apply()
+    }
+
+    /** Guarda el par nuevo de `auth/refresh`. false si la respuesta no trae un token utilizable (no se toca nada). */
+    fun guardarSesionRenovada(raw: String): Boolean {
+        val r = parseSesionRenovada(raw) ?: return false
+        prefs.edit().putString(KEY_ACCESS, r.accessToken).also { ed ->
+            if (r.refreshToken != null) ed.putString(KEY_REFRESH, r.refreshToken) else ed.remove(KEY_REFRESH)
+        }.apply()
+        return true
+    }
     fun userEmail(): String? = prefs.getString(KEY_EMAIL, null)
     fun userName(): String? = prefs.getString(KEY_NAME, null)
     fun userId(): String? = prefs.getString(KEY_USER_ID, null)
@@ -125,6 +142,8 @@ class SessionStore(context: Context) {
             .remove(KEY_PHONE)
             .remove(KEY_PERFIL)
             .remove(KEY_ACCESS)
+            .remove(KEY_REFRESH)
+            .remove(KEY_CREADA)
             .remove(KEY_USER_ID)
             .remove(KEY_EMAIL)
             .remove(KEY_NAME)
@@ -300,7 +319,9 @@ class SessionStore(context: Context) {
         val o = JSONObject(raw)
         val token = o.getString("accessToken")
         val user = o.getJSONObject("user")
+        val renovacion = o.optString("refreshToken").takeIf { it.isNotBlank() }
         prefs.edit().putString(KEY_ACCESS, token).putString(KEY_METODO, metodo).remove(KEY_PERFIL)
+            .also { ed -> if (renovacion != null) ed.putString(KEY_REFRESH, renovacion) else ed.remove(KEY_REFRESH) }
             .remove(KEY_VENCIDA_PERFIL).remove(KEY_VENCIDA_CORREO).remove(KEY_VENCIDA_GOOGLE)
             .apply()
         guardarUsuario(user)
@@ -326,6 +347,7 @@ class SessionStore(context: Context) {
 
     private companion object {
         const val KEY_ACCESS = "accessToken"
+        const val KEY_REFRESH = "refreshToken"
         const val KEY_USER_ID = "userId"
         const val KEY_EMAIL = "userEmail"
         const val KEY_NAME = "userName"

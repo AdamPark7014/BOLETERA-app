@@ -82,7 +82,25 @@ class WalletRepository(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * Cambia el token de acceso vencido por uno nuevo y devuelve el nuevo (o null). Lo pone la app (`ApiClient.renovarSesion`):
+     * este repositorio usa su propio cliente HTTP y por sí solo no sabe renovar.
+     */
+    var renovador: (suspend (tokenUsado: String?) -> String?)? = null
+
+    /** Con un 401 y un token en mano, renueva la sesión una vez y repite con el token nuevo. */
+    private suspend fun <T> conRenovacion(token: String?, bloque: suspend (String?) -> T): T =
+        try {
+            bloque(token)
+        } catch (e: WalletException) {
+            val nuevo = if (e.codigo == 401 && !token.isNullOrBlank()) renovador?.invoke(token) else null
+            if (nuevo != null) bloque(nuevo) else throw e
+        }
+
     suspend fun descargar(publicId: String, accessToken: String?): Wallet =
+        conRenovacion(accessToken) { descargarCon(publicId, it) }
+
+    private suspend fun descargarCon(publicId: String, accessToken: String?): Wallet =
         withContext(Dispatchers.IO) {
             val url = "${BuildConfig.API_BASE_URL.trimEnd('/')}/orders/$publicId/wallet"
             val req = Request.Builder().url(url).get().apply {
@@ -100,6 +118,9 @@ class WalletRepository(context: Context) {
      * Agrupa por evento; `publicId` sintético `mine:<eventId>` para la lista local.
      */
     suspend fun descargarMine(accessToken: String): List<Wallet> =
+        conRenovacion(accessToken) { descargarMineCon(it ?: accessToken) }
+
+    private suspend fun descargarMineCon(accessToken: String): List<Wallet> =
         withContext(Dispatchers.IO) {
             val url = "${BuildConfig.API_BASE_URL.trimEnd('/')}/orders/mine/wallet"
             val req = Request.Builder().url(url).get()
@@ -123,12 +144,7 @@ class WalletRepository(context: Context) {
                     Wallet(
                         publicId = "mine:$eventId",
                         rotationSeconds = rotation,
-                        event = WalletEvent(
-                            id = eventId,
-                            title = e.getString("title"),
-                            startsAt = e.optStringOrNull("startsAt"),
-                            venue = e.optStringOrNull("venue"),
-                        ),
+                        event = parseWalletEvent(e),
                         tickets = (0 until arr.length()).map { j ->
                             Wallet.parseTicket(arr.getJSONObject(j))
                         },
@@ -190,12 +206,7 @@ class WalletRepository(context: Context) {
         return Wallet(
             publicId = publicId,
             rotationSeconds = o.optInt("rotationSeconds", 15),
-            event = WalletEvent(
-                id = e.getString("id"),
-                title = e.getString("title"),
-                startsAt = e.optStringOrNull("startsAt"),
-                venue = e.optStringOrNull("venue"),
-            ),
+            event = parseWalletEvent(e),
             tickets = (0 until arr.length()).map { i ->
                 Wallet.parseTicket(arr.getJSONObject(i), orderPublicId = publicId)
             },

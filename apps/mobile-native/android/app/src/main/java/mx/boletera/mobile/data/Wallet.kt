@@ -46,6 +46,35 @@ data class WalletEvent(
     val title: String,
     val startsAt: String?,
     val venue: String?,
+    /** Apertura de puertas, si el API la manda. */
+    val doorsAt: String? = null,
+    /** Estado del evento en el API (PUBLISHED, CANCELLED…). */
+    val status: String? = null,
+    /** Aviso listo para mostrar (API 6ca7af58): «CANCELLED», «RESCHEDULED» o null = sin cambios. */
+    val notice: String? = null,
+    /** Motivo que escribió el organizador al cancelar. */
+    val cancellationReason: String? = null,
+    /** Fecha anterior, si el evento se reprogramó. */
+    val rescheduledFrom: String? = null,
+) {
+    /** El evento se canceló: el QR ya no sirve para entrar. Se toma de `notice` y, en copias viejas, del estado. */
+    val cancelado: Boolean get() = notice.equals("CANCELLED", ignoreCase = true) || status.equals("CANCELLED", ignoreCase = true)
+
+    /** Cambió de fecha (y sigue en pie): el boleto vale para la nueva. */
+    val reprogramado: Boolean get() = !cancelado && notice.equals("RESCHEDULED", ignoreCase = true)
+}
+
+/** Lee el `event` de una cartera, con o sin los campos nuevos (servidores y copias guardadas anteriores no los traen). */
+fun parseWalletEvent(e: JSONObject): WalletEvent = WalletEvent(
+    id = e.getString("id"),
+    title = e.getString("title"),
+    startsAt = e.optStringOrNull("startsAt"),
+    venue = e.optStringOrNull("venue"),
+    doorsAt = e.optStringOrNull("doorsAt"),
+    status = e.optStringOrNull("status"),
+    notice = e.optStringOrNull("notice"),
+    cancellationReason = e.optStringOrNull("cancellationReason"),
+    rescheduledFrom = e.optStringOrNull("rescheduledFrom"),
 )
 
 data class Wallet(
@@ -62,6 +91,11 @@ data class Wallet(
             put("title", event.title)
             put("startsAt", event.startsAt ?: JSONObject.NULL)
             put("venue", event.venue ?: JSONObject.NULL)
+            put("doorsAt", event.doorsAt ?: JSONObject.NULL)
+            put("status", event.status ?: JSONObject.NULL)
+            put("notice", event.notice ?: JSONObject.NULL)
+            put("cancellationReason", event.cancellationReason ?: JSONObject.NULL)
+            put("rescheduledFrom", event.rescheduledFrom ?: JSONObject.NULL)
         })
         put("tickets", JSONArray().apply {
             tickets.forEach { t ->
@@ -91,12 +125,7 @@ data class Wallet(
             return Wallet(
                 publicId = o.getString("publicId"),
                 rotationSeconds = o.optInt("rotationSeconds", 15),
-                event = WalletEvent(
-                    id = e.getString("id"),
-                    title = e.getString("title"),
-                    startsAt = e.optStringOrNull("startsAt"),
-                    venue = e.optStringOrNull("venue"),
-                ),
+                event = parseWalletEvent(e),
                 tickets = (0 until arr.length()).map { i -> parseTicket(arr.getJSONObject(i)) },
             )
         }
