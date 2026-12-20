@@ -70,13 +70,15 @@ struct TaquillaCompradorHoja: View {
         ScrollViewReader { (proxy: ScrollViewProxy) in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("DATOS DEL COMPRADOR")
-                    .font(Tipografia.titulo(30))
-                    .foregroundStyle(piel.tinta)
+                Text("Datos del comprador")
+                    .btRol(BtLetra.headline)
+                    .foregroundStyle(piel.bt.text1)
                     .accessibilityAddTraits(.isHeader)
-                Text("Opcional. Sirven para buscar la orden después en «Entregar».")
-                    .font(Tipografia.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
+                // T1/T2: con su correo los boletos le llegan solos y ahí recibe el código de 6 dígitos para ver sus QR.
+                Text("Opcional. Con su correo, los boletos le llegan solos. También sirven para buscar la orden en «Entregar».")
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(piel.bt.text2)
+                    .fixedSize(horizontal: false, vertical: true)
                 CampoBT(
                     titulo: "Nombre",
                     texto: $comprador.nombre,

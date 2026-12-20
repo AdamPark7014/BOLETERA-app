@@ -274,3 +274,47 @@ final class TaquillaEnlaceDeLaCompraTests: XCTestCase {
         XCTAssertNil(con.enlace)
     }
 }
+
+final class TaquillaCorreoDeLaVentaTests: XCTestCase {
+
+    private func venta(_ extra: String) throws -> TaquillaVentaReciente {
+        let base = #"{"orderId":"o-1","publicId":"ORD7K2","eventTitle":"Final","total":500,"paymentMethod":"CASH","quantity":1"#
+        return try JSONDecoder().decode(TaquillaVentaReciente.self, from: json(base + extra + "}"))
+    }
+
+    func testElCorteTraeElCorreoDeVerdad() throws {
+        let v = try venta(#","buyerEmail":" ana@correo.com ""#)
+        XCTAssertEqual(v.correo, "ana@correo.com")
+        XCTAssertTrue(v.correoSabido)
+    }
+
+    func testSinCorreoSeSabeQueNoHay() throws {
+        let nulo = try venta(#","buyerEmail":null"#)
+        XCTAssertNil(nulo.correo)
+        XCTAssertTrue(nulo.correoSabido)
+        let relleno = try venta(#","buyerEmail":"taquilla+t-1@pos.boletera.local""#)
+        XCTAssertNil(relleno.correo)
+        XCTAssertTrue(relleno.correoSabido)
+    }
+
+    func testUnServidorViejoNoDiceNada() throws {
+        let v = try venta("")
+        XCTAssertNil(v.correo)
+        XCTAssertFalse(v.correoSabido)
+    }
+
+    func testElReenvioDelCorteSabeSiHayCorreo() throws {
+        XCTAssertEqual(TaquillaCorteV2.paraDar(try venta(#","buyerEmail":"ana@correo.com""#)).estadoDelCorreo, .hay)
+        XCTAssertEqual(TaquillaCorteV2.paraDar(try venta(#","buyerEmail":null"#)).estadoDelCorreo, .noHay)
+        XCTAssertEqual(TaquillaCorteV2.paraDar(try venta("")).estadoDelCorreo, .sinSaber)
+    }
+
+    func testLaRespuestaDeGuardarElCorreoSeLee() throws {
+        let r = try JSONDecoder().decode(
+            TaquillaCorreoPuesto.self,
+            from: json(#"{"orderId":"o-1","publicId":"ORD7K2","buyerEmail":"ana@correo.com","buyerName":null,"buyerPhone":null}"#)
+        )
+        XCTAssertEqual(r.orderId, "o-1")
+        XCTAssertEqual(r.correo, "ana@correo.com")
+    }
+}

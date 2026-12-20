@@ -196,7 +196,33 @@ extension TaquillaEnlaceOrden: Decodable {
     }
 }
 
+/// Respuesta de `PATCH taquilla/orders/:orderId/buyer`: `{orderId, publicId, buyerEmail, buyerName, buyerPhone}`.
+struct TaquillaCorreoPuesto: Equatable {
+    let orderId: String
+    let correo: String
+}
+
+extension TaquillaCorreoPuesto: Decodable {
+    private enum Llaves: String, CodingKey { case orderId, buyerEmail }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Llaves.self)
+        self.orderId = c.texto(.orderId) ?? ""
+        self.correo = c.texto(.buyerEmail) ?? ""
+    }
+}
+
 extension TaquillaServicio {
+
+    /// `PATCH taquilla/orders/:orderId/buyer {email}`: pone o corrige el correo de una venta ya cobrada. Ahí le llega al comprador el
+    /// código de 6 dígitos para ver sus QR. No manda los boletos: eso lo hace el cobro cuando ya traía correo. Devuelve el correo
+    /// que quedó guardado.
+    func ponerCorreo(orderId: String, correo: String) async throws -> String {
+        let limpio: String = correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let datos: Data = try await api.patch("taquilla/orders/\(orderId)/buyer", json: ["email": limpio])
+        let respuesta: TaquillaCorreoPuesto = try api.decodificar(TaquillaCorreoPuesto.self, de: datos)
+        return respuesta.correo.isEmpty ? limpio : respuesta.correo
+    }
 
     /// `POST taquilla/orders/:orderId/share-link`: un enlace nuevo de la compra (`…/orders/{folio}?t=…`) para mandarlo por
     /// WhatsApp o correo. Solo ventas cobradas de la misma organización. El enlace anterior sigue valiendo 24 horas más.

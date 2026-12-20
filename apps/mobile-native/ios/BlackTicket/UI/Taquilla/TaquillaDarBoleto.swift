@@ -81,6 +81,12 @@ struct TaquillaDarBoletoHoja: View {
     @State private var liga: URL?
     @State private var pidiendoEnlace = false
     @State private var falloEnlace: String?
+    /// El correo que se capturó AQUÍ para una venta que no lo tenía (ahí le llega al comprador el código de 6 dígitos).
+    @State private var correoNuevo: String?
+    @State private var correoEscrito = ""
+    @State private var guardandoCorreo = false
+    @State private var falloCorreo: String?
+    @FocusState private var campoDeCorreo: Bool
 
     init(datos: TaquillaBoletoParaDar, servicio: TaquillaServicio?, terminalId: String?) {
         self.datos = datos
@@ -91,7 +97,7 @@ struct TaquillaDarBoletoHoja: View {
 
     /// El texto que se manda: el recibo completo si ya llegó; si no, lo básico (folio, cantidad y total).
     private var textoParaCompartir: String {
-        let correo: TaquillaCompartir.Correo = datos.estadoDelCorreo
+        let correo: TaquillaCompartir.Correo = estadoVigente
         if let recibo { return TaquillaCompartir.texto(recibo: recibo, liga: liga, correo: correo) }
         return TaquillaCompartir.textoBreve(
             folio: datos.folio, boletos: datos.boletos, total: datos.total, liga: liga, correo: correo
@@ -104,6 +110,7 @@ struct TaquillaDarBoletoHoja: View {
             VStack(alignment: .leading, spacing: BtEspacio.s5) {
                 encabezado(colores)
                 estadoDelCorreo(colores)
+                if estadoVigente != .hay { capturaDeCorreo(colores) }
                 acciones(colores)
                 if verQr { placaQr(colores) }
                 pieDelEnlace(colores)
@@ -157,10 +164,19 @@ struct TaquillaDarBoletoHoja: View {
     /// Lo que ya pasó con el correo: enviado, o no hay y se da por otro lado.
     private func estadoDelCorreo(_ colores: BtColores) -> some View {
         HStack(alignment: .top, spacing: BtEspacio.s3) {
-            IconoBT(datos.correo != nil ? "ph_check_circle" : "ph_info", tam: 22, relleno: datos.correo != nil)
-                .foregroundStyle(datos.correo != nil ? colores.success : colores.text2)
+            IconoBT(estadoVigente == .hay ? "ph_check_circle" : "ph_info", tam: 22, relleno: estadoVigente == .hay)
+                .foregroundStyle(estadoVigente == .hay ? colores.success : colores.text2)
             VStack(alignment: .leading, spacing: BtEspacio.s1) {
-                if let correo = datos.correo {
+                if let nuevo = correoNuevo {
+                    Text("Correo guardado: \(nuevo)")
+                        .btRol(BtLetra.bodyStrong)
+                        .foregroundStyle(colores.text1)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Ahí le llega el código de 6 dígitos para ver sus QR cuando abra su compra.")
+                        .btRol(BtLetra.callout)
+                        .foregroundStyle(colores.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if let correo = datos.correo {
                     Text("Los boletos salen a \(correo)")
                         .btRol(BtLetra.bodyStrong)
                         .foregroundStyle(colores.text1)
@@ -169,7 +185,7 @@ struct TaquillaDarBoletoHoja: View {
                         .btRol(BtLetra.callout)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
-                } else if datos.estadoDelCorreo == .sinSaber {
+                } else if estadoVigente == .sinSaber {
                     Text("Manda el enlace de su compra")
                         .btRol(BtLetra.bodyStrong)
                         .foregroundStyle(colores.text1)
@@ -194,6 +210,56 @@ struct TaquillaDarBoletoHoja: View {
         .background(colores.surface2, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(colores.hairline, lineWidth: 1))
         .accessibilityElement(children: .combine)
+    }
+
+    /// Lo que se sabe del correo ahora: el de la venta o el que se acaba de guardar aquí.
+    private var estadoVigente: TaquillaCompartir.Correo {
+        return correoNuevo != nil ? .hay : datos.estadoDelCorreo
+    }
+
+    /// Pide el correo del comprador cuando la venta no lo tiene (o no se sabe): se guarda en la orden y ahí llega el código de 6
+    /// dígitos del QR. Es opcional: sin él se puede mandar el enlace igual.
+    private func capturaDeCorreo(_ colores: BtColores) -> some View {
+        VStack(alignment: .leading, spacing: BtEspacio.s2) {
+            Text(estadoVigente == .sinSaber ? "¿Su compra no tiene correo?" : "Pídele su correo")
+                .btRol(BtLetra.bodyStrong)
+                .foregroundStyle(colores.text1)
+            HStack(spacing: BtEspacio.s2) {
+                TextField("correo@ejemplo.com", text: $correoEscrito)
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(colores.text1)
+                    .keyboardType(.emailAddress)
+                    .textContentType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled(true)
+                    .submitLabel(.done)
+                    .focused($campoDeCorreo)
+                    .onSubmit { Task { await guardarCorreo() } }
+                    .padding(.horizontal, BtEspacio.s3)
+                    .frame(minHeight: BtTamano.campo)
+                    .background(colores.surface2, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+                            .stroke(falloCorreo == nil ? colores.hairline : colores.danger, lineWidth: 1)
+                    )
+                    .accessibilityLabel("Correo del comprador")
+                    .accessibilityIdentifier("taquilla.dar-boleto.correo")
+                TaquillaEntregarBoton(
+                    titulo: "Guardar", icono: nil, tipo: .tonal, cargando: guardandoCorreo
+                ) {
+                    Task { await guardarCorreo() }
+                }
+                .frame(maxWidth: 140)
+                .disabled(!TaquillaComprador.correoValido(correoEscrito.trimmingCharacters(in: .whitespacesAndNewlines)))
+                .accessibilityIdentifier("taquilla.dar-boleto.guardar-correo")
+            }
+            if let falloCorreo {
+                Text(falloCorreo)
+                    .btRol(BtLetra.callout)
+                    .foregroundStyle(colores.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private func acciones(_ colores: BtColores) -> some View {
@@ -238,7 +304,7 @@ struct TaquillaDarBoletoHoja: View {
                     .padding(BtEspacio.s3)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
                     .accessibilityLabel("QR de la orden \(datos.folio)")
-                Text(datos.estadoDelCorreo == .hay
+                Text(estadoVigente == .hay
                     ? "Que lo escanee con la cámara de su teléfono. Para ver sus QR le llega un código de 6 dígitos a su correo."
                     : "Que lo escanee con la cámara de su teléfono y abra su compra.")
                     .btRol(BtLetra.callout)
@@ -302,6 +368,27 @@ struct TaquillaDarBoletoHoja: View {
     }
 
     // MARK: Carga
+
+    /// `PATCH taquilla/orders/:id/buyer`: el correo queda en la compra y ahí llega el código de 6 dígitos.
+    private func guardarCorreo() async {
+        let limpio: String = correoEscrito.trimmingCharacters(in: .whitespacesAndNewlines)
+        if guardandoCorreo || !TaquillaComprador.correoValido(limpio) { return }
+        guard let servicio else {
+            falloCorreo = "No se pudo guardar el correo."
+            return
+        }
+        guardandoCorreo = true
+        falloCorreo = nil
+        defer { guardandoCorreo = false }
+        do {
+            let guardado: String = try await servicio.ponerCorreo(orderId: datos.orderId, correo: limpio)
+            correoNuevo = guardado
+            correoEscrito = ""
+            campoDeCorreo = false
+        } catch {
+            falloCorreo = TaquillaErrores.aviso(error, porOmision: "No pudimos guardar el correo. Inténtalo otra vez.")
+        }
+    }
 
     /// Si el cobro no trajo el enlace (un reenvío desde Entregar o Corte, o un cobro repetido), se pide uno nuevo.
     private func prepararEnlace() async {

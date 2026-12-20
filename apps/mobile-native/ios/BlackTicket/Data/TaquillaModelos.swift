@@ -305,6 +305,11 @@ struct TaquillaVentaReciente: Equatable, Identifiable {
     let boletos: Int
     let creada: String?
     let cortesia: Bool
+    /// El correo de VERDAD de la compra (`buyerEmail` del corte); `nil` si se vendió sin correo.
+    var correo: String? = nil
+    /// El servidor mandó la llave `buyerEmail` (aunque venga vacía): con ella se sabe que «sin correo» es verdad. Un servidor viejo
+    /// no la manda y entonces no se sabe.
+    var correoSabido: Bool = false
 
     /// «Efectivo», «Tarjeta» o «Cortesía»; `nil` si el método no se conoce.
     var etiquetaMetodo: String? {
@@ -320,7 +325,7 @@ struct TaquillaVentaReciente: Equatable, Identifiable {
 
 extension TaquillaVentaReciente: Decodable {
     private enum Llaves: String, CodingKey {
-        case orderId, publicId, eventTitle, total, paymentMethod, quantity, createdAt, isComp
+        case orderId, publicId, eventTitle, total, paymentMethod, quantity, createdAt, isComp, buyerEmail
     }
 
     init(from decoder: Decoder) throws {
@@ -334,6 +339,13 @@ extension TaquillaVentaReciente: Decodable {
         self.boletos = c.entero(.quantity) ?? 0
         self.creada = c.texto(.createdAt)
         self.cortesia = c.booleano(.isComp) ?? false
+        self.correoSabido = c.contains(.buyerEmail)
+        let correo: String? = c.texto(.buyerEmail)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let correo, !correo.isEmpty, !correo.lowercased().hasSuffix("@pos.boletera.local") {
+            self.correo = correo
+        } else {
+            self.correo = nil
+        }
     }
 }
 

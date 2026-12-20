@@ -128,8 +128,8 @@ enum TaquillaCorteV2 {
             folio: venta.folio,
             boletos: venta.boletos,
             total: venta.total,
-            correo: nil,
-            correoSabido: false
+            correo: venta.correo,
+            correoSabido: venta.correoSabido
         )
     }
 
