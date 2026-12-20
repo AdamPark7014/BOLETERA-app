@@ -263,3 +263,30 @@
   font-size: 16px;
   min-width: 0;
 }
+
+/* Teléfono (revisión r14): una sola puerta al plano. La página del evento enseña las zonas como filas tocables con
+   flecha; el plano y la cantidad viven en el paso de lugares. */
+@include bt.phone {
+  .mapSection.mapSection {
+    display: none;
+  }
+
+  .zonesTotal {
+    display: none;
+  }
+
+  .zoneCard::after {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-left: 4px;
+    border-top: 2px solid var(--text-secondary);
+    border-right: 2px solid var(--text-secondary);
+    transform: rotate(45deg);
+  }
+
+  .zoneCard:disabled::after {
+    display: none;
+  }
+}

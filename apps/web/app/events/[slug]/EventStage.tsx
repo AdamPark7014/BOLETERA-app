@@ -118,6 +118,8 @@ export function EventStage({
   const orderedOffers = sortOffersForDisplay(offers);
   const tones = offerTones(orderedOffers);
   const [stage, setStage] = useState<'ficha' | 'zona'>('ficha');
+  // La zona tocada en la ficha llega elegida al paso de lugares (revisión r14).
+  const [pickedZone, setPickedZone] = useState<string | null>(null);
   // La barra fija de abajo solo aparece cuando el botón principal de la portada ya salió de la
   // pantalla: nunca dos botones dorados a la vez en el teléfono.
   const heroActionsRef = useRef<HTMLDivElement>(null);
@@ -208,7 +210,7 @@ export function EventStage({
           minPrice={minPrice}
           minPriceAllIn={minPriceAllIn}
           currency={currency}
-          focusZone={focusZone}
+          focusZone={pickedZone ?? focusZone}
           image={poster}
           allowResale={allowResale}
           initialView3d={open3d}
@@ -356,7 +358,12 @@ export function EventStage({
           </section>
         ) : (
           <div className={ficha.fichaBuyGrid}>
-            <section className={styles.panel} aria-label="Mapa del recinto">
+            {/* Teléfono: sin el plano aquí; el plano vive en el paso de lugares (revisión r14: «dos pantallas para
+                elegir lugar»). Esta página deja la lista de zonas, que lleva a ese paso. */}
+            <section
+              className={`${styles.panel} ${ficha.mapSection}`}
+              aria-label="Mapa del recinto"
+            >
               {mapData ? (
                 <div className={ficha.mapPreview}>
                   <div className={ficha.mapPreviewHead}>
@@ -426,7 +433,10 @@ export function EventStage({
                         type="button"
                         className={ficha.zoneCard}
                         disabled={out}
-                        onClick={() => setStage('zona')}
+                        onClick={() => {
+                          setPickedZone(offer.zone);
+                          setStage('zona');
+                        }}
                       >
                         <i
                           className={ficha.zoneSwatch}
@@ -454,7 +464,7 @@ export function EventStage({
                 })}
               </ul>
               {announced > 0 ? (
-                <p className={styles.muted}>
+                <p className={`${styles.muted} ${ficha.zonesTotal}`}>
                   Total desde {priceLabel(announced)} · elige zona y cantidad en el siguiente paso
                 </p>
               ) : null}

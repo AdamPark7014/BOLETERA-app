@@ -1063,7 +1063,10 @@ private struct SinCamaraPuertaView: View {
                 .accessibilityIdentifier("puerta.sinCamara.titulo")
             VStack(spacing: Esp.mini) {
                 Text("Este equipo no tiene cámara disponible o está en uso.")
-                Text("Mientras tanto, deja pasar a mano desde Buscar.")
+                // Con letra grande esta frase se quita: el botón «Ir a Buscar» de abajo ya lo dice y no cabe sin cortarse.
+                if !Adaptable.esLetraGrande(tamanoDeLetra) {
+                    Text("Mientras tanto, deja pasar a mano desde Buscar.")
+                }
             }
             .font(Tipo.cuerpo)
             // PU7-10: la frase también acota su letra al tope de las barras: a letra máxima solo se leían dos renglones antes del
