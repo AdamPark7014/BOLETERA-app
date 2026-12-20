@@ -36,6 +36,18 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
+/*
+ * La raíz va fija a la ventana, no a «100 % del padre»: en el WebView de Android (dentro de Compose) `html` y
+ * `body` salen con alto 0 aunque la ventana mida 757 px, y como la raíz recorta (`overflow: hidden`) el lienzo
+ * quedaba entero en negro. Con `position: fixed` mide siempre lo visible.
+ */
+#raiz {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+}
+
 canvas {
   touch-action: none;
   outline: none;
