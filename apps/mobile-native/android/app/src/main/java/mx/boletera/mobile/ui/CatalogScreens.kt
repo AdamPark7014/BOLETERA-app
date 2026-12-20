@@ -234,6 +234,18 @@ fun EventDetailScreen(
             onFecha = onFecha,
         )
     }
+    // Con mapa a la vista la información baja debajo de la lista de zonas: «Elige tu fecha» sube bajo el título, antes del
+    // mapa, y la información ya no la repite (A6-COMP-02).
+    val informacionSinFecha: @Composable ColumnScope.() -> Unit = {
+        FichaInformacion(
+            event = event,
+            hayPuntosVenta = hayPuntosVenta,
+            onPuntosVenta = onPuntosVenta,
+            onArtista = onArtista,
+            onFecha = onFecha,
+            conFechas = false,
+        )
+    }
 
     // El mapa (o el aviso de que no hay) va arriba de la lista; `altoMapa` null = no va en la lista (dos paneles).
     val mapaEnLista: @Composable (Dp) -> Unit = { alto ->
@@ -405,8 +417,11 @@ fun EventDetailScreen(
                                     modifier = Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S),
                                 )
                             }
+                            if (event.fechas.size > 1) {
+                                Column(Modifier.padding(horizontal = Adaptable.Margen)) { EligeFecha(event.fechas, event.id, onFecha) }
+                            }
                             Column(Modifier.padding(horizontal = Adaptable.Margen)) { zonas(altoMapa) }
-                            Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacion)
+                            Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacionSinFecha)
                         } else {
                             FichaCartel(event, tinta, (260f * factor).dp, guardado, onVolver, onGuardar, compartir)
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.S), content = informacion)
@@ -498,10 +513,12 @@ private fun FichaInformacion(
     onPuntosVenta: () -> Unit,
     onArtista: (String) -> Unit,
     onFecha: (String) -> Unit,
+    /** `false` cuando «Elige tu fecha» ya salió arriba, antes del mapa. */
+    conFechas: Boolean = true,
 ) {
     val ctx = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini / 2)) {
-        if (event.fechas.size > 1) EligeFecha(event.fechas, event.id, onFecha)
+        if (conFechas && event.fechas.size > 1) EligeFecha(event.fechas, event.id, onFecha)
         val cuando = diaYHora(event.startsAt)
         if (cuando.isNotEmpty()) {
             FilaInfo(

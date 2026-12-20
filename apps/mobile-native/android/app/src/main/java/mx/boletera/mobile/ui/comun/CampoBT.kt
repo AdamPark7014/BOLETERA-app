@@ -176,7 +176,7 @@ fun CampoBT(
                 visualTransformation = visual,
                 leadingIcon = when {
                     prefijo != null -> {
-                        { Text(prefijo, style = Tipo.Cuerpo, color = piel.tintaSuave, modifier = Modifier.padding(end = 4.dp)) }
+                        { Text(prefijo, style = Tipo.Cuerpo, color = piel.tintaSuave, modifier = Modifier.padding(start = 12.dp, end = 4.dp)) }
                     }
                     iconoInicial != null -> {
                         { Icon(iconoInicial, contentDescription = null, tint = piel.tintaSuave) }

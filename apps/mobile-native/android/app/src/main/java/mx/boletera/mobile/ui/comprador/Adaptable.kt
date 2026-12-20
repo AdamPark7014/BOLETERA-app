@@ -88,6 +88,9 @@ object Adaptable {
      * que deja el teclado: así el botón no salta al abrirlo.
      */
     fun botonDeFormularioFijo(altoPantallaDp: Float, fontScale: Float, conEnlace: Boolean): Boolean {
+        // Con letra mayor de 1.3 (a 2.0 la barra mide unos 250 dp) la barra fija tapaba la ayuda y el último campo, y «Entrar»
+        // quedaba a medias bajo el teclado o el aviso (A6-COMUN-03): el botón va con los campos y se desplaza con ellos.
+        if (fontScale > LETRA_GRANDE) return false
         val escala = fontScale.coerceIn(1f, 2f)
         val barra = (56f + (if (conEnlace) 48f else 0f) + 24f) * escala
         // Los campos también crecen con la letra: con 2.0 piden mucho más que con 1.0.

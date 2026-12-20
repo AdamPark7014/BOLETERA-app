@@ -10,7 +10,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -96,7 +99,9 @@ import mx.boletera.mobile.ui.comun.PlacaMarca
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.SeparadorO
 import mx.boletera.mobile.ui.comun.TopBarBT
+import mx.boletera.mobile.ui.comun.ventana
 import mx.boletera.mobile.ui.comun.TransformacionCelular
+import mx.boletera.mobile.ui.comun.formatearCelular
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.abrirEnNavegador
 import mx.boletera.mobile.ui.comun.barrasYTeclado
@@ -175,12 +180,43 @@ object ReglasRegistro {
      * Índice del primer campo con falta en el paso 1 (0 nombre, 1 apellido, 2 correo, 3 celular), o -1 si
      * todo está bien. «Continuar» marca hasta ese campo y no más: un error a la vez, no cuatro de golpe.
      */
-    fun primerCampoConFalta(nombre: String, apellido: String, correo: String, celular: String): Int = listOf(
+    fun primerCampoConFalta(nombre: String, apellido: String, correo: String, celular: String): Int =
+        camposConFalta(nombre, apellido, correo, celular).indexOf(true)
+
+    /** Qué campos del paso 1 tienen falta, en orden (nombre, apellido, correo, celular): «Continuar» los marca todos (A6-COMUN-06). */
+    fun camposConFalta(nombre: String, apellido: String, correo: String, celular: String): List<Boolean> = listOf(
         nombre.isBlank(),
         apellido.isBlank(),
         errorCorreo(correo) != null,
         errorCelular(celular) != null,
-    ).indexOf(true)
+    )
+
+    /** La contraseña mezcla letras y números: recomendación, no requisito (el servidor solo pide de 8 a 128 caracteres). */
+    fun mezclaLetrasYNumeros(c: String): Boolean = c.any { it.isLetter() } && c.any { it.isDigit() }
+}
+
+/**
+ * Cómo se acomoda un formulario de acceso según la pantalla (A6-COMUN-01..05). Funciones puras: se prueban en la JVM.
+ *  - Teléfono acostado: poco alto, así que los campos de Crear cuenta van de dos en dos y la ayuda se calla (si el
+ *    teclado se come la mitad, las dos filas todavía se ven).
+ *  - Tableta (lado menor de 600 dp o más): el formulario va en una tarjeta centrada, con la marca arriba, en las dos
+ *    orientaciones; ya no es la columna del teléfono estirada ni dos paneles con sobrantes.
+ */
+object ReglasAcceso {
+    /** Teléfono acostado: ancho de sobra, poco alto y lado menor de teléfono. */
+    fun telefonoAcostado(anchoDp: Float, altoDp: Float): Boolean =
+        anchoDp > altoDp && altoDp < 480f && minOf(anchoDp, altoDp) < Adaptable.CORTE_MEDIA
+
+    fun tabletaConTarjeta(anchoDp: Float, altoDp: Float): Boolean = minOf(anchoDp, altoDp) >= Adaptable.CORTE_MEDIA
+
+    /** Campos de Crear cuenta de a dos por renglón: solo en teléfono acostado. */
+    fun camposEnPares(anchoDp: Float, altoDp: Float): Boolean = telefonoAcostado(anchoDp, altoDp)
+
+    /** La ayuda («Ahí te llegan…») solo ocupa renglón si no se está acostado; un error siempre se enseña. */
+    fun verAyuda(anchoDp: Float, altoDp: Float): Boolean = !telefonoAcostado(anchoDp, altoDp)
+
+    /** Tope de ancho de la tarjeta de tableta. */
+    val AnchoTarjeta: Dp = Adaptable.AnchoFormaTableta
 }
 
 /** Mensaje del servidor, pintado en la piel. No lleva animación de tamaño: solo cambia de contenido. */
@@ -283,11 +319,36 @@ private fun PanelAcceso(
                     Spacer(Modifier.height(Esp.L))
                 }
             }
-            if (botonFijo) Desvanecido(arriba = false)
+            // Con el botón fijo, o cuando todavía hay formulario por debajo (teclado abierto acostado), el borde de abajo se
+            // desvanece: la señal de que se puede seguir bajando (A6-COMUN-02).
+            if (botonFijo || desplazamiento.canScrollForward) Desvanecido(arriba = false)
         }
         if (botonFijo) {
             Column(Modifier.padding(top = Esp.S, bottom = Esp.M)) { acciones() }
         }
+    }
+}
+
+/**
+ * Tableta (A6-COMUN-04, -10, -11): el formulario vive en una tarjeta centrada con tope de ancho, en vertical y en
+ * horizontal, para que Entrar y Crear cuenta tengan el mismo margen y la misma marca. La tarjeta crece lo que pida el
+ * contenido (hasta la altura de la pantalla) y su interior se desplaza.
+ */
+@Composable
+private fun TarjetaDeForma(content: @Composable ColumnScope.() -> Unit) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(Radio.Hoja)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = Esp.L), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .padding(vertical = Esp.L)
+                .widthIn(max = ReglasAcceso.AnchoTarjeta)
+                .fillMaxWidth()
+                .heightIn(max = maxHeight - Esp.XL * 2)
+                .background(piel.superficie.copy(alpha = 0.55f), forma)
+                .border(1.dp, piel.borde, forma),
+            content = content,
+        )
     }
 }
 
@@ -345,8 +406,9 @@ fun LoginScreen(
     val configuracion = LocalConfiguration.current
     val anchoPantalla = configuracion.screenWidthDp.toFloat()
     val altoPantalla = configuracion.screenHeightDp.toFloat()
-    val dosColumnas = Adaptable.dosPaneles(anchoPantalla, altoPantalla)
-    val tableta = minOf(anchoPantalla, altoPantalla) >= Adaptable.CORTE_MEDIA
+    // Dos columnas (marca | formulario) solo en teléfono acostado; en tableta el formulario va en una tarjeta (A6-COMUN-04).
+    val tableta = ReglasAcceso.tabletaConTarjeta(anchoPantalla, altoPantalla)
+    val dosColumnas = !tableta && Adaptable.dosPaneles(anchoPantalla, altoPantalla)
     // El botón va fijo solo si, con la letra que trae el teléfono, sobra sitio para los campos; si no, fluye con ellos
     // y nada queda tapado ni a medias (capataz r3, C-01).
     val escalaLetra = LocalDensity.current.fontScale
@@ -389,7 +451,7 @@ fun LoginScreen(
 
     // El encabezado ocupa poco: la placa de la marca y un título de una línea. Antes se comía ~40 % de la altura y dejaba
     // la contraseña a medias en la primera vista (C-01). Solo en tableta el título es el grande.
-    val tituloGrande = tableta && !grande && !compacto && vencida == null
+    val tituloGrande = tableta && !grande && !compacto && vencida == null && altoPantalla >= 900f
     val marca: @Composable () -> Unit = {
         if (!compacto) {
             PlacaMarca(if (tituloGrande) 96.dp else 72.dp)
@@ -427,7 +489,8 @@ fun LoginScreen(
             enfoque = enfocarCorreo,
             alPerderEnfoque = { tocoCorreo = true },
         )
-        Spacer(Modifier.height(Esp.M))
+        // Acostado, entre campo y campo solo 8 dp: con el teclado arriba Correo y Contraseña se ven juntos (A6-COMUN-02).
+        Spacer(Modifier.height(if (dosColumnas) Esp.S else Esp.M))
         CampoBT(
             contrasena,
             { contrasena = it; uiOculto = ui },
@@ -486,8 +549,27 @@ fun LoginScreen(
         // Primer foco de la pantalla: de 1 dp, sin voz de TalkBack. Recibe el foco inicial en lugar del campo Correo.
         Box(Modifier.size(1.dp).focusable().clearAndSetSemantics { })
         Box(Modifier.fillMaxSize().barrasYTeclado()) {
-            if (dosColumnas) {
-                // Horizontal: la marca a la izquierda, el formulario a la derecha, centrado y con tope de ancho.
+            if (tableta) {
+                // Tableta (vertical u horizontal): una tarjeta centrada con la marca arriba; mismo margen que Crear cuenta.
+                TarjetaDeForma {
+                    val desplazamientoTarjeta = rememberScrollState()
+                    Column(
+                        Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(desplazamientoTarjeta)
+                            .padding(horizontal = Esp.XL, vertical = Esp.XL),
+                    ) {
+                        marca()
+                        Spacer(Modifier.height(Esp.S))
+                        ZonaMensaje(apoyo, uiVisible, compacto, altoMin = Esp.XL)
+                        Spacer(Modifier.height(Esp.M))
+                        campos()
+                        Spacer(Modifier.height(Esp.M))
+                        acciones()
+                    }
+                }
+            } else if (dosColumnas) {
+                // Teléfono acostado: la marca a la izquierda, el formulario a la derecha, centrado y con tope de ancho.
                 ContenidoCentrado {
                     Row(
                         Modifier.fillMaxSize().padding(horizontal = Esp.MargenForma),
@@ -516,10 +598,13 @@ fun LoginScreen(
                                 botonFijo = botonFijo,
                                 acciones = acciones,
                             ) {
-                                Spacer(Modifier.height(Esp.S))
-                                // El mensaje del servidor va junto a los campos, no en la columna de la marca.
-                                ZonaMensaje("", uiVisible, compacto = false, altoMin = 0.dp)
-                                Spacer(Modifier.height(Esp.S))
+                                // El mensaje del servidor va junto a los campos, no en la columna de la marca. Sin mensaje no
+                                // gasta ni un dp: con el teclado arriba cada uno cuenta (A6-COMUN-02).
+                                if (uiVisible.error != null || uiVisible.aviso != null) {
+                                    Spacer(Modifier.height(Esp.S))
+                                    ZonaMensaje("", uiVisible, compacto = false, altoMin = 0.dp)
+                                    Spacer(Modifier.height(Esp.S))
+                                }
                                 campos()
                             }
                         }
@@ -610,6 +695,55 @@ private fun DialogoOlvide(correoInicial: String, onEnviar: (String) -> Unit, onC
     )
 }
 
+/** Un renglón de la lista de requisitos de la contraseña: círculo vacío, ✓ en verde o ! en rojo según cumpla. */
+@Composable
+private fun RequisitoDeClave(texto: String, cumple: Boolean, falla: Boolean) {
+    val piel = LocalPiel.current
+    val color = when {
+        cumple -> piel.exito
+        falla -> piel.peligro
+        else -> piel.tintaSuave
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            when {
+                cumple -> Icons.Outlined.CheckCircle
+                falla -> Icons.Outlined.ErrorOutline
+                else -> Icons.Outlined.RadioButtonUnchecked
+            },
+            contentDescription = if (cumple) "Cumple" else null,
+            tint = color,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(Esp.S))
+        Text(texto, style = Tipo.Secundario, color = color)
+    }
+}
+
+/** «Creas la cuenta de Ana Pérez · ana@correo.mx · +52 555 123 4567» con «Cambiar» para volver al paso 1. */
+@Composable
+private fun ResumenDeCuenta(nombre: String, correo: String, celular: String, onCambiar: () -> Unit) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(Radio.Campo)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(piel.superficie, forma)
+            .border(1.dp, piel.borde, forma)
+            .padding(start = Esp.M, top = Esp.S, bottom = Esp.S),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(nombre, style = Tipo.Cuerpo.seminegrita(), color = piel.tinta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(correo, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (celular.isNotEmpty()) Text("+52 " + formatearCelular(celular), style = Tipo.Secundario, color = piel.tintaSuave)
+        }
+        TextButton(onClick = onCambiar, modifier = Modifier.heightIn(min = Alto.Toque)) {
+            Text("Cambiar", style = Tipo.Secundario.seminegrita(), color = piel.acento)
+        }
+    }
+}
+
 /**
  * Crear cuenta en dos pasos, como las boleteras grandes: primero quién eres y cómo
  * te contactamos (correo y celular), luego contraseña y aceptar términos.
@@ -675,11 +809,12 @@ fun RegistroScreen(
             paso = 2
             return
         }
-        // Se marca hasta el primer campo con falta (los de antes están bien): un error a la vez.
-        tocoNombre = true
-        if (primero >= 1) tocoApellido = true
-        if (primero >= 2) tocoCorreo = true
-        if (primero >= 3) tocoCelular = true
+        // Se marcan todos los campos con falta a la vez y el foco va al primero (A6-COMUN-06).
+        val faltan = ReglasRegistro.camposConFalta(nombre, apellido, correo, celular)
+        tocoNombre = tocoNombre || faltan[0]
+        tocoApellido = tocoApellido || faltan[1]
+        tocoCorreo = tocoCorreo || faltan[2]
+        tocoCelular = tocoCelular || faltan[3]
         when (primero) {
             0 -> enfocarNombre.requestFocus()
             1 -> enfocarApellido.requestFocus()
@@ -702,14 +837,18 @@ fun RegistroScreen(
     }
 
     // En teléfono vertical el botón va fijo abajo si sobra sitio para los campos; si no (letra grande, poca altura) fluye con
-    // ellos. Acostado el formulario va en dos columnas y el botón fluye al final de los campos (C-03, C-04).
+    // ellos. Acostado el botón fluye al final de los campos, que van de dos en dos (C-03, C-04, A6-COMUN-01). En tableta el
+    // formulario va en una tarjeta centrada, con el botón pegado a los campos (AUTH-A4-07, A6-COMUN-04).
     val configuracion = LocalConfiguration.current
-    val dosColumnas = Adaptable.dosPaneles(configuracion.screenWidthDp.toFloat(), configuracion.screenHeightDp.toFloat())
+    val anchoPantalla = configuracion.screenWidthDp.toFloat()
+    val altoPantalla = configuracion.screenHeightDp.toFloat()
     val escalaLetra = LocalDensity.current.fontScale
-    // Tableta vertical: el botón va pegado a los campos (no a 270 px de ellos, AUTH-A4-07) y el conjunto se centra.
-    val tableta = minOf(configuracion.screenWidthDp, configuracion.screenHeightDp) >= Adaptable.CORTE_MEDIA.toInt()
-    val botonFijo = !dosColumnas && !tableta &&
-        Adaptable.botonDeFormularioFijo(configuracion.screenHeightDp.toFloat(), escalaLetra, conEnlace = false)
+    val tableta = ReglasAcceso.tabletaConTarjeta(anchoPantalla, altoPantalla)
+    val acostado = ReglasAcceso.telefonoAcostado(anchoPantalla, altoPantalla)
+    val pares = ReglasAcceso.camposEnPares(anchoPantalla, altoPantalla)
+    val verAyuda = ReglasAcceso.verAyuda(anchoPantalla, altoPantalla)
+    val botonFijo = !acostado && !tableta &&
+        Adaptable.botonDeFormularioFijo(altoPantalla, escalaLetra, conEnlace = false)
     // Con letra grande la frase de apoyo no gasta el primer pantallazo: queda el aviso del servidor si lo hay.
     val sinIntro = compactoVista || escalaLetra > 1.15f
 
@@ -762,28 +901,45 @@ fun RegistroScreen(
                 )
             }
             Spacer(Modifier.height(Esp.M))
-            CampoBT(
-                correo, { correo = it }, "Correo",
-                error = errCorreo,
-                ayuda = "Ahí te llegan tus boletos y recibos.",
-                teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                enfoque = enfocarCorreo,
-                alPerderEnfoque = { tocoCorreo = true },
-            )
-            Spacer(Modifier.height(Esp.M))
-            CampoBT(
-                celular, { celular = soloDigitosCelular(it) }, "Celular",
-                error = errCelular,
-                ayuda = "Para avisarte de cambios en tu evento.",
-                // La lada va DENTRO del campo (alineado con los demás), no fuera sangrando el formulario (C-m2).
-                prefijo = "+52",
-                teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-                acciones = KeyboardActions(onDone = { foco.clearFocus() }),
-                transformacion = TransformacionCelular,
-                enfoque = enfocarCelular,
-                alPerderEnfoque = { tocoCelular = true },
-            )
+            val campoCorreo: @Composable (Modifier) -> Unit = { m ->
+                CampoBT(
+                    correo, { correo = it }, "Correo", m,
+                    error = errCorreo,
+                    ayuda = "Ahí te llegan tus boletos y recibos.".takeIf { verAyuda },
+                    teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    enfoque = enfocarCorreo,
+                    alPerderEnfoque = { tocoCorreo = true },
+                )
+            }
+            val campoCelular: @Composable (Modifier) -> Unit = { m ->
+                CampoBT(
+                    celular, { celular = soloDigitosCelular(it) }, "Celular", m,
+                    error = errCelular,
+                    ayuda = "Para avisarte de cambios en tu evento.".takeIf { verAyuda },
+                    // La lada va DENTRO del campo (alineado con los demás), no fuera sangrando el formulario (C-m2).
+                    prefijo = "+52",
+                    teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+                    acciones = KeyboardActions(onDone = { foco.clearFocus() }),
+                    transformacion = TransformacionCelular,
+                    enfoque = enfocarCelular,
+                    alPerderEnfoque = { tocoCelular = true },
+                )
+            }
+            if (pares) {
+                // Acostado: Correo y Celular también de dos en dos; con el botón al final todo cabe sin desplazar.
+                Row(horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
+                    campoCorreo(Modifier.weight(1f))
+                    campoCelular(Modifier.weight(1f))
+                }
+            } else {
+                campoCorreo(Modifier)
+                Spacer(Modifier.height(Esp.M))
+                campoCelular(Modifier)
+            }
         } else {
+            // A quién se le crea la cuenta: llena el paso con lo que importa y deja corregir sin perder lo escrito (A6-COMUN-05).
+            ResumenDeCuenta("$nombre $apellido".trim(), correo.trim(), celular) { paso = 1 }
+            Spacer(Modifier.height(Esp.M))
             CampoBT(
                 contrasena, { contrasena = it }, "Contraseña",
                 error = errClave,
@@ -795,24 +951,10 @@ fun RegistroScreen(
             )
             val cumple = ReglasRegistro.contrasenaValida(contrasena)
             val corta = tocoClave && contrasena.isNotEmpty() && !cumple
-            val colorRequisito = when {
-                cumple -> piel.exito
-                corta -> piel.peligro
-                else -> piel.tintaSuave
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Esp.M, top = Esp.S)) {
-                Icon(
-                    when {
-                        cumple -> Icons.Outlined.CheckCircle
-                        corta -> Icons.Outlined.ErrorOutline
-                        else -> Icons.Outlined.RadioButtonUnchecked
-                    },
-                    contentDescription = null,
-                    tint = colorRequisito,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(Esp.S))
-                Text("8 caracteres o más", style = Tipo.Secundario, color = colorRequisito)
+            Column(Modifier.padding(start = Esp.M, top = Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+                RequisitoDeClave("8 caracteres o más", cumple = cumple, falla = corta)
+                // Recomendación, no requisito: el servidor solo pide de 8 a 128 caracteres.
+                RequisitoDeClave("Mezcla letras y números (recomendado)", cumple = ReglasRegistro.mezclaLetrasYNumeros(contrasena), falla = false)
             }
             Spacer(Modifier.height(Esp.L))
             val enlace = TextLinkStyles(
@@ -848,61 +990,69 @@ fun RegistroScreen(
         }
     }
 
+    val cabecera: @Composable (Boolean) -> Unit = { conMarca ->
+        TopBarBT(
+            titulo = if (paso == 1) "Crea tu cuenta" else "Protege tu cuenta",
+            onAtras = { if (paso == 2) paso = 1 else onVolver() },
+            compacto = compactoVista,
+            margen = if (conMarca) Esp.XL else Esp.MargenForma,
+            // La tarjeta de tableta lleva la marca arriba a la derecha, como Entrar (A6-COMUN-04).
+            acciones = { if (conMarca) PlacaMarca(48.dp) },
+        )
+    }
+
     Box(Modifier.fillMaxSize().background(piel.fondo).barrasYTeclado()) {
-        ContenidoCentrado(maximo = if (dosColumnas) Adaptable.AnchoForma * 2 else if (tableta) Adaptable.AnchoFormaTableta else Adaptable.AnchoForma) {
-            Column(Modifier.fillMaxSize()) {
-                TopBarBT(
-                    titulo = if (paso == 1) "Crea tu cuenta" else "Protege tu cuenta",
-                    onAtras = { if (paso == 2) paso = 1 else onVolver() },
-                    compacto = compactoVista,
-                    margen = Esp.MargenForma,
-                )
-                if (dosColumnas) {
-                    // Horizontal: la marca y el avance a la izquierda; el formulario, en una columna de 480 dp como máximo, a la
-                    // derecha, con el botón al final de los campos (no encima de ellos).
-                    Row(
-                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = Esp.MargenForma),
-                        horizontalArrangement = Arrangement.spacedBy(Esp.XL),
-                    ) {
-                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                            PlacaMarca(72.dp)
-                            Spacer(Modifier.height(Esp.M))
-                            progreso()
-                        }
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                            Column(
-                                Modifier
-                                    .widthIn(max = Adaptable.AnchoFormaPanel)
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState()),
-                            ) {
-                                formulario()
-                                Spacer(Modifier.height(Esp.M))
-                                boton()
-                                Spacer(Modifier.height(Esp.L))
-                            }
-                        }
+        if (tableta) {
+            TarjetaDeForma {
+                cabecera(true)
+                Column(Modifier.fillMaxWidth().padding(horizontal = Esp.XL, vertical = Esp.S)) { progreso() }
+                Column(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = Esp.XL),
+                ) {
+                    Spacer(Modifier.height(Esp.S))
+                    formulario()
+                    Spacer(Modifier.height(Esp.L))
+                    boton()
+                    Spacer(Modifier.height(Esp.XL))
+                }
+            }
+        } else {
+            ContenidoCentrado(maximo = Adaptable.AnchoForma) {
+                Column(Modifier.fillMaxSize()) {
+                    // Acostado la cabecera se desplaza con el formulario: con el teclado arriba el campo enfocado sube y
+                    // las dos filas de campos caben en lo que deja el teclado (A6-COMUN-01).
+                    if (!acostado) {
+                        cabecera(false)
+                        // «Paso 1 de 2» va aquí, con aire propio, y no pegado al título (r2 A-m6).
+                        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.MargenForma, vertical = Esp.S)) { progreso() }
                     }
-                } else {
-                    // «Paso 1 de 2» va aquí, con aire propio, y no pegado al título (r2 A-m6).
-                    Column(Modifier.fillMaxWidth().padding(horizontal = Esp.MargenForma, vertical = Esp.S)) { progreso() }
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (tableta) Alignment.Center else Alignment.TopStart) {
+                    val desplazamientoForma = rememberScrollState()
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopStart) {
                         Column(
-                            (if (tableta) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = Esp.MargenForma),
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(desplazamientoForma)
+                                .padding(horizontal = if (acostado) 0.dp else Esp.MargenForma),
                         ) {
-                            Spacer(Modifier.height(Esp.M))
-                            formulario()
+                            if (acostado) {
+                                cabecera(true)
+                                Column(Modifier.fillMaxWidth().padding(horizontal = Esp.MargenForma, vertical = Esp.S)) { progreso() }
+                            }
+                            Spacer(Modifier.height(if (acostado) Esp.S else Esp.M))
+                            Column(Modifier.padding(horizontal = if (acostado) Esp.MargenForma else 0.dp)) { formulario() }
                             Spacer(Modifier.height(Esp.M))
                             if (!botonFijo) {
-                                boton()
+                                Column(Modifier.padding(horizontal = if (acostado) Esp.MargenForma else 0.dp)) { boton() }
                             }
                             // Aire al final: con botón fijo el degradado de abajo no se come el último mensaje.
                             Spacer(Modifier.height(Esp.L))
                         }
-                        Desvanecido(arriba = true)
-                        if (botonFijo) Desvanecido(arriba = false)
+                        if (!acostado) Desvanecido(arriba = true)
+                        // Si todavía hay formulario por debajo (teclado abierto acostado), el borde se desvanece: se puede seguir.
+                        if (botonFijo || desplazamientoForma.canScrollForward) Desvanecido(arriba = false)
                     }
                     if (botonFijo) {
                         Box(Modifier.padding(horizontal = Esp.MargenForma).padding(top = Esp.S, bottom = Esp.M)) { boton() }
