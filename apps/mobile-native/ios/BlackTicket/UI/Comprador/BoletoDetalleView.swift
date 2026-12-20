@@ -9,6 +9,8 @@ enum BoletoHoja: Identifiable {
     case compartir(BoletoArchivo)
     case mensaje(MensajeHoja)
     case calendario(EventoParaCalendario)
+    case titular(BoletoResumen, nombre: String)
+    case repartir(evento: String, boletos: [BoletoParaRepartir])
 
     var id: String {
         switch self {
@@ -18,6 +20,8 @@ enum BoletoHoja: Identifiable {
         case .compartir(let archivo): return "compartir-\(archivo.id.uuidString)"
         case .mensaje(let mensaje): return "mensaje-\(mensaje.id.uuidString)"
         case .calendario(let evento): return "calendario-\(evento.id)"
+        case .titular(let boleto, _): return "titular-\(boleto.id)"
+        case .repartir(let evento, _): return "repartir-\(evento)"
         }
     }
 }
@@ -146,7 +150,8 @@ struct BoletoDetalleView: View {
                     DatosDelBoleto(
                         boleto: boleto,
                         titular: titular(de: boleto),
-                        sincronizada: modelo.sincronizada
+                        sincronizada: modelo.sincronizada,
+                        alEditarTitular: accionEditarTitular(boleto, cartera)
                     )
                     seccionAcciones(boleto, cartera)
                     folioDeOrden(boleto)
@@ -304,6 +309,8 @@ struct BoletoDetalleView: View {
         let folio: String? = boleto.orderPublicId
         // «Añadir al calendario» solo para un boleto vigente de un evento que aún no pasa.
         let paraCalendario: EventoParaCalendario? = (activo && !yaPaso) ? RecordatoriosLogica.paraCalendario(cartera.event) : nil
+        // «Repartir boletos»: con dos o más boletos que se pueden mandar, para mandarlos a varias personas a la vez.
+        let repartibles: [BoletoParaRepartir] = yaPaso ? [] : boletosParaRepartir()
         return VStack(spacing: Esp.s) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Esp.s) {
@@ -315,8 +322,13 @@ struct BoletoDetalleView: View {
                     botonReventa(resumen, activo: activo, yaPaso: yaPaso, permitido: permitido)
                 }
             }
-            if folio != nil || paraCalendario != nil {
+            if folio != nil || paraCalendario != nil || repartibles.count >= 2 {
                 Menu {
+                    if repartibles.count >= 2 {
+                        Button {
+                            hoja = .repartir(evento: cartera.event.title, boletos: repartibles)
+                        } label: { Label { Text("Repartir boletos") } icon: { Image("ph_users") } }
+                    }
                     if let eventoCal = paraCalendario {
                         Button {
                             hoja = .calendario(eventoCal)
@@ -375,6 +387,17 @@ struct BoletoDetalleView: View {
                 hoja = .reventa(resumen)
             }
             .disabled(!activo || yaPaso || estaOfrecido(permitido))
+            let repartibles: [BoletoParaRepartir] = yaPaso ? [] : boletosParaRepartir()
+            if repartibles.count >= 2 {
+                BoletoAccionFila(
+                    icono: "person.2.fill",
+                    color: Marca.dorado,
+                    titulo: "Repartir boletos",
+                    detalle: "Mándalos a varias personas a la vez"
+                ) {
+                    hoja = .repartir(evento: cartera.event.title, boletos: repartibles)
+                }
+            }
             if let eventoCal = RecordatoriosLogica.paraCalendario(cartera.event), activo, !yaPaso {
                 BoletoAccionFila(
                     icono: "calendar.badge.plus",
@@ -477,10 +500,29 @@ struct BoletoDetalleView: View {
         case .calendario(let evento):
             AnadirAlCalendarioHoja(evento: evento, alTerminar: { hoja = nil })
                 .ignoresSafeArea()
+        case .titular(let boleto, let nombre):
+            TitularHoja(boleto: boleto, nombreActual: nombre, alGuardar: { alCambiar() })
+        case .repartir(let evento, let lista):
+            RepartirHoja(evento: evento, boletos: lista, alRepartir: { alCambiar() })
         }
     }
 
     // MARK: Lógica de la pantalla
+
+    /// Los boletos vigentes del evento que se pueden mandar a otra persona (no los recibidos ni los ya ofrecidos).
+    private func boletosParaRepartir() -> [BoletoParaRepartir] {
+        boletos
+            .filter { (b: WalletTicket) -> Bool in b.esUtilizable && permiso(de: b) == .permitida }
+            .map { (b: WalletTicket) -> BoletoParaRepartir in BoletoParaRepartir(id: b.id, ubicacion: b.ubicacion) }
+    }
+
+    /// «¿Quién va a entrar?»: el nombre se cambia mientras el boleto sirva y el evento no haya pasado.
+    private func accionEditarTitular(_ boleto: WalletTicket, _ cartera: Wallet) -> (() -> Void)? {
+        guard boleto.esUtilizable, !CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt) else { return nil }
+        let resumen = BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion)
+        let nombre: String = boleto.holderName ?? sesion.usuario?.nombreCompleto ?? ""
+        return { hoja = .titular(resumen, nombre: nombre) }
+    }
 
     private func titular(de boleto: WalletTicket) -> String {
         CompradorBoletosLogica.titular(boleto, respaldo: sesion.usuario?.nombreOCorreo) ?? "Titular de la cuenta"
@@ -562,6 +604,8 @@ struct DatosDelBoleto: View {
     let boleto: WalletTicket
     let titular: String
     let sincronizada: Bool
+    /// Con esto, la fila del titular lleva «Cambiar» (abre «¿Quién va a entrar?»); `nil` = solo se lee.
+    var alEditarTitular: (() -> Void)? = nil
 
     @State private var codigoCopiado = false
 
@@ -571,7 +615,21 @@ struct DatosDelBoleto: View {
                 celdas
                 Rectangle().fill(piel.borde).frame(height: 1)
             }
-            fila(icono: "person.fill", color: Marca.dorado, titulo: "Titular", valor: titular)
+            HStack(spacing: Esp.s) {
+                fila(icono: "person.fill", color: Marca.dorado, titulo: "Titular", valor: titular)
+                if let alEditarTitular {
+                    Button(action: alEditarTitular) {
+                        Text("Cambiar")
+                            .font(Tipo.secundarioSemi)
+                            .foregroundStyle(piel.acento)
+                            .frame(minWidth: Alto.toque, minHeight: Alto.toque)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Cambiar el nombre del titular")
+                    .accessibilityIdentifier("boleto.titular.cambiar")
+                }
+            }
             // La puerta solo se enseña si el boleto la trae: «Puerta según el recinto» era relleno (COMP-08).
             if let puerta = CompradorBoletosLogica.puerta(boleto.gate) {
                 fila(icono: "arrow.right.circle.fill", color: Marca.dorado, titulo: "Puerta", valor: puerta)
