@@ -255,6 +255,72 @@ export class AdminService {
     });
   }
 
+  /**
+   * Alta de un recinto (20-12-2026: no había ruta y la web y las apps respondían 404). Mismo
+   * contrato que `PATCH admin/venues/:id`; nombre, dirección, ciudad, estado y aforo son
+   * obligatorios; país y zona horaria toman México por omisión. El mapa se arma después con
+   * `venues/:id/layout`.
+   */
+  async createVenue(orgId: string, body: VenueWrite, actorId?: string) {
+    const name = requiredText(body?.name, 'Nombre del recinto');
+    const slugBase = name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 60);
+    const venue = await this.prisma.venue.create({
+      data: {
+        organizationId: orgId,
+        name,
+        slug: `${slugBase || 'recinto'}-${Date.now().toString(36)}`,
+        address: requiredText(body?.address, 'Dirección'),
+        city: requiredText(body?.city, 'Ciudad del recinto'),
+        state: requiredText(body?.state, 'Estado del recinto'),
+        country:
+          body?.country === undefined ? 'MX' : requiredText(body.country, 'País del recinto'),
+        timezone:
+          body?.timezone === undefined
+            ? 'America/Mexico_City'
+            : requiredText(body.timezone, 'Zona horaria del recinto'),
+        totalCapacity: requiredInt(body?.totalCapacity, 'Aforo total', 0),
+      },
+      select: { id: true },
+    });
+    await this.audit.log({
+      action: 'VENUE_CREATED',
+      entityType: 'Venue',
+      entityId: venue.id,
+      organizationId: orgId,
+      userId: actorId,
+    });
+    // Lo opcional (contacto, coordenadas, butacas, blackouts) pasa por las mismas validaciones.
+    const {
+      name: _n,
+      address: _a,
+      city: _c,
+      state: _s,
+      country: _p,
+      timezone: _t,
+      totalCapacity: _cap,
+      ...rest
+    } = body;
+    if (Object.keys(rest).length === 0) {
+      return this.prisma.venue.findFirst({
+        where: { id: venue.id },
+        include: { blackouts: { orderBy: { startsAt: 'asc' } } },
+      });
+    }
+    try {
+      return await this.updateVenue(orgId, venue.id, rest, actorId);
+    } catch (error) {
+      // Un dato opcional inválido no deja un recinto a medias.
+      await this.prisma.venue.delete({ where: { id: venue.id } }).catch(() => undefined);
+      throw error;
+    }
+  }
+
   /** Identidad de la sala y sus blackouts. El slug queda como se creó. */
   async updateVenue(orgId: string, venueId: string, body: VenueWrite, actorId?: string) {
     const venue = await this.prisma.venue.findFirst({

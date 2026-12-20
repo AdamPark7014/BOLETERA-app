@@ -179,6 +179,15 @@ export class AdminController {
     return this.admin.listVenues(req.user.organizationId!);
   }
 
+  @Post('venues')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
+  createVenue(
+    @Request() req: { user: { organizationId?: string; sub?: string } },
+    @Body() body: VenueWrite
+  ) {
+    return this.admin.createVenue(req.user.organizationId!, body ?? {}, req.user.sub);
+  }
+
   @Patch('venues/:id')
   @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
   updateVenue(

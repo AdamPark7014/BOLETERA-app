@@ -11,6 +11,7 @@ import {
 import { EventStatus, LayoutPublishStatus, TicketStatus } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import type { SeatMapData, SeatMapSection } from '@boletera/shared';
+import { summarizeMap } from './layout-view';
 import {
   generateLayoutTemplate,
   generateFromPlan,
@@ -849,21 +850,40 @@ export class VenueLayoutService {
     venueId: string,
     organizationId: string,
     template: LayoutTemplateId,
-    opts?: { capacity?: number; sectionCount?: number }
+    opts?: { capacity?: number; sectionCount?: number; dryRun?: boolean }
   ) {
     const mapData = generateLayoutTemplate(template, {
       capacity: opts?.capacity,
       sectionCount: opts?.sectionCount,
       idPrefix: `${venueId.slice(-6)}-${template}`,
     });
+    if (opts?.dryRun) return this.previewMap(venueId, organizationId, mapData);
     return this.saveMap(venueId, organizationId, mapData);
+  }
+
+  /**
+   * Vista previa (dryRun, 20-12-2026): el mapa que se guardaría, sin guardarlo. Para que la app
+   * enseñe la propuesta y el organizador decida; para quedarse con él se manda a `PUT layout`.
+   */
+  private async previewMap(venueId: string, organizationId: string, mapData: SeatMapData) {
+    const venue = await this.prisma.venue.findFirst({
+      where: { id: venueId, organizationId },
+      select: { id: true, name: true, slug: true },
+    });
+    if (!venue) throw new NotFoundException('Venue not found');
+    return { dryRun: true as const, venue, mapData, summary: summarizeMap(mapData) };
   }
 
   /**
    * «Describe la sala»: la IA (por la puerta de Zynora) entiende el tipo de recinto, aforo, zonas y nombres;
    * el motor dibuja. Sin IA o si falla, el intérprete local hace lo mismo con palabras clave.
    */
-  async suggestFromPrompt(venueId: string, organizationId: string, prompt: string) {
+  async suggestFromPrompt(
+    venueId: string,
+    organizationId: string,
+    prompt: string,
+    opts?: { dryRun?: boolean }
+  ) {
     const brief: VenueBrief =
       (await this.venueAi.interpret(prompt)) ?? suggestTemplateFromPrompt(prompt);
     const mapData = generateLayoutTemplate(brief.template, {
@@ -877,6 +897,7 @@ export class VenueLayoutService {
         names[i] ? { ...sec, name: names[i] } : sec
       );
     }
+    if (opts?.dryRun) return this.previewMap(venueId, organizationId, mapData);
     return this.saveMap(venueId, organizationId, mapData);
   }
 

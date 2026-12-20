@@ -1,4 +1,5 @@
 import { Throttle } from '@nestjs/throttler';
+import { readLayoutView, shapeLayout } from './layout-view';
 import {
   Body,
   Controller,
@@ -55,8 +56,15 @@ export class VenueLayoutController {
   @Get(':venueId/layout')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   @ApiOperation({ summary: 'Get active venue layout + seat map' })
-  getLayout(@Param('venueId') venueId: string, @CurrentUser('organizationId') orgId: string) {
-    return this.layoutService.getActiveLayout(venueId, orgId);
+  async getLayout(
+    @Param('venueId') venueId: string,
+    @CurrentUser('organizationId') orgId: string,
+    @Query('view') view?: string
+  ) {
+    return shapeLayout(
+      await this.layoutService.getActiveLayout(venueId, orgId),
+      readLayoutView(view)
+    );
   }
 
   @Get(':venueId/layout/egress')
@@ -136,19 +144,24 @@ export class VenueLayoutController {
   @Put(':venueId/layout')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   @ApiOperation({ summary: 'Save seat map (syncs sections/seats to DB)' })
-  saveLayout(
+  async saveLayout(
     @Param('venueId') venueId: string,
     @CurrentUser('organizationId') orgId: string,
-    @Body() body: SeatMapData & { mapData?: SeatMapData }
+    @Body() body: SeatMapData & { mapData?: SeatMapData },
+    @Query('view') view?: string
   ) {
     const mapData = body.mapData ?? body;
-    return this.layoutService.saveMap(venueId, orgId, mapData);
+    // `?view=summary` responde corto (sin el mapa de vuelta); sin `view`, como siempre.
+    return shapeLayout(
+      await this.layoutService.saveMap(venueId, orgId, mapData),
+      readLayoutView(view)
+    );
   }
 
   @Post(':venueId/layout/from-template')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   @ApiOperation({ summary: 'Replace layout from template (arena/theater/stadium/festival)' })
-  fromTemplate(
+  async fromTemplate(
     @Param('venueId') venueId: string,
     @CurrentUser('organizationId') orgId: string,
     @Body()
@@ -156,12 +169,17 @@ export class VenueLayoutController {
       template: 'arena' | 'theater' | 'stadium' | 'festival';
       capacity?: number;
       sectionCount?: number;
-    }
+      dryRun?: boolean;
+    },
+    @Query('dryRun') dryRunQuery?: string,
+    @Query('view') view?: string
   ) {
-    return this.layoutService.applyTemplate(venueId, orgId, body.template, {
+    const result = await this.layoutService.applyTemplate(venueId, orgId, body.template, {
       capacity: body.capacity,
       sectionCount: body.sectionCount,
+      dryRun: body.dryRun === true || dryRunQuery === 'true' || dryRunQuery === '1',
     });
+    return 'dryRun' in result ? result : shapeLayout(result, readLayoutView(view));
   }
 
   @Post(':venueId/layout/ai-import')
@@ -207,12 +225,17 @@ export class VenueLayoutController {
   @Post(':venueId/layout/suggest')
   @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
   @ApiOperation({ summary: 'Generate layout from natural-language prompt via templates' })
-  suggest(
+  async suggest(
     @Param('venueId') venueId: string,
     @CurrentUser('organizationId') orgId: string,
-    @Body() body: { prompt: string }
+    @Body() body: { prompt: string; dryRun?: boolean },
+    @Query('dryRun') dryRunQuery?: string,
+    @Query('view') view?: string
   ) {
-    return this.layoutService.suggestFromPrompt(venueId, orgId, body.prompt || '');
+    const result = await this.layoutService.suggestFromPrompt(venueId, orgId, body.prompt || '', {
+      dryRun: body.dryRun === true || dryRunQuery === 'true' || dryRunQuery === '1',
+    });
+    return 'dryRun' in result ? result : shapeLayout(result, readLayoutView(view));
   }
 
   @Get(':venueId/layout/workflow')
