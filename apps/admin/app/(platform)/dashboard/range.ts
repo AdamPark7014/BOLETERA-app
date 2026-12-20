@@ -101,7 +101,12 @@ function truncateToMinute(ref: Date): Date {
 export function buildDashboardRange(key: DashboardRangeKey, now = new Date()): DashboardRange {
   const meta = RANGE_META[key];
   const to = truncateToMinute(now);
-  const from = key === 'today' ? startOfMexicoDay(to) : new Date(to.getTime() - meta.days * DAY_MS);
+  // «Últimos 7 días» = hoy y los 6 días anteriores, desde la medianoche de México. Antes contaba 7×24 h hacia atrás y
+  // la gráfica salía con 8 barras (revisión r13).
+  const from =
+    key === 'today'
+      ? startOfMexicoDay(to)
+      : new Date(startOfMexicoDay(to).getTime() - (meta.days - 1) * DAY_MS);
   const window = to.getTime() - from.getTime();
   const previousTo = from;
   const previousFrom = new Date(from.getTime() - window);

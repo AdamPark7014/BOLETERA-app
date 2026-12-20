@@ -386,7 +386,16 @@ function Serie({
     seriesDeltaPercent(stats.total, comparisonStats.total),
     comparisonStats.total
   );
-  const max = Math.max(1, ...chartData.map((d) => d.value), ...comparisonData.map((d) => d.value));
+  // La escala solo con las barras que se dibujan: el periodo previo puede traer un corte de más y aplastaba todo.
+  const max = Math.max(
+    1,
+    ...chartData.map((d) => d.value),
+    ...comparisonData.slice(0, chartData.length).map((d) => d.value)
+  );
+  // Tocar una barra dice su cifra (revisión r13: «no hay valores ni toque para ver cifra»). Sin tocar, el último corte.
+  const [picked, setPicked] = useState<number | null>(null);
+  const pickedIndex = picked !== null && picked < chartData.length ? picked : chartData.length - 1;
+  const pickedDatum = chartData[pickedIndex];
 
   return (
     <>
@@ -424,6 +433,15 @@ function Serie({
         <p className={styles.quiet}>Aún no hay {meta.noun} en este periodo.</p>
       ) : (
         <>
+          {pickedDatum ? (
+            <p className={own.pickedValue} aria-live="polite">
+              <span>{pickedDatum.label}</span>
+              <strong>{format(pickedDatum.value)}</strong>
+              <span className={own.pickedPrev}>
+                antes {format(comparisonData[pickedIndex]?.value ?? 0)}
+              </span>
+            </p>
+          ) : null}
           <div className={own.legend}>
             <span>
               <span className={own.swatchNow} aria-hidden="true" />
@@ -442,10 +460,13 @@ function Serie({
             {chartData.map((datum, index) => {
               const prev = comparisonData[index]?.value ?? 0;
               return (
-                <div
+                <button
+                  type="button"
                   key={`${datum.label}-${index}`}
                   className={own.barCol}
-                  title={`${datum.label}: ${format(datum.value)} · antes ${format(prev)}`}
+                  data-picked={index === pickedIndex ? 'true' : undefined}
+                  aria-label={`${datum.label}: ${format(datum.value)}, antes ${format(prev)}`}
+                  onClick={() => setPicked(index)}
                 >
                   <div className={own.barPair}>
                     <span className={own.barPrev} style={{ height: `${(prev / max) * 100}%` }} />
@@ -464,7 +485,7 @@ function Serie({
                         : datum.label}
                     </span>
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
