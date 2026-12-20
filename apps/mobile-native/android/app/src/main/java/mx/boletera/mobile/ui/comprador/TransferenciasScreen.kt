@@ -105,7 +105,7 @@ fun TransferenciasScreen(
             BarraTitulo("Transferencias", onVolver = onVolver)
             val datos = carga.datos
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.XL),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen).padding(top = Esp.M, bottom = Esp.XL),
                 verticalArrangement = Arrangement.spacedBy(Esp.M),
             ) {
                 if (aviso != null) {
@@ -304,7 +304,7 @@ private fun FilaDeTransferencia(t: Transferencia, enviada: Boolean, accion: Stri
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).background(color.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(if (enviada) Ph.PaperPlaneTilt else Ph.Tray, null, tint = color, modifier = Modifier.size(24.dp))
+                Icon(if (enviada) Ph.PaperPlaneTilt else Ph.Tray, null, tint = color.comoTexto(piel), modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.size(Esp.M))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

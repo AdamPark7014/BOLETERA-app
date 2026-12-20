@@ -264,7 +264,7 @@ private fun FilaDeCompra(c: Compra, ahora: Long, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp).background(color.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(iconoDeEstado(estado), null, tint = color, modifier = Modifier.size(24.dp))
+            Icon(iconoDeEstado(estado), null, tint = color.comoTexto(piel), modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.size(Esp.M))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -282,7 +282,7 @@ private fun FilaDeCompra(c: Compra, ahora: Long, onClick: () -> Unit) {
             )
             val fecha = fechaConAnio(c.creadaEn)
             if (fecha.isNotEmpty()) Text("Compraste el $fecha", style = Tipo.Secundario, color = piel.tintaSuave)
-            if (aviso != null) Text(aviso, style = Tipo.Secundario.seminegrita(), color = if (c.estado == EstadoDeCompra.Fallida) piel.peligro else color)
+            if (aviso != null) Text(aviso, style = Tipo.Secundario.seminegrita(), color = if (c.estado == EstadoDeCompra.Fallida) piel.peligro else color.comoTexto(piel))
         }
         Icon(Ph.CaretRight, null, tint = piel.tintaSuave, modifier = Modifier.size(24.dp))
     }
@@ -373,7 +373,7 @@ private fun DetalleDeCompra(
                 Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.14f)).padding(horizontal = Esp.M, vertical = Esp.S),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(iconoDeEstado(estado), null, tint = color, modifier = Modifier.size(18.dp))
+                Icon(iconoDeEstado(estado), null, tint = color.comoTexto(piel), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(Esp.S))
                 Text(titularDeEstado(estado), style = Tipo.Secundario.negrita(), color = color.comoTexto(piel))
             }
@@ -528,7 +528,7 @@ private fun TarjetaDeReembolso(compra: Compra, r: ReembolsoDeCompra, onDarCuenta
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).background(color.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(if (texto.listo) Ph.CheckCircleFill else if (texto.alerta) Ph.WarningCircleFill else Ph.ArrowCounterClockwise, null, tint = color, modifier = Modifier.size(20.dp))
+                Icon(if (texto.listo) Ph.CheckCircleFill else if (texto.alerta) Ph.WarningCircleFill else Ph.ArrowCounterClockwise, null, tint = color.comoTexto(piel), modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.size(Esp.M))
             Text(texto.titular, style = Tipo.Cuerpo.seminegrita(), color = piel.tinta, modifier = Modifier.weight(1f))

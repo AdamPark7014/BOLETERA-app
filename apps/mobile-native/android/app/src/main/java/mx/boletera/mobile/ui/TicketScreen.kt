@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -227,6 +229,7 @@ fun TicketScreen(
                         PaginaRetrato(
                             evento, boletos[i], visual, sincronizada, titularFallback,
                             onTitular = onTitular?.let { f -> { f(boletos[i]) } },
+                            esActual = pager.currentPage == i,
                             enPagina = if (accionesEnPagina) {
                                 {
                                     BarraAcciones(boletos[i], pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier, activo = !evento.cancelado)
@@ -320,6 +323,7 @@ private fun BarraSuperior(indice: Int, total: Int, onVolver: () -> Unit, onReenv
 
 /* ── Página en vertical: el pase (cuerpo + talón) y debajo las acciones ── */
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PaginaRetrato(
     evento: WalletEvent,
@@ -330,8 +334,18 @@ private fun PaginaRetrato(
     /** Con letra ampliada: las acciones y los avisos entran a la página, después del pase. */
     enPagina: (@Composable ColumnScope.() -> Unit)? = null,
     onTitular: (() -> Unit)? = null,
+    /** Solo la página a la vista sube el QR: si la vecina lo pidiera, el pager se movería solo. */
+    esActual: Boolean = true,
 ) {
     val bt = LocalBt.current
+    // Al abrir el boleto el QR queda COMPLETO a la vista (el cartel y los datos suben); quien quiera ver el cartel, desliza hacia arriba.
+    val verElQr = remember { BringIntoViewRequester() }
+    LaunchedEffect(boleto.id, esActual) {
+        if (esActual) {
+            delay(450)
+            verElQr.bringIntoView()
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // La placa del QR es de 264 dp; en teléfonos angostos cede (nunca baja de 160 dp: se lee en la puerta).
         val lado = (maxWidth - Esp.XL - Esp.XL).coerceIn(160.dp, 264.dp)
@@ -339,7 +353,7 @@ private fun PaginaRetrato(
             Column(Modifier.fillMaxWidth().widthIn(max = 380.dp)) {
                 val vigente = boleto.esUtilizable && !evento.cancelado
                 CuerpoPase(evento, visual, boleto, titularFallback, sincronizada, conMuescas = vigente, modifier = Modifier.fillMaxWidth(), onTitular = onTitular)
-                if (vigente) TalonPase(evento, boleto, lado, conMuescas = true, modifier = Modifier.fillMaxWidth())
+                if (vigente) TalonPase(evento, boleto, lado, conMuescas = true, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(verElQr))
             }
             if (enPagina != null) {
                 Spacer(Modifier.height(Esp.M))

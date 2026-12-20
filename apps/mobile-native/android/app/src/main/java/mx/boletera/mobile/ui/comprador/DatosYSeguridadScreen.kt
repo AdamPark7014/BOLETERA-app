@@ -108,7 +108,7 @@ fun DatosYSeguridadScreen(
         Column(Modifier.widthIn(max = Adaptable.AnchoForma).fillMaxSize()) {
             BarraTitulo("Datos y seguridad", onVolver = onVolver)
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen).padding(bottom = Esp.XL),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.XL),
                 verticalArrangement = Arrangement.spacedBy(Esp.M),
             ) {
                 if (aviso != null) {

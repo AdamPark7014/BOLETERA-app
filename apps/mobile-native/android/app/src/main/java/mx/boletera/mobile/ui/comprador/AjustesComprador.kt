@@ -332,7 +332,7 @@ fun AcercaDeScreen(onVolver: () -> Unit, onLicencias: () -> Unit) {
                         modifier = Modifier.padding(top = Esp.Mini),
                     )
                     Text(
-                        "Tus boletos, siempre contigo: aún sin señal.",
+                        "Tus boletos, siempre contigo, incluso sin señal.",
                         style = Tipo.Cuerpo,
                         color = piel.tintaSuave,
                         textAlign = TextAlign.Center,
@@ -359,7 +359,7 @@ fun AcercaDeScreen(onVolver: () -> Unit, onLicencias: () -> Unit) {
 private data class Licencia(val nombre: String, val detalle: String, val archivo: String)
 
 private val LICENCIAS = listOf(
-    Licencia("Archivo y Archivo Condensed", "Letra de la marca · SIL Open Font License 1.1", "licencias/Archivo-OFL.txt"),
+    Licencia("Archivo y Archivo Condensed", "Letra de la marca · Licencia OFL 1.1", "licencias/Archivo-OFL.txt"),
     Licencia("Phosphor Icons", "Íconos · Licencia MIT", "licencias/Phosphor-LICENSE.txt"),
 )
 
