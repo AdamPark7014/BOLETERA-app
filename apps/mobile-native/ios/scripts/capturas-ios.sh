@@ -154,6 +154,28 @@ if [[ ",$PERFILES," == *",fase1,"* || ",$PERFILES," == *",fase1-compra,"* || ",$
   esac
 fi
 
+# --- Ola 2 · la taquilla en Marfil ---------------------------------------------------------------------------------
+# Las variantes de siempre sacan la taquilla en Noche (la que trae por omisión). Con `-f perfiles=taquilla-marfil` cada grupo saca
+# SOLO la taquilla en Marfil (la app recibe `-apariencia claro` y el teléfono va en oscuro: así se ve que sigue su propia marca y no
+# la del sistema), con las mismas ventas de pruebas, con la letra y la orientación que le toca a ese grupo:
+#   iphone-vertical vertical · iphone-letra-grande AX L · iphone-horizontal acostado · ipad-vertical / ipad-horizontal iPad
+#   iphone-accesibilidad  pantallas clave con la letra máxima (perfil `maxima`)
+if [[ ",$PERFILES," == *",taquilla-marfil,"* ]]; then
+  PERFILES=""
+  case "$GRUPO" in
+    iphone-vertical)      VARIANTES=("marfil|vertical|0|dark|taquilla|$VENTAS_COMPLETAS||claro") ;;
+    iphone-letra-grande)  VARIANTES=("marfil-letra-grande|vertical|1|dark|taquilla|$VENTAS_COMPLETAS||claro") ;;
+    iphone-horizontal)    VARIANTES=("marfil-horizontal|horizontal|0|dark|taquilla|$VENTAS_COMPLETAS||claro") ;;
+    iphone-accesibilidad) VARIANTES=("marfil-letra-maxima|vertical|2|dark|maxima|exacto,cambio||claro") ;;
+    ipad-vertical)        VARIANTES=("marfil|vertical|0|dark|taquilla|$VENTAS_COMPLETAS||claro") ;;
+    ipad-horizontal)      VARIANTES=("marfil-horizontal|horizontal|0|dark|taquilla|$VENTAS_COMPLETAS||claro") ;;
+    *)
+      echo "::error::perfiles=taquilla-marfil no existe en el grupo '$GRUPO'"
+      exit 2
+      ;;
+  esac
+fi
+
 # --- Compilar las pruebas una sola vez ------------------------------------------------------------------------
 FIRMA=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM=)
 
