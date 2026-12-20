@@ -15,9 +15,17 @@ struct CompradorRaizView: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoUsuario
     @Environment(\.horizontalSizeClass) private var claseHorizontal
+    @Environment(\.scenePhase) private var escena
+    @Environment(\.openURL) private var abrirURL
     @Environment(SessionStore.self) private var sesion
     /// Lo inyecta `RootView`: así la hoja de la lista de espera comparte la misma navegación.
     @Environment(CompradorNavegacion.self) private var nav
+
+    /// Una versión que ya no puede operar: la pantalla de actualizar tapa todo y no tiene salida.
+    private var versionObligatoria: (mensaje: String, urlTienda: String)? {
+        guard case let .obligatoria(mensaje, url) = nav.versionDeApp else { return nil }
+        return (mensaje, url)
+    }
 
     private var pestanaElegida: Binding<CompradorPestana> {
         Binding(get: { nav.pestana }, set: { nav.pestana = $0 })
@@ -44,7 +52,21 @@ struct CompradorRaizView: View {
                     )
                 }
                 ContenidoConBarraInferior(conRiel: total.usaRiel) {
-                    CompradorBarraPestanas(seleccion: pestanaElegida, proximos: proximos, puntoEnBoletos: hayBoletoHoy)
+                    VStack(spacing: 0) {
+                        // «Hay una versión nueva»: una pastilla chica sobre la barra, solo en las pestañas; se cierra y no vuelve
+                        // por esa versión.
+                        if let aviso = VersionDeApp.avisoVisible(nav.versionDeApp, cerrada: nav.avisoDeVersionCerrado) {
+                            AvisoDeVersionView(
+                                mensaje: "Hay una versión nueva",
+                                alActualizar: { if let url = URL(string: aviso.urlTienda) { abrirURL(url) } },
+                                alCerrar: { nav.cerrarAvisoDeVersion(aviso.version) }
+                            )
+                            .padding(.horizontal, Esp.margen)
+                            .padding(.vertical, Esp.s)
+                            .background(piel.fondo)
+                        }
+                        CompradorBarraPestanas(seleccion: pestanaElegida, proximos: proximos, puntoEnBoletos: hayBoletoHoy)
+                    }
                 } contenido: {
                     pestanas
                         .environment(\.medidasComprador, panel)
@@ -55,6 +77,18 @@ struct CompradorRaizView: View {
         }
         .background(piel.fondo.ignoresSafeArea())
         .task(id: nav.versionBoletos) { await nav.refrescarCuenta(api: sesion.comprador) }
+        // La versión mínima: al abrir y al volver a la app (como mucho cada 30 min, ver `comprobarVersion`).
+        .task { await nav.comprobarVersion(api: sesion.comprador) }
+        .onChange(of: escena) { _, nueva in
+            if nueva == .active { Task { await nav.comprobarVersion(api: sesion.comprador) } }
+        }
+        // Obligatoria: una sola pantalla, una sola acción. Lo de abajo no se puede tocar ni leer con VoiceOver.
+        .overlay {
+            if let obligatoria = versionObligatoria {
+                ActualizarAppView(mensaje: obligatoria.mensaje, urlTienda: obligatoria.urlTienda)
+                    .transition(.opacity)
+            }
+        }
     }
 
     /// Las cuatro secciones. La barra del sistema siempre va oculta: la de abajo es `CompradorBarraPestanas` y la de

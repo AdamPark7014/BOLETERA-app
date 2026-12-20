@@ -62,4 +62,27 @@ final class CompradorNavegacion {
     func boletosCambiaron() {
         versionBoletos += 1
     }
+
+    // MARK: Versión mínima de la app
+
+    /// Lo que dice `app/config` de esta versión. Sin señal o con una respuesta rara queda en `.ok`: los boletos guardados siguen sirviendo.
+    private(set) var versionDeApp: EstadoDeVersion = .ok
+    /// La versión nueva cuyo aviso suave ya se cerró (no vuelve por ella; una más nueva sí avisa).
+    private(set) var avisoDeVersionCerrado: String? = UserDefaults.standard.string(forKey: "aviso_version_cerrado")
+    @ObservationIgnored private var versionComprobadaEn: Date?
+
+    /// Una vez cada 30 min como mucho; si la última no se pudo leer (sin señal) se vuelve a intentar enseguida.
+    func comprobarVersion(api: ApiComprador, ahora: Date = Date()) async {
+        guard VersionDeApp.tocaPreguntar(ultima: versionComprobadaEn, ahora: ahora) else { return }
+        guard let estado = await api.estadoDeVersion() else { return }
+        versionDeApp = estado
+        versionComprobadaEn = ahora
+    }
+
+    /// Cierra el aviso suave de esa versión nueva.
+    func cerrarAvisoDeVersion(_ version: String?) {
+        let clave: String = version ?? "?"
+        avisoDeVersionCerrado = clave
+        UserDefaults.standard.set(clave, forKey: "aviso_version_cerrado")
+    }
 }
