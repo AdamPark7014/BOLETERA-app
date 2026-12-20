@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 21:30 (México) · claude-code · app Android ronda 7b del capataz: lo funcional de Entrar/Crear, ficha, Mis abonos, perfil y mapa (sin desplegar)
+
+- **Pedido:** ronda 7b de lo pendiente en la app nativa Android (MEDIO primero). A mitad de la tarea el coordinador avisó que Adam calificó
+  la jerarquía visual del teléfono con 2/10 y que se arma un sistema visual v2: por eso **solo se cerró lo funcional** (formularios
+  alcanzables acostados y con letra 2.0, tabletas, estados) y **no se invirtió en retoques de estilo** (colores, tamaños de letra, tarjetas).
+- **Commits (main, `Agente: claude-code`):** `963fbf2c` (Entrar y Crear cuenta: acostado con campos de dos en dos y teclado que ya no esconde
+  lo que se escribe; tarjeta centrada en tableta; con letra mayor de 1.3 el botón fluye con los campos en vez de ser barra fija; «Continuar»
+  marca todos los campos con falta a la vez; el paso 2 resume la cuenta y muestra las reglas de la clave en vivo; la ficha del evento sube
+  «Elige tu fecha» antes del mapa) y `c9900ba6` («Mis abonos» con «Pagado» y «Ver mis boletos del abono», «Notificaciones» en el perfil del
+  comprador, palomita ✓ en el asiento elegido y en la leyenda del mapa).
+- **Verificación:** `./gradlew :app:testDebugUnitTest :app:assembleDebug` verde, **761 pruebas** (7 nuevas en `AccesoRonda7bTest`, ninguna
+  debilitada). Emulador (solo mío, dejado en letra 1.0, giro 0, tamaño y densidad de fábrica): Entrar y Crear en teléfono vertical, acostado,
+  letra 2.0 y tableta vertical; Entrar en tableta horizontal con teclado; Mis abonos; perfil del comprador; leyenda del mapa; Puerta en
+  tableta; Admin Hoy/Eventos/Órdenes en letra 2.0, acostado y tableta. Capataz: no se corrió la auditoría completa (11 tamaños) por el aviso del coordinador.
+- **No se hizo (queda para el sistema visual v2 o necesita decisión):** ADM-05 (ruido de «Muy atrasado»), ADM-06 (zonas en cero), ADM-08 (Hoy y
+  Eventos en tableta vertical), COMP-03/05/06/07 (pósters, tabletas del comprador, letra 2.0 en cabeceras), COMP-04 (apariencia clara del
+  comprador: no existe piel clara del comprador), MAPA-03/04/08, PROMOTOR-06; MAPA-01 (vista desde el asiento: decide Adam). Del servidor o
+  de los datos: ADM-01, ADM-03, PROMOTOR-01, TAQUILLA-18/26, PUERTA-17, y COMUN-05 (verificar el celular por SMS: falta decisión de API).
+
 ## 19-12-2026, 19:30 (México) · claude-code · código de acceso en producción (`29d198c0`)
 
 - **Adam:** «Si» a publicar. Respaldo `respaldos/blackticket-20261219-antes-codigo.dump`; se borró la imagen `dc617046` para
