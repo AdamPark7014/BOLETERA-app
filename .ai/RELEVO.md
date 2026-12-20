@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 01:30 · claude-code · teléfono rondas 4 y 5 (`07d851ad`…`285c0ae5`): un solo precio en buscador, escáner, ficha, tarjetas parejas, órdenes y organización; revisores panel 6.3, tienda 5.5; ver `BITACORA.md` 01:30. Sin desplegar.
 > 19-12 23:59 · claude-code · teléfono ronda 3: listas nativas (recintos, artistas, equipo), escáner con jsQR (aprobado por Adam), ficha a sangre; ver `BITACORA.md` 23:59. Sin desplegar.
 > 19-12 22:20 · claude-code · apps nativas Fase 0 del rediseño v2 en main sin desplegar: `bt-mobile.tokens.json` → `BtTokens.kt`/`BtTokens.swift` (`pnpm tokens:movil`), 145 íconos Phosphor en Android e iOS (`pnpm iconos:movil`, `ICONOS.md`), candado `pnpm lint:movil` y `check-movil` en CI; gradle 776 pruebas verdes, ningún cambio visible; iOS sin compilar (falta CI); ver `BITACORA.md`.
 > 19-12 23:30 · claude-code · teléfono ronda 2 (`4e9906d4` órdenes como lista, `8ddbba11` escáner/cifras/filtros/barra): revisores tienda 3.5 y panel 3.5; siguen footer web, arte demo repetido, recintos/artistas/equipo como filas, hero a sangre, mapa de compra; ver `BITACORA.md` 22:30.

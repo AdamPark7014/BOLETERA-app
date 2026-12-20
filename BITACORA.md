@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 01:30 (México) · claude-code · teléfono, rondas 4 y 5: un solo precio, escáner, órdenes y tienda pareja (sin desplegar)
+
+- Pedido de Adam: «La uiux de teléfonos… tiene un 2 de 10… utiliza múltiples capataces… y procesos en general» y «Aplica todo de la forma más profesional que tú consideres».
+- Commits en main (sin desplegar): `412af9f6` cifras sin partir, segmentado a lo ancho, sin arcos fantasma; `9fd04bd1` buscador con precio final con cargos y «Recintos»; `3b624a66`, `7a68ad4d` membresía; `c2ef72bf` abonos; `5340d450` resumen de compra; `af8a439e` entrar; `07d851ad` escáner (cámara dorada, letra del panel, «Validar» a lo ancho); `6c0ad55d` el «desde» del buscador sale de las ofertas a la venta (la columna minPrice iba atrasada: Show 360° $590 contra $881.64) y «Escanear siguiente» solo tras un veredicto; `32bc654f` ficha (foto pegada, 3 botones en fila, políticas en acordeón), tarjetas de título en 2 renglones con precio a la misma altura, buscador sin catálogo repetido; `b9a7b13e` órdenes con las cifras en una línea y la lista a la vista; `285c0ae5` organización como lista agrupada.
+- Verificación: tsc de api/web/admin en verde; jest smart-search 22/22; capturas a 390 en `C:\dev\datos\proyectos-claude\black-ticket\hiperpulida\movil\r4\` y v2-*.png.
+- Revisores frescos ronda 4: panel 6.3, tienda 5.5 (frenada por el precio distinto en el buscador; corregido en código, falta reiniciar la API de :4000 para verlo vivo).
+- Pendiente: automatizaciones y reportes salen en esqueleto en la captura (esperar carga); escáner con «Elige la función» repetido; equipo con selects por fila; cabecera del panel con «Modo día del evento» grande; puntos de venta con contadores que no cuadran; abonos agotados; mapa de compra chico; ronda 5 de revisores. No se despliega sin el sí de Adam.
+
 ## 20-12-2026, 00:30 (México) · claude-code · iOS comprador, Fase 1 del sistema v2 (en curso)
 
 - Encargo: jerarquía visual del comprador nativo (Adam la calificó 2/10, «Sistema v2» aprobado). Solo `apps/mobile-native/ios` (más este renglón y el flujo de capturas); Android lo trabaja otro agente.
