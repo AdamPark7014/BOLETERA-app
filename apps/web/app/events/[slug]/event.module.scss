@@ -2330,3 +2330,67 @@ button.textLink {
     }
   }
 }
+
+/* Leyenda de zonas sobre el mapa: solo en el teléfono (en escritorio la lista de zonas ya va al lado). */
+.priceStrip {
+  display: none;
+}
+
+@include bt.phone {
+  .priceStrip {
+    display: flex;
+    gap: 8px;
+    margin: 0 -16px 12px;
+    padding: 0 16px;
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: 16px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    li {
+      flex: none;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--bt-pro-card, #111114);
+      color: var(--text);
+      font-size: 14px;
+      white-space: nowrap;
+
+      &[aria-pressed='true'] {
+        border-color: var(--bt-pro-gold-fill, #d6b27a);
+      }
+
+      &:disabled {
+        opacity: 0.45;
+      }
+
+      &:active {
+        opacity: 0.7;
+      }
+    }
+
+    i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex: none;
+    }
+
+    b {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}

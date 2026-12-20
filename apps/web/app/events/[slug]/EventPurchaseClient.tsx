@@ -915,7 +915,7 @@ export function EventPurchaseClient({
                 aria-pressed={buyMode === 'best'}
                 onClick={() => setBuyMode('best')}
               >
-                Mejor lugar de la zona
+                Mejores lugares
               </button>
             </div>
           ) : null}
@@ -1005,6 +1005,40 @@ export function EventPurchaseClient({
               Es tu turno.
             </p>
           )}
+
+          {/* Leyenda de zonas junto al mapa en el teléfono (revisión r11: «no se sabe qué color es cuánto»).
+              Un renglón que se desliza: color, zona y precio desde; tocarla elige la zona. */}
+          {!isGaOffer && hasSeatMap && offerGroups.length > 1 ? (
+            <ul className={styles.priceStrip} aria-label="Precios por zona" data-scroll-x>
+              {offerGroups.map((group) => {
+                const open = group.items.filter(
+                  (o) => o.isAvailable !== false && o.remainingQuantity !== 0
+                );
+                const first = open[0] ?? group.items[0];
+                if (!first) return null;
+                const from = Math.min(...(open.length ? open : group.items).map(offerPrice));
+                const active =
+                  Boolean(zonePick) && group.items.some((o) => o.id === focusedOffer?.id);
+                return (
+                  <li key={group.family}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      disabled={!open.length}
+                      onClick={() => setZonePick(first.zone)}
+                    >
+                      <i
+                        aria-hidden="true"
+                        style={{ background: groupSwatch(group.items.map((o) => tones.get(o.id))) }}
+                      />
+                      <span>{withoutNote(group.family)}</span>
+                      <b>{open.length ? formatTicketAmount(from) : 'Agotado'}</b>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
 
           <div className={styles.mapCard} data-view={view3d ? '3d' : 'plano'}>
             {!isGaOffer && hasSeatMap ? (
