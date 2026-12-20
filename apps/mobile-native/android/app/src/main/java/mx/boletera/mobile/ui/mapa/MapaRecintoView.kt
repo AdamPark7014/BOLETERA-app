@@ -73,6 +73,8 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -273,7 +275,8 @@ fun MapaSeccion(
             LeyendaMapa(
                 zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos,
                 nombresPorTramo = nombresDeTramos(zonas),
-                mostrarPista = asientosElegidos.isEmpty() && !asientosALaVista,
+                // Acostado en un teléfono no hay alto para una pista: el mapa y la tarjeta ya lo dicen todo (A6-MAPA-04, A6-MAPA-06).
+                mostrarPista = asientosElegidos.isEmpty() && !asientosALaVista && LocalConfiguration.current.screenHeightDp >= 480,
             )
         }
     }
@@ -462,6 +465,36 @@ private fun ColumnScope.MapaLienzo(
                                 }
                             },
                     )
+                }
+            }
+        }
+
+        // Con el mapa acercado, cada asiento a la vista es un nodo con su fila, número y estado; tocarlo lo elige o lo quita (A6-MAPA-02).
+        if (lector && cercaDeAsientos && mapa.tieneAsientos) {
+            val cam = control.camara
+            if (cam != null) {
+                asientosALaVista(zs, cam, control.ancho, control.alto).forEach { v ->
+                    val a = v.zona.seccion.asientos ?: return@forEach
+                    val id = a.ids[v.indice]
+                    key(id) {
+                        val elegido = id in idsElegidos
+                        val estadoTexto = textoDeEstadoAsiento(ui.asientos[id].takeIf { ui.faseAsientos == FaseAsientos.LISTA }, elegido)
+                        Box(
+                            Modifier
+                                .offset { IntOffset((v.x - 24.dp.toPx()).toInt(), (v.y - 24.dp.toPx()).toInt()) }
+                                .size(48.dp)
+                                .semantics {
+                                    contentDescription = "${nombreDeNegocio(v.zona)}, ${a.descripcion(v.indice)}"
+                                    stateDescription = estadoTexto
+                                    role = Role.Button
+                                    selected = elegido
+                                    onClick(label = if (elegido) "Quitar este asiento" else "Elegir este asiento") {
+                                        tocarAsiento(v.zona, v.indice)
+                                        true
+                                    }
+                                },
+                        )
+                    }
                 }
             }
         }

@@ -316,6 +316,30 @@ fun asientoEnPunto(zonas: List<ZonaMapa>, c: Camara, ancho: Float, alto: Float, 
     return mejor
 }
 
+/** Un asiento dentro del cuadro, con su centro en píxeles del plano, para el nodo del lector de pantalla. */
+class AsientoALaVista(val zona: ZonaMapa, val indice: Int, val x: Float, val y: Float)
+
+/**
+ * Los asientos que caben en el cuadro, de los más cercanos al centro a los más lejanos y como máximo [tope]. Con un lector de pantalla
+ * encendido y el mapa acercado, cada uno es un nodo («Fila K · Asiento 8, libre»): sin esto el lector solo conocía las zonas y quien no ve
+ * no podía elegir un asiento (A6-MAPA-02).
+ */
+fun asientosALaVista(zonas: List<ZonaMapa>, c: Camara, ancho: Float, alto: Float, tope: Int = 48): List<AsientoALaVista> {
+    val vistos = ArrayList<AsientoALaVista>()
+    for (z in zonas) {
+        val a = z.seccion.asientos ?: continue
+        for (i in 0 until a.cantidad) {
+            val x = mundoAPantallaX(c, a.xs[i], ancho)
+            val y = mundoAPantallaY(c, a.ys[i], alto)
+            if (x < 0f || x > ancho || y < 0f || y > alto) continue
+            vistos += AsientoALaVista(z, i, x, y)
+        }
+    }
+    val cx = ancho / 2f
+    val cy = alto / 2f
+    return vistos.sortedBy { (it.x - cx) * (it.x - cx) + (it.y - cy) * (it.y - cy) }.take(tope)
+}
+
 /** Radio de toque (px) para un asiento: 24 dp cuando están lejos, 60 % de la separación cuando están juntos. */
 fun radioDeToqueAsiento(pasoPx: Float, densidad: Float): Float =
     min(24f * densidad, max(pasoPx * 0.6f, 10f * densidad))

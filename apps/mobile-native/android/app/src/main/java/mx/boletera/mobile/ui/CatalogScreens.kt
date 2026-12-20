@@ -333,7 +333,9 @@ fun EventDetailScreen(
         val tabletaVertical = maxWidth.value >= Adaptable.CORTE_MEDIA && maxHeight.value > maxWidth.value
         val panelMapa = dosColumnas && !tabletaVertical && !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
         // Tableta: el mapa ocupa el 60 % del ancho; en un teléfono acostado, la mitad (M-05).
-        val pesoMapa = if (maxWidth.value >= Adaptable.CORTE_MEDIA && maxHeight.value >= Adaptable.CORTE_MEDIA) 0.6f else 0.5f
+        // Teléfono acostado (menos de 480 dp de alto): el mapa a 60 % del ancho y a toda la altura, el cartel bajito (A6-MAPA-04).
+        val telefonoAcostado = maxHeight.value < 480f
+        val pesoMapa = if ((maxWidth.value >= Adaptable.CORTE_MEDIA && maxHeight.value >= Adaptable.CORTE_MEDIA) || telefonoAcostado) 0.6f else 0.5f
         // Con mapa, el cartel se encoge y el mapa queda a la vista al entrar, sin desplazar (M-01).
         val mapaALaVista = !agotado && mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA
         // En una columna el mapa ocupa media pantalla (entre 300 y 480 dp): se ve el recinto entero y queda lista debajo.
@@ -364,7 +366,7 @@ fun EventDetailScreen(
                     }
                     Column(Modifier.weight(1f - pesoMapa).fillMaxHeight()) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            FichaCartel(event, tinta, (150f * factor).dp, guardado, onVolver, onGuardar, compartir, compacto = true)
+                            FichaCartel(event, tinta, ((if (telefonoAcostado) 96f else 150f) * factor).dp, guardado, onVolver, onGuardar, compartir, compacto = true)
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S + Esp.Mini, bottom = Esp.S), content = informacion)
                             Column(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S)) { zonas(null) }
                         }
