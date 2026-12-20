@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 23:59 (México) · claude-code · teléfono, rondas 2 y 3: listas nativas, escáner en iPhone (sin desplegar)
+
+- Revisores de la ronda 2 (sin escribir código): tienda 3.5/10 y panel 3.5/10. Capturas en `C:\dev\datos\proyectos-claude\black-ticket\hiperpulida\movil\r2\`.
+- Arreglado y en main: escáner con bloques a lo ancho, cámara dorada de 56 px y sin pestañas de Recintos (`8ddbba11`); pestaña activa gris oscuro y pastilla en la barra del panel; cifras que no se salen; filtros de órdenes de dos en dos; pie de la tienda compacto (`d8a6ee55`).
+- Adam (19-12, 21:45): «Aplica todo de la forma más profesional que tú consideres» → jsQR 1.4.0 (MIT) en el admin: el escáner lee QR en iPhone y Firefox; se carga solo donde falta BarcodeDetector (`aa1d1805`).
+- Listas de teléfono en el panel: recintos (`8726fff7`), artistas con «Borrar» dentro de la ficha (`ea2411a6`), equipo con inicial y rol compacto (`903e57f1`). Clases nuevas en frame: `phoneList`, `phoneSummary`, `kpisDesk`, `phoneUnit`.
+- Tienda: tarjetas con brillo mientras baja el póster y las 6 primeras sin espera (`17f647a3`); ficha del evento a sangre (`1748ef98`); la lupa solo donde no hay barra inferior (`41343092`).
+- Verificado con capturas a 390×844 (`movil/v2-*.png`). Sin desplegar. Pendiente: ronda 3 de revisores (`movil/r3/`), «Salida de público» tarda y deja esqueletos, portada de inicio a sangre, membresías y abonos, buscar con recientes.
+
 ## 19-12-2026, 22:20 (México) · claude-code · apps nativas: Fase 0 del rediseño v2 (tokens, íconos y candados), sin migrar pantallas
 
 - **Pedido de Adam (cita):** «Aplica todo de la forma más profesional que tú consideres». Las 5 decisiones del rediseño (`C:\dev\datos\capataz\boletera-app\2026-12-20-jerarquia-movil\SISTEMA-V2.md` §7) ya estaban aprobadas: una marca con temas Noche (por omisión) y Marfil, rampa dorada en el mapa, boletos automáticos al cobrar, cuenta con 2 campos y código, Phosphor como familia de íconos.
