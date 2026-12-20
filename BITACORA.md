@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 02:40 (México) · claude-code · API ola 2 de la app premium (sin publicar; trae la migración `follows`)
+
+Adam: «continua… manda todos los hilos a continuar». El coordinador pidió seguir con la API de las siguientes olas.
+
+- `GET inventory/:eventId/best-available?offerId&quantity&accessible=1&contiguous=0&options=3`: propone hasta 3 opciones
+  de «mejor lugar» sin apartar nada (butacas, etiqueta «Platea · Fila F · 12–13», vista 0–100, juntas o no). Para
+  apartar, la app usa `holds` con esos `seatIds`. Con `accessible=1` solo propone butacas accesibles.
+- `GET inventory/:eventId/seats` trae ahora `accessible` en cada butaca (filtro «lugares accesibles» en el mapa).
+- Seguir: tabla `Follow` (migración `20261220090000_follows`) y `me/follows`: GET (lista), `GET events` (próximas
+  fechas públicas, con «porque sigues a…»), y `GET|POST|DELETE :kind/:targetId` con kind = artist, venue u organizer.
+  Al borrar una cuenta también se borra lo que sigue.
+- El grupo y el pago dividido dependen del procesador de pagos (decisión de Adam); compartir historia, ficha, recinto,
+  membresías y recomendaciones ya tienen API.
+- Pruebas: 114 suites, 1,036 pruebas en verde; tsc y eslint sin errores.
+
 ## 20-12-2026, 02:05 (México) · claude-code · Puerta Android v2 (A-PUERTA de la ola 1; sin desplegar)
 
 Adam: «la app de plano yo creo es como un 4 de 10… ejecuta todo lo que falte para ser una boletera premium». Paquete

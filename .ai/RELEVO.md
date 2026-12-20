@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 02:40 · claude-code · API ola 2 en main sin publicar (mejor lugar como propuesta, accesible, seguir; migración `follows`); ver `BITACORA.md`.
 > 20-12 02:05 · claude-code · Puerta Android v2 en main sin desplegar: veredicto a pantalla completa, sonido/vibración por veredicto, elegir mi puerta (`zoneId`, PUERTA EQUIVOCADA, rebotes en vivo), lector HID, código a mano, deshacer entrada, zoom/enfoque, sin señal con «Sincronizar»; clon limpio: 893 pruebas verdes y assembleDebug ✓; capataz sin capturas (no 10); ver `BITACORA.md` 02:05.
 > 20-12 01:45 · claude-code · API ola 1 en main sin publicar (`2eb131b9`: auth/me, contraseña, titular, reparto, rebotes por puerta) y CI con base sombra; ver `BITACORA.md`.
 > 20-12 01:45 · claude-code · tiendas: flujos `android-play.yml`, `ios-testflight.yml`, `ios-revision.yml` + secretos cargados + llave de subida (`C:\dev\secrets\boletera-store`); builds firmadas verdes (runs 50595493522 y 50595495632); NO enviado a revisión: faltan dominio público, privacidad/términos finales, soporte, cuenta de revisión y capturas; ver `BITACORA.md` 01:45 y `apps/mobile-native/store/`.
