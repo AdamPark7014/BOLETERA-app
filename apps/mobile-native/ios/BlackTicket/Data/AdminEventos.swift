@@ -18,6 +18,8 @@ struct AdminEvento: Equatable, Identifiable {
     let aforo: Int?
     /// Órdenes registradas en cualquier estado (`_count.orders`), no solo las pagadas.
     let ordenesRegistradas: Int?
+    /// El cartel del evento (`image`): una URL completa o una ruta de la web. `nil` si el evento no tiene.
+    var imagen: String? = nil
 }
 
 /// `venue`: solo el nombre y la ciudad.
@@ -59,6 +61,7 @@ extension AdminEvento: Decodable {
         self.ciudad = recinto?.ciudad
         self.aforo = c.entero("totalCapacity")
         self.ordenesRegistradas = c.objeto("_count", de: AdminConteoRef.self)?.ordenes
+        self.imagen = c.texto("image")
     }
 }
 
@@ -101,6 +104,8 @@ struct AdminEventoFicha: Identifiable, Equatable {
     let ritmoEsperado: Double?
     let diasParaEvento: Int?
     let ordenesRegistradas: Int?
+    /// El cartel del evento, si la lista lo trae (el ritmo de ventas solo no lo tiene).
+    var imagen: String? = nil
 
     /// Hay cifras de venta (viene del ritmo de ventas).
     var tieneVentas: Bool { vendidos != nil }
@@ -126,7 +131,8 @@ struct AdminEventoFicha: Identifiable, Equatable {
             ritmoReal: ritmo?.ritmoReal,
             ritmoEsperado: ritmo?.ritmoEsperado,
             diasParaEvento: ritmo?.diasParaEvento,
-            ordenesRegistradas: evento?.ordenesRegistradas
+            ordenesRegistradas: evento?.ordenesRegistradas,
+            imagen: evento?.imagen
         )
     }
 }

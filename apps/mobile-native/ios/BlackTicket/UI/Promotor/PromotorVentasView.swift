@@ -26,8 +26,8 @@ struct PromotorVentasView: View {
     @State private var preparando = false
     @State private var archivo: PromotorArchivoListo?
     @State private var mensaje: MensajeHoja?
-    /// «Operación del evento» (venta en vivo, avísame, lista de espera, meta, cupones, exportar) y «Estado de cuenta».
-    @State private var operacionAbierta = false
+    /// «Estado de cuenta» del evento. Es lo único extra del promotor: todo lo demás de la operación (venta en vivo, avísame,
+    /// lista de espera, meta, cupones) vive en `admin/*`, `metrics/*` y `campaigns/*`, que el API no le abre (solo `promoter/*`).
     @State private var estadoDeCuentaAbierto = false
     /// Ancho de la zona de contenido: hasta que se mide se supone un teléfono de pie (una columna).
     @State private var ancho: CGFloat = 390
@@ -62,9 +62,6 @@ struct PromotorVentasView: View {
             await tipos.vigilar(api: api, eventoId: evento.id)
         }
         .hojaMensaje($mensaje)
-        .sheet(isPresented: $operacionAbierta) {
-            AdminOperacionEventoHoja(eventoId: evento.id, titulo: evento.titulo)
-        }
         .sheet(isPresented: $estadoDeCuentaAbierto) {
             PromotorEstadoCuentaView(eventoId: evento.id, titulo: evento.titulo)
         }
@@ -75,21 +72,16 @@ struct PromotorVentasView: View {
         .onDisappear { soltarArchivo() }
     }
 
-    // MARK: Más sobre el evento
+    // MARK: Estado de cuenta
 
-    /// Dos entradas debajo de las ventas: lo que se maneja del evento y su estado de cuenta.
+    /// Una entrada debajo de las ventas: el estado de cuenta del evento (cobrado, descuentos, reserva y neto).
     private var masDelEvento: some View {
-        var operacion = DatosFila(titulo: "Operación del evento")
-        operacion.icono = "ph_sliders_horizontal"
-        operacion.subtitulo = "Venta en vivo, avísame, lista de espera, meta, cupones y archivos"
-        operacion.subtituloCompleto = true
-        operacion.accion = { operacionAbierta = true }
         var estado = DatosFila(titulo: "Estado de cuenta")
         estado.icono = "ph_bank"
         estado.subtitulo = "Cobrado, descuentos, reserva y neto, para compartir"
         estado.subtituloCompleto = true
         estado.accion = { estadoDeCuentaAbierto = true }
-        return GrupoBT(titulo: "Más sobre este evento", filas: [operacion, estado])
+        return GrupoBT(titulo: "Cuenta del evento", filas: [estado])
     }
 
     // MARK: Estados

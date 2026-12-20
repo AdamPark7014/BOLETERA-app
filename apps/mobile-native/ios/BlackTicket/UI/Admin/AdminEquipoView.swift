@@ -114,6 +114,10 @@ struct AdminMiembroNuevoHoja: View {
     let rolDeQuienDaElAlta: String?
     let modelo: AdminEquipoModelo
     @State private var borrador: AdminMiembroBorrador = AdminMiembroBorrador()
+    @State private var modo: Modo = .contrasena
+
+    /// Dos maneras de dar de alta: crear la cuenta con una contraseña provisional, o invitar por correo.
+    enum Modo { case contrasena, invitar }
 
     private var roles: [String] {
         AdminEquipoCalculo.rolesQueSePuedenDar(actor: rolDeQuienDaElAlta)
@@ -126,6 +130,11 @@ struct AdminMiembroNuevoHoja: View {
                     modelo.altaCreada = nil
                     cerrar()
                 }
+            } else if let invitacion = modelo.invitacionHecha {
+                AdminInvitacionListaVista(invitacion: invitacion) {
+                    modelo.invitacionHecha = nil
+                    cerrar()
+                }
             } else {
                 formulario
             }
@@ -134,9 +143,19 @@ struct AdminMiembroNuevoHoja: View {
     }
 
     private var formulario: some View {
-        AdminHojaMarco(titulo: "Agregar a alguien", subtitulo: "Le damos una contraseña provisional") {
-            CampoBT(titulo: "Nombre", texto: $borrador.nombre, contenido: .givenName, mayusculas: .words)
-            CampoBT(titulo: "Apellido", texto: $borrador.apellido, contenido: .familyName, mayusculas: .words)
+        AdminHojaMarco(
+            titulo: "Agregar a alguien",
+            subtitulo: modo == .contrasena ? "Le damos una contraseña provisional" : "Entra con su correo y queda en el equipo"
+        ) {
+            HStack(spacing: Esp.s) {
+                ChipBT(titulo: "Con contraseña", elegido: modo == .contrasena) { modo = .contrasena }
+                ChipBT(titulo: "Invitar por correo", elegido: modo == .invitar) { modo = .invitar }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if modo == .contrasena {
+                CampoBT(titulo: "Nombre", texto: $borrador.nombre, contenido: .givenName, mayusculas: .words)
+                CampoBT(titulo: "Apellido", texto: $borrador.apellido, contenido: .familyName, mayusculas: .words)
+            }
             CampoBT(
                 titulo: "Correo", texto: $borrador.correo, marcador: "nombre@correo.com", teclado: .emailAddress,
                 contenido: .emailAddress, mayusculas: .never, corregir: false)
@@ -144,8 +163,14 @@ struct AdminMiembroNuevoHoja: View {
                 AdminV2TituloGrupo(texto: "Qué va a hacer")
                 GrupoBT(filas: roles.map { (rol: String) -> DatosFila in filaDeRol(rol) })
             }
-            BotonBT(titulo: "Dar de alta", cargando: modelo.creando) {
-                Task { _ = await modelo.agregar(api: api, organizacionId: organizacionId, borrador: borrador) }
+            BotonBT(titulo: modo == .contrasena ? "Dar de alta" : "Enviar invitación", cargando: modelo.creando) {
+                Task {
+                    if modo == .contrasena {
+                        _ = await modelo.agregar(api: api, organizacionId: organizacionId, borrador: borrador)
+                    } else {
+                        _ = await modelo.invitar(api: api, organizacionId: organizacionId, borrador: borrador)
+                    }
+                }
             }
         }
     }
@@ -156,6 +181,21 @@ struct AdminMiembroNuevoHoja: View {
         d.marcada = borrador.rol == rol
         d.accion = { borrador.rol = rol }
         return d
+    }
+}
+
+/// La invitación quedó guardada. Dice con claridad si el correo salió o si está apagado y hay que avisar a mano.
+struct AdminInvitacionListaVista: View {
+    let invitacion: AdminInvitacionHecha
+    let alTerminar: () -> Void
+
+    var body: some View {
+        AdminHojaMarco(titulo: "Invitación lista", subtitulo: invitacion.correo) {
+            AdminV2Aviso(
+                texto: AdminInvitacionCalculo.texto(correo: invitacion.correo, enviado: invitacion.enviado),
+                tipo: invitacion.enviado ? .exito : .aviso)
+            BotonBT(titulo: "Listo", accion: alTerminar)
+        }
     }
 }
 

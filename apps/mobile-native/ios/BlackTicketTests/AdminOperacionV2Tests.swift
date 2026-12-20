@@ -214,8 +214,10 @@ final class AdminVentaEnVivoTests: XCTestCase {
     }
 
     func testSoloOperanLosRolesDelApi() {
-        XCTAssertTrue(AdminVentaEnVivoCalculo.puedeOperar(rol: "PROMOTER"))
+        // Un promotor solo entra a `promoter/*`: `admin/events/:id/onsale-ops` le da 403, así que no ve los controles.
+        XCTAssertFalse(AdminVentaEnVivoCalculo.puedeOperar(rol: "PROMOTER"))
         XCTAssertTrue(AdminVentaEnVivoCalculo.puedeOperar(rol: "admin"))
+        XCTAssertTrue(AdminVentaEnVivoCalculo.puedeOperar(rol: "SUPER_ADMIN"))
         XCTAssertFalse(AdminVentaEnVivoCalculo.puedeOperar(rol: "FINANCE"))
         XCTAssertFalse(AdminVentaEnVivoCalculo.puedeOperar(rol: nil))
     }
@@ -346,7 +348,9 @@ final class AdminOrdenOperacionTests: XCTestCase {
 
     func testSoloSeCancelaUnaOrdenSinPagarYConUnRolPermitido() {
         XCTAssertTrue(AdminCancelacionCalculo.puedeCancelar(rol: "ADMIN", estado: "PENDING"))
-        XCTAssertTrue(AdminCancelacionCalculo.puedeCancelar(rol: "promoter", estado: "pending"))
+        XCTAssertTrue(AdminCancelacionCalculo.puedeCancelar(rol: "ADMIN", estado: "FAILED"))
+        XCTAssertTrue(AdminCancelacionCalculo.puedeCancelar(rol: "taquilla_supervisor", estado: "pending"))
+        XCTAssertFalse(AdminCancelacionCalculo.puedeCancelar(rol: "promoter", estado: "pending"))
         XCTAssertFalse(AdminCancelacionCalculo.puedeCancelar(rol: "ADMIN", estado: "COMPLETED"))
         XCTAssertFalse(AdminCancelacionCalculo.puedeCancelar(rol: "ADMIN", estado: "PENDING_REFUND"))
         XCTAssertFalse(AdminCancelacionCalculo.puedeCancelar(rol: "FINANCE", estado: "PENDING"))
@@ -501,7 +505,8 @@ final class AdminCuponesTests: XCTestCase {
     }
 
     func testSoloAdministranLosRolesDelApi() {
-        XCTAssertTrue(AdminCuponesCalculo.puedeAdministrar(rol: "PROMOTER"))
+        XCTAssertTrue(AdminCuponesCalculo.puedeAdministrar(rol: "ADMIN"))
+        XCTAssertFalse(AdminCuponesCalculo.puedeAdministrar(rol: "PROMOTER"))
         XCTAssertFalse(AdminCuponesCalculo.puedeAdministrar(rol: "VENUE_MANAGER"))
         XCTAssertEqual(AdminCuponesCalculo.rutaCrear(organizacionId: "o1", eventoId: "e 1"), "campaigns/create/o1/e%201")
     }
@@ -572,7 +577,9 @@ final class AdminEquipoTests: XCTestCase {
     func testLasRutasDelEquipoEscapanLosIds() {
         XCTAssertEqual(AdminEquipoCalculo.rutaEquipo("o1"), "organization/o1/team")
         XCTAssertEqual(AdminEquipoCalculo.rutaMiembro("o1", "u 2"), "organization/o1/team/u%202")
-        XCTAssertTrue(AdminEquipoCalculo.puedeAdministrar(rol: "PROMOTER"))
+        XCTAssertTrue(AdminEquipoCalculo.puedeAdministrar(rol: "ADMIN"))
+        XCTAssertTrue(AdminEquipoCalculo.puedeAdministrar(rol: "SUPER_ADMIN"))
+        XCTAssertFalse(AdminEquipoCalculo.puedeAdministrar(rol: "PROMOTER"))
         XCTAssertFalse(AdminEquipoCalculo.puedeAdministrar(rol: "FINANCE"))
     }
 }
@@ -716,5 +723,220 @@ final class AdminHoyV2VistaTests: XCTestCase {
     func testCancelarEsUnaAccionMasDeLaOrden() {
         XCTAssertNotEqual(AdminAccionOrden.cancelar, AdminAccionOrden.reembolsar)
         XCTAssertNotEqual(AdminAccionOrden.cancelar, AdminAccionOrden.reenviar)
+    }
+}
+
+// MARK: Cartel del evento
+
+final class AdminCartelTests: XCTestCase {
+
+    func testElEventoLeeSuCartelDeImage() throws {
+        let conCartel = try leer(AdminEvento.self, "{\"id\":\"e1\",\"title\":\"Noche\",\"image\":\"https://cdn.ejemplo.com/a.jpg\"}")
+        XCTAssertEqual(conCartel.imagen, "https://cdn.ejemplo.com/a.jpg")
+        let sinCartel = try leer(AdminEvento.self, "{\"id\":\"e2\",\"title\":\"Sin arte\"}")
+        XCTAssertNil(sinCartel.imagen)
+    }
+
+    func testLaFichaTraeElCartelDeLaLista() throws {
+        let evento = try leer(AdminEvento.self, "{\"id\":\"e1\",\"title\":\"Noche\",\"image\":\"https://cdn.ejemplo.com/a.jpg\"}")
+        XCTAssertEqual(AdminEventoFicha.combinar(evento: evento, ritmo: nil)?.imagen, "https://cdn.ejemplo.com/a.jpg")
+    }
+
+    func testElCartelMideTresPorCuatro() {
+        XCTAssertEqual(AdminCartelLogica.alto(paraAncho: 60), 80)
+        XCTAssertEqual(AdminCartelLogica.alto(paraAncho: 96), 128)
+        XCTAssertEqual(AdminCartelLogica.alto(paraAncho: 64), 85)
+    }
+
+    func testLaMiniaturaSeDecodificaConLaDensidadDeLaPantallaSinPasarseDeTres() {
+        XCTAssertEqual(AdminCartelLogica.ladoEnPixeles(paraAncho: 60, densidad: 2), 160)
+        XCTAssertEqual(AdminCartelLogica.ladoEnPixeles(paraAncho: 60, densidad: 5), 240)
+        XCTAssertEqual(AdminCartelLogica.ladoEnPixeles(paraAncho: 60, densidad: 0), 80)
+    }
+
+    func testLaEtiquetaDeFechaLlevaDiaYMes() {
+        let etiqueta = AdminCartelLogica.etiquetaDeFecha("2026-12-20T20:00:00.000Z")
+        XCTAssertNotNil(etiqueta)
+        XCTAssertTrue(etiqueta?.contains("20") ?? false)
+        XCTAssertEqual(etiqueta, etiqueta?.uppercased())
+        XCTAssertNil(AdminCartelLogica.etiquetaDeFecha(nil))
+        XCTAssertNil(AdminCartelLogica.etiquetaDeFecha("no es fecha"))
+    }
+
+    func testUnaImagenAbsolutaSeUsaTalCualYUnaVaciaNoHaceNada() {
+        XCTAssertEqual(Configuracion.urlImagen("https://cdn.ejemplo.com/a.jpg")?.absoluteString, "https://cdn.ejemplo.com/a.jpg")
+        XCTAssertNil(Configuracion.urlImagen(nil))
+        XCTAssertNil(Configuracion.urlImagen("   "))
+    }
+
+    func testLaPielV2SigueAlEsquemaElegido() {
+        XCTAssertTrue(AdminPielV2.piel(oscuro: true).oscura)
+        XCTAssertFalse(AdminPielV2.piel(oscuro: false).oscura)
+    }
+}
+
+// MARK: Hoy · neto y canales (API e58fd68a)
+
+final class AdminHoyNetoYCanalesTests: XCTestCase {
+
+    private let json = """
+    {"currentHour":15,
+     "today":{"amount":1000,"tickets":8,"orders":5,"avgOrder":200,
+              "commission":80.5,"refunds":20,"net":899.5,
+              "byChannel":{"web":{"amount":600,"tickets":5,"orders":3},
+                           "app":{"amount":0,"tickets":0,"orders":0},
+                           "taquilla":{"amount":300,"tickets":2,"orders":1},
+                           "other":{"amount":100,"tickets":1,"orders":1}},
+              "byHour":{"amount":[0,1000],"tickets":[0,8]}},
+     "yesterday":{"amountSoFar":500,"ticketsSoFar":2,"amountFullDay":900}}
+    """
+
+    func testLeeNetoComisionYReembolsosDeHoy() throws {
+        let d = try leer(AdminHoyDatos.self, json)
+        XCTAssertEqual(d.hoy.neto ?? 0, 899.5, accuracy: 0.001)
+        XCTAssertEqual(d.hoy.comision, 80.5, accuracy: 0.001)
+        XCTAssertEqual(d.hoy.reembolsos, 20, accuracy: 0.001)
+    }
+
+    func testLeeLosCuatroCanalesEnOrden() throws {
+        let d = try leer(AdminHoyDatos.self, json)
+        XCTAssertEqual(d.hoy.porCanal.map { $0.clave }, ["web", "app", "taquilla", "other"])
+        XCTAssertEqual(d.hoy.porCanal[0].monto, 600, accuracy: 0.001)
+        XCTAssertEqual(d.hoy.porCanal[0].boletos, 5)
+        XCTAssertEqual(d.hoy.porCanal[2].ordenes, 1)
+    }
+
+    func testSiElApiNoManda_NetoNiCanales_SeQuedaSinElloYNoEnCero() throws {
+        let d = try leer(AdminHoyDatos.self, "{\"currentHour\":3,\"today\":{\"amount\":0,\"tickets\":0,\"orders\":0}}")
+        XCTAssertNil(d.hoy.neto)
+        XCTAssertTrue(d.hoy.porCanal.isEmpty)
+    }
+
+    func testElNetoDeHoyEntraALasCuatroCifras() throws {
+        let d = try leer(AdminHoyDatos.self, json)
+        let kpis = AdminHoyV2Vista.kpis(periodo: .hoy, datos: d, resumen: nil)
+        XCTAssertEqual(kpis[3].titulo, "Neto")
+        XCTAssertEqual(kpis[3].valor, AdminHoyCalculo.pesos(899.5))
+    }
+
+    func testLaBarraDeHoySoloLlevaLosCanalesQueVendieronYElMayorPrimero() throws {
+        let d = try leer(AdminHoyDatos.self, json)
+        let canales = AdminHoyV2Vista.canalesDeHoy(d.hoy.porCanal)
+        XCTAssertEqual(canales.map { $0.clave }, ["WEB", "TAQUILLA", "OTHER"])
+        XCTAssertEqual(canales[0].porcentaje, 60, accuracy: 0.001)
+        XCTAssertEqual(canales[1].porcentaje, 30, accuracy: 0.001)
+        XCTAssertEqual(canales.map { $0.porcentaje }.reduce(0, +), 100, accuracy: 0.001)
+        XCTAssertEqual(canales[0].etiqueta, "Web")
+        XCTAssertEqual(canales[2].etiqueta, "Otros")
+    }
+
+    func testSinVentasNoHayBarra() {
+        let vacio = [AdminCanalHoy(clave: "web", monto: 0, boletos: 0, ordenes: 0)]
+        XCTAssertTrue(AdminHoyV2Vista.canalesDeHoy(vacio).isEmpty)
+    }
+
+    func testCadaCanalLlevaALaListaDeOrdenesDeSuCanal() {
+        XCTAssertEqual(AdminCanalHoy(clave: "web", monto: 1, boletos: 1, ordenes: 1).canalDeOrdenes, "WEB")
+        XCTAssertEqual(AdminCanalHoy(clave: "app", monto: 1, boletos: 1, ordenes: 1).canalDeOrdenes, "MOBILE")
+        XCTAssertEqual(AdminCanalHoy(clave: "taquilla", monto: 1, boletos: 1, ordenes: 1).canalDeOrdenes, "TAQUILLA")
+        XCTAssertEqual(AdminCanalHoy(clave: "other", monto: 1, boletos: 1, ordenes: 1).canalDeOrdenes, "OTHER")
+    }
+
+    func testEnSieteDiasLaBarraSigueSiendoLaDelResumen() throws {
+        let d = try leer(AdminHoyDatos.self, json)
+        XCTAssertTrue(AdminHoyV2Vista.canales(periodo: .sieteDias, datos: d, resumen: nil).isEmpty)
+        XCTAssertEqual(AdminHoyV2Vista.canales(periodo: .hoy, datos: d, resumen: nil).count, 3)
+    }
+}
+
+// MARK: Cancelar orden (API e58fd68a) e invitar por correo
+
+final class AdminCancelarEInvitarTests: XCTestCase {
+
+    func testSeCancelaTambienUnCobroFallido() {
+        XCTAssertTrue(AdminCancelacionCalculo.puedeCancelar(rol: "SUPER_ADMIN", estado: "FAILED"))
+        XCTAssertFalse(AdminCancelacionCalculo.puedeCancelar(rol: "ADMIN", estado: "COMPLETED"))
+        XCTAssertFalse(AdminCancelacionCalculo.puedeCancelar(rol: "ADMIN", estado: "CANCELLED"))
+    }
+
+    func testLeeCuantosApartadosSeLiberaron() throws {
+        let r = try leer(AdminCancelacionCalculo.Resultado.self, "{\"id\":\"o1\",\"publicId\":\"BT-1\",\"status\":\"CANCELLED\",\"holdsReleased\":3}")
+        XCTAssertEqual(r.liberados, 3)
+        let sin = try leer(AdminCancelacionCalculo.Resultado.self, "{\"id\":\"o1\",\"status\":\"CANCELLED\"}")
+        XCTAssertEqual(sin.liberados, 0)
+    }
+
+    func testElMensajeDeExitoDiceCuantosLugaresVuelvenALaVenta() {
+        XCTAssertTrue(AdminCancelacionCalculo.mensajeDeExito(liberados: 0).contains("No tenía lugares apartados"))
+        XCTAssertTrue(AdminCancelacionCalculo.mensajeDeExito(liberados: 1).contains("1 apartado"))
+        XCTAssertTrue(AdminCancelacionCalculo.mensajeDeExito(liberados: 4).contains("4 apartados"))
+    }
+
+    func testUnaOrdenCobradaPideReembolsoYNoSeCancela() {
+        let cobrada = ApiError(
+            codigo: 400, mensaje: "x", mensajeServidor: "Use refund for completed orders", razon: nil,
+            codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil)
+        XCTAssertTrue(AdminCancelacionCalculo.esOrdenYaCobrada(cobrada))
+        XCTAssertTrue(AdminCancelacionCalculo.mensajeDeError(cobrada).contains("reembolsa"))
+        let cambio = ApiError(
+            codigo: 400, mensaje: "x", mensajeServidor: "La orden cambió de estado; vuelve a cargarla.", razon: nil,
+            codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil)
+        XCTAssertFalse(AdminCancelacionCalculo.esOrdenYaCobrada(cambio))
+        XCTAssertTrue(AdminCancelacionCalculo.mensajeDeError(cambio).contains("cambió de estado"))
+    }
+
+    func testElCuerpoDeLaInvitacionVaLimpio() {
+        let cuerpo = AdminInvitacionCalculo.cuerpo(organizacionId: "o1", correo: "  Ana@Correo.COM ", rol: "TAQUILLA")
+        XCTAssertEqual(cuerpo["organizationId"] as? String, "o1")
+        XCTAssertEqual(cuerpo["email"] as? String, "ana@correo.com")
+        XCTAssertEqual(cuerpo["role"] as? String, "TAQUILLA")
+        XCTAssertEqual(AdminInvitacionCalculo.ruta, "auth/invitations")
+    }
+
+    func testLaInvitacionPideCorreoValidoYRol() {
+        XCTAssertNotNil(AdminInvitacionCalculo.problema(correo: "sin-arroba", rol: "TAQUILLA"))
+        XCTAssertNotNil(AdminInvitacionCalculo.problema(correo: "ana@correo.com", rol: ""))
+        XCTAssertNil(AdminInvitacionCalculo.problema(correo: "ana@correo.com", rol: "TAQUILLA"))
+    }
+
+    func testElAvisoDiceLaVerdadSobreElCorreo() throws {
+        let enviado = try leer(AdminInvitacionResultado.self, "{\"id\":\"i1\",\"email\":\"a@b.com\",\"emailed\":true}")
+        XCTAssertTrue(enviado.enviado)
+        let apagado = try leer(AdminInvitacionResultado.self, "{\"id\":\"i1\",\"email\":\"a@b.com\",\"emailed\":false}")
+        XCTAssertFalse(apagado.enviado)
+        let viejo = try leer(AdminInvitacionResultado.self, "{\"id\":\"i1\",\"email\":\"a@b.com\"}")
+        XCTAssertFalse(viejo.enviado)
+        XCTAssertTrue(AdminInvitacionCalculo.texto(correo: "a@b.com", enviado: true).contains("Le mandamos la invitación"))
+        XCTAssertTrue(AdminInvitacionCalculo.texto(correo: "a@b.com", enviado: false).contains("está apagado"))
+    }
+}
+
+// MARK: El promotor solo usa `promoter/*`
+
+final class AdminPermisosDelPromotorTests: XCTestCase {
+
+    func testUnPromotorNoVeNingunaCosaQueDeUn403() {
+        // El API deja a `PROMOTER` en `@Roles`, pero RolesGuard solo lo deja entrar a `promoter/*` y `client-hub`.
+        XCTAssertFalse(AdminVentaEnVivoCalculo.puedeOperar(rol: "PROMOTER"))
+        XCTAssertFalse(AdminMetaCalculo.puedeCambiar(rol: "PROMOTER"))
+        XCTAssertFalse(AdminListaEsperaCalculo.puedeAvisar(rol: "PROMOTER"))
+        XCTAssertFalse(AdminCuponesCalculo.puedeAdministrar(rol: "PROMOTER"))
+        XCTAssertFalse(AdminEquipoCalculo.puedeAdministrar(rol: "PROMOTER"))
+        XCTAssertFalse(AdminCancelacionCalculo.puedeCancelar(rol: "PROMOTER", estado: "PENDING"))
+    }
+
+    func testAdministracionSiLoVe() {
+        for rol in ["ADMIN", "SUPER_ADMIN"] {
+            XCTAssertTrue(AdminVentaEnVivoCalculo.puedeOperar(rol: rol))
+            XCTAssertTrue(AdminMetaCalculo.puedeCambiar(rol: rol))
+            XCTAssertTrue(AdminListaEsperaCalculo.puedeAvisar(rol: rol))
+            XCTAssertTrue(AdminCuponesCalculo.puedeAdministrar(rol: rol))
+            XCTAssertTrue(AdminEquipoCalculo.puedeAdministrar(rol: rol))
+        }
+    }
+
+    func testElEstadoDeCuentaUsaUnaRutaDelPortalDelPromotor() {
+        XCTAssertTrue(PromotorEstadoCuentaCalculo.ruta("e1").hasPrefix("promoter/"))
+        XCTAssertTrue(PromotorEstadoCuentaCalculo.rutaCsv("e1").hasPrefix("promoter/"))
     }
 }

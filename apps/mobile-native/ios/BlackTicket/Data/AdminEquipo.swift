@@ -72,10 +72,11 @@ enum AdminEquipoCalculo {
 
     static func rangoDe(_ rol: String?) -> Int { rango[(rol ?? "").uppercased()] ?? 0 }
 
-    /// Quién ve y maneja el equipo: los roles del API.
+    /// Quién ve y maneja el equipo: administración. El API también lista `PROMOTER`, pero un promotor solo entra a
+    /// `promoter/*` (`@PromoterPortal`) y `organization/:id/team` le da 403.
     static func puedeAdministrar(rol: String?) -> Bool {
         let r: String = (rol ?? "").uppercased()
-        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "PROMOTER"
+        return r == "ADMIN" || r == "SUPER_ADMIN"
     }
 
     /// Los roles que quien da el alta puede conceder: ninguno por encima del suyo.
@@ -145,6 +146,58 @@ enum AdminEquipoCalculo {
     }
 }
 
+// MARK: Invitar por correo
+
+/// `POST auth/invitations` `{ organizationId, email, role }` → la invitación + `emailed`. Es la puerta que el API deja para
+/// subir de rol: la persona entra con su correo y queda en el equipo. El correo solo sale si el servidor lo tiene
+/// encendido (`TEAM_INVITE_EMAILS_ENABLED`); apagado, la invitación igual queda guardada y `emailed` es `false`.
+struct AdminInvitacionResultado: Equatable {
+    let enviado: Bool
+}
+
+extension AdminInvitacionResultado: Decodable {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.contenedorDinamico()
+        self.enviado = c.booleano("emailed") ?? false
+    }
+}
+
+/// Lo que se enseña al terminar una invitación.
+struct AdminInvitacionHecha: Identifiable, Equatable {
+    let id = UUID()
+    let correo: String
+    let rol: String
+    let enviado: Bool
+}
+
+enum AdminInvitacionCalculo {
+    static let ruta = "auth/invitations"
+
+    /// El cuerpo del API; el correo va limpio y en minúsculas.
+    static func cuerpo(organizacionId: String, correo: String, rol: String) -> [String: Any] {
+        [
+            "organizationId": organizacionId,
+            "email": correo.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+            "role": rol,
+        ]
+    }
+
+    static func problema(correo: String, rol: String) -> String? {
+        if !AdminEquipoCalculo.correoValido(correo) { return "Revisa el correo: parece incompleto." }
+        if rol.isEmpty { return "Elige un rol." }
+        return nil
+    }
+
+    /// Lo que se le dice a quien invita: honesto sobre si el correo salió o no.
+    static func texto(correo: String, enviado: Bool) -> String {
+        if enviado {
+            return "Le mandamos la invitación a \(correo). Al entrar con ese correo queda en el equipo."
+        }
+        return "Quedó guardada la invitación para \(correo), pero el correo de invitaciones está apagado y no salió ningún aviso. "
+            + "Avísale tú: al entrar con ese correo queda en el equipo."
+    }
+}
+
 // MARK: Modelo
 
 /// Lo que se muestra una sola vez tras dar de alta.
@@ -163,6 +216,7 @@ final class AdminEquipoModelo {
     private(set) var creando = false
     var mensaje: MensajeHoja?
     var altaCreada: AdminAltaCreada?
+    var invitacionHecha: AdminInvitacionHecha?
 
     func cargar(api: ApiClient, organizacionId: String) async {
         pantalla.empezar()
@@ -203,6 +257,33 @@ final class AdminEquipoModelo {
                 texto = AdminErrores.mensaje(error)
             }
             mensaje = MensajeHoja.error(texto, titulo: "No se pudo dar de alta")
+            return false
+        }
+    }
+
+    /// Invita por correo (`auth/invitations`). `true` si quedó guardada la invitación; el resultado dice si el correo salió.
+    func invitar(api: ApiClient, organizacionId: String, borrador: AdminMiembroBorrador) async -> Bool {
+        guard !creando else { return false }
+        if let problema = AdminInvitacionCalculo.problema(correo: borrador.correo, rol: borrador.rol) {
+            mensaje = MensajeHoja.error(problema, titulo: "Revisa los datos")
+            return false
+        }
+        creando = true
+        defer { creando = false }
+        do {
+            let cuerpo: [String: Any] = AdminInvitacionCalculo.cuerpo(
+                organizacionId: organizacionId, correo: borrador.correo, rol: borrador.rol)
+            let resultado: AdminInvitacionResultado = try await api.post(
+                AdminInvitacionCalculo.ruta, json: cuerpo, como: AdminInvitacionResultado.self)
+            Haptica.exito()
+            invitacionHecha = AdminInvitacionHecha(
+                correo: borrador.correo.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                rol: borrador.rol, enviado: resultado.enviado)
+            return true
+        } catch {
+            if esCancelacion(error) { return false }
+            Haptica.error()
+            mensaje = MensajeHoja.error(AdminErrores.mensaje(error), titulo: "No se pudo invitar")
             return false
         }
     }

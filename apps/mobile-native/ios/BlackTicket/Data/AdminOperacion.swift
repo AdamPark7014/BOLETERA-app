@@ -132,10 +132,11 @@ enum AdminVentaEnVivoCalculo {
         enFila == 1 ? "1 persona en la fila" : "\(Formato.entero(enFila)) personas en la fila"
     }
 
-    /// Quién ve el tablero y los controles: los roles del API (`Roles('ADMIN','SUPER_ADMIN','PROMOTER')`).
+    /// Quién ve el tablero y los controles. El API lista también `PROMOTER`, pero un promotor solo entra a `promoter/*`
+    /// (`@PromoterPortal`): `admin/events/:id/onsale-ops` le da 403. Por eso aquí no cuenta.
     static func puedeOperar(rol: String?) -> Bool {
         let r: String = (rol ?? "").uppercased()
-        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "PROMOTER"
+        return r == "ADMIN" || r == "SUPER_ADMIN"
     }
 }
 
@@ -234,10 +235,10 @@ enum AdminMetaCalculo {
         return i.rounded() == i ? String(Int(i)) : String(i)
     }
 
-    /// Quién puede cambiar la meta: los roles del API.
+    /// Quién puede cambiar la meta: administración y mercadotecnia. El promotor queda fuera: `metrics/*` no es de su portal.
     static func puedeCambiar(rol: String?) -> Bool {
         let r: String = (rol ?? "").uppercased()
-        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "PROMOTER" || r == "MARKETING"
+        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "MARKETING"
     }
 }
 
@@ -390,10 +391,10 @@ enum AdminListaEsperaCalculo {
         return aviso.avisados == 1 ? "Avisamos a 1 persona." : "Avisamos a \(aviso.avisados) personas."
     }
 
-    /// Quién puede avisar: los roles del API (ver las cifras es más amplio, pero la hoja solo se abre para estos).
+    /// Quién puede avisar: administración. El promotor no entra a `waitlist/*` (solo a `promoter/*`).
     static func puedeAvisar(rol: String?) -> Bool {
         let r: String = (rol ?? "").uppercased()
-        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "PROMOTER"
+        return r == "ADMIN" || r == "SUPER_ADMIN"
     }
 }
 
@@ -577,16 +578,58 @@ enum AdminCancelacionCalculo {
         return ["reason": limpio.isEmpty ? "Cancelada desde la app" : limpio]
     }
 
-    /// Solo una orden SIN PAGAR se cancela. Una pagada se reembolsa (el API tampoco deja cancelarla).
+    /// Solo una orden SIN COBRAR se cancela: pendiente o con el cobro fallido. Una pagada se reembolsa (el API responde 400).
+    /// El promotor no cancela: `admin/orders/*` no es de su portal.
     static func puedeCancelar(rol: String?, estado: String?) -> Bool {
         let r: String = (rol ?? "").uppercased()
-        let roles: Set<String> = ["ADMIN", "SUPER_ADMIN", "PROMOTER", "TAQUILLA_SUPERVISOR"]
+        let roles: Set<String> = ["ADMIN", "SUPER_ADMIN", "TAQUILLA_SUPERVISOR"]
         guard roles.contains(r) else { return false }
-        return (estado ?? "").uppercased() == "PENDING"
+        let e: String = (estado ?? "").uppercased()
+        return e == "PENDING" || e == "FAILED"
+    }
+
+    /// Lo que dice el API al cancelar: `{ id, publicId, status, holdsReleased }`. `holdsReleased` = apartados que volvieron a
+    /// la venta.
+    struct Resultado: Equatable {
+        let liberados: Int
+    }
+
+    /// «Se liberaron 2 apartados…»: lo que la persona necesita saber de lo que pasó con los lugares.
+    static func mensajeDeExito(liberados: Int) -> String {
+        switch liberados {
+        case ..<1: return "La orden quedó cancelada. No tenía lugares apartados que liberar."
+        case 1: return "Se liberó 1 apartado: esos lugares vuelven a la venta."
+        default: return "Se liberaron \(liberados) apartados: esos lugares vuelven a la venta."
+        }
+    }
+
+    /// Un 400 al cancelar casi siempre es «ya se cobró» (se reembolsa, no se cancela) o «cambió de estado»: en los dos casos la
+    /// orden se vuelve a leer y la pantalla ofrece lo que sí se puede hacer.
+    static func esOrdenYaCobrada(_ error: Error) -> Bool {
+        guard let api = error as? ApiError, api.codigo == 400 else { return false }
+        let servidor: String = (api.mensajeServidor ?? "").lowercased()
+        return servidor.contains("refund") || servidor.contains("reembols")
+    }
+
+    static func mensajeDeError(_ error: Error) -> String {
+        if esOrdenYaCobrada(error) {
+            return "Esa orden ya se cobró, así que no se cancela: se reembolsa. La actualizamos para que puedas pedir el reembolso."
+        }
+        if let api = error as? ApiError, api.codigo == 400 {
+            return "La orden cambió de estado. La actualizamos: revisa cómo quedó."
+        }
+        return AdminErrores.mensaje(error)
     }
 
     static func mensajeDeConfirmacion(folio: String) -> String {
         "La orden \(folio) queda cancelada y no se cobra nada. Si la persona ya pagó, no la canceles: pide el reembolso."
+    }
+}
+
+extension AdminCancelacionCalculo.Resultado: Decodable {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.contenedorDinamico()
+        self.liberados = c.entero("holdsReleased") ?? 0
     }
 }
 

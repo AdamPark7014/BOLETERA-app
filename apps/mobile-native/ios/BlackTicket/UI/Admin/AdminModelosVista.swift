@@ -509,17 +509,24 @@ final class AdminOrdenDetalleModelo {
         accionEnCurso = .cancelar
         defer { accionEnCurso = nil }
         do {
-            _ = try await api.post(
+            let resultado: AdminCancelacionCalculo.Resultado = try await api.post(
                 AdminCancelacionCalculo.ruta(orden.id),
-                json: AdminCancelacionCalculo.cuerpo(motivo: motivo))
+                json: AdminCancelacionCalculo.cuerpo(motivo: motivo),
+                como: AdminCancelacionCalculo.Resultado.self)
             Haptica.exito()
             cambios += 1
-            mensaje = MensajeHoja.exito("Orden cancelada", detalle: "Sus boletos quedaron libres otra vez.")
+            mensaje = MensajeHoja.exito(
+                "Orden cancelada", detalle: AdminCancelacionCalculo.mensajeDeExito(liberados: resultado.liberados))
             await cargar(api: api, id: orden.id)
         } catch {
             if esCancelacion(error) { return }
             Haptica.error()
-            mensaje = MensajeHoja.error(AdminErrores.mensaje(error), titulo: "No se pudo cancelar la orden")
+            mensaje = MensajeHoja.error(AdminCancelacionCalculo.mensajeDeError(error), titulo: "No se pudo cancelar la orden")
+            // Si el API dice que la orden ya no es cancelable, se vuelve a leer: así aparece «Solicitar reembolso».
+            if let api400 = error as? ApiError, api400.codigo == 400 {
+                cambios += 1
+                await cargar(api: api, id: orden.id)
+            }
         }
     }
 }

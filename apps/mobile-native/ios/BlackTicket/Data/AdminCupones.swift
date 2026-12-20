@@ -228,10 +228,11 @@ enum AdminCuponesCalculo {
 
     static let cupoMaximo = 100
 
-    /// Quién crea y cambia cupones; el API lo vuelve a revisar. Los demás (recinto) solo los ven.
+    /// Quién crea y cambia cupones; el API lo vuelve a revisar. El promotor no: `campaigns/*` no es de su portal (solo
+    /// entra a `promoter/*`) y le daría 403.
     static func puedeAdministrar(rol: String?) -> Bool {
         let r: String = (rol ?? "").uppercased()
-        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "PROMOTER"
+        return r == "ADMIN" || r == "SUPER_ADMIN"
     }
 
     /// Los pasos que caben en cada estado.

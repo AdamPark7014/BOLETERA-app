@@ -343,7 +343,10 @@ struct AdminEventoFila: View {
 
     private var encabezado: some View {
         HStack(alignment: .top, spacing: 12) {
-            AdminCuadroFecha(iso: evento.inicia)
+            // El cartel del evento con la fecha como etiqueta (3:4). Sin imagen, el monograma del evento.
+            AdminCartelEvento(
+                id: evento.id, titulo: evento.titulo, imagen: evento.imagen, iso: evento.inicia,
+                ancho: apilada ? 56 : 64)
             textos
             if !apilada, let etiqueta {
                 etiquetaVista(etiqueta)
@@ -448,6 +451,7 @@ struct AdminEventoDetalleView: View {
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let ficha: AdminEventoFicha
     /// Abre la pestaña de órdenes ya filtrada por este evento (o por una de sus zonas).
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
@@ -580,7 +584,27 @@ struct AdminEventoDetalleView: View {
         return AdminSenalUnica.etiqueta(propia, estadoDeRitmo: ficha.estadoDeRitmo)
     }
 
-    private var cabecera: some View {
+    /// El arte del evento y, al lado, sus datos. Con letra grande el arte pasa arriba y los datos debajo, a todo el ancho.
+    @ViewBuilder private var cabecera: some View {
+        if Adaptable.esLetraGrande(tamanoLetra) {
+            VStack(alignment: .leading, spacing: 12) {
+                AdminCartelEvento(
+                    id: ficha.id, titulo: ficha.titulo, imagen: ficha.imagen, iso: ficha.inicia, ancho: 96,
+                    radio: BtRadio.md)
+                datosDeLaCabecera
+            }
+        } else {
+            HStack(alignment: .top, spacing: 14) {
+                AdminCartelEvento(
+                    id: ficha.id, titulo: ficha.titulo, imagen: ficha.imagen, iso: ficha.inicia, ancho: 96,
+                    radio: BtRadio.md)
+                datosDeLaCabecera
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var datosDeLaCabecera: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(AdminTextoSinCortes.sinHuerfano(ficha.titulo))
                 .font(Tipografia.texto(24, .bold))

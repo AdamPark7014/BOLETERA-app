@@ -49,6 +49,56 @@ extension AdminPorHora: Decodable {
     }
 }
 
+/// Lo vendido hoy por un canal: `byChannel.{web,app,taquilla,other}` = `{ amount, tickets, orders }`.
+struct AdminCanalHoy: Equatable, Identifiable {
+    /// `web`, `app`, `taquilla` u `other`, como los manda el API.
+    let clave: String
+    let monto: Double
+    let boletos: Int
+    let ordenes: Int
+
+    var id: String { clave }
+
+    /// El nombre del canal en las órdenes (`admin/orders?channel=`): así la barra de Hoy lleva a su lista filtrada.
+    var canalDeOrdenes: String {
+        switch clave {
+        case "web": return "WEB"
+        case "app": return "MOBILE"
+        case "taquilla": return "TAQUILLA"
+        default: return "OTHER"
+        }
+    }
+}
+
+private struct AdminCanalHoyRef: Decodable {
+    let monto: Double
+    let boletos: Int
+    let ordenes: Int
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.contenedorDinamico()
+        self.monto = c.numero("amount") ?? 0
+        self.boletos = c.entero("tickets") ?? 0
+        self.ordenes = c.entero("orders") ?? 0
+    }
+}
+
+/// `byChannel`: los cuatro grupos, siempre en el mismo orden.
+private struct AdminCanalesHoyRef: Decodable {
+    let filas: [AdminCanalHoy]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.contenedorDinamico()
+        var lista: [AdminCanalHoy] = []
+        for clave in ["web", "app", "taquilla", "other"] {
+            if let grupo = c.objeto(clave, de: AdminCanalHoyRef.self) {
+                lista.append(AdminCanalHoy(clave: clave, monto: grupo.monto, boletos: grupo.boletos, ordenes: grupo.ordenes))
+            }
+        }
+        self.filas = lista
+    }
+}
+
 /// `today`: lo de HOY, a la hora de México.
 struct AdminVentasHoy: Equatable {
     let monto: Double
@@ -56,6 +106,12 @@ struct AdminVentasHoy: Equatable {
     let ordenes: Int
     let ticketPromedio: Double
     let porHora: AdminPorHora
+    /// Ventas menos la comisión de la plataforma y menos los reembolsos de hoy (`net`). `nil` si el API todavía no lo manda.
+    var neto: Double? = nil
+    var comision: Double = 0
+    var reembolsos: Double = 0
+    /// Lo vendido por canal (`byChannel`). Vacío si el API todavía no lo manda.
+    var porCanal: [AdminCanalHoy] = []
 }
 
 extension AdminVentasHoy: Decodable {
@@ -66,6 +122,10 @@ extension AdminVentasHoy: Decodable {
         self.ordenes = c.entero("orders") ?? 0
         self.ticketPromedio = c.numero("avgOrder") ?? 0
         self.porHora = c.objeto("byHour", de: AdminPorHora.self) ?? AdminPorHora.vacio
+        self.neto = c.numero("net")
+        self.comision = c.numero("commission") ?? 0
+        self.reembolsos = c.numero("refunds") ?? 0
+        self.porCanal = c.objeto("byChannel", de: AdminCanalesHoyRef.self)?.filas ?? []
     }
 }
 

@@ -46,6 +46,8 @@ enum AdminHoyV2Vista {
             boletos = Formato.entero(datos.hoy.boletos)
             ordenes = Formato.entero(datos.hoy.ordenes)
             ticket = datos.hoy.ordenes > 0 ? AdminHoyCalculo.pesos(datos.hoy.ticketPromedio) : "—"
+            // El neto de hoy lo manda el mismo tablero: ventas − comisión − reembolsos de hoy.
+            if let netoDeHoy = datos.hoy.neto { neto = AdminHoyCalculo.pesos(netoDeHoy) }
         } else if let resumen {
             boletos = Formato.entero(Int(resumen.boletos.valor.rounded()))
             ordenes = Formato.entero(resumen.ordenes.enteroValor)
@@ -53,7 +55,7 @@ enum AdminHoyV2Vista {
                 ticket = resumen.ordenes.enteroValor > 0 ? AdminHoyCalculo.pesos(promedio.valor) : "—"
             }
         }
-        if let neta = resumen?.ingresosNetos {
+        if neto == "—", let neta = resumen?.ingresosNetos {
             neto = AdminHoyCalculo.pesos(neta.valor)
         }
         return [
@@ -62,6 +64,27 @@ enum AdminHoyV2Vista {
             AdminKpiV2Dato(id: "ticket", titulo: "Ticket promedio", valor: ticket, consulta: consulta),
             AdminKpiV2Dato(id: "neto", titulo: "Neto", valor: neto, consulta: consulta),
         ]
+    }
+
+    /// Lo vendido hoy por canal, listo para la barra: solo los que vendieron, el mayor primero, con su parte del total.
+    static func canalesDeHoy(_ canales: [AdminCanalHoy]) -> [AdminCanalIngreso] {
+        let conVenta: [AdminCanalHoy] = canales.filter { (c: AdminCanalHoy) -> Bool in c.monto > 0 }
+        let total: Double = conVenta.reduce(0) { (suma: Double, c: AdminCanalHoy) -> Double in suma + c.monto }
+        guard total > 0 else { return [] }
+        let ordenados: [AdminCanalHoy] = conVenta.sorted { (a: AdminCanalHoy, b: AdminCanalHoy) -> Bool in a.monto > b.monto }
+        return ordenados.map { (c: AdminCanalHoy) -> AdminCanalIngreso in
+            AdminCanalIngreso(clave: c.canalDeOrdenes, valor: c.monto, porcentaje: c.monto / total * 100)
+        }
+    }
+
+    /// Los canales que dibuja la barra: en «Hoy», los del tablero de hoy; en 7 y 30 días (o si el API de hoy no los manda),
+    /// los del resumen del periodo.
+    static func canales(periodo: AdminPeriodo, datos: AdminHoyDatos?, resumen: AdminResumen?) -> [AdminCanalIngreso] {
+        if periodo == .hoy, let datos {
+            let deHoy: [AdminCanalIngreso] = canalesDeHoy(datos.hoy.porCanal)
+            if !deHoy.isEmpty { return deHoy }
+        }
+        return resumen?.canales ?? []
     }
 
     /// La diferencia contra el periodo anterior (7 y 30 días), con las mismas palabras que la de hoy.
@@ -94,6 +117,8 @@ struct AdminHoyV2View: View {
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
     /// Abre la pestaña de órdenes con el buscador listo para escribir.
     let alBuscar: () -> Void
+    /// Los eventos de la lista de Eventos: de ahí salen el cartel y la sede de «Eventos en riesgo» (el ritmo no los trae).
+    var catalogo: [AdminEvento] = []
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
@@ -303,12 +328,15 @@ struct AdminHoyV2View: View {
 
     /// Canales y eventos en riesgo: salen debajo en los tres periodos, solo cuando ya llegaron.
     @ViewBuilder private var bloquesComunes: some View {
-        if let resumen = modelo.resumen.valor, !resumen.canales.isEmpty {
-            AdminCanalesV2(canales: resumen.canales, periodo: modelo.periodo, alVerOrdenes: alVerOrdenes)
+        let canales: [AdminCanalIngreso] = AdminHoyV2Vista.canales(
+            periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: modelo.resumen.valor)
+        if !canales.isEmpty {
+            AdminCanalesV2(canales: canales, periodo: modelo.periodo, alVerOrdenes: alVerOrdenes)
         }
         if let eventos = modelo.ritmo.valor {
-            AdminEventosEnRiesgo(eventos: eventos, alAbrir: { (evento: AdminRitmoEvento) in
-                fichaAbierta = AdminEventoFicha.combinar(evento: nil, ritmo: evento)
+            AdminEventosEnRiesgo(eventos: eventos, catalogo: catalogo, alAbrir: { (evento: AdminRitmoEvento) in
+                let completo: AdminEvento? = catalogo.first(where: { (e: AdminEvento) -> Bool in e.id == evento.id })
+                fichaAbierta = AdminEventoFicha.combinar(evento: completo, ritmo: evento)
             }, alVerEventos: alVerEventos)
         }
     }
@@ -958,6 +986,8 @@ struct AdminCanalesV2: View {
 struct AdminEventosEnRiesgo: View {
     @Environment(\.piel) private var piel
     let eventos: [AdminRitmoEvento]
+    /// Los eventos completos, para el cartel (el ritmo de ventas no lo trae). Puede venir vacío.
+    var catalogo: [AdminEvento] = []
     let alAbrir: (AdminRitmoEvento) -> Void
     let alVerEventos: () -> Void
 
@@ -966,9 +996,12 @@ struct AdminEventosEnRiesgo: View {
         if !enAlerta.isEmpty {
             let visibles: [AdminRitmoEvento] = Array(enAlerta.prefix(3))
             VStack(alignment: .leading, spacing: Esp.s) {
-                GrupoBT(titulo: "Eventos en riesgo", filas: visibles.map { (evento: AdminRitmoEvento) -> DatosFila in
-                    datos(de: evento)
-                })
+                AdminV2TituloGrupo(texto: "Eventos en riesgo")
+                VStack(spacing: Esp.s) {
+                    ForEach(visibles) { (evento: AdminRitmoEvento) in
+                        fila(evento)
+                    }
+                }
                 if enAlerta.count > visibles.count {
                     BotonBT(titulo: "Ver los \(enAlerta.count) eventos", estilo: .texto, accion: alVerEventos)
                 }
@@ -976,14 +1009,41 @@ struct AdminEventosEnRiesgo: View {
         }
     }
 
-    private func datos(de evento: AdminRitmoEvento) -> DatosFila {
-        var d = DatosFila(titulo: evento.titulo)
-        d.icono = "ph_warning"
-        d.subtitulo = detalle(evento)
-        d.peligro = evento.riesgo == .critico
-        d.subtituloCompleto = true
-        d.accion = { alAbrir(evento) }
-        return d
+    private func fila(_ evento: AdminRitmoEvento) -> some View {
+        let colores: BtColores = piel.bt
+        let completo: AdminEvento? = catalogo.first(where: { (e: AdminEvento) -> Bool in e.id == evento.id })
+        let critico: Bool = evento.riesgo == .critico
+        let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+        return Button {
+            alAbrir(evento)
+        } label: {
+            HStack(spacing: Esp.m) {
+                AdminCartel(id: evento.id, titulo: evento.titulo, imagen: completo?.imagen, ancho: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(evento.titulo)
+                        .btRol(BtLetra.bodyStrong)
+                        .foregroundStyle(colores.text1)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                    Text(detalle(evento))
+                        .btRol(BtLetra.caption)
+                        .foregroundStyle(critico ? colores.danger : colores.text2)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(3)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                IconoBT("ph_caret_right", tam: 16)
+                    .foregroundStyle(colores.text3)
+            }
+            .padding(Esp.m)
+            .frame(maxWidth: .infinity, minHeight: BtTamano.fila, alignment: .leading)
+            .background(colores.surface1, in: forma)
+            .overlay(forma.stroke(colores.hairline, lineWidth: 1))
+            .contentShape(forma)
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Abre el detalle del evento")
     }
 
     /// «Va en 18 % y debería ir en 40 % · empieza en 5 días».

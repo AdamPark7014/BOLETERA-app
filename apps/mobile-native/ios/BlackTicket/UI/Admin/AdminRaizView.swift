@@ -106,7 +106,8 @@ struct AdminRaizView: View {
                 modelo: hoy,
                 alVerEventos: { irAEventos() },
                 alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) },
-                alBuscar: { buscar() })
+                alBuscar: { buscar() },
+                catalogo: eventos.lista.valor ?? [])
         case .eventos:
             AdminEventosView(
                 modelo: eventos,

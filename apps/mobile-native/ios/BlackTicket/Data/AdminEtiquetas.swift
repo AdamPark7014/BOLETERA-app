@@ -82,6 +82,8 @@ enum AdminEtiquetas {
         case "VIP": return "VIP"
         case "RESALE": return "Reventa"
         case "API": return "Integración"
+        // El grupo «otros» del tablero de Hoy (`byChannel.other`): todo lo que no es web, app ni taquilla.
+        case "OTHER": return "Otros"
         case "": return "Sin canal"
         default: return humanizar(canal)
         }
