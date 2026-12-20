@@ -120,6 +120,8 @@ struct FilaDePuertaEnVivo: Equatable, Identifiable {
     /// Con signo solo en la fila de este aparato (una salida sin confirmar puede restar a lo que cuenta el servidor).
     let dentro: Int
     let esteAparato: Bool
+    /// Cuántos rebotaron en esta puerta por ser la equivocada (`wrongGate`). 0 si el API no lo manda o es la fila de este aparato.
+    var rebotes = 0
 }
 
 /// Todo lo que En vivo enseña, con una sola base: servidor + lo de este aparato que el servidor aún no cuenta.
@@ -184,7 +186,8 @@ enum EnVivoPuerta {
             : 0
         var filas: [FilaDePuertaEnVivo] = porPuerta.map { (p: PuertaPorPuerta) -> FilaDePuertaEnVivo in
             FilaDePuertaEnVivo(
-                id: p.id, nombre: p.nombre, entraron: p.entraron, salieron: p.salieron, dentro: p.dentro, esteAparato: false
+                id: p.id, nombre: p.nombre, entraron: p.entraron, salieron: p.salieron, dentro: p.dentro, esteAparato: false,
+                rebotes: p.rebotes
             )
         }
         if entradasLocales + salidasLocales > 0 {

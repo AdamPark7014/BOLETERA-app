@@ -63,6 +63,77 @@ enum LinternaPuerta {
     }
 }
 
+// MARK: Zoom y enfoque (P5)
+
+/// Zoom y enfoque de la cámara trasera, a mano: el QR de un boleto en una pantalla lejana o con poca luz se lee mejor con
+/// zoom, y un toque sobre la imagen vuelve a enfocar. Usa el mismo dispositivo que la linterna y que los dos lectores.
+enum ControlCamaraPuerta {
+    private static var dispositivo: AVCaptureDevice? {
+        AVCaptureDevice.default(for: .video)
+    }
+
+    /// El zoom más grande que esta cámara ofrece (1 si no hay cámara).
+    static var zoomMaximo: CGFloat {
+        guard let d = dispositivo else { return 1 }
+        return ReglasCamara.limitarZoom(d.maxAvailableVideoZoomFactor, minimo: 1, maximo: ReglasCamara.zoomMaximoOfrecido)
+    }
+
+    /// Pone el zoom pedido (dentro de lo que la cámara admite) y devuelve el que quedó.
+    @discardableResult
+    static func ponerZoom(_ pedido: CGFloat) -> CGFloat {
+        guard let d = dispositivo else { return 1 }
+        let zoom = ReglasCamara.limitarZoom(pedido, minimo: d.minAvailableVideoZoomFactor, maximo: d.maxAvailableVideoZoomFactor)
+        do {
+            try d.lockForConfiguration()
+            defer { d.unlockForConfiguration() }
+            d.videoZoomFactor = zoom
+            return zoom
+        } catch {
+            return d.videoZoomFactor
+        }
+    }
+
+    /// Enfoca y expone en un punto de interés (0…1, ya girado para el sensor). Pasado un momento vuelve al enfoque continuo.
+    static func enfocar(en punto: CGPoint) {
+        guard let d = dispositivo else { return }
+        do {
+            try d.lockForConfiguration()
+            defer { d.unlockForConfiguration() }
+            if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = punto }
+            if d.isFocusModeSupported(.autoFocus) { d.focusMode = .autoFocus }
+            if d.isExposurePointOfInterestSupported { d.exposurePointOfInterest = punto }
+            if d.isExposureModeSupported(.autoExpose) { d.exposureMode = .autoExpose }
+        } catch {
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard let d2 = AVCaptureDevice.default(for: .video) else { return }
+            do {
+                try d2.lockForConfiguration()
+                defer { d2.unlockForConfiguration() }
+                if d2.isFocusModeSupported(.continuousAutoFocus) { d2.focusMode = .continuousAutoFocus }
+                if d2.isExposureModeSupported(.continuousAutoExposure) { d2.exposureMode = .continuousAutoExposure }
+            } catch {
+                return
+            }
+        }
+    }
+
+    /// Cómo está girada la pantalla ahora: decide de qué lado cae un toque sobre la imagen.
+    @MainActor
+    static var orientacion: OrientacionDeVisor {
+        let escenas: [UIWindowScene] = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let actual: UIInterfaceOrientation = escenas.first?.interfaceOrientation ?? UIInterfaceOrientation.portrait
+        switch actual {
+        case .landscapeRight: return .horizontalDerecha
+        case .landscapeLeft: return .horizontalIzquierda
+        case .portraitUpsideDown: return .invertida
+        default: return .vertical
+        }
+    }
+}
+
 // MARK: Qué lector usar
 
 enum SoportePuertaCamara {

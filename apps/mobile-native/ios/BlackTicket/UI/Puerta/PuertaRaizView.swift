@@ -25,6 +25,8 @@ struct PuertaRaizView: View {
     var body: some View {
         // El `.id` crea un modelo nuevo si cambia la cuenta (otra persona entra en el mismo teléfono).
         PuertaContenedorView()
+            // Puerta v2: Noche por omisión y Marfil si se elige (la raíz de la app pone la piel azul de antes).
+            .conPielDePuerta()
             .id(sesion.usuario?.id ?? "sin-cuenta")
     }
 }
@@ -37,6 +39,7 @@ struct PuertaContenedorView: View {
     @State var seleccion: String = PuertaDestino.escanear.rawValue
     @State var modelo = PuertaModelo()
     @State var red = MonitorRedPuerta()
+    @State var eligiendoTema = false
 
     static let items: [ItemPestana] = [
         ItemPestana(id: PuertaDestino.escanear.rawValue, titulo: "Escanear", icono: "qrcode.viewfinder", color: ColoresPuerta.escanear),
@@ -59,6 +62,20 @@ struct PuertaContenedorView: View {
         )
     }
 
+    private var hojaPuertas: Binding<Bool> {
+        Binding<Bool>(
+            get: { modelo.mostrandoPuertas },
+            set: { (nuevo: Bool) in modelo.mostrandoPuertas = nuevo }
+        )
+    }
+
+    private var hojaCodigo: Binding<Bool> {
+        Binding<Bool>(
+            get: { modelo.mostrandoCodigo },
+            set: { (nuevo: Bool) in modelo.mostrandoCodigo = nuevo }
+        )
+    }
+
     var body: some View {
         MarcoConBarra(
             items: Self.items, seleccion: $seleccion, alto: 64, tamanoTexto: QuioscoPuerta.letraMinima, tamanoIcono: 24
@@ -74,13 +91,23 @@ struct PuertaContenedorView: View {
         .lineLimit(1)
         .minimumScaleFactor(PestanasPuertaR8.escalaMinimaDeRotulo)
         .overlay { DestelloPuertaView(veredicto: modelo.veredicto) }
-        .overlay(alignment: .bottom) { capaVeredicto }
-        .animation(.easeOut(duration: 0.22), value: modelo.veredicto?.id)
+        // El veredicto cubre TODA la pantalla (también la barra de pestañas): se lee de lejos y no se confunde con nada.
+        .overlay { capaVeredicto }
+        .animation(.easeOut(duration: 0.18), value: modelo.veredicto?.id)
         .sheet(isPresented: hojaCambiarFuncion) {
             HojaCambiarFuncionPuertaView(modelo: modelo)
         }
         .sheet(isPresented: hojaHistorial) {
             HojaHistorialPuertaView(modelo: modelo)
+        }
+        .sheet(isPresented: hojaPuertas) {
+            HojaPuertasPuertaView(modelo: modelo)
+        }
+        .sheet(isPresented: hojaCodigo) {
+            HojaCodigoManualPuertaView(modelo: modelo)
+        }
+        .hojaEleccion($eligiendoTema, titulo: "Tema de la puerta", opciones: opcionesDeTema) { (opcion: OpcionHoja) in
+            Apariencia.compartida.elegir(opcion.clave == "claro" ? ModoApariencia.claro : ModoApariencia.oscuro)
         }
         .task {
             await modelo.iniciar(api: sesion.api, usuarioId: sesion.usuario?.id ?? "sin-cuenta")
@@ -178,6 +205,24 @@ struct PuertaContenedorView: View {
             colorIcono: ColoresPuerta.perfil,
             accion: { modelo.confirmandoCambioFuncion = true }
         )
+        let tema = DatosFila(
+            titulo: "Tema",
+            icono: "circle.lefthalf.filled",
+            valor: temaActualEsMarfil ? "Marfil" : "Noche",
+            colorIcono: ColoresPuerta.perfil,
+            accion: { eligiendoTema = true }
+        )
+        var abrirPuertas: (() -> Void)? = nil
+        if !modelo.puertas.isEmpty {
+            abrirPuertas = { modelo.mostrandoPuertas = true }
+        }
+        let miPuerta = DatosFila(
+            titulo: "Mi puerta",
+            icono: "door.left.hand.open",
+            valor: modelo.puertas.isEmpty ? "Sin puertas" : (modelo.puertaElegida?.nombre ?? "Elige tu puerta"),
+            colorIcono: ColoresPuerta.perfil,
+            accion: abrirPuertas
+        )
         let filasDeSesion: [DatosFila] = [
             filaDeSesion("Escaneos", "qrcode.viewfinder", r.escaneos),
             filaDeSesion("Entradas", "arrow.down.circle.fill", r.entradas),
@@ -187,15 +232,31 @@ struct PuertaContenedorView: View {
         ]
         return [
             GrupoPerfil(titulo: PuertaFormatos.tituloDeSesion(aparato: TextosSalida.aparatoActual()), filas: filasDeSesion),
-            GrupoPerfil(titulo: "Función de hoy", filas: [funcion, cambiar]),
+            GrupoPerfil(titulo: "Función de hoy", filas: [funcion, miPuerta, cambiar]),
+            GrupoPerfil(titulo: "Pantalla", filas: [tema]),
+        ]
+    }
+
+    /// ¿Se está viendo en Marfil? Sin elegir, Noche.
+    private var temaActualEsMarfil: Bool {
+        let apariencia: Apariencia = Apariencia.compartida
+        return apariencia.eligio && apariencia.modo == .claro
+    }
+
+    private var opcionesDeTema: [OpcionHoja] {
+        [
+            OpcionHoja(
+                clave: "oscuro", titulo: "Noche", detalle: "Fondo oscuro, para el evento de noche", elegida: !temaActualEsMarfil
+            ),
+            OpcionHoja(clave: "claro", titulo: "Marfil", detalle: "Fondo claro, como de día", elegida: temaActualEsMarfil),
         ]
     }
 
     /// El veredicto va encima de todo (también de la barra) para que se vea desde cualquier pestaña.
     @ViewBuilder private var capaVeredicto: some View {
         if let actual = modelo.veredicto {
-            VeredictoPuertaView(veredicto: actual, alCerrar: { modelo.descartar(actual.id) })
-                .transition(.move(edge: .bottom))
+            VeredictoPuertaView(veredicto: actual, puertas: modelo.puertas, alCerrar: { modelo.descartar(actual.id) })
+                .transition(.opacity)
         }
     }
 }

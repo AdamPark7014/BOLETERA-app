@@ -1,0 +1,457 @@
+import SwiftUI
+import UIKit
+
+// Piezas nuevas de la Puerta v2: elegir mi puerta (P1), lector externo (P2), código a mano (P3), el aviso para deshacer una
+// entrada (P4) y los botones de ayuda de la cámara (P5).
+
+// MARK: Tema de la puerta (Noche y Marfil)
+
+/// La Puerta v2 se ve en Noche (la marca) y, si quien la usa lo elige, en Marfil: las mismas pieles del comprador. Sin elegir,
+/// Noche: el portero trabaja de noche. `RootView` pone la piel azul de siempre; esta capa la cambia solo para la puerta
+/// (la raíz de la app no se toca).
+struct PielDePuertaModificador: ViewModifier {
+    @Environment(\.colorScheme) private var esquemaDelSistema
+
+    func body(content: Content) -> some View {
+        let apariencia: Apariencia = Apariencia.compartida
+        let modo: ModoApariencia = apariencia.eligio ? apariencia.modo : ModoApariencia.oscuro
+        let oscuro: Bool = modo.resolverOscuro(sistemaOscuro: esquemaDelSistema == .dark)
+        let piel: Piel = Pieles.de(.comprador, oscuro: oscuro)
+        let esquema: ColorScheme = oscuro ? ColorScheme.dark : ColorScheme.light
+        return content
+            .environment(\.piel, piel)
+            .tint(piel.acento)
+            .preferredColorScheme(esquema)
+    }
+}
+
+extension View {
+    /// La piel de la Puerta v2: Noche por omisión, Marfil si se eligió.
+    func conPielDePuerta() -> some View {
+        modifier(PielDePuertaModificador())
+    }
+}
+
+// MARK: Mi puerta (P1)
+
+/// El chip de «mi puerta» de Escanear: dice cuál es («Puerta Norte») o pide elegirla («Elige tu puerta»). Un toque abre la hoja.
+@MainActor
+struct ChipMiPuertaView: View {
+    let modelo: PuertaModelo
+    @Environment(\.piel) var piel
+
+    var body: some View {
+        if let texto = modelo.textoDeMiPuerta {
+            let pide: Bool = modelo.pideElegirPuerta
+            Button {
+                modelo.mostrandoPuertas = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "door.left.hand.open")
+                        .font(.system(size: 18, weight: .semibold))
+                        .accessibilityHidden(true)
+                    Text(texto)
+                        .font(Tipo.cuerpoSemi)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .bold))
+                        .accessibilityHidden(true)
+                }
+                .letraAcotada()
+                .foregroundStyle(pide ? piel.sobreAcento : Color.white)
+                .padding(.horizontal, 14)
+                .frame(minHeight: Alto.boton)
+                .background(
+                    pide ? piel.acento : Color.black.opacity(0.6),
+                    in: Capsule()
+                )
+                .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 2))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityLabel(pide ? "Elige tu puerta" : "Mi puerta: \(texto). Toca para cambiarla")
+            .accessibilityIdentifier("puerta.puertas.chip")
+        }
+    }
+}
+
+/// «Elige tu puerta»: la lista de puertas de la función. La que se elige se manda en cada escaneo (`zoneId`) y se guarda en
+/// el teléfono por función; con reglas por puerta, un boleto en la puerta equivocada rebota.
+@MainActor
+struct HojaPuertasPuertaView: View {
+    let modelo: PuertaModelo
+    @Environment(\.piel) var piel
+    @Environment(\.dismiss) var cerrar
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
+
+    private var detentes: Set<PresentationDetent> {
+        Adaptable.esLetraGrande(tamanoDeLetra) ? Set<PresentationDetent>([.large]) : Set<PresentationDetent>([.medium, .large])
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            Text("Elige tu puerta")
+                .font(Tipo.grande)
+                .foregroundStyle(piel.tinta)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(PuertaTextosV2.explicacionDePuertas(reglas: modelo.reglasDePuerta))
+                .font(Tipo.cuerpo)
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack(spacing: Esp.s) {
+                    ForEach(modelo.puertas) { (puerta: PuertaDeAcceso) in
+                        fila(puerta)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            if modelo.puertaElegidaId != nil {
+                BotonBT(titulo: "Quitar mi puerta", estilo: .secundario) {
+                    modelo.elegirPuerta(nil)
+                }
+                .accessibilityIdentifier("puerta.puertas.quitar")
+            }
+            BotonBT(titulo: "Cerrar", estilo: .secundario) { cerrar() }
+                .accessibilityIdentifier("puerta.puertas.cerrar")
+        }
+        .padding(Esp.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(piel.fondo.ignoresSafeArea())
+        .presentationDetents(detentes)
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("puerta.puertas.hoja")
+    }
+
+    private func fila(_ puerta: PuertaDeAcceso) -> some View {
+        let elegida: Bool = puerta.id == modelo.puertaElegidaId
+        let forma = RoundedRectangle(cornerRadius: Radio.campo, style: .continuous)
+        return Button {
+            modelo.elegirPuerta(puerta.id)
+        } label: {
+            HStack(spacing: Esp.m) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(puerta.nombre)
+                        .font(Tipo.cuerpoNegrita)
+                        .foregroundStyle(piel.tinta)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let etiqueta = puerta.etiqueta {
+                        Text(etiqueta)
+                            .font(Tipo.secundario)
+                            .foregroundStyle(piel.tintaSuave)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if elegida {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(piel.acento)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, Esp.m)
+            .padding(.vertical, Esp.s)
+            .frame(maxWidth: .infinity, minHeight: Alto.fila, alignment: .leading)
+            .background(piel.superficie, in: forma)
+            .overlay(forma.stroke(elegida ? piel.acento : piel.borde, lineWidth: elegida ? 2 : 1))
+            .contentShape(forma)
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(puerta.nombre + (puerta.etiqueta.map { (e: String) -> String in ". " + e } ?? ""))
+        .accessibilityAddTraits(elegida ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
+        .accessibilityIdentifier("puerta.puertas.fila.\(puerta.id)")
+    }
+}
+
+// MARK: Código a mano (P3)
+
+/// «Código a mano»: para el boleto que no se deja leer (pantalla rota, papel arrugado). Se escribe el código del boleto
+/// («BT-7K2M9») y va al servidor como `ticketCode`; el veredicto sale igual que con la cámara. Necesita señal: un código
+/// escrito no lleva firma que se pueda comprobar en el teléfono.
+@MainActor
+struct HojaCodigoManualPuertaView: View {
+    let modelo: PuertaModelo
+    @Environment(\.piel) var piel
+    @Environment(\.dismiss) var cerrar
+    @State private var texto = ""
+    @FocusState private var enfocado: Bool
+
+    private var codigo: String { CodigoManual.normalizar(texto) }
+    private var valido: Bool { CodigoManual.esValido(codigo) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            Text("Código a mano")
+                .font(Tipo.grande)
+                .foregroundStyle(piel.tinta)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text("Escribe el código que viene en el boleto, por ejemplo BT-7K2M9.")
+                .font(Tipo.cuerpo)
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField("BT-7K2M9", text: $texto)
+                .font(Tipo.subtitulo)
+                .foregroundStyle(piel.tinta)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled(true)
+                .keyboardType(.asciiCapable)
+                .submitLabel(.go)
+                .focused($enfocado)
+                .onSubmit { enviar() }
+                .padding(.horizontal, Esp.m)
+                .frame(minHeight: Alto.campo)
+                .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radio.campo, style: .continuous)
+                        .stroke(enfocado ? piel.acento : piel.borde, lineWidth: enfocado ? 2 : 1)
+                )
+                .accessibilityLabel("Código del boleto")
+                .accessibilityIdentifier("puerta.codigo.campo")
+            if let problema = CodigoManual.problema(codigo) {
+                Text(problema)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.peligro)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("puerta.codigo.problema")
+            }
+            if !modelo.hayRed {
+                Text("Sin señal: un código escrito necesita señal. Con la cámara se valida con la lista del teléfono.")
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.aviso)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            BotonBT(titulo: modelo.modo == .entrada ? "Validar entrada" : "Registrar salida", icono: "checkmark.circle") {
+                enviar()
+            }
+            .disabled(!valido)
+            .accessibilityIdentifier("puerta.codigo.enviar")
+            BotonBT(titulo: "Cancelar", estilo: .secundario) { cerrar() }
+                .accessibilityIdentifier("puerta.codigo.cancelar")
+        }
+        .padding(Esp.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(piel.fondo.ignoresSafeArea())
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .task {
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            enfocado = true
+        }
+    }
+
+    private func enviar() {
+        let listo: String = codigo
+        guard CodigoManual.esValido(listo) else { return }
+        cerrar()
+        _ = modelo.leidoPorCodigo(listo)
+    }
+}
+
+// MARK: Deshacer una entrada (P4)
+
+/// «Entrada marcada · Deshacer»: queda a la vista unos segundos después de cada entrada, para corregir un error al momento.
+/// Si ya pasó, la fila del historial lo sigue ofreciendo mientras el API lo permita (10 min).
+@MainActor
+struct BarraDeshacerPuertaView: View {
+    let modelo: PuertaModelo
+    @Environment(\.piel) var piel
+
+    var body: some View {
+        if let aviso = modelo.avisoDeshacer {
+            tarjeta {
+                Text(aviso)
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.tinta)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .task(id: aviso) {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if !Task.isCancelled { modelo.limpiarAvisoDeshacer() }
+            }
+            .accessibilityIdentifier("puerta.deshacer.aviso")
+        } else if let entrada = modelo.entradaDeshacible {
+            tarjeta {
+                HStack(spacing: Esp.s) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entrada.accion == .reingreso ? "Reingreso marcado" : "Entrada marcada")
+                            .font(Tipo.cuerpoNegrita)
+                            .foregroundStyle(piel.tinta)
+                        if let nombre = entrada.nombre, !nombre.isEmpty {
+                            Text(nombre)
+                                .font(Tipo.secundario)
+                                .foregroundStyle(piel.tintaSuave)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        Task { await modelo.deshacerUltimaEntrada() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if modelo.deshaciendo {
+                                ProgressView().tint(piel.sobreAcento)
+                            } else {
+                                Image(systemName: "arrow.uturn.backward")
+                                    .font(.system(size: 16, weight: .bold))
+                                    .accessibilityHidden(true)
+                            }
+                            Text("Deshacer")
+                                .font(Tipo.cuerpoNegrita)
+                        }
+                        .foregroundStyle(piel.sobreAcento)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: Alto.toque)
+                        .background(piel.acento, in: Capsule())
+                    }
+                    .buttonStyle(EstiloPresionado())
+                    .disabled(modelo.deshaciendo)
+                    .accessibilityLabel("Deshacer la entrada")
+                    .accessibilityIdentifier("puerta.deshacer.boton")
+                }
+            }
+            .task(id: entrada.id) {
+                try? await Task.sleep(nanoseconds: UInt64(ReglasDeshacer.segundosDelAviso * 1_000_000_000))
+                if !Task.isCancelled { modelo.soltarDeshacer(entrada.id) }
+            }
+            .accessibilityIdentifier("puerta.deshacer.barra")
+        }
+    }
+
+    private func tarjeta<Contenido: View>(@ViewBuilder _ contenido: () -> Contenido) -> some View {
+        contenido()
+            .padding(.horizontal, Esp.m)
+            .padding(.vertical, Esp.s)
+            .frame(maxWidth: .infinity, minHeight: Alto.boton)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .shadow(color: Color.black.opacity(0.25), radius: 12, x: 0, y: 4)
+    }
+}
+
+// MARK: Lector externo (P2)
+
+/// Una vista invisible que recibe lo que teclea un lector externo (pistola Bluetooth o USB en modo teclado, o un teclado de
+/// iPad): junta las teclas y, al llegar Enter, entrega la lectura completa. No molesta a nadie: no se ve ni se toca. Solo
+/// escucha mientras `activo` y mientras ningún campo de texto tenga el teclado.
+struct LectorExternoPuertaView: UIViewRepresentable {
+    var activo: Bool
+    let alLeer: (String) -> Void
+
+    func makeUIView(context: Context) -> VistaLectorExterno {
+        let vista = VistaLectorExterno()
+        vista.alLeer = alLeer
+        vista.activo = activo
+        return vista
+    }
+
+    func updateUIView(_ vista: VistaLectorExterno, context: Context) {
+        vista.alLeer = alLeer
+        vista.activo = activo
+        vista.reclamarFoco()
+    }
+}
+
+final class VistaLectorExterno: UIView {
+    var alLeer: ((String) -> Void)?
+    var activo = true
+    private var buffer = BufferLectorExterno()
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = false
+        backgroundColor = UIColor.clear
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        isAccessibilityElement = false
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        reclamarFoco()
+    }
+
+    /// Pide ser quien recibe las teclas; si un campo de texto la tiene, se espera a que la suelte.
+    func reclamarFoco() {
+        guard activo, window != nil, !isFirstResponder else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let yo = self, yo.activo, yo.window != nil, !yo.isFirstResponder else { return }
+            _ = yo.becomeFirstResponder()
+        }
+    }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard activo else {
+            super.pressesBegan(presses, with: event)
+            return
+        }
+        var atendida = false
+        for press in presses {
+            guard let tecla = press.key else { continue }
+            var caracteres: String = tecla.characters
+            if tecla.keyCode == UIKeyboardHIDUsage.keyboardReturnOrEnter || tecla.keyCode == UIKeyboardHIDUsage.keypadEnter {
+                caracteres = "\n"
+            }
+            if caracteres.isEmpty { continue }
+            atendida = true
+            let ahoraMs = Int64(ProcessInfo.processInfo.systemUptime * 1000)
+            if let lectura = buffer.agregar(caracteres, ahoraMs: ahoraMs) {
+                alLeer?(lectura)
+            }
+        }
+        if !atendida { super.pressesBegan(presses, with: event) }
+    }
+}
+
+// MARK: Botones de ayuda de la cámara (P3, P5)
+
+/// Un botón de 56 pt en forma de píldora sobre la cámara: ícono y rótulo («1×», «Código»).
+@MainActor
+struct BotonPildoraPuerta: View {
+    let icono: String
+    let rotulo: String
+    /// Lo que lee VoiceOver.
+    let etiqueta: String
+    var activo = false
+    let identificador: String
+    let accion: () -> Void
+    @Environment(\.piel) var piel
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: 8) {
+                Image(systemName: icono)
+                    .font(.system(size: 20, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(rotulo)
+                    .font(Tipo.cuerpoSemi)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .letraAcotada()
+            .foregroundStyle(activo ? piel.sobreAcento : Color.white)
+            .padding(.horizontal, 16)
+            .frame(minWidth: Alto.boton, minHeight: Alto.boton)
+            .background(activo ? piel.acento : Color.black.opacity(0.6), in: Capsule())
+            .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 2))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel(etiqueta)
+        .accessibilityIdentifier(identificador)
+    }
+}

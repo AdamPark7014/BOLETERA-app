@@ -92,15 +92,17 @@ struct PuertaBoleto: Decodable, Equatable {
     let tipoComprador: String?
     /// Lo que la puerta debe revisar antes de dejar pasar («Credencial INAPAM vigente»).
     let nota: String?
+    /// El id del boleto, si el API lo manda (`id` o `ticketId`); sirve para deshacer una entrada. Hoy el escaneo no lo trae.
+    let idBoleto: String?
 
     enum CodingKeys: String, CodingKey {
-        case code, section, row, seatNumber, eventTitle, holderName, ticketType, buyerType, doorNote
+        case code, section, row, seatNumber, eventTitle, holderName, ticketType, buyerType, doorNote, id, ticketId
     }
 
     init(
         codigo: String = "", seccion: String? = nil, fila: String? = nil, asiento: String? = nil,
         funcion: String? = nil, titular: String? = nil, tipo: String? = nil,
-        tipoComprador: String? = nil, nota: String? = nil
+        tipoComprador: String? = nil, nota: String? = nil, idBoleto: String? = nil
     ) {
         self.codigo = codigo
         self.seccion = seccion
@@ -111,10 +113,12 @@ struct PuertaBoleto: Decodable, Equatable {
         self.tipo = tipo
         self.tipoComprador = tipoComprador
         self.nota = nota
+        self.idBoleto = idBoleto
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.idBoleto = c.texto(.ticketId) ?? c.texto(.id)
         self.codigo = c.texto(.code) ?? ""
         self.seccion = c.texto(.section)
         self.fila = c.texto(.row)
@@ -232,10 +236,12 @@ struct PuertaPorPuerta: Identifiable, Equatable, Decodable {
     let entraron: Int
     let salieron: Int
     let dentro: Int
+    /// Cuántos rebotaron en esta puerta por ser la equivocada (`wrongGate`). 0 si el API no lo manda.
+    let rebotes: Int
 
     var id: String { zoneId ?? "sin-puerta-\(nombre)" }
 
-    enum CodingKeys: String, CodingKey { case zoneId, name, admitted, exited, inside }
+    enum CodingKeys: String, CodingKey { case zoneId, name, admitted, exited, inside, wrongGate }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -244,6 +250,7 @@ struct PuertaPorPuerta: Identifiable, Equatable, Decodable {
         self.entraron = c.entero(.admitted) ?? 0
         self.salieron = c.entero(.exited) ?? 0
         self.dentro = c.entero(.inside) ?? 0
+        self.rebotes = c.entero(.wrongGate) ?? 0
     }
 }
 
@@ -271,9 +278,11 @@ struct PuertaEnVivo: Equatable, Decodable {
     let porMinuto: [Int]
     let porPuerta: [PuertaPorPuerta]
     let actualizado: String?
+    /// Rebotes por puerta equivocada de toda la función (`wrongGateTotal`); 0 si el API no lo manda.
+    let rebotesPorPuerta: Int
 
     enum CodingKeys: String, CodingKey {
-        case admitted, expected, remaining, insideNow, exited, lastTenMinutes, perMinute, byGate, at
+        case admitted, expected, remaining, insideNow, exited, lastTenMinutes, perMinute, byGate, at, wrongGateTotal
     }
 
     init(from decoder: Decoder) throws {
@@ -289,6 +298,7 @@ struct PuertaEnVivo: Equatable, Decodable {
         self.porMinuto = c.lista(.perMinute, de: Int.self)
         self.porPuerta = c.lista(.byGate, de: PuertaPorPuerta.self)
         self.actualizado = c.texto(.at)
+        self.rebotesPorPuerta = c.entero(.wrongGateTotal) ?? 0
     }
 
     /// Avance de 0 a 1 para el anillo.

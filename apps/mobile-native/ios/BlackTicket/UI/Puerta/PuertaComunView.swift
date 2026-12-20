@@ -591,7 +591,11 @@ struct ListaHistorialPuertaView: View {
             }
             let ahora = PuertaSinRed.ahoraMs()
             ForEach(modelo.historial.registros) { registro in
-                FilaHistorialPuertaView(registro: registro, ahoraMs: ahora)
+                FilaHistorialPuertaView(
+                    registro: registro, ahoraMs: ahora,
+                    alDeshacer: accionDeshacer(registro, ahora),
+                    deshaciendo: modelo.deshaciendo
+                )
             }
             if let nota = PuertaHistorialTextos.notaDeCifras(
                 escaneosDelEquipo: modelo.resumen.escaneos, filasEnLista: modelo.historial.registros.count
@@ -602,6 +606,20 @@ struct ListaHistorialPuertaView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, Esp.s)
             }
+        }
+    }
+}
+
+extension ListaHistorialPuertaView {
+    /// Lo que hace «Deshacer entrada» de una fila; `nil` si esa fila ya no se puede deshacer.
+    func accionDeshacer(_ registro: RegistroEscaneoPuerta, _ ahora: Int64) -> (() -> Void)? {
+        guard registro.sePuedeDeshacer(ahoraMs: ahora) else { return nil }
+        let elModelo: PuertaModelo = modelo
+        return {
+            Task { @MainActor in
+                await elModelo.deshacerDeHistorial(registro)
+            }
+            return
         }
     }
 }
@@ -654,6 +672,9 @@ private struct FilaHistorialPuertaView: View {
     let registro: RegistroEscaneoPuerta
     /// «Ahora» de la lista: una fila de otro día lleva la fecha además de la hora.
     let ahoraMs: Int64
+    /// Si la entrada de esta fila todavía se puede deshacer (10 min), lo que hace el botón; `nil` = sin botón.
+    var alDeshacer: (() -> Void)? = nil
+    var deshaciendo = false
     @Environment(\.piel) var piel
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
@@ -756,23 +777,55 @@ private struct FilaHistorialPuertaView: View {
         }
     }
 
-    var body: some View {
-        Group {
-            if HistorialPuertaR8.filaApilada(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) {
-                filaApilada
-            } else {
-                filaEnColumnas
+    /// «Deshacer entrada»: corrige un pase marcado por error mientras el API lo deja (P4). Va debajo de la fila, a todo el ancho.
+    @ViewBuilder private var botonDeshacer: some View {
+        if let alDeshacer = alDeshacer {
+            Button(action: alDeshacer) {
+                HStack(spacing: 8) {
+                    if deshaciendo {
+                        ProgressView().tint(piel.acento)
+                    } else {
+                        Image(systemName: "arrow.uturn.backward")
+                            .font(.system(size: 16, weight: .bold))
+                            .accessibilityHidden(true)
+                    }
+                    Text("Deshacer entrada")
+                        .font(Tipo.cuerpoNegrita)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(piel.acento)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: Alto.toque)
+                .overlay(Capsule().stroke(piel.acento, lineWidth: 1.5))
+                .contentShape(Capsule())
             }
+            .buttonStyle(EstiloPresionado())
+            .disabled(deshaciendo)
+            .accessibilityLabel("Deshacer la entrada de \(renglon.principal)")
+            .accessibilityIdentifier("puerta.historial.deshacer.\(registro.id)")
         }
-        .frame(minHeight: Alto.fila)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Group {
+                if HistorialPuertaR8.filaApilada(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) {
+                    filaApilada
+                } else {
+                    filaEnColumnas
+                }
+            }
+            .frame(minHeight: Alto.fila)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                "\(registro.etiquetaDeModo.map { $0 + ". " } ?? "")\(hora). \(renglon.titulo). \(renglon.principal)"
+                    + (renglon.apoyo.map { ". " + $0 } ?? "")
+            )
+            botonDeshacer
+        }
         // Separación pareja: el mismo aire arriba y abajo de cada fila y una línea entre filas.
         .padding(.vertical, Esp.s + 2)
         .overlay(alignment: .bottom) { Rectangle().fill(piel.borde).frame(height: 1) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "\(registro.etiquetaDeModo.map { $0 + ". " } ?? "")\(hora). \(renglon.titulo). \(renglon.principal)"
-                + (renglon.apoyo.map { ". " + $0 } ?? "")
-        )
     }
 }
 

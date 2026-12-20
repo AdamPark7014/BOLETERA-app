@@ -17,15 +17,41 @@ struct PuertaApi {
         return PuertaFuncion.paraHoy(lista.funciones)
     }
 
-    /// `POST access/scan` con el texto crudo que leyó la cámara.
-    func escanear(qr: String, eventId: String, modo: ModoPuerta, usuarioId: String?) async -> ResultadoPuerta {
+    /// `POST access/scan` con el texto crudo que leyó la cámara. `zonaId` es la puerta elegida (opcional).
+    func escanear(
+        qr: String, eventId: String, modo: ModoPuerta, usuarioId: String?, zonaId: String? = nil
+    ) async -> ResultadoPuerta {
         do {
-            let cuerpo = CuerpoPuerta.escaneo(qr: qr, eventId: eventId, modo: modo)
+            let cuerpo = CuerpoPuerta.escaneo(qr: qr, eventId: eventId, modo: modo, zonaId: zonaId)
             let datos = try await api.post(CuerpoPuerta.rutaEscaneo, json: cuerpo)
             return InterpretePuerta.resultado(deRespuesta: datos)
         } catch {
             return InterpretePuerta.resultado(deError: error, ahora: Date(), usuarioId: usuarioId)
         }
+    }
+
+    /// `POST access/scan` con un código escrito a mano o leído por un lector externo (`ticketCode`).
+    func escanearCodigo(
+        codigo: String, eventId: String, modo: ModoPuerta, usuarioId: String?, zonaId: String? = nil
+    ) async -> ResultadoPuerta {
+        do {
+            let cuerpo = CuerpoPuerta.escaneoPorCodigo(codigo: codigo, eventId: eventId, modo: modo, zonaId: zonaId)
+            let datos = try await api.post(CuerpoPuerta.rutaEscaneo, json: cuerpo)
+            return InterpretePuerta.resultado(deRespuesta: datos)
+        } catch {
+            return InterpretePuerta.resultado(deError: error, ahora: Date(), usuarioId: usuarioId)
+        }
+    }
+
+    /// `GET access/events/:id/gates`: las puertas de la función para elegir la propia.
+    func puertas(eventId: String) async throws -> PuertasDeFuncion {
+        try await api.get(CuerpoPuerta.rutaPuertas(eventId), como: PuertasDeFuncion.self)
+    }
+
+    /// `POST access/events/:id/undo-entry`: deshace la última entrada de un boleto (hasta 10 min después).
+    func deshacerEntrada(eventId: String, ticketId: String) async throws -> RespuestaDeshacerPuerta {
+        let datos = try await api.post(CuerpoPuerta.rutaDeshacer(eventId), json: CuerpoPuerta.deshacerEntrada(ticketId: ticketId))
+        return try api.decodificar(RespuestaDeshacerPuerta.self, de: datos)
     }
 
     /// Una página de la lista de boletos de la función para validar sin señal (hasta 2,000 por página).

@@ -36,6 +36,43 @@ final class PuertaModelo {
     /// Cifras de esta sesión para el Perfil.
     private(set) var resumen = ResumenSesionPuerta()
 
+    // MARK: Puertas, código a mano y deshacer (Puerta v2)
+
+    /// Las puertas de la función (`GET access/events/:id/gates`); vacío si no las hay o todavía no bajan.
+    private(set) var puertas: [PuertaDeAcceso] = []
+    /// La función tiene reglas por puerta: una puerta equivocada rebota con «PUERTA INCORRECTA».
+    private(set) var reglasDePuerta = false
+    /// Mi puerta (`zoneId`): se manda en cada escaneo. `nil` = ninguna elegida.
+    private(set) var puertaElegidaId: String?
+    /// La hoja «Elige tu puerta» está abierta: la cámara se pausa.
+    var mostrandoPuertas = false
+    /// La hoja «Código a mano» está abierta: la cámara se pausa.
+    var mostrandoCodigo = false
+    /// La última entrada que todavía se puede deshacer; `nil` si no hay o ya pasó su aviso.
+    private(set) var entradaDeshacible: EntradaDeshacible?
+    private(set) var deshaciendo = false
+    /// Lo que pasó al deshacer («Entrada deshecha» o por qué no se pudo); se dice un momento.
+    var avisoDeshacer: String?
+
+    /// Mi puerta con su nombre; `nil` si no eligió o la lista no la trae.
+    var puertaElegida: PuertaDeAcceso? {
+        puertas.first(where: { (p: PuertaDeAcceso) -> Bool in p.id == puertaElegidaId })
+    }
+
+    /// Lo que dice el chip de «mi puerta»; `nil` = no hay nada que elegir.
+    var textoDeMiPuerta: String? {
+        ReglasPuertas.textoDelChip(puertas: puertas, elegida: puertaElegidaId, reglas: reglasDePuerta)
+    }
+
+    /// Hay reglas por puerta y todavía no eligió la suya.
+    var pideElegirPuerta: Bool {
+        ReglasPuertas.pideElegir(puertas: puertas, elegida: puertaElegidaId, reglas: reglasDePuerta)
+    }
+
+    func nombreDePuerta(_ id: String?) -> String? {
+        ReglasPuertas.nombre(de: id, en: puertas)
+    }
+
     // MARK: Sin señal
 
     /// La red del teléfono (la avisa `MonitorRedPuerta`). Sin red se valida en el teléfono si hay lista.
@@ -77,6 +114,9 @@ final class PuertaModelo {
 
     // MARK: Interno (no se observa)
 
+    /// El id del boleto (del QR) y el código escrito de la lectura que está en el servidor: sirven para deshacer su entrada.
+    @ObservationIgnored private var idDeLecturaEnCurso: String?
+    @ObservationIgnored private var codigoDeLecturaEnCurso: String?
     @ObservationIgnored private var puertaApi: PuertaApi?
     @ObservationIgnored private var local: PuertaLocal?
     @ObservationIgnored private var usuarioId = ""
@@ -147,6 +187,7 @@ final class PuertaModelo {
     func iniciar(api: ApiClient, usuarioId: String) async {
         configurar(api: api, usuarioId: usuarioId)
         await cargarFunciones()
+        await cargarPuertas()
     }
 
     private func configurar(api: ApiClient, usuarioId: String) {
@@ -158,6 +199,7 @@ final class PuertaModelo {
         self.eventoId = guardado.eventoElegido
         self.modo = guardado.modo
         self.recordada = guardado.funcionRecordada
+        self.puertaElegidaId = guardado.eventoElegido.flatMap { (evento: String) -> String? in guardado.puertaElegida(evento: evento) }
         // Las cifras de la función se leen del teléfono: girar la pantalla, cambiar de perfil o cerrar la app no las pierde.
         if let evento = guardado.eventoElegido { cargarCifras(guardado.contadores(evento: evento)) }
         self.configurado = true
@@ -255,6 +297,14 @@ final class PuertaModelo {
         if previa != id {
             cargarCifras(id.flatMap { (nuevo: String) -> ContadoresPuerta? in local?.contadores(evento: nuevo) } ?? .cero)
             historial = HistorialPuerta()
+            // Las puertas y la entrada por deshacer son de cada función.
+            puertas = []
+            reglasDePuerta = false
+            puertaElegidaId = id.flatMap { (nuevo: String) -> String? in local?.puertaElegida(evento: nuevo) }
+            entradaDeshacible = nil
+            avisoDeshacer = nil
+            mostrandoPuertas = false
+            mostrandoCodigo = false
         }
         busqueda = nil
         buscando = false
@@ -286,7 +336,52 @@ final class PuertaModelo {
                 await self.cerrarCarpetas([self.carpetaDeFuncion(anterior)], motivo: motivo)
             }
         }
-        if let id = id { prepararSinRed(id) }
+        if let id = id {
+            prepararSinRed(id)
+            if previa != id { Task { await self.cargarPuertas() } }
+        }
+    }
+
+    // MARK: Puertas
+
+    /// Baja las puertas de la función. Sin señal o sin la ruta se sigue como antes: sin puertas, y el escaneo manda la puerta
+    /// que ya estaba guardada (si la hay).
+    func cargarPuertas() async {
+        guard let puertaApi = puertaApi, let evento = eventoId else { return }
+        var recibidas: PuertasDeFuncion?
+        do {
+            recibidas = try await puertaApi.puertas(eventId: evento)
+        } catch {
+            recibidas = nil
+        }
+        guard evento == eventoId else { return }
+        if let datos = recibidas {
+            puertas = datos.puertas
+            reglasDePuerta = datos.reglas
+            // La puerta guardada solo vale si todavía existe en la lista que bajó.
+            let vigente = ReglasPuertas.vigente(puertaElegidaId, en: datos.puertas)
+            if vigente != puertaElegidaId {
+                puertaElegidaId = vigente
+                local?.guardarPuertaElegida(vigente, evento: evento)
+            }
+        }
+        #if DEBUG
+        // Solo en la versión de pruebas: `-BT_DEMO_PUERTAS 1` pone tres puertas de demostración si el API no trae al menos dos.
+        if puertas.count < 2 && UserDefaults.standard.bool(forKey: "BT_DEMO_PUERTAS") {
+            puertas = PuertasDeDemostracion.lista
+            reglasDePuerta = true
+        }
+        #endif
+    }
+
+    /// «Esta es mi puerta»: se guarda por función y se manda en cada escaneo. `nil` la quita.
+    func elegirPuerta(_ id: String?) {
+        guard let evento = eventoId else { return }
+        puertaElegidaId = id
+        local?.guardarPuertaElegida(id, evento: evento)
+        antirrebote.olvidar()
+        mostrandoPuertas = false
+        Haptica.toque(.light)
     }
 
     /// «Sí, cambiar de función»: se confirmó y se vuelve a la lista de funciones.
@@ -317,8 +412,11 @@ final class PuertaModelo {
         if !antirrebote.permite(limpio, ahora: reloj) { return true }
 
         validando = true
+        idDeLecturaEnCurso = ReglasDeshacer.idDeQr(limpio)
+        codigoDeLecturaEnCurso = nil
         let modoActual = modo
         let usuario = usuarioId
+        let zona = puertaElegidaId
         Task {
             var resultado: ResultadoPuerta
             var enElTelefono: ValidacionLocal?
@@ -327,7 +425,7 @@ final class PuertaModelo {
                 enElTelefono = l
                 resultado = l.resultado
             } else {
-                resultado = await puertaApi.escanear(qr: limpio, eventId: evento, modo: modoActual, usuarioId: usuario)
+                resultado = await puertaApi.escanear(qr: limpio, eventId: evento, modo: modoActual, usuarioId: usuario, zonaId: zona)
                 if case .aviso(let aviso) = resultado, aviso.tipo == .sinSenal,
                    let l = self.validarEnElTelefono(limpio, modo: modoActual, evento: evento) {
                     // La señal cayó a medio escaneo: se sigue con la lista del teléfono.
@@ -338,6 +436,57 @@ final class PuertaModelo {
             self.terminarEscaneo(resultado, evento: evento, enElTelefono: enElTelefono)
         }
         return true
+    }
+
+    /// Un código escrito a mano (o leído por un lector externo que no manda un QR). Va al servidor como `ticketCode`: sin
+    /// firma, así que solo con señal. `true` si ya se atendió; `false` si hay otra lectura en el servidor.
+    @discardableResult
+    func leidoPorCodigo(_ texto: String) -> Bool {
+        guard configurado, let evento = eventoId, let puertaApi = puertaApi else { return false }
+        let codigo = CodigoManual.normalizar(texto)
+        if codigo.isEmpty { return true }
+        if CodigoManual.esQr(codigo) { return leido(codigo) }
+        guard CodigoManual.esValido(codigo) else { return true }
+        if validando { return false }
+        let reloj = ProcessInfo.processInfo.systemUptime
+        if !antirrebote.permite("codigo:" + codigo, ahora: reloj) { return true }
+
+        validando = true
+        idDeLecturaEnCurso = nil
+        codigoDeLecturaEnCurso = codigo
+        let modoActual = modo
+        let usuario = usuarioId
+        let zona = puertaElegidaId
+        let conSenal = hayRed
+        Task {
+            let resultado: ResultadoPuerta
+            if conSenal {
+                resultado = await puertaApi.escanearCodigo(
+                    codigo: codigo, eventId: evento, modo: modoActual, usuarioId: usuario, zonaId: zona
+                )
+            } else {
+                // Sin señal no hay con qué comprobar un código escrito (no lleva firma): se dice y no se marca nada.
+                resultado = .aviso(AvisoPuerta(
+                    titulo: "SIN SEÑAL",
+                    detalle: "Un código escrito necesita señal. No se marcó nada. Escanea el QR para validar con la lista del teléfono.",
+                    tipo: .sinSenal
+                ))
+            }
+            self.terminarEscaneo(resultado, evento: evento, enElTelefono: nil)
+        }
+        return true
+    }
+
+    /// Lo que manda un lector externo (pistola o teclado Bluetooth/USB): un QR completo o un código corto.
+    @discardableResult
+    func leidoDeLectorExterno(_ texto: String) -> Bool {
+        let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        if limpio.isEmpty { return true }
+        #if DEBUG
+        if CodigoDemoPuerta.esDeDemostracion(limpio) { return leidoDeDemostracion(limpio) }
+        #endif
+        if CodigoManual.esQr(limpio) { return leido(limpio) }
+        return leidoPorCodigo(limpio)
     }
 
     private func terminarEscaneo(_ resultado: ResultadoPuerta, evento: String, enElTelefono: ValidacionLocal?) {
@@ -416,6 +565,9 @@ final class PuertaModelo {
         // Un veredicto que llega de una función que ya se cerró no suma a las cifras de la función nueva.
         if ajustaAforo { resumen.contar(resultado) }
         contadorVeredictos += 1
+        let idDelBoleto = idDeLecturaEnCurso
+        idDeLecturaEnCurso = nil
+        codigoDeLecturaEnCurso = nil
         let nuevo = VeredictoPuerta(
             id: contadorVeredictos,
             resultado: resultado,
@@ -432,15 +584,147 @@ final class PuertaModelo {
             sinRed: nuevo.sinRed,
             firmaVerificada: firmaVerificada,
             listaMs: listaMs,
-            modo: modo
+            modo: modo,
+            boletoId: boletoDelPase(resultado, idDelQr: idDelBoleto),
+            esDemo: origen == .demo
         ))
+        if ajustaAforo { registrarEntradaDeshacible(nuevo, idDelQr: idDelBoleto, origen: origen) }
         if ajustaAforo { guardarCifras() }
-        retroalimentar(resultado)
+        retroalimentar(nuevo)
         UIAccessibility.post(notification: .announcement, argument: nuevo.textoParaVoz)
     }
 
     func descartar(_ id: Int) {
         if veredicto?.id == id { veredicto = nil }
+    }
+
+    // MARK: Deshacer una entrada (P4)
+
+    /// El id del boleto de un pase: el que mandó el API, o el del QR que se leyó.
+    private func boletoDelPase(_ resultado: ResultadoPuerta, idDelQr: String?) -> String? {
+        guard case .pase(_, let boleto) = resultado else { return nil }
+        return boleto.idBoleto ?? idDelQr
+    }
+
+    /// Tras una entrada confirmada por el servidor queda a la vista «Entrada marcada · Deshacer». Una salida, un rechazo y lo
+    /// validado sin señal (que aún no llegó al servidor) no se pueden deshacer.
+    private func registrarEntradaDeshacible(_ veredicto: VeredictoPuerta, idDelQr: String?, origen: OrigenDePase) {
+        guard case .pase(let accion, let boleto) = veredicto.resultado else { return }
+        guard ReglasDeshacer.esDeshacible(accion), !veredicto.sinRed else {
+            entradaDeshacible = nil
+            return
+        }
+        avisoDeshacer = nil
+        entradaDeshacible = EntradaDeshacible(
+            id: veredicto.id,
+            codigo: boleto.codigo,
+            boletoId: boleto.idBoleto ?? idDelQr,
+            nombre: boleto.titular,
+            accion: accion,
+            ms: PuertaSinRed.ahoraMs(),
+            esDemo: origen == .demo
+        )
+    }
+
+    /// Se acabó el tiempo del aviso (o se cerró): ya no se ofrece desde la pantalla, aunque el historial la sigue ofreciendo
+    /// mientras el API lo permita (10 min).
+    func soltarDeshacer(_ id: Int) {
+        if entradaDeshacible?.id == id { entradaDeshacible = nil }
+    }
+
+    func limpiarAvisoDeshacer() {
+        avisoDeshacer = nil
+    }
+
+    /// Deshace una entrada desde la fila del historial (mientras el API lo permita, 10 min).
+    func deshacerDeHistorial(_ registro: RegistroEscaneoPuerta) async {
+        guard case .pase(let accion, let boleto) = registro.resultado else { return }
+        let entrada = EntradaDeshacible(
+            id: registro.id,
+            codigo: boleto.codigo,
+            boletoId: registro.boletoId,
+            nombre: boleto.titular,
+            accion: accion,
+            ms: registro.ms,
+            esDemo: registro.esDemo
+        )
+        await deshacer(entrada)
+    }
+
+    /// Deshace la entrada que se ve en el aviso.
+    func deshacerUltimaEntrada() async {
+        guard let entrada = entradaDeshacible else { return }
+        await deshacer(entrada)
+    }
+
+    /// Deshace una entrada de este teléfono (del aviso o del historial): `POST access/events/:id/undo-entry`. Si no se conoce
+    /// el id del boleto (se escribió el código), se busca por su código. Al terminar el aforo baja y las cifras se corrigen.
+    func deshacer(_ entrada: EntradaDeshacible) async {
+        guard !deshaciendo, let evento = eventoId else { return }
+        guard ReglasDeshacer.puede(accion: entrada.accion, marcadaMs: entrada.ms, ahoraMs: PuertaSinRed.ahoraMs()) else {
+            avisoDeshacer = "Ya pasaron los 10 minutos para deshacer. Pide a un supervisor que lo revise."
+            soltarDeshacer(entrada.id)
+            return
+        }
+        deshaciendo = true
+        defer { deshaciendo = false }
+        if entrada.esDemo {
+            aplicarDeshecho(entrada)
+            return
+        }
+        guard let puertaApi = puertaApi else { return }
+        do {
+            var boletoId: String? = entrada.boletoId
+            if boletoId == nil { boletoId = try await buscarIdPorCodigo(entrada.codigo, evento: evento, puertaApi: puertaApi) }
+            guard let listo = boletoId else {
+                avisoDeshacer = "No se encontró el boleto para deshacer su entrada."
+                return
+            }
+            _ = try await puertaApi.deshacerEntrada(eventId: evento, ticketId: listo)
+            guard evento == eventoId else { return }
+            aplicarDeshecho(entrada)
+            await refrescarEnVivo()
+        } catch {
+            if esCancelacion(error) { return }
+            let api = error as? ApiError
+            avisoDeshacer = ReglasDeshacer.textoDeFallo(codigo: api?.codigo ?? 0, mensaje: api?.mensaje ?? "")
+        }
+    }
+
+    /// El id de un boleto por su código, con la búsqueda de la puerta.
+    private func buscarIdPorCodigo(_ codigo: String, evento: String, puertaApi: PuertaApi) async throws -> String? {
+        let lista = try await puertaApi.buscar(eventId: evento, consulta: codigo)
+        let igual = lista.first(where: { (b: PuertaBoletoBuscado) -> Bool in b.codigo.uppercased() == codigo.uppercased() })
+        if let encontrado = igual { return encontrado.id }
+        return lista.count == 1 ? lista.first?.id : nil
+    }
+
+    /// La entrada ya se deshizo en el servidor: baja el aforo, se corrigen las cifras y la fila del historial queda marcada.
+    private func aplicarDeshecho(_ entrada: EntradaDeshacible) {
+        generacionDeConteo += 1
+        resumen.escaneos = max(0, resumen.escaneos - 1)
+        resumen.entradas = max(0, resumen.entradas - 1)
+        historial.marcarDeshecha(id: entrada.id)
+        // Si el pase todavía estaba «en espera» (el servidor lo confirmó pero En vivo aún no lo cuenta), basta quitarlo de ahí;
+        // si ya estaba contado, el número baja uno (y la siguiente lectura del servidor lo confirma).
+        var reflejado = true
+        if entrada.esDemo {
+            demoLocal = ConteoDeCola(entradas: max(0, demoLocal.entradas - 1), salidas: demoLocal.salidas)
+            reflejado = false
+        } else if enEspera.entradas > 0 {
+            enEspera = ConteoDeCola(entradas: enEspera.entradas - 1, salidas: enEspera.salidas)
+            reflejado = false
+        }
+        if reflejado || enVivo.valor == nil {
+            dentro = dentro.map { (n: Int) -> Int in max(0, n - 1) }
+        }
+        if !reflejado { recalcularSinConfirmar() }
+        if veredicto?.id == entrada.id { veredicto = nil }
+        entradaDeshacible = nil
+        guardarCifras()
+        avisoDeshacer = "Entrada deshecha"
+        Haptica.toque(.medium)
+        UIAccessibility.post(notification: .announcement, argument: "Entrada deshecha")
     }
 
     /// De dónde viene un pase: lo confirmó el servidor, se validó en el teléfono (ya está en la cola) o es de demostración.
@@ -470,19 +754,25 @@ final class PuertaModelo {
         recalcularSinConfirmar()
     }
 
-    /// Un sonido y una vibración distintos por resultado: se reconocen sin mirar la pantalla. Respetan los
-    /// interruptores del equipo (sonido y vibración).
-    private func retroalimentar(_ resultado: ResultadoPuerta) {
-        switch resultado {
+    /// Un sonido y una vibración distintos por veredicto: se reconocen sin mirar la pantalla. Pase: tono agudo y vibración de
+    /// éxito. Aviso (y «pide ID»): tono medio doble y vibración de advertencia. Rechazo: tono grave y áspero, vibración de error
+    /// y tres golpes fuertes; ese tono NUNCA suena en un pase. Respetan los interruptores del equipo.
+    private func retroalimentar(_ veredicto: VeredictoPuerta) {
+        let aspecto = ConstructorDeAspecto.de(veredicto, puertas: puertas)
+        switch aspecto.sonido {
+        case .pase: Retroalimentacion.sonar(.pase)
+        case .aviso: Retroalimentacion.sonar(.aviso)
+        case .rechazo: Retroalimentacion.sonar(.rechazo)
+        }
+        guard AjustesEquipo.compartidos.vibracion else { return }
+        switch aspecto.haptico {
         case .pase:
-            Retroalimentacion.sonar(.pase)
-            Retroalimentacion.vibrar(.pase)
-        case .rechazo:
-            Retroalimentacion.sonar(.rechazo)
-            Retroalimentacion.vibrar(.rechazo)
+            Haptica.exito()
         case .aviso:
-            Retroalimentacion.sonar(.aviso)
-            Retroalimentacion.vibrar(.aviso)
+            Haptica.aviso()
+        case .rechazo:
+            Haptica.error()
+            Haptica.golpes(3, estilo: .heavy, cada: 140)
         }
     }
 
@@ -508,7 +798,7 @@ final class PuertaModelo {
         case .salida:
             resultado = .pase(.salida, boletoDeDemostracion())
         case .yaEntro:
-            resultado = .rechazo(RechazoPuerta(
+            var yaEntro = RechazoPuerta(
                 titulo: "YA ENTRÓ",
                 // La hora de verdad (hace 4 min), no una fija: el demo nunca cuenta una hora que aún no pasó (PU-22).
                 detalle: InterpretePuerta.detalleYaEscaneado(
@@ -517,7 +807,11 @@ final class PuertaModelo {
                 consejo: "Posible reventa o copia. Habla con la persona o llama a supervisión.",
                 codigoBoleto: "BT-7K2M9",
                 yaEntro: true
-            ))
+            )
+            yaEntro.primeraMs = PuertaSinRed.ahoraMs() - 240_000
+            // La primera puerta de la lista (la del API o las de demostración): así el veredicto siempre dice por cuál entró.
+            yaEntro.primeraPuertaId = puertas.first?.id ?? PuertasDeDemostracion.norte.id
+            resultado = .rechazo(yaEntro)
         case .rechazo:
             resultado = .rechazo(RechazoPuerta(
                 titulo: "BOLETO NO VÁLIDO",
@@ -947,6 +1241,7 @@ final class PuertaModelo {
             self.fijarCola(.vacio, reiniciar: true)
             self.conflictos = []
             self.sincronizando = false
+            self.entradaDeshacible = nil
             // Una descarga o un envío a medias termina de cancelarse antes de tocar los archivos.
             await previo?.value
             let carpetas = BorradoPuerta.funciones(usuarioId: self.usuarioId)
@@ -1023,6 +1318,7 @@ final class PuertaModelo {
             errorAdmision = rechazo.detalle + " " + (rechazo.consejo ?? "")
         case .rechazo, .pase:
             porAdmitir = nil
+            idDeLecturaEnCurso = boleto.id
             mostrar(resultado)
             if case .pase = resultado {
                 // Ya entró: la búsqueda se refresca para que el estado del boleto quede al día.

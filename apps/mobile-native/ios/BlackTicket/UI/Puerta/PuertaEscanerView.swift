@@ -45,6 +45,12 @@ struct PuertaEscanerView: View {
     /// Ni siquiera hay cámara (simulador): se explica en pantalla.
     @State var sinCamara = false
     @State var ajustes = AjustesEquipo.compartidos
+    /// El zoom de la cámara (1× = sin zoom): botón de saltos y pellizco (P5).
+    @State var zoom: CGFloat = 1
+    /// Con qué zoom empezó el pellizco que está en curso.
+    @State var zoomDeInicio: CGFloat?
+    /// Dónde se tocó para enfocar (puntos del visor): se dibuja un anillo un momento.
+    @State var puntoDeEnfoque: CGPoint?
     #if DEBUG
     /// Solo en pruebas (`#if DEBUG`). El campo de demostración ARRANCA SIEMPRE OCULTO (PU4-12): el argumento
     /// `-BT_DEMO_PUERTA_CAMPO 1` solo lo deja DISPONIBLE (`demoDisponible`). Para usarlo: pulsación larga (1 s) sobre
@@ -67,6 +73,15 @@ struct PuertaEscanerView: View {
                 .background(piel.fondo.ignoresSafeArea())
                 .toolbar(.hidden, for: .navigationBar)
         }
+        // El lector externo (pistola Bluetooth o USB en modo teclado) escucha mientras ninguna hoja tenga el teclado (P2).
+        .background(
+            LectorExternoPuertaView(activo: lectorExternoActivo) { (lectura: String) -> Void in
+                _ = modelo.leidoDeLectorExterno(lectura)
+            }
+            .frame(width: 1, height: 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        )
         .task { await pedirPermisoSiHaceFalta() }
         .task(id: modelo.eventoId) { await conteoPeriodico() }
         .onChange(of: fase) { _, nueva in
@@ -84,7 +99,16 @@ struct PuertaEscanerView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             linterna = false
             LinternaPuerta.poner(false)
+            zoom = 1
+            ControlCamaraPuerta.ponerZoom(1)
         }
+    }
+
+    /// El lector externo escucha solo con función elegida y sin ninguna hoja abierta (el campo de texto de «Código a mano» tiene
+    /// que quedarse con el teclado).
+    private var lectorExternoActivo: Bool {
+        modelo.eventoId != nil && !modelo.mostrandoCodigo && !modelo.mostrandoPuertas
+            && !modelo.confirmandoCambioFuncion && !modelo.mostrandoHistorial
     }
 
     // MARK: Estados
@@ -158,6 +182,9 @@ struct PuertaEscanerView: View {
             } else {
                 Color.black.ignoresSafeArea()
                 camara.ignoresSafeArea()
+                // Pellizco = zoom y toque = enfocar ahí (P5). Va ENTRE la cámara y los controles: lo que está encima sigue siendo
+                // tocable y el hueco libre deja pasar el gesto.
+                gestosDeCamara
             }
             disposicion(disposicionDePantalla)
                 .backgroundPreferenceValue(ZonaLibrePuertaClave.self) { (ancla: Anchor<CGRect>?) in
@@ -224,8 +251,61 @@ struct PuertaEscanerView: View {
         }
     }
 
+    /// La capa de gestos de la cámara: un toque enfoca y expone ahí; un pellizco cambia el zoom.
+    private var gestosDeCamara: some View {
+        GeometryReader { (geo: GeometryProxy) in
+            Color.clear
+                .contentShape(Rectangle())
+                .overlay {
+                    if let punto = puntoDeEnfoque {
+                        AnilloDeEnfoquePuerta()
+                            .position(x: punto.x, y: punto.y)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                    }
+                }
+                .gesture(
+                    SpatialTapGesture().onEnded { (toque: SpatialTapGesture.Value) -> Void in
+                        enfocar(en: toque.location, tamano: geo.size)
+                    }
+                )
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .onChanged { (valor: MagnifyGesture.Value) -> Void in
+                            let base: CGFloat = zoomDeInicio ?? zoom
+                            if zoomDeInicio == nil { zoomDeInicio = zoom }
+                            zoom = ControlCamaraPuerta.ponerZoom(
+                                ReglasCamara.zoomPorPellizco(
+                                    base: base, escala: CGFloat(valor.magnification), minimo: 1,
+                                    maximo: ControlCamaraPuerta.zoomMaximo
+                                )
+                            )
+                        }
+                        .onEnded { (_: MagnifyGesture.Value) -> Void in
+                            zoomDeInicio = nil
+                        }
+                )
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    private func enfocar(en lugar: CGPoint, tamano: CGSize) {
+        let punto: CGPoint = ReglasCamara.puntoDeEnfoque(
+            x: lugar.x, y: lugar.y, ancho: tamano.width, alto: tamano.height, orientacion: ControlCamaraPuerta.orientacion
+        )
+        ControlCamaraPuerta.enfocar(en: punto)
+        withAnimation(.easeOut(duration: 0.15)) { puntoDeEnfoque = lugar }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            withAnimation(.easeOut(duration: 0.3)) { puntoDeEnfoque = nil }
+        }
+    }
+
     @ViewBuilder private var camara: some View {
         let activa = !modelo.validando && !modelo.confirmandoCambioFuncion && !modelo.mostrandoHistorial
+            && !modelo.mostrandoPuertas && !modelo.mostrandoCodigo
         if !usarRespaldo && SoportePuertaCamara.visionKitDisponible {
             CamaraVisionKit(
                 habilitado: activa,
@@ -435,6 +515,8 @@ struct PuertaEscanerView: View {
     /// el selector se queda solo en su renglón y los botones pasan debajo.
     private var controlesInferiores: some View {
         VStack(spacing: Esp.s) {
+            BarraDeshacerPuertaView(modelo: modelo)
+            ayudasDeEscaneo
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Esp.s) {
                     SelectorModoPuerta(modelo: modelo, sobreCamara: true)
@@ -463,6 +545,11 @@ struct PuertaEscanerView: View {
     /// sin cámara no sirve (`ControlesDeEscanerPuerta`). Los identificadores y la hoja son los mismos de siempre.
     private var controlesSinCamara: some View {
         VStack(spacing: 0) {
+            BarraDeshacerPuertaView(modelo: modelo)
+                .padding(.horizontal, Esp.margen)
+            ayudasDeEscaneo
+                .padding(.horizontal, Esp.margen)
+                .padding(.vertical, Esp.s)
             selectorSinCamara
             HStack(spacing: Esp.m) { botonesRapidos }
                 .frame(maxWidth: .infinity)
@@ -494,6 +581,8 @@ struct PuertaEscanerView: View {
                 BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
                 contadorDentro(expandido: true)
                 senalDelEquipo
+                BarraDeshacerPuertaView(modelo: modelo)
+                ayudasDeEscaneo
                 // El selector ya dice el modo, en su color: la banda grande sobra en esta columna (PU3-11).
                 SelectorModoPuerta(modelo: modelo, sobreCamara: true)
                 HStack(spacing: Esp.m - 4) { botonesRapidos }
@@ -512,8 +601,43 @@ struct PuertaEscanerView: View {
     /// iPad: el selector de modo y la botonera, arriba de la columna «Esta sesión» (PU-15).
     private var controlesIpad: some View {
         VStack(spacing: Esp.s) {
+            BarraDeshacerPuertaView(modelo: modelo)
+            ayudasDeEscaneo
             SelectorModoPuerta(modelo: modelo, sobreCamara: true)
             HStack(spacing: Esp.m) { botonesRapidos }
+        }
+    }
+
+    /// «Mi puerta», el zoom y «Código»: las ayudas de la puerta v2, en un renglón (o apiladas si la letra es muy grande).
+    private var ayudasDeEscaneo: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Esp.s) { botonesDeAyuda }
+            VStack(spacing: Esp.s) { botonesDeAyuda }
+        }
+    }
+
+    @ViewBuilder private var botonesDeAyuda: some View {
+        ChipMiPuertaView(modelo: modelo)
+        if !sinCamara {
+            BotonPildoraPuerta(
+                icono: "plus.magnifyingglass",
+                rotulo: ReglasCamara.etiquetaDeZoom(zoom),
+                etiqueta: "Zoom de la cámara, ahora \(ReglasCamara.etiquetaDeZoom(zoom)). Toca para acercar",
+                activo: zoom > 1.05,
+                identificador: "puerta.zoom"
+            ) {
+                zoom = ControlCamaraPuerta.ponerZoom(
+                    ReglasCamara.siguienteZoom(actual: zoom, maximo: ControlCamaraPuerta.zoomMaximo)
+                )
+            }
+        }
+        BotonPildoraPuerta(
+            icono: "keyboard",
+            rotulo: "Código",
+            etiqueta: "Escribir el código del boleto a mano",
+            identificador: "puerta.codigo.abrir"
+        ) {
+            modelo.mostrandoCodigo = true
         }
     }
 
@@ -641,6 +765,18 @@ struct PuertaEscanerView: View {
             await modelo.sincronizarSiHaceFalta()
             try? await Task.sleep(nanoseconds: 15_000_000_000)
         }
+    }
+}
+
+// MARK: Anillo de enfoque
+
+/// El cuadro que aparece un instante donde se tocó para enfocar.
+private struct AnilloDeEnfoquePuerta: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .stroke(Color.white, lineWidth: 2)
+            .frame(width: 72, height: 72)
+            .shadow(color: Color.black.opacity(0.5), radius: 4)
     }
 }
 

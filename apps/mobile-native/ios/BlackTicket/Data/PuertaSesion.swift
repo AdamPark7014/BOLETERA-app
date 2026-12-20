@@ -18,6 +18,12 @@ struct RegistroEscaneoPuerta: Identifiable, Equatable {
     var listaMs: Int64? = nil
     /// El modo (Entrada/Salida) con el que se escaneó; `nil` en un registro viejo. Cada fila del historial lo dice (PU4-03).
     var modo: ModoPuerta? = nil
+    /// La entrada se deshizo (`undo-entry`): el renglón sigue en la lista, marcado, para que se vea qué pasó.
+    var deshecha = false
+    /// El boleto, para poder deshacer su entrada desde el historial (id del QR; `nil` si se escribió el código).
+    var boletoId: String? = nil
+    /// Un escaneo de demostración (solo en la versión de pruebas): su «deshacer» nunca llega al servidor.
+    var esDemo = false
 
     /// «Entrada» o «Salida» de este renglón (de la acción si pasó; si no, del modo con que se escaneó).
     var etiquetaDeModo: String? {
@@ -26,7 +32,18 @@ struct RegistroEscaneoPuerta: Identifiable, Equatable {
 
     /// Lo que enseña el renglón: nombre o lugar, código con un solo formato y señal.
     var renglon: RenglonHistorial {
-        ReglasPuerta.renglonDeHistorial(resultado, sinRed: sinRed, firmaVerificada: firmaVerificada, listaMs: listaMs)
+        let base = ReglasPuerta.renglonDeHistorial(resultado, sinRed: sinRed, firmaVerificada: firmaVerificada, listaMs: listaMs)
+        if deshecha {
+            return RenglonHistorial(titulo: "ENTRADA DESHECHA", principal: base.principal, apoyo: base.apoyo, tono: .ambar)
+        }
+        return base
+    }
+
+    /// ¿Esta fila se puede deshacer ahora? Una entrada o reingreso confirmado por el servidor, sin deshacer y dentro de
+    /// los 10 minutos que deja el API. Lo validado sin señal todavía no llegó al servidor: no hay nada que deshacer.
+    func sePuedeDeshacer(ahoraMs: Int64) -> Bool {
+        guard !deshecha, !sinRed, case .pase(let accion, _) = resultado else { return false }
+        return ReglasDeshacer.puede(accion: accion, marcadaMs: ms, ahoraMs: ahoraMs)
     }
 }
 
@@ -45,6 +62,12 @@ struct HistorialPuerta: Equatable {
     }
 
     var estaVacio: Bool { registros.isEmpty }
+
+    /// Marca como deshecha la fila de un escaneo (su `id`).
+    mutating func marcarDeshecha(id: Int) {
+        guard let posicion = registros.firstIndex(where: { (r: RegistroEscaneoPuerta) -> Bool in r.id == id }) else { return }
+        registros[posicion].deshecha = true
+    }
 }
 
 // MARK: Cifras de la sesión

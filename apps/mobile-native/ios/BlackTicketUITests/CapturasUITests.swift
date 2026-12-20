@@ -1030,6 +1030,8 @@ final class CapturasUITests: XCTestCase {
         // `demo:vencida` y `demo:sinpermiso` van al final de la prueba (ver `veredictosDeAviso`).
         veredictosDePuerta()
         ocultarCampoDemo()
+        // Puerta v2: elegir mi puerta, código a mano, deshacer y el Perfil nuevo (`CapturasUITests+Puerta.swift`).
+        puertaV2Capturas()
 
         // Modo Salida (el selector Entrada/Salida de la pantalla de escanear), por su identificador y, si no, por su texto.
         let modoSalida = porId("puerta.modo.salida")
@@ -1104,6 +1106,9 @@ final class CapturasUITests: XCTestCase {
         } else {
             omitir("buscar: no se encontró la pestaña Buscar")
         }
+
+        // Puerta v2 en Marfil (teléfono vertical): relanza con la apariencia clara y vuelve a Noche.
+        puertaV2EnMarfil()
 
         veredictosDeAviso()
         perfilYCierreDeSesion()
@@ -2287,6 +2292,8 @@ final class CapturasUITests: XCTestCase {
             argumentos += ["-BT_DEMO_PUERTA_CAMPO", "1"]
             // El veredicto de un pase limpio se cierra solo a los 1.5 s: en la versión de pruebas se queda hasta el toque.
             argumentos += ["-BT_VEREDICTO_FIJO", "1"]
+            // Si el API no trae al menos dos puertas, la versión de pruebas pone tres de demostración (Puerta v2: elegir mi puerta).
+            argumentos += ["-BT_DEMO_PUERTAS", "1"]
         }
         app.launchArguments = argumentos
         app.launchEnvironment["TZ"] = "America/Mexico_City"

@@ -74,7 +74,9 @@ struct PuertaEnVivoView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if !cifras.filas.isEmpty {
-                    PuertasEnVivoPuerta(filas: cifras.filas)
+                    PuertasEnVivoPuerta(
+                        filas: cifras.filas, miPuertaId: modelo.puertaElegidaId, rebotesTotales: datos.rebotesPorPuerta
+                    )
                 }
                 pieActualizado(datos)
             }
@@ -385,6 +387,10 @@ private struct GraficaEnVivoPuerta: View {
 @MainActor
 private struct PuertasEnVivoPuerta: View {
     let filas: [FilaDePuertaEnVivo]
+    /// Mi puerta (`zoneId`): su fila lleva «Tu puerta» y va marcada.
+    var miPuertaId: String? = nil
+    /// Rebotes por puerta equivocada de toda la función.
+    var rebotesTotales = 0
     @Environment(\.piel) var piel
 
     var body: some View {
@@ -394,7 +400,15 @@ private struct PuertasEnVivoPuerta: View {
                 .foregroundStyle(piel.tinta)
             // Sin desglose la pantalla ni muestra esta tarjeta (PU3-13): un texto de relleno no ayuda a decidir.
             ForEach(filas) { (fila: FilaDePuertaEnVivo) in
-                FilaPuertaPuerta(fila: fila)
+                FilaPuertaPuerta(fila: fila, esMia: miPuertaId != nil && fila.id == miPuertaId)
+            }
+            // Un letrero o una fila mal puestos se ven aquí: quién llegó a una puerta que no era la suya.
+            if rebotesTotales > 0 {
+                Text(PuertaTextosV2.rebotes(rebotesTotales))
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.aviso)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("puerta.enVivo.rebotes")
             }
         }
         .tarjeta(piel)
@@ -406,6 +420,7 @@ private struct PuertasEnVivoPuerta: View {
 @MainActor
 private struct FilaPuertaPuerta: View {
     let fila: FilaDePuertaEnVivo
+    var esMia = false
     @Environment(\.piel) var piel
 
     var body: some View {
@@ -416,19 +431,28 @@ private struct FilaPuertaPuerta: View {
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(fila.nombre)
-                    .font(Tipografia.texto(16, .semibold))
-                    .foregroundStyle(piel.tinta)
+                Text(esMia ? fila.nombre + " · Tu puerta" : fila.nombre)
+                    .font(Tipografia.texto(16, esMia ? .bold : .semibold))
+                    .foregroundStyle(esMia ? piel.acento : piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(EnVivoPuerta.renglonDePuerta(fila))
                     .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
+                if fila.rebotes > 0 {
+                    Text(PuertaTextosV2.rebotes(fila.rebotes))
+                        .font(Tipo.cuerpo)
+                        .foregroundStyle(piel.aviso)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(fila.nombre): \(EnVivoPuerta.renglonDePuerta(fila))")
+        .accessibilityLabel(
+            "\(fila.nombre)\(esMia ? ", tu puerta" : ""): \(EnVivoPuerta.renglonDePuerta(fila))"
+                + (fila.rebotes > 0 ? ". " + PuertaTextosV2.rebotes(fila.rebotes) : "")
+        )
     }
 }

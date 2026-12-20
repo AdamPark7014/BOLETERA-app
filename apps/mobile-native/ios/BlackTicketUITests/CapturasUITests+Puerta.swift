@@ -39,6 +39,160 @@ extension CapturasUITests {
         ocultarCampoDemo()
     }
 
+    // MARK: - Puerta v2 (20-12-2026): puerta, código a mano, deshacer y Marfil
+
+    /// Los pasos nuevos de la Puerta v2, uno tras otro y cada uno solo si su pantalla existe: elegir mi puerta, código a mano,
+    /// «Entrada marcada · Deshacer» (y deshacer de verdad, con el pase de demostración: nada llega al servidor), el historial con su
+    /// botón de deshacer y el Perfil con «Mi puerta» y «Tema». `sufijo` distingue Noche («») de Marfil («-marfil»).
+    /// NUNCA se manda un código escrito al servidor ni se admite a nadie: el botón «Validar entrada» no se toca.
+    func puertaV2Capturas(sufijo: String = "") {
+        cerrarHojasAbiertas()
+        _ = irAPestana("Escanear")
+        pausa(0.8)
+
+        // P1 · Elegir mi puerta (con el modo `-BT_DEMO_PUERTAS` siempre hay tres puertas; con el API real, las que traiga).
+        let chip = porId("puerta.puertas.chip")
+        if chip.waitForExistence(timeout: 8), tocar(chip) {
+            if porId("puerta.puertas.hoja").waitForExistence(timeout: 8) {
+                pausa(0.8)
+                capturar("elegir-puerta\(sufijo)")
+                let filas = app.descendants(matching: .any).matching(
+                    NSPredicate(format: "identifier BEGINSWITH %@", "puerta.puertas.fila."))
+                if filas.firstMatch.waitForExistence(timeout: 4), tocar(filas.firstMatch) {
+                    pausa(1)
+                    capturar("puerta-elegida\(sufijo)")
+                } else {
+                    omitir("puerta-elegida\(sufijo): no se encontró ninguna fila de puerta")
+                    cerrarHojasAbiertas()
+                }
+            } else {
+                omitir("elegir-puerta\(sufijo): no se abrió la hoja «Elige tu puerta»")
+                volcar("sin-hoja-puertas\(sufijo)")
+                cerrarHojasAbiertas()
+            }
+        } else {
+            omitir("elegir-puerta\(sufijo): no apareció el chip «mi puerta» (puerta.puertas.chip): ni el API ni el modo de demostración dieron dos puertas")
+            volcar("sin-chip-puerta\(sufijo)")
+        }
+
+        // P3 · Código a mano: se escribe, se captura y se cancela. NO se envía.
+        let abrirCodigo = porId("puerta.codigo.abrir")
+        if abrirCodigo.waitForExistence(timeout: 6), tocar(abrirCodigo) {
+            let campo = porId("puerta.codigo.campo")
+            if campo.waitForExistence(timeout: 8) {
+                pausa(1)
+                escribir(campo, "BT-7K2M9")
+                pausa(0.8)
+                capturar("codigo-a-mano\(sufijo)")
+                cerrarTeclado()
+                let cancelar = porId("puerta.codigo.cancelar")
+                if cancelar.exists && cancelar.tocable { _ = tocar(cancelar) } else { cerrarHojasAbiertas() }
+                pausa(0.8)
+            } else {
+                omitir("codigo-a-mano\(sufijo): no se abrió la hoja «Código a mano»")
+                volcar("sin-hoja-codigo\(sufijo)")
+                cerrarHojasAbiertas()
+            }
+        } else {
+            omitir("codigo-a-mano\(sufijo): no se encontró el botón «Código» (puerta.codigo.abrir)")
+            volcar("sin-boton-codigo\(sufijo)")
+        }
+
+        // P4 · Un pase de demostración deja «Entrada marcada · Deshacer»; se captura, se deshace y se ve la fila deshecha.
+        veredictoDeDemostracion("demo:pase", captura: "veredicto-pase-con-puerta\(sufijo)")
+        ocultarCampoDemo()
+        let deshacer = porId("puerta.deshacer.boton")
+        if deshacer.waitForExistence(timeout: 4) {
+            capturar("deshacer\(sufijo)")
+            if tocar(deshacer) {
+                pausa(1.2)
+                capturar("deshacer-hecho\(sufijo)")
+            }
+        } else {
+            omitir("deshacer\(sufijo): no apareció «Entrada marcada · Deshacer» tras el pase de demostración")
+            volcar("sin-deshacer\(sufijo)")
+        }
+        historialParaCaptura("historial-deshecha\(sufijo)")
+
+        // Otro pase: su fila del historial ofrece «Deshacer entrada» mientras pasan menos de 10 minutos.
+        veredictoDeDemostracion("demo:pase", captura: "veredicto-pase-otro\(sufijo)")
+        ocultarCampoDemo()
+        historialParaCaptura("historial-con-deshacer\(sufijo)")
+        let enHistorial = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "puerta.historial.deshacer."))
+        if !enHistorial.firstMatch.exists {
+            omitir("historial-con-deshacer\(sufijo): la fila del pase no ofreció «Deshacer entrada»")
+        }
+
+        // El Perfil trae «Mi puerta» y «Tema».
+        if irAPestana("Perfil") {
+            pausa(1)
+            capturar("perfil-puerta-v2\(sufijo)")
+        }
+        _ = irAPestana("Escanear")
+        pausa(0.8)
+    }
+
+    /// Abre el historial (hoja en teléfono; columna en iPad), lo captura y lo cierra.
+    func historialParaCaptura(_ nombre: String) {
+        cerrarHojasAbiertas()
+        if botonPorEtiqueta("Ver los últimos escaneos").exists {
+            if tocarTexto("Ver los últimos escaneos") {
+                if buscar([porEtiqueta("Últimos escaneos", exacto: true)], timeout: 8) != nil {
+                    pausa(1)
+                    capturar(nombre)
+                } else {
+                    omitir("\(nombre): no se abrió la hoja «Últimos escaneos»")
+                }
+                cerrarHojasAbiertas()
+            }
+        } else if esIpad {
+            capturar(nombre, nota: "iPad: columna «Esta sesión»")
+        } else {
+            omitir("\(nombre): no hay botón «Ver los últimos escaneos» (¿sin cámara en el teléfono vertical?)")
+        }
+    }
+
+    /// La Puerta en Marfil: se relanza con `-apariencia claro` (solo vale para esa apertura: no cambia lo guardado en el simulador),
+    /// se repiten los pasos nuevos y se vuelve a la apertura normal (Noche). Solo teléfono vertical, con letra normal o máxima.
+    func puertaV2EnMarfil() {
+        if esIpad || horizontal || (letraGrande && !letraMaxima) { return }
+        app.terminate()
+        app = XCUIApplication()
+        var argumentos: [String] = ["-AppleLanguages", "(es-MX)", "-AppleLocale", "es_MX", "-apariencia", "claro"]
+        if letraMaxima {
+            argumentos += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        argumentos += ["-BT_DEMO_PUERTA_CAMPO", "1", "-BT_VEREDICTO_FIJO", "1", "-BT_DEMO_PUERTAS", "1"]
+        app.launchArguments = argumentos
+        app.launchEnvironment["TZ"] = "America/Mexico_City"
+        app.launch()
+        guard app.wait(for: .runningForeground, timeout: 40) else {
+            omitir("marfil: la app no llegó a primer plano")
+            return
+        }
+        pausa(2)
+        despejarAlertas()
+        if esperarEscaner(timeout: 40) {
+            pausa(1.5)
+            capturar("escanear-marfil")
+            puertaV2Capturas(sufijo: "-marfil")
+            veredictoDeDemostracion("demo:yaentro", captura: "veredicto-yaentro-marfil")
+            ocultarCampoDemo()
+        } else {
+            omitir("marfil: tras relanzar no apareció el escáner (¿la app no recordó la función?)")
+            volcar("sin-escaner-marfil")
+        }
+        // De vuelta a la apertura normal (Noche), con la misma sesión.
+        app.terminate()
+        lanzar("scanner", conservarSesion: true)
+        if !esperarEscaner(timeout: 40) {
+            omitir("marfil: tras volver a Noche no apareció el escáner")
+            volcar("sin-escaner-tras-marfil")
+        }
+        pausa(1)
+    }
+
     // MARK: - Mapa: asientos por barrido
 
     /// Número de fichas «Quitar Fila…» (uno por asiento elegido) en la ficha del evento.

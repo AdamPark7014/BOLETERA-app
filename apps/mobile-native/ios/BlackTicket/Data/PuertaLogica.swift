@@ -24,6 +24,9 @@ struct RechazoPuerta: Equatable {
     var reintentable = false
     /// Se decidió en el teléfono con la lista descargada (no hubo señal), no en el servidor.
     var sinRed = false
+    /// «YA ENTRÓ»: cuándo se escaneó por primera vez (ms desde 1970) y por qué puerta (`firstScanZoneId`). Sin dato, `nil`.
+    var primeraMs: Int64? = nil
+    var primeraPuertaId: String? = nil
 }
 
 /// La falla no es del boleto (sin señal, sin permiso, servidor ocupado): no se marcó nada.
@@ -239,13 +242,16 @@ enum InterpretePuerta {
             let detalle = detalleYaEscaneado(
                 primera: primera, ahora: ahora, por: cuerpo.texto("firstScanBy"), usuarioId: usuarioId
             )
-            return .rechazo(RechazoPuerta(
+            var rechazo = RechazoPuerta(
                 titulo: "YA ENTRÓ",
                 detalle: detalle,
                 consejo: "Posible reventa o copia. Habla con la persona o llama a supervisión.",
                 codigoBoleto: boleto,
                 yaEntro: true
-            ))
+            )
+            if let primera = primera { rechazo.primeraMs = Int64((primera.timeIntervalSince1970 * 1000).rounded()) }
+            rechazo.primeraPuertaId = cuerpo.texto("firstScanZoneId")
+            return .rechazo(rechazo)
         }
 
         switch codigo {
@@ -426,13 +432,34 @@ enum CuerpoPuerta {
 
     /// `POST access/scan`. De la cámara siempre se manda `qrPayload`: el servidor valida la firma
     /// (un código escrito, `ticketCode`, no lleva firma y solo se usa en la búsqueda manual).
-    static func escaneo(qr: String, eventId: String, modo: ModoPuerta) -> [String: Any] {
-        [
+    /// `zonaId` es la puerta que eligió quien escanea (`GET access/events/:id/gates`): con ella el API avisa «puerta
+    /// equivocada» (400 `WRONG_GATE`) y cuenta cada puerta por separado.
+    static func escaneo(qr: String, eventId: String, modo: ModoPuerta, zonaId: String? = nil) -> [String: Any] {
+        var cuerpo: [String: Any] = [
             "qrPayload": qr.trimmingCharacters(in: .whitespacesAndNewlines),
             "eventId": eventId,
             "mode": modo.api,
             "channel": canal,
         ]
+        if let zona = zonaId, !zona.isEmpty { cuerpo["zoneId"] = zona }
+        return cuerpo
+    }
+
+    /// `POST access/scan` con el código escrito a mano o leído por un lector externo (`ticketCode`, sin firma).
+    static func escaneoPorCodigo(codigo: String, eventId: String, modo: ModoPuerta, zonaId: String? = nil) -> [String: Any] {
+        var cuerpo: [String: Any] = [
+            "ticketCode": codigo.trimmingCharacters(in: .whitespacesAndNewlines),
+            "eventId": eventId,
+            "mode": modo.api,
+            "channel": canal,
+        ]
+        if let zona = zonaId, !zona.isEmpty { cuerpo["zoneId"] = zona }
+        return cuerpo
+    }
+
+    /// `POST access/events/:id/undo-entry`.
+    static func deshacerEntrada(ticketId: String) -> [String: Any] {
+        ["ticketId": ticketId]
     }
 
     /// `POST access/events/:id/manual-admit`.
@@ -446,6 +473,10 @@ enum CuerpoPuerta {
     }
 
     static func rutaEnVivo(_ eventId: String) -> String { "access/events/\(segmento(eventId))/live" }
+    /// `GET access/events/:id/gates`: las puertas de la función.
+    static func rutaPuertas(_ eventId: String) -> String { "access/events/\(segmento(eventId))/gates" }
+    /// `POST access/events/:id/undo-entry`: deshace la última entrada de un boleto (10 min).
+    static func rutaDeshacer(_ eventId: String) -> String { "access/events/\(segmento(eventId))/undo-entry" }
     /// `GET access/events/:id/manifest`: la lista de boletos de la función para validar sin señal.
     static func rutaLista(_ eventId: String) -> String { "access/events/\(segmento(eventId))/manifest" }
     static func rutaBusqueda(_ eventId: String) -> String { "access/events/\(segmento(eventId))/lookup" }
@@ -529,13 +560,35 @@ struct PuertaLocal {
         defaults.set(cifras.enLinea(), forKey: claveCifras(eventId))
     }
 
+    // MARK: Mi puerta
+
+    private static let prefijoPuerta = "puerta.puerta."
+
+    /// `puerta.puerta.<función>.<cuenta>`: termina con la cuenta, así `LimpiezaLocal.esDeLaPersona` también la reconoce.
+    private func clavePuerta(_ eventId: String) -> String { "\(Self.prefijoPuerta)\(eventId).\(usuarioId)" }
+
+    /// La puerta que eligió esta persona en esa función (`zoneId`); `nil` si no eligió.
+    func puertaElegida(evento eventId: String) -> String? {
+        let valor = defaults.string(forKey: clavePuerta(eventId)) ?? ""
+        return valor.isEmpty ? nil : valor
+    }
+
+    func guardarPuertaElegida(_ zoneId: String?, evento eventId: String) {
+        if let zona = zoneId, !zona.isEmpty {
+            defaults.set(zona, forKey: clavePuerta(eventId))
+        } else {
+            defaults.removeObject(forKey: clavePuerta(eventId))
+        }
+    }
+
     /// Eliminar la cuenta: la función, el modo, su nombre y las cifras de cada función que tenía esta persona.
     func olvidar() {
         defaults.removeObject(forKey: claveEvento)
         defaults.removeObject(forKey: claveModo)
         defaults.removeObject(forKey: claveFuncion)
         let sufijo = "." + usuarioId
-        for llave in defaults.dictionaryRepresentation().keys where llave.hasPrefix(Self.prefijoCifras) && llave.hasSuffix(sufijo) {
+        for llave in defaults.dictionaryRepresentation().keys
+        where (llave.hasPrefix(Self.prefijoCifras) || llave.hasPrefix(Self.prefijoPuerta)) && llave.hasSuffix(sufijo) {
             defaults.removeObject(forKey: llave)
         }
     }
