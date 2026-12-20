@@ -2401,3 +2401,36 @@ button.textLink {
     }
   }
 }
+
+/* Paso de lugares en teléfono (revisión r15: «el mapa ocupa menos del 40 %»): la cabecera cabe en dos renglones
+   cortos, el selector va a lo ancho y deja de brillar más que «Continuar». */
+@include bt.phone {
+  .topMeta.topMeta {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .topTitle.topTitle {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .segment.segment {
+    display: flex;
+    width: 100%;
+
+    button {
+      flex: 1;
+      padding: 0 8px;
+    }
+  }
+
+  .segment.segment button[aria-pressed='true'] {
+    background: var(--ink-raised, #2a2a2e);
+    color: var(--text, #fff);
+    box-shadow: inset 0 0 0 1px var(--bt-gold, #d9b07a);
+  }
+}

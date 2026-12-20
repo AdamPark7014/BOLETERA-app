@@ -800,3 +800,18 @@
     }
   }
 }
+
+/* Teléfono: la carga es una línea fina con texto corto, sin caja (revisión r15). */
+@media (max-width: 720px) {
+  .loadBar.loadBar {
+    gap: 6px;
+    padding: 8px 4px;
+    background: transparent;
+    border: 0;
+
+    p {
+      font-weight: 500;
+      line-height: 1.3;
+    }
+  }
+}

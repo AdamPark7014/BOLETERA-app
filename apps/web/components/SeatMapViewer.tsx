@@ -1105,7 +1105,7 @@ export function SeatMapViewer({
             {/* Corto y sin cifras técnicas (revisión r12: «0 %… ya puedes elegir en las zonas cargadas» se
                 contradecía). Solo invita a elegir cuando ya hay zonas listas. */}
             {loadPercent > 0
-              ? `Cargando lugares… ${loadPercent}%. Ya puedes elegir en las zonas con color.`
+              ? 'Cargando lugares. Ya puedes elegir en las zonas con color.'
               : 'Cargando lugares…'}
           </p>
         </div>
