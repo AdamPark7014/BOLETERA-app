@@ -145,14 +145,18 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
                 {initials(user)}
               </Link>
             ) : pathname.startsWith('/login') ? null : (
-              <Link href="/login" className={styles.enter}>
+              <Link
+                href="/login"
+                className={`${styles.enter} ${tabBarShown(pathname) ? styles.withTabs : ''}`}
+              >
                 Entrar
               </Link>
             )}
             {!compact ? (
               <button
                 type="button"
-                className={styles.menuToggle}
+                // Con la barra inferior en el teléfono, «Explorar» y «Cuenta» ya hacen este trabajo.
+                className={`${styles.menuToggle} ${tabBarShown(pathname) ? styles.withTabs : ''}`}
                 aria-expanded={menuOpen}
                 aria-controls={menuId}
                 aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}

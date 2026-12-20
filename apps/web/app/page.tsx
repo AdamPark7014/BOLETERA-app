@@ -78,7 +78,7 @@ async function HomeContent({ q, city }: HomeSearch) {
     <>
       <HomeHero event={featured} />
       <div className={styles.wrap}>
-        <HomeRails events={list} failed={failed} />
+        <HomeRails events={list} failed={failed} featuredId={featured?.id} />
         <MembershipBand />
       </div>
     </>

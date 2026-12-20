@@ -66,15 +66,27 @@ function Rail({ id, title, events }: { id: string; title: string; events: CardEv
 }
 
 /** Carruseles del inicio: esta semana, últimos boletos, cerca de ti y categorías. */
-export function HomeRails({ events, failed = false }: { events: CardEvent[]; failed?: boolean }) {
+export function HomeRails({
+  events,
+  failed = false,
+  featuredId,
+}: {
+  events: CardEvent[];
+  failed?: boolean;
+  /** El evento del héroe no se repite como primera tarjeta de «Esta semana» (revisor r5). */
+  featuredId?: string;
+}) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     setNow(new Date());
   }, []);
 
   const week = useMemo(
-    () => onePerEvent(now ? withinWeek(events, now) : events).slice(0, 12),
-    [events, now]
+    () =>
+      onePerEvent(now ? withinWeek(events, now) : events)
+        .filter((e) => e.id !== featuredId)
+        .slice(0, 12),
+    [events, now, featuredId]
   );
   const last = useMemo(() => onePerEvent(scarceEvents(events)), [events]);
   const near = useMemo(() => nearYou(onePerEvent(events)), [events]);

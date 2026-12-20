@@ -466,3 +466,11 @@
     font-size: 15px;
   }
 }
+
+/* Teléfono con barra inferior (revisor r5: «hamburguesa y pestañas, Entrar y Cuenta duplican»): la cabecera queda
+   solo con la marca; menú y cuenta viven en la barra de abajo. */
+@include bt.phone {
+  .withTabs.withTabs {
+    display: none;
+  }
+}
