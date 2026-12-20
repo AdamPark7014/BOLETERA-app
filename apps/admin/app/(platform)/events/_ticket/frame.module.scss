@@ -4074,3 +4074,11 @@ button.kpi:focus-visible {
     overflow-y: auto;
   }
 }
+
+/* Las piezas de un indicador nunca se encogen: con la tarjeta a alto fijo, la cifra se aplastaba a 14 px y la nota
+   «4 órdenes» se le encimaba (auditoría 20-12, detalle del evento en el teléfono). */
+.kpi > .kpiLabel,
+.kpi > .kpiValue,
+.kpi > .kpiNote {
+  flex-shrink: 0;
+}

@@ -221,7 +221,7 @@ export function EventSection({ event, hub, eventId, token, role }: Props) {
           <p className={styles.kpiValue}>{formatCount(hub?.inventory.held ?? 0)}</p>
         </div>
         <div className={styles.kpi}>
-          <p className={styles.kpiLabel}>Ticket promedio</p>
+          <p className={styles.kpiLabel}>Promedio por orden</p>
           <p className={styles.kpiValue}>{average == null ? 'Sin dato' : money(average)}</p>
         </div>
       </div>
