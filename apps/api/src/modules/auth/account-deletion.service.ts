@@ -551,6 +551,7 @@ export class AccountDeletionService {
     // Sus teléfonos dejan de recibir avisos (20-12-2026).
     await tx.pushDevice.deleteMany({ where: { userId: user.id } });
     await tx.follow.deleteMany({ where: { userId: user.id } });
+    await tx.saleAlert.deleteMany({ where: { userId: user.id } });
     await tx.cart.deleteMany({ where: { userId: user.id } });
 
     // Acceso: sesiones, permisos y portal de promotor fuera.

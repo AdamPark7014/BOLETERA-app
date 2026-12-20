@@ -564,6 +564,7 @@ model Event {
   waitlistEntries        WaitlistEntry[]
   seasonPassEvents       SeasonPassEvent[]
   salePhases             SalePhase[]
+  saleAlerts             SaleAlert[]
   inventoryBlocks        InventoryBlock[]
   buyerTypes             EventBuyerType[]
   artists                EventArtist[]
@@ -1123,6 +1124,7 @@ model User {
   wishlist            Wishlist[]
   pushDevices         PushDevice[]
   follows             Follow[]
+  saleAlerts          SaleAlert[]
   sessions            Session[]
   userPermissions     UserPermission[]
   promoterAccess      EventPromoterAccess[] @relation("PromoterAccessUser")
@@ -1543,6 +1545,22 @@ model Follow {
 
   @@unique([userId, kind, targetId])
   @@index([kind, targetId])
+}
+
+/// «Avísame cuando abra la venta» (Adam, 20-12-2026). El aviso por correo sale solo con
+/// SALE_ALERT_EMAILS_ENABLED=true; push se conecta cuando haya Firebase y APNs.
+model SaleAlert {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId    String
+  event      Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  /// Cuando ya se le avisó; null = sigue esperando.
+  notifiedAt DateTime?
+
+  @@unique([userId, eventId])
+  @@index([eventId, notifiedAt])
 }
 
 model PushDevice {

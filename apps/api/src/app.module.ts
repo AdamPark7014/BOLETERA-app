@@ -1,6 +1,7 @@
 import { BuyerOutreachModule } from './modules/buyer-outreach/buyer-outreach.module';
 import { FavoritesModule } from './modules/favorites/favorites.module';
 import { FollowsModule } from './modules/follows/follows.module';
+import { SaleAlertsModule } from './modules/sale-alerts/sale-alerts.module';
 import { PushDevicesModule } from './modules/push-devices/push-devices.module';
 import { AppConfigModule } from './modules/app-config/app-config.module';
 import { Logger, Module } from '@nestjs/common';
@@ -299,6 +300,7 @@ import { PromoterPortalModule } from './modules/promoter-portal/promoter-portal.
     AppConfigModule,
     FavoritesModule,
     FollowsModule,
+    SaleAlertsModule,
     PushDevicesModule,
     BuyerOutreachModule,
     DiscoveryModule,

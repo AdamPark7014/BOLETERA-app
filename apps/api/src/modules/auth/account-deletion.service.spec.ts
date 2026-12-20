@@ -118,6 +118,7 @@ describe('AccountDeletionService', () => {
       wishlist: { deleteMany: ok() },
       pushDevice: { deleteMany: ok() },
       follow: { deleteMany: ok() },
+      saleAlert: { deleteMany: ok() },
       cart: { deleteMany: ok() },
       session: { deleteMany: ok(1) },
       userPermission: { deleteMany: ok() },

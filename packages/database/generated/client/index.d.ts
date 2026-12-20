@@ -279,6 +279,12 @@ export type Cart = $Result.DefaultSelection<Prisma.$CartPayload>
  */
 export type Follow = $Result.DefaultSelection<Prisma.$FollowPayload>
 /**
+ * Model SaleAlert
+ * «Avísame cuando abra la venta» (Adam, 20-12-2026). El aviso por correo sale solo con
+ * SALE_ALERT_EMAILS_ENABLED=true; push se conecta cuando haya Firebase y APNs.
+ */
+export type SaleAlert = $Result.DefaultSelection<Prisma.$SaleAlertPayload>
+/**
  * Model PushDevice
  * 
  */
@@ -1922,6 +1928,16 @@ export class PrismaClient<
   get follow(): Prisma.FollowDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.saleAlert`: Exposes CRUD operations for the **SaleAlert** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more SaleAlerts
+    * const saleAlerts = await prisma.saleAlert.findMany()
+    * ```
+    */
+  get saleAlert(): Prisma.SaleAlertDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.pushDevice`: Exposes CRUD operations for the **PushDevice** model.
     * Example usage:
     * ```ts
@@ -2779,6 +2795,7 @@ export namespace Prisma {
     PromoterPayout: 'PromoterPayout',
     Cart: 'Cart',
     Follow: 'Follow',
+    SaleAlert: 'SaleAlert',
     PushDevice: 'PushDevice',
     Wishlist: 'Wishlist',
     Review: 'Review',
@@ -2834,7 +2851,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentGatewayAccount" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "follow" | "pushDevice" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret" | "pastBuyer" | "mailingContact" | "pastPromoter"
+      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentGatewayAccount" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "follow" | "saleAlert" | "pushDevice" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret" | "pastBuyer" | "mailingContact" | "pastPromoter"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -6390,6 +6407,80 @@ export namespace Prisma {
           }
         }
       }
+      SaleAlert: {
+        payload: Prisma.$SaleAlertPayload<ExtArgs>
+        fields: Prisma.SaleAlertFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.SaleAlertFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.SaleAlertFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>
+          }
+          findFirst: {
+            args: Prisma.SaleAlertFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.SaleAlertFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>
+          }
+          findMany: {
+            args: Prisma.SaleAlertFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>[]
+          }
+          create: {
+            args: Prisma.SaleAlertCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>
+          }
+          createMany: {
+            args: Prisma.SaleAlertCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.SaleAlertCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>[]
+          }
+          delete: {
+            args: Prisma.SaleAlertDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>
+          }
+          update: {
+            args: Prisma.SaleAlertUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>
+          }
+          deleteMany: {
+            args: Prisma.SaleAlertDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.SaleAlertUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.SaleAlertUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>[]
+          }
+          upsert: {
+            args: Prisma.SaleAlertUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SaleAlertPayload>
+          }
+          aggregate: {
+            args: Prisma.SaleAlertAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateSaleAlert>
+          }
+          groupBy: {
+            args: Prisma.SaleAlertGroupByArgs<ExtArgs>
+            result: $Utils.Optional<SaleAlertGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.SaleAlertCountArgs<ExtArgs>
+            result: $Utils.Optional<SaleAlertCountAggregateOutputType> | number
+          }
+        }
+      }
       PushDevice: {
         payload: Prisma.$PushDevicePayload<ExtArgs>
         fields: Prisma.PushDeviceFieldRefs
@@ -9272,6 +9363,7 @@ export namespace Prisma {
     promoterPayout?: PromoterPayoutOmit
     cart?: CartOmit
     follow?: FollowOmit
+    saleAlert?: SaleAlertOmit
     pushDevice?: PushDeviceOmit
     wishlist?: WishlistOmit
     review?: ReviewOmit
@@ -9852,6 +9944,7 @@ export namespace Prisma {
     waitlistEntries: number
     seasonPassEvents: number
     salePhases: number
+    saleAlerts: number
     inventoryBlocks: number
     buyerTypes: number
     artists: number
@@ -9872,6 +9965,7 @@ export namespace Prisma {
     waitlistEntries?: boolean | EventCountOutputTypeCountWaitlistEntriesArgs
     seasonPassEvents?: boolean | EventCountOutputTypeCountSeasonPassEventsArgs
     salePhases?: boolean | EventCountOutputTypeCountSalePhasesArgs
+    saleAlerts?: boolean | EventCountOutputTypeCountSaleAlertsArgs
     inventoryBlocks?: boolean | EventCountOutputTypeCountInventoryBlocksArgs
     buyerTypes?: boolean | EventCountOutputTypeCountBuyerTypesArgs
     artists?: boolean | EventCountOutputTypeCountArtistsArgs
@@ -9972,6 +10066,13 @@ export namespace Prisma {
    */
   export type EventCountOutputTypeCountSalePhasesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: SalePhaseWhereInput
+  }
+
+  /**
+   * EventCountOutputType without action
+   */
+  export type EventCountOutputTypeCountSaleAlertsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SaleAlertWhereInput
   }
 
   /**
@@ -10350,6 +10451,7 @@ export namespace Prisma {
     wishlist: number
     pushDevices: number
     follows: number
+    saleAlerts: number
     sessions: number
     userPermissions: number
     promoterAccess: number
@@ -10365,6 +10467,7 @@ export namespace Prisma {
     wishlist?: boolean | UserCountOutputTypeCountWishlistArgs
     pushDevices?: boolean | UserCountOutputTypeCountPushDevicesArgs
     follows?: boolean | UserCountOutputTypeCountFollowsArgs
+    saleAlerts?: boolean | UserCountOutputTypeCountSaleAlertsArgs
     sessions?: boolean | UserCountOutputTypeCountSessionsArgs
     userPermissions?: boolean | UserCountOutputTypeCountUserPermissionsArgs
     promoterAccess?: boolean | UserCountOutputTypeCountPromoterAccessArgs
@@ -10424,6 +10527,13 @@ export namespace Prisma {
    */
   export type UserCountOutputTypeCountFollowsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: FollowWhereInput
+  }
+
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountSaleAlertsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SaleAlertWhereInput
   }
 
   /**
@@ -32599,6 +32709,7 @@ export namespace Prisma {
     waitlistEntries?: boolean | Event$waitlistEntriesArgs<ExtArgs>
     seasonPassEvents?: boolean | Event$seasonPassEventsArgs<ExtArgs>
     salePhases?: boolean | Event$salePhasesArgs<ExtArgs>
+    saleAlerts?: boolean | Event$saleAlertsArgs<ExtArgs>
     inventoryBlocks?: boolean | Event$inventoryBlocksArgs<ExtArgs>
     buyerTypes?: boolean | Event$buyerTypesArgs<ExtArgs>
     artists?: boolean | Event$artistsArgs<ExtArgs>
@@ -32781,6 +32892,7 @@ export namespace Prisma {
     waitlistEntries?: boolean | Event$waitlistEntriesArgs<ExtArgs>
     seasonPassEvents?: boolean | Event$seasonPassEventsArgs<ExtArgs>
     salePhases?: boolean | Event$salePhasesArgs<ExtArgs>
+    saleAlerts?: boolean | Event$saleAlertsArgs<ExtArgs>
     inventoryBlocks?: boolean | Event$inventoryBlocksArgs<ExtArgs>
     buyerTypes?: boolean | Event$buyerTypesArgs<ExtArgs>
     artists?: boolean | Event$artistsArgs<ExtArgs>
@@ -32818,6 +32930,7 @@ export namespace Prisma {
       waitlistEntries: Prisma.$WaitlistEntryPayload<ExtArgs>[]
       seasonPassEvents: Prisma.$SeasonPassEventPayload<ExtArgs>[]
       salePhases: Prisma.$SalePhasePayload<ExtArgs>[]
+      saleAlerts: Prisma.$SaleAlertPayload<ExtArgs>[]
       inventoryBlocks: Prisma.$InventoryBlockPayload<ExtArgs>[]
       buyerTypes: Prisma.$EventBuyerTypePayload<ExtArgs>[]
       artists: Prisma.$EventArtistPayload<ExtArgs>[]
@@ -33313,6 +33426,7 @@ export namespace Prisma {
     waitlistEntries<T extends Event$waitlistEntriesArgs<ExtArgs> = {}>(args?: Subset<T, Event$waitlistEntriesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$WaitlistEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     seasonPassEvents<T extends Event$seasonPassEventsArgs<ExtArgs> = {}>(args?: Subset<T, Event$seasonPassEventsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SeasonPassEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     salePhases<T extends Event$salePhasesArgs<ExtArgs> = {}>(args?: Subset<T, Event$salePhasesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SalePhasePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    saleAlerts<T extends Event$saleAlertsArgs<ExtArgs> = {}>(args?: Subset<T, Event$saleAlertsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     inventoryBlocks<T extends Event$inventoryBlocksArgs<ExtArgs> = {}>(args?: Subset<T, Event$inventoryBlocksArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$InventoryBlockPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     buyerTypes<T extends Event$buyerTypesArgs<ExtArgs> = {}>(args?: Subset<T, Event$buyerTypesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventBuyerTypePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     artists<T extends Event$artistsArgs<ExtArgs> = {}>(args?: Subset<T, Event$artistsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventArtistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -34113,6 +34227,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: SalePhaseScalarFieldEnum | SalePhaseScalarFieldEnum[]
+  }
+
+  /**
+   * Event.saleAlerts
+   */
+  export type Event$saleAlertsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    where?: SaleAlertWhereInput
+    orderBy?: SaleAlertOrderByWithRelationInput | SaleAlertOrderByWithRelationInput[]
+    cursor?: SaleAlertWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: SaleAlertScalarFieldEnum | SaleAlertScalarFieldEnum[]
   }
 
   /**
@@ -50014,6 +50152,7 @@ export namespace Prisma {
     wishlist?: boolean | User$wishlistArgs<ExtArgs>
     pushDevices?: boolean | User$pushDevicesArgs<ExtArgs>
     follows?: boolean | User$followsArgs<ExtArgs>
+    saleAlerts?: boolean | User$saleAlertsArgs<ExtArgs>
     sessions?: boolean | User$sessionsArgs<ExtArgs>
     userPermissions?: boolean | User$userPermissionsArgs<ExtArgs>
     promoterAccess?: boolean | User$promoterAccessArgs<ExtArgs>
@@ -50116,6 +50255,7 @@ export namespace Prisma {
     wishlist?: boolean | User$wishlistArgs<ExtArgs>
     pushDevices?: boolean | User$pushDevicesArgs<ExtArgs>
     follows?: boolean | User$followsArgs<ExtArgs>
+    saleAlerts?: boolean | User$saleAlertsArgs<ExtArgs>
     sessions?: boolean | User$sessionsArgs<ExtArgs>
     userPermissions?: boolean | User$userPermissionsArgs<ExtArgs>
     promoterAccess?: boolean | User$promoterAccessArgs<ExtArgs>
@@ -50142,6 +50282,7 @@ export namespace Prisma {
       wishlist: Prisma.$WishlistPayload<ExtArgs>[]
       pushDevices: Prisma.$PushDevicePayload<ExtArgs>[]
       follows: Prisma.$FollowPayload<ExtArgs>[]
+      saleAlerts: Prisma.$SaleAlertPayload<ExtArgs>[]
       sessions: Prisma.$SessionPayload<ExtArgs>[]
       userPermissions: Prisma.$UserPermissionPayload<ExtArgs>[]
       promoterAccess: Prisma.$EventPromoterAccessPayload<ExtArgs>[]
@@ -50582,6 +50723,7 @@ export namespace Prisma {
     wishlist<T extends User$wishlistArgs<ExtArgs> = {}>(args?: Subset<T, User$wishlistArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$WishlistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     pushDevices<T extends User$pushDevicesArgs<ExtArgs> = {}>(args?: Subset<T, User$pushDevicesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     follows<T extends User$followsArgs<ExtArgs> = {}>(args?: Subset<T, User$followsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$FollowPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    saleAlerts<T extends User$saleAlertsArgs<ExtArgs> = {}>(args?: Subset<T, User$saleAlertsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     sessions<T extends User$sessionsArgs<ExtArgs> = {}>(args?: Subset<T, User$sessionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     userPermissions<T extends User$userPermissionsArgs<ExtArgs> = {}>(args?: Subset<T, User$userPermissionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserPermissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     promoterAccess<T extends User$promoterAccessArgs<ExtArgs> = {}>(args?: Subset<T, User$promoterAccessArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -51216,6 +51358,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: FollowScalarFieldEnum | FollowScalarFieldEnum[]
+  }
+
+  /**
+   * User.saleAlerts
+   */
+  export type User$saleAlertsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    where?: SaleAlertWhereInput
+    orderBy?: SaleAlertOrderByWithRelationInput | SaleAlertOrderByWithRelationInput[]
+    cursor?: SaleAlertWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: SaleAlertScalarFieldEnum | SaleAlertScalarFieldEnum[]
   }
 
   /**
@@ -70657,6 +70823,1075 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: FollowInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model SaleAlert
+   */
+
+  export type AggregateSaleAlert = {
+    _count: SaleAlertCountAggregateOutputType | null
+    _min: SaleAlertMinAggregateOutputType | null
+    _max: SaleAlertMaxAggregateOutputType | null
+  }
+
+  export type SaleAlertMinAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    eventId: string | null
+    createdAt: Date | null
+    notifiedAt: Date | null
+  }
+
+  export type SaleAlertMaxAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    eventId: string | null
+    createdAt: Date | null
+    notifiedAt: Date | null
+  }
+
+  export type SaleAlertCountAggregateOutputType = {
+    id: number
+    userId: number
+    eventId: number
+    createdAt: number
+    notifiedAt: number
+    _all: number
+  }
+
+
+  export type SaleAlertMinAggregateInputType = {
+    id?: true
+    userId?: true
+    eventId?: true
+    createdAt?: true
+    notifiedAt?: true
+  }
+
+  export type SaleAlertMaxAggregateInputType = {
+    id?: true
+    userId?: true
+    eventId?: true
+    createdAt?: true
+    notifiedAt?: true
+  }
+
+  export type SaleAlertCountAggregateInputType = {
+    id?: true
+    userId?: true
+    eventId?: true
+    createdAt?: true
+    notifiedAt?: true
+    _all?: true
+  }
+
+  export type SaleAlertAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SaleAlert to aggregate.
+     */
+    where?: SaleAlertWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SaleAlerts to fetch.
+     */
+    orderBy?: SaleAlertOrderByWithRelationInput | SaleAlertOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: SaleAlertWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SaleAlerts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SaleAlerts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned SaleAlerts
+    **/
+    _count?: true | SaleAlertCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: SaleAlertMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: SaleAlertMaxAggregateInputType
+  }
+
+  export type GetSaleAlertAggregateType<T extends SaleAlertAggregateArgs> = {
+        [P in keyof T & keyof AggregateSaleAlert]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateSaleAlert[P]>
+      : GetScalarType<T[P], AggregateSaleAlert[P]>
+  }
+
+
+
+
+  export type SaleAlertGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SaleAlertWhereInput
+    orderBy?: SaleAlertOrderByWithAggregationInput | SaleAlertOrderByWithAggregationInput[]
+    by: SaleAlertScalarFieldEnum[] | SaleAlertScalarFieldEnum
+    having?: SaleAlertScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: SaleAlertCountAggregateInputType | true
+    _min?: SaleAlertMinAggregateInputType
+    _max?: SaleAlertMaxAggregateInputType
+  }
+
+  export type SaleAlertGroupByOutputType = {
+    id: string
+    userId: string
+    eventId: string
+    createdAt: Date
+    notifiedAt: Date | null
+    _count: SaleAlertCountAggregateOutputType | null
+    _min: SaleAlertMinAggregateOutputType | null
+    _max: SaleAlertMaxAggregateOutputType | null
+  }
+
+  type GetSaleAlertGroupByPayload<T extends SaleAlertGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<SaleAlertGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof SaleAlertGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], SaleAlertGroupByOutputType[P]>
+            : GetScalarType<T[P], SaleAlertGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type SaleAlertSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    eventId?: boolean
+    createdAt?: boolean
+    notifiedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    event?: boolean | EventDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["saleAlert"]>
+
+  export type SaleAlertSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    eventId?: boolean
+    createdAt?: boolean
+    notifiedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    event?: boolean | EventDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["saleAlert"]>
+
+  export type SaleAlertSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    eventId?: boolean
+    createdAt?: boolean
+    notifiedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    event?: boolean | EventDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["saleAlert"]>
+
+  export type SaleAlertSelectScalar = {
+    id?: boolean
+    userId?: boolean
+    eventId?: boolean
+    createdAt?: boolean
+    notifiedAt?: boolean
+  }
+
+  export type SaleAlertOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "eventId" | "createdAt" | "notifiedAt", ExtArgs["result"]["saleAlert"]>
+  export type SaleAlertInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    event?: boolean | EventDefaultArgs<ExtArgs>
+  }
+  export type SaleAlertIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    event?: boolean | EventDefaultArgs<ExtArgs>
+  }
+  export type SaleAlertIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    event?: boolean | EventDefaultArgs<ExtArgs>
+  }
+
+  export type $SaleAlertPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "SaleAlert"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+      event: Prisma.$EventPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      userId: string
+      eventId: string
+      createdAt: Date
+      /**
+       * Cuando ya se le avisó; null = sigue esperando.
+       */
+      notifiedAt: Date | null
+    }, ExtArgs["result"]["saleAlert"]>
+    composites: {}
+  }
+
+  type SaleAlertGetPayload<S extends boolean | null | undefined | SaleAlertDefaultArgs> = $Result.GetResult<Prisma.$SaleAlertPayload, S>
+
+  type SaleAlertCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<SaleAlertFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: SaleAlertCountAggregateInputType | true
+    }
+
+  export interface SaleAlertDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['SaleAlert'], meta: { name: 'SaleAlert' } }
+    /**
+     * Find zero or one SaleAlert that matches the filter.
+     * @param {SaleAlertFindUniqueArgs} args - Arguments to find a SaleAlert
+     * @example
+     * // Get one SaleAlert
+     * const saleAlert = await prisma.saleAlert.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends SaleAlertFindUniqueArgs>(args: SelectSubset<T, SaleAlertFindUniqueArgs<ExtArgs>>): Prisma__SaleAlertClient<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one SaleAlert that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {SaleAlertFindUniqueOrThrowArgs} args - Arguments to find a SaleAlert
+     * @example
+     * // Get one SaleAlert
+     * const saleAlert = await prisma.saleAlert.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends SaleAlertFindUniqueOrThrowArgs>(args: SelectSubset<T, SaleAlertFindUniqueOrThrowArgs<ExtArgs>>): Prisma__SaleAlertClient<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SaleAlert that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SaleAlertFindFirstArgs} args - Arguments to find a SaleAlert
+     * @example
+     * // Get one SaleAlert
+     * const saleAlert = await prisma.saleAlert.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends SaleAlertFindFirstArgs>(args?: SelectSubset<T, SaleAlertFindFirstArgs<ExtArgs>>): Prisma__SaleAlertClient<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SaleAlert that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SaleAlertFindFirstOrThrowArgs} args - Arguments to find a SaleAlert
+     * @example
+     * // Get one SaleAlert
+     * const saleAlert = await prisma.saleAlert.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends SaleAlertFindFirstOrThrowArgs>(args?: SelectSubset<T, SaleAlertFindFirstOrThrowArgs<ExtArgs>>): Prisma__SaleAlertClient<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more SaleAlerts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SaleAlertFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all SaleAlerts
+     * const saleAlerts = await prisma.saleAlert.findMany()
+     * 
+     * // Get first 10 SaleAlerts
+     * const saleAlerts = await prisma.saleAlert.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const saleAlertWithIdOnly = await prisma.saleAlert.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends SaleAlertFindManyArgs>(args?: SelectSubset<T, SaleAlertFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a SaleAlert.
+     * @param {SaleAlertCreateArgs} args - Arguments to create a SaleAlert.
+     * @example
+     * // Create one SaleAlert
+     * const SaleAlert = await prisma.saleAlert.create({
+     *   data: {
+     *     // ... data to create a SaleAlert
+     *   }
+     * })
+     * 
+     */
+    create<T extends SaleAlertCreateArgs>(args: SelectSubset<T, SaleAlertCreateArgs<ExtArgs>>): Prisma__SaleAlertClient<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many SaleAlerts.
+     * @param {SaleAlertCreateManyArgs} args - Arguments to create many SaleAlerts.
+     * @example
+     * // Create many SaleAlerts
+     * const saleAlert = await prisma.saleAlert.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends SaleAlertCreateManyArgs>(args?: SelectSubset<T, SaleAlertCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many SaleAlerts and returns the data saved in the database.
+     * @param {SaleAlertCreateManyAndReturnArgs} args - Arguments to create many SaleAlerts.
+     * @example
+     * // Create many SaleAlerts
+     * const saleAlert = await prisma.saleAlert.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many SaleAlerts and only return the `id`
+     * const saleAlertWithIdOnly = await prisma.saleAlert.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends SaleAlertCreateManyAndReturnArgs>(args?: SelectSubset<T, SaleAlertCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a SaleAlert.
+     * @param {SaleAlertDeleteArgs} args - Arguments to delete one SaleAlert.
+     * @example
+     * // Delete one SaleAlert
+     * const SaleAlert = await prisma.saleAlert.delete({
+     *   where: {
+     *     // ... filter to delete one SaleAlert
+     *   }
+     * })
+     * 
+     */
+    delete<T extends SaleAlertDeleteArgs>(args: SelectSubset<T, SaleAlertDeleteArgs<ExtArgs>>): Prisma__SaleAlertClient<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one SaleAlert.
+     * @param {SaleAlertUpdateArgs} args - Arguments to update one SaleAlert.
+     * @example
+     * // Update one SaleAlert
+     * const saleAlert = await prisma.saleAlert.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends SaleAlertUpdateArgs>(args: SelectSubset<T, SaleAlertUpdateArgs<ExtArgs>>): Prisma__SaleAlertClient<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more SaleAlerts.
+     * @param {SaleAlertDeleteManyArgs} args - Arguments to filter SaleAlerts to delete.
+     * @example
+     * // Delete a few SaleAlerts
+     * const { count } = await prisma.saleAlert.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends SaleAlertDeleteManyArgs>(args?: SelectSubset<T, SaleAlertDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SaleAlerts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SaleAlertUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many SaleAlerts
+     * const saleAlert = await prisma.saleAlert.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends SaleAlertUpdateManyArgs>(args: SelectSubset<T, SaleAlertUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SaleAlerts and returns the data updated in the database.
+     * @param {SaleAlertUpdateManyAndReturnArgs} args - Arguments to update many SaleAlerts.
+     * @example
+     * // Update many SaleAlerts
+     * const saleAlert = await prisma.saleAlert.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more SaleAlerts and only return the `id`
+     * const saleAlertWithIdOnly = await prisma.saleAlert.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends SaleAlertUpdateManyAndReturnArgs>(args: SelectSubset<T, SaleAlertUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one SaleAlert.
+     * @param {SaleAlertUpsertArgs} args - Arguments to update or create a SaleAlert.
+     * @example
+     * // Update or create a SaleAlert
+     * const saleAlert = await prisma.saleAlert.upsert({
+     *   create: {
+     *     // ... data to create a SaleAlert
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the SaleAlert we want to update
+     *   }
+     * })
+     */
+    upsert<T extends SaleAlertUpsertArgs>(args: SelectSubset<T, SaleAlertUpsertArgs<ExtArgs>>): Prisma__SaleAlertClient<$Result.GetResult<Prisma.$SaleAlertPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of SaleAlerts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SaleAlertCountArgs} args - Arguments to filter SaleAlerts to count.
+     * @example
+     * // Count the number of SaleAlerts
+     * const count = await prisma.saleAlert.count({
+     *   where: {
+     *     // ... the filter for the SaleAlerts we want to count
+     *   }
+     * })
+    **/
+    count<T extends SaleAlertCountArgs>(
+      args?: Subset<T, SaleAlertCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], SaleAlertCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a SaleAlert.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SaleAlertAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends SaleAlertAggregateArgs>(args: Subset<T, SaleAlertAggregateArgs>): Prisma.PrismaPromise<GetSaleAlertAggregateType<T>>
+
+    /**
+     * Group by SaleAlert.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SaleAlertGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends SaleAlertGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: SaleAlertGroupByArgs['orderBy'] }
+        : { orderBy?: SaleAlertGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, SaleAlertGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetSaleAlertGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the SaleAlert model
+   */
+  readonly fields: SaleAlertFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for SaleAlert.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__SaleAlertClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    event<T extends EventDefaultArgs<ExtArgs> = {}>(args?: Subset<T, EventDefaultArgs<ExtArgs>>): Prisma__EventClient<$Result.GetResult<Prisma.$EventPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the SaleAlert model
+   */
+  interface SaleAlertFieldRefs {
+    readonly id: FieldRef<"SaleAlert", 'String'>
+    readonly userId: FieldRef<"SaleAlert", 'String'>
+    readonly eventId: FieldRef<"SaleAlert", 'String'>
+    readonly createdAt: FieldRef<"SaleAlert", 'DateTime'>
+    readonly notifiedAt: FieldRef<"SaleAlert", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * SaleAlert findUnique
+   */
+  export type SaleAlertFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * Filter, which SaleAlert to fetch.
+     */
+    where: SaleAlertWhereUniqueInput
+  }
+
+  /**
+   * SaleAlert findUniqueOrThrow
+   */
+  export type SaleAlertFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * Filter, which SaleAlert to fetch.
+     */
+    where: SaleAlertWhereUniqueInput
+  }
+
+  /**
+   * SaleAlert findFirst
+   */
+  export type SaleAlertFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * Filter, which SaleAlert to fetch.
+     */
+    where?: SaleAlertWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SaleAlerts to fetch.
+     */
+    orderBy?: SaleAlertOrderByWithRelationInput | SaleAlertOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SaleAlerts.
+     */
+    cursor?: SaleAlertWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SaleAlerts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SaleAlerts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SaleAlerts.
+     */
+    distinct?: SaleAlertScalarFieldEnum | SaleAlertScalarFieldEnum[]
+  }
+
+  /**
+   * SaleAlert findFirstOrThrow
+   */
+  export type SaleAlertFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * Filter, which SaleAlert to fetch.
+     */
+    where?: SaleAlertWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SaleAlerts to fetch.
+     */
+    orderBy?: SaleAlertOrderByWithRelationInput | SaleAlertOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SaleAlerts.
+     */
+    cursor?: SaleAlertWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SaleAlerts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SaleAlerts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SaleAlerts.
+     */
+    distinct?: SaleAlertScalarFieldEnum | SaleAlertScalarFieldEnum[]
+  }
+
+  /**
+   * SaleAlert findMany
+   */
+  export type SaleAlertFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * Filter, which SaleAlerts to fetch.
+     */
+    where?: SaleAlertWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SaleAlerts to fetch.
+     */
+    orderBy?: SaleAlertOrderByWithRelationInput | SaleAlertOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing SaleAlerts.
+     */
+    cursor?: SaleAlertWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SaleAlerts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SaleAlerts.
+     */
+    skip?: number
+    distinct?: SaleAlertScalarFieldEnum | SaleAlertScalarFieldEnum[]
+  }
+
+  /**
+   * SaleAlert create
+   */
+  export type SaleAlertCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * The data needed to create a SaleAlert.
+     */
+    data: XOR<SaleAlertCreateInput, SaleAlertUncheckedCreateInput>
+  }
+
+  /**
+   * SaleAlert createMany
+   */
+  export type SaleAlertCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many SaleAlerts.
+     */
+    data: SaleAlertCreateManyInput | SaleAlertCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SaleAlert createManyAndReturn
+   */
+  export type SaleAlertCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * The data used to create many SaleAlerts.
+     */
+    data: SaleAlertCreateManyInput | SaleAlertCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * SaleAlert update
+   */
+  export type SaleAlertUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * The data needed to update a SaleAlert.
+     */
+    data: XOR<SaleAlertUpdateInput, SaleAlertUncheckedUpdateInput>
+    /**
+     * Choose, which SaleAlert to update.
+     */
+    where: SaleAlertWhereUniqueInput
+  }
+
+  /**
+   * SaleAlert updateMany
+   */
+  export type SaleAlertUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update SaleAlerts.
+     */
+    data: XOR<SaleAlertUpdateManyMutationInput, SaleAlertUncheckedUpdateManyInput>
+    /**
+     * Filter which SaleAlerts to update
+     */
+    where?: SaleAlertWhereInput
+    /**
+     * Limit how many SaleAlerts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * SaleAlert updateManyAndReturn
+   */
+  export type SaleAlertUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * The data used to update SaleAlerts.
+     */
+    data: XOR<SaleAlertUpdateManyMutationInput, SaleAlertUncheckedUpdateManyInput>
+    /**
+     * Filter which SaleAlerts to update
+     */
+    where?: SaleAlertWhereInput
+    /**
+     * Limit how many SaleAlerts to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * SaleAlert upsert
+   */
+  export type SaleAlertUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * The filter to search for the SaleAlert to update in case it exists.
+     */
+    where: SaleAlertWhereUniqueInput
+    /**
+     * In case the SaleAlert found by the `where` argument doesn't exist, create a new SaleAlert with this data.
+     */
+    create: XOR<SaleAlertCreateInput, SaleAlertUncheckedCreateInput>
+    /**
+     * In case the SaleAlert was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<SaleAlertUpdateInput, SaleAlertUncheckedUpdateInput>
+  }
+
+  /**
+   * SaleAlert delete
+   */
+  export type SaleAlertDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
+    /**
+     * Filter which SaleAlert to delete.
+     */
+    where: SaleAlertWhereUniqueInput
+  }
+
+  /**
+   * SaleAlert deleteMany
+   */
+  export type SaleAlertDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SaleAlerts to delete
+     */
+    where?: SaleAlertWhereInput
+    /**
+     * Limit how many SaleAlerts to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * SaleAlert without action
+   */
+  export type SaleAlertDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SaleAlert
+     */
+    select?: SaleAlertSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SaleAlert
+     */
+    omit?: SaleAlertOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SaleAlertInclude<ExtArgs> | null
   }
 
 
@@ -115493,6 +116728,17 @@ export namespace Prisma {
   export type FollowScalarFieldEnum = (typeof FollowScalarFieldEnum)[keyof typeof FollowScalarFieldEnum]
 
 
+  export const SaleAlertScalarFieldEnum: {
+    id: 'id',
+    userId: 'userId',
+    eventId: 'eventId',
+    createdAt: 'createdAt',
+    notifiedAt: 'notifiedAt'
+  };
+
+  export type SaleAlertScalarFieldEnum = (typeof SaleAlertScalarFieldEnum)[keyof typeof SaleAlertScalarFieldEnum]
+
+
   export const PushDeviceScalarFieldEnum: {
     id: 'id',
     userId: 'userId',
@@ -118871,6 +120117,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryListRelationFilter
     seasonPassEvents?: SeasonPassEventListRelationFilter
     salePhases?: SalePhaseListRelationFilter
+    saleAlerts?: SaleAlertListRelationFilter
     inventoryBlocks?: InventoryBlockListRelationFilter
     buyerTypes?: EventBuyerTypeListRelationFilter
     artists?: EventArtistListRelationFilter
@@ -118942,6 +120189,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryOrderByRelationAggregateInput
     seasonPassEvents?: SeasonPassEventOrderByRelationAggregateInput
     salePhases?: SalePhaseOrderByRelationAggregateInput
+    saleAlerts?: SaleAlertOrderByRelationAggregateInput
     inventoryBlocks?: InventoryBlockOrderByRelationAggregateInput
     buyerTypes?: EventBuyerTypeOrderByRelationAggregateInput
     artists?: EventArtistOrderByRelationAggregateInput
@@ -119016,6 +120264,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryListRelationFilter
     seasonPassEvents?: SeasonPassEventListRelationFilter
     salePhases?: SalePhaseListRelationFilter
+    saleAlerts?: SaleAlertListRelationFilter
     inventoryBlocks?: InventoryBlockListRelationFilter
     buyerTypes?: EventBuyerTypeListRelationFilter
     artists?: EventArtistListRelationFilter
@@ -120541,6 +121790,7 @@ export namespace Prisma {
     wishlist?: WishlistListRelationFilter
     pushDevices?: PushDeviceListRelationFilter
     follows?: FollowListRelationFilter
+    saleAlerts?: SaleAlertListRelationFilter
     sessions?: SessionListRelationFilter
     userPermissions?: UserPermissionListRelationFilter
     promoterAccess?: EventPromoterAccessListRelationFilter
@@ -120582,6 +121832,7 @@ export namespace Prisma {
     wishlist?: WishlistOrderByRelationAggregateInput
     pushDevices?: PushDeviceOrderByRelationAggregateInput
     follows?: FollowOrderByRelationAggregateInput
+    saleAlerts?: SaleAlertOrderByRelationAggregateInput
     sessions?: SessionOrderByRelationAggregateInput
     userPermissions?: UserPermissionOrderByRelationAggregateInput
     promoterAccess?: EventPromoterAccessOrderByRelationAggregateInput
@@ -120626,6 +121877,7 @@ export namespace Prisma {
     wishlist?: WishlistListRelationFilter
     pushDevices?: PushDeviceListRelationFilter
     follows?: FollowListRelationFilter
+    saleAlerts?: SaleAlertListRelationFilter
     sessions?: SessionListRelationFilter
     userPermissions?: UserPermissionListRelationFilter
     promoterAccess?: EventPromoterAccessListRelationFilter
@@ -121993,6 +123245,65 @@ export namespace Prisma {
     kind?: StringWithAggregatesFilter<"Follow"> | string
     targetId?: StringWithAggregatesFilter<"Follow"> | string
     createdAt?: DateTimeWithAggregatesFilter<"Follow"> | Date | string
+  }
+
+  export type SaleAlertWhereInput = {
+    AND?: SaleAlertWhereInput | SaleAlertWhereInput[]
+    OR?: SaleAlertWhereInput[]
+    NOT?: SaleAlertWhereInput | SaleAlertWhereInput[]
+    id?: StringFilter<"SaleAlert"> | string
+    userId?: StringFilter<"SaleAlert"> | string
+    eventId?: StringFilter<"SaleAlert"> | string
+    createdAt?: DateTimeFilter<"SaleAlert"> | Date | string
+    notifiedAt?: DateTimeNullableFilter<"SaleAlert"> | Date | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+    event?: XOR<EventScalarRelationFilter, EventWhereInput>
+  }
+
+  export type SaleAlertOrderByWithRelationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    eventId?: SortOrder
+    createdAt?: SortOrder
+    notifiedAt?: SortOrderInput | SortOrder
+    user?: UserOrderByWithRelationInput
+    event?: EventOrderByWithRelationInput
+  }
+
+  export type SaleAlertWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    userId_eventId?: SaleAlertUserIdEventIdCompoundUniqueInput
+    AND?: SaleAlertWhereInput | SaleAlertWhereInput[]
+    OR?: SaleAlertWhereInput[]
+    NOT?: SaleAlertWhereInput | SaleAlertWhereInput[]
+    userId?: StringFilter<"SaleAlert"> | string
+    eventId?: StringFilter<"SaleAlert"> | string
+    createdAt?: DateTimeFilter<"SaleAlert"> | Date | string
+    notifiedAt?: DateTimeNullableFilter<"SaleAlert"> | Date | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+    event?: XOR<EventScalarRelationFilter, EventWhereInput>
+  }, "id" | "userId_eventId">
+
+  export type SaleAlertOrderByWithAggregationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    eventId?: SortOrder
+    createdAt?: SortOrder
+    notifiedAt?: SortOrderInput | SortOrder
+    _count?: SaleAlertCountOrderByAggregateInput
+    _max?: SaleAlertMaxOrderByAggregateInput
+    _min?: SaleAlertMinOrderByAggregateInput
+  }
+
+  export type SaleAlertScalarWhereWithAggregatesInput = {
+    AND?: SaleAlertScalarWhereWithAggregatesInput | SaleAlertScalarWhereWithAggregatesInput[]
+    OR?: SaleAlertScalarWhereWithAggregatesInput[]
+    NOT?: SaleAlertScalarWhereWithAggregatesInput | SaleAlertScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"SaleAlert"> | string
+    userId?: StringWithAggregatesFilter<"SaleAlert"> | string
+    eventId?: StringWithAggregatesFilter<"SaleAlert"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"SaleAlert"> | Date | string
+    notifiedAt?: DateTimeNullableWithAggregatesFilter<"SaleAlert"> | Date | string | null
   }
 
   export type PushDeviceWhereInput = {
@@ -127538,6 +128849,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -127606,6 +128918,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -127674,6 +128987,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -127742,6 +129056,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -129497,6 +130812,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -129537,6 +130853,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -129577,6 +130894,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -129617,6 +130935,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -131113,6 +132432,60 @@ export namespace Prisma {
     kind?: StringFieldUpdateOperationsInput | string
     targetId?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SaleAlertCreateInput = {
+    id?: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+    user: UserCreateNestedOneWithoutSaleAlertsInput
+    event: EventCreateNestedOneWithoutSaleAlertsInput
+  }
+
+  export type SaleAlertUncheckedCreateInput = {
+    id?: string
+    userId: string
+    eventId: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+  }
+
+  export type SaleAlertUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    user?: UserUpdateOneRequiredWithoutSaleAlertsNestedInput
+    event?: EventUpdateOneRequiredWithoutSaleAlertsNestedInput
+  }
+
+  export type SaleAlertUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type SaleAlertCreateManyInput = {
+    id?: string
+    userId: string
+    eventId: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+  }
+
+  export type SaleAlertUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type SaleAlertUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type PushDeviceCreateInput = {
@@ -136962,6 +138335,12 @@ export namespace Prisma {
     none?: SalePhaseWhereInput
   }
 
+  export type SaleAlertListRelationFilter = {
+    every?: SaleAlertWhereInput
+    some?: SaleAlertWhereInput
+    none?: SaleAlertWhereInput
+  }
+
   export type EventBuyerTypeListRelationFilter = {
     every?: EventBuyerTypeWhereInput
     some?: EventBuyerTypeWhereInput
@@ -137013,6 +138392,10 @@ export namespace Prisma {
   }
 
   export type SalePhaseOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type SaleAlertOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -139425,6 +140808,35 @@ export namespace Prisma {
     kind?: SortOrder
     targetId?: SortOrder
     createdAt?: SortOrder
+  }
+
+  export type SaleAlertUserIdEventIdCompoundUniqueInput = {
+    userId: string
+    eventId: string
+  }
+
+  export type SaleAlertCountOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    eventId?: SortOrder
+    createdAt?: SortOrder
+    notifiedAt?: SortOrder
+  }
+
+  export type SaleAlertMaxOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    eventId?: SortOrder
+    createdAt?: SortOrder
+    notifiedAt?: SortOrder
+  }
+
+  export type SaleAlertMinOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    eventId?: SortOrder
+    createdAt?: SortOrder
+    notifiedAt?: SortOrder
   }
 
   export type PushDeviceCountOrderByAggregateInput = {
@@ -143930,6 +145342,13 @@ export namespace Prisma {
     connect?: SalePhaseWhereUniqueInput | SalePhaseWhereUniqueInput[]
   }
 
+  export type SaleAlertCreateNestedManyWithoutEventInput = {
+    create?: XOR<SaleAlertCreateWithoutEventInput, SaleAlertUncheckedCreateWithoutEventInput> | SaleAlertCreateWithoutEventInput[] | SaleAlertUncheckedCreateWithoutEventInput[]
+    connectOrCreate?: SaleAlertCreateOrConnectWithoutEventInput | SaleAlertCreateOrConnectWithoutEventInput[]
+    createMany?: SaleAlertCreateManyEventInputEnvelope
+    connect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+  }
+
   export type InventoryBlockCreateNestedManyWithoutEventInput = {
     create?: XOR<InventoryBlockCreateWithoutEventInput, InventoryBlockUncheckedCreateWithoutEventInput> | InventoryBlockCreateWithoutEventInput[] | InventoryBlockUncheckedCreateWithoutEventInput[]
     connectOrCreate?: InventoryBlockCreateOrConnectWithoutEventInput | InventoryBlockCreateOrConnectWithoutEventInput[]
@@ -144052,6 +145471,13 @@ export namespace Prisma {
     connectOrCreate?: SalePhaseCreateOrConnectWithoutEventInput | SalePhaseCreateOrConnectWithoutEventInput[]
     createMany?: SalePhaseCreateManyEventInputEnvelope
     connect?: SalePhaseWhereUniqueInput | SalePhaseWhereUniqueInput[]
+  }
+
+  export type SaleAlertUncheckedCreateNestedManyWithoutEventInput = {
+    create?: XOR<SaleAlertCreateWithoutEventInput, SaleAlertUncheckedCreateWithoutEventInput> | SaleAlertCreateWithoutEventInput[] | SaleAlertUncheckedCreateWithoutEventInput[]
+    connectOrCreate?: SaleAlertCreateOrConnectWithoutEventInput | SaleAlertCreateOrConnectWithoutEventInput[]
+    createMany?: SaleAlertCreateManyEventInputEnvelope
+    connect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
   }
 
   export type InventoryBlockUncheckedCreateNestedManyWithoutEventInput = {
@@ -144304,6 +145730,20 @@ export namespace Prisma {
     deleteMany?: SalePhaseScalarWhereInput | SalePhaseScalarWhereInput[]
   }
 
+  export type SaleAlertUpdateManyWithoutEventNestedInput = {
+    create?: XOR<SaleAlertCreateWithoutEventInput, SaleAlertUncheckedCreateWithoutEventInput> | SaleAlertCreateWithoutEventInput[] | SaleAlertUncheckedCreateWithoutEventInput[]
+    connectOrCreate?: SaleAlertCreateOrConnectWithoutEventInput | SaleAlertCreateOrConnectWithoutEventInput[]
+    upsert?: SaleAlertUpsertWithWhereUniqueWithoutEventInput | SaleAlertUpsertWithWhereUniqueWithoutEventInput[]
+    createMany?: SaleAlertCreateManyEventInputEnvelope
+    set?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    disconnect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    delete?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    connect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    update?: SaleAlertUpdateWithWhereUniqueWithoutEventInput | SaleAlertUpdateWithWhereUniqueWithoutEventInput[]
+    updateMany?: SaleAlertUpdateManyWithWhereWithoutEventInput | SaleAlertUpdateManyWithWhereWithoutEventInput[]
+    deleteMany?: SaleAlertScalarWhereInput | SaleAlertScalarWhereInput[]
+  }
+
   export type InventoryBlockUpdateManyWithoutEventNestedInput = {
     create?: XOR<InventoryBlockCreateWithoutEventInput, InventoryBlockUncheckedCreateWithoutEventInput> | InventoryBlockCreateWithoutEventInput[] | InventoryBlockUncheckedCreateWithoutEventInput[]
     connectOrCreate?: InventoryBlockCreateOrConnectWithoutEventInput | InventoryBlockCreateOrConnectWithoutEventInput[]
@@ -144549,6 +145989,20 @@ export namespace Prisma {
     update?: SalePhaseUpdateWithWhereUniqueWithoutEventInput | SalePhaseUpdateWithWhereUniqueWithoutEventInput[]
     updateMany?: SalePhaseUpdateManyWithWhereWithoutEventInput | SalePhaseUpdateManyWithWhereWithoutEventInput[]
     deleteMany?: SalePhaseScalarWhereInput | SalePhaseScalarWhereInput[]
+  }
+
+  export type SaleAlertUncheckedUpdateManyWithoutEventNestedInput = {
+    create?: XOR<SaleAlertCreateWithoutEventInput, SaleAlertUncheckedCreateWithoutEventInput> | SaleAlertCreateWithoutEventInput[] | SaleAlertUncheckedCreateWithoutEventInput[]
+    connectOrCreate?: SaleAlertCreateOrConnectWithoutEventInput | SaleAlertCreateOrConnectWithoutEventInput[]
+    upsert?: SaleAlertUpsertWithWhereUniqueWithoutEventInput | SaleAlertUpsertWithWhereUniqueWithoutEventInput[]
+    createMany?: SaleAlertCreateManyEventInputEnvelope
+    set?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    disconnect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    delete?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    connect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    update?: SaleAlertUpdateWithWhereUniqueWithoutEventInput | SaleAlertUpdateWithWhereUniqueWithoutEventInput[]
+    updateMany?: SaleAlertUpdateManyWithWhereWithoutEventInput | SaleAlertUpdateManyWithWhereWithoutEventInput[]
+    deleteMany?: SaleAlertScalarWhereInput | SaleAlertScalarWhereInput[]
   }
 
   export type InventoryBlockUncheckedUpdateManyWithoutEventNestedInput = {
@@ -145807,6 +147261,13 @@ export namespace Prisma {
     connect?: FollowWhereUniqueInput | FollowWhereUniqueInput[]
   }
 
+  export type SaleAlertCreateNestedManyWithoutUserInput = {
+    create?: XOR<SaleAlertCreateWithoutUserInput, SaleAlertUncheckedCreateWithoutUserInput> | SaleAlertCreateWithoutUserInput[] | SaleAlertUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: SaleAlertCreateOrConnectWithoutUserInput | SaleAlertCreateOrConnectWithoutUserInput[]
+    createMany?: SaleAlertCreateManyUserInputEnvelope
+    connect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+  }
+
   export type SessionCreateNestedManyWithoutUserInput = {
     create?: XOR<SessionCreateWithoutUserInput, SessionUncheckedCreateWithoutUserInput> | SessionCreateWithoutUserInput[] | SessionUncheckedCreateWithoutUserInput[]
     connectOrCreate?: SessionCreateOrConnectWithoutUserInput | SessionCreateOrConnectWithoutUserInput[]
@@ -145895,6 +147356,13 @@ export namespace Prisma {
     connectOrCreate?: FollowCreateOrConnectWithoutUserInput | FollowCreateOrConnectWithoutUserInput[]
     createMany?: FollowCreateManyUserInputEnvelope
     connect?: FollowWhereUniqueInput | FollowWhereUniqueInput[]
+  }
+
+  export type SaleAlertUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<SaleAlertCreateWithoutUserInput, SaleAlertUncheckedCreateWithoutUserInput> | SaleAlertCreateWithoutUserInput[] | SaleAlertUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: SaleAlertCreateOrConnectWithoutUserInput | SaleAlertCreateOrConnectWithoutUserInput[]
+    createMany?: SaleAlertCreateManyUserInputEnvelope
+    connect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
   }
 
   export type SessionUncheckedCreateNestedManyWithoutUserInput = {
@@ -146045,6 +147513,20 @@ export namespace Prisma {
     update?: FollowUpdateWithWhereUniqueWithoutUserInput | FollowUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: FollowUpdateManyWithWhereWithoutUserInput | FollowUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: FollowScalarWhereInput | FollowScalarWhereInput[]
+  }
+
+  export type SaleAlertUpdateManyWithoutUserNestedInput = {
+    create?: XOR<SaleAlertCreateWithoutUserInput, SaleAlertUncheckedCreateWithoutUserInput> | SaleAlertCreateWithoutUserInput[] | SaleAlertUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: SaleAlertCreateOrConnectWithoutUserInput | SaleAlertCreateOrConnectWithoutUserInput[]
+    upsert?: SaleAlertUpsertWithWhereUniqueWithoutUserInput | SaleAlertUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: SaleAlertCreateManyUserInputEnvelope
+    set?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    disconnect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    delete?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    connect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    update?: SaleAlertUpdateWithWhereUniqueWithoutUserInput | SaleAlertUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: SaleAlertUpdateManyWithWhereWithoutUserInput | SaleAlertUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: SaleAlertScalarWhereInput | SaleAlertScalarWhereInput[]
   }
 
   export type SessionUpdateManyWithoutUserNestedInput = {
@@ -146223,6 +147705,20 @@ export namespace Prisma {
     update?: FollowUpdateWithWhereUniqueWithoutUserInput | FollowUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: FollowUpdateManyWithWhereWithoutUserInput | FollowUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: FollowScalarWhereInput | FollowScalarWhereInput[]
+  }
+
+  export type SaleAlertUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<SaleAlertCreateWithoutUserInput, SaleAlertUncheckedCreateWithoutUserInput> | SaleAlertCreateWithoutUserInput[] | SaleAlertUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: SaleAlertCreateOrConnectWithoutUserInput | SaleAlertCreateOrConnectWithoutUserInput[]
+    upsert?: SaleAlertUpsertWithWhereUniqueWithoutUserInput | SaleAlertUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: SaleAlertCreateManyUserInputEnvelope
+    set?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    disconnect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    delete?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    connect?: SaleAlertWhereUniqueInput | SaleAlertWhereUniqueInput[]
+    update?: SaleAlertUpdateWithWhereUniqueWithoutUserInput | SaleAlertUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: SaleAlertUpdateManyWithWhereWithoutUserInput | SaleAlertUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: SaleAlertScalarWhereInput | SaleAlertScalarWhereInput[]
   }
 
   export type SessionUncheckedUpdateManyWithoutUserNestedInput = {
@@ -146897,6 +148393,34 @@ export namespace Prisma {
     upsert?: UserUpsertWithoutFollowsInput
     connect?: UserWhereUniqueInput
     update?: XOR<XOR<UserUpdateToOneWithWhereWithoutFollowsInput, UserUpdateWithoutFollowsInput>, UserUncheckedUpdateWithoutFollowsInput>
+  }
+
+  export type UserCreateNestedOneWithoutSaleAlertsInput = {
+    create?: XOR<UserCreateWithoutSaleAlertsInput, UserUncheckedCreateWithoutSaleAlertsInput>
+    connectOrCreate?: UserCreateOrConnectWithoutSaleAlertsInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type EventCreateNestedOneWithoutSaleAlertsInput = {
+    create?: XOR<EventCreateWithoutSaleAlertsInput, EventUncheckedCreateWithoutSaleAlertsInput>
+    connectOrCreate?: EventCreateOrConnectWithoutSaleAlertsInput
+    connect?: EventWhereUniqueInput
+  }
+
+  export type UserUpdateOneRequiredWithoutSaleAlertsNestedInput = {
+    create?: XOR<UserCreateWithoutSaleAlertsInput, UserUncheckedCreateWithoutSaleAlertsInput>
+    connectOrCreate?: UserCreateOrConnectWithoutSaleAlertsInput
+    upsert?: UserUpsertWithoutSaleAlertsInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutSaleAlertsInput, UserUpdateWithoutSaleAlertsInput>, UserUncheckedUpdateWithoutSaleAlertsInput>
+  }
+
+  export type EventUpdateOneRequiredWithoutSaleAlertsNestedInput = {
+    create?: XOR<EventCreateWithoutSaleAlertsInput, EventUncheckedCreateWithoutSaleAlertsInput>
+    connectOrCreate?: EventCreateOrConnectWithoutSaleAlertsInput
+    upsert?: EventUpsertWithoutSaleAlertsInput
+    connect?: EventWhereUniqueInput
+    update?: XOR<XOR<EventUpdateToOneWithWhereWithoutSaleAlertsInput, EventUpdateWithoutSaleAlertsInput>, EventUncheckedUpdateWithoutSaleAlertsInput>
   }
 
   export type UserCreateNestedOneWithoutPushDevicesInput = {
@@ -149780,6 +151304,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -149847,6 +151372,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -149939,6 +151465,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -149978,6 +151505,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -151501,6 +153029,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -151568,6 +153097,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -153348,6 +154878,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -153415,6 +154946,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -153545,6 +155077,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -153612,6 +155145,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -153732,6 +155266,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -153799,6 +155334,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -153923,6 +155459,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -153990,6 +155527,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -154105,6 +155643,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
     pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
@@ -154172,6 +155711,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
     pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
@@ -154355,6 +155895,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
     pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
@@ -154422,6 +155963,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
     pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
@@ -156234,6 +157776,30 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type SaleAlertCreateWithoutEventInput = {
+    id?: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+    user: UserCreateNestedOneWithoutSaleAlertsInput
+  }
+
+  export type SaleAlertUncheckedCreateWithoutEventInput = {
+    id?: string
+    userId: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+  }
+
+  export type SaleAlertCreateOrConnectWithoutEventInput = {
+    where: SaleAlertWhereUniqueInput
+    create: XOR<SaleAlertCreateWithoutEventInput, SaleAlertUncheckedCreateWithoutEventInput>
+  }
+
+  export type SaleAlertCreateManyEventInputEnvelope = {
+    data: SaleAlertCreateManyEventInput | SaleAlertCreateManyEventInput[]
+    skipDuplicates?: boolean
+  }
+
   export type InventoryBlockCreateWithoutEventInput = {
     id?: string
     reason: string
@@ -157028,6 +158594,33 @@ export namespace Prisma {
     updatedAt?: DateTimeFilter<"SalePhase"> | Date | string
   }
 
+  export type SaleAlertUpsertWithWhereUniqueWithoutEventInput = {
+    where: SaleAlertWhereUniqueInput
+    update: XOR<SaleAlertUpdateWithoutEventInput, SaleAlertUncheckedUpdateWithoutEventInput>
+    create: XOR<SaleAlertCreateWithoutEventInput, SaleAlertUncheckedCreateWithoutEventInput>
+  }
+
+  export type SaleAlertUpdateWithWhereUniqueWithoutEventInput = {
+    where: SaleAlertWhereUniqueInput
+    data: XOR<SaleAlertUpdateWithoutEventInput, SaleAlertUncheckedUpdateWithoutEventInput>
+  }
+
+  export type SaleAlertUpdateManyWithWhereWithoutEventInput = {
+    where: SaleAlertScalarWhereInput
+    data: XOR<SaleAlertUpdateManyMutationInput, SaleAlertUncheckedUpdateManyWithoutEventInput>
+  }
+
+  export type SaleAlertScalarWhereInput = {
+    AND?: SaleAlertScalarWhereInput | SaleAlertScalarWhereInput[]
+    OR?: SaleAlertScalarWhereInput[]
+    NOT?: SaleAlertScalarWhereInput | SaleAlertScalarWhereInput[]
+    id?: StringFilter<"SaleAlert"> | string
+    userId?: StringFilter<"SaleAlert"> | string
+    eventId?: StringFilter<"SaleAlert"> | string
+    createdAt?: DateTimeFilter<"SaleAlert"> | Date | string
+    notifiedAt?: DateTimeNullableFilter<"SaleAlert"> | Date | string | null
+  }
+
   export type InventoryBlockUpsertWithWhereUniqueWithoutEventInput = {
     where: InventoryBlockWhereUniqueInput
     update: XOR<InventoryBlockUpdateWithoutEventInput, InventoryBlockUncheckedUpdateWithoutEventInput>
@@ -157398,6 +158991,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -157465,6 +159059,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -157760,6 +159355,7 @@ export namespace Prisma {
     holds?: SeatHoldCreateNestedManyWithoutEventInput
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -157827,6 +159423,7 @@ export namespace Prisma {
     holds?: SeatHoldUncheckedCreateNestedManyWithoutEventInput
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -157910,6 +159507,7 @@ export namespace Prisma {
     holds?: SeatHoldUpdateManyWithoutEventNestedInput
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -157977,6 +159575,7 @@ export namespace Prisma {
     holds?: SeatHoldUncheckedUpdateManyWithoutEventNestedInput
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -158196,6 +159795,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -158263,6 +159863,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -158536,6 +160137,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -158603,6 +160205,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -158752,6 +160355,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -158819,6 +160423,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -159232,6 +160837,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -159299,6 +160905,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -159762,6 +161369,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -159829,6 +161437,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -159872,6 +161481,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -159911,6 +161521,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -160390,6 +162001,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -160457,6 +162069,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -160506,6 +162119,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -160545,6 +162159,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -161244,6 +162859,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
     pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
@@ -161311,6 +162927,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
     pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
@@ -161434,6 +163051,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
     pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
@@ -161501,6 +163119,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
     pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
@@ -161862,6 +163481,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
@@ -161929,6 +163549,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
@@ -162047,6 +163668,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
@@ -162114,6 +163736,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
@@ -162815,6 +164438,30 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type SaleAlertCreateWithoutUserInput = {
+    id?: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+    event: EventCreateNestedOneWithoutSaleAlertsInput
+  }
+
+  export type SaleAlertUncheckedCreateWithoutUserInput = {
+    id?: string
+    eventId: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+  }
+
+  export type SaleAlertCreateOrConnectWithoutUserInput = {
+    where: SaleAlertWhereUniqueInput
+    create: XOR<SaleAlertCreateWithoutUserInput, SaleAlertUncheckedCreateWithoutUserInput>
+  }
+
+  export type SaleAlertCreateManyUserInputEnvelope = {
+    data: SaleAlertCreateManyUserInput | SaleAlertCreateManyUserInput[]
+    skipDuplicates?: boolean
+  }
+
   export type SessionCreateWithoutUserInput = {
     id?: string
     token: string
@@ -163289,6 +164936,22 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"Follow"> | Date | string
   }
 
+  export type SaleAlertUpsertWithWhereUniqueWithoutUserInput = {
+    where: SaleAlertWhereUniqueInput
+    update: XOR<SaleAlertUpdateWithoutUserInput, SaleAlertUncheckedUpdateWithoutUserInput>
+    create: XOR<SaleAlertCreateWithoutUserInput, SaleAlertUncheckedCreateWithoutUserInput>
+  }
+
+  export type SaleAlertUpdateWithWhereUniqueWithoutUserInput = {
+    where: SaleAlertWhereUniqueInput
+    data: XOR<SaleAlertUpdateWithoutUserInput, SaleAlertUncheckedUpdateWithoutUserInput>
+  }
+
+  export type SaleAlertUpdateManyWithWhereWithoutUserInput = {
+    where: SaleAlertScalarWhereInput
+    data: XOR<SaleAlertUpdateManyMutationInput, SaleAlertUncheckedUpdateManyWithoutUserInput>
+  }
+
   export type SessionUpsertWithWhereUniqueWithoutUserInput = {
     where: SessionWhereUniqueInput
     update: XOR<SessionUpdateWithoutUserInput, SessionUncheckedUpdateWithoutUserInput>
@@ -163495,6 +165158,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -163534,6 +165198,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -163589,6 +165254,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -163628,6 +165294,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -163802,6 +165469,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     identities?: UserIdentityCreateNestedManyWithoutUserInput
@@ -163841,6 +165509,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
@@ -163917,6 +165586,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUpdateManyWithoutUserNestedInput
@@ -163956,6 +165626,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
@@ -164022,6 +165693,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     identities?: UserIdentityCreateNestedManyWithoutUserInput
@@ -164061,6 +165733,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
@@ -164116,6 +165789,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUpdateManyWithoutUserNestedInput
@@ -164155,6 +165829,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
@@ -164970,6 +166645,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -165037,6 +166713,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -165179,6 +166856,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -165246,6 +166924,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -165482,6 +167161,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -165549,6 +167229,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -165734,6 +167415,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -165773,6 +167455,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -165857,6 +167540,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -165924,6 +167608,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -166127,6 +167812,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -166166,6 +167852,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -166505,6 +168192,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -166544,6 +168232,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -166599,6 +168288,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -166638,6 +168328,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -166677,6 +168368,7 @@ export namespace Prisma {
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -166716,6 +168408,7 @@ export namespace Prisma {
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -166771,6 +168464,7 @@ export namespace Prisma {
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -166810,12 +168504,477 @@ export namespace Prisma {
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
     memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
     membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
+  }
+
+  export type UserCreateWithoutSaleAlertsInput = {
+    id?: string
+    email: string
+    emailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    firstName: string
+    lastName: string
+    profileImage?: string | null
+    phone?: string | null
+    role?: $Enums.UserRole
+    password?: string | null
+    passwordResetToken?: string | null
+    passwordResetAt?: Date | string | null
+    provider?: string | null
+    providerId?: string | null
+    twoFactorEnabled?: boolean
+    twoFactorSecret?: string | null
+    active?: boolean
+    lastLogin?: Date | string | null
+    loyaltyPoints?: number
+    resalePayoutClabe?: string | null
+    resalePayoutClabeAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization?: OrganizationCreateNestedOneWithoutUsersInput
+    orders?: OrderCreateNestedManyWithoutUserInput
+    reviews?: ReviewCreateNestedManyWithoutUserInput
+    fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
+    cart?: CartCreateNestedOneWithoutUserInput
+    wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
+    follows?: FollowCreateNestedManyWithoutUserInput
+    sessions?: SessionCreateNestedManyWithoutUserInput
+    userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
+    memberships?: MembershipCreateNestedManyWithoutUserInput
+    membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutSaleAlertsInput = {
+    id?: string
+    email: string
+    emailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    firstName: string
+    lastName: string
+    profileImage?: string | null
+    phone?: string | null
+    role?: $Enums.UserRole
+    organizationId?: string | null
+    password?: string | null
+    passwordResetToken?: string | null
+    passwordResetAt?: Date | string | null
+    provider?: string | null
+    providerId?: string | null
+    twoFactorEnabled?: boolean
+    twoFactorSecret?: string | null
+    active?: boolean
+    lastLogin?: Date | string | null
+    loyaltyPoints?: number
+    resalePayoutClabe?: string | null
+    resalePayoutClabeAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    orders?: OrderUncheckedCreateNestedManyWithoutUserInput
+    reviews?: ReviewUncheckedCreateNestedManyWithoutUserInput
+    fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
+    cart?: CartUncheckedCreateNestedOneWithoutUserInput
+    wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
+    follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
+    userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
+    memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
+    membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutSaleAlertsInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutSaleAlertsInput, UserUncheckedCreateWithoutSaleAlertsInput>
+  }
+
+  export type EventCreateWithoutSaleAlertsInput = {
+    id?: string
+    externalId?: string | null
+    slug: string
+    title: string
+    description?: string | null
+    image?: string | null
+    bannerImage?: string | null
+    category?: $Enums.EventCategory
+    genre?: string | null
+    rating?: string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+    timezone: string
+    doorsAt?: Date | string | null
+    durationMinutes?: number | null
+    status?: $Enums.EventStatus
+    publishedAt?: Date | string | null
+    cancelledAt?: Date | string | null
+    cancellationReason?: string | null
+    announceAt?: Date | string | null
+    publishAt?: Date | string | null
+    salesStartAt?: Date | string | null
+    salesEndAt?: Date | string | null
+    rescheduledFrom?: Date | string | null
+    scheduleNote?: string | null
+    seriesOrder?: number | null
+    minPrice?: Decimal | DecimalJsLike | number | string
+    maxPrice?: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    totalCapacity: number
+    holdableCapacity?: number | null
+    allowResale?: boolean
+    transferAllowed?: boolean
+    refundable?: boolean
+    nonTransferable?: boolean
+    holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: boolean
+    surgeThreshold?: number
+    surgePriceMultiplier?: number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutEventsInput
+    venue: VenueCreateNestedOneWithoutEventsInput
+    series?: EventSeriesCreateNestedOneWithoutEventsInput
+    offers?: OfferCreateNestedManyWithoutEventInput
+    tickets?: TicketCreateNestedManyWithoutEventInput
+    orders?: OrderCreateNestedManyWithoutEventInput
+    dynamicPrices?: DynamicPriceCreateNestedManyWithoutEventInput
+    pricingRecommendations?: PricingRecommendationCreateNestedManyWithoutEventInput
+    reviews?: ReviewCreateNestedManyWithoutEventInput
+    fraudFlags?: FraudFlagCreateNestedManyWithoutEventInput
+    seatMap?: EventSeatMapCreateNestedOneWithoutEventInput
+    disclosures?: EventDisclosureCreateNestedManyWithoutEventInput
+    holds?: SeatHoldCreateNestedManyWithoutEventInput
+    waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
+    seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
+    salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
+    buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
+    artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
+  }
+
+  export type EventUncheckedCreateWithoutSaleAlertsInput = {
+    id?: string
+    externalId?: string | null
+    slug: string
+    organizationId: string
+    venueId: string
+    title: string
+    description?: string | null
+    image?: string | null
+    bannerImage?: string | null
+    category?: $Enums.EventCategory
+    genre?: string | null
+    rating?: string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+    timezone: string
+    doorsAt?: Date | string | null
+    durationMinutes?: number | null
+    status?: $Enums.EventStatus
+    publishedAt?: Date | string | null
+    cancelledAt?: Date | string | null
+    cancellationReason?: string | null
+    announceAt?: Date | string | null
+    publishAt?: Date | string | null
+    salesStartAt?: Date | string | null
+    salesEndAt?: Date | string | null
+    rescheduledFrom?: Date | string | null
+    scheduleNote?: string | null
+    seriesId?: string | null
+    seriesOrder?: number | null
+    minPrice?: Decimal | DecimalJsLike | number | string
+    maxPrice?: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    totalCapacity: number
+    holdableCapacity?: number | null
+    allowResale?: boolean
+    transferAllowed?: boolean
+    refundable?: boolean
+    nonTransferable?: boolean
+    holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: boolean
+    surgeThreshold?: number
+    surgePriceMultiplier?: number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    offers?: OfferUncheckedCreateNestedManyWithoutEventInput
+    tickets?: TicketUncheckedCreateNestedManyWithoutEventInput
+    orders?: OrderUncheckedCreateNestedManyWithoutEventInput
+    dynamicPrices?: DynamicPriceUncheckedCreateNestedManyWithoutEventInput
+    pricingRecommendations?: PricingRecommendationUncheckedCreateNestedManyWithoutEventInput
+    reviews?: ReviewUncheckedCreateNestedManyWithoutEventInput
+    fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutEventInput
+    seatMap?: EventSeatMapUncheckedCreateNestedOneWithoutEventInput
+    disclosures?: EventDisclosureUncheckedCreateNestedManyWithoutEventInput
+    holds?: SeatHoldUncheckedCreateNestedManyWithoutEventInput
+    waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
+    seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
+    salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
+    buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
+    artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
+  }
+
+  export type EventCreateOrConnectWithoutSaleAlertsInput = {
+    where: EventWhereUniqueInput
+    create: XOR<EventCreateWithoutSaleAlertsInput, EventUncheckedCreateWithoutSaleAlertsInput>
+  }
+
+  export type UserUpsertWithoutSaleAlertsInput = {
+    update: XOR<UserUpdateWithoutSaleAlertsInput, UserUncheckedUpdateWithoutSaleAlertsInput>
+    create: XOR<UserCreateWithoutSaleAlertsInput, UserUncheckedCreateWithoutSaleAlertsInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutSaleAlertsInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutSaleAlertsInput, UserUncheckedUpdateWithoutSaleAlertsInput>
+  }
+
+  export type UserUpdateWithoutSaleAlertsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstName?: StringFieldUpdateOperationsInput | string
+    lastName?: StringFieldUpdateOperationsInput | string
+    profileImage?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetToken?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    provider?: NullableStringFieldUpdateOperationsInput | string | null
+    providerId?: NullableStringFieldUpdateOperationsInput | string | null
+    twoFactorEnabled?: BoolFieldUpdateOperationsInput | boolean
+    twoFactorSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    active?: BoolFieldUpdateOperationsInput | boolean
+    lastLogin?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    loyaltyPoints?: IntFieldUpdateOperationsInput | number
+    resalePayoutClabe?: NullableStringFieldUpdateOperationsInput | string | null
+    resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneWithoutUsersNestedInput
+    orders?: OrderUpdateManyWithoutUserNestedInput
+    reviews?: ReviewUpdateManyWithoutUserNestedInput
+    fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
+    cart?: CartUpdateOneWithoutUserNestedInput
+    wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
+    follows?: FollowUpdateManyWithoutUserNestedInput
+    sessions?: SessionUpdateManyWithoutUserNestedInput
+    userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
+    memberships?: MembershipUpdateManyWithoutUserNestedInput
+    membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutSaleAlertsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstName?: StringFieldUpdateOperationsInput | string
+    lastName?: StringFieldUpdateOperationsInput | string
+    profileImage?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetToken?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    provider?: NullableStringFieldUpdateOperationsInput | string | null
+    providerId?: NullableStringFieldUpdateOperationsInput | string | null
+    twoFactorEnabled?: BoolFieldUpdateOperationsInput | boolean
+    twoFactorSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    active?: BoolFieldUpdateOperationsInput | boolean
+    lastLogin?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    loyaltyPoints?: IntFieldUpdateOperationsInput | number
+    resalePayoutClabe?: NullableStringFieldUpdateOperationsInput | string | null
+    resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    orders?: OrderUncheckedUpdateManyWithoutUserNestedInput
+    reviews?: ReviewUncheckedUpdateManyWithoutUserNestedInput
+    fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
+    cart?: CartUncheckedUpdateOneWithoutUserNestedInput
+    wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
+    follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
+    userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
+    memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
+    membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
+  }
+
+  export type EventUpsertWithoutSaleAlertsInput = {
+    update: XOR<EventUpdateWithoutSaleAlertsInput, EventUncheckedUpdateWithoutSaleAlertsInput>
+    create: XOR<EventCreateWithoutSaleAlertsInput, EventUncheckedCreateWithoutSaleAlertsInput>
+    where?: EventWhereInput
+  }
+
+  export type EventUpdateToOneWithWhereWithoutSaleAlertsInput = {
+    where?: EventWhereInput
+    data: XOR<EventUpdateWithoutSaleAlertsInput, EventUncheckedUpdateWithoutSaleAlertsInput>
+  }
+
+  export type EventUpdateWithoutSaleAlertsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    slug?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
+    genre?: NullableStringFieldUpdateOperationsInput | string | null
+    rating?: NullableStringFieldUpdateOperationsInput | string | null
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    doorsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    status?: EnumEventStatusFieldUpdateOperationsInput | $Enums.EventStatus
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancelledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancellationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    announceAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesStartAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesEndAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rescheduledFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    scheduleNote?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesOrder?: NullableIntFieldUpdateOperationsInput | number | null
+    minPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    maxPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    holdableCapacity?: NullableIntFieldUpdateOperationsInput | number | null
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    transferAllowed?: BoolFieldUpdateOperationsInput | boolean
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    nonTransferable?: BoolFieldUpdateOperationsInput | boolean
+    holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: BoolFieldUpdateOperationsInput | boolean
+    surgeThreshold?: FloatFieldUpdateOperationsInput | number
+    surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutEventsNestedInput
+    venue?: VenueUpdateOneRequiredWithoutEventsNestedInput
+    series?: EventSeriesUpdateOneWithoutEventsNestedInput
+    offers?: OfferUpdateManyWithoutEventNestedInput
+    tickets?: TicketUpdateManyWithoutEventNestedInput
+    orders?: OrderUpdateManyWithoutEventNestedInput
+    dynamicPrices?: DynamicPriceUpdateManyWithoutEventNestedInput
+    pricingRecommendations?: PricingRecommendationUpdateManyWithoutEventNestedInput
+    reviews?: ReviewUpdateManyWithoutEventNestedInput
+    fraudFlags?: FraudFlagUpdateManyWithoutEventNestedInput
+    seatMap?: EventSeatMapUpdateOneWithoutEventNestedInput
+    disclosures?: EventDisclosureUpdateManyWithoutEventNestedInput
+    holds?: SeatHoldUpdateManyWithoutEventNestedInput
+    waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
+    seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
+    salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
+    buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
+    artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
+  }
+
+  export type EventUncheckedUpdateWithoutSaleAlertsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    slug?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    venueId?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
+    genre?: NullableStringFieldUpdateOperationsInput | string | null
+    rating?: NullableStringFieldUpdateOperationsInput | string | null
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    doorsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    status?: EnumEventStatusFieldUpdateOperationsInput | $Enums.EventStatus
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancelledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancellationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    announceAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesStartAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesEndAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rescheduledFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    scheduleNote?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesId?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesOrder?: NullableIntFieldUpdateOperationsInput | number | null
+    minPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    maxPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    holdableCapacity?: NullableIntFieldUpdateOperationsInput | number | null
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    transferAllowed?: BoolFieldUpdateOperationsInput | boolean
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    nonTransferable?: BoolFieldUpdateOperationsInput | boolean
+    holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: BoolFieldUpdateOperationsInput | boolean
+    surgeThreshold?: FloatFieldUpdateOperationsInput | number
+    surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    offers?: OfferUncheckedUpdateManyWithoutEventNestedInput
+    tickets?: TicketUncheckedUpdateManyWithoutEventNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutEventNestedInput
+    dynamicPrices?: DynamicPriceUncheckedUpdateManyWithoutEventNestedInput
+    pricingRecommendations?: PricingRecommendationUncheckedUpdateManyWithoutEventNestedInput
+    reviews?: ReviewUncheckedUpdateManyWithoutEventNestedInput
+    fraudFlags?: FraudFlagUncheckedUpdateManyWithoutEventNestedInput
+    seatMap?: EventSeatMapUncheckedUpdateOneWithoutEventNestedInput
+    disclosures?: EventDisclosureUncheckedUpdateManyWithoutEventNestedInput
+    holds?: SeatHoldUncheckedUpdateManyWithoutEventNestedInput
+    waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
+    seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
+    salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
+    buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
+    artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
   export type UserCreateWithoutPushDevicesInput = {
@@ -166849,6 +169008,7 @@ export namespace Prisma {
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -166888,6 +169048,7 @@ export namespace Prisma {
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -166943,6 +169104,7 @@ export namespace Prisma {
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -166982,6 +169144,7 @@ export namespace Prisma {
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -167021,6 +169184,7 @@ export namespace Prisma {
     cart?: CartCreateNestedOneWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -167060,6 +169224,7 @@ export namespace Prisma {
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -167115,6 +169280,7 @@ export namespace Prisma {
     cart?: CartUpdateOneWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -167154,6 +169320,7 @@ export namespace Prisma {
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -167222,6 +169389,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -167289,6 +169457,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -167332,6 +169501,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -167371,6 +169541,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -167455,6 +169626,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -167522,6 +169694,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -167571,6 +169744,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -167610,6 +169784,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -167678,6 +169853,7 @@ export namespace Prisma {
     holds?: SeatHoldCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -167745,6 +169921,7 @@ export namespace Prisma {
     holds?: SeatHoldUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -167828,6 +170005,7 @@ export namespace Prisma {
     holds?: SeatHoldUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -167895,6 +170073,7 @@ export namespace Prisma {
     holds?: SeatHoldUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -169611,6 +171790,7 @@ export namespace Prisma {
     holds?: SeatHoldCreateNestedManyWithoutEventInput
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -169678,6 +171858,7 @@ export namespace Prisma {
     holds?: SeatHoldUncheckedCreateNestedManyWithoutEventInput
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -169816,6 +171997,7 @@ export namespace Prisma {
     holds?: SeatHoldUpdateManyWithoutEventNestedInput
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -169883,6 +172065,7 @@ export namespace Prisma {
     holds?: SeatHoldUncheckedUpdateManyWithoutEventNestedInput
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -170398,6 +172581,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -170465,6 +172649,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -170548,6 +172733,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -170615,6 +172801,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -171125,6 +173312,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -171164,6 +173352,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -171326,6 +173515,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -171365,6 +173555,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -171849,6 +174040,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -171888,6 +174080,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -171990,6 +174183,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -172029,6 +174223,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -172180,6 +174375,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -172247,6 +174443,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -172389,6 +174586,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -172456,6 +174654,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -172589,6 +174788,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -172656,6 +174856,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -172699,6 +174900,7 @@ export namespace Prisma {
     wishlist?: WishlistCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     follows?: FollowCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     identities?: UserIdentityCreateNestedManyWithoutUserInput
@@ -172738,6 +174940,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
     pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     follows?: FollowUncheckedCreateNestedManyWithoutUserInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
@@ -172822,6 +175025,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -172889,6 +175093,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -172938,6 +175143,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUpdateManyWithoutUserNestedInput
@@ -172977,6 +175183,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
@@ -174491,6 +176698,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
@@ -174558,6 +176766,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
     seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    saleAlerts?: SaleAlertUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
@@ -175298,6 +177507,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -175365,6 +177575,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -175502,6 +177713,7 @@ export namespace Prisma {
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     follows?: FollowUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -175541,6 +177753,7 @@ export namespace Prisma {
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     follows?: FollowUncheckedUpdateManyWithoutUserNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -176338,6 +178551,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -176405,6 +178619,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -177497,6 +179712,13 @@ export namespace Prisma {
     updatedAt?: Date | string
   }
 
+  export type SaleAlertCreateManyEventInput = {
+    id?: string
+    userId: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+  }
+
   export type InventoryBlockCreateManyEventInput = {
     id?: string
     ticketId: string
@@ -178211,6 +180433,27 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type SaleAlertUpdateWithoutEventInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    user?: UserUpdateOneRequiredWithoutSaleAlertsNestedInput
+  }
+
+  export type SaleAlertUncheckedUpdateWithoutEventInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type SaleAlertUncheckedUpdateManyWithoutEventInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
   export type InventoryBlockUpdateWithoutEventInput = {
     id?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
@@ -178480,6 +180723,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -178547,6 +180791,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
@@ -179837,6 +182082,13 @@ export namespace Prisma {
     createdAt?: Date | string
   }
 
+  export type SaleAlertCreateManyUserInput = {
+    id?: string
+    eventId: string
+    createdAt?: Date | string
+    notifiedAt?: Date | string | null
+  }
+
   export type SessionCreateManyUserInput = {
     id?: string
     token: string
@@ -180173,6 +182425,27 @@ export namespace Prisma {
     kind?: StringFieldUpdateOperationsInput | string
     targetId?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SaleAlertUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    event?: EventUpdateOneRequiredWithoutSaleAlertsNestedInput
+  }
+
+  export type SaleAlertUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type SaleAlertUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    eventId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    notifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type SessionUpdateWithoutUserInput = {
@@ -181542,6 +183815,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
@@ -181609,6 +183883,7 @@ export namespace Prisma {
     waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
     seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    saleAlerts?: SaleAlertUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
