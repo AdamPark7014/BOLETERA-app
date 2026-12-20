@@ -410,3 +410,101 @@ td.roleCell {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+// Equipo en el teléfono (revisor 19-12: «cada persona ocupa 185 pt, sin avatar, selector de 260 pt»): renglón de
+// 64 px con inicial, nombre y correo, y el rol como un selector compacto a la derecha. El acceso se lee en la ficha
+// del rol; aquí solo queda el aviso «Sin guardar».
+.avatar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .teamTable.teamTable {
+    tr {
+      display: grid;
+      align-items: center;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      margin: 0;
+      padding: 10px 16px;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      background: none;
+    }
+
+    tr:last-child {
+      border-bottom: 0;
+    }
+
+    .personCell {
+      display: grid;
+      grid-column: 1;
+      grid-template-columns: 40px minmax(0, 1fr);
+      align-items: center;
+      column-gap: 12px;
+      min-width: 0;
+
+      > :not(.avatar) {
+        grid-column: 2;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .avatar {
+      display: grid;
+      grid-row: 1 / span 2;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(214, 178, 122, 0.16);
+      color: var(--bt-pro-gold, #d6b27a);
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    // El rol, debajo del nombre y alineado con él, como un selector compacto de 36 px.
+    .roleCell {
+      grid-column: 1;
+      grid-row: 2;
+      justify-self: start;
+      padding-left: 52px;
+
+      > *,
+      button {
+        width: auto;
+        min-height: 36px;
+      }
+    }
+
+    .mailWhole {
+      display: inline;
+    }
+
+    .mailPart {
+      display: none;
+    }
+
+    .accessCell {
+      display: none;
+
+      &:has(> :not(.access)) {
+        display: block;
+        grid-column: 1 / -1;
+        padding-left: 52px;
+      }
+    }
+  }
+
+  .tableWrapTeam {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+  }
+}

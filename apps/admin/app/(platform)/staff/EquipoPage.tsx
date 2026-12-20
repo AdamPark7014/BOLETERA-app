@@ -260,7 +260,7 @@ function EquipoBody() {
               <TicketState kind="empty" align="start" title="Aún no hay nadie más en tu equipo" />
             ) : null}
             {people && people.length > 0 ? (
-              <div className={frame.tableWrap} data-scroll-x>
+              <div className={`${frame.tableWrap} ${styles.tableWrapTeam}`} data-scroll-x>
                 <table className={`${frame.table} ${styles.teamTable}`}>
                   <thead>
                     <tr>
@@ -276,7 +276,10 @@ function EquipoBody() {
                       const dirty = draft !== person.role;
                       return (
                         <tr key={person.id} data-param={`${person.firstName} ${person.lastName}`}>
-                          <td>
+                          <td className={styles.personCell}>
+                            <span className={styles.avatar} aria-hidden="true">
+                              {(person.firstName[0] ?? '') + (person.lastName[0] ?? '')}
+                            </span>
                             <p className={frame.rowTitle}>
                               {person.firstName} {person.lastName}
                             </p>
@@ -322,7 +325,7 @@ function EquipoBody() {
                               </span>
                             )}
                           </td>
-                          <td>
+                          <td className={styles.accessCell}>
                             {dirty ? (
                               <span className={frame.chipGold}>Sin guardar</span>
                             ) : caps.length === 0 ? (
