@@ -32,7 +32,11 @@ class CajaMapa(val minX: Double, val minY: Double, val maxX: Double, val maxY: D
     }
 }
 
-/** Una zona del resumen: lo justo para una miniatura y para decir qué trae un mapa propuesto. */
+/**
+ * Una zona del resumen: lo justo para una miniatura y para decir qué trae un mapa propuesto.
+ * `forma` es su contorno (`shape.points`): el dibujado a mano o, si no hay, el casco convexo de sus butacas (a7946254).
+ * `fuenteForma` dice cuál es: «authored», «hull» o `null` (sin contorno; entonces solo queda la `caja`, de respaldo).
+ */
 class ZonaDeResumen(
     val id: String,
     val nombre: String,
@@ -42,7 +46,28 @@ class ZonaDeResumen(
     val nivelPrecio: Int?,
     val caja: CajaMapa?,
     val forma: List<Punto>,
-)
+    val fuenteForma: String? = null,
+) {
+    /** El contorno con el que se dibuja: el `shape` cuando viene (3 puntos o más) y, solo de respaldo, la caja de las butacas. */
+    val contorno: List<Punto>
+        get() = when {
+            forma.size >= 3 -> forma
+            caja != null -> caja.esquinas()
+            else -> emptyList()
+        }
+}
+
+/** Área de un polígono (fórmula de la lazada), siempre positiva: para dibujar primero lo más grande. */
+internal fun areaDePoligono(p: List<Punto>): Double {
+    if (p.size < 3) return 0.0
+    var suma = 0.0
+    for (i in p.indices) {
+        val a = p[i]
+        val b = p[(i + 1) % p.size]
+        suma += a.x * b.y - b.x * a.y
+    }
+    return kotlin.math.abs(suma) / 2.0
+}
 
 /** El mapa resumido (`summary`): zonas, escenario y totales. Sin butacas. */
 class ResumenMapa(val zonas: List<ZonaDeResumen>, val escenario: List<Punto>, val capacidad: Int, val butacas: Int) {
@@ -103,6 +128,7 @@ fun parseResumenMapa(summary: JSONObject): ResumenMapa {
                 nivelPrecio = rango,
                 caja = caja,
                 forma = forma,
+                fuenteForma = s.textoONulo("shapeSource"),
             )
         }
     }
@@ -127,19 +153,16 @@ fun ResumenMapa.lineas(): List<String> = zonas.filter { it.nombre.isNotBlank() }
 /* ── Miniatura desde el resumen ── */
 
 /**
- * La silueta de un resumen: el contorno de la zona si lo trae (`shape`) o la caja de sus butacas. Se dibujan primero las zonas
- * más grandes para que las chicas queden encima y se vean (una caja de gradas cubre a la de pista).
+ * La silueta de un resumen: el contorno de cada zona (`shape`: el dibujado o el casco de sus butacas) y, solo si el servidor no lo
+ * trae (anterior a a7946254, o una zona de menos de 3 butacas), la caja de sus butacas. Se dibujan primero las zonas de más área
+ * para que las chicas queden encima y se vean.
  */
 fun Silueta.Companion.deResumen(resumen: ResumenMapa): Silueta {
     val zonas = resumen.zonas
         .mapNotNull { z ->
-            val contorno = when {
-                z.forma.size >= 3 -> z.forma
-                z.caja != null -> z.caja.esquinas()
-                else -> return@mapNotNull null
-            }
-            val area = (contorno.maxOf { it.x } - contorno.minOf { it.x }) * (contorno.maxOf { it.y } - contorno.minOf { it.y })
-            area to ZonaSilueta(z.color, contorno)
+            val contorno = z.contorno
+            if (contorno.isEmpty()) return@mapNotNull null
+            areaDePoligono(contorno) to ZonaSilueta(z.color, contorno)
         }
         .sortedByDescending { it.first }
         .map { it.second }

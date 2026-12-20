@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 05:10 (México) · claude-code · Android recintos: la miniatura dibuja el contorno de cada zona, con las cajas solo de respaldo (agente M-RECINTOS, 3.ª pasada; SIN publicar)
+
+Pedido de coordinación tras el API a7946254 (`layout?view=summary` trae `shape.points` en cada zona —casco de las butacas si no hay contorno dibujado— y `shapeSource`):
+- `data/RecintosVista.kt`: `ZonaDeResumen.fuenteForma` («authored», «hull» o nulo) y `contorno` (el `shape` si trae 3 puntos o más; si no, la caja `box`; si no, nada).
+  `Silueta.deResumen` dibuja ese contorno y ordena por área real del polígono (`areaDePoligono`), no por la de su caja: así los anillos de una arena
+  quedan fieles y no como rectángulos encimados. Las cajas siguen para un servidor anterior o una zona de menos de 3 butacas.
+- Pruebas: `RecintosVistaTest` pasa de 16 a 19 con un resumen REAL de tres zonas de la demo (VIP derecha, Luneta central, Balcón 2 izquierdo; salió de
+  `summarizeMap` de a7946254 sobre el mapa de la demo: las tres «hull», 33/82/81 puntos); el resumen anterior sin contorno queda como caso de respaldo.
+- Verificado en clon limpio de HEAD: `testDebugUnitTest` + `assembleDebug` → 1,273 pruebas, 0 fallas, 0 omitidas, APK armado; `pnpm check-movil` sin líneas de Android
+  (solo los colores sueltos de iOS de otros agentes).
+- Peso: el resumen de la demo pasa de ~3 KB a ~17 KB (12 zonas con 33 a 96 puntos): sigue lejos de los 7 MB del mapa entero.
+- NO verificado: verlo en pantalla ni contra el API nuevo en marcha (el `:4000` local corre código anterior a ca77faee y no entiende `view=summary`).
+
 ## 20-12-2026, 05:00 (México) · claude-code · iOS taquilla ola 2 (I-TAQUILLA): dar el boleto, anular con PIN, reenviar, venta sin señal, escáner (en main, SIN publicar a tiendas)
 
 Commits 86f5ba77, d710df82, 649bdddb y 4583590d (solo `UI/Taquilla/*`, `Data/Taquilla*.swift` y pruebas `Taquilla*Tests`):
