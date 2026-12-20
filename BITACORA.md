@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:10 (México) · claude-code · API ola 3 de la app premium (sin publicar, sin migración)
+
+Lo que pedía SISTEMA-V2 §8 para administración y promotor y que no existía:
+- `GET metrics/today[?eventId]`: hoy contra ayer **a la misma hora** (justo), curva por hora de México (0–23) de
+  importe y boletos para los dos días, promedio por orden, `vsYesterdayPct` y «Por atender». Ventas = órdenes COMPLETED
+  por `completedAt`, la misma definición que el resumen ejecutivo.
+- `GET metrics/pending`: solo los contadores (reembolsos pedidos, pagado sin emitir, contracargos, pagos atorados >30 min).
+- `admin/orders` trae `syntheticEmail` (correo de relleno de taquilla). `isRealBuyerEmail` vive ahora en
+  `common/buyer-email.ts`.
+- Ya existían: periodo y canal (`metrics/executive`), entradas por hora del promotor (`metrics/timeseries?metric=checkins&granularity=hour`).
+- Pruebas: 115 suites, 1,039 pruebas en verde.
+
 ## 20-12-2026, 02:40 (México) · claude-code · API ola 2 de la app premium (sin publicar; trae la migración `follows`)
 
 Adam: «continua… manda todos los hilos a continuar». El coordinador pidió seguir con la API de las siguientes olas.
