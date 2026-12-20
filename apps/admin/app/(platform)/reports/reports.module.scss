@@ -209,22 +209,20 @@
 }
 
 .channelMore {
-  display: flex;
+  /* Es el nombre del renglón «Otros N canales»: se lee como un canal más, en dorado porque se toca. */
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 100%;
   min-height: 44px;
-  margin-top: 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  padding: 0;
+  border: 0;
   background: transparent;
-  color: var(--text);
+  color: var(--bt-pro-gold-fill, #d6b27a);
   font: inherit;
-  font-size: 14px;
   font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
 
-.channelMore:hover {
-  background: rgba(255, 255, 255, 0.05);
+.channelMore:active {
+  opacity: 0.7;
 }

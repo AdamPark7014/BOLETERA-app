@@ -20,6 +20,11 @@ type SalesRow = {
   total: number;
 };
 
+/** «<1%» en vez de «0%» cuando un canal sí vendió pero pesa poco. */
+function shareLabel(share: number): string {
+  return share > 0 && share < 1 ? '<1%' : `${share.toFixed(0)}%`;
+}
+
 function countOf(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   const row = asRecord(value);
@@ -282,7 +287,7 @@ function ReportesBody() {
                               style={{ width: `${Math.max(share, 1)}%` }}
                             />
                           </div>
-                          <span className={styles.shareNum}>{share.toFixed(0)}%</span>
+                          <span className={styles.shareNum}>{shareLabel(share)}</span>
                         </div>
                       </td>
                       <td className={`${styles.num} ${rep.channelOrders}`}>
@@ -297,17 +302,51 @@ function ReportesBody() {
                     </tr>
                   );
                 })}
+                {/* Los canales que no caben van juntos en un renglón con su suma: así la tabla siempre cuadra con
+                    el total de arriba (revisión r11: «faltan $15,160 y 8 órdenes»). Tocarlo los abre. */}
+                {!allChannels && rows.length > channelCap
+                  ? (() => {
+                      const rest = rows.slice(channelCap);
+                      const restTotal = rest.reduce((sum, row) => sum + row.total, 0);
+                      const restOrders = rest.reduce((sum, row) => sum + row.orders, 0);
+                      const share = total > 0 ? (restTotal / total) * 100 : 0;
+                      return (
+                        <tr>
+                          <td>
+                            <button
+                              type="button"
+                              className={rep.channelMore}
+                              onClick={() => setAllChannels(true)}
+                            >
+                              Otros {rest.length} {rest.length === 1 ? 'canal' : 'canales'} ›
+                            </button>
+                          </td>
+                          <td style={{ minWidth: 160 }}>
+                            <div className={styles.shareCell}>
+                              <div className={styles.bar} style={{ flex: 1, height: 6 }}>
+                                <div
+                                  className={styles.barFill}
+                                  style={{ width: `${Math.max(share, 1)}%` }}
+                                />
+                              </div>
+                              <span className={styles.shareNum}>{shareLabel(share)}</span>
+                            </div>
+                          </td>
+                          <td className={`${styles.num} ${rep.channelOrders}`}>
+                            {formatCount(restOrders)}
+                            <span className={rep.channelOrdersUnit}>
+                              {restOrders === 1 ? ' orden' : ' órdenes'}
+                            </span>
+                          </td>
+                          <td className={styles.num}>
+                            <strong>{formatTicketAmount(restTotal)}</strong>
+                          </td>
+                        </tr>
+                      );
+                    })()
+                  : null}
               </tbody>
             </table>
-            {rows.length > channelCap && !allChannels ? (
-              <button
-                type="button"
-                className={rep.channelMore}
-                onClick={() => setAllChannels(true)}
-              >
-                Ver los {rows.length} canales
-              </button>
-            ) : null}
           </div>
         ) : null}
       </div>
