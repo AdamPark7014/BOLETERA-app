@@ -756,6 +756,8 @@ export function SeatMapViewer({
       if (!world) return;
       const view = gestures.viewRef.current;
       const seatPx = seatPitch * view.scale * 0.86;
+      // DEBUG-TEMP
+      console.log('DBGTAP', JSON.stringify({ world, view, n: sectionShapes.length, first: sectionShapes.slice(0, 3).map((x) => ({ id: x.id, seats: x.seatCount, p: x.points.slice(0, 2) })) }));
       if (seatPx < MIN_SEAT_PX) return;
       const radius = Math.max(seatPx / 2, 6) / view.scale;
       const idx = findNearestSeat(grid, seats, world.x, world.y, radius);
@@ -869,6 +871,13 @@ export function SeatMapViewer({
       if (hit && sectionFilter === hit.id) {
         // La zona ya está encuadrada y sus butacas aún son chicas para tocarlas: el segundo toque acerca
         // justo ahí. Antes volvía a encuadrar la zona y nunca se llegaba a poder elegir.
+        gestures.centerOn(world.x, world.y, (selectSeatPx + 4) / (seatPitch * 0.86), true);
+        setStatusMessage(`Zona ${hit.name}. Toca una butaca para elegirla.`);
+      } else if (hit && window.matchMedia('(pointer: coarse)').matches) {
+        // En el teléfono, el primer toque en una zona ya acerca justo donde se tocó, al tamaño en que las butacas
+        // se pueden elegir: elegir asiento pasa de tres toques a dos (auditoría de procesos, 20-12-2026).
+        autoFitRef.current = false;
+        setSectionFilter(hit.id);
         gestures.centerOn(world.x, world.y, (selectSeatPx + 4) / (seatPitch * 0.86), true);
         setStatusMessage(`Zona ${hit.name}. Toca una butaca para elegirla.`);
       } else if (hit) {
