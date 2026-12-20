@@ -101,7 +101,8 @@ extension CapturasUITests {
         // P4 · Un pase de demostración deja «Entrada marcada · Deshacer»; se captura, se deshace y se ve la fila deshecha.
         veredictoDeDemostracion("demo:pase", captura: "veredicto-pase-con-puerta\(sufijo)")
         ocultarCampoDemo()
-        let deshacer = porId("puerta.deshacer.boton")
+        // El aviso lleva su propio identificador (`puerta.deshacer.barra`) y SwiftUI se lo pone también al botón: se busca por etiqueta.
+        let deshacer = botonPorEtiqueta("Deshacer la entrada")
         if deshacer.waitForExistence(timeout: 4) {
             capturar("deshacer\(sufijo)")
             if tocar(deshacer) {
