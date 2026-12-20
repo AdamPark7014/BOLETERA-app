@@ -167,7 +167,7 @@ fun TicketScreen(
                     Column(Modifier.weight(0.5f).fillMaxHeight()) {
                         BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, onReenviar, resendBusy)
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen)) {
-                            CuerpoPase(evento, visual, actual, titularFallback, sincronizada, conMuescas = false, modifier = Modifier.fillMaxWidth())
+                            CuerpoPase(evento, visual, actual, titularFallback, sincronizada, conMuescas = false, modifier = Modifier.fillMaxWidth(), altoCartel = 56.dp)
                             if (accionesEnPagina) {
                                 Spacer(Modifier.height(Esp.S + Esp.Mini))
                                 BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier)
@@ -384,6 +384,8 @@ private fun CuerpoPase(
     sincronizada: Boolean,
     conMuescas: Boolean,
     modifier: Modifier = Modifier,
+    /** 148 dp en vertical; con el teléfono acostado baja para que zona, fila y asiento se vean sin desplazar. */
+    altoCartel: Dp = 148.dp,
 ) {
     val n = BtTemas.Noche
     val hoy = remember(evento.startsAt) { esHoy(evento.startsAt) }
@@ -405,7 +407,7 @@ private fun CuerpoPase(
                 }
             },
     ) {
-        Box(Modifier.fillMaxWidth().height(148.dp)) {
+        Box(Modifier.fillMaxWidth().height(altoCartel)) {
             CartelEvento(visual.imagen, visual.tinta, Modifier.matchParentSize(), anchoPx = 900, titulo = evento.title)
             Box(
                 Modifier.matchParentSize().background(
@@ -661,8 +663,9 @@ private fun Accion(
             .heightIn(min = Alto.Boton)
             .alpha(if (habilitada) 1f else 0.4f)
             .clip(forma)
-            .background(bt.surface4)
-            .border(1.dp, bt.line, forma)
+            // En Marfil el tonal es blanco con borde firme: sobre el fondo claro un gris casi igual al fondo no se vería.
+            .background(if (bt.oscuro) bt.surface4 else bt.surface2)
+            .border(1.dp, if (bt.oscuro) bt.line else bt.controlLine, forma)
             .semantics(mergeDescendants = true) { contentDescription = descripcion }
             .clickable(enabled = habilitada, role = Role.Button, onClick = onClick)
             .padding(horizontal = Esp.S + 2.dp, vertical = Esp.S),
