@@ -436,6 +436,7 @@ export class SmartSearchService {
             publicCatalogEventWhere(),
             { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
             { organizationId: params.orgId },
+            { startsAt: { gte: new Date(Date.now() - 3 * 3_600_000) } },
             {
               OR: [
                 { title: { contains: q, mode: 'insensitive' } },
@@ -444,11 +445,13 @@ export class SmartSearchService {
             },
           ],
         },
-        take,
+        // Se piden de más para juntar las fechas de una misma gira en una sola sugerencia.
+        take: take * 4,
         orderBy: { startsAt: 'asc' },
         select: {
           id: true,
           slug: true,
+          seriesId: true,
           title: true,
           startsAt: true,
           category: true,
@@ -506,14 +509,28 @@ export class SmartSearchService {
       href: `/artistas/${a.slug}`,
     }));
 
+    // Una sugerencia por evento: una gira de cuatro fechas salía cuatro veces (auditoría 20-12-2026). Se queda la
+    // fecha más próxima y el subtítulo dice cuántas hay.
+    const groups = new Map<string, { first: (typeof events)[number]; count: number }>();
+    for (const e of events) {
+      const key = e.seriesId ?? `t:${normalizeQuery(e.title)}`;
+      const g = groups.get(key);
+      if (g) g.count += 1;
+      else groups.set(key, { first: e, count: 1 });
+    }
+    const uniqueEvents = [...groups.values()].slice(0, take);
+
     return {
-      events: events.map((e) => ({
+      events: uniqueEvents.map(({ first: e, count }) => ({
         type: 'event' as const,
         id: e.id,
         slug: e.slug,
         title: e.title,
         startsAt: e.startsAt,
-        subtitle: [e.venue?.name, e.venue?.city].filter(Boolean).join(' · '),
+        subtitle:
+          count > 1
+            ? `${count} fechas`
+            : [e.venue?.name, e.venue?.city].filter(Boolean).join(' · '),
       })),
       venues: venues.map((v) => ({
         type: 'venue' as const,
