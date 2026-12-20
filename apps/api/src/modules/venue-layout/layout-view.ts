@@ -39,7 +39,10 @@ export function summarizeMap(map: SeatMapData | null | undefined) {
       priceRank: s.priceRank ?? null,
       levelId: s.levelId ?? null,
       box,
-      shape: s.shape ?? null,
+      // Zonas con butacas casi nunca traen contorno dibujado: se calcula el casco de sus butacas
+      // para que la miniatura de una arena no salga como rectángulos encimados (20-12-2026).
+      shape: s.shape ?? seatHull(seats),
+      shapeSource: s.shape ? 'authored' : seats.length >= 3 ? 'hull' : null,
     };
   });
   return {
@@ -63,4 +66,33 @@ export function shapeLayout<T extends LayoutResult>(result: T, view: LayoutView)
   const { sections: _rows, mapData, ...layout } = result.layout;
   if (view === 'light') return { ...result, layout: { ...layout, mapData } };
   return { ...result, layout: { ...layout, summary: summarizeMap(mapData as SeatMapData) } };
+}
+
+/** Casco convexo (monotone chain) de las butacas, con 2 decimales. Null con menos de 3 puntos. */
+export function seatHull(
+  seats: { x?: unknown; y?: unknown }[]
+): { points: [number, number][] } | null {
+  const pts = seats
+    .filter((p) => typeof p?.x === 'number' && typeof p?.y === 'number')
+    .map((p) => [p.x as number, p.y as number] as [number, number])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return null;
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: [number, number][] = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0)
+      lower.pop();
+    lower.push(p);
+  }
+  const upper: [number, number][] = [];
+  for (let i = pts.length - 1; i >= 0; i -= 1) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0)
+      upper.pop();
+    upper.push(p);
+  }
+  const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+  if (hull.length < 3) return null;
+  return { points: hull.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]) };
 }

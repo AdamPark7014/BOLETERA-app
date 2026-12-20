@@ -1,5 +1,5 @@
 import { AdminService } from '../admin/admin.service';
-import { readLayoutView, shapeLayout, summarizeMap } from '../venue-layout/layout-view';
+import { readLayoutView, seatHull, shapeLayout, summarizeMap } from '../venue-layout/layout-view';
 import { VenueLayoutService } from '../venue-layout/venue-layout.service';
 
 /** Recintos y mapas desde la app (20-12-2026). */
@@ -32,6 +32,20 @@ describe('Recintos y mapas desde la app', () => {
       expect.objectContaining({ generalAdmission: true, capacity: 500 })
     );
     expect(JSON.stringify(s)).not.toContain('A1');
+  });
+
+  it('las zonas con butacas traen su contorno calculado', () => {
+    const hull = seatHull([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 5, y: 5 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+    ]);
+    expect(hull?.points).toHaveLength(4);
+    expect(seatHull([{ x: 1, y: 1 }])).toBeNull();
+    const s = summarizeMap(map as never);
+    expect(s.sections[0].shapeSource).toBeNull();
   });
 
   it('light quita las filas duplicadas y summary también el mapa; sin view no cambia', () => {
