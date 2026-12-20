@@ -385,12 +385,22 @@ function CheckoutForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: promo.trim(), eventId, userId: email.trim() || 'guest' }),
       });
-      if (res.ok) {
+      // La API contesta 200 con `{ valid: false, reason }` cuando el código no existe o no aplica: sin leer el
+      // cuerpo, un código falso salía como «aplicado» (auditoría de procesos, 20-12-2026).
+      const data = (await res.json().catch(() => null)) as {
+        valid?: boolean;
+        reason?: string;
+      } | null;
+      if (res.ok && data?.valid !== false) {
         setPromoValid(true);
         setPromoMsg('Código aplicado. El total de abajo ya lo incluye.');
       } else {
         setPromoValid(false);
-        setPromoMsg('Ese código no aplica a esta función.');
+        setPromoMsg(
+          data?.reason && data.reason !== 'Código inválido'
+            ? `${data.reason}.`
+            : 'Ese código no existe o no aplica a esta función.'
+        );
       }
     } catch {
       setPromoValid(false);
@@ -763,7 +773,18 @@ function CheckoutForm() {
                 <button
                   type="button"
                   className={styles.promoToggle}
-                  onClick={() => setPromoOpen(true)}
+                  onClick={(event) => {
+                    setPromoOpen(true);
+                    // En el teléfono el campo se abría bajo la barra de «Pagar»: se trae a la vista y se enfoca.
+                    const anchor = event.currentTarget.parentElement;
+                    requestAnimationFrame(() => {
+                      const input = anchor?.querySelector<HTMLInputElement>(
+                        `.${styles.promo} input`
+                      );
+                      input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                      input?.focus({ preventScroll: true });
+                    });
+                  }}
                 >
                   ¿Tienes un código?
                 </button>
