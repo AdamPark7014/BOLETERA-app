@@ -1,6 +1,8 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import type { SeatMapData } from '@boletera/shared';
 import {
+  accessibleKind,
+  isAccessible,
   calculateSightlines,
   normalizeSeatMap,
   projectTo3D,
@@ -20,6 +22,8 @@ export interface SeatPosition {
   tier: 'premium' | 'standard' | 'economy';
   visible: boolean;
   accessible: boolean;
+  /** wheelchair, companion… según la marca del mapa (20-12-2026). */
+  accessibleKind?: string;
   price: number;
   status: 'available' | 'held' | 'sold' | 'blocked';
   viewQuality?: number;
@@ -130,7 +134,9 @@ export class SeatMapping3DService {
           z: pose?.pz ?? s.y,
           tier: (s.tier as SeatPosition['tier']) || 'standard',
           visible: !s.visibility?.blocked,
-          accessible: false,
+          // Dato real del mapa (metadata.accessible), antes iba fijo en false (20-12-2026).
+          accessible: isAccessible(s),
+          accessibleKind: accessibleKind(s),
           price: 0,
           status,
           viewQuality: sight?.score,
@@ -228,7 +234,9 @@ export class SeatMapping3DService {
           z: s.y,
           tier: (s.tier as SeatPosition['tier']) || 'standard',
           visible: !s.visibility?.blocked,
-          accessible: false,
+          // Dato real del mapa (metadata.accessible), antes iba fijo en false (20-12-2026).
+          accessible: isAccessible(s),
+          accessibleKind: accessibleKind(s),
           price: 0,
           status,
         };
@@ -295,10 +303,16 @@ export class SeatMapping3DService {
     const sight = calculateSightlines(scene);
     const scoreById = new Map(sight.scores.map((s) => [s.seatId, s]));
 
+    const accessibleIds = new Set(
+      map.sections.flatMap((sec) =>
+        sec.seats.filter((seat) => isAccessible(seat)).map((seat) => seat.id)
+      )
+    );
     const available = scene.seats.filter((s) => {
       const st = ticketMap.get(s.id) ?? 'available';
       if (st !== 'available') return false;
       if (s.visibility?.blocked) return false;
+      if (preferences.accessible && !accessibleIds.has(s.id)) return false;
       if (preferences.tier && s.tier && s.tier !== preferences.tier) return false;
       const grade = scoreById.get(s.id)?.grade;
       if (preferences.viewQuality === 'best' && grade !== 'premium' && grade !== 'good')

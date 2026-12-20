@@ -3,6 +3,28 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 13:10 (México) · claude-code · publicada la API del lote aprobado; resumen de turno sin 500 y asiento accesible en el 3D
+
+Retomo desde la otra cuenta (se detuvo a las 06:37 por límite semanal). Adam: «continua exactamente desde ahi». Leídos en su Chrome los 8 hilos
+abiertos del proyecto anterior.
+- **Publicado (Adam eligió «Sí, publícalos»):** el lote `4052255e` (3e837193, ca77faee, a7946254, 5fa3e6e8, acf116ae, 4052255e), **solo la API**.
+  Web, admin, taquilla, worker y portero siguen en `66a52857`: los cambios de diseño de ese rango no estaban aprobados.
+  - Cómo: `dist` compilado del commit en clon limpio, puesto como capa sobre `blackticket:66a52857` (`/root/publicar-api.sh`). El servidor tiene
+    5.5 GB libres (93 %) y la imagen completa pide 6; la capa pesa 1 MB. `docker-compose.override.yml` fija `api` en `4052255e`; `desplegar.sh`
+    lo borra solo en la próxima publicación completa.
+  - Antes: 122 suites, 1,083 pruebas, tipos 12/12. El `dist` difería de producción exactamente en los 17 archivos del lote. Sin migraciones.
+  - Respaldo: `respaldos/blackticket-20261220-antes-lote-4052255e.dump` (19 MB, 89 tablas con datos) y `env-…` igual.
+  - Vuelta atrás: borrar `docker-compose.override.yml` y `docker compose up -d --no-deps api`.
+  - Comprobado: `api/v1/health` 200; `discovery/events` sin cabecera pasó de 404 «Tenant not found» a entregar eventos; rutas con sesión 401; sin errores
+    en API ni worker; 0 reinicios; correos apagados. Sin probar con sesión real en producción: taquilla, reembolsos, cupones y baja de cuenta.
+- **Resumen del turno** (`GET taquilla/session/summary`): sin `?sessionId=` daba 500 (Prisma con id undefined). Ahora usa el turno abierto de quien
+  pregunta; si no tiene, 404 «No tienes un turno abierto». Sin publicar.
+- **Asiento accesible en 3D:** `accessible` iba fijo en false; ahora sale de `metadata.accessible` del mapa, con `accessibleKind`, y «mejores
+  lugares» respeta el filtro de accesible. Sin publicar. Falta enseñar el chip en Android e iOS.
+- **Docker de la laptop:** a las 12:51 alguien pulsó «Reset to factory defaults» en el diálogo de error (no fue el agente). `docker_data.vhdx` sigue en
+  154.6 GB, sin cambios desde las 12:41. No abrir Docker hasta que Adam reinicie Windows y decida si copia ese disco.
+- Pruebas: 123 suites, 1,086 pruebas, tipos 12/12, lint sin errores.
+
 ## 20-12-2026, 12:30 (México) · claude-code · Android Fase 2 (comprador) y visor 3D en la ficha y al elegir asientos (en main, SIN publicar)
 
 Encargo del coordinador (Android; solo `apps/mobile-native/android` y el visor). Adam: «Aplica todo de la forma más profesional que tú consideres»,

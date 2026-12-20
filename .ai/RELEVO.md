@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 13:10 · claude-code · PRODUCCIÓN: API del lote 4052255e publicada con el sí de Adam (capa sobre 66a52857, `docker-compose.override.yml` fija solo `api`; el resto sigue en 66a52857). En main sin publicar: resumen de turno sin 500 y `accessible` real en el 3D. Docker de la laptop: no abrir (ver BITACORA 13:10).
 > 20-12 06:40 · claude-code · iOS Puerta v2 en main (`3c243e0b`…`a88e89b4`): veredicto de pantalla completa, mi puerta (P1), código a mano (P3), deshacer (P4), lector externo (P2), Marfil; build verde 2692 pruebas @52b5e073 (lo posterior sin corrida terminada al escribir); capturas e INDICE en `C:\dev\datos\capataz\boletera-app\2026-12-20-ola1-puerta-ios\`; falta cámara real, letra máxima, supervisión; ver `BITACORA.md` 06:40.
 > 20-12 06:30 · claude-code · cupones 4052255e (estado de campaña apaga código, 0=0, PS… descuentan, PATCH/DELETE campañas) en main SIN publicar.
 > 20-12 06:12 · claude-code · Android Admin M-ADMIN-2b: reembolso con `Idempotency-Key` (huella = importe, misma llave tras perder la respuesta, 3 intentos, `replayed` = éxito, un envío por orden), FINANCE con lista y detalle de órdenes sin códigos de boleto; 1,349 pruebas verdes en clon limpio; sin captura (emulador ocupado) y sin reembolso real. Siguiente: M-ADMIN-3 (campañas, artistas y promotores, abonos y membresías, marca).

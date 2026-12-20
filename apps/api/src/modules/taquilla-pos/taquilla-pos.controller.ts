@@ -379,7 +379,7 @@ export class TaquillaPosController {
   @Get('session/summary')
   @ApiOperation({ summary: 'Live shift summary for open session' })
   async sessionSummary(@Request() req: { user: JwtUser }, @Query('sessionId') sessionId: string) {
-    return await this.posService.getSessionSummary(sessionId, posOrgScope(req.user));
+    return await this.posService.getSessionSummary(sessionId, posOrgScope(req.user), req.user.sub);
   }
 
   @Get('settings')

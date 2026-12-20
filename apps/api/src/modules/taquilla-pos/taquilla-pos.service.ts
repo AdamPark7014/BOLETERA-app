@@ -1,4 +1,10 @@
-import { Injectable, Logger, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -1014,11 +1020,26 @@ export class TaquillaPosService {
     return { synced, failed: failed.length, errors: failed, mode: 'ONLINE' as const };
   }
 
-  async getSessionSummary(sessionId: string, organizationId?: string) {
-    const session = await this.prisma.posCashierSession.findUnique({
-      where: { id: sessionId },
-      include: { terminal: true },
-    });
+  async getSessionSummary(
+    sessionId: string | undefined,
+    organizationId?: string,
+    cashierId?: string
+  ) {
+    // Sin ?sessionId= (la app abre el resumen sin saber el id): el turno abierto de quien
+    // pregunta. Antes Prisma recibía id undefined y respondía 500 (20-12-2026).
+    const id = typeof sessionId === 'string' && sessionId.trim() ? sessionId.trim() : undefined;
+    if (!id && !cashierId) throw new BadRequestException('Falta sessionId');
+    const session = id
+      ? await this.prisma.posCashierSession.findUnique({
+          where: { id },
+          include: { terminal: true },
+        })
+      : await this.prisma.posCashierSession.findFirst({
+          where: { cashierId, status: 'ACTIVE' },
+          orderBy: { startedAt: 'desc' },
+          include: { terminal: true },
+        });
+    if (!session && !id) throw new NotFoundException('No tienes un turno abierto');
     if (!session) throw new BadRequestException('Session not found');
     if (
       organizationId &&
