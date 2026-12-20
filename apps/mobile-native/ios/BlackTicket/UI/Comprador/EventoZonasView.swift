@@ -227,7 +227,7 @@ struct EventoZonasView: View {
                 }
                 .accessibilityIdentifier("ficha.elegirAsientos")
             }
-            BotonTexto(titulo: "Mejor lugar disponible", color: Marca.doradoSuave, tamano: 15) {
+            BotonTexto(titulo: "Mejor lugar disponible", color: piel.doradoTexto, tamano: 15) {
                 modelo.mejorLugar = true
             }
             .accessibilityIdentifier("ficha.mejorLugar")
@@ -664,7 +664,7 @@ struct EventoAsientosElegidos: View {
                 Button(action: quitarTodos) {
                     Text("Quitar todos")
                         .font(Tipo.secundarioSemi)
-                        .foregroundStyle(Marca.doradoSuave)
+                        .foregroundStyle(piel.doradoTexto)
                         .frame(minHeight: Alto.toque)
                         .contentShape(Rectangle())
                 }
@@ -693,7 +693,7 @@ struct EventoAsientosElegidos: View {
                     .lineLimit(1)
                 IconoBT("xmark", tam: 13)
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Marca.doradoSuave)
+                    .foregroundStyle(piel.doradoTexto)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, Esp.s + Esp.mini)

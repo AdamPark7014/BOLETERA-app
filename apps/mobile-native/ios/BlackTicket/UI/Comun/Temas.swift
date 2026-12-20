@@ -32,6 +32,9 @@ struct Piel: Equatable {
     var tinta: Color { Color(hex: hex.tinta) }
     var tintaSuave: Color { Color(hex: hex.tintaSuave) }
     var acento: Color { Color(hex: hex.acento) }
+    /// El dorado para TEXTO e íconos sueltos: en v2 es el acento del tema (champaña en Noche, tinta dorada en Marfil, que sí llega a
+    /// contraste sobre blanco); en las demás pieles, el dorado suave de siempre.
+    var doradoTexto: Color { v2 ? acento : Marca.doradoSuave }
     var sobreAcento: Color { Color(hex: hex.sobreAcento) }
     var destacado: Color { Color(hex: hex.destacado) }
     var sobreDestacado: Color { Color(hex: hex.sobreDestacado) }

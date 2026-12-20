@@ -145,7 +145,7 @@ struct TarjetaDeZonaMapa: View {
     @ViewBuilder
     private func precioYEstado(_ t: ContenidoDeTarjeta) -> some View {
         let colorEstado: Color = estado.mensaje != nil ? piel.aviso : piel.tintaSuave
-        let colorPrecio: Color = zona.agotada ? piel.tintaSuave : Marca.doradoSuave
+        let colorPrecio: Color = zona.agotada ? piel.tintaSuave : piel.doradoTexto
         let hayEstado: Bool = !t.estado.isEmpty
         if let precio = t.precio {
             ViewThatFits(in: .horizontal) {
@@ -325,7 +325,7 @@ struct PieDelMapa: View {
                     Spacer(minLength: Esp.s)
                     IconoBT(leyendaAbierta ? "chevron.up" : "chevron.down", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Marca.doradoSuave)
+                        .foregroundStyle(piel.doradoTexto)
                         .accessibilityHidden(true)
                 }
                 .padding(.horizontal, Esp.s + Esp.mini)

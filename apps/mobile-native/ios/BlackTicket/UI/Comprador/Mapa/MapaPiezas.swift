@@ -259,7 +259,7 @@ struct SinMapaAviso: View {
         HStack(spacing: Esp.s + Esp.mini) {
             IconoBT("map", tam: 29)
                 .font(.system(size: 26, weight: .regular))
-                .foregroundStyle(Marca.doradoSuave)
+                .foregroundStyle(piel.doradoTexto)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Este recinto no tiene mapa")
@@ -299,7 +299,7 @@ struct AvisoSinSenalAsientos: View {
             Button(action: reintentar) {
                 Text("Reintentar")
                     .font(Tipo.secundarioSemi)
-                    .foregroundStyle(Marca.doradoSuave)
+                    .foregroundStyle(piel.doradoTexto)
                     .padding(.horizontal, Esp.s)
                     .frame(minHeight: Alto.toque)
                     .contentShape(Rectangle())
@@ -320,7 +320,7 @@ struct AvisoCargandoAsientos: View {
 
     var body: some View {
         HStack(spacing: Esp.s) {
-            ProgressView().tint(Marca.doradoSuave)
+            ProgressView().tint(piel.doradoTexto)
             Text("Cargando asientos…")
                 .font(Tipo.secundario)
                 .foregroundStyle(piel.tinta)
