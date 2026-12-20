@@ -3,6 +3,31 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 01:45 (México) · claude-code · envío a tiendas listo desde GitHub Actions (sin enviar nada a revisión)
+
+Adam: «mándala a revisión pero continúa llevándola a 10». Dejado listo el pipeline; **no se mandó nada a revisión**
+(bloqueos abajo). Detalle y pasos en `apps/mobile-native/store/PUBLICAR-DESDE-GITHUB.md`.
+
+- **Commits:** `0de1dcb6` (flujos, scripts, `produccion.env`, `.gitignore`, arreglo de `bundleRelease`) y `b797c970` (guía, ficha, capturas, `asc_ficha.py`).
+- **Flujos nuevos** (`workflow_dispatch`, solo `main`, con `confirmo_envio` = el sí de Adam por versión): `android-play.yml`,
+  `ios-testflight.yml`, `ios-revision.yml`. Pre-vuelo `scripts/preflight.sh`: URLs de producción vivas sin login, sin borrador legal.
+- **Android:** llave de subida creada en `C:\dev\secrets\boletera-store\` (RSA 4096, contraseña en `key.properties`; no regenerar). El AAB se firma con
+  `jarsigner` en el flujo (no se tocó la firma en `build.gradle.kts`). **Arreglo en `build.gradle.kts`:** `bundleRelease` fallaba por
+  dependencia implícita del lint con `copiarLicencias`; el filtro ahora cubre toda tarea de lint (probado con el HEAD limpio).
+- **iOS:** firma manual por `xcodebuild` (perfil `Black Ticket App Store` creado por API, equipo AHNW9K8745, certificado de distribución del equipo
+  vence 2027-10-05); `project.yml` intacto. App ID `mx.boletera.mobile` ya existía con «Sign in with Apple».
+- **Secretos del repo cargados** (sin imprimir): `ANDROID_*` (4), `PLAY_SERVICE_ACCOUNT_JSON`, `APP_STORE_CONNECT_*` (3), `DISTRIBUTION_CERT_CER_BASE64`, `CERTIFICATE_PRIVATE_KEY`.
+  Falta `REVIEW_ACCOUNT_*` (no existe la cuenta de revisión).
+- **Pruebas** (solo compilar y firmar, sin subir): Android run 50595493522 en verde (AAB firmado + mapping, versionCode 1); iOS run 50595495632 en verde
+  (IPA firmado 1.0.0 build 1, API/WEB de `produccion.env` dentro del Info.plist, SDK iOS 26).
+- **Estado de las tiendas:** App Store Connect: **no existe** la app mx.boletera.mobile (solo el Bundle ID). Play: `Package not found` (la app no existe).
+- **Bloqueos para enviar a revisión:** (1) `blackticketapp.com` es el entorno de pruebas con contraseña: API, privacidad, términos y ayuda dan 401;
+  (2) aviso de privacidad y términos de la web siguen como BORRADOR con marcadores `[X]` y `soporte@dominio.mx`; (3) no hay correo/WhatsApp de soporte real
+  (`produccion.env` vacío); (4) no hay página pública de «eliminar cuenta»; (5) no existe la cuenta de revisión; (6) capturas pendientes del rediseño;
+  (7) manifiesto de release con `usesCleartextTraffic=true` y filtros `localhost`/`10.0.2.2`; (8) Google OAuth en «Prueba» y sin cliente Android de producción.
+- **CI (`ci.yml`) en rojo en main** desde antes (paso «deriva entre schema.prisma y migraciones»: la base `boletera_shadow` no existe en el runner); no es de las tiendas.
+- **Capataz:** no se corrió: no hay cambio visible en esta entrega; el 10/10 sigue siendo la compuerta antes de enviar.
+
 ## 20-12-2026, 01:45 (México) · claude-code · teléfono a 10: ronda 8 (sin desplegar)
 
 Adam: «continua llevandola a 10 por favor». Revisores r8 (subagentes de solo lectura, capturas r7): tienda 5.7, panel
