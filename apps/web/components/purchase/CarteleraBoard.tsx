@@ -10,19 +10,20 @@ import styles from './purchase.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
+// Filtros en plural, como el menú («Conciertos»); la etiqueta de cada evento va en singular (revisión r14).
 const CATEGORIES = [
   { key: 'ALL', label: 'Todas' },
-  { key: 'MUSIC', label: 'Concierto' },
+  { key: 'MUSIC', label: 'Conciertos' },
   { key: 'SPORTS', label: 'Deportes' },
   { key: 'THEATER', label: 'Teatro' },
   { key: 'COMEDY', label: 'Comedia' },
-  { key: 'CONFERENCE', label: 'Conferencia' },
-  { key: 'WORKSHOP', label: 'Taller' },
-  { key: 'FESTIVAL', label: 'Festival' },
+  { key: 'CONFERENCE', label: 'Conferencias' },
+  { key: 'WORKSHOP', label: 'Talleres' },
+  { key: 'FESTIVAL', label: 'Festivales' },
   { key: 'FAMILY', label: 'Familiar' },
   { key: 'STANDUP', label: 'Stand-up' },
   { key: 'CINEMA', label: 'Cine' },
-  { key: 'OTHER', label: 'Evento' },
+  { key: 'OTHER', label: 'Otros' },
 ] as const;
 
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label]));
