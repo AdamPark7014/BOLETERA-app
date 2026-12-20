@@ -316,3 +316,8 @@
     font-size: 40px;
   }
 }
+
+/* Sin planes a la venta no hay barra de compra fija: el hueco de 160 px que la libraba sobra. */
+.page:has(.emptyPlans) {
+  padding-bottom: 32px;
+}

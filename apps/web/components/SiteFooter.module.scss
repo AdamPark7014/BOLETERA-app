@@ -132,3 +132,56 @@
     font-size: 13px;
   }
 }
+
+/* Teléfono como app (revisor r5: «pie de sitio web dentro de la app»): sin logo ni títulos, una franja corta de
+   enlaces en dos renglones; «Mis boletos» ya vive en la barra inferior. */
+@include bt.phone {
+  .footer.footer {
+    margin-top: 24px;
+    padding-block: 20px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .inner.inner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    padding-top: 0;
+  }
+
+  .logo,
+  .navTitle {
+    display: none;
+  }
+
+  .brand {
+    max-width: none;
+    width: 100%;
+  }
+
+  .tagline {
+    font-size: 13px;
+  }
+
+  .nav.nav {
+    display: contents;
+
+    a {
+      min-height: 44px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    a[href='/cuenta'] {
+      display: none;
+    }
+  }
+
+  .nav.nav[aria-label='Explorar'] {
+    display: none;
+  }
+
+  .copy {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+}
