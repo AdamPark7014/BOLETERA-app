@@ -66,7 +66,54 @@ struct CompradorFlujo: Layout {
 /// gradas en herradura) y tres zonas. Es la misma forma que tiene la ficha con mapa al cargar: nada salta cuando llega
 /// lo real (capataz r3, MAPA-R3-03).
 struct CompradorEsqueletoFicha: View {
+    @Environment(\.piel) private var piel
+
     var body: some View {
+        // Sistema v2 en el teléfono vertical: la ficha empieza con el cartel a sangre (mitad de la pantalla, entre 380 y 480 pt, con
+        // el sobretítulo y el título al pie), así que el esqueleto también: nada salta cuando llega lo real.
+        GeometryReader { (g: GeometryProxy) in
+            if piel.v2 && g.size.width < Adaptable.corteMedia {
+                esqueletoConCartel(alto: min(max(g.size.height * 0.5, 380), 480))
+            } else {
+                esqueletoClasico
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Abriendo el evento")
+    }
+
+    private func esqueletoConCartel(alto: CGFloat) -> some View {
+        let superior: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: Esp.m) {
+                ZStack(alignment: .bottomLeading) {
+                    Esqueleto(alto: alto, radio: 0)
+                    VStack(alignment: .leading, spacing: Esp.s) {
+                        Esqueleto(ancho: 150, alto: 12, radio: 6)
+                        Esqueleto(ancho: 270, alto: 34, radio: 10)
+                    }
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.bottom, Esp.m)
+                }
+                .padding(.top, -superior)
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    Esqueleto(ancho: 220, alto: 18, radio: 9)
+                    Esqueleto(ancho: 180, alto: 18, radio: 9)
+                    EsqueletoMapa()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 300)
+                    Esqueleto(ancho: 120, alto: 24, radio: 8)
+                    ForEach(0..<2, id: \.self) { _ in
+                        Esqueleto(alto: 72, radio: Radio.tarjeta)
+                    }
+                }
+                .padding(.horizontal, Esp.margen)
+            }
+        }
+        .scrollDisabled(true)
+    }
+
+    private var esqueletoClasico: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Esp.m) {
                 Esqueleto(alto: CompradorMedidas.altoCartelCompacto, radio: 0)
@@ -85,8 +132,6 @@ struct CompradorEsqueletoFicha: View {
             .compradorAnchoLegible(Adaptable.anchoPanel)
         }
         .scrollDisabled(true)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Abriendo el evento")
     }
 }
 
