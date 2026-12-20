@@ -66,8 +66,6 @@ import styles from './SeatMapViewer.module.scss';
  * justamente cuando se pueden tocar.
  */
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-
 /** Por debajo de esto una butaca es un píxel de ruido: se pinta la sección. */
 const MIN_SEAT_PX = 3.5;
 /** La letra de fila (a los lados de cada fila) se lee desde butacas de ~11 px. */
@@ -757,7 +755,17 @@ export function SeatMapViewer({
       const view = gestures.viewRef.current;
       const seatPx = seatPitch * view.scale * 0.86;
       // DEBUG-TEMP
-      console.log('DBGTAP', JSON.stringify({ world, view, n: sectionShapes.length, first: sectionShapes.slice(0, 3).map((x) => ({ id: x.id, seats: x.seatCount, p: x.points.slice(0, 2) })) }));
+      console.log(
+        'DBGTAP',
+        JSON.stringify({
+          world,
+          view,
+          n: sectionShapes.length,
+          first: sectionShapes
+            .slice(0, 3)
+            .map((x) => ({ id: x.id, seats: x.seatCount, p: x.points.slice(0, 2) })),
+        })
+      );
       if (seatPx < MIN_SEAT_PX) return;
       const radius = Math.max(seatPx / 2, 6) / view.scale;
       const idx = findNearestSeat(grid, seats, world.x, world.y, radius);
@@ -1084,7 +1092,7 @@ export function SeatMapViewer({
     <div className={styles.wrap} data-compact={compact || undefined}>
       {feed.error && (
         <p className={styles.connError} role="alert">
-          {feed.error} (API: {API})
+          {feed.error}
         </p>
       )}
 
@@ -1094,11 +1102,11 @@ export function SeatMapViewer({
             <span style={{ width: `${loadPercent}%` }} />
           </div>
           <p role="status" aria-live="polite">
-            Cargando disponibilidad… {loadPercent}%
-            {totalTickets
-              ? ` (${formatNumber(feed.loadedTickets)} de ${formatNumber(totalTickets)})`
-              : ''}
-            . Ya puedes explorar y elegir en las zonas cargadas.
+            {/* Corto y sin cifras técnicas (revisión r12: «0 %… ya puedes elegir en las zonas cargadas» se
+                contradecía). Solo invita a elegir cuando ya hay zonas listas. */}
+            {loadPercent > 0
+              ? `Cargando lugares… ${loadPercent}%. Ya puedes elegir en las zonas con color.`
+              : 'Cargando lugares…'}
           </p>
         </div>
       )}
