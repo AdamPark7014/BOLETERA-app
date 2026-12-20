@@ -3863,3 +3863,127 @@ button.kpi:focus-visible {
     display: none;
   }
 }
+
+/* Lista de teléfono (revisor 19-12: «tarjetas de 190 pt con enlaces sueltos»): en escritorio es tabla; en el teléfono
+   cada fila es un renglón de 64 px que se toca entero (el primer botón o enlace de la fila la cubre), con el dato
+   principal a la derecha y un chevron. Las acciones secundarias viven en la ficha. */
+.phoneSummary,
+.phoneUnit {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .root.root {
+    .phoneSummary {
+      display: block;
+      margin: 0 0 12px;
+      color: var(--text-secondary);
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpisDesk {
+      display: none;
+    }
+
+    .phoneUnit {
+      display: block;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .tableWrap:has(> .phoneList) {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--card);
+    }
+
+    .phoneList {
+      display: block;
+      min-width: 0;
+
+      thead {
+        display: none;
+      }
+
+      tbody {
+        display: block;
+      }
+
+      tr {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 16px;
+        align-items: center;
+        column-gap: 12px;
+        min-height: 64px;
+        margin: 0;
+        padding: 10px 16px;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        border-radius: 0;
+        background: none;
+      }
+
+      tr:last-child {
+        border-bottom: 0;
+      }
+
+      tr::after {
+        content: '';
+        grid-column: 3;
+        grid-row: 1;
+        width: 8px;
+        height: 8px;
+        border-top: 1.5px solid var(--text-tertiary);
+        border-right: 1.5px solid var(--text-tertiary);
+        transform: rotate(45deg);
+      }
+
+      td {
+        display: none;
+        padding: 0;
+        border: 0;
+      }
+
+      td:first-child {
+        display: block;
+        grid-column: 1 / 2;
+        grid-row: 1;
+        min-width: 0;
+      }
+
+      td:nth-child(2) {
+        display: block;
+        grid-column: 2;
+        grid-row: 1;
+        font-size: 15px;
+        font-weight: 600;
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      td:first-child > :first-child {
+        overflow: hidden;
+        font-size: 16px;
+        font-weight: 600;
+        text-align: left;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-decoration: none;
+      }
+
+      td:first-child > :first-child::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+
+      tr:active {
+        background: rgba(255, 255, 255, 0.04);
+      }
+    }
+  }
+}

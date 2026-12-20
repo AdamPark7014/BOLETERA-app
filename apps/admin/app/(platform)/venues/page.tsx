@@ -692,7 +692,11 @@ function RecintoBody() {
         </div>
       ) : (
         <>
-          <div className={styles.kpis}>
+          <p className={styles.phoneSummary}>
+            {formatCount(venues.length)} {venues.length === 1 ? 'recinto' : 'recintos'} ·{' '}
+            {formatCount(totalCapacity)} de aforo
+          </p>
+          <div className={`${styles.kpis} ${styles.kpisDesk}`}>
             <a href="#lista-recintos" className={styles.kpi}>
               <p className={styles.kpiLabel}>Recintos</p>
               <p className={styles.kpiValue}>{formatCount(venues.length)}</p>
@@ -709,7 +713,7 @@ function RecintoBody() {
             </Link>
           </div>
           <div id="lista-recintos" className={styles.tableWrap} data-scroll-x>
-            <table className={styles.table}>
+            <table className={`${styles.table} ${styles.phoneList}`}>
               <thead>
                 <tr>
                   <th scope="col">Recinto</th>
@@ -742,7 +746,10 @@ function RecintoBody() {
                         {[venue.city, venue.state].filter(Boolean).join(', ') || 'Sin ciudad'}
                       </p>
                     </td>
-                    <td className={styles.num}>{formatCount(venue.totalCapacity)}</td>
+                    <td className={styles.num}>
+                      {formatCount(venue.totalCapacity)}
+                      <span className={styles.phoneUnit}>de aforo</span>
+                    </td>
                     {showAccessible ? (
                       <td className={styles.num}>{formatCount(venue.accessibilitySeats)}</td>
                     ) : null}
