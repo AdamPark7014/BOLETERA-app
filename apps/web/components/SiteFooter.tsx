@@ -10,7 +10,9 @@ import styles from './SiteFooter.module.scss';
  * En el teléfono el pie solo va en Inicio, Ayuda y Cuenta (revisión r10: «pie de página web en todas las
  * pantallas»). Ayuda enlaza términos, privacidad y «Eliminar mi cuenta», así que siguen a la mano.
  */
-const PHONE_FOOTER_ROUTES = new Set(['/', '/ayuda', '/cuenta', '/login']);
+// Cuenta y Entrar ya no: el pie dejaba ~560 px de scroll vacío bajo el formulario (revisión r14). «Eliminar mi
+// cuenta» sigue en Inicio y Ayuda, y con sesión dentro de la cuenta.
+const PHONE_FOOTER_ROUTES = new Set(['/', '/ayuda']);
 
 export function SiteFooter() {
   const pathname = usePathname() ?? '/';
