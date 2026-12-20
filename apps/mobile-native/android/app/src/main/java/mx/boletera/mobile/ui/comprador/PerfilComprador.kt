@@ -114,6 +114,9 @@ fun PerfilCompradorScreen(
     onAbonos: () -> Unit,
     onReventa: () -> Unit,
     onGuardados: () -> Unit,
+    onMisCompras: () -> Unit,
+    onTransferencias: () -> Unit,
+    onDatos: () -> Unit,
     onPuntosDeVenta: () -> Unit,
     onAjustes: () -> Unit,
     onAcercaDe: () -> Unit,
@@ -155,9 +158,16 @@ fun PerfilCompradorScreen(
                 }
                 item(key = "cuenta") {
                     val filas = buildList {
+                        add(DatosFila("Mis compras", Ph.Receipt, subtitulo = "Recibos, reembolsos y facturas", chevron = true, colorIcono = Acentos.Azul, onClick = onMisCompras))
+                        add(DatosFila("Transferencias", Ph.ArrowsLeftRight, subtitulo = "Aceptar un boleto o ver lo que mandaste", chevron = true, colorIcono = Acentos.Violeta, onClick = onTransferencias))
                         add(DatosFila("Guardados", Ph.Heart, valor = guardados?.takeIf { it > 0 }?.toString(), chevron = true, colorIcono = Acentos.Coral, onClick = onGuardados))
-                        add(DatosFila("Cómo entras", Ph.Key, valor = descripcionDeAcceso(metodoDeAcceso), chevron = false, colorIcono = Acentos.Violeta))
-                        celular?.let { add(DatosFila("Celular", Ph.DeviceMobile, valor = formatoCelular(it), chevron = false, colorIcono = Acentos.Cian)) }
+                        add(
+                            DatosFila(
+                                "Datos y seguridad", Ph.ShieldCheck,
+                                subtitulo = listOfNotNull("Acceso: ${descripcionDeAcceso(metodoDeAcceso)}", celular?.let { formatoCelular(it) }).joinToString(" · ").ifBlank { "Nombre, celular y contraseña" },
+                                chevron = true, colorIcono = Acentos.Verde, onClick = onDatos,
+                            ),
+                        )
                         add(DatosFila("Ajustes", Ph.Gear, subtitulo = "Tema y notificaciones", chevron = true, colorIcono = Acentos.Dorado, onClick = onAjustes))
                     }
                     GrupoBT(titulo = "Mi cuenta", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))

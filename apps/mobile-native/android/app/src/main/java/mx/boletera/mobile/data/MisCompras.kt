@@ -15,6 +15,8 @@ import java.util.TimeZone
 enum class EstadoDeCompra {
     Pagada,
     PorPagar,
+    /** Quedó por pagar y se acabó el tiempo del apartado: los lugares ya se liberaron. */
+    Vencida,
     Fallida,
     Cancelada,
     ReembolsoEnCurso,
@@ -165,6 +167,7 @@ fun estadoDeCompra(crudo: String, reembolsos: List<ReembolsoDeCompra>): EstadoDe
 fun titularDeEstado(e: EstadoDeCompra): String = when (e) {
     EstadoDeCompra.Pagada -> "Pagada"
     EstadoDeCompra.PorPagar -> "Por pagar"
+    EstadoDeCompra.Vencida -> "Venció sin pagarse"
     EstadoDeCompra.Fallida -> "Pago rechazado"
     EstadoDeCompra.Cancelada -> "Cancelada"
     EstadoDeCompra.ReembolsoEnCurso -> "Reembolso en camino"
@@ -241,10 +244,29 @@ fun clabeValida(texto: String): Boolean {
 fun rfcValido(texto: String): Boolean =
     Regex("^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$").matches(texto.trim().uppercase())
 
-/** Lo que sigue vivo (por pagar, rechazado o con reembolso abierto) sube; el resto queda en «Historial». */
-fun esVigente(c: Compra): Boolean =
-    c.estado == EstadoDeCompra.PorPagar || c.estado == EstadoDeCompra.Fallida || c.estado == EstadoDeCompra.ReembolsoEnCurso ||
+/** Los lugares de una compra sin pagar siguen apartados mientras no llegue `expiresAt`; sin fecha se da por sí. */
+fun Compra.sigueApartada(ahora: Long): Boolean {
+    val vence = FormatoEquipo.parseInstante(venceEn) ?: return true
+    return vence > ahora
+}
+
+/** El estado con el reloj en la mano: una compra por pagar cuyo apartado ya pasó es «Vencida», no «Por pagar». */
+fun Compra.estadoEn(ahora: Long): EstadoDeCompra =
+    if (estado == EstadoDeCompra.PorPagar && !sigueApartada(ahora)) EstadoDeCompra.Vencida else estado
+
+/** Reintentar el pago solo sirve mientras los lugares siguen apartados (el API lo rechaza después). */
+fun Compra.puedeReintentarElPago(ahora: Long): Boolean = sePuedeReintentarElPago && sigueApartada(ahora)
+
+/**
+ * Lo que sigue vivo (por pagar a tiempo, rechazado con lugares apartados o con reembolso abierto) sube; el resto queda en
+ * «Historial». Sin `ahora` no se mira el reloj (solo el estado).
+ */
+fun esVigente(c: Compra, ahora: Long? = null): Boolean {
+    val porPagar = c.estado == EstadoDeCompra.PorPagar || c.estado == EstadoDeCompra.Fallida
+    val sinPagar = porPagar && (ahora == null || c.sigueApartada(ahora))
+    return sinPagar || c.estado == EstadoDeCompra.ReembolsoEnCurso ||
         c.reembolsos.any { it.estado == "PENDING" || it.estado == "FAILED" || it.estado == "DISPUTED" }
+}
 
 /** Resultado de pedir factura (`POST orders/:id/cfdi`). */
 data class FacturaPedida(val uuid: String?, val pruebas: Boolean)

@@ -327,6 +327,29 @@ class SessionStore(context: Context) {
         guardarUsuario(user)
     }
 
+    /**
+     * Guarda la sesión nueva que devuelve `auth/me/password`: el servidor cierra las demás y este teléfono sigue con
+     * este par de tokens. Conserva cómo entró la persona. false si la respuesta no trae un token utilizable.
+     */
+    fun guardarSesionNueva(raw: String): Boolean {
+        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return false
+        val token = o.optString("accessToken").takeIf { it.isNotBlank() } ?: return false
+        val renovacion = o.optString("refreshToken").takeIf { it.isNotBlank() }
+        prefs.edit().putString(KEY_ACCESS, token)
+            .also { ed -> if (renovacion != null) ed.putString(KEY_REFRESH, renovacion) else ed.remove(KEY_REFRESH) }
+            .apply()
+        o.optJSONObject("user")?.let { runCatching { guardarUsuario(it) } }
+        return true
+    }
+
+    /** Después de editar nombre y celular en «Datos y seguridad»: lo que enseñan Perfil y el resto de la app. */
+    fun guardarPerfilEditado(p: PerfilCuenta) {
+        prefs.edit()
+            .putString(KEY_NAME, p.nombreCompleto.ifBlank { null })
+            .putString(KEY_PHONE, p.celular)
+            .apply()
+    }
+
     private fun guardarUsuario(user: JSONObject) {
         val first = user.optString("firstName").orEmpty()
         val last = user.optString("lastName").orEmpty()
