@@ -206,7 +206,10 @@ function ScannerBody() {
     setOnline(navigator.onLine);
     setQueued(readQueue().length);
     setZoneId(localStorage.getItem(ZONE_KEY) ?? '');
-    setEventId(localStorage.getItem(EVENT_KEY) ?? '');
+    // «Modo día del evento» abre el escáner con la función ya elegida (?evento=<id>): un toque menos en la puerta.
+    const fromLink = new URLSearchParams(window.location.search).get('evento');
+    if (fromLink) localStorage.setItem(EVENT_KEY, fromLink);
+    setEventId(fromLink ?? localStorage.getItem(EVENT_KEY) ?? '');
     const token = getStoredToken();
     if (token) {
       // Funciones de la organización del operador (JWT). La puerta controla UNA:

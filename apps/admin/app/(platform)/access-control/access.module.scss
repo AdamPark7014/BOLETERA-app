@@ -170,3 +170,23 @@
   gap: var(--bl-space-1-5);
   text-decoration: none;
 }
+
+/* Modo día del evento: títulos de grupo con aire y «Abrir escáner» como acción secundaria (la principal es
+   «Escanear» de cada función). */
+.groupTitle {
+  margin: 28px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.secondaryLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
