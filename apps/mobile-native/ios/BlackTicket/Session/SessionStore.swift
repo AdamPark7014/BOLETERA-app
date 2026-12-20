@@ -66,6 +66,8 @@ struct Usuario: Codable, Equatable {
 /// `{ accessToken, user }` de login y registro.
 struct RespuestaAcceso: Decodable {
     let accessToken: String
+    /// Token de renovación (de un solo uso). Falta en una respuesta de un servidor viejo: esa sesión no se renueva.
+    let refreshToken: String?
     let user: Usuario
 }
 
@@ -95,6 +97,8 @@ final class SessionStore {
 
     private enum Clave {
         static let token = "accessToken"
+        /// Token de renovación: con él un 401 se cambia por una sesión nueva sin volver a Entrar (`ApiClient`).
+        static let renovacion = "refreshToken"
         static let usuario = "usuario"
         static let perfil = "perfilElegido"
         /// Dueña de los boletos guardados. Sobrevive a una sesión vencida, no a un cierre voluntario.
@@ -116,6 +120,7 @@ final class SessionStore {
         // lanzamientos). En una versión de tienda este bloque no existe.
         if UserDefaults.standard.bool(forKey: "BT_REINICIAR_SESION") {
             almacen.borrar(Clave.token)
+            almacen.borrar(Clave.renovacion)
             almacen.borrar(Clave.usuario)
             almacen.borrar(Clave.ultimaCuenta)
             defaults.removeObject(forKey: Clave.perfil)
@@ -139,17 +144,33 @@ final class SessionStore {
            let datos = almacen.leer(Clave.usuario),
            let u = try? JSONDecoder().decode(Usuario.self, from: datos) {
             caja.valor = token
+            caja.renovacion = almacen.leerTexto(Clave.renovacion)
             self.usuario = u
             self.perfilElegido = defaults.string(forKey: Clave.perfil).flatMap { Perfil(rawValue: $0) }
             AlmacenSesionVencida(defaults: defaults).limpiar()
         } else {
             almacen.borrar(Clave.token)
+            almacen.borrar(Clave.renovacion)
             almacen.borrar(Clave.usuario)
             // Si la app se cerró con la sesión vencida, al abrirla sigue diciendo «Tu sesión venció».
             self.sesionVencidaInfo = AlmacenSesionVencida(defaults: defaults).leer()
         }
         self.api.alNoAutorizado = { [weak self] in
             Task { @MainActor [weak self] in self?.sesionVencida() }
+        }
+        // La sesión renovada se guarda EN EL MOMENTO y en el mismo hilo: el token de renovación anterior ya se quemó en el
+        // servidor y, si la app se cerrara antes de guardar el nuevo, la persona tendría que volver a Entrar.
+        let guardan: AlmacenSeguro = almacen
+        self.api.alRenovarSesion = { (nueva: SesionRenovada) in
+            guardan.guardarTexto(nueva.accessToken, clave: Clave.token)
+            if let renovacion = nueva.refreshToken {
+                guardan.guardarTexto(renovacion, clave: Clave.renovacion)
+            } else {
+                guardan.borrar(Clave.renovacion)
+            }
+        }
+        self.api.alOlvidarRenovacion = {
+            guardan.borrar(Clave.renovacion)
         }
     }
 
@@ -331,7 +352,9 @@ final class SessionStore {
             defaults: defaults
         )
         caja.valor = nil
+        caja.renovacion = nil
         almacen.borrar(Clave.token)
+        almacen.borrar(Clave.renovacion)
         almacen.borrar(Clave.usuario)
         almacen.borrar(Clave.ultimaCuenta)
         defaults.removeObject(forKey: Clave.perfil)
@@ -349,9 +372,11 @@ final class SessionStore {
         BorradoPuerta.cerrarSesion(usuarioId: usuario?.id)
         defaults.removeObject(forKey: Clave.metodo)
         caja.valor = nil
+        caja.renovacion = nil
         usuario = nil
         perfilElegido = nil
         almacen.borrar(Clave.token)
+        almacen.borrar(Clave.renovacion)
         almacen.borrar(Clave.usuario)
         defaults.removeObject(forKey: Clave.perfil)
         if borrarBoletos {
@@ -373,12 +398,32 @@ final class SessionStore {
         almacen.guardarTexto(acceso.user.id, clave: Clave.ultimaCuenta)
         caja.valor = acceso.accessToken
         almacen.guardarTexto(acceso.accessToken, clave: Clave.token)
+        caja.renovacion = acceso.refreshToken
+        if let renovacion = acceso.refreshToken {
+            almacen.guardarTexto(renovacion, clave: Clave.renovacion)
+        } else {
+            almacen.borrar(Clave.renovacion)
+        }
         perfilElegido = nil
         defaults.removeObject(forKey: Clave.perfil)
         defaults.set(metodo, forKey: Clave.metodo)
         avisoDeEntrada = nil
         olvidarSesionVencida()
         asignar(acceso.user)
+    }
+
+    /// La sesión nueva que devuelve un cambio de contraseña (`POST auth/me/password`): el servidor cierra las demás y emite
+    /// tokens nuevos. Cambia solo los tokens: la cuenta, el perfil elegido y los boletos se quedan como están.
+    func guardarSesionNueva(_ datos: Data) {
+        guard let nueva = SesionRenovada.leer(datos) else { return }
+        caja.valor = nueva.accessToken
+        caja.renovacion = nueva.refreshToken
+        almacen.guardarTexto(nueva.accessToken, clave: Clave.token)
+        if let renovacion = nueva.refreshToken {
+            almacen.guardarTexto(renovacion, clave: Clave.renovacion)
+        } else {
+            almacen.borrar(Clave.renovacion)
+        }
     }
 
     private func asignar(_ u: Usuario) {

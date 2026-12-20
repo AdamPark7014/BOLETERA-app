@@ -5,9 +5,45 @@ final class CajaDeToken: @unchecked Sendable {
     private let cerrojo = NSLock()
     private var guardado: String?
 
+    private var guardadoRenovacion: String?
+
     var valor: String? {
         get { cerrojo.lock(); defer { cerrojo.unlock() }; return guardado }
         set { cerrojo.lock(); defer { cerrojo.unlock() }; guardado = newValue }
+    }
+
+    /// Token de renovación (de un solo uso): cambia un 401 por una sesión nueva sin volver a Entrar. `nil` en una sesión de
+    /// antes de esta versión o si el servidor ya lo rechazó.
+    var renovacion: String? {
+        get { cerrojo.lock(); defer { cerrojo.unlock() }; return guardadoRenovacion }
+        set { cerrojo.lock(); defer { cerrojo.unlock() }; guardadoRenovacion = newValue }
+    }
+}
+
+/// Lo que devuelve `POST auth/refresh`: el token de acceso nuevo y el de renovación nuevo (el anterior ya no sirve).
+struct SesionRenovada: Equatable, Sendable {
+    let accessToken: String
+    let refreshToken: String?
+
+    static func leer(_ datos: Data) -> SesionRenovada? {
+        guard let objeto = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any],
+              let acceso = objeto["accessToken"] as? String, !acceso.isEmpty else { return nil }
+        let renovacion: String? = (objeto["refreshToken"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        return SesionRenovada(accessToken: acceso, refreshToken: renovacion)
+    }
+}
+
+/// Una renovación a la vez: el token de renovación es de un solo uso, así que varias llamadas que reciben 401 juntas esperan
+/// la misma renovación en lugar de gastarlo cada una.
+private actor RenovadorDeSesion {
+    private var enCurso: Task<Bool, Error>?
+
+    func renovar(_ trabajo: @escaping @Sendable () async throws -> Bool) async throws -> Bool {
+        if let enCurso { return try await enCurso.value }
+        let tarea = Task { try await trabajo() }
+        enCurso = tarea
+        defer { enCurso = nil }
+        return try await tarea.value
     }
 }
 
@@ -30,6 +66,12 @@ final class ApiClient: @unchecked Sendable {
 
     /// Se llama (en cualquier hilo) cuando el servidor responde 401 a una llamada con sesión.
     var alNoAutorizado: (@Sendable () -> Void)?
+    /// Se llama (en cualquier hilo) con la sesión nueva de `auth/refresh`: quien la recibe la guarda en el Llavero ya, porque
+    /// el token de renovación anterior se quemó en el servidor.
+    var alRenovarSesion: (@Sendable (SesionRenovada) -> Void)?
+    /// Se llama cuando el servidor rechazó el token de renovación (ya usado, vencido o revocado): se borra del Llavero.
+    var alOlvidarRenovacion: (@Sendable () -> Void)?
+    private let renovador = RenovadorDeSesion()
 
     init(
         base: URL = Configuracion.apiBase, caja: CajaDeToken = CajaDeToken(), sesion: URLSession? = nil,
@@ -226,7 +268,10 @@ final class ApiClient: @unchecked Sendable {
         try await simularRedSiHaceFalta(ruta: ruta, auth: auth, bearer: bearer)
         #endif
         var ultimo503: ApiError?
+        var yaRenovo = false
         for intento in 1...4 {
+            // El token con el que sale ESTA petición: si da 401 y entretanto otra llamada ya renovó, basta repetir.
+            let tokenUsado: String? = (auth && bearer == nil) ? caja.valor : nil
             var peticion = URLRequest(url: url)
             peticion.httpMethod = metodo
             peticion.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -237,7 +282,7 @@ final class ApiClient: @unchecked Sendable {
             }
             if let bearer, !bearer.isEmpty {
                 peticion.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
-            } else if auth, let token = caja.valor {
+            } else if auth, let token = tokenUsado {
                 peticion.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             }
             if let idempotencia, !idempotencia.isEmpty {
@@ -275,9 +320,48 @@ final class ApiClient: @unchecked Sendable {
             let error = ApiError.desde(codigo: http.statusCode, cuerpo: datos, reintentarEn: espera)
             // Un 401 con el token de una orden suelta no es sesión vencida. Tampoco lo es el que contesta otro servidor (el
             // candado del entorno de pruebas, un proxy): cerrar la sesión por eso fue lo que repetía «Tu sesión venció».
-            if http.statusCode == 401 && auth && bearer == nil && !error.esDeOtroServidor { alNoAutorizado?() }
+            if http.statusCode == 401 && auth && bearer == nil && !error.esDeOtroServidor {
+                // Antes de sacar a la persona: el token de acceso dura poco (2 h), el de renovación mucho más. Se renueva UNA vez
+                // y se repite la llamada. Sin señal o con un 5xx la renovación lanza su error: eso no es «sesión vencida».
+                if !yaRenovo, caja.renovacion != nil || (caja.valor != nil && caja.valor != tokenUsado) {
+                    yaRenovo = true
+                    if try await renovarSesion(tokenUsado: tokenUsado) { continue }
+                }
+                alNoAutorizado?()
+            }
             throw error
         }
         throw ultimo503 ?? ApiError.saturado
+    }
+
+    /// `POST auth/refresh`. `true`: hay token nuevo y se puede repetir la llamada. `false`: el servidor rechazó la renovación
+    /// (la persona vuelve a Entrar). Una falla de red sube como error.
+    private func renovarSesion(tokenUsado: String?) async throws -> Bool {
+        if let actual = caja.valor, actual != tokenUsado { return true }
+        guard caja.renovacion != nil else { return false }
+        return try await renovador.renovar { [self] in
+            // Otra llamada renovó mientras esta esperaba su turno.
+            if let actual = self.caja.valor, actual != tokenUsado { return true }
+            guard let renovacion = self.caja.renovacion else { return false }
+            do {
+                let datos = try await self.post(
+                    "auth/refresh", json: ["refreshToken": renovacion], auth: false, reintentar503: false
+                )
+                guard let nueva = SesionRenovada.leer(datos) else {
+                    self.caja.renovacion = nil
+                    self.alOlvidarRenovacion?()
+                    return false
+                }
+                self.caja.valor = nueva.accessToken
+                self.caja.renovacion = nueva.refreshToken
+                self.alRenovarSesion?(nueva)
+                return true
+            } catch let e as ApiError where e.codigo == 401 || e.codigo == 400 {
+                // Ese token ya no sirve: se olvida para no insistir. (Un 5xx o la falta de señal no lo queman.)
+                self.caja.renovacion = nil
+                self.alOlvidarRenovacion?()
+                return false
+            }
+        }
     }
 }
