@@ -205,11 +205,15 @@ Adam (20-12): «falta poder ver y CREAR los mapas del recinto desde la app, "cre
 - Motor de edición del mapa portado de `packages/venue-engine` (`MotorMapa`); las pruebas `RecintosTests` comparan sus resultados contra los del
   motor web corrido en Node con el mismo mapa.
 - Cliente de red propio (`RecintosRed`): el `ApiClient` compartido no tiene `PUT` ni tiempos largos (el mapa pesa ~7 MB y la IA tarda hasta 40 s).
-- **Falta en el API**: `POST admin/venues` (crear recinto) responde 404, también en la web; la app manda el contrato de la web y dice con claridad
-  que no está disponible. No hay miniatura liviana: la lista baja el mapa completo, una vez, y lo guarda en el disco.
+- **API nuevo (ca77faee, 20-12)**: la app ya lo usa. Recinto nuevo → `POST admin/venues` (nombre, dirección, ciudad, estado, aforo) y entra a su
+  mapa; mapa → `layout?view=light`; guardar → `PUT layout?view=summary` (respuesta corta); miniaturas → `layout?view=summary` (zonas con
+  contorno y color, unos KB en vez de 7 MB; respaldo con el mapa completo si el servidor es viejo); plantilla y «Describe la sala» → `dryRun`:
+  se ve la propuesta y solo se guarda al aplicar y guardar. Un servidor viejo (404 al crear, sin `dryRun`) se maneja con mensaje claro.
 - `Info.plist`: permisos de micrófono y reconocimiento de voz (dictado) y el texto de cámara también menciona escanear planos.
 - Entrada para quien edite el Admin: `C:\dev\datos\capataz\boletera-app\2026-12-20-mapas-3d\INTEGRAR-RECINTOS-IOS.md`.
-- Pendiente: la corrida de Actions `ios-build.yml` (build + pruebas) y la fila «Recintos y mapas» del Perfil (Admin).
+- Actions `ios-build.yml`: run 50614618301 (52b5e073) en verde, 2692 pruebas sin fallas (las de `RecintosTests` incluidas, con los vectores del motor
+  web); las dos corridas anteriores fallaron por `.btRol` sobre un `Button` y por una cadena cruda de las pruebas. Con el API nuevo (9429824f): run 50619612665 (baa145a0) en verde, 2855 pruebas sin fallas, 19 de recintos.
+- Pendiente: la fila «Recintos y mapas» del Perfil (Admin) y «Ver en 3D».
 
 ## 20-12-2026, 03:55 (México) · claude-code · publicadas las funciones nuevas del servidor (olas 2 a 4, taquilla y admin)
 
