@@ -807,7 +807,7 @@ export function EventPurchaseClient({
         ? `${selected.length} ${selected.length === 1 ? 'boleto' : 'boletos'}`
         : null
       : focusedOffer
-        ? `${qty} ${qty === 1 ? 'boleto' : 'boletos'} · ${focusedOffer.name || focusedOffer.zone} · ${formatTicketAmount(offerPrice(focusedOffer))} c/u`
+        ? `${qty} ${qty === 1 ? 'boleto' : 'boletos'} · ${focusedOffer.name || focusedOffer.zone} · ${formatTicketAmount(offerPrice(focusedOffer))} por boleto`
         : null;
   const focusedRemaining = offers.find((o) => o.id === focusedOffer?.id)?.remainingQuantity;
   const tones = offerTones(orderedOffers);

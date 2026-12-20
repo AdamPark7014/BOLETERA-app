@@ -563,6 +563,13 @@
     padding: 8px;
     min-height: 280px;
     border-radius: 18px;
+
+    /* En el teléfono la fila de precios por zona (arriba) ya filtra: la fila de niveles del plano repetía el
+       filtro y empujaba el mapa debajo de la barra del total (revisión r13). Los niveles se eligen tocando el
+       plano. */
+    :global([role='toolbar'][aria-label='Niveles']) {
+      display: none;
+    }
   }
 }
 

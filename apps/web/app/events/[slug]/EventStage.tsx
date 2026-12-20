@@ -587,7 +587,7 @@ export function EventStage({
               <span className={ficha.fichaDockFrom}>Elige tu zona</span>
             )}
             <button type="button" className={styles.primary} onClick={() => setStage('zona')}>
-              Continuar
+              Comprar boletos
             </button>
           </div>
         </div>
