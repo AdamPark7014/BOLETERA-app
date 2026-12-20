@@ -459,7 +459,7 @@ struct TaquillaCobroHoja: View {
     /// TQ8-01: `acotada` = las fichas están dentro de una hoja de dinero (`TaquillaHojaDinero.letraAcotada`): su texto no pasa de
     /// xxxLarge, así que la rejilla se reparte con esa escala (con AX2 vuelve a 3 columnas / 2 si la hoja es alta, no a una
     /// columna de 3 × 96 pt que empujaba el teclado bajo la barra).
-    private func columnasFichas(compactas: Bool, acotada: Bool = false) -> [GridItem] {
+    private func columnasFichas(compactas: Bool, acotada: Bool = false, cantidad: Int = 0) -> [GridItem] {
         let escala: CGFloat = TaquillaFichas.escalaDeReparto(
             escala: Adaptable.escalaDeLetra(tamanoLetra),
             acotada: acotada,
@@ -468,6 +468,9 @@ struct TaquillaCobroHoja: View {
         if TaquillaFichas.unaColumna(escala: escala) {
             return [GridItem(.flexible(), spacing: 8)]
         }
+        if let fijas = TaquillaFichas.columnasFijas(cantidad: cantidad, compactas: compactas, escala: escala) {
+            return Array(repeating: GridItem(.flexible(), spacing: 8), count: fijas)
+        }
         let minimo: CGFloat = TaquillaFichas.anchoMinimoDeColumna(compactas: compactas, escala: escala)
         return [GridItem(.adaptive(minimum: minimo), spacing: 8)]
     }
@@ -475,7 +478,7 @@ struct TaquillaCobroHoja: View {
     /// Las fichas de «¿Con cuánto paga?»: los montos rápidos (el exacto dice «Exacto») y «Otro monto».
     private func fichasDeEfectivo(alto: CGFloat, compactas: Bool = false, acotada: Bool = false) -> some View {
         let opciones = TaquillaDinero.opcionesEfectivoRapido(total: total)
-        return LazyVGrid(columns: columnasFichas(compactas: compactas, acotada: acotada), spacing: 8) {
+        return LazyVGrid(columns: columnasFichas(compactas: compactas, acotada: acotada, cantidad: opciones.count + 1), spacing: 8) {
             ForEach(opciones, id: \.self) { valor in
                 TaquillaFicha(titulo: etiqueta(de: valor), activa: fichaActiva(valor), alto: alto) {
                     elegirEfectivo(valor)

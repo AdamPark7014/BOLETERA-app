@@ -41,6 +41,15 @@ enum TaquillaFichas {
         return acotada ? min(escala, tope) : escala
     }
 
+    /// Con pocas fichas en la rejilla compacta («Exacto · $1,000 · Otro monto» con «Otro monto» y el teclado completo), una rejilla
+    /// adaptable de 70 pt cabe en 4 columnas y deja la cuarta vacía: las fichas quedaban en tres cuartos del ancho y «Otro monto»
+    /// se partía en dos renglones. Con letra normal y hasta tres fichas se reparten en tantas columnas fijas como fichas haya
+    /// (≥ 100 pt cada una en un teléfono de 320 pt). `nil` = rejilla adaptable de siempre.
+    static func columnasFijas(cantidad: Int, compactas: Bool, escala: CGFloat) -> Int? {
+        guard compactas, cantidad >= 2, cantidad <= 3, escala <= escalaSinCrecer else { return nil }
+        return cantidad
+    }
+
     /// Ancho mínimo de cada columna de la rejilla de fichas del cobro: 96 pt (70 con el teléfono acostado) con la letra
     /// normal; con la letra más grande crece con ella (×1.2 de aire) hasta la escala de accesibilidad, para que «Otro monto» y
     /// «$1,000» quepan en una línea. Con letra de accesibilidad la rejilla es de una sola columna (`unaColumna`).

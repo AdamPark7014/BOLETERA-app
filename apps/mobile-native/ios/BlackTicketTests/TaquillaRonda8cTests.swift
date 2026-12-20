@@ -45,6 +45,17 @@ final class TaqR8cFichasTests: XCTestCase {
         XCTAssertEqual(TaquillaFichas.anchoMinimoDeColumna(compactas: false, escala: 1.1), 96, accuracy: 0.001)
     }
 
+    func testConPocasFichasLaRejillaCompactaSeReparteTodoElAncho() {
+        // «Exacto · $1,000 · Otro monto» con el teclado completo: tres columnas fijas, no cuatro adaptables con una vacía.
+        XCTAssertEqual(TaquillaFichas.columnasFijas(cantidad: 3, compactas: true, escala: escala(.large)), 3)
+        XCTAssertEqual(TaquillaFichas.columnasFijas(cantidad: 2, compactas: true, escala: escala(.large)), 2)
+        // Cuatro o más fichas, la hoja normal o letra más grande: sigue la rejilla adaptable de siempre.
+        XCTAssertNil(TaquillaFichas.columnasFijas(cantidad: 4, compactas: true, escala: escala(.large)))
+        XCTAssertNil(TaquillaFichas.columnasFijas(cantidad: 3, compactas: false, escala: escala(.large)))
+        XCTAssertNil(TaquillaFichas.columnasFijas(cantidad: 3, compactas: true, escala: escala(.xxLarge)))
+        XCTAssertNil(TaquillaFichas.columnasFijas(cantidad: 1, compactas: true, escala: escala(.large)))
+    }
+
     func testLaColumnaMinimaCreceConLaLetraYSeDetieneEnLaEscalaDeAccesibilidad() {
         // iPad (la taquilla fuerza xxLarge = 1.24): 96 × 1.24 × 1.2 = 142.8 → 143.
         XCTAssertEqual(TaquillaFichas.anchoMinimoDeColumna(compactas: false, escala: escala(.xxLarge)), 143, accuracy: 0.001)
