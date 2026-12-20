@@ -108,6 +108,10 @@ fun InicioScreen(
     onVerBoletos: () -> Unit = {},
     /** Eventos que la persona guardó con el corazón de la ficha. */
     guardados: Set<String> = emptySet(),
+    /** «Ver todo» de «Tus guardados»: abre la lista completa. */
+    onVerGuardados: (() -> Unit)? = null,
+    /** El corazón de cada tarjeta: guarda o quita el evento de la cuenta. */
+    onGuardar: (EventoCard) -> Unit = {},
     /** El error fue falta de señal (y no un error del servidor): el título lo dice. */
     sinSenal: Boolean = false,
 ) {
@@ -190,12 +194,12 @@ fun InicioScreen(
                     }
                 } else {
                     if (delGuardado.isNotEmpty()) {
-                        item { EncabezadoSeccion("Tus guardados", onVerTodo = null) }
-                        item { CarruselEventos(delGuardado, onAbrirEvento) }
+                        item { EncabezadoSeccion("Tus guardados", onVerTodo = onVerGuardados) }
+                        item { CarruselEventos(delGuardado, onAbrirEvento, guardados = guardados, onGuardar = onGuardar) }
                     }
                     carriles.forEach { carril ->
                         item(key = "c-" + carril.clave) { EncabezadoSeccion(carril.titulo, onVerTodo = onBuscar) }
-                        item(key = "r-" + carril.clave) { CarruselEventos(carril.eventos, onAbrirEvento) }
+                        item(key = "r-" + carril.clave) { CarruselEventos(carril.eventos, onAbrirEvento, guardados = guardados, onGuardar = onGuardar) }
                     }
                 }
             }

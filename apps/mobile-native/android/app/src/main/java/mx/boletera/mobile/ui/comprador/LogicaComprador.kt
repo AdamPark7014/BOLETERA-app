@@ -7,6 +7,7 @@ import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.data.conPunto
 import mx.boletera.mobile.data.VentaReventa
 import mx.boletera.mobile.ui.CifraPerfil
 import java.text.Normalizer
@@ -358,7 +359,7 @@ fun agruparBoletos(carteras: List<Wallet>, ahora: Long): List<GrupoBoletos> {
 fun boletosDeHoy(carteras: List<Wallet>, ahora: Long): List<BoletoDeEvento> {
     val hoy = FormatoEquipo.fechaIsoDelDiaMx(ahora)
     return agruparBoletos(carteras, ahora).filter { g ->
-        !g.pasado && FormatoEquipo.parseInstante(g.evento.startsAt)?.let { FormatoEquipo.fechaIsoDelDiaMx(it) == hoy } == true
+        !g.pasado && !g.evento.cancelado && FormatoEquipo.parseInstante(g.evento.startsAt)?.let { FormatoEquipo.fechaIsoDelDiaMx(it) == hoy } == true
     }.flatMap { g -> g.boletos.filter { it.boleto.esUtilizable } }
 }
 
@@ -505,4 +506,31 @@ fun semillaDeAvatar(nombre: String?, correo: String?): Int {
     var h = 7
     for (c in base) h = (h * 31 + c.code) and 0x7fffffff
     return h % 6
+}
+
+
+/* ── Avisos del evento: cancelado y reprogramado (API 6ca7af58, `event.notice`) ── */
+
+/** Lo que se le dice a la persona cuando su evento cambió: una frase corta de título y el detalle. null = nada que avisar. */
+data class AvisoDeEvento(val titulo: String, val detalle: String, val cancelado: Boolean)
+
+fun avisoDeEvento(e: WalletEvent): AvisoDeEvento? = when {
+    e.cancelado -> AvisoDeEvento(
+        titulo = "Evento cancelado",
+        detalle = listOfNotNull(
+            e.cancellationReason?.trim()?.takeIf { it.isNotEmpty() }?.let { conPunto(it) },
+            "Tu boleto ya no sirve para entrar. Revisa tu correo para ver tu reembolso.",
+        ).joinToString(" "),
+        cancelado = true,
+    )
+    e.reprogramado -> AvisoDeEvento(
+        titulo = "Nueva fecha",
+        detalle = listOfNotNull(
+            diaYHora(e.startsAt).takeIf { it.isNotEmpty() }?.let { conPunto("Ahora: $it") },
+            diaYHora(e.rescheduledFrom).takeIf { it.isNotEmpty() }?.let { conPunto("Antes: $it") },
+            "Tu boleto sigue valiendo.",
+        ).joinToString(" "),
+        cancelado = false,
+    )
+    else -> null
 }

@@ -247,7 +247,7 @@ fun AcercaDeScreen(onVolver: () -> Unit, onLicencias: () -> Unit) {
                         modifier = Modifier.padding(top = Esp.Mini),
                     )
                     Text(
-                        "Tus boletos, siempre contigo: aun sin señal.",
+                        "Tus boletos, siempre contigo: aún sin señal.",
                         style = Tipo.Cuerpo,
                         color = piel.tintaSuave,
                         textAlign = TextAlign.Center,

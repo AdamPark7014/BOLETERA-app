@@ -106,11 +106,14 @@ fun PerfilCompradorScreen(
     metodoDeAcceso: String?,
     boletosProximos: Int,
     abonos: Int?,
+    /** Eventos guardados con el corazón; null = todavía no llega la cuenta (la fila no pone cifra). */
+    guardados: Int?,
     ventasActivas: Int,
     hayPuntosDeVenta: Boolean,
     onBoletos: () -> Unit,
     onAbonos: () -> Unit,
     onReventa: () -> Unit,
+    onGuardados: () -> Unit,
     onPuntosDeVenta: () -> Unit,
     onAjustes: () -> Unit,
     onAcercaDe: () -> Unit,
@@ -152,6 +155,7 @@ fun PerfilCompradorScreen(
                 }
                 item(key = "cuenta") {
                     val filas = buildList {
+                        add(DatosFila("Guardados", Ph.Heart, valor = guardados?.takeIf { it > 0 }?.toString(), chevron = true, colorIcono = Acentos.Coral, onClick = onGuardados))
                         add(DatosFila("Cómo entras", Ph.Key, valor = descripcionDeAcceso(metodoDeAcceso), chevron = false, colorIcono = Acentos.Violeta))
                         celular?.let { add(DatosFila("Celular", Ph.DeviceMobile, valor = formatoCelular(it), chevron = false, colorIcono = Acentos.Cian)) }
                         add(DatosFila("Ajustes", Ph.Gear, subtitulo = "Tema y notificaciones", chevron = true, colorIcono = Acentos.Dorado, onClick = onAjustes))

@@ -583,7 +583,7 @@ private fun FichaCartel(
 
 /** Botón redondo de cristal sobre el cartel: 48 dp táctiles, 44 dp visibles. */
 @Composable
-private fun BotonCartel(
+internal fun BotonCartel(
     icono: androidx.compose.ui.graphics.vector.ImageVector,
     descripcion: String,
     onClick: () -> Unit,

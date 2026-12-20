@@ -224,7 +224,7 @@ fun eventoYaPaso(inicio: String?, ahora: Long): Boolean {
 
 /** Boletos vigentes de eventos que no han pasado: el número que lleva la insignia de la barra. */
 fun boletosProximos(carteras: List<Wallet>, ahora: Long): Int =
-    carteras.filter { !eventoYaPaso(it.event.startsAt, ahora) }
+    carteras.filter { !eventoYaPaso(it.event.startsAt, ahora) && !it.event.cancelado }
         .flatMap { it.tickets }
         .filter { it.esUtilizable }
         .distinctBy { it.id }
@@ -237,7 +237,7 @@ fun boletosProximos(carteras: List<Wallet>, ahora: Long): Int =
 fun boletosEnHoras(carteras: List<Wallet>, ahora: Long, horas: Int): Int =
     carteras.filter { w ->
         val inicio = FormatoEquipo.parseInstante(w.event.startsAt)
-        !eventoYaPaso(w.event.startsAt, ahora) && inicio != null && inicio - ahora <= horas * 60L * 60 * 1000
+        !w.event.cancelado && !eventoYaPaso(w.event.startsAt, ahora) && inicio != null && inicio - ahora <= horas * 60L * 60 * 1000
     }
         .flatMap { it.tickets }
         .filter { it.esUtilizable }

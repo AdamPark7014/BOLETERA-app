@@ -17,7 +17,11 @@ import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
+import mx.boletera.mobile.ui.comprador.GuardadosScreen
 import mx.boletera.mobile.ui.comprador.AcercaDeScreen
+import mx.boletera.mobile.ui.comprador.ActualizarAppScreen
+import mx.boletera.mobile.ui.comprador.AvisoDeVersion
+import mx.boletera.mobile.ui.comprador.abrirTienda
 import mx.boletera.mobile.ui.comprador.AjustesScreen
 import mx.boletera.mobile.ui.comprador.LicenciasScreen
 import mx.boletera.mobile.ui.comprador.PerfilCompradorScreen
@@ -49,6 +53,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.*
 import mx.boletera.mobile.ui.mapa.FaseAsientos
@@ -96,6 +102,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -175,6 +182,21 @@ private fun RaizApp(initialIntent: Intent?) {
     }
 
     LaunchedEffect(sesion.logueado) { if (sesion.logueado) vm.refrescarCuenta() }
+
+    // ¿Esta versión ya no puede operar? Al abrir y cada vez que la app vuelve al frente (con pausa de 30 min en el ViewModel).
+    val estadoDeVersion by vm.version.collectAsState()
+    val ciclo = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(ciclo) {
+        val observador = androidx.lifecycle.LifecycleEventObserver { _, evento ->
+            if (evento == androidx.lifecycle.Lifecycle.Event.ON_START) vm.comprobarVersion()
+        }
+        ciclo.addObserver(observador)
+        onDispose { ciclo.removeObserver(observador) }
+    }
+    (estadoDeVersion as? EstadoDeVersion.Obligatoria)?.let { obligatoria ->
+        TemaDePerfil(Perfil.COMPRADOR) { ActualizarAppScreen(obligatoria.mensaje, obligatoria.urlTienda) }
+        return
+    }
 
     if (!sesion.logueado) {
         val esEquipo = vencida != null && vencida?.perfil != Perfil.COMPRADOR
@@ -292,6 +314,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
 
     // Inicio, la ficha del evento y el boleto son «a sangre»: el cartel llega hasta arriba, bajo la barra de estado; cada una
     // pone sus controles con `statusBarsPadding`. El resto de las pantallas deja el margen de la barra de estado al Scaffold.
+    val estadoDeVersion by vm.version.collectAsState()
+    val versionCerrada by vm.avisoVersionCerrado.collectAsState()
+    val avisoVersion = (estadoDeVersion as? EstadoDeVersion.Disponible)?.takeIf { (it.version ?: "?") != versionCerrada }
     val asangre = route == Tab.Inicio.route || route.startsWith("evento/") || route.startsWith("boleto/")
     Scaffold(
         containerColor = Marca.Fondo,
@@ -305,7 +330,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             if (showBar && !horizontal) BarraComprador(items = barra, rutaActual = route, onIr = ::irATab)
         },
     ) { pad ->
-        Row(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+        Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
+        Row(Modifier.fillMaxSize()) {
         if (showBar && horizontal) RielComprador(items = barra, rutaActual = route, onIr = ::irATab)
         NavHost(
             navController = nav,
@@ -345,6 +371,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     tieneBoletos = cartera.carteras.any { it.tickets.isNotEmpty() },
                     onVerBoletos = { irATab(Tab.Boletos.route) },
                     guardados = guardados,
+                    onGuardar = { vm.alternarGuardado(it.id) },
+                    onVerGuardados = { nav.navigate("guardados") },
                 )
             }
             composable(Tab.Buscar.route) {
@@ -665,6 +693,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 var pasoEliminar by rememberSaveable { mutableIntStateOf(0) }
                 // En tableta y en horizontal el perfil no se estira: columna centrada de 640 dp como los demás formularios.
                 ContenidoCentrado(maximo = Adaptable.AnchoForma) {
+                    val guardadosIds by vm.guardados.collectAsState()
                     PerfilCompradorScreen(
                         nombre = vm.session.userName(),
                         correo = vm.session.userEmail(),
@@ -673,6 +702,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         metodoDeAcceso = vm.session.metodoDeAcceso(),
                         boletosProximos = proximos,
                         abonos = abonosUi.misAbonos?.sumOf { it.cantidad },
+                        guardados = guardadosIds.size,
                         ventasActivas = activas,
                         // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
                         // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía).
@@ -680,6 +710,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         onBoletos = { irATab(Tab.Boletos.route) },
                         onAbonos = { nav.navigate("abonos?tab=mis") },
                         onReventa = { nav.navigate("reventa?tab=ventas") },
+                        onGuardados = { nav.navigate("guardados") },
                         onPuntosDeVenta = { nav.navigate("puntos") },
                         onAjustes = { nav.navigate("ajustes") },
                         onAcercaDe = { nav.navigate("acerca") },
@@ -696,6 +727,20 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         onSoporte = { pedirBajaPorCorreo(ctx, vm.session.userName(), vm.session.userEmail()) },
                     )
                 }
+            }
+            composable("guardados") {
+                val lista by vm.listaGuardados.collectAsState()
+                // Al abrir se pone al día con la cuenta (lo pendiente sale y llega lo guardado en otro teléfono).
+                LaunchedEffect(Unit) { vm.sincronizarGuardados() }
+                GuardadosScreen(
+                    estado = lista,
+                    ahora = ahora,
+                    onVolver = { nav.popBackStack() },
+                    onAbrir = { nav.navigate("evento/${Uri.encode(it.slug)}") },
+                    onQuitar = { vm.alternarGuardado(it.eventId) },
+                    onReintentar = vm::sincronizarGuardados,
+                    onExplorar = { irATab(Tab.Inicio.route) },
+                )
             }
             composable("ajustes") { AjustesScreen(onVolver = { nav.popBackStack() }) }
             composable("acerca") { AcercaDeScreen(onVolver = { nav.popBackStack() }, onLicencias = { nav.navigate("licencias") }) }
@@ -794,6 +839,17 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             }
         }
         }
+        // «Hay una versión nueva»: una pastilla chica sobre la barra, solo en las pestañas, que se cierra y no vuelve por esa versión.
+        if (avisoVersion != null && showBar && !horizontal) {
+            AvisoDeVersion(
+                mensaje = "Hay una versión nueva",
+                onActualizar = { abrirTienda(ctx, avisoVersion.urlTienda) },
+                onCerrar = { vm.cerrarAvisoDeVersion(avisoVersion.version) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = Adaptable.Margen, vertical = Esp.S),
+            )
+        }
+        }
+
     }
 }
 
@@ -970,19 +1026,29 @@ data class WaitlistState(
     val falla: FallaEspera? = null,
 )
 
+/** Lista de «Guardados»: `cargado` distingue «todavía no llegó» de «llegó vacía»; con copia a la vista un error no la tapa. */
+data class EstadoGuardados(
+    val items: List<Guardado> = emptyList(),
+    val cargando: Boolean = false,
+    val cargado: Boolean = false,
+    val error: String? = null,
+    val causa: CausaDeFalla? = null,
+)
+
 class AppViewModel(context: android.content.Context) : ViewModel() {
     private val appContext = context.applicationContext
     val session = SessionStore(appContext)
     val api = ApiClient(session)
     private val buyer = BuyerApi(api, session)
-    private val walletRepo = WalletRepository(appContext)
+    private val walletRepo = WalletRepository(appContext).also { repo -> repo.renovador = { usado -> api.renovarSesion(usado) } }
 
     /** Abonos de temporada: venta, pago y «Mis abonos». */
     val abonos = AbonosControl(buyer, viewModelScope) { sesionVencidaDelComprador() }
 
     private val _cartera = MutableStateFlow(EstadoCartera())
     val cartera: StateFlow<EstadoCartera> = _cartera
-    private val _catalogo = MutableStateFlow(CatalogState())
+    // Nace «cargando»: el primer cuadro de Inicio es el esqueleto, no «Todavía no hay eventos» (el bootstrap pide la cartelera enseguida).
+    private val _catalogo = MutableStateFlow(CatalogState(cargando = true))
     val catalogo: StateFlow<CatalogState> = _catalogo
     private val _detalle = MutableStateFlow(DetailState())
     val detalle: StateFlow<DetailState> = _detalle
@@ -1072,13 +1138,109 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         if (nueva.isBlank()) escribirBusqueda("") else buscarInteligente(nueva)
     }
 
+    private val _version = MutableStateFlow<EstadoDeVersion>(EstadoDeVersion.Ok)
+    /** Lo que dice `app/config` de esta versión. Sin señal o con una respuesta rara queda en Ok: los boletos guardados siguen sirviendo. */
+    val version: StateFlow<EstadoDeVersion> = _version
+    private val _avisoVersionCerrado = MutableStateFlow(prefsComprador.getString("aviso_version_cerrado", null))
+    val avisoVersionCerrado: StateFlow<String?> = _avisoVersionCerrado
+    private var versionComprobadaEn = 0L
+
+    fun comprobarVersion() {
+        val ahora = System.currentTimeMillis()
+        // Una vez cada 30 min como mucho; si la última no se pudo leer (sin señal) se vuelve a intentar enseguida.
+        if (ahora - versionComprobadaEn < 30 * 60_000L) return
+        viewModelScope.launch {
+            try {
+                val raw = api.get("app/config?platform=android&version=${Uri.encode(BuildConfig.VERSION_NAME)}", auth = false)
+                _version.value = parseEstadoDeVersion(raw, appContext.packageName)
+                versionComprobadaEn = System.currentTimeMillis()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Sin señal o error del servidor: no se bloquea nada (se queda lo último que se supo).
+            }
+        }
+    }
+
+    fun cerrarAvisoDeVersion(version: String?) {
+        val clave = version ?: "?"
+        _avisoVersionCerrado.value = clave
+        prefsComprador.edit().putString("aviso_version_cerrado", clave).apply()
+    }
+
     private val _guardados = MutableStateFlow(prefsComprador.getStringSet("guardados", emptySet()).orEmpty().toSet())
-    /** Eventos con el corazón de la ficha; viven en este teléfono (el API no tiene lista de guardados). */
+    /** Ids con el corazón encendido: lo de la cuenta (`me/favorites`) más lo que se tocó sin señal y aún no se manda. */
     val guardados: StateFlow<Set<String>> = _guardados
+
+    private val _listaGuardados = MutableStateFlow(EstadoGuardados())
+    /** Para la pantalla «Guardados»: los eventos con su título, fecha y cartel. */
+    val listaGuardados: StateFlow<EstadoGuardados> = _listaGuardados
+
+    private val candadoGuardados = Mutex()
+    private fun pendientesDeGuardados(): Set<String> = prefsComprador.getStringSet("guardados_pend", emptySet()).orEmpty().toSet()
+    private fun guardarPendientes(p: Set<String>) { prefsComprador.edit().putStringSet("guardados_pend", p).apply() }
+
+    /** El corazón responde al instante; al servidor se manda en segundo plano y, sin señal, se queda pendiente para después. */
     fun alternarGuardado(eventId: String) {
-        val nuevo = if (eventId in _guardados.value) _guardados.value - eventId else _guardados.value + eventId
+        val guardar = eventId !in _guardados.value
+        val nuevo = if (guardar) _guardados.value + eventId else _guardados.value - eventId
         _guardados.value = nuevo
         prefsComprador.edit().putStringSet("guardados", nuevo).apply()
+        if (!guardar) _listaGuardados.value = _listaGuardados.value.copy(items = _listaGuardados.value.items.filter { it.eventId != eventId })
+        if (!session.isLoggedIn()) return
+        guardarPendientes(pendientesTras(pendientesDeGuardados(), eventId, guardar))
+        viewModelScope.launch { mandarPendientesDeGuardados() }
+    }
+
+    /** Manda `POST`/`DELETE me/favorites/:id` de lo pendiente. Sin señal se detiene y queda para la próxima; un rechazo definitivo se descarta. */
+    private suspend fun mandarPendientesDeGuardados() = candadoGuardados.withLock {
+        for (p in pendientesDeGuardados().toList()) {
+            val id = p.drop(1)
+            try {
+                if (p.startsWith("+")) api.post("me/favorites/${Uri.encode(id)}") else api.delete("me/favorites/${Uri.encode(id)}")
+                guardarPendientes(pendientesDeGuardados() - p)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val definitivo = e is ApiException && e.code in 400..499 && e.code != 401 && e.code != 408 && e.code != 429
+                if (definitivo) guardarPendientes(pendientesDeGuardados() - p) else break
+            }
+        }
+    }
+
+    /**
+     * Pone al día los guardados con la cuenta: manda lo pendiente y baja la lista. La primera vez en esta cuenta funde lo que ya
+     * estaba guardado en el teléfono (`PUT`), después solo lee (`GET`), así lo quitado en otro teléfono no regresa.
+     */
+    fun sincronizarGuardados() {
+        if (!session.isLoggedIn()) return
+        viewModelScope.launch {
+            if (!_listaGuardados.value.cargado) _listaGuardados.value = _listaGuardados.value.copy(cargando = true, error = null)
+            try {
+                mandarPendientesDeGuardados()
+                val usuario = session.userId().orEmpty()
+                val claveFusion = "guardados_fusion_$usuario"
+                val raw = if (!prefsComprador.getBoolean(claveFusion, false)) {
+                    val locales = idsConPendientes(_guardados.value, pendientesDeGuardados())
+                    api.put("me/favorites", JSONObject(cuerpoDeFusion(locales))).also { prefsComprador.edit().putBoolean(claveFusion, true).apply() }
+                } else {
+                    api.get("me/favorites")
+                }
+                val items = parseGuardados(raw)
+                val ids = idsConPendientes(items.map { it.eventId }, pendientesDeGuardados())
+                _guardados.value = ids
+                prefsComprador.edit().putStringSet("guardados", ids).apply()
+                _listaGuardados.value = EstadoGuardados(items = items.filter { it.eventId in ids }, cargado = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _listaGuardados.value = _listaGuardados.value.copy(
+                    cargando = false,
+                    error = if (_listaGuardados.value.items.isEmpty()) textoDeFalla(e, "cargar tus guardados") else null,
+                    causa = causaDeFalla(e),
+                )
+            }
+        }
     }
 
     /** «Quitar anuncio» en Mis ventas: `POST resale/listings/:id/cancel`; el boleto vuelve a ser del vendedor. */
@@ -1540,6 +1702,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
 
     fun bootstrap() {
         cargarCartera()
+        sincronizarGuardados()
         buscarEventos()
         // Para saber si hay puntos de venta que enseñar (Perfil y ficha esconden el enlace si no hay).
         cargarPuntos()
@@ -2103,6 +2266,10 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         val cuentaEliminada = session.tomarCuentaEliminada()
         session.logout()
         abonos.limpiar()
+        // Los guardados son de la cuenta: otra persona que entre en este teléfono no debe ver los de la anterior.
+        prefsComprador.edit().remove("guardados").remove("guardados_pend").apply()
+        _guardados.value = emptySet()
+        _listaGuardados.value = EstadoGuardados()
         _cuenta.value = AccountState()
         _codigo.value = CodigoUi()
         _olvideEnviado.value = null

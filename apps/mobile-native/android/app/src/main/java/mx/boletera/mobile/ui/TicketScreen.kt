@@ -85,6 +85,8 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
 import mx.boletera.mobile.ui.comprador.Adaptable
+import mx.boletera.mobile.ui.comprador.AvisoDeEvento
+import mx.boletera.mobile.ui.comprador.avisoDeEvento
 import mx.boletera.mobile.ui.comprador.CartelEvento
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.VisualEvento
@@ -170,14 +172,14 @@ fun TicketScreen(
                             CuerpoPase(evento, visual, actual, titularFallback, sincronizada, conMuescas = false, modifier = Modifier.fillMaxWidth(), altoCartel = 56.dp)
                             if (accionesEnPagina) {
                                 Spacer(Modifier.height(Esp.S + Esp.Mini))
-                                BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier)
+                                BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier, activo = !evento.cancelado)
                                 Mensajes(aviso, error)
                                 Spacer(Modifier.height(Esp.S + Esp.Mini))
                             }
                         }
                         if (!accionesEnPagina) {
                             Mensajes(aviso, error)
-                            BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S))
+                            BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S), activo = !evento.cancelado)
                         }
                     }
                     HorizontalPager(state = pager, modifier = Modifier.weight(0.5f).fillMaxHeight(), key = { boletos[it].id }) { i ->
@@ -216,7 +218,7 @@ fun TicketScreen(
                             evento, boletos[i], visual, sincronizada, titularFallback,
                             enPagina = if (accionesEnPagina) {
                                 {
-                                    BarraAcciones(boletos[i], pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier)
+                                    BarraAcciones(boletos[i], pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier, activo = !evento.cancelado)
                                     Mensajes(aviso, error)
                                 }
                             } else null,
@@ -224,7 +226,7 @@ fun TicketScreen(
                     }
                     if (!accionesEnPagina) {
                         Mensajes(aviso, error)
-                        BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + 2.dp))
+                        BarraAcciones(actual, pdfBusy, onTransferir, onVender, onDescargarPdf, Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + 2.dp), activo = !evento.cancelado)
                     }
                 }
             }
@@ -323,14 +325,16 @@ private fun PaginaRetrato(
         val lado = (maxWidth - Esp.XL - Esp.XL).coerceIn(160.dp, 264.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.fillMaxWidth().widthIn(max = 380.dp)) {
-                CuerpoPase(evento, visual, boleto, titularFallback, sincronizada, conMuescas = boleto.esUtilizable, modifier = Modifier.fillMaxWidth())
-                if (boleto.esUtilizable) TalonPase(evento, boleto, lado, conMuescas = true, modifier = Modifier.fillMaxWidth())
+                val vigente = boleto.esUtilizable && !evento.cancelado
+                CuerpoPase(evento, visual, boleto, titularFallback, sincronizada, conMuescas = vigente, modifier = Modifier.fillMaxWidth())
+                if (vigente) TalonPase(evento, boleto, lado, conMuescas = true, modifier = Modifier.fillMaxWidth())
             }
             if (enPagina != null) {
                 Spacer(Modifier.height(Esp.M))
                 Column(Modifier.fillMaxWidth().widthIn(max = 380.dp)) { enPagina() }
             }
-            Text(
+            // Sin QR (evento cancelado) no hay código que se renueve: la nota de seguridad sobra.
+            if (!evento.cancelado) Text(
                 "El código se renueva solo cada ${RotatingTicketCode.ROTATION_SECONDS} s. No lo compartas ni lo captures.",
                 modifier = Modifier.fillMaxWidth().widthIn(max = 380.dp).padding(vertical = Esp.M, horizontal = Esp.S),
                 style = BtLetra.Caption.estilo,
@@ -388,7 +392,7 @@ private fun CuerpoPase(
     altoCartel: Dp = 148.dp,
 ) {
     val n = BtTemas.Noche
-    val hoy = remember(evento.startsAt) { esHoy(evento.startsAt) }
+    val hoy = remember(evento.startsAt, evento.cancelado) { esHoy(evento.startsAt) && !evento.cancelado }
     Column(
         modifier
             .clip(FormaPase(esCuerpo = true, conMuescas = conMuescas))
@@ -435,11 +439,16 @@ private fun CuerpoPase(
             recintoCorto(evento.venue)?.takeIf { it.isNotBlank() }?.let {
                 Text(it, color = n.text2, style = BtLetra.Callout.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (boleto.esUtilizable) {
+            val aviso = avisoDeEvento(evento)
+            if (aviso != null) AvisoDelEvento(aviso, Modifier.padding(top = Esp.S))
+            if (boleto.esUtilizable && !evento.cancelado) {
                 CeldasBoleto(boleto)
                 LineaTitular(boleto, titularFallback, sincronizada)
-            } else {
+            } else if (!evento.cancelado) {
                 EstadoNoUtilizable(boleto.status, boleto.ubicacion)
+            } else {
+                // Cancelado: solo dónde era; el aviso de arriba ya explica por qué no hay QR.
+                Text(boleto.ubicacion, style = BtLetra.Callout.estilo, color = n.text2, modifier = Modifier.padding(top = Esp.S))
             }
         }
     }
@@ -489,7 +498,7 @@ private fun LineaTitular(boleto: WalletTicket, titularFallback: String?, sincron
 @Composable
 private fun TalonPase(evento: WalletEvent, boleto: WalletTicket, lado: Dp, conMuescas: Boolean, modifier: Modifier = Modifier) {
     val n = BtTemas.Noche
-    if (!boleto.esUtilizable) return
+    if (!boleto.esUtilizable || evento.cancelado) return
     Column(
         modifier
             .clip(FormaPase(esCuerpo = false, conMuescas = conMuescas))
@@ -596,9 +605,11 @@ private fun BarraAcciones(
     onVender: (WalletTicket) -> Unit,
     onDescargarPdf: ((WalletTicket) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Falso si el evento se canceló: ya no se transfiere ni se vende. */
+    activo: Boolean = true,
 ) {
     BoxWithConstraints(modifier) {
-        BarraAccionesInterna(boleto, pdfBusy, onTransferir, onVender, onDescargarPdf, Adaptable.renglonesDeAcciones(escalaDeLetra(), maxWidth.value))
+        BarraAccionesInterna(boleto, pdfBusy, onTransferir, onVender, onDescargarPdf, Adaptable.renglonesDeAcciones(escalaDeLetra(), maxWidth.value), activo)
     }
 }
 
@@ -610,13 +621,14 @@ private fun BarraAccionesInterna(
     onVender: (WalletTicket) -> Unit,
     onDescargarPdf: ((WalletTicket) -> Unit)?,
     renglones: Int,
+    activo: Boolean = true,
 ) {
     val modifier = Modifier
     val transferir: @Composable (Modifier) -> Unit = { m ->
-        Accion("Transferir", Ph.ArrowRight, boleto.esUtilizable, m) { onTransferir(boleto) }
+        Accion("Transferir", Ph.ArrowRight, boleto.esUtilizable && activo, m) { onTransferir(boleto) }
     }
     val vender: @Composable (Modifier) -> Unit = { m ->
-        Accion("Vender", Ph.Tag, boleto.esUtilizable, m) { onVender(boleto) }
+        Accion("Vender", Ph.Tag, boleto.esUtilizable && activo, m) { onVender(boleto) }
     }
     val pdf: @Composable (Modifier) -> Unit = { m ->
         Accion(
@@ -696,5 +708,28 @@ private fun EstadoNoUtilizable(status: String, ubicacion: String, modifier: Modi
         Text(titulo, style = BtLetra.Headline.estilo, color = n.text1)
         Text(detalle, style = BtLetra.Callout.estilo, color = n.text2)
         Text(ubicacion, style = BtLetra.Callout.estilo, color = n.text2)
+    }
+}
+
+
+/** Tarjeta del aviso del evento (cancelado en rojo, nueva fecha en dorado): título corto y qué hacer, sin ocupar más que lo necesario. */
+@Composable
+private fun AvisoDelEvento(aviso: AvisoDeEvento, modifier: Modifier = Modifier) {
+    val n = BtTemas.Noche
+    val color = if (aviso.cancelado) Color(0xFFE5746B) else n.gold
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(color.copy(alpha = 0.14f))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .padding(Esp.S + Esp.Mini),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+            Icon(if (aviso.cancelado) Ph.CalendarX else Ph.CalendarBlank, null, tint = color, modifier = Modifier.size(20.dp))
+            Text(aviso.titulo, style = BtLetra.BodyStrong.estilo, color = color)
+        }
+        Text(aviso.detalle, style = BtLetra.Callout.estilo, color = n.text1)
     }
 }

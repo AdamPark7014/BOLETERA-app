@@ -24,6 +24,8 @@ import mx.boletera.mobile.ui.comprador.hayBoletoUtilizable
 import mx.boletera.mobile.ui.comprador.resumenDeGrupo
 import mx.boletera.mobile.ui.comprador.textoCantidadBoletos
 import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comprador.avisoDeEvento
 import mx.boletera.mobile.ui.comun.PlacaMarca
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -283,10 +285,16 @@ private fun HeroeDeBoleto(
 ) {
     val ev = grupo.evento
     val forma = RoundedCornerShape(24.dp)
-    val chip = etiquetaProximidad(ev.startsAt, ahora)
-    val utilizable = hayBoletoUtilizable(grupo)
+    val aviso = avisoDeEvento(ev)
+    // Un evento cancelado o con nueva fecha dice eso en el chip (y en rojo si se canceló): es lo primero que debe leerse.
+    val chip = when {
+        aviso?.cancelado == true -> "CANCELADO"
+        aviso != null -> "NUEVA FECHA"
+        else -> etiquetaProximidad(ev.startsAt, ahora)
+    }
+    val utilizable = hayBoletoUtilizable(grupo) && !ev.cancelado
     var menu by remember { mutableStateOf(false) }
-    val resumen = "${ev.title}. ${diaYHora(ev.startsAt)}. ${resumenDeGrupo(grupo)}."
+    val resumen = "${aviso?.titulo?.plus(". ").orEmpty()}${ev.title}. ${diaYHora(ev.startsAt)}. ${resumenDeGrupo(grupo)}."
     BoxWithConstraints(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini)) {
         Box(
             Modifier
@@ -313,10 +321,16 @@ private fun HeroeDeBoleto(
                         Text(
                             chip,
                             style = Tipo.Etiqueta.negrita().tnum().copy(letterSpacing = 0.8.sp),
-                            color = Color.White,
+                            color = if (aviso != null && !aviso.cancelado) Color(0xFF1A1206) else Color.White,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(MedidasComprador.RadioChip))
-                                .background(Color.Black.copy(alpha = 0.55f))
+                                .background(
+                                    when {
+                                        aviso?.cancelado == true -> Color(0xFFB3261E)
+                                        aviso != null -> Marca.Dorado
+                                        else -> Color.Black.copy(alpha = 0.55f)
+                                    },
+                                )
                                 .padding(horizontal = Esp.S + Esp.Mini, vertical = 6.dp),
                         )
                     }
@@ -349,9 +363,22 @@ private fun HeroeDeBoleto(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (aviso != null) {
+                        Text(
+                            aviso.detalle,
+                            style = Tipo.Secundario,
+                            color = Color.White,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = Esp.Mini),
+                        )
+                    }
                 }
                 if (utilizable) {
                     BotonBT("Mostrar QR", onClick = { onMostrar(boletoParaMostrar(grupo)) }, icono = Ph.QrCode)
+                } else if (ev.cancelado) {
+                    // Sin QR: lo que sigue es leer qué pasó y por dónde se reembolsa.
+                    BotonBT("Ver detalles", onClick = { onMostrar(boletoParaMostrar(grupo)) }, estilo = EstiloBoton.Secundario)
                 } else {
                     Text(etiquetaEstado(boletoParaMostrar(grupo).boleto.status), style = Tipo.Cuerpo.seminegrita(), color = Marca.Aviso)
                 }
@@ -395,20 +422,31 @@ private fun FilaDeEvento(
     val ev = grupo.evento
     val grande = letraGrande()
     var menu by remember { mutableStateOf(false) }
-    val chipTexto = if (grupo.pasado) estadoDePasado(grupo) else textoCantidadBoletos(grupo.boletos.size)
+    val aviso = avisoDeEvento(ev)
+    val chipTexto = when {
+        aviso?.cancelado == true -> "Cancelado"
+        aviso != null -> "Nueva fecha"
+        grupo.pasado -> estadoDePasado(grupo)
+        else -> textoCantidadBoletos(grupo.boletos.size)
+    }
+    val cancelado = aviso?.cancelado == true
     val chip: @Composable () -> Unit = {
         Text(
             chipTexto,
             style = Tipo.Etiqueta.seminegrita(),
-            color = if (grupo.pasado) Marca.TintaSuave else Marca.DoradoSuave,
+            color = when {
+                cancelado -> Color.White
+                grupo.pasado -> Marca.TintaSuave
+                else -> Marca.DoradoSuave
+            },
             maxLines = 1,
             modifier = Modifier
                 .clip(RoundedCornerShape(MedidasComprador.RadioChip))
-                .background(if (grupo.pasado) Bt.colores.surface3 else Bt.colores.goldWash)
+                .background(if (cancelado) Color(0xFFB3261E) else if (grupo.pasado) Bt.colores.surface3 else Bt.colores.goldWash)
                 .padding(horizontal = Esp.S + 2.dp, vertical = 4.dp),
         )
     }
-    val descripcion = "${ev.title}. ${diaYHora(ev.startsAt)}. $chipTexto."
+    val descripcion = "${ev.title}. ${diaYHora(ev.startsAt)}. $chipTexto.${aviso?.let { " ${it.detalle}" }.orEmpty()}"
     Box {
         Column {
             if (!primera) Box(Modifier.padding(start = Adaptable.Margen + 56.dp + Esp.M).fillMaxWidth().height(1.dp).background(Bt.colores.hairline))
@@ -418,7 +456,7 @@ private fun FilaDeEvento(
                     .heightIn(min = 72.dp)
                     .combinedClickable(
                         role = Role.Button,
-                        onClickLabel = if (grupo.pasado) "Abrir el boleto" else "Mostrar el código QR",
+                        onClickLabel = if (grupo.pasado || cancelado) "Abrir el boleto" else "Mostrar el código QR",
                         onClick = { onAbrir(boletoParaMostrar(grupo)) },
                         onLongClickLabel = "Más opciones",
                         onLongClick = { menu = true },
@@ -429,7 +467,7 @@ private fun FilaDeEvento(
             ) {
                 CartelEvento(
                     visual.imagen, visual.tinta,
-                    Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).alpha(if (grupo.pasado) 0.7f else 1f),
+                    Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).alpha(if (grupo.pasado || cancelado) 0.7f else 1f),
                     anchoPx = 240, titulo = null,
                 )
                 Spacer(Modifier.width(Esp.M))

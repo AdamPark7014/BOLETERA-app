@@ -69,6 +69,7 @@ import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.BotonCartel
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
@@ -270,7 +271,7 @@ fun PrecioDesde(e: EventoCard, modifier: Modifier = Modifier) {
 
 /** Tarjeta de carril: cartel 3:4 con la fecha en vidrio, título, lugar corto y «Desde $…» en blanco. */
 @Composable
-fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
+fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null, guardado: Boolean = false, onGuardar: (() -> Unit)? = null) {
     val escala = escalaDeLetra()
     val grande = letraGrande()
     val a = ancho ?: Adaptable.anchoCartel(anchoDePantallaDp())
@@ -289,6 +290,16 @@ fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
                 titulo = e.titulo,
             )
             InsigniaFecha(e.inicio, Modifier.align(Alignment.TopStart).padding(Esp.S))
+            // El corazón guarda el evento en la cuenta sin abrir la ficha (48 dp táctiles; el dorado dice «ya está guardado»).
+            if (onGuardar != null) {
+                BotonCartel(
+                    if (guardado) Ph.HeartFill else Ph.Heart,
+                    if (guardado) "Quitar ${e.titulo} de guardados" else "Guardar ${e.titulo}",
+                    onGuardar,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                    tinta = if (guardado) Marca.Dorado else Color.White,
+                )
+            }
         }
         Text(
             e.titulo,
@@ -364,9 +375,17 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
 }
 
 @Composable
-fun CarruselEventos(eventos: List<EventoCard>, onAbrir: (EventoCard) -> Unit, contentPadding: PaddingValues = PaddingValues(horizontal = MedidasComprador.MargenH)) {
+fun CarruselEventos(
+    eventos: List<EventoCard>,
+    onAbrir: (EventoCard) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(horizontal = MedidasComprador.MargenH),
+    guardados: Set<String> = emptySet(),
+    onGuardar: ((EventoCard) -> Unit)? = null,
+) {
     LazyRow(contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(Esp.M - Esp.Mini)) {
-        items(eventos, key = { it.id }) { e -> TarjetaCarrusel(e, onClick = { onAbrir(e) }) }
+        items(eventos, key = { it.id }) { e ->
+            TarjetaCarrusel(e, onClick = { onAbrir(e) }, guardado = e.id in guardados, onGuardar = onGuardar?.let { g -> { g(e) } })
+        }
     }
 }
 
