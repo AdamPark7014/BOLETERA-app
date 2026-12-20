@@ -1429,7 +1429,8 @@ export function EventPurchaseClient({
             ) : null}
             {allIn != null && allIn > 0 ? (
               <div className={styles.summaryTotal}>
-                <span>Total</span>
+                {/* El total ya es el precio final: se dice aquí, no solo en el pie (revisión r14). */}
+                <span>Total con cargos e IVA</span>
                 <strong aria-live="polite">{formatTicketAmount(allIn)}</strong>
               </div>
             ) : null}
