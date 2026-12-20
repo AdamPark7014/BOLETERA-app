@@ -179,7 +179,7 @@ function InfoList({ title, items }: { title?: string; items: InfoItem[] }) {
   return (
     <div className={title ? perfil.block : undefined}>
       {title ? <h2 className={`${styles.panelTitle} ${perfil.blockTitle}`}>{title}</h2> : null}
-      <ul className={styles.rows}>
+      <ul className={`${styles.rows} ${perfil.infoRows}`}>
         {items.map((item) => (
           <li key={item.label} className={styles.row}>
             <p className={styles.rowTitle}>{item.label}</p>

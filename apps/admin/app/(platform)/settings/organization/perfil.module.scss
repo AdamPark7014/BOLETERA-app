@@ -98,3 +98,33 @@
     align-self: flex-start;
   }
 }
+
+/* Datos y verificación en el teléfono (revisor r4: «píldoras de ancho completo que parecen campos»): lista agrupada
+   con la etiqueta a la izquierda y el valor o la insignia a la derecha, en un renglón de 48 px. */
+@media (max-width: 640px) {
+  .infoRows.infoRows > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+
+    > :nth-child(2) {
+      display: none;
+    }
+
+    > :first-child {
+      font-weight: 500;
+    }
+
+    > :last-child {
+      justify-self: end;
+      width: auto;
+      max-width: 60vw;
+      margin: 0;
+      color: var(--text-secondary);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+  }
+}
