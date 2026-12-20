@@ -57,6 +57,8 @@ struct BoletoDetalleView: View {
     @State private var extras = BoletoAccionesModelo()
     @State private var hoja: BoletoHoja?
     @State private var copiado = false
+    /// La pantalla se está grabando o compartiendo (grabación, espejo, videollamada).
+    @State private var grabando = false
     /// Alto real de la página más alta del carrusel; 0 mientras no se mide (entonces vale el cálculo de abajo).
     @State private var alturaMedida: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var alturaCarrusel: CGFloat = 392
@@ -126,6 +128,11 @@ struct BoletoDetalleView: View {
         // Al cambiar la letra o girar el teléfono se vuelve a medir, empezando por el cálculo de siempre (que sobra).
         .onChange(of: tamano) { _, _ in alturaMedida = 0 }
         .onChange(of: enHorizontal) { _, _ in alturaMedida = 0 }
+        // Si graban o comparten la pantalla (grabación, espejo, videollamada) se avisa sobre el código (FALTANTES C25).
+        .onAppear { grabando = Self.pantallaCapturada() }
+        .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in
+            grabando = Self.pantallaCapturada()
+        }
         .sheet(item: $hoja) { destino in
             hojaContenido(destino)
         }
@@ -263,6 +270,12 @@ struct BoletoDetalleView: View {
         // Cancelado o reprogramado (API `event.notice`): lo primero que se lee, antes del QR.
         if let aviso = AvisoDeEventoLogica.de(cartera.event) {
             AvisoDeEventoView(aviso: aviso)
+        }
+        if grabando && boleto.esUtilizable {
+            BannerAviso(
+                texto: "Se está grabando o compartiendo tu pantalla. Tu código cambia solo, pero no lo muestres en una videollamada.",
+                tipo: .aviso
+            )
         }
         // Un boleto vigente de un evento que viene: invitación a los recordatorios mientras el sistema no se haya consultado.
         if boleto.esUtilizable, !CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt) {
@@ -522,6 +535,12 @@ struct BoletoDetalleView: View {
         let resumen = BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion)
         let nombre: String = boleto.holderName ?? sesion.usuario?.nombreCompleto ?? ""
         return { hoja = .titular(resumen, nombre: nombre) }
+    }
+
+    @MainActor
+    private static func pantallaCapturada() -> Bool {
+        let escenas: [UIWindowScene] = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return escenas.contains { (e: UIWindowScene) -> Bool in e.screen.isCaptured }
     }
 
     private func titular(de boleto: WalletTicket) -> String {
