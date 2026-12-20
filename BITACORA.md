@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 05:10 (México) · claude-code · miniatura del mapa con el contorno de las zonas con butacas (SIN publicar)
+
+En `layout?view=summary`, cada zona trae `shape`: el dibujado o, si no hay, el casco convexo de sus butacas, con
+`shapeSource` 'authored' o 'hull'. Antes, las miniaturas de las arenas salían como rectángulos encimados. Sale con
+3e837193 y ca77faee, que se publican juntos (las apps ya mandan dryRun) cuando Adam dé su sí.
+
 ## 20-12-2026, 05:10 (México) · claude-code · Android recintos: con el API nuevo (crear recinto, miniaturas ligeras, vista previa antes de guardar) y «Nivel de precio» y «Proteger de la IA» (agente M-RECINTOS, 2.ª pasada)
 
 El coordinador avisó que `ca77faee` ya está en main (`POST admin/venues`, `?view=light|summary`, `dryRun`) y pidió usarlo en Android y igualar a iOS en las dos opciones por zona.
