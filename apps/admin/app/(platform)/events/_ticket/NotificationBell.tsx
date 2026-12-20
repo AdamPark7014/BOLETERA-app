@@ -55,6 +55,23 @@ async function automationAlerts(token: string): Promise<Alert[]> {
   return out;
 }
 
+/** Alertas críticas de venta: las mismas que el Tablero cuenta como «críticas» (revisión r11: campana 2, tablero 8). */
+async function criticalSalesAlerts(token: string): Promise<Alert[]> {
+  const data = await adminApi<{ alerts?: { severity?: string }[] }>('/metrics/alerts', token);
+  const critical = (data.alerts ?? []).filter((a) => a.severity === 'critical').length;
+  return critical > 0
+    ? [
+        {
+          key: 'ventas',
+          label: critical === 1 ? 'Alerta crítica de venta' : 'Alertas críticas de venta',
+          count: critical,
+          href: '/dashboard#alertas',
+          tone: 'danger',
+        },
+      ]
+    : [];
+}
+
 /**
  * Campana de avisos: solo lo que pide una acción, cada uno con su pantalla. Se consulta al abrir
  * el panel y cada minuto; un fallo de red no borra lo último que se supo.
@@ -89,6 +106,7 @@ export function NotificationBell({ token, role }: { token: string | null; role: 
       }
       if (canAutomations)
         tasks.push(automationAlerts(token).then((list) => void next.push(...list)));
+      if (canOrders) tasks.push(criticalSalesAlerts(token).then((list) => void next.push(...list)));
       const results = await Promise.allSettled(tasks);
       if (!alive) return;
       if (results.every((r) => r.status === 'rejected')) return;

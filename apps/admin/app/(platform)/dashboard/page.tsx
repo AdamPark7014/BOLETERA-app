@@ -195,7 +195,7 @@ function TableroDatos({ canChannels, canCreate }: { canChannels: boolean; canCre
       <Indicadores data={data} range={range} withProjection={canChannels} />
 
       {/* Lo urgente primero: las alertas críticas quedaban al final de casi 5,000 px en el teléfono (revisión r9). */}
-      <div className={styles.panel}>
+      <div className={styles.panel} id="alertas">
         <Alertas data={data} />
       </div>
 
@@ -521,7 +521,10 @@ function Alertas({ data }: { data: DashboardData }) {
   // En el teléfono se enseñan dos alertas; el resto, a un toque.
   const [all, setAll] = useState(false);
   const payload = data.alerts.data;
-  const alerts = useMemo(() => filterAlerts(payload?.alerts, filter, 8), [payload?.alerts, filter]);
+  const alerts = useMemo(
+    () => filterAlerts(payload?.alerts, filter, 50),
+    [payload?.alerts, filter]
+  );
   // Se cuenta sobre la misma lista que se muestra, no sobre un total aparte del API (daba «5 críticas» con 6 filas).
   const counts = useMemo(() => (payload ? countAlerts(payload.alerts) : null), [payload]);
   if (payload && payload.alerts.length === 0) {
