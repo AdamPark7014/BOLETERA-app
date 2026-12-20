@@ -352,14 +352,22 @@ function OrdersList({
         <button
           type="button"
           className={styles.alertBanner}
-          onClick={() => setStatus('PENDING_REFUND')}
+          // Con una sola, directo a esa orden: ahí se decide si se reemiten los boletos o se devuelve el dinero
+          // (revisión r10: el aviso no decía cuál orden y solo ofrecía devolver).
+          onClick={() =>
+            attention.length === 1
+              ? router.push(`/orders/${attention[0]!.id}`)
+              : setStatus('PENDING_REFUND')
+          }
         >
           <span>
             {attention.length === 1
-              ? '1 orden cobrada sin boletos'
+              ? `Orden de ${attention[0]!.buyerName || attention[0]!.buyerEmail || 'un comprador'} cobrada sin boletos`
               : `${formatCount(attention.length)} órdenes cobradas sin boletos`}
           </span>
-          <span className={styles.alertBannerAction}>Devolver el dinero ›</span>
+          <span className={styles.alertBannerAction}>
+            {attention.length === 1 ? 'Resolver ›' : 'Ver cuáles ›'}
+          </span>
         </button>
       ) : null}
 
@@ -369,7 +377,6 @@ function OrdersList({
           ? totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')
           : 'Sin cobros'}{' '}
         · {formatCount(completedCount)} completadas
-        {attention.length > 0 ? ` · ${formatCount(attention.length)} por atender` : ''}
       </p>
       <div
         className={`${styles.kpis} ${styles.kpisDesk}`}
