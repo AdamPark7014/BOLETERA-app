@@ -215,6 +215,10 @@
 .navIcon[data-icon='team'] {
   color: #b39be3;
 }
+/* «Más» también con color propio (revisor r5: era el único ícono gris de la barra). */
+.navIcon[data-icon='more'] {
+  color: #b8d46a;
+}
 
 .subList {
   margin: 4px 0 8px 15px;
