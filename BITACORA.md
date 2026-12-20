@@ -3,6 +3,27 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 05:00 (México) · claude-code · iOS taquilla ola 2 (I-TAQUILLA): dar el boleto, anular con PIN, reenviar, venta sin señal, escáner (en main, SIN publicar a tiendas)
+
+Commits 86f5ba77, d710df82, 649bdddb y 4583590d (solo `UI/Taquilla/*`, `Data/Taquilla*.swift` y pruebas `Taquilla*Tests`):
+- T1 hoja «Dar el boleto» (ShareLink con el enlace de la compra `shareUrl` o `POST taquilla/orders/:id/share-link`, QR, recibo
+  `taquilla/receipt/:id`); sin correo pide el correo y lo guarda con `PATCH taquilla/orders/:id/buyer`. El QR del comprador pide un
+  código de 6 dígitos que llega a su correo: sin correo no hay QR y la hoja lo dice en una línea.
+- T3 anular con PIN de gerente (`POST taquilla/void`) desde Éxito y desde el menú de cada venta del Corte. T4 reenviar/dar boleto desde
+  Entregar y el Corte (el Corte sabe si la venta tiene correo por `recentSales.buyerEmail`).
+- T5 venta sin señal: solo efectivo, cola local con `clientSaleId` (sin doble cobro), total estimado, envío solo cada 30 s y al volver la red
+  (`offline/sync`), el Corte no deja cerrar con ventas sin enviar. T9 escáner VisionKit en Entregar (en el simulador sale «Aquí no se
+  puede escanear»). T2 y T8 revisados (hoja de comprador modernizada; apartado de asientos funciona). T7 asiento exacto: NO se hizo (pide mapa de asientos).
+- Jerarquía v2 de turno, vender, cobro, éxito, entregar y corte; 4583590d acomoda las fichas «Exacto · $1,000 · Otro monto» a todo el ancho.
+- Verificado: Actions `ios-build` 50608642251 compila (app y pruebas de UI) y pasa las 326 pruebas de taquilla (1 falla ajena:
+  `AdminTests.testOrdenConCamposNulosSeLeeSinInventar`, del cambio `c81b6af5` de Admin); en Linux (Docker) 86 pruebas lógicas. Capturas:
+  corridas 50610974748 y 50614750875 (iphone-vertical, perfil taquilla, 31 capturas revisadas a ojo) en
+  `C:\dev\datos\capataz\boletera-app\2026-12-20-ola2-taquilla-ios\`.
+- Pendiente: las pantallas nuevas (Dar boleto, Anular, Venta guardada, escáner) no las alcanza el capturador; hay que ajustar
+  `CapturasUITests*.swift` (botón «Abrir con $500», `app.textFields` en la referencia `AUT-7421`, títulos «CERRAR CAJA»/«RETIRAR
+  EFECTIVO»/«ENTREGAR BOLETOS» aún en mayúsculas); horizontal, iPad y letra grande sin capturar; Android taquilla va aparte. Guion en `GUION-CAPTURAS.md`.
+- Capataz: sin matriz completa de pantallas ni capturas de lo nuevo, la calificación NO es 10.
+
 ## 20-12-2026, 05:10 (México) · claude-code · miniatura del mapa con el contorno de las zonas con butacas (SIN publicar)
 
 En `layout?view=summary`, cada zona trae `shape`: el dibujado o, si no hay, el casco convexo de sus butacas, con
