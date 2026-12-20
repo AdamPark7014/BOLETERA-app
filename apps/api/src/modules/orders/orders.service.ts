@@ -794,6 +794,15 @@ export class OrdersService {
     const order = opened.created;
     const intentRow = opened.intent;
 
+    // Un código PS… de preventa no es una fila Promotion (no hay promotionId que el cobro
+    // diferido pueda ver): se marca usado al abrir la orden, en todos los métodos de pago, para
+    // que no lo reuse otra compra mientras esta espera el pago (20-12-2026).
+    if (appliedPromotionCode && !promotionId) {
+      await this.afterSale(order.id, 'registro de código de preventa', () =>
+        this.campaigns.recordPromotionUse(dto.eventId, appliedPromotionCode)
+      );
+    }
+
     if (isComp) {
       // Una cortesía es inventario regalado: queda rastro del actor y el motivo.
       await this.audit.log({
@@ -1105,7 +1114,7 @@ export class OrdersService {
       })
     );
 
-    if (appliedPromotionCode) {
+    if (appliedPromotionCode && promotionId) {
       await this.afterSale(order.id, 'registro de uso de promoción', () =>
         this.campaigns.recordPromotionUse(dto.eventId, appliedPromotionCode)
       );

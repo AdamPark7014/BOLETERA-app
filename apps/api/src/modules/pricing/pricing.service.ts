@@ -218,11 +218,24 @@ export class PricingService {
       const promotion = await this.prisma.promotion.findUnique({
         where: { code: promotionCode },
       });
+      // La campaña manda (20-12-2026): pausada, terminada, sin publicar o de otro evento no descuenta.
+      const gate = await this.campaigns.gatePromotionCode(ctx.eventId, promotionCode);
+      if (!gate.blocked && gate.presale && !promotion) {
+        discountAmount = this.calculateDiscount(
+          {
+            type: gate.presale.discountType === 'percentage' ? 'PERCENTAGE' : 'FIXED_AMOUNT',
+            value: gate.presale.discountValue,
+          },
+          gross
+        );
+        appliedRules.push(`Presale ${promotionCode}: -${discountAmount.toFixed(2)}`);
+      }
 
       // Un código solo vale en eventos de la organización que lo creó y desde su monto
       // mínimo. Antes el código de un promotor descontaba los boletos de otro (auditoría 19-12-2026).
       if (
         promotion &&
+        !gate.blocked &&
         promotion.organizationId === event.organizationId &&
         gross >= Number(promotion.minOrderAmount ?? 0) &&
         this.isPromotionValid(promotion)
@@ -367,7 +380,8 @@ export class PricingService {
   private isPromotionValid(promotion: any): boolean {
     const now = new Date();
     if (promotion.startDate > now || promotion.endDate < now) return false;
-    if (promotion.usageLimit && promotion.usageCount >= promotion.usageLimit) return false;
+    // null = sin límite; 0 = ningún uso (20-12-2026).
+    if (promotion.usageLimit != null && promotion.usageCount >= promotion.usageLimit) return false;
     return true;
   }
 

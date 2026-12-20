@@ -51,7 +51,10 @@ function setup(opts: { basePrice: number; applied: AppliedRow; enableDynamic?: b
     promotion: { findUnique: jest.fn().mockResolvedValue(null) },
   };
   const audit = { log: jest.fn() };
-  const campaigns = { loyaltyChargeCode: jest.fn().mockResolvedValue(null) };
+  const campaigns = {
+    loyaltyChargeCode: jest.fn().mockResolvedValue(null),
+    gatePromotionCode: jest.fn().mockResolvedValue({ blocked: false }),
+  };
   const service = new PricingService(prisma as never, audit as never, campaigns as never);
   return { service, prisma };
 }

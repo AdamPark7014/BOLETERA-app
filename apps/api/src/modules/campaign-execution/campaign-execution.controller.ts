@@ -2,6 +2,8 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
+  Delete,
   Header,
   Param,
   Body,
@@ -104,6 +106,40 @@ export class CampaignExecutionController {
     @Param('campaignId') campaignId: string
   ) {
     return await this.campaignService.getCampaignAnalytics(campaignId, scopeOf(user));
+  }
+
+  @Patch(':campaignId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update campaign (name, dates, cupo, descuento)' })
+  async updateCampaign(
+    @CurrentUser() user: { role?: string; organizationId?: string | null },
+    @Param('campaignId') campaignId: string,
+    @Body()
+    data: {
+      name?: string;
+      startsAt?: string;
+      endsAt?: string;
+      allocation?: number;
+      quantityPerUser?: number;
+      discountType?: 'percentage' | 'fixed';
+      discountValue?: number;
+    }
+  ) {
+    return await this.campaignService.updateCampaign(campaignId, scopeOf(user), data ?? {});
+  }
+
+  @Delete(':campaignId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete an unused campaign (used ones must be ended)' })
+  async deleteCampaign(
+    @CurrentUser() user: { role?: string; organizationId?: string | null },
+    @Param('campaignId') campaignId: string
+  ) {
+    return await this.campaignService.deleteCampaign(campaignId, scopeOf(user));
   }
 
   @Post(':campaignId/pause')

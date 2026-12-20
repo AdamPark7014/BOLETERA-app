@@ -16,6 +16,9 @@ export function assertCreateCampaign(data: CreateCampaignDto): CreateCampaignDto
   if (data.discountValue < 0) {
     throw new BadRequestException('discountValue must be >= 0');
   }
+  if (data.discountType === 'percentage' && data.discountValue > 100) {
+    throw new BadRequestException('Un porcentaje no pasa de 100');
+  }
   const starts = new Date(data.startsAt);
   const ends = new Date(data.endsAt);
   if (Number.isNaN(starts.getTime()) || Number.isNaN(ends.getTime())) {

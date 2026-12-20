@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { PromotionType } from '@prisma/client';
@@ -24,10 +24,72 @@ type EventCampaign = {
   discountType: 'percentage' | 'fixed';
   discountValue: number;
   codes?: string[];
+  /** Códigos de preventa ya cobrados: cada PS… vale una vez (20-12-2026). */
+  usedCodes?: string[];
   redeemed?: number;
   /** Número alterno al descuento. Si no hay descuento, este es el valor. */
   points?: number;
 };
+
+/** Código de la fila Promotion de una campaña (CAMP-… o LOY-…), o null si no lleva. */
+export function campaignPromotionCode(c: Pick<EventCampaign, 'id' | 'type'>): string | null {
+  if (c.type === 'early_bird' || c.type === 'presale')
+    return `CAMP-${c.id.slice(-10).toUpperCase()}`;
+  if (c.type === 'loyalty') return loyaltyPromotionCode(c.id);
+  return null;
+}
+
+/** Resultado de revisar un código contra las campañas del evento. */
+export type CodeGate = {
+  blocked: boolean;
+  reason?: string;
+  campaign?: EventCampaign;
+  /** Solo códigos PS… de preventa: el descuento sale de la campaña, no de Promotion. */
+  presale?: { campaignId: string; discountType: 'percentage' | 'fixed'; discountValue: number };
+};
+
+function campaignLive(c: EventCampaign, now: Date): string | null {
+  if (c.status === 'PAUSED') return 'La campaña está en pausa';
+  if (c.status === 'ENDED') return 'La campaña terminó';
+  if (c.status !== 'ACTIVE') return 'La campaña aún no se publica';
+  if (new Date(c.startsAt) > now) return 'La campaña aún no empieza';
+  if (new Date(c.endsAt) < now) return 'La campaña terminó';
+  return null;
+}
+
+/**
+ * Un código de campaña solo vale si su campaña está ACTIVA, en fechas y en ESTE evento
+ * (20-12-2026: pausar o terminar no apagaba el CAMP-… y los PS… no descontaban).
+ * Códigos que no son de campaña (promociones sueltas) pasan sin bloquear.
+ */
+export function gateCode(campaigns: EventCampaign[], code: string, now = new Date()): CodeGate {
+  const upper = code.trim().toUpperCase();
+  for (const c of campaigns) {
+    const own = campaignPromotionCode(c);
+    if (own && own.toUpperCase() === upper) {
+      const why = campaignLive(c, now);
+      return why ? { blocked: true, reason: why } : { blocked: false, campaign: c };
+    }
+    if (c.codes?.some((k) => k.toUpperCase() === upper)) {
+      const why = campaignLive(c, now);
+      if (why) return { blocked: true, reason: why };
+      if (c.usedCodes?.some((k) => k.toUpperCase() === upper)) {
+        return { blocked: true, reason: 'Este código ya se usó' };
+      }
+      if ((c.redeemed ?? 0) >= c.allocation) return { blocked: true, reason: 'Código agotado' };
+      return {
+        blocked: false,
+        campaign: c,
+        presale: { campaignId: c.id, discountType: c.discountType, discountValue: c.discountValue },
+      };
+    }
+  }
+  // Un CAMP-/LOY- de otra campaña u otro evento no vale aquí.
+  if (upper.startsWith('CAMP-') || upper.startsWith('LOY-')) {
+    return { blocked: true, reason: 'El código no es de este evento' };
+  }
+  return { blocked: false };
+}
 
 @Injectable()
 export class CampaignExecutionService {
@@ -94,7 +156,7 @@ export class CampaignExecutionService {
     };
 
     if (data.type === 'early_bird' || data.type === 'presale') {
-      const code = `CAMP-${campaign.id.slice(-10).toUpperCase()}`;
+      const code = campaignPromotionCode(campaign);
       await this.prisma.promotion.upsert({
         where: { code },
         create: {
@@ -108,6 +170,7 @@ export class CampaignExecutionService {
           value: new Decimal(data.discountValue),
           startDate: data.startsAt,
           endDate: data.endsAt,
+          // 0 es 0 usos, no «ilimitado» (20-12-2026).
           usageLimit: data.allocation,
           usagePerCustomer: data.quantityPerUser,
         },
@@ -210,9 +273,34 @@ export class CampaignExecutionService {
   }
 
   async validatePresaleCode(code: string, eventId: string, _userId: string) {
+    const now = new Date();
+    const campaigns = await this.getEventCampaigns(eventId);
+    const gate = gateCode(campaigns, code, now);
+    if (gate.blocked) return { valid: false, reason: gate.reason };
+    if (gate.presale) {
+      return {
+        valid: true,
+        discount: gate.presale.discountValue,
+        discountType: gate.presale.discountType,
+        campaignId: gate.presale.campaignId,
+        campaignName: gate.campaign?.name,
+      };
+    }
+
     const promo = await this.prisma.promotion.findUnique({ where: { code } });
-    if (promo && promo.startDate <= new Date() && promo.endDate >= new Date()) {
-      if (promo.usageLimit && promo.usageCount >= promo.usageLimit) {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { organizationId: true },
+    });
+    if (
+      promo &&
+      event &&
+      promo.organizationId === event.organizationId &&
+      promo.startDate <= now &&
+      promo.endDate >= now
+    ) {
+      // null = sin límite; 0 = ningún uso (20-12-2026).
+      if (promo.usageLimit != null && promo.usageCount >= promo.usageLimit) {
         return { valid: false, reason: 'Código agotado' };
       }
       return {
@@ -223,20 +311,157 @@ export class CampaignExecutionService {
         campaignName: promo.name,
       };
     }
-
-    const campaigns = await this.getEventCampaigns(eventId);
-    for (const c of campaigns) {
-      if (c.codes?.includes(code) && c.status === 'ACTIVE') {
-        return {
-          valid: true,
-          discount: c.discountValue,
-          discountType: c.discountType,
-          campaignId: c.id,
-          campaignName: c.name,
-        };
-      }
-    }
     return { valid: false, reason: 'Código inválido' };
+  }
+
+  /** Revisión del código contra las campañas del evento (la usa el cobro). */
+  async gatePromotionCode(eventId: string, code: string, now = new Date()): Promise<CodeGate> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { metadata: true },
+    });
+    const campaigns = (event?.metadata as { campaigns?: EventCampaign[] } | null)?.campaigns ?? [];
+    return gateCode(campaigns, code, now);
+  }
+
+  /** Editar una campaña (20-12-2026). Sincroniza su fila Promotion. */
+  async updateCampaign(
+    campaignId: string,
+    orgId: string | null | undefined,
+    patch: {
+      name?: string;
+      startsAt?: string | Date;
+      endsAt?: string | Date;
+      allocation?: number;
+      quantityPerUser?: number;
+      discountType?: 'percentage' | 'fixed';
+      discountValue?: number;
+    }
+  ) {
+    const hit = await this.findCampaign(campaignId, orgId);
+    if (!hit) throw new BadRequestException('Campaign not found');
+    const c = hit.campaigns[hit.idx];
+    if (c.status === 'ENDED') throw new BadRequestException('La campaña ya terminó; crea otra');
+    const next: EventCampaign = { ...c };
+    if (patch.name !== undefined) {
+      if (typeof patch.name !== 'string' || !patch.name.trim()) {
+        throw new BadRequestException('El nombre no puede ir vacío');
+      }
+      next.name = patch.name.trim();
+    }
+    if (patch.startsAt !== undefined) next.startsAt = new Date(patch.startsAt).toISOString();
+    if (patch.endsAt !== undefined) next.endsAt = new Date(patch.endsAt).toISOString();
+    const starts = new Date(next.startsAt);
+    const ends = new Date(next.endsAt);
+    if (Number.isNaN(starts.getTime()) || Number.isNaN(ends.getTime()) || ends <= starts) {
+      throw new BadRequestException('Fechas inválidas: el fin va después del inicio');
+    }
+    if (patch.allocation !== undefined) {
+      if (!Number.isInteger(patch.allocation) || patch.allocation < 0 || patch.allocation > 100) {
+        throw new BadRequestException('allocation must be 0–100');
+      }
+      if (patch.allocation < (c.redeemed ?? 0)) {
+        throw new BadRequestException(`Ya se usaron ${c.redeemed}; el cupo no puede ser menor`);
+      }
+      next.allocation = patch.allocation;
+    }
+    if (patch.quantityPerUser !== undefined) {
+      if (!Number.isInteger(patch.quantityPerUser) || patch.quantityPerUser < 1) {
+        throw new BadRequestException('quantityPerUser must be >= 1');
+      }
+      next.quantityPerUser = patch.quantityPerUser;
+    }
+    if (patch.discountType !== undefined) {
+      if (patch.discountType !== 'percentage' && patch.discountType !== 'fixed') {
+        throw new BadRequestException('discountType must be percentage or fixed');
+      }
+      next.discountType = patch.discountType;
+    }
+    if (patch.discountValue !== undefined) {
+      if (
+        typeof patch.discountValue !== 'number' ||
+        !Number.isFinite(patch.discountValue) ||
+        patch.discountValue < 0
+      ) {
+        throw new BadRequestException('discountValue must be >= 0');
+      }
+      next.discountValue = patch.discountValue;
+    }
+    if (next.discountType === 'percentage' && next.discountValue > 100) {
+      throw new BadRequestException('Un porcentaje no pasa de 100');
+    }
+    // Preventa: si sube el cupo, faltan códigos.
+    if (next.type === 'presale') {
+      const want = Math.min(next.allocation, 500);
+      const codes = [...(next.codes ?? [])];
+      while (codes.length < want) codes.push(`PS${randomBytes(5).toString('hex').toUpperCase()}`);
+      next.codes = codes;
+    }
+
+    const code = campaignPromotionCode(next);
+    if (code && next.type !== 'loyalty') {
+      await this.prisma.promotion.updateMany({
+        where: { code },
+        data: {
+          name: next.name,
+          type:
+            next.discountType === 'percentage'
+              ? PromotionType.PERCENTAGE
+              : PromotionType.FIXED_AMOUNT,
+          value: new Decimal(next.discountValue),
+          startDate: starts,
+          endDate: ends,
+          usageLimit: next.allocation,
+          usagePerCustomer: next.quantityPerUser,
+        },
+      });
+    } else if (code) {
+      await this.prisma.promotion.updateMany({
+        where: { code },
+        data: {
+          name: next.name,
+          startDate: starts,
+          endDate: ends,
+          usageLimit: next.allocation > 0 ? next.allocation : null,
+          usagePerCustomer: next.quantityPerUser,
+        },
+      });
+    }
+
+    hit.campaigns[hit.idx] = next;
+    await this.saveCampaigns(hit.event.id, hit.campaigns);
+    this.logger.log(`Campaign updated: ${campaignId}`);
+    return next;
+  }
+
+  /**
+   * Borrar una campaña (20-12-2026). Solo si nadie la usó: con usos se termina, para no
+   * perder el rastro de las órdenes con descuento.
+   */
+  async deleteCampaign(campaignId: string, orgId: string | null | undefined) {
+    const hit = await this.findCampaign(campaignId, orgId);
+    if (!hit) throw new BadRequestException('Campaign not found');
+    const c = hit.campaigns[hit.idx];
+    const code = campaignPromotionCode(c);
+    const promo = code
+      ? await this.prisma.promotion.findUnique({
+          where: { code },
+          select: { id: true, usageCount: true, _count: { select: { orders: true } } },
+        })
+      : null;
+    const used =
+      (c.redeemed ?? 0) > 0 ||
+      (c.usedCodes?.length ?? 0) > 0 ||
+      (promo?.usageCount ?? 0) > 0 ||
+      (promo?._count.orders ?? 0) > 0;
+    if (used) {
+      throw new ConflictException('La campaña ya se usó: termínala en vez de borrarla');
+    }
+    if (promo) await this.prisma.promotion.delete({ where: { id: promo.id } });
+    hit.campaigns.splice(hit.idx, 1);
+    await this.saveCampaigns(hit.event.id, hit.campaigns);
+    this.logger.log(`Campaign deleted: ${campaignId}`);
+    return { id: campaignId, deleted: true };
   }
 
   async applyDiscount(campaignId: string, basePrice: number, quantity: number) {
@@ -379,11 +604,17 @@ export class CampaignExecutionService {
       });
     }
 
+    // La campaña cuenta sus usos también por su código CAMP-/LOY- (antes casi nunca subía)
+    // y cada PS… queda marcado como usado.
+    const upper = code.trim().toUpperCase();
     const campaigns = await this.getEventCampaigns(eventId);
     let changed = false;
     for (const c of campaigns) {
-      if (c.codes?.includes(code)) {
+      const own = campaignPromotionCode(c);
+      const isPresale = c.codes?.some((k) => k.toUpperCase() === upper);
+      if ((own && own.toUpperCase() === upper) || isPresale) {
         c.redeemed = (c.redeemed ?? 0) + 1;
+        if (isPresale) c.usedCodes = [...(c.usedCodes ?? []), upper];
         changed = true;
         break;
       }
