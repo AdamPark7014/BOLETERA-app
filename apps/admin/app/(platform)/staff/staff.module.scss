@@ -604,3 +604,14 @@ td.roleCell {
     color: var(--bt-pro-text-2, #a1a1a8);
   }
 }
+
+/* Equipo en el teléfono (revisión r11: «cambiar un rol exige bajar hasta Guardar»): al cambiar un rol la barra de
+   guardar sube y se queda encima de las pestañas. Aquí no hay campos de texto que tape. */
+@media (max-width: 900px) {
+  .teamSave.teamSave[data-dirty='true'] {
+    position: sticky;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 30;
+    padding: 12px 0;
+  }
+}

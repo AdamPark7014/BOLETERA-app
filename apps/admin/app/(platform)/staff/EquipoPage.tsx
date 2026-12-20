@@ -437,7 +437,10 @@ function EquipoBody() {
         </p>
       ) : null}
       {canAssign && people ? (
-        <div className={frame.saveBar} data-dirty={changed.length > 0 ? 'true' : 'false'}>
+        <div
+          className={`${frame.saveBar} ${styles.teamSave}`}
+          data-dirty={changed.length > 0 ? 'true' : 'false'}
+        >
           <p className={frame.quiet} aria-live="polite">
             {changed.length > 0
               ? `${changed.length} ${changed.length === 1 ? 'cambio' : 'cambios'} sin guardar`

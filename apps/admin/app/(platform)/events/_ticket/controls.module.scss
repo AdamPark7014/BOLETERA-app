@@ -436,19 +436,23 @@
 }
 
 .trigger::after {
+  /* Misma flecha de máscara que el selector de rol de Equipo, para que las dos reglas no se mezclen. */
   content: '';
   position: absolute;
   top: 50%;
-  right: 14px;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid var(--text-secondary);
-  border-bottom: 1.5px solid var(--text-secondary);
-  transform: translateY(-70%) rotate(45deg);
+  right: 12px;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  background-color: var(--text-secondary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
   transition: transform 0.15s ease;
   pointer-events: none;
 }
 
 .selectOpen .trigger::after {
-  transform: translateY(-30%) rotate(-135deg);
+  transform: rotate(180deg);
 }
