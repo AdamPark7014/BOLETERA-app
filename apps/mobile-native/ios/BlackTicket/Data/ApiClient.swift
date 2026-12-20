@@ -25,13 +25,19 @@ final class ApiClient: @unchecked Sendable {
     private let sesion: URLSession
     private let base: URL
     private let caja: CajaDeToken
+    /// Host de la tienda que va en `X-Tenant-Host` (ver `Configuracion.hostDeLaTienda`); `nil` = sin cabecera.
+    private let hostDeLaTienda: String?
 
     /// Se llama (en cualquier hilo) cuando el servidor responde 401 a una llamada con sesión.
     var alNoAutorizado: (@Sendable () -> Void)?
 
-    init(base: URL = Configuracion.apiBase, caja: CajaDeToken = CajaDeToken(), sesion: URLSession? = nil) {
+    init(
+        base: URL = Configuracion.apiBase, caja: CajaDeToken = CajaDeToken(), sesion: URLSession? = nil,
+        web: URL = Configuracion.webBase
+    ) {
         self.base = base
         self.caja = caja
+        self.hostDeLaTienda = Configuracion.hostDeLaTienda(api: base, web: web)
         if let sesion {
             self.sesion = sesion
         } else {
@@ -139,6 +145,7 @@ final class ApiClient: @unchecked Sendable {
                     peticion.httpMethod = "POST"
                     peticion.setValue("text/event-stream", forHTTPHeaderField: "Accept")
                     peticion.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+                    if let tienda = self.hostDeLaTienda { peticion.setValue(tienda, forHTTPHeaderField: "X-Tenant-Host") }
                     peticion.httpBody = try self.codificar(json)
                     let (bytes, respuesta) = try await self.sesion.bytes(for: peticion)
                     guard let http = respuesta as? HTTPURLResponse else { throw ApiError.sinConexion }
@@ -223,6 +230,7 @@ final class ApiClient: @unchecked Sendable {
             var peticion = URLRequest(url: url)
             peticion.httpMethod = metodo
             peticion.setValue("application/json", forHTTPHeaderField: "Accept")
+            if let hostDeLaTienda { peticion.setValue(hostDeLaTienda, forHTTPHeaderField: "X-Tenant-Host") }
             if let cuerpo {
                 peticion.httpBody = cuerpo
                 peticion.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")

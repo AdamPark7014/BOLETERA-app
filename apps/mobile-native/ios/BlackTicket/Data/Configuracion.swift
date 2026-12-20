@@ -16,6 +16,20 @@ enum Configuracion {
     /// Origen de la web pública. «Compartir» manda `<WEB_BASE_URL>/events/<slug>`.
     static var webBase: URL { url("WEB_BASE_URL", respaldo: webBaseRespaldo) }
 
+    /// Host de la tienda (p. ej. `boletos.blackticketapp.com`) para decirle al API de qué organización es la cartelera.
+    ///
+    /// El API resuelve la organización por el host de la petición. Con el API en su propio host (`api.…`, sin organización),
+    /// `discovery/events` y todo lo público contesta 404 «Tenant not found» a CUALQUIER cuenta: la cartelera sale en
+    /// error. La tienda sí tiene organización, así que se manda su host en `X-Tenant-Host`. Sin cabecera si la tienda y el
+    /// API comparten host (el servidor ya lo sabe) o si es el servidor local (`localhost` / una IP): ahí el API escoge solo.
+    static func hostDeLaTienda(api: URL, web: URL) -> String? {
+        guard let tienda = web.host?.lowercased(), !tienda.isEmpty else { return nil }
+        if tienda == api.host?.lowercased() { return nil }
+        let soloNumeros: Bool = tienda.allSatisfy { $0.isNumber || $0 == "." || $0 == ":" }
+        if tienda == "localhost" || tienda.hasSuffix(".localhost") || soloNumeros { return nil }
+        return tienda
+    }
+
     /// Cliente de OAuth «iOS» de Google (`GOOGLE_IOS_CLIENT_ID` en `Info.plist`). Vacío = Entrar con Google no se
     /// ofrece en esta compilación. Es un identificador público, no un secreto.
     static var googleIosClientId: String { texto("GOOGLE_IOS_CLIENT_ID") }

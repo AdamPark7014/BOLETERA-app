@@ -50,25 +50,42 @@ func perfilDe(_ rol: String?) -> Perfil {
     return .comprador
 }
 
-/// Interfaces a las que puede cambiar la cuenta desde su perfil, en el mismo orden
-/// que el menú. La primera siempre es la interfaz inicial del rol.
+/// Interfaces a las que puede cambiar la cuenta desde su perfil, en el mismo orden que el menú. La primera es la
+/// interfaz inicial del rol.
+///
+/// Regla de Adam (20-12-2026): solo se ofrece un modo al que la cuenta SÍ puede entrar, y ninguno termina en error.
+/// Los de trabajo (Admin, Promotor, Taquilla, Puerta) siguen los permisos del API (`@Roles` de `taquilla/*` y de
+/// `access/*`, que usa la Puerta): admin y súper admin venden y escanean; el gerente de recinto vende pero no escanea;
+/// solo el cajero de taquilla también escanea (`GATE_ROLES` de `access`: SCANNER, TAQUILLA, ADMIN, SUPER_ADMIN). La
+/// cartelera y los boletos propios no piden rol, así que Comprador lo tiene cualquier cuenta y va siempre al final.
 func perfilesDisponibles(_ rol: String?) -> [Perfil] {
+    let deTrabajo: [Perfil]
     switch rol?.uppercased() ?? "" {
     case "SUPER_ADMIN", "ADMIN":
-        return [.admin, .taquilla, .puerta, .comprador]
+        deTrabajo = [.admin, .taquilla, .puerta]
     case "VENUE_MANAGER":
-        return [.admin, .taquilla, .puerta]
+        deTrabajo = [.admin, .taquilla]
     case "FINANCE", "MARKETING", "SUPPORT", "AUDITOR":
-        return [.admin]
+        deTrabajo = [.admin]
     case "PROMOTER":
-        return [.promotor, .comprador]
-    case "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN":
-        return [.taquilla, .puerta]
+        deTrabajo = [.promotor]
+    case "TAQUILLA":
+        deTrabajo = [.taquilla, .puerta]
+    case "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN":
+        deTrabajo = [.taquilla]
     case "SCANNER":
-        return [.puerta]
+        deTrabajo = [.puerta]
     default:
-        return [.comprador]
+        deTrabajo = []
     }
+    return deTrabajo + [.comprador]
+}
+
+/// ¿Puede esta cuenta darse de baja sola desde la app del comprador? Solo la que es de comprador de verdad. Las del
+/// equipo las crea y gobierna el administrador (borrarlas a mitad de un turno dejaría dinero o puertas sin responsable) y
+/// el súper administrador está protegido en el API: ahí la fila no se ofrece, aunque esté usando el modo Comprador.
+func puedeBorrarseDesdeComprador(_ rol: String?) -> Bool {
+    perfilDe(rol) == .comprador
 }
 
 /// Nombre del rol para enseñarlo en el perfil, en palabras de la operación.

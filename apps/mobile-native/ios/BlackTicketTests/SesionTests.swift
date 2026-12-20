@@ -201,7 +201,7 @@ final class SesionTests: XCTestCase {
 
         XCTAssertTrue(sesion.estaAutenticado)
         XCTAssertEqual(sesion.perfilActivo, .puerta)
-        XCTAssertEqual(sesion.perfilesAlcanzables, [.puerta])
+        XCTAssertEqual(sesion.perfilesAlcanzables, [.puerta, .comprador])
     }
 
     func testUnTokenSinCuentaNoAbreSesionYSeLimpia() {

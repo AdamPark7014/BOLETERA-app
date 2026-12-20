@@ -226,7 +226,9 @@ struct PerfilEquipoView<Extra: View>: View {
         // botón; al equipo se le dice que quien administra su cuenta la da de baja (igual que en Android).
         bloque {
             GrupoBT(filas: [
-                BajaDeCuenta.fila(perfil: activo, alEliminar: { eliminandoCuenta = true }),
+                BajaDeCuenta.fila(
+                    perfil: activo, cuentaDeComprador: puedeBorrarseDesdeComprador(sesion.rol),
+                    alEliminar: { eliminandoCuenta = true }),
             ])
         }
 
@@ -384,8 +386,11 @@ enum BajaDeCuenta {
 
     /// La fila del grupo de baja: un botón rojo para el comprador; para el equipo, un texto sin acción que dice a quién
     /// pedirla.
-    static func fila(perfil: Perfil, alEliminar: @escaping () -> Void) -> DatosFila {
-        if puedeEliminarDesdeLaApp(perfil) {
+    ///
+    /// `cuentaDeComprador`: falso si la cuenta es del equipo aunque esté usando el modo Comprador (un admin que mira la
+    /// cartelera no se da de baja desde ahí).
+    static func fila(perfil: Perfil, cuentaDeComprador: Bool = true, alEliminar: @escaping () -> Void) -> DatosFila {
+        if puedeEliminarDesdeLaApp(perfil) && cuentaDeComprador {
             return DatosFila(titulo: tituloComprador, icono: "trash", chevron: false, peligro: true, accion: alEliminar)
         }
         // PR6-03: el texto completo, sin «…» (con letra grande se cortaba a media frase); con el color del grupo de la cuenta.
