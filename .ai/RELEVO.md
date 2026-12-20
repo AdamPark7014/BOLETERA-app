@@ -58,6 +58,11 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## 20-12-2026 01:10 (claude-code): teléfono a 10, ronda 7 y procesos
+
+- Ver BITACORA 20-12 01:10. Commits 7bf9df84…ac4c9ab0 en main, sin desplegar. API local en :4000 con `dist` nuevo.
+- Siguiente: revisar r7 (`C:\dev\datos\proyectos-claude\black-ticket\hiperpulida\movil\r7`), mapa táctil, recuperar boletos de invitado.
+
 ## 18-12-2026 18:20 · claude-code · taquilla: cotización con canal y cambio del servidor
 
 - `54399dc` en main sin desplegar: `pricing.controller.ts` (`quoteScope`), `taquilla-pos.service.ts` (cambio tras

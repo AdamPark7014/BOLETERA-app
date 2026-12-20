@@ -3,6 +3,28 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 01:10 (México) · claude-code · teléfono a 10: ronda 7 y procesos de punta a punta (sin desplegar)
+
+Adam: «Continúa llevándolo a 10. Hasta que no llegues a 10 no pares… para mí es un 5 de 10» y, tras reiniciar su PC,
+«continua… llevándola a 10». Un auditor de procesos (subagente de solo lectura) recorrió comprador y organizador a
+390 px: comprador 5.5, organizador 6. Arreglado y subido a main (de 7bf9df84 a ac4c9ab0):
+
+- **Tienda:** Explorar con ícono de color por categoría; banda de membresía solo si hay planes; filtros con la opción
+  elegida en blanco; «Ver / Ocultar» contraseña; **entrar con código de 6 dígitos al correo** (`login/CodeLogin.tsx`,
+  usa `auth/code/request|verify`); un código de descuento falso ya no sale «aplicado» (la API da 200 con
+  `valid:false`); «Mejor lugar de la zona»; `/events` es ya una cartelera completa (antes redirigía a la portada);
+  ayuda sin «no hay app nativa».
+- **Panel:** campana de avisos sin salirse de la pantalla; «Crear evento» y «Nuevo artista» a la derecha del título;
+  títulos de evento en 2 renglones; cifra del indicador sin aplastarse; «Promedio por orden»; órdenes en español
+  (Efectivo, Cobrado, Vendido) y boletos SOLD cuentan como emitidos; búsqueda vacía con su propio mensaje; **modo día
+  del evento** con las funciones de hoy y «Escanear» que abre el escáner con la función elegida (`?evento=`).
+- **API:** recintos cuentan solo funciones por venir; abonos sin funciones o vencidos no se ofrecen (con prueba);
+  reventa solo de funciones por venir; sugerencias del buscador una por gira («4 fechas») y sin pasadas.
+- **Local:** tras el reinicio levanté Redis (`bt-redis-demo`), reconstruí `dist` de la API y prendí todo con
+  `prender-oculto.ps1`. Pruebas: smart-search 22, season 16, resale 13, discovery 12; tsc web/admin/api en verde.
+- **Pendiente:** recaptura r7 y revisores; mapa táctil (el auditor no logró elegir asiento con toques); recuperar
+  boletos de invitado sin cuenta; cifras del tablero contra reportes; nada desplegado sin el sí de Adam.
+
 ## 20-12-2026, 01:30 (México) · claude-code · API: siete funciones que pedía la app para llegar a 10 (sin desplegar)
 
 Adam: «Continúa llevándolo a 10… hay muchos detallitos de funciones que faltan». Lista de la app:
