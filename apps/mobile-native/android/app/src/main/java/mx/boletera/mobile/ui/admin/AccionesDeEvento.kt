@@ -10,11 +10,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import mx.boletera.mobile.data.AdminOperacionApi
+import mx.boletera.mobile.data.AdminOrganizacionApi
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.puedeGestionarPromotores
+import mx.boletera.mobile.data.puedeVerCupones
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.GrupoBT
 import mx.boletera.mobile.ui.admin.eventos.SeccionDeEdicion
+import mx.boletera.mobile.ui.admin.organizacion.HojaPromotoresDeEvento
 import mx.boletera.mobile.ui.comun.Ph
 
 /** Lo que hace falta para gestionar un evento desde la app: el API, quién es la persona y a dónde ir si la sesión venció. */
@@ -33,9 +37,14 @@ internal data class GestionDeEvento(
      * publicar, duplicar, cancelar. null = el grupo «Evento» no sale (no hay dónde hospedarla).
      */
     val alEditar: ((String, SeccionDeEdicion?) -> Unit)? = null,
+    /**
+     * Las llamadas de promotores del evento (alta, contraseña, baja). null = la fila «Promotores» no sale: el Promotor no administra
+     * a otros promotores, y sin esto no hay dónde pedirlo.
+     */
+    val promotores: AdminOrganizacionApi? = null,
 )
 
-private enum class HojaDeEvento { VENTA, META, ESPERA, AVISOS, CUPONES, CUENTA, EXPORTAR }
+private enum class HojaDeEvento { VENTA, META, ESPERA, AVISOS, CUPONES, PROMOTORES, CUENTA, EXPORTAR }
 
 /**
  * Lo que se puede hacer con un evento además de verlo, en tres grupos de filas de 56 dp: la venta en vivo, lo que
@@ -81,9 +90,15 @@ internal fun AccionesDeEvento(
         )
         if (gestion.completo) GrupoBT(
             titulo = "Configurar",
-            filas = listOf(
+            filas = listOfNotNull(
                 DatosFila("Meta de ventas", Ph.ChartLineUp, "Cuántos boletos y cuánto ingreso", onClick = { abierta = HojaDeEvento.META }),
-                DatosFila("Cupones", Ph.Tag, "Crear, pausar y ver cuánto se usan", onClick = { abierta = HojaDeEvento.CUPONES }),
+                // Solo a quien el API le deja listar campañas (ADMIN, SUPER_ADMIN, VENUE_MANAGER): lo demás daría 403.
+                if (puedeVerCupones(gestion.rol)) {
+                    DatosFila("Cupones", Ph.Tag, "Crear, editar, pausar y ver cuánto se usan", onClick = { abierta = HojaDeEvento.CUPONES })
+                } else null,
+                if (gestion.promotores != null && puedeGestionarPromotores(gestion.rol)) {
+                    DatosFila("Promotores", Ph.UserGear, "Quién vende este evento y su acceso", onClick = { abierta = HojaDeEvento.PROMOTORES })
+                } else null,
             ),
         )
         GrupoBT(
@@ -111,6 +126,7 @@ internal fun AccionesDeEvento(
         HojaDeEvento.ESPERA -> HojaListaDeEspera(ops, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.AVISOS -> HojaAvisosDeVenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.CUPONES -> HojaCupones(ops, gestion.organizacion, eventoId, eventoTitulo, sinSesion, cerrar)
+        HojaDeEvento.PROMOTORES -> gestion.promotores?.let { HojaPromotoresDeEvento(it, eventoId, eventoTitulo, sinSesion, cerrar) } ?: cerrar()
         HojaDeEvento.CUENTA -> HojaEstadoDeCuenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.EXPORTAR -> HojaExportar(ops, eventoId, eventoTitulo, sinSesion, cerrar, conAnalitica = gestion.completo)
         null -> Unit

@@ -302,6 +302,9 @@ class AdminApi(
     /** Reportes, reembolsos, liquidaciones, conciliación y calendario (M-ADMIN-2). */
     val negocio: AdminNegocioApi by lazy { AdminNegocioApi(api) }
 
+    /** Marca y tienda, artistas, promotores de un evento, abonos y membresías (M-ADMIN-3). */
+    val organizacion: AdminOrganizacionApi by lazy { AdminOrganizacionApi(api) }
+
     private var comparativosGuardados: Triple<Long, Corte?, Corte?>? = null
 
     /** Si se pidió simular un estado, lo provoca como lo haría la red real; si no, no hace nada. */

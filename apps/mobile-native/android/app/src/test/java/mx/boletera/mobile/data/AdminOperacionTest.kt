@@ -366,6 +366,79 @@ class AdminOperacionTest {
         assertEquals(7 * 86_400_000L, fin - ini)
     }
 
+    // ── Cupones: editar, borrar y vigencia (API 4052255e) ──
+
+    private fun unCupon(json: String = cuponesJson) = parseCupones(json)[0]
+
+    @Test
+    fun editarSoloMandaLoQueCambio() {
+        val c = unCupon()
+        val igual = formaDeEdicionDeCupon(c)
+        assertNull(cuerpoDeEdicionDeCupon(c, igual))
+        val cuerpo = cuerpoDeEdicionDeCupon(c, igual.copy(nombre = " AMIGOS 2 ", usos = "60", valor = "20"))!!
+        assertEquals("AMIGOS 2", cuerpo.getString("name"))
+        assertEquals(60, cuerpo.getInt("allocation"))
+        assertEquals(20.0, cuerpo.getDouble("discountValue"), 0.001)
+        assertFalse(cuerpo.has("startsAt"))
+        assertFalse(cuerpo.has("quantityPerUser"))
+        assertFalse(cuerpo.has("discountType"))
+    }
+
+    @Test
+    fun cambiarDePorcentajeAMontoManda_tipoYValor() {
+        val c = unCupon()
+        val cuerpo = cuerpoDeEdicionDeCupon(c, formaDeEdicionDeCupon(c).copy(porcentaje = false))!!
+        assertEquals("fixed", cuerpo.getString("discountType"))
+        assertEquals(15.0, cuerpo.getDouble("discountValue"), 0.001)
+    }
+
+    @Test
+    fun editarFechasLasPasaAInstantesUtc() {
+        val c = unCupon()
+        val f = formaDeEdicionDeCupon(c).copy(termina = "2026-12-31T23:59")
+        val cuerpo = cuerpoDeEdicionDeCupon(c, f)!!
+        assertFalse(cuerpo.has("startsAt"))
+        // México es UTC-6 todo el año desde 2022: las 23:59 locales son las 05:59 del día siguiente en UTC.
+        assertEquals("2027-01-01T05:59:00.000Z", cuerpo.getString("endsAt"))
+    }
+
+    @Test
+    fun elCupoNoBajaDeLoYaUsadoNiElFinAntesDelInicio() {
+        val c = unCupon() // 20 usados de 50
+        val f = formaDeEdicionDeCupon(c)
+        assertTrue(validarEdicionDeCupon(f, c).isEmpty())
+        assertEquals(setOf("usos"), validarEdicionDeCupon(f.copy(usos = "19"), c).keys)
+        assertTrue(validarEdicionDeCupon(f.copy(usos = "20"), c).isEmpty())
+        assertEquals(setOf("termina"), validarEdicionDeCupon(f.copy(termina = f.empieza), c).keys)
+        assertEquals(setOf("empieza", "termina"), validarEdicionDeCupon(f.copy(empieza = "", termina = ""), c).keys)
+        assertEquals(setOf("nombre", "valor"), validarEdicionDeCupon(f.copy(nombre = " ", valor = "0"), c).keys)
+    }
+
+    @Test
+    fun soloSeEditaYSeBorraLoQueElServidorDeja() {
+        val activo = unCupon()
+        assertTrue(activo.sePuedeEditar)
+        assertFalse(activo.sePuedeBorrar) // ya tiene 20 usos
+        val sinUsos = parseCupones(cuponesJson)[1]
+        assertTrue(sinUsos.sePuedeEditar)
+        assertTrue(sinUsos.sePuedeBorrar)
+        val terminado = parseCupones("""[{"id":"x","name":"n","type":"early_bird","status":"ENDED","allocation":5,"quantityPerUser":1,"discountType":"fixed","discountValue":10}]""")[0]
+        assertFalse(terminado.sePuedeEditar)
+        val lealtad = parseCupones("""[{"id":"y","name":"Puntos","type":"loyalty","status":"ACTIVE","allocation":0,"quantityPerUser":1,"discountType":"fixed","discountValue":5}]""")[0]
+        assertFalse(lealtad.sePuedeEditar)
+    }
+
+    @Test
+    fun laVigenciaDiceSiElCodigoYaVale() {
+        val c = unCupon() // 20-dic-2026 00:00Z a 27-dic-2026 00:00Z
+        val dentro = FormatoEquipo.parseInstante("2026-12-22T12:00:00.000")!!
+        assertEquals(VigenciaDeCupon.VIGENTE, vigenciaDeCupon(c, dentro))
+        assertEquals(VigenciaDeCupon.PENDIENTE, vigenciaDeCupon(c, FormatoEquipo.parseInstante("2026-12-19T12:00:00.000")!!))
+        assertEquals(VigenciaDeCupon.VENCIDO, vigenciaDeCupon(c, FormatoEquipo.parseInstante("2027-01-02T12:00:00.000")!!))
+        val sinFechas = parseCupones("""[{"id":"z","name":"n","type":"early_bird","status":"ACTIVE","allocation":5,"quantityPerUser":1,"discountType":"fixed","discountValue":10}]""")[0]
+        assertEquals(VigenciaDeCupon.SIN_FECHAS, vigenciaDeCupon(sinFechas, dentro))
+    }
+
     // ── Equipo (M9) ──
 
     @Test

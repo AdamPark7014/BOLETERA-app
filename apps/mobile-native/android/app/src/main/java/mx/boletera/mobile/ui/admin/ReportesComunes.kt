@@ -137,12 +137,13 @@ internal fun SelectorDeOrganizacion(
     propiaNombre: String?,
     onElegir: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    subtituloDeLaHoja: String = "Reportes y dinero de la organización que elijas",
 ) {
     var abierto by remember { mutableStateOf(false) }
     val actual = organizaciones.firstOrNull { it.id == elegidaId }?.nombre ?: propiaNombre ?: "Mi organización"
     ChipFiltro(actual, activo = elegidaId != null && elegidaId != propiaId, onClick = { abierto = true }, modifier = modifier, desplegable = true)
     if (abierto) {
-        HojaDeGestion("Organización", "Reportes y dinero de la organización que elijas", onCerrar = { abierto = false }, textoCerrar = "Cerrar") {
+        HojaDeGestion("Organización", subtituloDeLaHoja, onCerrar = { abierto = false }, textoCerrar = "Cerrar") {
             val lista = organizaciones.ifEmpty { listOf(OrganizacionElegible(propiaId.orEmpty(), propiaNombre ?: "Mi organización", 0)) }
             GrupoBT(
                 filas = lista.map { o ->

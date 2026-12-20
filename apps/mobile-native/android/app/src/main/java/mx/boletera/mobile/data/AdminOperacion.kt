@@ -487,6 +487,36 @@ data class Cupon(
     /** ¿Se puede reanudar o publicar? */
     val sePuedeActivar: Boolean
         get() = estado == EstadoCupon.PAUSADO || estado == EstadoCupon.BORRADOR
+
+    /**
+     * ¿Se puede cambiar (`PATCH campaigns/:id`, API 4052255e)? Uno terminado no; los puntos de lealtad tampoco desde aquí: su descuento
+     * no son pesos ni por ciento y se arma en el panel.
+     */
+    val sePuedeEditar: Boolean
+        get() = estado != EstadoCupon.TERMINADO && tipo != "loyalty"
+
+    /** Sin usos no hay nada que perder: el servidor solo deja borrar uno que nadie ha usado (si lo han usado, se termina). */
+    val sePuedeBorrar: Boolean
+        get() = usados == 0
+}
+
+/** Dónde está un cupón respecto de sus fechas: el código solo vale activo y dentro de ellas (API 4052255e). */
+enum class VigenciaDeCupon(val etiqueta: String) {
+    VIGENTE("Vigente"),
+    PENDIENTE("Aún no empieza"),
+    VENCIDO("Ya venció"),
+    SIN_FECHAS(""),
+}
+
+fun vigenciaDeCupon(c: Cupon, ahoraMs: Long): VigenciaDeCupon {
+    val ini = FormatoEquipo.parseInstante(c.empieza)
+    val fin = FormatoEquipo.parseInstante(c.termina)
+    return when {
+        ini == null && fin == null -> VigenciaDeCupon.SIN_FECHAS
+        ini != null && ahoraMs < ini -> VigenciaDeCupon.PENDIENTE
+        fin != null && ahoraMs > fin -> VigenciaDeCupon.VENCIDO
+        else -> VigenciaDeCupon.VIGENTE
+    }
 }
 
 fun etiquetaTipoDeCupon(tipo: String): String = when (tipo) {
@@ -555,6 +585,59 @@ internal fun cuerpoDeCupon(f: FormaDeCupon, ahoraMs: Long): JSONObject = JSONObj
     .put("quantityPerUser", f.porPersona.trim().toInt())
     .put("discountType", if (f.porcentaje) "percentage" else "fixed")
     .put("discountValue", f.valor.trim().toDouble())
+
+/** Lo que se escribe para cambiar un cupón. Las fechas son «AAAA-MM-DDTHH:mm» en la hora de México. */
+data class FormaDeEdicionDeCupon(
+    val nombre: String,
+    val porcentaje: Boolean,
+    val valor: String,
+    val usos: String,
+    val porPersona: String,
+    val empieza: String,
+    val termina: String,
+)
+
+fun formaDeEdicionDeCupon(c: Cupon, zona: String? = null) = FormaDeEdicionDeCupon(
+    nombre = c.nombre,
+    porcentaje = c.porcentaje,
+    valor = quitarCeros(c.valor),
+    usos = c.usosMaximos.toString(),
+    porPersona = c.porPersona.toString(),
+    empieza = FechaLocal.deIsoUtc(c.empieza, zona).orEmpty(),
+    termina = FechaLocal.deIsoUtc(c.termina, zona).orEmpty(),
+)
+
+/** Los mismos límites de crear, más: el cupo no baja de lo ya usado y el fin va después del inicio. */
+fun validarEdicionDeCupon(f: FormaDeEdicionDeCupon, c: Cupon): Map<String, String> = buildMap {
+    putAll(validarCupon(FormaDeCupon(f.nombre, f.porcentaje, f.valor, f.usos, f.porPersona, 7)))
+    val u = f.usos.trim().toIntOrNull()
+    if (u != null && u in 1..100 && u < c.usados) put("usos", "Ya se usó ${c.usados} ${if (c.usados == 1) "vez" else "veces"}: no puede quedar abajo.")
+    val ini = FechaLocal.partes(f.empieza)
+    val fin = FechaLocal.partes(f.termina)
+    if (ini == null) put("empieza", "Elige cuándo empieza.")
+    if (fin == null) put("termina", "Elige cuándo termina.")
+    if (ini != null && fin != null && f.termina <= f.empieza) put("termina", "Tiene que terminar después de empezar.")
+}
+
+/** `PATCH campaigns/:id`: solo lo que cambió. null = nada que mandar. */
+fun cuerpoDeEdicionDeCupon(c: Cupon, f: FormaDeEdicionDeCupon, zona: String? = null): JSONObject? {
+    val cuerpo = JSONObject()
+    if (f.nombre.trim() != c.nombre) cuerpo.put("name", f.nombre.trim())
+    if (f.porcentaje != c.porcentaje) cuerpo.put("discountType", if (f.porcentaje) "percentage" else "fixed")
+    val v = f.valor.trim().toDoubleOrNull()
+    if (v != null && (v != c.valor || f.porcentaje != c.porcentaje)) cuerpo.put("discountValue", v)
+    val u = f.usos.trim().toIntOrNull()
+    if (u != null && u != c.usosMaximos) cuerpo.put("allocation", u)
+    val p = f.porPersona.trim().toIntOrNull()
+    if (p != null && p != c.porPersona) cuerpo.put("quantityPerUser", p)
+    val ini = FechaLocal.aIsoUtc(f.empieza, zona)
+    val fin = FechaLocal.aIsoUtc(f.termina, zona)
+    val iniAntes = FechaLocal.aIsoUtc(FechaLocal.deIsoUtc(c.empieza, zona), zona)
+    val finAntes = FechaLocal.aIsoUtc(FechaLocal.deIsoUtc(c.termina, zona), zona)
+    if (ini != null && ini != iniAntes) cuerpo.put("startsAt", ini)
+    if (fin != null && fin != finAntes) cuerpo.put("endsAt", fin)
+    return cuerpo.takeIf { it.length() > 0 }
+}
 
 // ───────────────────────── Equipo (M9) ─────────────────────────
 

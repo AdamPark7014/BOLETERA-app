@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.AdminApi
+import mx.boletera.mobile.data.DestinoDeOrganizacion
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.EstadoSimulado
 import mx.boletera.mobile.data.EventoLista
@@ -47,12 +48,15 @@ import mx.boletera.mobile.data.pestanasDeAdmin
 import mx.boletera.mobile.data.puedeElegirOrganizacion
 import mx.boletera.mobile.data.puedeVerCalendario
 import mx.boletera.mobile.data.puedeVerEventosAdmin
+import mx.boletera.mobile.data.destinosDeOrganizacion
 import mx.boletera.mobile.data.puedeVerRecintos
 import mx.boletera.mobile.data.seccionesDeOrdenes
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
 import mx.boletera.mobile.ui.CifraPerfil
 import mx.boletera.mobile.ui.GrupoPerfil
+import mx.boletera.mobile.ui.admin.organizacion.OrganizacionEnAdmin
+import mx.boletera.mobile.ui.admin.organizacion.iconoDeDestino
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.PerfilEquipoScreen
@@ -209,6 +213,9 @@ private fun AdminRaiz(
     // Recintos y mapas va encima de todo (tapa la barra de abajo); se abre desde el Perfil y desde crear o editar un evento.
     var verRecintos by rememberSaveable { mutableStateOf(false) }
     var vecesQueSeVolvioDeRecintos by rememberSaveable { mutableIntStateOf(0) }
+    // Marca y tienda, artistas, promotores y abonos: también encima de todo, abiertos desde Perfil › Mi organización.
+    // Se guarda el nombre del destino (no el objeto) para que sobreviva a girar la pantalla.
+    var destinoDeOrganizacion by rememberSaveable { mutableStateOf<String?>(null) }
 
     /** El evento que se está viendo por encima de la pestaña. Cerrarlo vuelve a la pestaña de donde se abrió. */
     var detalle by rememberSaveable { mutableStateOf<String?>(null) }
@@ -312,6 +319,7 @@ private fun AdminRaiz(
                     seccionDeEdicion = seccion
                     editando = id
                 } else null,
+                promotores = admin.organizacion,
             ),
         )
     }
@@ -507,7 +515,9 @@ private fun AdminRaiz(
                                                     if (puedeVerRecintos(rol)) {
                                                         DatosFila("Recintos y mapas", Ph.MapTrifold, "Crea y edita los mapas con IA, voz o la foto de un plano", onClick = { verRecintos = true })
                                                     } else null,
-                                                ),
+                                                ) + destinosDeOrganizacion(rol, session.organizationId()).map { d ->
+                                                    DatosFila(d.titulo, iconoDeDestino(d), d.resumen, onClick = { destinoDeOrganizacion = d.name })
+                                                },
                                             ),
                                         ),
                                     )
@@ -534,6 +544,21 @@ private fun AdminRaiz(
                 session = session,
                 alSinSesion = alSinSesion,
                 onCerrar = { verRecintos = false; vecesQueSeVolvioDeRecintos += 1 },
+            )
+        }
+        // Si el rol ya no puede abrir el destino guardado (otra cuenta, otra sesión), no se abre nada.
+        val destinoAbierto = destinoDeOrganizacion
+            ?.let { nombre -> DestinoDeOrganizacion.entries.firstOrNull { it.name == nombre } }
+            ?.takeIf { it in destinosDeOrganizacion(rol, session.organizationId()) }
+        if (destinoAbierto != null) {
+            OrganizacionEnAdmin(
+                admin = admin,
+                destino = destinoAbierto,
+                rol = rol,
+                propiaId = session.organizationId(),
+                propiaNombre = session.organizationName(),
+                alSinSesion = alSinSesion,
+                onCerrar = { destinoDeOrganizacion = null },
             )
         }
     }

@@ -109,6 +109,22 @@ class AdminOperacionApi(private val api: ApiClient) {
         api.post("campaigns/${enc(id)}/end", JSONObject())
     }
 
+    /** `PATCH campaigns/:id` (API 4052255e): solo lo que cambió; sin cambios no se llama. El servidor responde 400 si algo no es válido. */
+    suspend fun editarCupon(cupon: Cupon, forma: FormaDeEdicionDeCupon) {
+        val cuerpo = cuerpoDeEdicionDeCupon(cupon, forma) ?: return
+        api.patch("campaigns/${enc(cupon.id)}", cuerpo)
+    }
+
+    /** `DELETE campaigns/:id`: solo uno que nadie ha usado. Con usos el servidor responde 409 y la salida es terminarlo. */
+    suspend fun borrarCupon(id: String) {
+        try {
+            api.delete("campaigns/${enc(id)}")
+        } catch (e: ApiException) {
+            if (e.code == 409) throw ApiException(409, "Ya se usó: termínalo en vez de borrarlo.")
+            throw e
+        }
+    }
+
     // ── Estado de cuenta y exportes (M5, M8) ──
 
     suspend fun estadoDeCuenta(eventoId: String): EstadoDeCuenta =
