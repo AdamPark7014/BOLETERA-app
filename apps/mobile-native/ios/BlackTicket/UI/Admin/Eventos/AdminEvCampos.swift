@@ -337,3 +337,161 @@ struct AdminEvBarraDePasos: View {
         .accessibilityLabel("Paso \(actual + 1) de \(nombres.count)")
     }
 }
+
+// MARK: Texto largo
+
+/// Un campo de texto de varias líneas (la descripción): mismo borde y etiqueta fija que `CampoBT`.
+struct AdminEvTextoLargo: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    @Binding var texto: String
+    var error: String? = nil
+    var ayuda: String? = nil
+    var lineasMinimas = 4
+    var lineasMaximas = 10
+    var maximoDeLetras: Int? = nil
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Text(titulo)
+                .font(BtFuente.calloutSemibold)
+                .foregroundStyle(error == nil ? colores.text2 : colores.danger)
+            TextField("", text: $texto, axis: .vertical)
+                .lineLimit(lineasMinimas...max(lineasMinimas, lineasMaximas))
+                .font(Font.custom("Archivo-Regular", size: 16, relativeTo: .body))
+                .foregroundStyle(colores.text1)
+                .tint(colores.gold)
+                .padding(Esp.m)
+                .frame(minHeight: BtTamano.campo, alignment: .topLeading)
+                .background(colores.surface2, in: RoundedRectangle(cornerRadius: BtRadio.sm, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: BtRadio.sm, style: .continuous)
+                        .stroke(error == nil ? colores.controlLine : colores.danger, lineWidth: 1)
+                )
+                .onChange(of: texto) { (_: String, nuevo: String) in
+                    if let tope = maximoDeLetras, nuevo.count > tope { texto = String(nuevo.prefix(tope)) }
+                }
+            if let abajo = (error ?? ayuda), !abajo.isEmpty {
+                Text(abajo)
+                    .font(error == nil ? BtFuente.calloutMedium : BtFuente.captionSemibold)
+                    .foregroundStyle(error == nil ? colores.text3 : colores.danger)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+// MARK: Categoría
+
+/// Las once categorías del panel como chips que se acomodan en renglones.
+struct AdminEvChipsDeCategoria: View {
+    @Environment(\.piel) private var piel
+    let elegida: String
+    var habilitado = true
+    var alElegir: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Text("Categoría")
+                .font(BtFuente.calloutSemibold)
+                .foregroundStyle(piel.bt.text2)
+            AdminFlujoChips(espacio: Esp.s) {
+                ForEach(AdminEvCategorias.todas) { (c: AdminEvCategoria) in
+                    ChipBT(titulo: c.etiqueta, elegido: c.clave == elegida.uppercased()) {
+                        if habilitado { alElegir(c.clave) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: Interruptor
+
+/// Una fila de 56 pt con interruptor: «Se puede revender», «Reembolsable».
+struct AdminEvFilaConInterruptor: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    var subtitulo: String? = nil
+    @Binding var valor: Bool
+    var habilitado = true
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        Toggle(isOn: $valor) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titulo)
+                    .font(BtFuente.calloutSemibold)
+                    .foregroundStyle(colores.text1)
+                if let subtitulo, !subtitulo.isEmpty {
+                    Text(subtitulo)
+                        .font(BtFuente.calloutMedium)
+                        .foregroundStyle(colores.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .tint(colores.gold)
+        .disabled(!habilitado)
+        .padding(.horizontal, Esp.m)
+        .padding(.vertical, Esp.s)
+        .frame(minHeight: BtTamano.fila)
+        .background(colores.surface1, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(colores.hairline, lineWidth: 1))
+    }
+}
+
+// MARK: Tarjeta y pie fijo
+
+/// Una tarjeta de formulario con su título; los campos van dentro, separados por 16 pt.
+struct AdminEvTarjeta<Contenido: View>: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    var subtitulo: String? = nil
+    @ViewBuilder var contenido: () -> Contenido
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        VStack(alignment: .leading, spacing: Esp.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titulo)
+                    .btRol(BtLetra.headline)
+                    .foregroundStyle(colores.text1)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitulo, !subtitulo.isEmpty {
+                    Text(subtitulo)
+                        .font(BtFuente.calloutMedium)
+                        .foregroundStyle(colores.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            contenido()
+        }
+        .padding(Esp.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colores.surface1, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(colores.hairline, lineWidth: 1))
+    }
+}
+
+/// La barra fija de abajo de una pantalla completa: el botón de seguir o crear siempre a la vista. Se pone con
+/// `.safeAreaInset(edge: .bottom) { AdminEvPieFijo { … } }`.
+struct AdminEvPieFijo<Contenido: View>: View {
+    @Environment(\.piel) private var piel
+    @ViewBuilder var contenido: () -> Contenido
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        VStack(spacing: Esp.s) {
+            contenido()
+        }
+        .padding(.horizontal, Esp.margen)
+        .padding(.vertical, Esp.s)
+        .frame(maxWidth: .infinity)
+        .background(colores.canvas.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            Rectangle().fill(colores.hairline).frame(height: 1)
+        }
+    }
+}
