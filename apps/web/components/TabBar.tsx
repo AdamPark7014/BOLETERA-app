@@ -86,7 +86,8 @@ export function TabBar() {
 
   const onCuenta = pathname.startsWith('/cuenta');
   const active = (id: string) => {
-    if (id === 'explore') return pathname === '/' || pathname.startsWith('/categoria');
+    if (id === 'explore')
+      return pathname === '/' || pathname === '/events' || pathname.startsWith('/categoria');
     if (id === 'search') return pathname.startsWith('/buscar');
     if (id === 'tickets') return onCuenta && cuentaTab !== 'datos';
     // Entrar es la cara de «Cuenta» sin sesión.
