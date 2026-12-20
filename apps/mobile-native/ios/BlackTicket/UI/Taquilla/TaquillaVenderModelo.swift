@@ -57,6 +57,13 @@ final class TaquillaVenderModelo {
     private(set) var cotizacion: TaquillaCotizacion?
     private(set) var cotizando = false
     private(set) var errorCotizacion: String?
+    /// T5: el total que se ve lo calculó este teléfono (sin señal: precio de lista o el último «por boleto» de la zona), no el
+    /// servidor. Solo para efectivo sin descuentos: el servidor fija el total final cuando llega la venta.
+    private(set) var cotizacionEstimada = false
+    /// T5: las funciones que se ven son las guardadas la última vez que hubo señal.
+    private(set) var funcionesDeCopia = false
+    /// T5: la venta que acaba de cobrarse quedó guardada en este teléfono y todavía no llega al servidor.
+    private(set) var guardadaSinSenal = false
     /// Por zona: la última cotización de ESA zona sumó cargos o IVA por encima del precio de lista (en taquilla,
     /// normalmente no). Solo entonces su tarjeta dice «+ cargos e IVA» (TQ5-01: no prometer un cargo que no se cobra); de una
     /// zona que no se ha cotizado no se sabe y no se dice nada.
@@ -103,8 +110,13 @@ final class TaquillaVenderModelo {
     @ObservationIgnored private var serieCotizacion = 0
     @ObservationIgnored private var claveCotizada: String?
     @ObservationIgnored private var usuarioCargado: String?
+    /// T5: lo que costó un boleto la última vez que el servidor cotizó cada zona (cargos e IVA incluidos).
+    @ObservationIgnored private var porBoletoConocido: [String: Double] = [:]
 
     // MARK: Lo que se ve
+
+    /// La caja de esta venta (para dar los boletos y anular desde la pantalla de éxito).
+    var cajaDeLaVenta: TaquillaCaja? { return caja }
 
     var funcion: TaquillaFuncion? {
         guard let id = funcionId, let lista = funciones.valor else { return nil }
@@ -203,12 +215,17 @@ final class TaquillaVenderModelo {
             tipos = [:]
             limpiarAutorizaciones()
             cotizacion = nil
+            cotizacionEstimada = false
+            funcionesDeCopia = false
+            guardadaSinSenal = false
             claveCotizada = nil
             cobrado = nil
             if let uid = caja.usuarioId {
                 intento = caja.almacen.intento(usuarioId: uid) ?? TaquillaIntento()
+                porBoletoConocido = caja.almacen.porBoleto(usuarioId: uid)
             } else {
                 intento = TaquillaIntento()
+                porBoletoConocido = [:]
             }
         }
     }
@@ -229,8 +246,14 @@ final class TaquillaVenderModelo {
         guard let servicio = caja?.servicio else { return }
         if funciones.valor == nil { funciones = .cargando }
         do {
-            let lista = try await servicio.funciones()
+            let respuesta = try await servicio.funcionesConDatos()
+            let lista: [TaquillaFuncion] = respuesta.lista
+            // T5: lo último que contestó el servidor se guarda para poder vender si luego se va la señal.
+            if let uid = caja?.usuarioId {
+                caja?.almacen.guardarFuncionesEnCache(respuesta.datos, usuarioId: uid)
+            }
             funciones = .listo(lista)
+            funcionesDeCopia = false
             avisoRefresco = nil
             caja?.notarSenal(sinSenal: false)
             reconciliar(lista)
@@ -241,10 +264,28 @@ final class TaquillaVenderModelo {
             caja?.notarSenal(sinSenal: sinSenal)
             if funciones.valor != nil {
                 avisoRefresco = mensaje
+            } else if sinSenal, let copia = funcionesGuardadas(servicio: servicio) {
+                // T5: sin señal y sin nada en pantalla: se usan las funciones guardadas la última vez que hubo señal.
+                funciones = .listo(copia)
+                funcionesDeCopia = true
+                avisoRefresco = nil
+                reconciliar(copia)
             } else {
                 funciones = .fallo(mensaje: mensaje, sinSenal: sinSenal)
             }
         }
+    }
+
+    /// Las funciones que el teléfono guardó la última vez que hubo señal (hasta 36 horas). `nil` si no hay o ya no sirven.
+    private func funcionesGuardadas(servicio: TaquillaServicio) -> [TaquillaFuncion]? {
+        guard let caja = self.caja, let uid = caja.usuarioId else { return nil }
+        guard let momento: Double = caja.almacen.momentoDeLasFunciones(usuarioId: uid),
+              Date().timeIntervalSince1970 - momento < TaquillaSinSenal.vigenciaDeLasFunciones,
+              let datos: Data = caja.almacen.funcionesEnCache(usuarioId: uid),
+              let lista: [TaquillaFuncion] = try? TaquillaServicio.leerFunciones(datos, api: servicio.api),
+              !lista.isEmpty
+        else { return nil }
+        return lista
     }
 
     /// Después de cargar: conserva lo que el cajero ya eligió si sigue vigente; si no, vuelve a la
@@ -433,6 +474,7 @@ final class TaquillaVenderModelo {
             serieCotizacion += 1
             codigoPromo = codigo
             cotizacion = c
+            cotizacionEstimada = false
             cargosPorOferta[o.id] = c.sumaAparte
             cotizando = false
             errorCotizacion = nil
@@ -460,6 +502,7 @@ final class TaquillaVenderModelo {
             tareaCotizar?.cancel()
             serieCotizacion += 1
             cotizacion = nil
+            cotizacionEstimada = false
             cotizando = false
             errorCotizacion = nil
             claveCotizada = nil
@@ -470,7 +513,22 @@ final class TaquillaVenderModelo {
         serieCotizacion += 1
         let serie = serieCotizacion
         cotizacion = nil
+        cotizacionEstimada = false
         errorCotizacion = nil
+        // T5: con la señal ya perdida y una venta que se puede guardar, el total estimado sale al instante (sin esperar los 15 s
+        // de la red); en segundo plano se sigue intentando con el servidor por si ya volvió.
+        if caja?.sinSenal == true, let estimada = cotizacionSinSenal(para: v) {
+            cotizacion = estimada
+            cotizacionEstimada = true
+            claveCotizada = v.firmaCotizacion
+            cotizando = false
+            tareaCotizar = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 180_000_000)
+                if Task.isCancelled { return }
+                await self?.cotizar(venta: v, serie: serie)
+            }
+            return
+        }
         cotizando = true
         tareaCotizar = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 180_000_000)
@@ -491,17 +549,67 @@ final class TaquillaVenderModelo {
             )
             if serie != serieCotizacion { return }
             cotizacion = c
+            cotizacionEstimada = false
             cargosPorOferta[v.offerId] = c.sumaAparte
             claveCotizada = v.firmaCotizacion
             cotizando = false
+            errorCotizacion = nil
             caja?.notarSenal(sinSenal: false)
+            recordarPorBoleto(c, venta: v)
         } catch {
             if serie != serieCotizacion { return }
             cotizando = false
             if esCancelacion(error) { return }
-            caja?.notarSenal(sinSenal: TaquillaErrores.esSinSenal(error))
+            let sinSenal: Bool = TaquillaErrores.esSinSenal(error)
+            caja?.notarSenal(sinSenal: sinSenal)
+            if sinSenal {
+                // T5: ya hay un total estimado a la vista: se queda. Si no, se arma uno si la venta se puede guardar sin señal.
+                if cotizacionEstimada { return }
+                if let estimada = cotizacionSinSenal(para: v) {
+                    cotizacion = estimada
+                    cotizacionEstimada = true
+                    claveCotizada = v.firmaCotizacion
+                    errorCotizacion = nil
+                    return
+                }
+                if v.metodo != .efectivo {
+                    errorCotizacion = TaquillaSinSenal.soloEfectivo
+                    return
+                }
+            }
             errorCotizacion = TaquillaErrores.aviso(error, porOmision: "No pudimos calcular el total.")
         }
+    }
+
+    // MARK: Vender sin señal (T5)
+
+    /// El total que se le dice al cliente cuando no hay señal: el último «por boleto» de la zona o, a falta de él, el precio de
+    /// lista. `nil` si esta venta no se puede guardar sin señal (tarjeta, mixto, código, tipos de comprador) o no hay turno.
+    private func cotizacionSinSenal(para v: TaquillaVenta) -> TaquillaCotizacion? {
+        if v.metodo != .efectivo || TaquillaSinSenal.razonQueNoPuede(v) != nil { return nil }
+        guard let caja = self.caja, caja.abierta, caja.terminal != nil else { return nil }
+        guard let f = funciones.valor?.first(where: { (x: TaquillaFuncion) in x.id == v.eventId }),
+              let o = f.ofertas.first(where: { (x: TaquillaOferta) in x.id == v.offerId })
+        else { return nil }
+        let calculo = TaquillaSinSenal.estimar(
+            totalCotizado: nil, porBoletoUltimo: porBoletoConocido[o.id], precioLista: o.precio, cantidad: v.cantidad
+        )
+        if calculo.total <= 0 { return nil }
+        return TaquillaCotizacion(
+            subtotal: calculo.total, cargos: 0, impuestos: 0, total: calculo.total, descuento: 0
+        )
+    }
+
+    /// Guarda el «por boleto» de una cotización normal (efectivo, sin descuento ni tipos) para estimar sin señal.
+    private func recordarPorBoleto(_ c: TaquillaCotizacion, venta v: TaquillaVenta) {
+        guard v.metodo == .efectivo, v.tipos.isEmpty, c.descuento <= 0,
+              let porBoleto = TaquillaSinSenal.porBoleto(total: c.total, cantidad: v.cantidad),
+              let uid = caja?.usuarioId
+        else { return }
+        let nuevo: Double = TaquillaDinero.redondear2(porBoleto)
+        if porBoletoConocido[v.offerId] == nuevo { return }
+        porBoletoConocido[v.offerId] = nuevo
+        caja?.almacen.guardarPorBoleto(porBoletoConocido, usuarioId: uid)
     }
 
     // MARK: Total confirmado para la terminal (TQ5-01)
@@ -593,6 +701,7 @@ final class TaquillaVenderModelo {
             cotizando = false
             errorCotizacion = nil
             cotizacion = c
+            cotizacionEstimada = false
             cargosPorOferta[v.offerId] = c.sumaAparte
             claveCotizada = v.firmaCotizacion
             claveVerificada = v.firmaCotizacion
@@ -701,6 +810,14 @@ final class TaquillaVenderModelo {
             total: cotizada.total,
             holdIds: apartadosVigentes
         )
+        // T5: con la señal ya perdida y un total estimado, no se espera a la red: la venta se guarda y se envía sola.
+        if cotizacionEstimada && caja.sinSenal {
+            let guardada: Bool = guardarSinSenal(
+                venta: venta, cotizada: cotizada, recibido: recibido, cambio: cambio, recibidoTexto: recibidoTexto,
+                clientSaleId: clientSaleId, cuerpo: cuerpo, caja: caja, terminalId: terminal.id, sessionId: turno.sessionId
+            )
+            if guardada { return }
+        }
         do {
             let resultado = try await servicio.cobrar(cuerpo)
             intento.terminar()
@@ -716,9 +833,77 @@ final class TaquillaVenderModelo {
             prepararCierreDeVenta(resultado: resultado, cotizada: cotizada, venta: venta, recibidoTexto: recibidoTexto)
             Retroalimentacion.cobroListo()
         } catch {
+            // T5: se fue la señal al cobrar en efectivo: la venta se guarda con el MISMO `clientSaleId` (si el servidor sí la
+            // registró, al enviarla devuelve esa misma orden y no cobra doble).
+            if TaquillaErrores.esSinSenal(error), venta.metodo == .efectivo, TaquillaSinSenal.razonQueNoPuede(venta) == nil {
+                caja.notarSenal(sinSenal: true)
+                let guardada: Bool = guardarSinSenal(
+                    venta: venta, cotizada: cotizada, recibido: recibido, cambio: cambio, recibidoTexto: recibidoTexto,
+                    clientSaleId: clientSaleId, cuerpo: cuerpo, caja: caja, terminalId: terminal.id, sessionId: turno.sessionId
+                )
+                if guardada { return }
+            }
             registrarIncidente(error: error, venta: venta, total: cotizada.total, clientSaleId: clientSaleId, caja: caja)
             manejarFalloDeCobro(error, caja: caja)
         }
+    }
+
+    // MARK: Guardar la venta sin señal (T5)
+
+    /// Guarda la venta en efectivo en el teléfono y la da por cobrada: el cajero entrega el cambio y sigue. La cola la manda sola
+    /// cuando vuelve la señal (`TaquillaCaja.sincronizarCola`). Devuelve `false` si no se pudo armar (entonces el cobro sigue su
+    /// camino normal y falla con su mensaje).
+    private func guardarSinSenal(
+        venta: TaquillaVenta,
+        cotizada: TaquillaCotizacion,
+        recibido: Double?,
+        cambio: Double?,
+        recibidoTexto: String,
+        clientSaleId: String,
+        cuerpo: [String: Any],
+        caja: TaquillaCaja,
+        terminalId: String,
+        sessionId: String
+    ) -> Bool {
+        if venta.metodo != .efectivo || TaquillaSinSenal.razonQueNoPuede(venta) != nil { return false }
+        guard var datos: [String: Any] = cuerpo["checkoutData"] as? [String: Any] else { return false }
+        // Sin asientos apartados: al llegar la venta el servidor aparta los suyos (los de ahora ya habrían vencido).
+        datos.removeValue(forKey: "holdIds")
+        guard JSONSerialization.isValidJSONObject(datos),
+              let crudo: Data = try? JSONSerialization.data(withJSONObject: datos),
+              let texto: String = String(data: crudo, encoding: .utf8)
+        else { return false }
+        let zona: String = oferta?.nombre ?? "boletos"
+        let guardada = TaquillaVentaEnCola(
+            clientSaleId: clientSaleId,
+            terminalId: terminalId,
+            sessionId: sessionId,
+            checkoutJson: texto,
+            total: cotizada.total,
+            estimado: cotizacionEstimada,
+            boletos: venta.cantidad,
+            resumen: "\(venta.cantidad) × \(zona)",
+            creada: Date().timeIntervalSince1970,
+            intentos: 0,
+            error: nil,
+            recibido: recibido,
+            cambio: cambio
+        )
+        caja.encolar(guardada)
+        intento.terminar()
+        guardarIntento()
+        apartadoEstado = .ninguno
+        claveApartada = nil
+        incidente = nil
+        let enCola = TaquillaCobro(
+            orderId: "", folio: "", total: cotizada.total, boletos: venta.cantidad, metodo: "CASH",
+            recibido: recibido, cambio: cambio, cortesia: false
+        )
+        cobrado = enCola
+        guardadaSinSenal = true
+        prepararCierreDeVenta(resultado: enCola, cotizada: cotizada, venta: venta, recibidoTexto: recibidoTexto)
+        Retroalimentacion.cobroListo()
+        return true
     }
 
     // MARK: Cobro sin venta (TQ6-01)
@@ -768,6 +953,8 @@ final class TaquillaVenderModelo {
 
     func apartar() async {
         if apartando || cobrado != nil { return }
+        // T5: sin señal (total estimado) no hay a quién pedirle los asientos: la venta se guarda y el servidor los aparta al recibirla.
+        if cotizacionEstimada { return }
         guard let caja = self.caja, let servicio = caja.servicio, let terminal = caja.terminal,
               let turno = caja.turno, let venta = self.venta, let clave = claveDeApartado else { return }
         if let actual = apartadoEstado.apartado, actual.vigente(), claveApartada == clave { return }
@@ -976,6 +1163,7 @@ final class TaquillaVenderModelo {
         claveApartada = nil
         cobroAbierto = false
         cobrado = nil
+        guardadaSinSenal = false
         cambioEntregado = nil
         totalCobrado = 0
         avisoTotal = nil

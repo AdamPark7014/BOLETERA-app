@@ -96,6 +96,41 @@ struct TaquillaAlmacen {
         defaults.set(id, forKey: clave("ultimaFuncion", usuarioId))
     }
 
+    // Funciones y precios para vender sin señal (T5): lo último que contestó el servidor, tal cual.
+
+    /// Lo que se guarda de `taquilla/events`: hasta 900 KB; más que eso no se guarda (UserDefaults no es para archivos).
+    private static let topeDeCache = 900_000
+
+    func funcionesEnCache(usuarioId: String) -> Data? {
+        return defaults.data(forKey: clave("funcionesCache", usuarioId))
+    }
+
+    func guardarFuncionesEnCache(_ datos: Data, usuarioId: String) {
+        if datos.count > TaquillaAlmacen.topeDeCache { return }
+        defaults.set(datos, forKey: clave("funcionesCache", usuarioId))
+        defaults.set(Date().timeIntervalSince1970, forKey: clave("funcionesCacheMomento", usuarioId))
+    }
+
+    /// Cuándo se guardó la copia de las funciones (segundos desde 1970), si hay.
+    func momentoDeLasFunciones(usuarioId: String) -> Double? {
+        let valor: Double = defaults.double(forKey: clave("funcionesCacheMomento", usuarioId))
+        return valor > 0 ? valor : nil
+    }
+
+    /// El precio por boleto de la última cotización de cada zona (cargos e IVA incluidos): con él se estima el total sin señal.
+    func porBoleto(usuarioId: String) -> [String: Double] {
+        guard let datos: Data = defaults.data(forKey: clave("porBoleto", usuarioId)),
+              let tabla: [String: Double] = try? JSONDecoder().decode([String: Double].self, from: datos)
+        else { return [:] }
+        return tabla
+    }
+
+    func guardarPorBoleto(_ tabla: [String: Double], usuarioId: String) {
+        if let datos: Data = try? JSONEncoder().encode(tabla) {
+            defaults.set(datos, forKey: clave("porBoleto", usuarioId))
+        }
+    }
+
     // Intento de cobro en curso (sobrevive a cerrar la app a media señal)
 
     func intento(usuarioId: String) -> TaquillaIntento? {
@@ -123,6 +158,19 @@ struct TaquillaServicio {
     /// arriba de la de esta noche.
     func funciones() async throws -> [TaquillaFuncion] {
         let lista = try await api.get("taquilla/events", como: TaquillaLista<TaquillaFuncion>.self)
+        return TaquillaFunciones.paraHoy(TaquillaFuncion.ordenadas(lista.elementos))
+    }
+
+    /// Lo mismo que `funciones()` y además los bytes que contestó el servidor, para guardarlos y poder vender sin señal.
+    func funcionesConDatos() async throws -> (lista: [TaquillaFuncion], datos: Data) {
+        let datos: Data = try await api.get("taquilla/events")
+        let lista: [TaquillaFuncion] = try TaquillaServicio.leerFunciones(datos, api: api)
+        return (lista: lista, datos: datos)
+    }
+
+    /// Las funciones de una respuesta de `taquilla/events` (la del servidor o la guardada en el teléfono).
+    static func leerFunciones(_ datos: Data, api: ApiClient) throws -> [TaquillaFuncion] {
+        let lista: TaquillaLista<TaquillaFuncion> = try api.decodificar(TaquillaLista<TaquillaFuncion>.self, de: datos)
         return TaquillaFunciones.paraHoy(TaquillaFuncion.ordenadas(lista.elementos))
     }
 

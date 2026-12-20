@@ -38,6 +38,14 @@ final class TaquillaCaja {
     private(set) var incidentes: [TaquillaIncidenteCobro] = []
     @ObservationIgnored private let almacenIncidentes = TaquillaIncidentesAlmacen()
 
+    /// T5: las ventas en efectivo que se hicieron sin señal y esperan para llegar al servidor.
+    private(set) var cola = TaquillaCola()
+    /// Mientras se envía la cola.
+    private(set) var sincronizando = false
+    /// Sube cada vez que el servidor registró ventas de la cola: Vender y Corte vuelven a cargar.
+    private(set) var enviadasGeneracion = 0
+    @ObservationIgnored private let almacenCola = TaquillaColaAlmacen()
+
     @ObservationIgnored private(set) var servicio: TaquillaServicio?
     let almacen: TaquillaAlmacen
     @ObservationIgnored private var ofrecida = false
@@ -87,8 +95,10 @@ final class TaquillaCaja {
             if let uid = nuevoUsuario {
                 turno = almacen.turno(usuarioId: uid)
                 incidentes = almacenIncidentes.lista(usuarioId: uid)
+                cola = almacenCola.leer(usuarioId: uid)
             } else {
                 incidentes = []
+                cola = TaquillaCola()
             }
             generacion += 1
             ofrecida = false
@@ -225,6 +235,73 @@ final class TaquillaCaja {
     func notarSenal(sinSenal nuevo: Bool) {
         if sinSenal != nuevo { sinSenal = nuevo }
     }
+
+    /// El teléfono perdió o recuperó la red. Con red otra vez se envían las ventas guardadas.
+    func cambioDeRed(hay: Bool) {
+        notarSenal(sinSenal: !hay)
+        if hay && !cola.estaVacia {
+            Task { await sincronizarCola() }
+        }
+    }
+
+    // MARK: Ventas sin señal (T5)
+
+    /// Ventas guardadas que aún no llegan al servidor.
+    var pendientesSinSenal: Int { return cola.cantidad }
+
+    /// Lo vendido en efectivo sin señal que el servidor todavía no cuenta (se suma al efectivo del corte).
+    var totalSinEnviar: Double { return cola.totalPendiente }
+
+    /// Las que el servidor ya rechazó: piden a una persona.
+    var rechazadasSinSenal: [TaquillaVentaEnCola] { return cola.rechazadas }
+
+    /// Guarda una venta hecha sin señal. El mismo `clientSaleId` no se guarda dos veces.
+    func encolar(_ venta: TaquillaVentaEnCola) {
+        if cola.agregar(venta) { guardarCola() }
+    }
+
+    private func guardarCola() {
+        guard let uid = usuarioId else { return }
+        almacenCola.guardar(cola, usuarioId: uid)
+    }
+
+    /// Manda las ventas guardadas, una por una, de la más vieja a la más nueva. Las que el servidor ya rechazó no se vuelven a
+    /// mandar solas (`reintentarRechazadas`: «Reintentar» en el Corte). Sin señal se detiene y vuelve a intentar cuando haya.
+    func sincronizarCola(reintentarRechazadas: Bool = false) async {
+        if sincronizando || cola.estaVacia { return }
+        guard let servicio = self.servicio, let terminal = self.terminal else { return }
+        sincronizando = true
+        defer { sincronizando = false }
+        var registradas: Int = 0
+        let porEnviar: [TaquillaVentaEnCola] = cola.ventas.filter { (v: TaquillaVentaEnCola) in
+            reintentarRechazadas || v.error == nil
+        }
+        for venta in porEnviar {
+            do {
+                let resultado: TaquillaResultadoSync = try await servicio.sincronizar(terminalId: terminal.id, ventas: [venta])
+                if resultado.aceptada {
+                    cola.quitar(clientSaleId: venta.clientSaleId)
+                    registradas += 1
+                } else if resultado.rechazadas > 0 {
+                    cola.marcarRechazo(
+                        clientSaleId: venta.clientSaleId, motivo: TaquillaSinSenal.motivoDeRechazo(resultado.errores)
+                    )
+                } else {
+                    cola.marcarIntento(clientSaleId: venta.clientSaleId)
+                }
+                guardarCola()
+                notarSenal(sinSenal: false)
+            } catch {
+                if esCancelacion(error) { break }
+                cola.marcarIntento(clientSaleId: venta.clientSaleId)
+                guardarCola()
+                if TaquillaErrores.esSinSenal(error) { notarSenal(sinSenal: true) }
+                // Sin señal o con el servidor caído no tiene caso seguir: se intenta de nuevo más tarde.
+                break
+            }
+        }
+        if registradas > 0 { enviadasGeneracion += 1 }
+    }
 }
 
 extension Usuario {
@@ -260,6 +337,9 @@ private struct AltoEncabezadoCajaClave: PreferenceKey {
 ///   el 40 % de la pantalla y el teclado de la caja y los atajos quedan a la vista (TQ-07).
 /// - Un solo control para el fondo: con el teclado de la caja, el número grande; si el teclado no cabe, el campo, y
 ///   entonces el número grande no se repite (TQ-07).
+/// - Corte v2 (§4.6): al abrir, UN toque con el fondo de siempre («Abrir con $500», el del último turno de esta cuenta) y,
+///   debajo, «Otro monto», que muestra en la MISMA hoja el teclado y los atajos $0 · $500 · $1,000. «Ahora no» va arriba, en
+///   el título, y libera el pie para el botón principal.
 @MainActor
 struct TaquillaAbrirCajaView: View {
     @Environment(\.piel) private var piel
@@ -273,9 +353,26 @@ struct TaquillaAbrirCajaView: View {
     @State private var altoEncabezado: CGFloat = 0
     /// Mientras se abre el turno el acomodo no cambia (el aviso de abajo ocupa lugar y no debe mover el teclado).
     @State private var campoFijado = false
+    /// «Otro monto»: se muestra el teclado en lugar del atajo de un toque.
+    @State private var otroMonto = false
+    /// El fondo del último turno de esta cuenta (o $500 si es la primera vez): lo que abre el botón principal.
+    @State private var fondoHabitual: Double
+    @State private var hayHabitualGuardado: Bool
+
+    init(caja: TaquillaCaja) {
+        self.caja = caja
+        let guardado: TaquillaFondoHabitual = TaquillaFondoHabitual()
+        self._fondoHabitual = State(initialValue: guardado.leer(usuarioId: caja.usuarioId))
+        self._hayHabitualGuardado = State(initialValue: guardado.hayGuardado(usuarioId: caja.usuarioId))
+    }
 
     private var fondo: Double {
         return TaquillaDinero.montoDeTexto(fondoTexto) ?? 0
+    }
+
+    /// Con el atajo, el fondo de siempre; con «Otro monto», lo que se escribió.
+    private var montoAAbrir: Double {
+        return otroMonto ? fondo : fondoHabitual
     }
 
     private var estado: EstadoApertura {
@@ -293,7 +390,9 @@ struct TaquillaAbrirCajaView: View {
             let calculado = medido && !ReglasTeclado.cabe(alto: libre)
             let usarCampo = caja.abriendo ? campoFijado : calculado
             Group {
-                if dosPaneles {
+                if !otroMonto {
+                    columnaHabitual
+                } else if dosPaneles {
                     paneles(usarCampo: usarCampo, alto: geo.size.height)
                 } else {
                     columna(usarCampo: usarCampo, libre: libre)
@@ -327,6 +426,48 @@ struct TaquillaAbrirCajaView: View {
     }
 
     // MARK: Acomodos
+
+    /// Abrir con un toque: el fondo de siempre en grande, su explicación y el estado. Sin teclado: «Otro monto» lo muestra.
+    /// Cabe en cualquier tamaño de letra porque se desplaza.
+    private var columnaHabitual: some View {
+        ScrollView {
+            encabezadoHabitual
+                .padding(margen)
+                .columnaCentrada(maximo: MedidasEquipo.tecladoMax, alineacion: .top)
+        }
+    }
+
+    private var encabezadoHabitual: some View {
+        let colores: BtColores = piel.bt
+        return VStack(alignment: .leading, spacing: compacto ? Esp.s : Esp.m) {
+            TaquillaTituloHoja(
+                titulo: "ABRIR CAJA",
+                tamano: compacto ? 24 : 28,
+                textoCancelar: "Ahora no",
+                deshabilitado: caja.abriendo,
+                identificadorCancelar: "taquilla.abrir-caja.ahora-no"
+            ) {
+                cerrar()
+            }
+            VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                Text("Fondo de caja")
+                    .btRol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text2)
+                Text(Formato.moneda(fondoHabitual))
+                    .btCifra(compacto ? BtLetra.money : BtLetra.moneyXL)
+                    .foregroundStyle(colores.text1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                Text(TaquillaCorteV2.ayudaDelFondoHabitual(hayGuardado: hayHabitualGuardado))
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .tarjeta(piel, relleno: compacto ? Esp.s + 4 : Esp.m - 4)
+            .accessibilityElement(children: .combine)
+            avisoDeApertura
+        }
+    }
 
     /// Teléfono de pie: encabezado arriba y, debajo, el teclado con el alto que sobra o, si no cabe, el fondo se escribe
     /// en el campo grande del propio encabezado (con el teclado decimal del teléfono).
@@ -399,10 +540,15 @@ struct TaquillaAbrirCajaView: View {
     private func encabezado(usarCampo: Bool) -> some View {
         VStack(alignment: .leading, spacing: compacto ? Esp.s : Esp.m - 4) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("ABRIR CAJA")
-                    .font(Tipografia.titulo(compacto ? 24 : 28))
-                    .foregroundStyle(piel.tinta)
-                    .accessibilityAddTraits(.isHeader)
+                TaquillaTituloHoja(
+                    titulo: "ABRIR CAJA",
+                    tamano: compacto ? 24 : 28,
+                    textoCancelar: "Ahora no",
+                    deshabilitado: caja.abriendo,
+                    identificadorCancelar: "taquilla.abrir-caja.ahora-no"
+                ) {
+                    cerrar()
+                }
                 // Sin recortes: el texto completo, aunque ocupe dos o tres renglones.
                 Text(compacto ? "Efectivo con el que empiezas. Sin fondo, déjalo en cero." : "Escribe el efectivo con el que empiezas el turno. Si no hay fondo, déjalo en cero.")
                     .font(Tipo.cuerpo)
@@ -479,8 +625,23 @@ struct TaquillaAbrirCajaView: View {
         switch estado {
         case .sinSenal: return TextosApertura.botonSinSenal
         case .error: return TextosApertura.botonReintentar
-        case .listo, .abriendo: return TextosApertura.botonListo
+        case .listo, .abriendo:
+            return otroMonto ? TextosApertura.botonListo : TaquillaCorteV2.textoAbrirConHabitual(fondoHabitual)
         }
+    }
+
+    /// Lo que lee VoiceOver (y la prueba de interfaz): con el atajo no repite «$500», así no se confunde con la tecla.
+    private var etiquetaDelBoton: String {
+        switch estado {
+        case .sinSenal, .error: return textoDelBoton
+        case .listo, .abriendo:
+            return otroMonto ? TextosApertura.botonListo : TaquillaCorteV2.etiquetaAbrirConHabitual(fondoHabitual)
+        }
+    }
+
+    private func elegirOtroMonto() {
+        fondoTexto = ""
+        otroMonto = true
     }
 
     private var barra: some View {
@@ -495,12 +656,15 @@ struct TaquillaAbrirCajaView: View {
                 abrir()
             }
             .disabled(estado == .sinSenal)
+            .accessibilityLabel(etiquetaDelBoton)
             .accessibilityIdentifier("taquilla.abrir-caja.abrir")
-            BotonSecundario(titulo: "Ahora no", alto: 56, tamano: 17) {
-                cerrar()
+            if !otroMonto {
+                BotonSecundario(titulo: TaquillaCorteV2.textoOtroMonto, alto: 56, tamano: 17) {
+                    elegirOtroMonto()
+                }
+                .disabled(caja.abriendo)
+                .accessibilityIdentifier("taquilla.abrir-caja.otro-monto")
             }
-            .disabled(caja.abriendo)
-            .accessibilityIdentifier("taquilla.abrir-caja.ahora-no")
         }
         .letraAcotada()
     }
@@ -544,10 +708,13 @@ struct TaquillaAbrirCajaView: View {
     }
 
     private func abrir() {
-        let monto = fondo
+        let monto = montoAAbrir
+        let usuario: String? = caja.usuarioId
         Task {
             let listo = await caja.abrirCaja(fondo: monto)
             if listo {
+                // El próximo turno de esta cuenta abre con un toque con este mismo fondo.
+                TaquillaFondoHabitual().guardar(monto, usuarioId: usuario)
                 Haptica.exito()
                 cerrar()
             }

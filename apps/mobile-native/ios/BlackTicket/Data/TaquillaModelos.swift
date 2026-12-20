@@ -266,11 +266,14 @@ struct TaquillaCobro: Equatable {
     /// Lo que debe haber en efectivo en esta venta (total menos la parte de tarjeta), calculado por el servidor. Opcional: una
     /// API anterior no lo manda. En un mixto puede salir distinto de lo que se tecleó cuando el total real cambió.
     var cashDue: Double? = nil
+    /// `{WEB_URL}/orders/{publicId}?t=…`: la compra del cliente, lista para mandarla por WhatsApp o correo. `nil` si el cobro fue
+    /// una repetición (el texto del token solo existe al crear la orden): se pide uno nuevo con `taquilla/orders/:id/share-link`.
+    var shareUrl: String? = nil
 }
 
 extension TaquillaCobro: Decodable {
     private enum Llaves: String, CodingKey {
-        case orderId, publicId, total, quantity, paymentMethod, cashReceived, changeGiven, isComp, cashDue
+        case orderId, publicId, total, quantity, paymentMethod, cashReceived, changeGiven, isComp, cashDue, shareUrl
     }
 
     init(from decoder: Decoder) throws {
@@ -285,6 +288,8 @@ extension TaquillaCobro: Decodable {
         self.cambio = c.numero(.changeGiven)
         self.cortesia = c.booleano(.isComp) ?? false
         self.cashDue = c.numero(.cashDue)
+        let enlace: String? = c.texto(.shareUrl)
+        self.shareUrl = (enlace?.isEmpty ?? true) ? nil : enlace
     }
 }
 

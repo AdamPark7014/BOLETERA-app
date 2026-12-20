@@ -97,12 +97,12 @@ struct TaquillaVenderView: View {
             VStack(spacing: 14) {
                 TaquillaCabecera(
                     titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal,
-                    compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto
+                    compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto, pendientes: caja.pendientesSinSenal
                 )
                 avisos
                 contenidoPrincipal
                 if funcionesListas != nil, modelo.oferta != nil {
-                    resumenDeVenta(conBoletos: false, conPago: pagoEnDesplazamiento, conCobro: false)
+                    resumenDeVenta(conBoletos: false, conPago: pagoEnDesplazamiento, conCobro: false, conTotal: false)
                 }
             }
             // En iPad la columna no se estira de lado a lado: 640 pt, con la misma x de título que las demás pestañas.
@@ -110,7 +110,7 @@ struct TaquillaVenderView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await modelo.cargar() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { barraCobro }
+        .safeAreaInset(edge: .bottom, spacing: 0) { barraCobro(conTotal: true) }
     }
 
     /// `enLinea` es el panel alto de un iPad: ahí las tarjetas, las cifras y los botones van más grandes (`grande`) para
@@ -121,7 +121,7 @@ struct TaquillaVenderView: View {
                 VStack(spacing: enLinea ? 18 : 14) {
                     TaquillaCabecera(
                         titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal,
-                        compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto
+                        compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto, pendientes: caja.pendientesSinSenal
                     )
                     avisos
                     contenidoVenta(lista, conBoletos: false, grande: enLinea)
@@ -168,7 +168,7 @@ struct TaquillaVenderView: View {
                 .padding(16)
             }
             if !enLinea {
-                barraCobro
+                barraCobro(conTotal: false)
             }
         }
     }
@@ -195,6 +195,14 @@ struct TaquillaVenderView: View {
         if let aviso = modelo.avisoRefresco {
             BannerAviso(texto: aviso + " Se muestran las funciones de la última vez.", tipo: .aviso, tamano: 17)
         }
+        if modelo.funcionesDeCopia {
+            // T5: sin señal y con las funciones que el teléfono guardó: se puede vender en efectivo.
+            BannerAviso(
+                texto: TaquillaSinSenal.copiaDeFunciones + " " + TaquillaSinSenal.soloEfectivo,
+                tipo: .aviso, tamano: 17
+            )
+            .accessibilityIdentifier("taquilla.vender.copia")
+        }
     }
 
     // MARK: Contenido
@@ -217,7 +225,7 @@ struct TaquillaVenderView: View {
                 TaquillaMensaje(
                     icono: sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill",
                     titulo: sinSenal ? "Sin señal" : "No se pudo cargar",
-                    detalle: mensaje,
+                    detalle: sinSenal ? mensaje + " Abre Vender una vez con señal y quedan guardadas las funciones para vender sin ella." : mensaje,
                     tono: .aviso,
                     accionTitulo: "Reintentar",
                     accion: { Task { await modelo.cargar() } }
@@ -299,7 +307,7 @@ struct TaquillaVenderView: View {
                 if cantidadDeFunciones > 1 {
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(ColorModulo.ambar)
+                        .foregroundStyle(piel.acento)
                         .accessibilityHidden(true)
                 }
             }
@@ -405,7 +413,7 @@ struct TaquillaVenderView: View {
                     Text("Datos del comprador")
                         .font(Tipografia.texto(19, .semibold))
                         .foregroundStyle(piel.tinta)
-                    Text(modelo.comprador.estaVacio ? "Opcional: nombre, correo o celular" : modelo.comprador.resumen)
+                    Text(modelo.comprador.estaVacio ? "Opcional: con su correo, los boletos le llegan solos" : modelo.comprador.resumen)
                         .font(Tipografia.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         // TQ8-03: en la columna angosta del iPad vertical «Opcional: nombre, correo o celu…» salía cortado.
@@ -505,9 +513,12 @@ struct TaquillaVenderView: View {
     ///
     /// `grande` (panel alto de iPad, TQ3-12): el total pasa a 48 pt y los controles y el botón de cobrar crecen, para que
     /// la tarjeta llene el panel y se lea de pie, sin cambiar qué se muestra ni el orden.
-    private func resumenDeVenta(conBoletos: Bool, conPago: Bool, conCobro: Bool, grande: Bool = false) -> some View {
+    private func resumenDeVenta(
+        conBoletos: Bool, conPago: Bool, conCobro: Bool, grande: Bool = false, conTotal: Bool = true
+    ) -> some View {
         VStack(alignment: .leading, spacing: grande ? 20 : 12) {
-            if modelo.oferta != nil {
+            // v2: con una sola columna el total vive en el pie fijo (la cifra que manda); aquí no se repite.
+            if modelo.oferta != nil && conTotal {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Venta")
                         .font(Tipografia.texto(17, .semibold))
@@ -524,7 +535,16 @@ struct TaquillaVenderView: View {
             if conBoletos {
                 filaBoletos(grande: grande)
             }
-            if let c = modelo.cotizacion {
+            if let c = modelo.cotizacion, !conTotal {
+                // El desglose (cargos, IVA aparte o descuento) sigue a la vista aunque el total esté en el pie.
+                if let desglose = c.desgloseSiAporta {
+                    Text(desglose)
+                        .font(Tipografia.texto(17))
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let c = modelo.cotizacion, conTotal {
                 VStack(alignment: .leading, spacing: 6) {
                     totalDeLaVenta(c.total, grande: grande)
                     // TQ6-06: el desglose solo sale si dice algo que el total no dice (cargos, IVA aparte o descuento); si no,
@@ -537,7 +557,7 @@ struct TaquillaVenderView: View {
                     }
                 }
             }
-            if conPago && cobroVisible && modelo.errorCotizacion == nil {
+            if conPago && cobroVisible && (modelo.errorCotizacion == nil || caja.sinSenal) {
                 selectorDePago(grande: grande)
             }
             if conCobro {
@@ -616,17 +636,16 @@ struct TaquillaVenderView: View {
         let disposicion: AnyLayout = letraGrande
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        // v2: sin el párrafo que explicaba las dos fichas: cada una dice «con el PIN del gerente» a VoiceOver. Cortesía y código
+        // piden al servidor comprobar el PIN: sin señal no se pueden usar (y se dice por qué, una vez, en lugar de apagarlas mudas).
+        let haySenal: Bool = !modelo.cotizacionEstimada
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Con el PIN del gerente: cortesía (sin cobro) o código de descuento.")
-                .font(Tipografia.texto(17))
-                .foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
             disposicion {
                 fichaDelGerente(
                     titulo: "Cortesía",
                     icono: "gift.fill",
                     activa: modelo.esCortesia,
-                    habilitada: modelo.cotizacion != nil
+                    habilitada: modelo.cotizacion != nil && haySenal
                 ) {
                     if modelo.esCortesia { modelo.quitarCortesia() } else { autorizar = .cortesia }
                 }
@@ -634,10 +653,16 @@ struct TaquillaVenderView: View {
                     titulo: "Código",
                     icono: "tag.fill",
                     activa: !modelo.codigoPromo.isEmpty,
-                    habilitada: modelo.cotizacion != nil && !modelo.esCortesia
+                    habilitada: modelo.cotizacion != nil && !modelo.esCortesia && haySenal
                 ) {
                     if modelo.codigoPromo.isEmpty { autorizar = .codigo } else { modelo.quitarCodigo() }
                 }
+            }
+            if !haySenal {
+                Text("Cortesías y códigos de descuento necesitan señal.")
+                    .font(Tipografia.texto(15))
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -678,17 +703,53 @@ struct TaquillaVenderView: View {
     /// La barra anclada abajo. Con letra normal lleva la forma de pago y el botón; con letra grande, solo el botón con
     /// el total (una línea) y la forma de pago está en el desplazamiento (TQ-06). El desglose NO se repite aquí: ya está
     /// en la tarjeta de la venta.
+    ///
+    /// v2: `conTotal` pone arriba del selector la línea del total («2 boletos · General» a la izquierda y la cifra a 40 pt a la
+    /// derecha): es lo que decide la venta y queda en la zona del pulgar.
     @ViewBuilder
-    private var barraCobro: some View {
+    private func barraCobro(conTotal: Bool) -> some View {
         if cobroVisible {
             TaquillaBarraInferior {
-                if !pagoEnDesplazamiento && modelo.errorCotizacion == nil {
+                if conTotal, let c = modelo.cotizacion, modelo.errorCotizacion == nil {
+                    totalDelPie(c.total)
+                }
+                if !pagoEnDesplazamiento && (modelo.errorCotizacion == nil || caja.sinSenal) {
                     // TQ4-03: acostado, el selector mide 48 pt y el botón 56 pt (de pie, 56 y 64).
                     selectorDePago(alto: TaquillaVistaVender.altoDelSelector(apaisado: apaisado, grande: false))
                 }
                 botonDeCobro()
             }
         }
+    }
+
+    /// La línea del total del pie fijo: qué se vende (chico, gris) y cuánto cuesta (grande, tabular).
+    private func totalDelPie(_ total: Double) -> some View {
+        let c: BtColores = piel.bt
+        let estimado: Bool = modelo.cotizacionEstimada
+        return HStack(alignment: .firstTextBaseline, spacing: BtEspacio.s3) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(modelo.resumenVenta)
+                    .btRol(BtLetra.callout)
+                    .foregroundStyle(c.text2)
+                    .lineLimit(2)
+                if estimado {
+                    Text(TaquillaSinSenal.estimadoRotulo)
+                        .btRol(BtLetra.caption)
+                        .foregroundStyle(c.warn)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(Formato.moneda(total))
+                .font(Tipografia.cifra(40))
+                .foregroundStyle(c.text1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityIdentifier("taquilla.vender.total")
+        }
+        // La cifra del pie no crece más allá de xxLarge: con letra enorme el botón de abajo no se queda sin lugar.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Total " + Formato.moneda(total) + ", " + modelo.resumenVenta + (estimado ? ", estimado" : ""))
     }
 
     /// El botón «Cobrar $X» (o, si falló la cotización, el aviso y «Calcular el total otra vez»). 64 pt de alto
@@ -709,7 +770,7 @@ struct TaquillaVenderView: View {
         } else {
             BotonPrincipal(
                 titulo: tituloDeCobrar,
-                icono: modelo.esCortesia ? "gift.fill" : "creditcard.fill",
+                icono: modelo.esCortesia ? "gift.fill" : (modelo.metodo == .efectivo ? "banknote.fill" : "creditcard.fill"),
                 cargando: modelo.cotizando,
                 alto: altoBoton,
                 tamano: grande ? 22 : 20

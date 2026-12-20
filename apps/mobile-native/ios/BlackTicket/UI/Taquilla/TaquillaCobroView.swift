@@ -55,7 +55,12 @@ struct TaquillaCobroHoja: View {
                     efectivoMixto: modelo.efectivoMixtoCobrado,
                     referencia: modelo.referenciaCobrada,
                     orden: ordenCobrada(cobro),
-                    entregar: entregar
+                    entregar: entregar,
+                    guardadaSinSenal: modelo.guardadaSinSenal,
+                    estimado: modelo.guardadaSinSenal && modelo.cotizacionEstimada,
+                    caja: modelo.cajaDeLaVenta,
+                    correo: TaquillaCompartir.correoRealDe(modelo.comprador),
+                    zona: modelo.oferta?.nombre ?? ""
                 ) {
                     modelo.nuevaVenta()
                     cerrar()
@@ -336,6 +341,15 @@ struct TaquillaCobroHoja: View {
         // TQ6-01: lo más grave primero: la terminal ya cobró y el servidor no registró la venta.
         if let incidente = modelo.incidente {
             TaquillaIncidenteAviso(incidente: incidente)
+        }
+        // T5: sin señal el total es una cuenta del teléfono; la venta se guarda y se envía sola.
+        if modelo.cotizacionEstimada {
+            BannerAviso(
+                texto: "Sin señal: la venta se guarda en este teléfono. " + TaquillaSinSenal.seEnviaSola + " "
+                    + TaquillaSinSenal.totalEstimado,
+                tipo: .aviso, tamano: 17
+            )
+            .accessibilityIdentifier("taquilla.cobro.sin-senal")
         }
         estadoDelTotal
         // TQ6-02: «Asientos apartados · N min», o el aviso de que otro aparato ya los tomó.

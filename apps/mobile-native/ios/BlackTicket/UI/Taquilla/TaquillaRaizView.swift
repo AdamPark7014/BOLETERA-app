@@ -2,11 +2,22 @@ import SwiftUI
 
 /// Interfaz de TAQUILLA (punto de venta en caja): Vender, Entregar, Corte y Perfil.
 ///
-/// La raíz de la app la pone con `.conPiel(.taquilla)` (ámbar sobre oscuro). Aquí solo se lee la piel.
+/// La raíz de la app la pone con `.conPiel(.taquilla)` (la piel ámbar de antes); esta capa la cambia por la v2 (Noche por
+/// omisión, Marfil si se elige: `conPielDeTaquilla`), igual que la Puerta. La raíz de la app no se toca.
+@MainActor
+struct TaquillaRaizView: View {
+    init() {}
+
+    var body: some View {
+        TaquillaContenedorView()
+            .conPielDeTaquilla()
+    }
+}
+
 /// Cada destino lleva su propio `NavigationStack`. Los modelos viven aquí para que el carrito, la búsqueda
 /// y el corte no se pierdan al cambiar de pestaña.
 @MainActor
-struct TaquillaRaizView: View {
+struct TaquillaContenedorView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     /// Teléfono horizontal: la barra de pestañas baja de alto para dejar sitio a la venta.
@@ -20,17 +31,23 @@ struct TaquillaRaizView: View {
     @State private var entregar = TaquillaEntregarModelo()
     @State private var corte = TaquillaCorteModelo()
     @State private var listo = false
+    @State private var eligiendoTema = false
+    /// T5: avisa cuando el teléfono pierde o recupera la red, para guardar ventas sin señal y enviarlas al volver.
+    @State private var red = TaquillaRedMonitor()
 
     init() {}
 
-    /// TQ3-09: las cuatro pestañas llevan UN solo color (el ámbar de la taquilla), como Promotor y Puerta llevan el suyo:
-    /// cuatro colores distintos competían con el acento de la caja y con el rojo/verde de las cifras.
-    private let items: [ItemPestana] = [
-        ItemPestana(id: "vender", titulo: "Vender", icono: "creditcard.fill", color: ColorModulo.ambar),
-        ItemPestana(id: "entregar", titulo: "Entregar", icono: "shippingbox.fill", color: ColorModulo.ambar),
-        ItemPestana(id: "corte", titulo: "Corte", icono: "banknote.fill", color: ColorModulo.ambar),
-        ItemPestana(id: "perfil", titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.ambar),
-    ]
+    /// v2: una sola marca. La pestaña activa va en oro de acción y las demás apagadas (sin cuatro colores de módulo).
+    private var items: [ItemPestana] {
+        let activa: Color = piel.acento
+        let apagada: Color = piel.tintaSuave
+        return [
+            ItemPestana(id: "vender", titulo: "Vender", icono: "creditcard.fill", color: seleccion == "vender" ? activa : apagada),
+            ItemPestana(id: "entregar", titulo: "Entregar", icono: "shippingbox.fill", color: seleccion == "entregar" ? activa : apagada),
+            ItemPestana(id: "corte", titulo: "Corte", icono: "banknote.fill", color: seleccion == "corte" ? activa : apagada),
+            ItemPestana(id: "perfil", titulo: "Perfil", icono: "person.crop.circle.fill", color: seleccion == "perfil" ? activa : apagada),
+        ]
+    }
 
     var body: some View {
         MarcoConBarra(
@@ -45,9 +62,31 @@ struct TaquillaRaizView: View {
         // TQ5-11: en iPad la letra de toda la taquilla nunca baja de «xxLarge»; en teléfono, de «large».
         .letraDeQuiosco()
         .task(id: claveSesion) { configurar() }
+        .onAppear {
+            red.iniciar(alCambiar: { (hay: Bool) in caja.cambioDeRed(hay: hay) })
+        }
+        .onDisappear { red.detener() }
+        // T5: con ventas guardadas se intenta enviarlas cada 30 s mientras la taquilla esté a la vista.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                if Task.isCancelled { break }
+                if caja.pendientesSinSenal > 0 { await caja.sincronizarCola() }
+            }
+        }
+        // Lo que el servidor registró de la cola cambia el corte y los lugares libres.
+        .onChange(of: caja.enviadasGeneracion) { _, _ in
+            Task {
+                await corte.cargar()
+                await vender.cargar()
+            }
+        }
         // Al retomar un turno se pide el resumen: la hoja de «cerrar ese turno» dice cuánto efectivo debe haber.
         .task(id: caja.retomado?.id ?? "") {
             if caja.retomado != nil { await corte.cargar() }
+        }
+        .hojaEleccion($eligiendoTema, titulo: "Tema de la taquilla", opciones: TaquillaTema.opciones) { (opcion: OpcionHoja) in
+            TaquillaTema.elegir(opcion)
         }
         .sheet(isPresented: abrirCajaPedida, onDismiss: { avisarTurnoRetomado() }) { hojaAbrirCaja }
         .sheet(item: retomadoPedido) { retomado in hojaRetomado(retomado) }
@@ -100,10 +139,20 @@ struct TaquillaRaizView: View {
                         inicio: caja.inicioDelTurno,
                         hayTurno: caja.abierta
                     ),
-                    avisoCierre: TaquillaTextos.avisoCajaAbierta(
-                        hayTurno: caja.abierta,
-                        efectivoEsperado: corte.estado.valor?.efectivoEsperado
-                    ),
+                    gruposExtra: [
+                        GrupoPerfil(
+                            titulo: "Pantalla",
+                            filas: [
+                                DatosFila(
+                                    titulo: "Tema",
+                                    icono: "circle.lefthalf.filled",
+                                    valor: TaquillaTema.nombreActual,
+                                    accion: { eligiendoTema = true }
+                                ),
+                            ]
+                        ),
+                    ],
+                    avisoCierre: avisoDeCierre,
                     extra: { AjustesEquipoView() }
                 )
                 .frame(maxWidth: TaquillaMostrador.anchoDeColumna(dosPaneles: dosPaneles))
@@ -116,6 +165,21 @@ struct TaquillaRaizView: View {
         .task(id: caja.turno?.sessionId ?? "") {
             if caja.abierta { await corte.cargar() }
         }
+    }
+
+    /// Lo que se le dice a quien va a cerrar sesión: la caja abierta y, si las hay, las ventas guardadas sin enviar.
+    private var avisoDeCierre: String? {
+        let avisoCaja: String? = TaquillaTextos.avisoCajaAbierta(
+            hayTurno: self.caja.abierta,
+            efectivoEsperado: corte.estado.valor?.efectivoEsperado
+        )
+        let n: Int = self.caja.pendientesSinSenal
+        if n == 0 { return avisoCaja }
+        let cola: String = n == 1
+            ? "Hay 1 venta guardada sin enviar. Entra otra vez con esta cuenta y con señal para que se envíe."
+            : "Hay \(n) ventas guardadas sin enviar. Entra otra vez con esta cuenta y con señal para que se envíen."
+        if let avisoCaja { return avisoCaja + " " + cola }
+        return cola
     }
 
     // MARK: Configuración

@@ -130,6 +130,8 @@ struct TaquillaCabecera: View {
     var compacta = false
     /// El subtítulo resumido para la cabecera compacta; sin él se usa `subtitulo`.
     var subtituloCorto: String? = nil
+    /// T5: ventas guardadas sin señal que todavía no llegan al servidor. Con alguna, la pastilla lo dice.
+    var pendientes: Int = 0
 
     var body: some View {
         let escala: CGFloat = Adaptable.escalaDeLetra(tamanoLetra)
@@ -142,8 +144,9 @@ struct TaquillaCabecera: View {
             : AnyLayout(HStackLayout(alignment: compacta ? .center : .top, spacing: 12))
         disposicion {
             VStack(alignment: .leading, spacing: 2) {
-                Text(titulo.uppercased())
-                    .font(Tipografia.titulo(compacta ? 26 : 36))
+                // v2: un título de pantalla, no un cartel. La cifra (el total) es lo que manda en Vender.
+                Text(titulo)
+                    .font(Tipografia.texto(compacta ? 22 : 26, .bold))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(compacta ? 1 : 2)
                     .minimumScaleFactor(0.7)
@@ -155,8 +158,11 @@ struct TaquillaCabecera: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            TaquillaSenalPildora(sinSenal: sinSenal)
-                .layoutPriority(1)
+            // v2: la pastilla solo sale cuando dice algo (sin señal o ventas por enviar); con señal y todo enviado no hay «En línea».
+            if sinSenal || pendientes > 0 {
+                TaquillaSenalPildora(sinSenal: sinSenal, pendientes: pendientes)
+                    .layoutPriority(1)
+            }
         }
     }
 }
@@ -165,22 +171,35 @@ struct TaquillaCabecera: View {
 struct TaquillaSenalPildora: View {
     @Environment(\.piel) private var piel
     let sinSenal: Bool
+    /// T5: ventas guardadas sin señal que esperan envío.
+    var pendientes: Int = 0
+
+    /// «Sin señal», «Sin señal · 2 por enviar» o «2 por enviar» (ya hay señal y se están mandando).
+    private var texto: String {
+        if pendientes > 0 {
+            let por: String = TaquillaSinSenal.textoPendientes(pendientes)
+            return sinSenal ? "Sin señal · " + por : por
+        }
+        return sinSenal ? "Sin señal" : "En línea"
+    }
 
     var body: some View {
-        let color: Color = sinSenal ? piel.aviso : piel.exito
+        // v2: el ámbar es solo para un problema real (sin señal o ventas sin enviar); «En línea» ya no se dibuja en verde.
+        let color: Color = (sinSenal || pendientes > 0) ? piel.aviso : piel.exito
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 10, height: 10)
-            // TQ7-06: «En línea» nunca se parte en dos renglones; si el renglón es muy angosto se ajusta.
-            Text(sinSenal ? "Sin señal" : "En línea")
+            // TQ7-06: la pastilla nunca se parte en dos renglones; si el renglón es muy angosto se ajusta.
+            Text(texto)
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(color.opacity(0.16), in: Capsule())
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("taquilla.senal")
     }
 }
 

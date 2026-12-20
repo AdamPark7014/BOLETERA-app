@@ -93,9 +93,10 @@ struct TaquillaRetomadoHoja: View {
                     Text(TaquillaTextos.etiquetaEnCaja)
                         .font(Tipografia.texto(19, .semibold))
                         .foregroundStyle(piel.tintaSuave)
+                    // Corte v2: lo que debe haber en la caja es un dato, en blanco y con cifras tabulares (no dorado).
                     Text(Formato.moneda(esperado))
-                        .font(Tipografia.cifra(compacta ? 44 : 56))
-                        .foregroundStyle(piel.acento)
+                        .btCifra(compacta ? BtLetra.money : BtLetra.moneyXL)
+                        .foregroundStyle(piel.bt.text1)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                 }

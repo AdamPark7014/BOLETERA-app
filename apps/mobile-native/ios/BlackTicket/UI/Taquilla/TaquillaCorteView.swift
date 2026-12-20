@@ -3,9 +3,11 @@ import SwiftUI
 /// Corte: cuánto efectivo debe haber en la caja, cómo va el turno y el cierre.
 /// Se actualiza solo cada 30 segundos mientras la pantalla está a la vista, y al jalar hacia abajo.
 ///
-/// El dinero (fondo, ventas, retiros, total) va en una tarjeta y los conteos («4 ventas», «0 cortesías») y la hora de
-/// inicio en otra: un conteo no se lee como una cifra de dinero. La hora va en 12 horas, como en el resto de la app.
-/// «Cerrar caja» es un botón de peligro con contorno rojo (menos peso que «Cobrar») y del ancho de la columna.
+/// Corte v2 (jerarquía móvil, §4.11): 1º «Efectivo que debe haber en caja», en blanco y grande (es un dato, no un éxito);
+/// 2º el desglose como lista, sin tarjeta; 3º «Retirar efectivo» y las últimas ventas. «Cerrar caja» es una acción final y
+/// NEUTRA (fondo oscuro, nunca verde ni el oro de acción) fija abajo. Con ventas sin enviar (T5) una tarjeta arriba lo dice,
+/// ofrece «Enviar ahora» y el cierre queda apagado con su porqué a la vista. Cada venta reciente trae un menú discreto
+/// «Reenviar boleto» (T4) y «Anular venta» (T3, con el PIN del gerente).
 @MainActor
 struct TaquillaCorteView: View {
     @Environment(\.piel) private var piel
@@ -14,6 +16,10 @@ struct TaquillaCorteView: View {
     let modelo: TaquillaCorteModelo
 
     @State private var mostrarRetiro = false
+    /// T3: la venta que se va a anular (la hoja pide el PIN del gerente).
+    @State private var ventaParaAnular: TaquillaVentaParaAnular?
+    /// T4: la venta cuyo boleto se reenvía.
+    @State private var boletoParaDar: TaquillaBoletoParaDar?
 
     /// Cambia cuando cambia la cuenta o el turno: el ciclo de refresco vuelve a empezar.
     private var claveTarea: String {
@@ -32,7 +38,7 @@ struct TaquillaCorteView: View {
             GeometryReader { (geo: GeometryProxy) in
                 let dos: Bool = dosPaneles(ancho: geo.size.width)
                 ScrollView {
-                    VStack(spacing: 14) {
+                    VStack(spacing: BtEspacio.s4) {
                         TaquillaCabecera(titulo: "Corte", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal)
                         contenido(dosPaneles: dos)
                     }
@@ -54,6 +60,16 @@ struct TaquillaCorteView: View {
             hojaCierre(base)
         }
         .sheet(isPresented: $mostrarRetiro) { hojaRetiro }
+        // T3: tras anular, el corte se vuelve a pedir (la venta anulada ya no cuenta ni aparece).
+        .hojaAnularVenta(
+            $ventaParaAnular,
+            servicio: caja.servicio,
+            sessionId: caja.turno?.sessionId
+        ) { (_: TaquillaAnulada) in
+            Task { await modelo.cargar() }
+        }
+        // T4: reenviar el boleto de una venta del turno.
+        .hojaDarBoleto($boletoParaDar, servicio: caja.servicio, terminalId: caja.terminal?.id)
         // «Cerrar ese turno y abrir uno nuevo» (hoja de turno retomado) deja el cierre listo al llegar aquí.
         .onChange(of: caja.cierreRetomadoPendiente, initial: true) { _, pendiente in
             if pendiente { abrirCierreDeTurnoRetomado() }
@@ -71,8 +87,10 @@ struct TaquillaCorteView: View {
     }
 
     /// La hoja de cierre se presenta CON su base (el efectivo que debe haber y el umbral del PIN) tomada del mismo resumen
-    /// que Corte tiene a la vista: no hay un valor aparte que pueda estar sin cargar (TQ3-03).
+    /// que Corte tiene a la vista: no hay un valor aparte que pueda estar sin cargar (TQ3-03). Con ventas sin enviar no se
+    /// abre: el aviso de la barra de abajo dice por qué.
     private func empezarCierre(con resumen: TaquillaResumen) {
+        if !TaquillaCorteV2.puedeCerrar(pendientes: caja.pendientesSinSenal) { return }
         modelo.empezarCierre(con: resumen)
     }
 
@@ -107,21 +125,18 @@ struct TaquillaCorteView: View {
             }
         }
         if caja.abierta {
+            // T5: lo vendido sin señal, arriba de todo: es lo primero que hay que resolver.
+            if !caja.cola.estaVacia {
+                tarjetaSinEnviar
+            }
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestran los datos de la última vez.", tipo: .aviso, tamano: 17)
             }
             switch modelo.estado {
             case .inicial, .cargando:
-                TaquillaCargando(texto: "Cargando el corte…")
+                esqueletoDelCorte
             case .fallo(let mensaje, let sinSenal):
-                TaquillaMensaje(
-                    icono: sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill",
-                    titulo: sinSenal ? "Sin señal" : "No se pudo cargar",
-                    detalle: mensaje,
-                    tono: .aviso,
-                    accionTitulo: "Reintentar",
-                    accion: { Task { await modelo.cargar() } }
-                )
+                estadoDeFallo(mensaje: mensaje, sinSenal: sinSenal)
             case .listo(let resumen):
                 resumenDelTurno(resumen, dosPaneles: dosPaneles)
             }
@@ -130,24 +145,184 @@ struct TaquillaCorteView: View {
         }
     }
 
+    /// Cargando: la forma de lo que va a llegar (la cifra, el desglose y el pie), no una rueda sola.
+    private var esqueletoDelCorte: some View {
+        VStack(alignment: .leading, spacing: BtEspacio.s5) {
+            Esqueleto(ancho: 220, alto: 18, radio: 8)
+            Esqueleto(ancho: 280, alto: 56, radio: 12)
+            VStack(spacing: BtEspacio.s3) {
+                Esqueleto(alto: 20, radio: 8)
+                Esqueleto(alto: 20, radio: 8)
+                Esqueleto(alto: 20, radio: 8)
+                Esqueleto(alto: 20, radio: 8)
+            }
+            Esqueleto(alto: BtTamano.botonQuiosco, radio: BtRadio.pill)
+        }
+        .padding(.top, BtEspacio.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Cargando el corte")
+    }
+
+    /// Sin señal, error o sin permiso (403): cada uno con su palabra. Solo los dos primeros se reintentan.
+    @ViewBuilder
+    private func estadoDeFallo(mensaje: String, sinSenal: Bool) -> some View {
+        let colores: BtColores = piel.bt
+        let sinPermiso: Bool = modelo.sinPermiso
+        let icono: String = sinPermiso ? "ph_lock" : (sinSenal ? "ph_wifi_slash" : "ph_warning")
+        let titulo: String = sinPermiso ? TaquillaCorteV2.tituloSinPermiso : (sinSenal ? "Sin señal" : "No se pudo cargar")
+        VStack(spacing: BtEspacio.s3) {
+            IconoBT(icono, tam: BtTamano.iconoVacio)
+                .foregroundStyle(sinPermiso || sinSenal ? colores.warn : colores.danger)
+            Text(titulo)
+                .btRol(BtLetra.headline)
+                .foregroundStyle(colores.text1)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(mensaje)
+                .btRol(BtLetra.body)
+                .foregroundStyle(colores.text2)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if !sinPermiso {
+                BotonBT(
+                    titulo: "Reintentar", estilo: .secundario, icono: "ph_arrow_clockwise",
+                    alto: BtTamano.botonQuiosco, tamano: 19
+                ) {
+                    Task { await modelo.cargar() }
+                }
+                .accessibilityIdentifier("taquilla.corte.reintentar")
+                .padding(.top, BtEspacio.s2)
+            }
+        }
+        .padding(.horizontal, BtEspacio.s5)
+        .padding(.vertical, BtEspacio.s7)
+        .frame(maxWidth: .infinity)
+    }
+
     private var cajaCerrada: some View {
-        VStack(spacing: 14) {
-            TaquillaMensaje(
-                icono: "lock.fill",
-                titulo: "Caja cerrada",
-                detalle: "Abre la caja para vender y ver el corte del turno.",
-                accionTitulo: "Abrir caja",
-                accion: { caja.pedirApertura = true }
-            )
+        let colores: BtColores = piel.bt
+        return VStack(spacing: BtEspacio.s5) {
+            VStack(spacing: BtEspacio.s3) {
+                IconoBT("ph_lock", tam: BtTamano.iconoVacio)
+                    .foregroundStyle(colores.text2)
+                Text("Caja cerrada")
+                    .btRol(BtLetra.headline)
+                    .foregroundStyle(colores.text1)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Abre la caja para vender y ver el corte del turno.")
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                BotonBT(
+                    titulo: "Abrir caja", estilo: .primario, icono: "ph_lock_open",
+                    alto: BtTamano.botonQuiosco, tamano: 19
+                ) {
+                    caja.pedirApertura = true
+                }
+                .padding(.top, BtEspacio.s2)
+            }
+            .padding(.horizontal, BtEspacio.s5)
+            .padding(.vertical, BtEspacio.s7)
+            .frame(maxWidth: .infinity)
             if let ultimo = modelo.ultimoCierre {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: BtEspacio.s2) {
                     Text("Último corte")
-                        .font(Tipografia.texto(17, .semibold))
-                        .foregroundStyle(piel.tintaSuave)
+                        .btRol(BtLetra.subhead)
+                        .foregroundStyle(colores.text1)
+                        .accessibilityAddTraits(.isHeader)
                     TaquillaReporteCierre(cierre: ultimo)
                 }
             }
         }
+    }
+
+    // MARK: Ventas sin enviar (T5)
+
+    /// «3 ventas sin enviar · $450.00»: lo vendido sin señal que el servidor todavía no tiene. «Enviar ahora» las manda; las
+    /// que el servidor rechazó salen con su motivo, «Reintentar» y el aviso para el supervisor. Mientras haya alguna no se
+    /// puede cerrar la caja.
+    private var tarjetaSinEnviar: some View {
+        let colores: BtColores = piel.bt
+        let rechazadas: [TaquillaVentaEnCola] = caja.rechazadasSinSenal
+        let errores: [String] = rechazadas.compactMap { (v: TaquillaVentaEnCola) -> String? in v.error }
+        let porEnviar: Int = max(0, caja.pendientesSinSenal - rechazadas.count)
+        let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+        return VStack(alignment: .leading, spacing: BtEspacio.s3) {
+            HStack(alignment: .top, spacing: BtEspacio.s3) {
+                IconoBT("ph_cloud_slash", tam: 24)
+                    .foregroundStyle(colores.warn)
+                VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                    Text(TaquillaCorteV2.titularSinEnviar(cantidad: caja.pendientesSinSenal, total: caja.totalSinEnviar))
+                        .btRol(BtLetra.bodyStrong)
+                        .foregroundStyle(colores.text1)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(TaquillaCorteV2.ayudaSinEnviar(hayRechazadas: !rechazadas.isEmpty))
+                        .btRol(BtLetra.body)
+                        .foregroundStyle(colores.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ForEach(rechazadas) { (venta: TaquillaVentaEnCola) in
+                filaRechazada(venta, colores: colores)
+            }
+            if let nota = TaquillaCorteV2.notaParaSupervisor(errores: errores) {
+                Text(nota)
+                    .btRol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text1)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if porEnviar > 0 {
+                BotonBT(
+                    titulo: caja.sincronizando ? "Enviando…" : "Enviar ahora",
+                    estilo: .secundario, icono: "ph_cloud_arrow_up", cargando: caja.sincronizando,
+                    alto: BtTamano.botonQuiosco, tamano: 19
+                ) {
+                    Task { await caja.sincronizarCola() }
+                }
+                .accessibilityIdentifier("taquilla.corte.enviar-ahora")
+            }
+            if !rechazadas.isEmpty {
+                BotonBT(
+                    titulo: caja.sincronizando ? "Enviando…" : "Reintentar",
+                    estilo: .secundario, icono: "ph_arrow_clockwise", cargando: caja.sincronizando,
+                    alto: BtTamano.botonQuiosco, tamano: 19
+                ) {
+                    Task { await caja.sincronizarCola(reintentarRechazadas: true) }
+                }
+                .accessibilityIdentifier("taquilla.corte.reintentar-rechazadas")
+            }
+        }
+        .padding(BtEspacio.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colores.warnWash, in: forma)
+        .overlay(forma.stroke(colores.warn.opacity(0.55), lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("taquilla.corte.sin-enviar")
+    }
+
+    private func filaRechazada(_ venta: TaquillaVentaEnCola, colores: BtColores) -> some View {
+        VStack(alignment: .leading, spacing: BtEspacio.s1) {
+            Text(TaquillaCorteV2.lineaDeVentaEnCola(venta))
+                .btRol(BtLetra.bodyStrong)
+                .foregroundStyle(colores.text1)
+                .fixedSize(horizontal: false, vertical: true)
+            if let error = venta.error {
+                HStack(alignment: .top, spacing: BtEspacio.s2) {
+                    IconoBT("ph_warning_circle", tam: 20)
+                        .foregroundStyle(colores.danger)
+                    Text(error)
+                        .btRol(BtLetra.body)
+                        .foregroundStyle(colores.text1)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(.top, BtEspacio.s1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Resumen
@@ -156,63 +331,47 @@ struct TaquillaCorteView: View {
     @ViewBuilder
     private func resumenDelTurno(_ r: TaquillaResumen, dosPaneles: Bool) -> some View {
         if dosPaneles {
-            HStack(alignment: .top, spacing: Esp.l) {
-                panelDelDinero(r, dosPaneles: true)
+            HStack(alignment: .top, spacing: BtEspacio.s6) {
+                panelDelDinero(r)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 panelDeAcciones(r, dosPaneles: true)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         } else {
-            VStack(spacing: 14) {
-                panelDelDinero(r, dosPaneles: false)
+            VStack(alignment: .leading, spacing: BtEspacio.s6) {
+                panelDelDinero(r)
                 panelDeAcciones(r, dosPaneles: false)
             }
         }
     }
 
-    /// Lo que ya se juntó: el efectivo que debe haber, el dinero del turno, los conteos y el aviso de turno largo.
-    private func panelDelDinero(_ r: TaquillaResumen, dosPaneles: Bool) -> some View {
-        VStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
+    /// Lo que ya se juntó: el efectivo que debe haber (el dato), su desglose, los conteos y el aviso de turno largo.
+    private func panelDelDinero(_ r: TaquillaResumen) -> some View {
+        let colores: BtColores = piel.bt
+        return VStack(alignment: .leading, spacing: BtEspacio.s5) {
+            VStack(alignment: .leading, spacing: BtEspacio.s1) {
                 Text("Efectivo que debe haber en caja")
-                    .font(Tipografia.texto(19, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
+                    .btRol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                // La cifra es un dato, no un éxito: blanca (tinta), nunca verde ni dorada.
                 Text(Formato.moneda(r.efectivoEsperado))
-                    .font(dosPaneles ? Tipografia.fijo(64).monospacedDigit() : Tipografia.cifra(56))
-                    .foregroundStyle(piel.acento)
+                    .btCifra(BtLetra.moneyXL)
+                    .foregroundStyle(colores.text1)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Text("Fondo más ventas en efectivo, menos retiros.")
-                    .font(Tipografia.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .tarjeta(piel)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
 
-            VStack(spacing: 12) {
-                TaquillaFilaDato(titulo: "Fondo inicial", valor: Formato.moneda(r.fondo))
-                TaquillaFilaDato(titulo: "Ventas en efectivo", valor: Formato.moneda(r.efectivo))
-                if r.retiros > 0.004 {
-                    TaquillaFilaDato(titulo: "Retiros", valor: "−" + Formato.moneda(r.retiros), color: piel.aviso)
-                }
-                TaquillaFilaDato(titulo: "Ventas con tarjeta", valor: Formato.moneda(r.tarjeta))
-                Divider().overlay(piel.borde)
-                TaquillaFilaDato(titulo: "Total vendido", valor: Formato.moneda(r.ventaTotal), resaltar: true)
-            }
-            .tarjeta(piel)
+            desgloseDelDinero(r, colores: colores)
 
-            // Conteos y hora: aparte del dinero.
-            VStack(alignment: .leading, spacing: 12) {
-                if r.inicio != nil || caja.inicioDelTurno != nil {
-                    Text(TaquillaTextos.desdeCuando(inicio: r.inicio ?? caja.inicioDelTurno))
-                        .font(Tipografia.texto(17))
-                        .foregroundStyle(piel.tintaSuave)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                TaquillaFilaDato(titulo: "Ventas del turno", valor: TaquillaTextos.conteoVentas(r.transacciones))
-                TaquillaFilaDato(titulo: "Cortesías", valor: TaquillaTextos.conteoCortesias(r.cortesias))
-            }
-            .tarjeta(piel)
+            // El turno, en un solo renglón: desde cuándo, cuántas ventas y cortesías (un conteo no se lee como dinero).
+            conteosDelTurno(r)
 
             if TaquillaTurno.demasiadoLargo(r.inicio ?? caja.inicioDelTurno) {
                 BannerAviso(
@@ -224,15 +383,60 @@ struct TaquillaCorteView: View {
         }
     }
 
+    /// Fondo, ventas en efectivo y retiros (lo que arma la cifra de arriba); aparte, tarjeta y el total vendido. Lista simple:
+    /// etiqueta a la izquierda, monto tabular a la derecha, sin tarjeta contenedora.
+    private func desgloseDelDinero(_ r: TaquillaResumen, colores: BtColores) -> some View {
+        VStack(alignment: .leading, spacing: BtEspacio.s3) {
+            filaDeDinero("Fondo inicial", Formato.moneda(r.fondo), colores: colores)
+            filaDeDinero("Ventas en efectivo", Formato.moneda(r.efectivo), colores: colores)
+            if r.retiros > 0.004 {
+                filaDeDinero("Retiros", "−" + Formato.moneda(r.retiros), colores: colores)
+            }
+            Rectangle()
+                .fill(colores.hairline)
+                .frame(height: 1)
+                .accessibilityHidden(true)
+            filaDeDinero("Ventas con tarjeta", Formato.moneda(r.tarjeta), colores: colores)
+            filaDeDinero("Total vendido", Formato.moneda(r.ventaTotal), colores: colores, fuerte: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func filaDeDinero(_ titulo: String, _ valor: String, colores: BtColores, fuerte: Bool = false) -> some View {
+        EtiquetaValorBT(espacio: BtEspacio.s3) {
+            Text(titulo)
+                .btRol(fuerte ? BtLetra.bodyStrong : BtLetra.body)
+                .foregroundStyle(fuerte ? colores.text1 : colores.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        } valor: {
+            Text(valor)
+                .btCifra(fuerte ? BtLetra.headline : BtLetra.bodyStrong)
+                .foregroundStyle(colores.text1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func conteosDelTurno(_ r: TaquillaResumen) -> some View {
+        var partes: [String] = []
+        if r.inicio != nil || caja.inicioDelTurno != nil {
+            partes.append(TaquillaTextos.desdeCuando(inicio: r.inicio ?? caja.inicioDelTurno))
+        }
+        partes.append(TaquillaTextos.conteoVentas(r.transacciones))
+        partes.append(TaquillaTextos.conteoCortesias(r.cortesias))
+        return TaquillaLineaDePartes(texto: TaquillaTextos.unir(partes), tamano: 16)
+    }
+
     /// Lo que se hace con la caja: «Retirar efectivo» (de 420 pt como máximo en un iPad) y las últimas ventas.
     private func panelDeAcciones(_ r: TaquillaResumen, dosPaneles: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: BtEspacio.s6) {
             // TQ3-11: con letra grande el texto baja a dos renglones y necesita más alto para no tocar el borde.
             BotonSecundario(
                 // TQ3-11: «Retirar efectivo» cabe en un renglón con letra grande; «de la caja» sobraba.
                 titulo: "Retirar efectivo",
-                icono: "arrow.down.to.line",
-                alto: Adaptable.esLetraGrande(tamanoLetra) ? 88 : 64,
+                icono: "ph_download_simple",
+                alto: Adaptable.esLetraGrande(tamanoLetra) ? 88 : BtTamano.botonQuiosco,
                 tamano: 19
             ) {
                 modelo.empezarRetiro()
@@ -247,43 +451,101 @@ struct TaquillaCorteView: View {
         }
     }
 
+    // MARK: Últimas ventas
+
     private func recientes(_ ventas: [TaquillaVentaReciente]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let colores: BtColores = piel.bt
+        return VStack(alignment: .leading, spacing: BtEspacio.s2) {
             Text("Últimas ventas")
-                .font(Tipografia.texto(17, .semibold))
-                .foregroundStyle(piel.tintaSuave)
+                .btRol(BtLetra.subhead)
+                .foregroundStyle(colores.text1)
+                .accessibilityAddTraits(.isHeader)
             if ventas.isEmpty {
-                Text("Todavía no hay ventas en este turno.")
-                    .font(Tipografia.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
-                    .tarjeta(piel)
+                sinVentas(colores)
             } else {
-                ForEach(ventas) { venta in
-                    filaVenta(venta)
+                VStack(spacing: 0) {
+                    ForEach(ventas) { (venta: TaquillaVentaReciente) in
+                        filaVenta(venta, colores: colores)
+                        if venta.id != ventas.last?.id {
+                            Rectangle()
+                                .fill(colores.hairline)
+                                .frame(height: 1)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func filaVenta(_ venta: TaquillaVentaReciente) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(venta.funcion.isEmpty ? "Venta" : venta.funcion)
-                    .font(Tipografia.texto(19, .semibold))
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(2)
-                // TQ3-11: «1:25 p. m. · 1 boleto · Efectivo» en un renglón o una parte por renglón; sin «·» colgado.
-                TaquillaLineaDePartes(texto: detalle(de: venta))
+    /// Vacío: todavía no se cobra nada en este turno.
+    private func sinVentas(_ colores: BtColores) -> some View {
+        HStack(alignment: .top, spacing: BtEspacio.s3) {
+            IconoBT("ph_receipt", tam: 28)
+                .foregroundStyle(colores.text2)
+            VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                Text(TaquillaCorteV2.tituloSinVentas)
+                    .btRol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text1)
+                Text(TaquillaCorteV2.detalleSinVentas)
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(Formato.moneda(venta.total))
-                .font(Tipografia.cifra(24, .semibold))
-                .foregroundStyle(piel.tinta)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
         }
-        .tarjeta(piel, relleno: 14)
+        .padding(.vertical, BtEspacio.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private func filaVenta(_ venta: TaquillaVentaReciente, colores: BtColores) -> some View {
+        HStack(alignment: .center, spacing: BtEspacio.s2) {
+            HStack(alignment: .firstTextBaseline, spacing: BtEspacio.s3) {
+                VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                    Text(venta.funcion.isEmpty ? "Venta" : venta.funcion)
+                        .btRol(BtLetra.bodyStrong)
+                        .foregroundStyle(colores.text1)
+                        .lineLimit(2)
+                    // TQ3-11: «1:25 p. m. · 1 boleto · Efectivo» en un renglón o una parte por renglón; sin «·» colgado.
+                    TaquillaLineaDePartes(texto: detalle(de: venta), tamano: 16)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(Formato.moneda(venta.total))
+                    .btCifra(BtLetra.subhead)
+                    .foregroundStyle(colores.text1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .accessibilityElement(children: .combine)
+            menuDeVenta(venta, colores: colores)
+        }
+        .padding(.vertical, BtEspacio.s2)
+        .frame(minHeight: BtTamano.fila)
+    }
+
+    /// Lo que se puede hacer con una venta del turno, sin cargar la fila con botones: un menú de tres puntos de 56 pt.
+    /// «Reenviar boleto» (T4) y, aparte y en rojo, «Anular venta» (T3: la hoja pide el PIN del gerente).
+    private func menuDeVenta(_ venta: TaquillaVentaReciente, colores: BtColores) -> some View {
+        Menu {
+            Button {
+                boletoParaDar = TaquillaCorteV2.paraDar(venta)
+            } label: {
+                Label(TaquillaCorteV2.textoReenviar, systemImage: "paperplane")
+            }
+            Button(role: .destructive) {
+                ventaParaAnular = TaquillaCorteV2.paraAnular(venta)
+            } label: {
+                Label(TaquillaCorteV2.textoAnular, systemImage: "trash")
+            }
+        } label: {
+            IconoBT("ph_dots_three_vertical", tam: 24)
+                .foregroundStyle(colores.text2)
+                .frame(width: 56, height: 56)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Acciones de la venta " + venta.folio)
+        .accessibilityIdentifier("taquilla.corte.venta.acciones." + venta.id)
     }
 
     private func detalle(de venta: TaquillaVentaReciente) -> String {
@@ -298,19 +560,37 @@ struct TaquillaCorteView: View {
 
     // MARK: Cerrar
 
-    /// «Cerrar caja»: botón de peligro (contorno y letra rojos), del ancho de la columna y con menos peso que «Cobrar».
-    /// En un iPad el botón mide 420 pt como máximo y queda pegado a la izquierda, bajo «Efectivo que debe haber en caja»
-    /// (lo que se cuenta antes de cerrar); de pie sigue siendo del ancho de la columna.
+    /// «Cerrar caja»: acción final y NEUTRA (superficie oscura, letra clara; nunca verde ni el oro de acción), del ancho de la
+    /// columna. En un iPad mide 420 pt como máximo y queda pegado a la izquierda, bajo «Efectivo que debe haber en caja»; de
+    /// pie es del ancho de la columna. Con ventas sin enviar (T5) queda apagado y, justo encima, dice por qué: nunca se apaga
+    /// en silencio.
     @ViewBuilder
     private func barraCerrar(dosPaneles: Bool) -> some View {
         if caja.abierta, let resumen = modelo.estado.valor {
             let columna: CGFloat = TaquillaMostrador.anchoDeColumna(dosPaneles: dosPaneles) - 2 * Esp.margen
             let ancho: CGFloat = dosPaneles ? TaquillaMostrador.anchoBoton : columna
+            let pendientes: Int = caja.pendientesSinSenal
+            let colores: BtColores = piel.bt
             TaquillaBarraInferior {
-                BotonSecundario(titulo: "Cerrar caja", icono: "lock.fill", color: piel.peligroTexto, alto: 64, tamano: 19) {
-                    empezarCierre(con: resumen)
+                VStack(alignment: .leading, spacing: BtEspacio.s2) {
+                    if let aviso = TaquillaCorteV2.avisoNoCerrar(pendientes: pendientes) {
+                        HStack(alignment: .top, spacing: BtEspacio.s2) {
+                            IconoBT("ph_warning_circle", tam: 20)
+                                .foregroundStyle(colores.warn)
+                            Text(aviso)
+                                .btRol(BtLetra.body)
+                                .foregroundStyle(colores.text1)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("taquilla.corte.no-cerrar")
+                    }
+                    TaquillaBotonNeutro(titulo: "Cerrar caja", icono: "ph_lock") {
+                        empezarCierre(con: resumen)
+                    }
+                    .disabled(!TaquillaCorteV2.puedeCerrar(pendientes: pendientes))
+                    .accessibilityIdentifier("taquilla.corte.cerrar-caja")
                 }
-                .accessibilityIdentifier("taquilla.corte.cerrar-caja")
                 .frame(maxWidth: ancho)
                 .frame(maxWidth: columna, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -329,37 +609,94 @@ struct TaquillaCorteView: View {
     }
 }
 
+// MARK: Piezas del Corte v2
+
+extension Text {
+    /// Un rol de `BtLetra` para una cifra de dinero: dígitos del mismo ancho (tabulares) aunque el rol no los pida, así los
+    /// montos de una lista quedan alineados.
+    func btCifra(_ rol: BtRolLetra) -> some View {
+        self
+            .font(rol.font.monospacedDigit())
+            .tracking(rol.tracking)
+            .lineSpacing(max(0, rol.interlinea - rol.tamano))
+    }
+}
+
+/// Botón de una acción final y neutra («Cerrar caja»): superficie 4 con letra clara. No usa el oro (que es de la acción
+/// principal de cada pantalla), ni el verde (que dice «bien») ni el rojo (que dice «peligro»). Apagado se ve como contorno
+/// con letra apagada, nunca como un relleno gris que parezca roto.
+@MainActor
+struct TaquillaBotonNeutro: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.isEnabled) private var habilitado
+    let titulo: String
+    var icono: String? = nil
+    var cargando = false
+    var alto: CGFloat = BtTamano.botonQuiosco
+    let accion: () -> Void
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        Button {
+            if cargando { return }
+            accion()
+        } label: {
+            HStack(spacing: BtEspacio.s2) {
+                if cargando {
+                    ProgressView().tint(colores.text1)
+                } else if let icono {
+                    IconoBT(icono, tam: 20)
+                }
+                Text(titulo)
+                    .btRol(BtLetra.bodyStrong)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.85)
+            }
+            .padding(.vertical, BtEspacio.s2)
+        }
+        .buttonStyle(BtEstiloBoton(tipo: .tonal, colores: colores, habilitado: habilitado || cargando, alto: alto))
+        .accessibilityLabel(titulo)
+    }
+}
+
 // MARK: Reporte
 
-/// Esperado, contado y diferencia de un corte ya hecho.
+/// Esperado, contado y diferencia de un corte ya hecho. La diferencia va en verde si cuadra y en ámbar si no (nunca verde
+/// cuando hay diferencia).
 @MainActor
 struct TaquillaReporteCierre: View {
     @Environment(\.piel) private var piel
     let cierre: TaquillaCierre
 
     private var colorDiferencia: Color {
-        if abs(cierre.diferencia) < 0.005 { return piel.exito }
-        return cierre.diferencia > 0 ? piel.aviso : piel.peligro
+        let colores: BtColores = piel.bt
+        if abs(cierre.diferencia) < 0.005 { return colores.success }
+        return colores.warn
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let colores: BtColores = piel.bt
+        VStack(alignment: .leading, spacing: BtEspacio.s3) {
             TaquillaFilaDato(titulo: "Efectivo esperado", valor: Formato.moneda(cierre.esperado))
             TaquillaFilaDato(titulo: "Efectivo contado", valor: Formato.moneda(cierre.contado))
-            EtiquetaValorBT(espacio: 12) {
+            EtiquetaValorBT(espacio: BtEspacio.s3) {
                 Text(TaquillaCorteLogica.etiqueta(cierre.diferencia))
-                    .font(Tipografia.texto(19, .bold))
+                    .btRol(BtLetra.bodyStrong)
                     .foregroundStyle(colorDiferencia)
                     .fixedSize(horizontal: false, vertical: true)
             } valor: {
                 Text(Formato.moneda(abs(cierre.diferencia)))
-                    .font(Tipografia.cifra(32))
+                    .btCifra(BtLetra.figure)
                     .foregroundStyle(colorDiferencia)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
             .accessibilityElement(children: .combine)
-            Divider().overlay(piel.borde)
+            Rectangle()
+                .fill(colores.hairline)
+                .frame(height: 1)
+                .accessibilityHidden(true)
             TaquillaFilaDato(titulo: "Total vendido", valor: Formato.moneda(cierre.ventaTotal))
             TaquillaFilaDato(titulo: "Ventas", valor: Formato.entero(cierre.transacciones))
         }
@@ -373,10 +710,12 @@ struct TaquillaReporteCierre: View {
 /// El PIN de gerente solo aparece si la diferencia pasa del umbral del servidor.
 ///
 /// TQ3-02: el teclado completo y el campo del PIN se ven SIN desplazar (reparto de `TaquillaHojaDinero`); «Cancelar» va
-/// en el título y abajo queda un solo botón, «Cerrar caja», como inset real de la hoja. En horizontal y en iPad el
-/// resumen va a la izquierda y el teclado a la derecha.
+/// en el título y abajo queda un solo botón. En horizontal y en iPad el resumen va a la izquierda y el teclado a la derecha.
 /// TQ3-03: «Debe haber» sale de `base`, la misma cifra que Corte dibuja («Efectivo que debe haber en caja»): viaja con la
 /// hoja y, mientras está abierta, sigue al último resumen. Nunca es un valor aparte que pueda estar sin cargar.
+///
+/// Corte v2 (§4.11): «Contado» en grande y «Diferencia» EN VIVO debajo: verde con «cuadra», ámbar si no (con un ícono, no
+/// solo color); el botón de abajo es neutro y, si hay diferencia, nombra la consecuencia («Cerrar con diferencia de −$20.00»).
 @MainActor
 struct TaquillaCierreHoja: View {
     @Environment(\.piel) private var piel
@@ -413,6 +752,10 @@ struct TaquillaCierreHoja: View {
         return TaquillaCorteLogica.diferencia(contado: c, esperado: esperado)
     }
 
+    private var tono: TaquillaTonoDiferencia {
+        return TaquillaCorteV2.tono(contado: contado, esperado: esperado)
+    }
+
     private var pedirPin: Bool {
         if modelo.pinFallo == .invalido { return true }
         guard let c = contado else { return false }
@@ -425,9 +768,14 @@ struct TaquillaCierreHoja: View {
         return true
     }
 
+    /// Verde SOLO si cuadra; ámbar con cualquier diferencia; sin contar, el gris de apoyo.
     private var colorDiferencia: Color {
-        if abs(diferencia) < 0.005 { return piel.exito }
-        return diferencia > 0 ? piel.aviso : piel.peligro
+        let colores: BtColores = piel.bt
+        switch tono {
+        case .cuadra: return colores.success
+        case .noCuadra: return colores.warn
+        case .sinContar: return colores.text2
+        }
     }
 
     var body: some View {
@@ -466,7 +814,8 @@ struct TaquillaCierreHoja: View {
     }
 
     private func encabezado(compacto: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let colores: BtColores = piel.bt
+        return VStack(alignment: .leading, spacing: BtEspacio.s2) {
             TaquillaTituloHoja(
                 titulo: "CERRAR CAJA",
                 tamano: compacto ? 28 : 34,
@@ -476,12 +825,25 @@ struct TaquillaCierreHoja: View {
             }
             if !compacto {
                 Text("Cuenta el efectivo del cajón y escríbelo aquí.")
-                    .font(Tipografia.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            TaquillaFilaDato(titulo: "Debe haber", valor: Formato.moneda(esperado), resaltar: true)
-                .tarjeta(piel, relleno: compacto ? 12 : 16)
+            // Lo que debe haber: un dato (blanco), en una fila, sin tarjeta.
+            EtiquetaValorBT(espacio: BtEspacio.s3) {
+                Text("Debe haber")
+                    .btRol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } valor: {
+                Text(Formato.moneda(esperado))
+                    .btCifra(BtLetra.subhead)
+                    .foregroundStyle(colores.text1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .accessibilityElement(children: .combine)
+            .padding(.vertical, compacto ? BtEspacio.s1 : BtEspacio.s2)
             tarjetaContado(compacto: compacto)
             if let error = modelo.errorCierre {
                 BannerAviso(texto: error, tipo: .error, tamano: 17)
@@ -493,13 +855,15 @@ struct TaquillaCierreHoja: View {
         }
     }
 
-    /// El efectivo contado, su diferencia y, a un lado, el cambio entre teclear el total y contar por billetes.
+    /// El efectivo contado (grande), su diferencia en vivo y, a un lado, el cambio entre teclear el total y contar por billetes.
     private func tarjetaContado(compacto: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let colores: BtColores = piel.bt
+        let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+        return VStack(alignment: .leading, spacing: BtEspacio.s1) {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 8) {
+                HStack(alignment: .center, spacing: BtEspacio.s2) {
                     etiquetaContado
-                    Spacer(minLength: 8)
+                    Spacer(minLength: BtEspacio.s2)
                     botonConteo
                 }
                 VStack(alignment: .leading, spacing: 0) {
@@ -508,25 +872,44 @@ struct TaquillaCierreHoja: View {
                 }
             }
             Text(TaquillaDinero.montoTecleado(contadoTexto))
-                .font(Tipografia.cifra(compacto ? 40 : 52))
-                .foregroundStyle(piel.tinta)
+                .btCifra(compacto ? BtLetra.money : BtLetra.moneyXL)
+                .foregroundStyle(colores.text1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            textoDiferencia
+            lineaDeDiferencia(compacto: compacto)
         }
-        .tarjeta(piel, relleno: compacto ? 12 : 16)
+        .padding(compacto ? BtEspacio.s3 : BtEspacio.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(fondoDeContado(colores), in: forma)
+        .overlay(forma.stroke(bordeDeContado(colores), lineWidth: 1))
+    }
+
+    private func fondoDeContado(_ colores: BtColores) -> Color {
+        switch tono {
+        case .cuadra: return colores.successWash
+        case .noCuadra: return colores.warnWash
+        case .sinContar: return colores.surface2
+        }
+    }
+
+    private func bordeDeContado(_ colores: BtColores) -> Color {
+        switch tono {
+        case .cuadra: return colores.success.opacity(0.55)
+        case .noCuadra: return colores.warn.opacity(0.55)
+        case .sinContar: return colores.hairline
+        }
     }
 
     private var etiquetaContado: some View {
         Text("Efectivo contado")
-            .font(Tipografia.texto(17, .semibold))
-            .foregroundStyle(piel.tintaSuave)
+            .btRol(BtLetra.bodyStrong)
+            .foregroundStyle(piel.bt.text2)
     }
 
     private var botonConteo: some View {
         BotonTexto(
             titulo: contarPorBilletes ? "Escribir el total" : "Contar billetes",
-            color: piel.acento,
+            color: piel.bt.goldText,
             tamano: 17
         ) {
             alternarConteo()
@@ -534,25 +917,28 @@ struct TaquillaCierreHoja: View {
         .disabled(modelo.cerrando)
     }
 
-    @ViewBuilder
-    private var textoDiferencia: some View {
-        if contado == nil {
-            Text("Escribe cuánto efectivo contaste.")
-                .font(Tipografia.texto(17))
-                .foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            Text(TaquillaCorteLogica.etiqueta(diferencia) + " " + Formato.moneda(abs(diferencia)))
-                .font(Tipografia.texto(21, .bold))
+    /// «Diferencia» en vivo: ícono, color y palabra («$0.00 · cuadra», «−$20.00 · falta»), para que no dependa solo del color.
+    private func lineaDeDiferencia(compacto: Bool) -> some View {
+        return HStack(alignment: .center, spacing: BtEspacio.s2) {
+            if tono != .sinContar {
+                IconoBT(tono == .cuadra ? "ph_check_circle" : "ph_warning_circle", tam: 24, relleno: true)
+                    .foregroundStyle(colorDiferencia)
+            }
+            Text(TaquillaCorteV2.textoDiferencia(contado: contado, esperado: esperado))
+                .btCifra(tono == .sinContar ? BtLetra.body : (compacto ? BtLetra.headline : BtLetra.figure))
                 .foregroundStyle(colorDiferencia)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("taquilla.corte.diferencia")
     }
 
     private var campoPin: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("La diferencia pasa de \(Formato.moneda(umbral)): pide el PIN al gerente para cerrar.")
-                .font(Tipografia.texto(17, .semibold))
-                .foregroundStyle(piel.aviso)
+                .btRol(BtLetra.bodyStrong)
+                .foregroundStyle(piel.bt.warn)
                 .fixedSize(horizontal: false, vertical: true)
             CampoBT(
                 titulo: "PIN de gerente",
@@ -591,8 +977,8 @@ struct TaquillaCierreHoja: View {
             ForEach(TaquillaDenominaciones.todas, id: \.self) { valor in
                 HStack(spacing: 12) {
                     Text(TaquillaDinero.billete(Double(valor)))
-                        .font(Tipografia.cifra(24, .semibold))
-                        .foregroundStyle(piel.tinta)
+                        .btCifra(BtLetra.headline)
+                        .foregroundStyle(piel.bt.text1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     TaquillaContador(
                         valor: conteo[valor] ?? 0,
@@ -616,22 +1002,19 @@ struct TaquillaCierreHoja: View {
         .tarjeta(piel)
     }
 
-    /// Un solo botón abajo: «Cerrar caja» en el rojo de peligro (el mismo del contorno de «Cerrar caja» en Corte).
-    /// «Cancelar» está en el título.
+    /// Un solo botón abajo, NEUTRO: «Cerrar caja» (o «Cerrar con diferencia de −$20.00» cuando la hay). «Cancelar» está en el
+    /// título. Se enciende solo con la cifra contada.
     private var barraCerrar: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
-            BotonBT(
-                titulo: "Cerrar caja",
-                estilo: .primario,
-                icono: "lock.fill",
-                cargando: modelo.cerrando,
-                peligro: true,
-                alto: 64,
-                tamano: 19
+            TaquillaBotonNeutro(
+                titulo: TaquillaCorteV2.textoBotonCerrar(contado: contado, esperado: esperado),
+                icono: "ph_lock",
+                cargando: modelo.cerrando
             ) {
                 enviar()
             }
             .disabled(!puedeEnviar)
+            .accessibilityIdentifier("taquilla.corte.cerrar-caja.confirmar")
         }
         .letraAcotada()
     }
@@ -647,23 +1030,24 @@ struct TaquillaCierreHoja: View {
     // MARK: Reporte final
 
     private func reporteFinal(_ reporte: TaquillaCierre) -> some View {
-        ScrollView {
-            VStack(spacing: 14) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 76))
-                    .foregroundStyle(piel.exito)
-                    .padding(.top, 24)
+        let colores: BtColores = piel.bt
+        return ScrollView {
+            VStack(spacing: BtEspacio.s4) {
+                IconoBT("ph_check_circle", tam: 72, relleno: true)
+                    .foregroundStyle(colores.success)
+                    .padding(.top, BtEspacio.s6)
                 Text("Caja cerrada")
-                    .font(Tipografia.texto(26, .bold))
-                    .foregroundStyle(piel.tinta)
+                    .btRol(BtLetra.headline)
+                    .foregroundStyle(colores.text1)
+                    .accessibilityAddTraits(.isHeader)
                 TaquillaReporteCierre(cierre: reporte)
             }
-            .padding(16)
+            .padding(BtEspacio.s4)
             .columnaCentrada(maximo: MedidasEquipo.perfilMax)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             TaquillaBarraInferior(enFilaApaisado: true) {
-                BotonPrincipal(titulo: "Listo", icono: "checkmark", alto: 64, tamano: 19) {
+                BotonPrincipal(titulo: "Listo", icono: "ph_check", alto: 64, tamano: 19) {
                     modelo.descartarCierre()
                     cerrar()
                 }
@@ -711,7 +1095,7 @@ struct TaquillaRetiroHoja: View {
     }
 
     private func encabezado(compacto: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: BtEspacio.s2) {
             TaquillaTituloHoja(
                 titulo: "RETIRAR EFECTIVO",
                 tamano: compacto ? 28 : 34,
@@ -721,14 +1105,14 @@ struct TaquillaRetiroHoja: View {
             }
             if !compacto {
                 Text("Queda en el corte del turno y baja el efectivo que debe haber en caja.")
-                    .font(Tipografia.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(piel.bt.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // El monto es un dato que se escribe: blanco, no dorado (el oro es solo de la acción).
             TaquillaImporte(
                 titulo: "Monto a retirar",
                 valor: TaquillaDinero.montoTecleado(montoTexto),
-                color: piel.acento,
                 compacto: compacto
             )
             if let error = modelo.errorRetiro {
@@ -767,7 +1151,7 @@ struct TaquillaRetiroHoja: View {
         TaquillaBarraInferior(enFilaApaisado: true) {
             BotonPrincipal(
                 titulo: "Registrar retiro",
-                icono: "arrow.down.to.line",
+                icono: "ph_download_simple",
                 cargando: modelo.retirando,
                 alto: 64,
                 tamano: 19

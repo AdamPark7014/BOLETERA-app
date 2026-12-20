@@ -279,6 +279,8 @@ struct TaquillaTituloHoja: View {
     var tamano: CGFloat = 34
     var textoCancelar = "Cancelar"
     var deshabilitado = false
+    /// El identificador del botón de cancelar (el capturador y las pruebas de interfaz lo buscan por aquí).
+    var identificadorCancelar = "taquilla.hoja.cancelar"
     let cancelar: () -> Void
 
     var body: some View {
@@ -293,6 +295,7 @@ struct TaquillaTituloHoja: View {
                 .accessibilityAddTraits(.isHeader)
             TaquillaBotonCancelar(titulo: textoCancelar, accion: cancelar)
                 .disabled(deshabilitado)
+                .accessibilityIdentifier(identificadorCancelar)
         }
     }
 }
@@ -356,13 +359,14 @@ struct TaquillaImporte<Pie: View>: View {
     }
 
     var body: some View {
+        // Corte v2: el importe es un dato que se escribe, en blanco (tinta); el oro es solo de la acción. Cifras tabulares.
         VStack(alignment: .leading, spacing: 2) {
             Text(titulo)
-                .font(Tipografia.texto(17, .semibold))
-                .foregroundStyle(piel.tintaSuave)
+                .btRol(BtLetra.bodyStrong)
+                .foregroundStyle(piel.bt.text2)
             Text(valor)
-                .font(Tipografia.cifra(compacto ? 40 : 52))
-                .foregroundStyle(color ?? piel.tinta)
+                .btCifra(compacto ? BtLetra.money : BtLetra.moneyXL)
+                .foregroundStyle(color ?? piel.bt.text1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             pie()

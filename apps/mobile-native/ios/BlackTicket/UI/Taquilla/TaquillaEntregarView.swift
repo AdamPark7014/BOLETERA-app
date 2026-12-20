@@ -1,11 +1,16 @@
 import SwiftUI
 
-/// Entregar: busca la orden y entrega los boletos con un toque y una confirmación.
+/// Entregar: busca la orden (escribiendo o con la cámara) y entrega los boletos con un toque y una confirmación.
 ///
-/// Identificadores de accesibilidad estables (`TaquillaIds`): el buscador, «Buscar», la lista de resultados, cada orden
-/// (`taquilla.entregar.orden.<id>`), su botón «Entregar boletos» (`taquilla.entregar.entregar.<id>`) y la confirmación
-/// (`taquilla.entregar.confirmacion`, `.confirmar` y `.cancelar`). Con ellos el capturador arma el recorrido completo:
-/// resultados, detalle de la orden y entrega.
+/// Jerarquía v2 (jerarquía móvil, §4.12): el campo de 56 pt manda, con el cursor ya puesto; la cámara a su derecha para
+/// el QR de la orden o del boleto; la búsqueda es mientras se escribe. Cada orden es una tarjeta con quién es, qué función y
+/// cuántos boletos (sin dinero) y UN botón principal de 56 pt, «Entregar boletos»; «Reenviar boletos» (o «Dar boleto» si no
+/// hay correo) queda aparte, en tono neutro. El oro es solo para la acción principal.
+///
+/// Identificadores de accesibilidad estables (`TaquillaIds`, `TaquillaEntregarIds`): el buscador, «Buscar» (la lupa), la
+/// cámara, la lista de resultados, cada orden (`taquilla.entregar.orden.<id>`), su botón «Entregar boletos»
+/// (`taquilla.entregar.entregar.<id>`), su «Reenviar boletos» (`taquilla.entregar.reenviar.<id>`) y la confirmación
+/// (`taquilla.entregar.confirmacion`, `.confirmar` y `.cancelar`). Con ellos el capturador arma el recorrido completo.
 @MainActor
 struct TaquillaEntregarView: View {
     @Environment(\.piel) private var piel
@@ -16,11 +21,15 @@ struct TaquillaEntregarView: View {
     /// Título de la función que se está vendiendo; con él se ofrece el filtro «Solo esta función».
     var tituloFuncion: String? = nil
 
-    /// Se tocó «Buscar» con menos de 2 letras: el campo lo dice (el botón no se apaga).
+    /// Se tocó «Buscar» (la lupa) o Intro con menos de 2 letras: el campo lo dice.
     @State private var faltaTexto = false
+    @State private var mostrandoEscaner = false
+    /// T4: la orden a la que se le dan o reenvían los boletos (abre «Dar el boleto»).
+    @State private var paraDar: TaquillaBoletoParaDar?
+    @FocusState private var campoEnfocado: Bool
 
-    /// De pie (una columna con la barra «Buscar» abajo), teléfono acostado (dos paneles de 320 pt a la izquierda) y
-    /// mostrador de iPad (TQ3-12: a la izquierda el buscador, a la derecha la lista de órdenes).
+    /// De pie (una columna), teléfono acostado (dos paneles de 320 pt a la izquierda) y mostrador de iPad (TQ3-12: a la
+    /// izquierda el buscador, a la derecha la lista de órdenes).
     private enum Acomodo {
         case columna
         case telefonoApaisado
@@ -39,11 +48,6 @@ struct TaquillaEntregarView: View {
             GeometryReader { (geo: GeometryProxy) in
                 let modo: Acomodo = acomodo(ancho: geo.size.width)
                 cuerpo(modo, ancho: geo.size.width)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        // Con dos paneles el botón va en el panel del buscador: una barra de ancho completo se comía
-                        // el cuarto del alto (teléfono acostado) o quedaba lejos de la mano (iPad).
-                        if modo == .columna { barraBuscar }
-                    }
             }
             .background(piel.fondo.ignoresSafeArea())
             // TQ3-07: lo que se desplaza no pasa por debajo del reloj sin un fondo que lo tape.
@@ -52,13 +56,31 @@ struct TaquillaEntregarView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .sheet(isPresented: confirmando) { hojaEntrega }
+        .fullScreenCover(isPresented: $mostrandoEscaner) { escaner }
+        // T4: «Reenviar boletos» / «Dar boleto» abre la hoja de dar el boleto de esta orden.
+        .hojaDarBoleto($paraDar, servicio: caja.servicio, terminalId: caja.terminal?.id)
+        .onChange(of: modelo.consulta) { (_: String, _: String) in
+            faltaTexto = false
+            modelo.consultaCambio()
+        }
+        .task { await enfocarAlAbrir() }
+    }
+
+    /// El cursor ya está en el campo al abrir (lo más común en el mostrador es escribir o escanear). No con el teléfono
+    /// acostado (el teclado se come la pantalla), ni con VoiceOver (mueve el foco solo), ni si ya hay algo escrito.
+    private func enfocarAlAbrir() async {
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        if claseVertical == .compact { return }
+        if UIAccessibility.isVoiceOverRunning { return }
+        if !modelo.consulta.isEmpty || mostrandoEscaner || modelo.paraEntregar != nil { return }
+        campoEnfocado = true
     }
 
     @ViewBuilder
     private func cuerpo(_ modo: Acomodo, ancho: CGFloat) -> some View {
         switch modo {
         case .columna:
-            enColumna
+            enColumna(ancho: ancho)
         case .telefonoApaisado:
             dosPaneles(anchoBusqueda: 320, resultadosMax: CGFloat.infinity)
         case .mostrador:
@@ -70,15 +92,15 @@ struct TaquillaEntregarView: View {
     }
 
     /// De pie y en iPad: una sola columna que se desplaza (cabecera, buscador y resultados).
-    private var enColumna: some View {
+    private func enColumna(ancho: CGFloat) -> some View {
         ScrollView {
-            VStack(spacing: 14) {
+            VStack(spacing: BtEspacio.s4) {
                 TaquillaCabecera(
                     titulo: "Entregar",
                     subtitulo: "Busca la orden y entrega los boletos",
                     sinSenal: caja.sinSenal
                 )
-                buscador
+                buscador(angosto: ancho < 380)
                 resultados
             }
             // El mismo ancho máximo y la misma x de título que Vender, Corte y Perfil (TQ-09).
@@ -88,36 +110,34 @@ struct TaquillaEntregarView: View {
         .refreshable { await modelo.actualizar() }
     }
 
-    /// Dos paneles: a la izquierda la cabecera, el buscador y «Buscar»; a la derecha los resultados. En el teléfono
-    /// acostado antes quedaban debajo del pliegue y tapados por la barra (en una pantalla de 390 pt de alto no se veía ni
-    /// una orden); en el iPad la columna única dejaba la mitad de la pantalla vacía (TQ3-12).
+    /// Dos paneles: a la izquierda la cabecera y el buscador; a la derecha los resultados. En el teléfono acostado antes
+    /// quedaban debajo del pliegue; en el iPad la columna única dejaba la mitad de la pantalla vacía (TQ3-12).
     /// `resultadosMax`: lo que mide como máximo la lista (en el iPad no pasa de 640 pt: una orden no es una tabla).
     private func dosPaneles(anchoBusqueda: CGFloat, resultadosMax: CGFloat) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            // TQ4-13: al abrirse el teclado (acostado) el panel baja hasta el buscador y «Buscar»: no quedan tapados.
+            // TQ4-13: al abrirse el teclado (acostado) el panel baja hasta el buscador: no queda tapado.
             ScrollViewReader { (proxy: ScrollViewProxy) in
                 ScrollView {
-                    VStack(spacing: 14) {
+                    VStack(spacing: BtEspacio.s4) {
                         TaquillaCabecera(
                             titulo: "Entregar",
                             subtitulo: "Busca la orden y entrega los boletos",
                             sinSenal: caja.sinSenal,
                             compacta: claseVertical == .compact
                         )
-                        buscador
-                        botonBuscar
+                        buscador(angosto: true)
                         TaquillaMarcaDeFin()
                     }
-                    .padding(Esp.margen)
+                    .padding(BtEspacio.margen)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .desplazaAlAbrirElTeclado(proxy)
             }
             .frame(width: anchoBusqueda)
-            Rectangle().fill(piel.borde).frame(width: 1)
+            Rectangle().fill(piel.bt.hairline).frame(width: 1)
             ScrollView {
                 resultados
-                    .padding(Esp.margen)
+                    .padding(BtEspacio.margen)
                     .frame(maxWidth: resultadosMax, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -137,101 +157,181 @@ struct TaquillaEntregarView: View {
 
     // MARK: Buscador
 
-    private var buscador: some View {
+    /// El campo (56 pt) con la lupa a la izquierda y la cámara a su derecha. Con letra grande la cámara baja a su propio
+    /// renglón, con texto, para que ni el campo ni el botón queden angostos. `angosto`: panel de 320 pt (iPad, teléfono
+    /// acostado) o pantalla chica: el ejemplo del campo se acorta para que no se corte.
+    private func buscador(angosto: Bool) -> some View {
+        let c: BtColores = piel.bt
+        let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        return VStack(alignment: .leading, spacing: BtEspacio.s2) {
+            if letraGrande {
+                VStack(spacing: BtEspacio.s2) {
+                    campoDeBusqueda(c, angosto: angosto)
+                    botonDeCamara(c, conTexto: true)
+                }
+            } else {
+                HStack(spacing: BtEspacio.s2) {
+                    campoDeBusqueda(c, angosto: angosto)
+                    botonDeCamara(c, conTexto: false)
+                }
+            }
+            if faltaTexto {
+                HStack(alignment: .top, spacing: BtEspacio.s2) {
+                    IconoBT("ph_warning_circle", tam: BtTamano.iconoFila, relleno: true)
+                        .foregroundStyle(c.danger)
+                    Text("Escribe al menos 2 letras o números.")
+                        .btRol(BtLetra.bodyStrong)
+                        .foregroundStyle(c.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let aviso = modelo.avisoDeEscaneo {
+                TaquillaEntregarAviso(texto: aviso, tipo: .aviso)
+                    .accessibilityIdentifier(TaquillaEntregarIds.avisoEscaneo)
+            }
+        }
+    }
+
+    private func campoDeBusqueda(_ c: BtColores, angosto: Bool) -> some View {
         let enlace = Binding<String>(
             get: { modelo.consulta },
-            set: { nuevo in
-                modelo.consulta = nuevo
-                if faltaTexto { faltaTexto = false }
-            }
+            set: { nuevo in modelo.consulta = nuevo }
         )
-        return CampoBT(
-            titulo: "Folio, nombre, correo o celular",
-            texto: enlace,
-            // TQ8-04: «Al menos 2 letras o nú…» salía cortado en el panel angosto del iPad vertical.
-            marcador: "2+ letras o números",
-            mayusculas: .never,
-            corregir: false,
-            error: faltaTexto ? "Escribe al menos 2 letras o números." : nil,
-            tamano: 20,
-            alAceptar: { buscar() }
-        )
-        .accessibilityIdentifier(TaquillaIds.entregarBuscador)
-    }
-
-    /// Ya hay órdenes en la lista: cada una trae su «Entregar boletos» principal y «Buscar» baja a secundario, para que no
-    /// compitan dos botones ámbar (TQ3-08).
-    private var hayResultados: Bool {
-        if case .listo(let ordenes) = modelo.estado { return !ordenes.isEmpty }
-        return false
-    }
-
-    /// «Buscar» se apaga (gris) mientras el campo tiene menos de 2 letras o números (TQ3-08). Escribir y tocar «Intro» en el
-    /// teclado sigue avisando qué falta (`faltaTexto`).
-    @ViewBuilder
-    private var botonBuscar: some View {
-        let alto: CGFloat = claseVertical == .compact ? 56 : 64
-        if hayResultados {
-            BotonSecundario(titulo: "Buscar", icono: "magnifyingglass", alto: alto, tamano: 19) {
-                buscar()
+        let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+        let ejemplo: String = angosto ? "Folio o nombre" : "Folio, nombre o correo"
+        return HStack(spacing: 0) {
+            // «Buscar»: la lupa lanza la búsqueda ya, sin esperar la pausa (también sirve para refrescar el mismo texto).
+            Button {
+                buscarYa()
+            } label: {
+                IconoBT("ph_magnifying_glass", tam: BtTamano.iconoAccion)
+                    .foregroundStyle(c.text2)
+                    .frame(width: BtTamano.tactilMinimo, height: BtTamano.campo)
+                    .contentShape(Rectangle())
             }
-            .disabled(!modelo.puedeBuscar || modelo.buscando)
+            .buttonStyle(EstiloPresionado())
+            .accessibilityLabel("Buscar")
             .accessibilityIdentifier(TaquillaIds.entregarBuscar)
-        } else {
-            BotonPrincipal(
-                titulo: "Buscar",
-                icono: "magnifyingglass",
-                cargando: modelo.buscando,
-                alto: alto,
-                tamano: 19
-            ) {
-                buscar()
+
+            TextField("", text: enlace, prompt: Text(ejemplo).foregroundStyle(piel.marcadorCampo))
+                .focused($campoEnfocado)
+                .font(BtLetra.body.font)
+                .foregroundStyle(c.text1)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled(true)
+                .submitLabel(.search)
+                .onSubmit { buscarYa() }
+                .frame(maxWidth: .infinity, minHeight: BtTamano.campo, alignment: .leading)
+                .accessibilityLabel("Folio, nombre o correo de la orden")
+                .accessibilityIdentifier(TaquillaIds.entregarBuscador)
+
+            if modelo.buscando {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(c.text2)
+                    .padding(.trailing, BtEspacio.s3)
+                    .accessibilityLabel("Buscando")
             }
-            .disabled(!modelo.puedeBuscar)
-            .accessibilityIdentifier(TaquillaIds.entregarBuscar)
+            if !modelo.consulta.isEmpty {
+                Button {
+                    modelo.limpiar()
+                    faltaTexto = false
+                    campoEnfocado = true
+                } label: {
+                    IconoBT("ph_x_circle", tam: BtTamano.iconoAccion, relleno: true)
+                        .foregroundStyle(c.text2)
+                        .frame(width: BtTamano.tactilMinimo, height: BtTamano.campo)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(EstiloPresionado())
+                .accessibilityLabel("Borrar búsqueda")
+                .accessibilityIdentifier(TaquillaEntregarIds.limpiar)
+            }
         }
+        .background(c.surface2, in: forma)
+        .overlay(forma.stroke(campoEnfocado ? c.gold : c.controlLine, lineWidth: campoEnfocado ? 2 : 1.5))
+        .contentShape(forma)
+        .onTapGesture { campoEnfocado = true }
     }
 
-    private var barraBuscar: some View {
-        TaquillaBarraInferior { botonBuscar }
+    /// La cámara (T9): neutra, no es la acción principal. Con letra grande lleva su texto.
+    private func botonDeCamara(_ c: BtColores, conTexto: Bool) -> some View {
+        let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+        return Button {
+            campoEnfocado = false
+            mostrandoEscaner = true
+        } label: {
+            HStack(spacing: BtEspacio.s2) {
+                IconoBT("ph_scan", tam: BtTamano.iconoAccion)
+                if conTexto {
+                    Text("Escanear código").btRol(BtLetra.bodyStrong)
+                }
+            }
+            .foregroundStyle(c.text1)
+            .padding(.horizontal, conTexto ? BtEspacio.s4 : 0)
+            .frame(
+                minWidth: BtTamano.campo,
+                maxWidth: conTexto ? CGFloat.infinity : BtTamano.campo,
+                minHeight: BtTamano.campo
+            )
+            .background(c.surface3, in: forma)
+            .overlay(forma.stroke(c.controlLine, lineWidth: 1.5))
+            .contentShape(forma)
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel("Escanear código de la orden")
+        .accessibilityHint("Abre la cámara para leer el QR de la orden o del boleto")
+        .accessibilityIdentifier(TaquillaEntregarIds.escanear)
     }
 
-    private func buscar() {
+    private var escaner: some View {
+        TaquillaEntregarEscaner { (leido: String) in
+            mostrandoEscaner = false
+            Task { await modelo.aplicarEscaneo(leido) }
+        }
+        .taquillaHoja(piel)
+    }
+
+    private func buscarYa() {
         if !modelo.puedeBuscar {
             faltaTexto = true
+            campoEnfocado = true
             return
         }
-        Task { await modelo.buscar() }
+        faltaTexto = false
+        Task { await modelo.buscarYa() }
     }
 
     // MARK: Resultados
 
     @ViewBuilder
     private var resultados: some View {
+        let c: BtColores = piel.bt
         switch modelo.estado {
         case .inicial:
-            TaquillaMensaje(
-                icono: "magnifyingglass",
+            TaquillaEntregarEstado(
+                icono: "ph_magnifying_glass",
                 titulo: "Busca una orden",
-                detalle: "Escribe el folio, el nombre, el correo o el celular de quien compró."
+                detalle: "Escribe el folio, el nombre o el correo de quien compró, o escanea su código con la cámara."
             )
         case .cargando:
-            TaquillaCargando(texto: "Buscando…")
+            VStack(spacing: BtEspacio.s3) {
+                ProgressView().controlSize(.large).tint(c.text2)
+                Text("Buscando…")
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(c.text2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 180)
+            .accessibilityElement(children: .combine)
         case .fallo(let mensaje, let sinSenal):
-            TaquillaMensaje(
-                icono: sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill",
-                titulo: sinSenal ? "Sin señal" : "No se pudo buscar",
-                detalle: mensaje,
-                tono: .aviso,
-                accionTitulo: "Reintentar",
-                accion: { buscar() }
-            )
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(TaquillaIds.entregarError)
+            errorDeBusqueda(mensaje: mensaje, sinSenal: sinSenal)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(TaquillaIds.entregarError)
         case .listo(let ordenes):
             if ordenes.isEmpty {
-                TaquillaMensaje(
-                    icono: "tray",
+                TaquillaEntregarEstado(
+                    icono: "ph_tray",
                     titulo: "No encontramos órdenes",
                     detalle: "No hay resultados para «\(modelo.terminoBuscado)». Revisa el folio o el nombre."
                 )
@@ -243,8 +343,27 @@ struct TaquillaEntregarView: View {
         }
     }
 
-    private func textoOrdenes(_ cantidad: Int) -> String {
-        return cantidad == 1 ? "1 orden" : "\(cantidad) órdenes"
+    /// El error de la búsqueda, con su salida: sin señal y fallo del servidor piden «Reintentar»; sin permiso (403) no,
+    /// porque repetir no lo arregla.
+    @ViewBuilder
+    private func errorDeBusqueda(mensaje: String, sinSenal: Bool) -> some View {
+        if modelo.sinPermiso {
+            TaquillaEntregarEstado(
+                icono: "ph_lock",
+                titulo: "Sin permiso",
+                detalle: mensaje,
+                tono: .aviso
+            )
+        } else {
+            TaquillaEntregarEstado(
+                icono: sinSenal ? "ph_wifi_slash" : "ph_warning",
+                titulo: sinSenal ? "Sin señal" : "No se pudo buscar",
+                detalle: mensaje,
+                tono: sinSenal ? .aviso : .peligro,
+                accionTitulo: "Reintentar",
+                accion: { buscarYa() }
+            )
+        }
     }
 
     /// Un título de función con letras, o `nil`.
@@ -261,25 +380,26 @@ struct TaquillaEntregarView: View {
     }
 
     private func listaDeOrdenes(_ ordenes: [TaquillaOrden]) -> some View {
-        let visibles = ordenesVisibles(ordenes)
-        return VStack(alignment: .leading, spacing: 12) {
-            filtroDeFuncion
-            Text(textoOrdenes(visibles.count))
-                .font(Tipografia.texto(17, .semibold))
-                .foregroundStyle(piel.tintaSuave)
+        let visibles: [TaquillaOrden] = ordenesVisibles(ordenes)
+        let c: BtColores = piel.bt
+        return VStack(alignment: .leading, spacing: BtEspacio.s3) {
+            filtroDeFuncion(c)
+            Text(TaquillaEntregarReglas.textoOrdenes(visibles.count))
+                .font(BtLetra.bodyStrong.font.monospacedDigit())
+                .foregroundStyle(c.text2)
             if visibles.isEmpty {
                 // «Ver todas» ya está en el filtro de arriba: no se repite el botón aquí.
-                TaquillaMensaje(
-                    icono: "tray",
+                TaquillaEntregarEstado(
+                    icono: "ph_tray",
                     titulo: "Ninguna orden de esta función",
-                    detalle: "Hay \(textoOrdenes(ordenes.count)) de otras funciones. Toca «Ver todas», arriba, para verlas."
+                    detalle: "Hay \(TaquillaEntregarReglas.textoOrdenes(ordenes.count)) de otras funciones. Toca «Ver todas», arriba, para verlas."
                 )
             } else {
-                // TQ3-08: solo la primera orden por entregar lleva el botón principal (ámbar); las demás, secundario.
-                let primeraPorEntregar: String? = visibles.first(where: { (o: TaquillaOrden) in
+                // TQ3-08: solo la primera orden por entregar lleva el botón principal (oro); las demás, secundario.
+                let primeraPorEntregar: String? = visibles.first(where: { (o: TaquillaOrden) -> Bool in
                     o.textoDeEntrega(usuarioId: modelo.usuarioId) == nil
                 })?.id
-                ForEach(visibles) { orden in
+                ForEach(visibles) { (orden: TaquillaOrden) in
                     tarjetaOrden(orden, principal: orden.id == primeraPorEntregar)
                 }
             }
@@ -288,130 +408,114 @@ struct TaquillaEntregarView: View {
         .accessibilityIdentifier(TaquillaIds.entregarResultados)
     }
 
-    /// El filtro de función (TQ5-07): arriba dice CUÁL está puesto («Mostrando solo: Función de hoy» o «Mostrando todas las
-    /// funciones») y abajo, aparte y con borde, el botón que lo cambia («Ver todas» / «Solo esta»). Antes la etiqueta de
-    /// estado y la acción iban pegadas y no se sabía si el filtro ya estaba puesto. Por omisión se ven las órdenes de la
-    /// función que se está vendiendo.
+    /// El filtro de función (TQ5-07): dice CUÁL está puesto («Mostrando solo: Función de hoy» o «Mostrando todas las
+    /// funciones») y, aparte y con borde, el botón que lo cambia («Ver todas» / «Solo esta»). Por omisión se ven las
+    /// órdenes de la función que se está vendiendo. En un renglón si cabe; si no, uno debajo del otro.
     @ViewBuilder
-    private var filtroDeFuncion: some View {
+    private func filtroDeFuncion(_ c: BtColores) -> some View {
         if let titulo = funcionDelFiltro {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: modelo.soloFuncion ? "line.3.horizontal.decrease.circle.fill" : "list.bullet.circle.fill")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(piel.acento)
-                        .accessibilityHidden(true)
-                    Text(TaquillaTextos.estadoDelFiltro(soloFuncion: modelo.soloFuncion, titulo: titulo))
-                        .font(Tipografia.texto(17, .semibold))
-                        .foregroundStyle(piel.tinta)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .accessibilityElement(children: .combine)
-                BotonSecundario(
-                    titulo: TaquillaTextos.accionDelFiltro(soloFuncion: modelo.soloFuncion),
-                    alto: Alto.toque,
-                    tamano: 17
-                ) {
-                    modelo.soloFuncion.toggle()
-                }
-                .accessibilityIdentifier(TaquillaIds.entregarFiltro)
+            let estado: String = TaquillaTextos.estadoDelFiltro(soloFuncion: modelo.soloFuncion, titulo: titulo)
+            let boton = TaquillaEntregarBoton(
+                titulo: TaquillaTextos.accionDelFiltro(soloFuncion: modelo.soloFuncion),
+                tipo: .secundario,
+                alto: BtTamano.tactilMinimo
+            ) {
+                modelo.soloFuncion.toggle()
             }
-            .tarjeta(piel, relleno: 12)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: BtEspacio.s3) {
+                    Text(estado)
+                        .btRol(BtLetra.body)
+                        .foregroundStyle(c.text2)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    boton
+                        .fixedSize(horizontal: true, vertical: false)
+                        .accessibilityIdentifier(TaquillaIds.entregarFiltro)
+                }
+                VStack(alignment: .leading, spacing: BtEspacio.s2) {
+                    Text(estado)
+                        .btRol(BtLetra.body)
+                        .foregroundStyle(c.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    boton
+                        .accessibilityIdentifier(TaquillaIds.entregarFiltro)
+                }
+            }
         }
     }
 
+    // MARK: Tarjeta de una orden
+
     private func tarjetaOrden(_ orden: TaquillaOrden, principal: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            EtiquetaValorBT(espacio: 8) {
+        let c: BtColores = piel.bt
+        let entrega: String? = orden.textoDeEntrega(usuarioId: modelo.usuarioId)
+        let lugares: [String] = TaquillaEntregarReglas.lugares(orden)
+        let tieneCorreo: Bool = TaquillaEntregarReglas.tieneCorreoDeVerdad(orden)
+        var partes: [String] = []
+        if orden.inicioFuncion != nil { partes.append(Formato.fechaHora(orden.inicioFuncion)) }
+        partes.append(TaquillaEntregarReglas.resumenDeBoletos(orden))
+        return VStack(alignment: .leading, spacing: BtEspacio.s3) {
+            // Quién: el nombre manda; el folio, debajo, en bloques de 4 (se lee en voz alta, TQ5-08).
+            VStack(alignment: .leading, spacing: BtEspacio.s1) {
                 Text(orden.comprador)
-                    .font(Tipografia.texto(21, .bold))
-                    .foregroundStyle(piel.tinta)
+                    .btRol(BtLetra.subhead)
+                    .foregroundStyle(c.text1)
                     .fixedSize(horizontal: false, vertical: true)
-            } valor: {
                 if !orden.folio.isEmpty {
-                    // TQ5-08: monoespaciado, sin guion bajo y en bloques de 4 (se lee en voz alta).
                     Text(TaquillaFolio.legible(orden.folio))
-                        .font(Tipografia.codigo(17))
-                        .foregroundStyle(piel.tintaSuave)
+                        .font(BtLetra.bodyStrong.font.monospacedDigit())
+                        .foregroundStyle(c.text2)
                         // Nunca se corta con «…»: si no cabe en un renglón, baja entre bloques de 4.
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel("Folio " + TaquillaFolio.paraVoz(orden.folio))
                 }
             }
-            if !orden.funcion.isEmpty {
-                Text(orden.funcion)
-                    .font(Tipografia.texto(17, .semibold))
-                    .foregroundStyle(piel.tinta)
-            }
-            // TQ3-10, TQ3-11: las partes van en un renglón o una por renglón, sin «·» colgado al final.
-            if orden.inicioFuncion != nil {
-                TaquillaLineaDePartes(texto: Formato.fechaHora(orden.inicioFuncion))
-            }
-            TaquillaLineaDePartes(
-                texto: TaquillaTextos.unir([textoBoletos(orden.boletos.count), Formato.moneda(orden.total)])
-            )
-            // El resumen de lugares solo se pone cuando la lista de abajo no los muestra todos (más de 6): si no, el
-            // mismo lugar salía dos veces en la tarjeta.
-            if orden.boletos.count > 6 {
-                Text(TaquillaEntregas.resumenDeBoletos(orden.boletos))
-                    .font(Tipografia.texto(17, .semibold))
-                    .foregroundStyle(piel.tinta)
-            }
-            boletos(orden)
-            if let texto = orden.textoDeEntrega(usuarioId: modelo.usuarioId) {
-                BannerAviso(texto: texto, tipo: .exito, tamano: 17)
-                    .accessibilityIdentifier(TaquillaIds.entregarHecho)
-            } else {
-                // TQ6-11: el botón es de ancho completo también en iPad (antes ocupaba ≈ 70 % de la tarjeta).
-                if principal {
-                    BotonPrincipal(titulo: "Entregar boletos", icono: "shippingbox.fill", alto: 64, tamano: 19) {
-                        modelo.pedirEntrega(orden)
+            // Qué: la función, cuándo y cuántos boletos. Sin dinero.
+            VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                if !orden.funcion.isEmpty {
+                    Text(orden.funcion)
+                        .btRol(BtLetra.bodyStrong)
+                        .foregroundStyle(c.text1)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                TaquillaEntregarPartes(partes: partes)
+                if !lugares.isEmpty {
+                    ForEach(lugares.indices, id: \.self) { (i: Int) in
+                        Text(lugares[i])
+                            .btRol(BtLetra.body)
+                            .foregroundStyle(c.text2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
-                } else {
-                    BotonSecundario(titulo: "Entregar boletos", icono: "shippingbox.fill", alto: 64, tamano: 19) {
-                        modelo.pedirEntrega(orden)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
                 }
             }
+            if let entrega {
+                TaquillaEntregarAviso(texto: entrega, tipo: .exito)
+                    .accessibilityIdentifier(TaquillaIds.entregarHecho)
+            } else {
+                // TQ6-11: el botón es de ancho completo también en iPad. Un solo principal por pantalla (TQ3-08).
+                TaquillaEntregarBoton(
+                    titulo: "Entregar boletos",
+                    icono: "ph_package",
+                    tipo: principal ? .principal : .secundario
+                ) {
+                    modelo.pedirEntrega(orden)
+                }
+                .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
+            }
+            // T4: dar o reenviar los boletos. Neutro: no compite con «Entregar boletos».
+            TaquillaEntregarBoton(
+                titulo: TaquillaEntregarReglas.tituloDeReenvio(orden),
+                icono: tieneCorreo ? "ph_envelope_simple" : "ph_export",
+                tipo: .tonal
+            ) {
+                paraDar = TaquillaEntregarReglas.datosParaDar(orden)
+            }
+            .accessibilityIdentifier(TaquillaEntregarIds.reenviar(orden.id))
         }
         .tarjeta(piel)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(TaquillaIds.orden(orden.id))
-    }
-
-    @ViewBuilder
-    private func boletos(_ orden: TaquillaOrden) -> some View {
-        let visibles = Array(orden.boletos.prefix(6))
-        if !visibles.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(visibles.indices, id: \.self) { i in
-                    let boleto = visibles[i]
-                    Text(lineaDeBoleto(boleto))
-                        .font(Tipografia.texto(17))
-                        .foregroundStyle(piel.tintaSuave)
-                }
-                if orden.boletos.count > visibles.count {
-                    Text("y \(orden.boletos.count - visibles.count) más")
-                        .font(Tipografia.texto(17))
-                        .foregroundStyle(piel.tintaSuave)
-                }
-            }
-        }
-    }
-
-    private func textoBoletos(_ cantidad: Int) -> String {
-        return cantidad == 1 ? "1 boleto" : "\(cantidad) boletos"
-    }
-
-    /// El lugar como se dice en voz alta («Platea · fila A · asiento 1»), sin el código interno del boleto (TQ3-08).
-    private func lineaDeBoleto(_ boleto: TaquillaBoleto) -> String {
-        if boleto.esGeneral { return "Entrada general" }
-        return TaquillaEntregas.lugarLegible(boleto.lugar)
     }
 
     // MARK: Confirmación
@@ -427,7 +531,207 @@ struct TaquillaEntregarView: View {
     }
 }
 
-/// Confirmación antes de entregar: nombre, función y cuántos boletos se van.
+// MARK: Identificadores nuevos
+
+/// Identificadores de lo que trae Entregar v2 (los de siempre siguen en `TaquillaIds`).
+enum TaquillaEntregarIds {
+    static let escanear = "taquilla.entregar.escanear"
+    static let limpiar = "taquilla.entregar.limpiar"
+    static let avisoEscaneo = "taquilla.entregar.aviso-escaneo"
+    static let escaner = "taquilla.entregar.escaner"
+    static let escanerCerrar = "taquilla.entregar.escaner.cerrar"
+    static let escanerEscribir = "taquilla.entregar.escaner.escribir"
+
+    static let prefijoReenviar = "taquilla.entregar.reenviar."
+
+    /// El botón «Reenviar boletos» / «Dar boleto» de esa orden.
+    static func reenviar(_ id: String) -> String { return prefijoReenviar + id }
+}
+
+// MARK: Piezas de Entregar
+
+/// Botón de pastilla de Entregar: 56 pt de alto por omisión (el `BotonBT` v2 baja el de 56 a 52). Principal = oro; secundario
+/// = contorno; tonal = superficie neutra. La etiqueta de accesibilidad es el título, tal cual.
+@MainActor
+struct TaquillaEntregarBoton: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.isEnabled) private var habilitado
+
+    let titulo: String
+    var icono: String? = nil
+    var tipo: BtBotonTipo = .principal
+    var alto: CGFloat = BtTamano.campo
+    var cargando: Bool = false
+    var accion: () -> Void
+
+    @State private var toques = 0
+
+    var body: some View {
+        let c: BtColores = piel.bt
+        Button {
+            if cargando { return }
+            toques += 1
+            accion()
+        } label: {
+            HStack(spacing: BtEspacio.s2) {
+                if cargando {
+                    ProgressView().tint(tipo == .principal ? c.onPrimary : c.text1)
+                } else if let icono {
+                    IconoBT(icono, tam: BtTamano.iconoFila + 2)
+                }
+                Text(titulo)
+                    .btRol(BtLetra.bodyStrong)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.85)
+            }
+            // Aire arriba y abajo para cuando el texto baja a dos renglones (letra grande).
+            .padding(.vertical, BtEspacio.s2)
+        }
+        .buttonStyle(BtEstiloBoton(tipo: tipo, colores: c, habilitado: habilitado || cargando, alto: alto))
+        .sensoryFeedback(.impact(weight: .light), trigger: toques)
+        .accessibilityLabel(titulo)
+    }
+}
+
+/// Un aviso corto de Entregar: ícono de estado y texto sobre un lavado suave. El texto va en tinta, no en el color del estado.
+@MainActor
+struct TaquillaEntregarAviso: View {
+    enum Tipo { case exito, aviso, error, info }
+
+    @Environment(\.piel) private var piel
+    let texto: String
+    var tipo: Tipo = .info
+
+    var body: some View {
+        let c: BtColores = piel.bt
+        HStack(alignment: .top, spacing: BtEspacio.s2) {
+            IconoBT(icono, tam: BtTamano.iconoFila + 2, relleno: true)
+                .foregroundStyle(color(c))
+            Text(texto)
+                .btRol(BtLetra.bodyStrong)
+                .foregroundStyle(c.text1)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(BtEspacio.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(lavado(c), in: RoundedRectangle(cornerRadius: BtRadio.sm, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var icono: String {
+        switch tipo {
+        case .exito: return "ph_check_circle"
+        case .aviso: return "ph_warning"
+        case .error: return "ph_warning_circle"
+        case .info: return "ph_info"
+        }
+    }
+
+    private func color(_ c: BtColores) -> Color {
+        switch tipo {
+        case .exito: return c.success
+        case .aviso: return c.warn
+        case .error: return c.danger
+        case .info: return c.info
+        }
+    }
+
+    private func lavado(_ c: BtColores) -> Color {
+        switch tipo {
+        case .exito: return c.successWash
+        case .aviso: return c.warnWash
+        case .error: return c.dangerWash
+        case .info: return c.infoWash
+        }
+    }
+}
+
+/// Un estado de pantalla de Entregar (instrucción, vacío, error, sin señal, sin permiso). El ícono es neutro: el oro es
+/// solo para la acción principal. Los textos son estáticos y sueltos (no se juntan en uno) para que se lean y se busquen.
+@MainActor
+struct TaquillaEntregarEstado: View {
+    enum Tono { case neutro, aviso, peligro }
+
+    @Environment(\.piel) private var piel
+    let icono: String
+    let titulo: String
+    var detalle: String? = nil
+    var tono: Tono = .neutro
+    var accionTitulo: String? = nil
+    var accion: (() -> Void)? = nil
+
+    var body: some View {
+        let c: BtColores = piel.bt
+        VStack(spacing: BtEspacio.s3) {
+            IconoBT(icono, tam: BtTamano.iconoVacio)
+                .foregroundStyle(colorDelIcono(c))
+            Text(titulo)
+                .btRol(BtLetra.headline)
+                .foregroundStyle(c.text1)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detalle {
+                Text(detalle)
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(c.text2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let accionTitulo, let accion {
+                TaquillaEntregarBoton(titulo: accionTitulo, icono: "ph_arrow_clockwise", tipo: .secundario, accion: accion)
+                    .frame(maxWidth: 320)
+                    .padding(.top, BtEspacio.s1)
+            }
+        }
+        .padding(.horizontal, BtEspacio.s5)
+        .padding(.vertical, BtEspacio.s7)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func colorDelIcono(_ c: BtColores) -> Color {
+        switch tono {
+        case .neutro: return c.text2
+        case .aviso: return c.warn
+        case .peligro: return c.danger
+        }
+    }
+}
+
+/// Partes de una línea («sáb 12 dic · 8:00 p. m. · 2 boletos»): en un renglón si caben y, si no, una por renglón; nunca un
+/// «·» colgado al final (TQ3-10, TQ3-11).
+@MainActor
+struct TaquillaEntregarPartes: View {
+    @Environment(\.piel) private var piel
+    let partes: [String]
+
+    var body: some View {
+        let c: BtColores = piel.bt
+        let limpias: [String] = partes.filter { (p: String) -> Bool in
+            !p.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        ViewThatFits(in: .horizontal) {
+            Text(TaquillaTextos.unir(limpias))
+                .btRol(BtLetra.body)
+                .foregroundStyle(c.text2)
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                ForEach(limpias.indices, id: \.self) { (i: Int) in
+                    Text(limpias[i])
+                        .btRol(BtLetra.body)
+                        .foregroundStyle(c.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: Confirmación de la entrega
+
+/// Confirmación antes de entregar: nombre, función y cuántos boletos se van. La usan Entregar y la pantalla de «Cobrado».
 @MainActor
 struct TaquillaEntregaHoja: View {
     @Environment(\.piel) private var piel
@@ -448,39 +752,42 @@ struct TaquillaEntregaHoja: View {
     }
 
     var body: some View {
+        let c: BtColores = piel.bt
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: BtEspacio.s4) {
                 Text("ENTREGAR BOLETOS")
-                    .font(Tipografia.titulo(32))
-                    .foregroundStyle(piel.tinta)
+                    .btRol(BtLetra.title)
+                    .foregroundStyle(c.text1)
                     .accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: BtEspacio.s2) {
                     Text(orden.comprador)
-                        .font(Tipografia.texto(24, .bold))
-                        .foregroundStyle(piel.tinta)
+                        .btRol(BtLetra.subhead)
+                        .foregroundStyle(c.text1)
+                        .fixedSize(horizontal: false, vertical: true)
                     if !orden.funcion.isEmpty {
                         Text(orden.funcion)
-                            .font(Tipografia.texto(19, .semibold))
-                            .foregroundStyle(piel.tinta)
+                            .btRol(BtLetra.bodyStrong)
+                            .foregroundStyle(c.text2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(orden.boletos.count == 1 ? "1 boleto" : "\(orden.boletos.count) boletos")
-                        .font(Tipografia.cifra(40))
-                        .foregroundStyle(piel.acento)
+                    Text(TaquillaEntregarReglas.textoBoletos(orden.boletos.count))
+                        .font(BtLetra.figure.font)
+                        .foregroundStyle(c.text1)
                     if !orden.folio.isEmpty {
-                        // TQ5-08: «Folio» y el código en bloques de 4, monoespaciado y sin guion bajo.
+                        // TQ5-08: «Folio» y el código en bloques de 4, sin guion bajo.
                         Text("Folio " + TaquillaFolio.legible(orden.folio))
-                            .font(Tipografia.codigo(19))
-                            .foregroundStyle(piel.tintaSuave)
+                            .font(BtLetra.bodyStrong.font.monospacedDigit())
+                            .foregroundStyle(c.text2)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel("Folio " + TaquillaFolio.paraVoz(orden.folio))
                     }
                 }
                 .tarjeta(piel)
                 if let error = modelo.errorEntrega {
-                    BannerAviso(texto: error, tipo: .error, tamano: 17)
+                    TaquillaEntregarAviso(texto: error, tipo: .error)
                 }
             }
-            .padding(16)
+            .padding(BtEspacio.margen)
             .columnaCentrada()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(TaquillaIds.entregarConfirmacion)
@@ -490,19 +797,19 @@ struct TaquillaEntregaHoja: View {
             // TQ4-10: en iPad (ancho regular) «Entregar» y «Cancelar» van en una sola fila: la barra mide la mitad y la línea del
             // folio queda completa sobre ella.
             TaquillaBarraInferior(enFilaApaisado: true, enFila: claseHorizontal == .regular) {
-                BotonPrincipal(
+                TaquillaEntregarBoton(
                     titulo: "Entregar",
-                    icono: "checkmark.circle.fill",
-                    cargando: modelo.entregando != nil,
-                    alto: 64,
-                    tamano: 19
+                    icono: "ph_check_circle",
+                    tipo: .principal,
+                    alto: BtTamano.botonQuiosco,
+                    cargando: modelo.entregando != nil
                 ) {
                     Task { await modelo.confirmarEntrega() }
                 }
                 .frame(maxWidth: claseHorizontal == .regular ? CGFloat.infinity : TaquillaMostrador.anchoBoton)
                 .accessibilityIdentifier(TaquillaIds.entregarConfirmar)
                 // TQ5-06: «Cancelar» es siempre un botón con borde y zona táctil visible (antes, texto suelto).
-                BotonSecundario(titulo: "Cancelar", alto: Alto.boton, tamano: 17) {
+                TaquillaEntregarBoton(titulo: "Cancelar", tipo: .secundario) {
                     modelo.cancelarEntrega()
                 }
                 .frame(maxWidth: claseHorizontal == .regular ? CGFloat.infinity : TaquillaMostrador.anchoBoton)

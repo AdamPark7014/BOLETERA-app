@@ -11,6 +11,8 @@ final class TaquillaCorteModelo {
     private(set) var estado: EstadoCarga<TaquillaResumen> = .inicial
     /// Aviso cuando falló un refresco pero ya había datos en pantalla.
     private(set) var avisoRefresco: String?
+    /// El servidor contestó 403: esta cuenta no puede ver el corte (no es falta de señal: «Reintentar» no sirve).
+    private(set) var sinPermiso = false
     private(set) var cerrando = false
     private(set) var errorCierre: String?
     private(set) var pinFallo: TaquillaFalloPin = .ninguno
@@ -51,6 +53,13 @@ final class TaquillaCorteModelo {
                 avisoRefresco = nil
                 return
             }
+            if TaquillaCorteV2.esSinPermiso(error) {
+                // 403: no hay datos que enseñar ni nada que reintentar; se dice con palabras de la operación.
+                sinPermiso = true
+                estado = .fallo(mensaje: TaquillaCorteV2.detalleSinPermiso, sinSenal: false)
+                avisoRefresco = nil
+                return
+            }
             let mensaje = TaquillaErrores.aviso(error, porOmision: "No pudimos cargar el corte.")
             let sinSenal = TaquillaErrores.esSinSenal(error)
             caja.notarSenal(sinSenal: sinSenal)
@@ -66,6 +75,7 @@ final class TaquillaCorteModelo {
     /// de cierre usa: si hay una hoja de cierre abierta (sin reporte todavía), su base sigue a este resumen.
     func registrar(resumen: TaquillaResumen) {
         estado = .listo(resumen)
+        sinPermiso = false
         if baseCierre != nil && cierre == nil {
             baseCierre = TaquillaBaseCierre(resumen: resumen)
         }
@@ -90,6 +100,12 @@ final class TaquillaCorteModelo {
         }
         guard let contado = TaquillaDinero.montoDeTexto(contadoTexto) else {
             errorCierre = "Escribe cuánto efectivo contaste."
+            return
+        }
+        // T5: con ventas sin enviar el corte del servidor no cuadra con el cajón; no se cierra hasta que lleguen.
+        if let aviso = TaquillaCorteV2.avisoNoCerrar(pendientes: caja.pendientesSinSenal) {
+            errorCierre = aviso
+            Retroalimentacion.fallo()
             return
         }
         cerrando = true

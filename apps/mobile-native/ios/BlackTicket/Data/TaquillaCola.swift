@@ -1,0 +1,245 @@
+import Foundation
+
+// T5: vender sin señal. Una venta en EFECTIVO que no pudo llegar al servidor se guarda en el teléfono con su `clientSaleId` y
+// se manda sola cuando vuelve la señal (`POST taquilla/offline/sync/:terminalId`). El servidor no cobra dos veces la misma
+// venta: es idempotente por (organización, clientSaleId), así que un reintento, un doble envío o un corte a medias no duplican
+// nada. Gemela de `TaquillaCola.kt` (Android).
+//
+// Lo que NO se vende sin señal: tarjeta y mixto (la cifra de la terminal del banco no se deshace y el total lo confirma el
+// servidor), cortesías y códigos de descuento (piden el PIN del gerente, que se comprueba en el servidor) y boletos con tipo de
+// comprador (su descuento lo calcula el servidor).
+//
+// Lógica pura: sin SwiftUI ni red (`TaquillaColaTests.swift`).
+
+/// Una venta guardada en el teléfono a la espera de señal.
+struct TaquillaVentaEnCola: Codable, Equatable, Identifiable {
+    let clientSaleId: String
+    let terminalId: String
+    let sessionId: String
+    /// `checkoutData` tal como lo manda el cobro normal, en texto JSON (un `[String: Any]` no es `Codable`).
+    let checkoutJson: String
+    /// Lo que se le dijo al cliente en pantalla. El servidor fija el total final al registrar la venta.
+    let total: Double
+    /// ¿El total salió de una cuenta del teléfono (no de una cotización del servidor)? Se rotula «estimado».
+    let estimado: Bool
+    let boletos: Int
+    /// «2 × Pista General»: para reconocer la venta en la lista de pendientes.
+    let resumen: String
+    /// Segundos desde 1970.
+    let creada: Double
+    var intentos: Int
+    /// Por qué el servidor no la aceptó la última vez (en español). `nil` si aún no se intentó o solo faltó señal.
+    var error: String?
+    var recibido: Double?
+    var cambio: Double?
+
+    var id: String { return clientSaleId }
+
+    /// Una transacción de `offline/sync`: `{checkoutData, sessionId, clientSaleId}`.
+    func transaccion() -> [String: Any] {
+        var datos: Any = [String: Any]()
+        if let crudo: Data = checkoutJson.data(using: .utf8),
+           let objeto: Any = try? JSONSerialization.jsonObject(with: crudo) {
+            datos = objeto
+        }
+        return [
+            "checkoutData": datos,
+            "sessionId": sessionId,
+            "clientSaleId": clientSaleId,
+        ]
+    }
+}
+
+/// La cola de ventas sin señal de UN cajero. Valor puro: quien la guarda es `TaquillaColaAlmacen`.
+struct TaquillaCola: Equatable {
+    private(set) var ventas: [TaquillaVentaEnCola] = []
+
+    init(ventas: [TaquillaVentaEnCola] = []) {
+        self.ventas = ventas.sorted { (a: TaquillaVentaEnCola, b: TaquillaVentaEnCola) in a.creada < b.creada }
+    }
+
+    var cantidad: Int { return ventas.count }
+
+    var estaVacia: Bool { return ventas.isEmpty }
+
+    /// Lo vendido sin señal que el servidor aún no registró: se suma al corte para que el cajero vea cuánto efectivo lleva.
+    var totalPendiente: Double {
+        var suma: Double = 0
+        for venta in ventas { suma += venta.total }
+        return TaquillaDinero.redondear2(suma)
+    }
+
+    /// Agrega la venta; si ya había una con el mismo `clientSaleId` se queda la primera (no se duplica). Devuelve si se agregó.
+    @discardableResult
+    mutating func agregar(_ venta: TaquillaVentaEnCola) -> Bool {
+        if ventas.contains(where: { (v: TaquillaVentaEnCola) in v.clientSaleId == venta.clientSaleId }) { return false }
+        ventas.append(venta)
+        ventas.sort { (a: TaquillaVentaEnCola, b: TaquillaVentaEnCola) in a.creada < b.creada }
+        return true
+    }
+
+    mutating func quitar(clientSaleId: String) {
+        ventas.removeAll { (v: TaquillaVentaEnCola) in v.clientSaleId == clientSaleId }
+    }
+
+    /// Anota un intento que el servidor rechazó (con su motivo en español) sin sacar la venta de la cola.
+    mutating func marcarRechazo(clientSaleId: String, motivo: String) {
+        for i in ventas.indices where ventas[i].clientSaleId == clientSaleId {
+            ventas[i].intentos += 1
+            ventas[i].error = motivo
+        }
+    }
+
+    /// Anota un intento que no llegó (sin señal): no es un rechazo, la venta sigue igual de válida.
+    mutating func marcarIntento(clientSaleId: String) {
+        for i in ventas.indices where ventas[i].clientSaleId == clientSaleId {
+            ventas[i].intentos += 1
+        }
+    }
+
+    /// ¿Hay alguna que el servidor ya rechazó? Esas piden a una persona.
+    var rechazadas: [TaquillaVentaEnCola] {
+        return ventas.filter { (v: TaquillaVentaEnCola) in v.error != nil }
+    }
+}
+
+/// Dónde se guarda la cola: `UserDefaults`, una por cuenta (dos cajeros en el mismo teléfono no comparten ventas). Son
+/// identificadores y cifras, no secretos.
+struct TaquillaColaAlmacen {
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    private func clave(_ usuarioId: String) -> String {
+        return "taquilla.cola.\(usuarioId)"
+    }
+
+    func leer(usuarioId: String) -> TaquillaCola {
+        guard let datos: Data = defaults.data(forKey: clave(usuarioId)),
+              let ventas: [TaquillaVentaEnCola] = try? JSONDecoder().decode([TaquillaVentaEnCola].self, from: datos)
+        else { return TaquillaCola() }
+        return TaquillaCola(ventas: ventas)
+    }
+
+    func guardar(_ cola: TaquillaCola, usuarioId: String) {
+        if cola.estaVacia {
+            defaults.removeObject(forKey: clave(usuarioId))
+            return
+        }
+        if let datos: Data = try? JSONEncoder().encode(cola.ventas) {
+            defaults.set(datos, forKey: clave(usuarioId))
+        }
+    }
+}
+
+// MARK: Respuesta de offline/sync
+
+/// Lo que contestó `offline/sync`: cuántas quedaron registradas y cuántas no (con su motivo).
+struct TaquillaResultadoSync: Equatable {
+    let enviadas: Int
+    let rechazadas: Int
+    let errores: [String]
+
+    /// Se envió una sola venta: aceptada si el servidor la contó como sincronizada.
+    var aceptada: Bool { return enviadas >= 1 && rechazadas == 0 }
+}
+
+extension TaquillaResultadoSync: Decodable {
+    private enum Llaves: String, CodingKey { case synced, failed, errors }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Llaves.self)
+        self.enviadas = c.entero(.synced) ?? 0
+        // `failed` es un número en el API; si algún día manda la lista, se cuenta.
+        if let numero: Int = c.entero(.failed) {
+            self.rechazadas = numero
+        } else {
+            self.rechazadas = c.lista(.failed, de: String.self).count
+        }
+        self.errores = c.lista(.errors, de: String.self)
+    }
+}
+
+extension TaquillaServicio {
+
+    /// `POST taquilla/offline/sync/:terminalId`: manda las ventas guardadas. Cada una lleva su `clientSaleId`: repetir el
+    /// envío no duplica nada.
+    func sincronizar(terminalId: String, ventas: [TaquillaVentaEnCola]) async throws -> TaquillaResultadoSync {
+        var transacciones: [[String: Any]] = []
+        for venta in ventas { transacciones.append(venta.transaccion()) }
+        let cuerpo: [String: Any] = ["transactions": transacciones]
+        let ruta: String = "taquilla/offline/sync/\(terminalId)"
+        return try await api.post(ruta, json: cuerpo, como: TaquillaResultadoSync.self)
+    }
+}
+
+// MARK: Qué se puede vender sin señal
+
+enum TaquillaSinSenal {
+    static let pieReintentando = "Sin señal · reintentando…"
+    static let seEnviaSola = "Se envía sola cuando vuelva la señal."
+    static let totalEstimado = "Total estimado: el servidor lo confirma al enviar la venta."
+    static let soloEfectivo = "Sin señal solo se vende en efectivo."
+    static let copiaDeFunciones = "Funciones guardadas de la última vez que hubo señal."
+    /// Cuánto sirve la copia de las funciones guardada en el teléfono: 36 horas (un fin de semana de eventos).
+    static let vigenciaDeLasFunciones: TimeInterval = 36 * 3600
+    static let guardadaTitulo = "Venta guardada"
+    static let guardadaDetalle = "Sin señal: la venta quedó en este teléfono y se envía sola cuando vuelva. Los boletos se entregan después."
+    static let estimadoRotulo = "Total estimado"
+
+    /// `nil` si esta venta puede guardarse sin señal; si no, por qué no (en palabras de ventanilla).
+    static func razonQueNoPuede(_ venta: TaquillaVenta) -> String? {
+        if venta.metodo == .cortesia { return "Las cortesías piden el PIN del gerente y necesitan señal." }
+        if !venta.codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Los códigos de descuento necesitan señal."
+        }
+        if venta.metodo != .efectivo { return soloEfectivo }
+        if !TaquillaTipos.partidas(venta.tipos).isEmpty { return "Los boletos con descuento necesitan señal." }
+        return nil
+    }
+
+    /// El total que se le dice al cliente sin señal. Si hay una cotización del servidor para esta misma venta se usa tal cual
+    /// (`aproximado` falso); si no, el precio por boleto de la última cotización de la zona (cargos e IVA incluidos) y, a falta
+    /// de ella, el precio de lista (que puede no traer cargos).
+    static func estimar(
+        totalCotizado: Double?, porBoletoUltimo: Double?, precioLista: Double, cantidad: Int
+    ) -> (total: Double, aproximado: Bool) {
+        if let totalCotizado, totalCotizado > 0 { return (TaquillaDinero.redondear2(totalCotizado), false) }
+        let porBoleto: Double = porBoletoUltimo ?? precioLista
+        return (TaquillaDinero.redondear2(porBoleto * Double(max(0, cantidad))), true)
+    }
+
+    /// El «por boleto» de una cotización normal (una zona, sin descuentos): el total entre los boletos.
+    static func porBoleto(total: Double, cantidad: Int) -> Double? {
+        if cantidad > 0 && total > 0 { return total / Double(cantidad) }
+        return nil
+    }
+
+    /// «3 por enviar», «1 por enviar».
+    static func textoPendientes(_ n: Int) -> String {
+        return "\(n) por enviar"
+    }
+
+    /// Con ventas sin enviar el corte no cuadra con el servidor: no se cierra el turno hasta que se envíen.
+    static func textoNoCerrar(_ n: Int) -> String {
+        if n == 1 { return "Hay 1 venta sin enviar. Espera a que se envíe antes de cerrar el turno." }
+        return "Hay \(n) ventas sin enviar. Espera a que se envíen antes de cerrar el turno."
+    }
+
+    /// Los mensajes del servidor al rechazar una venta guardada, dichos para el cajero (llegan en inglés o técnicos).
+    static func motivoDeRechazo(_ errores: [String]) -> String {
+        let primero: String = errores.first ?? ""
+        let t: String = primero.lowercased()
+        if t.contains("turno") || t.contains("session") {
+            return "El turno de esa venta ya no existe en el servidor. Avisa a tu supervisor."
+        }
+        if t.contains("hold") || t.contains("held") || t.contains("available") || t.contains("agot") || t.contains("sold out") {
+            return "Los lugares ya no estaban disponibles. Avisa a tu supervisor."
+        }
+        if t.isEmpty { return "El servidor no aceptó la venta. Avisa a tu supervisor." }
+        if TaquillaErrores.parecenEspanol(primero) { return String(primero.prefix(140)) }
+        return "El servidor no aceptó la venta. Avisa a tu supervisor."
+    }
+}

@@ -94,7 +94,7 @@ struct TaquillaZonasView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(TaquillaTextos.precioDeZona(oferta.precio))
-                        .font(Tipografia.cifra(grande ? 38 : 26))
+                        .font(Tipografia.cifra(grande ? 38 : 30))
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -115,7 +115,7 @@ struct TaquillaZonasView: View {
                 }
             }
             .taquillaSeleccion(piel, activo: activa)
-            .frame(minHeight: grande ? 104 : 64)
+            .frame(minHeight: grande ? 104 : 76)
             .opacity(oferta.agotada ? 0.5 : 1)
         }
         .buttonStyle(EstiloPresionado())
