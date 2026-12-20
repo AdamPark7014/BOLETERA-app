@@ -99,7 +99,8 @@ export function formatCount(value: number | null | undefined): string {
 
 /** Un contador en cero no informa: se pinta «—» (atenuado por quien lo use) en vez de un «0» con el mismo peso que una cifra. */
 export function formatCountOrDash(value: number | null | undefined): string {
-  return !value ? '—' : NUMBER.format(value);
+  // «0» atenuado, no «—»: el guion no dejaba saber si era cero o «sin dato» (revisión r14).
+  return NUMBER.format(value || 0);
 }
 
 /** Hora local con segundos, para el historial de corridas. */
