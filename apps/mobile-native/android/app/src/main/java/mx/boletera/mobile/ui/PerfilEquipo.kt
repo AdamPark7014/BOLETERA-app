@@ -89,7 +89,7 @@ fun colorDePerfil(p: Perfil, oscuro: Boolean = false): Color = when (p) {
     Perfil.PUERTA -> BtPerfiles.Puerta.de(oscuro)
 }
 
-private fun descripcion(p: Perfil): String = when (p) {
+fun descripcionDePerfil(p: Perfil): String = when (p) {
     Perfil.COMPRADOR -> "Cartelera y tus boletos"
     Perfil.ADMIN -> "Ventas en vivo, eventos y órdenes"
     Perfil.PROMOTOR -> "Las ventas de tus eventos"
@@ -243,7 +243,7 @@ fun PerfilEquipoScreen(
                         val activo = p == perfilActual
                         DatosFila(
                             titulo = p.etiqueta,
-                            subtitulo = descripcion(p),
+                            subtitulo = descripcionDePerfil(p),
                             icono = iconoDePerfil(p),
                             colorIcono = colorDePerfil(p, piel.oscura),
                             marcada = activo,

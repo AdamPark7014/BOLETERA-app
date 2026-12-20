@@ -42,6 +42,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.material3.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -131,15 +133,29 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         Apariencia.iniciar(this)
+        // El fondo de la ventana sigue el tema ELEGIDO (Apariencia), no el negro fijo de themes.xml: con Marfil la app
+        // ya no arranca negra y salta a claro. Se pone antes del primer cuadro y se mantiene al cambiar de tema.
+        pintarFondoDeVentana(Apariencia.resolverOscuro(sistemaEnOscuro()))
         // Si la app estuvo cerrada y pasó la hora `expiresAt` de las claves de la puerta, se borran al abrir.
         Thread { LimpiezaLocal.barrerPuerta(applicationContext) }.start()
         setContent {
+            val oscuro = Apariencia.resolverOscuro(isSystemInDarkTheme())
+            SideEffect { pintarFondoDeVentana(oscuro) }
             BoleteraTheme {
                 Surface(color = Marca.Fondo) {
                     RaizApp(initialIntent = intent)
                 }
             }
         }
+    }
+
+    private fun sistemaEnOscuro(): Boolean =
+        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    private fun pintarFondoDeVentana(oscuro: Boolean) {
+        val fondo = if (oscuro) BtTemas.Noche.canvas else BtTemas.Marfil.canvas
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(fondo.toArgb()))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -737,6 +753,11 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         onAcercaDe = { nav.navigate("acerca") },
                         onSalir = vm::salir,
                         onEliminar = { pasoEliminar = 1 },
+                        // Una cuenta del equipo que entró a Comprador ve aquí la vuelta a su trabajo; solo los modos
+                        // a los que de verdad puede entrar (`perfilesDisponibles`). Sin «Eliminar mi cuenta» si es del equipo.
+                        perfilesDeTrabajo = perfilesDisponibles(vm.session.userRole()).filter { it != Perfil.COMPRADOR },
+                        onCambiarPerfil = vm::cambiarPerfil,
+                        puedeEliminarCuenta = puedeBorrarseDesdeComprador(vm.session.userRole()),
                     )
                 }
                 when (pasoEliminar) {

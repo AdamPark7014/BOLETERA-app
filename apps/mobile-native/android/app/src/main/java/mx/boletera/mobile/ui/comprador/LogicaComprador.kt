@@ -504,7 +504,7 @@ fun semillaDeAvatar(nombre: String?, correo: String?): Int {
     val base = (nombre?.takeIf { it.isNotBlank() } ?: correo ?: "").trim().lowercase()
     if (base.isEmpty()) return 0
     var h = 7
-    for (c in base) h = (h * 31 + c.code) and 0x7fffffff
+    for (c in base) h = (h * 31 + c.code) and Int.MAX_VALUE
     return h % 6
 }
 

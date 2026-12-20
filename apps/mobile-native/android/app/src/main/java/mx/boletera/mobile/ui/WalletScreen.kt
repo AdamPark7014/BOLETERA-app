@@ -86,6 +86,7 @@ import mx.boletera.mobile.ui.comprador.filasEnColumnas
 import mx.boletera.mobile.ui.comprador.recintoCorto
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.CampoBT
+import mx.boletera.mobile.ui.comun.AcentoBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.negrita
@@ -304,7 +305,9 @@ private fun HeroeDeBoleto(
                 .border(1.dp, Marca.Borde, forma)
                 .semantics(mergeDescendants = false) { contentDescription = resumen },
         ) {
-            CartelEvento(visual.imagen, visual.tinta, Modifier.matchParentSize(), anchoPx = 900, titulo = ev.title)
+            // Sin `titulo`: la tarjeta ya escribe el nombre abajo; el cartel tipográfico de un evento sin imagen lo repetía al centro
+            // y se encimaba con «N boletos · zona» (se vio con la cartelera sin señal).
+            CartelEvento(visual.imagen, visual.tinta, Modifier.matchParentSize(), anchoPx = 900)
             // Velo de abajo hacia arriba: el nombre y el botón se leen sobre cualquier cartel.
             Box(
                 Modifier.matchParentSize().background(
@@ -321,12 +324,12 @@ private fun HeroeDeBoleto(
                         Text(
                             chip,
                             style = Tipo.Etiqueta.negrita().tnum().copy(letterSpacing = 0.8.sp),
-                            color = if (aviso != null && !aviso.cancelado) Color(0xFF1A1206) else Color.White,
+                            color = if (aviso != null && !aviso.cancelado) Bt.colores.onGold else Color.White,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(MedidasComprador.RadioChip))
                                 .background(
                                     when {
-                                        aviso?.cancelado == true -> Color(0xFFB3261E)
+                                        aviso?.cancelado == true -> AcentoBT.Coral
                                         aviso != null -> Marca.Dorado
                                         else -> Color.Black.copy(alpha = 0.55f)
                                     },
@@ -442,7 +445,7 @@ private fun FilaDeEvento(
             maxLines = 1,
             modifier = Modifier
                 .clip(RoundedCornerShape(MedidasComprador.RadioChip))
-                .background(if (cancelado) Color(0xFFB3261E) else if (grupo.pasado) Bt.colores.surface3 else Bt.colores.goldWash)
+                .background(if (cancelado) AcentoBT.Coral else if (grupo.pasado) Bt.colores.surface3 else Bt.colores.goldWash)
                 .padding(horizontal = Esp.S + 2.dp, vertical = 4.dp),
         )
     }

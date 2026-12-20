@@ -47,8 +47,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.colorDePerfil
+import mx.boletera.mobile.ui.descripcionDePerfil
+import mx.boletera.mobile.ui.iconoDePerfil
+import mx.boletera.mobile.ui.comun.AcentoBT
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.DatosFila
@@ -63,6 +68,7 @@ import mx.boletera.mobile.ui.comun.abrirWhatsApp
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.peligroLegible
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
 import mx.boletera.mobile.ui.formatoCelular
@@ -76,23 +82,16 @@ import mx.boletera.mobile.ui.formatoCelular
 
 /** Los colores de los círculos de ícono de las filas: cada grupo tiene el suyo, ninguno es gris. */
 private object Acentos {
-    val Dorado = Color(0xFFA9792B)
-    val Azul = Color(0xFF3F6FB5)
-    val Verde = Color(0xFF2E8B67)
-    val Violeta = Color(0xFF7657B4)
-    val Coral = Color(0xFFC45F3E)
-    val Cian = Color(0xFF237C8C)
+    val Dorado = AcentoBT.Dorado
+    val Azul = AcentoBT.Azul
+    val Verde = AcentoBT.Verde
+    val Violeta = AcentoBT.Violeta
+    val Coral = AcentoBT.Coral
+    val Cian = AcentoBT.Turquesa
 }
 
 /** Seis colores sobrios para el avatar; el de cada persona sale de su nombre (`semillaDeAvatar`). */
-private val COLORES_DE_AVATAR = listOf(
-    Color(0xFFD4B27A), // oro
-    Color(0xFF8FB8DE), // azul humo
-    Color(0xFF9CCDB0), // salvia
-    Color(0xFFC9A9E0), // lila
-    Color(0xFFE0A58E), // terracota claro
-    Color(0xFF86C5CE), // cian apagado
-)
+private val COLORES_DE_AVATAR = AcentoBT.Avatares
 
 /** Un acceso rápido del Perfil: ícono, cifra (si se conoce) y nombre. */
 private data class Acceso(val icono: ImageVector, val color: Color, val cifra: Int?, val nombre: String, val descripcion: String, val onClick: () -> Unit)
@@ -122,6 +121,14 @@ fun PerfilCompradorScreen(
     onAcercaDe: () -> Unit,
     onSalir: () -> Unit,
     onEliminar: () -> Unit,
+    /**
+     * Las demás interfaces a las que esta cuenta puede entrar (equipo: Admin, Taquilla, Puerta…). Vacía en una cuenta
+     * de comprador. Una cuenta del equipo que entra a Comprador necesita aquí la salida de vuelta a su trabajo.
+     */
+    perfilesDeTrabajo: List<Perfil> = emptyList(),
+    onCambiarPerfil: (Perfil) -> Unit = {},
+    /** Falso en cuentas del equipo: no se borran solas desde aquí (las gobierna el administrador). */
+    puedeEliminarCuenta: Boolean = true,
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
@@ -143,6 +150,26 @@ fun PerfilCompradorScreen(
                 item(key = "titulo") { TituloGrande("Perfil", pliegue) }
                 item(key = "identidad") {
                     Identidad(nombre, correo, desde, colorAvatar, Modifier.padding(horizontal = margen).padding(top = Esp.M))
+                }
+                if (perfilesDeTrabajo.isNotEmpty()) {
+                    item(key = "modos") {
+                        GrupoBT(
+                            titulo = "Cambiar de perfil",
+                            modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L),
+                            filas = (perfilesDeTrabajo + Perfil.COMPRADOR).map { p ->
+                                val activo = p == Perfil.COMPRADOR
+                                DatosFila(
+                                    titulo = p.etiqueta,
+                                    subtitulo = descripcionDePerfil(p),
+                                    icono = iconoDePerfil(p),
+                                    colorIcono = colorDePerfil(p, piel.oscura),
+                                    marcada = activo,
+                                    chevron = !activo,
+                                    onClick = if (activo) null else ({ onCambiarPerfil(p) }),
+                                )
+                            },
+                        )
+                    }
                 }
                 item(key = "accesos") {
                     Column(Modifier.padding(horizontal = margen).padding(top = Esp.L)) {
@@ -229,17 +256,19 @@ fun PerfilCompradorScreen(
                             Spacer(Modifier.width(Esp.S))
                             Text("Cerrar sesión", style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
                         }
-                        Spacer(Modifier.height(Esp.S))
-                        Text(
-                            "Eliminar mi cuenta",
-                            style = Tipo.Secundario,
-                            color = if (piel.oscura) Color(0xFFC98A8A) else Color(0xFFA65D5D),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(Radio.Boton))
-                                .clickable(role = Role.Button, onClick = onEliminar)
-                                .padding(horizontal = Esp.M, vertical = 14.dp),
-                        )
+                        if (puedeEliminarCuenta) {
+                            Spacer(Modifier.height(Esp.S))
+                            Text(
+                                "Eliminar mi cuenta",
+                                style = Tipo.Secundario,
+                                color = peligroLegible(),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(Radio.Boton))
+                                    .clickable(role = Role.Button, onClick = onEliminar)
+                                    .padding(horizontal = Esp.M, vertical = 14.dp),
+                            )
+                        }
                         Spacer(Modifier.height(Esp.S))
                         Text(
                             "Black Ticket · versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",

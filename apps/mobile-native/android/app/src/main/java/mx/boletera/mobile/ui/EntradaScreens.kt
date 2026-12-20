@@ -98,6 +98,7 @@ import mx.boletera.mobile.data.textoDeSesionVencida
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.AvatarBT
+import mx.boletera.mobile.ui.comun.colorDeAvatar
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.BotonGoogle
 import mx.boletera.mobile.ui.comun.CampoBT
@@ -944,7 +945,4 @@ private fun PantallaSesionVencida(
 }
 
 /** Color estable por correo para el avatar de la sesión vencida (los mismos tonos del perfil). */
-private fun colorDeCorreo(correo: String): Color {
-    val paleta = listOf(0xFFB8893F, 0xFF7C9A6B, 0xFF6F8FB5, 0xFF9C7BB5, 0xFFC27A6A, 0xFF5E9C95)
-    return Color(paleta[(correo.lowercase().hashCode() and 0x7fffffff) % paleta.size])
-}
+private fun colorDeCorreo(correo: String): Color = colorDeAvatar(correo.lowercase().hashCode())

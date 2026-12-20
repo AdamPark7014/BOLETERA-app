@@ -38,4 +38,55 @@ class PerfilTest {
         assertFalse(Perfil.TAQUILLA in perfilesDisponibles("SCANNER"))
         assertFalse(Perfil.ADMIN in perfilesDisponibles("PROMOTER"))
     }
+
+    @Test
+    fun cualquierCuentaPuedeEntrarAComprador_siempreAlFinal() {
+        val roles = listOf(
+            "CUSTOMER", "PROMOTER", "VENUE_MANAGER", "ARTIST", "ADMIN", "SUPER_ADMIN", "TAQUILLA",
+            "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN", "SCANNER", "FINANCE", "MARKETING", "SUPPORT",
+            "AUDITOR", "AFFILIATE", null, "",
+        )
+        for (r in roles) {
+            val lista = perfilesDisponibles(r)
+            assertEquals("$r: Comprador al final", Perfil.COMPRADOR, lista.last())
+            assertEquals("$r: sin modos repetidos", lista.size, lista.toSet().size)
+        }
+    }
+
+    @Test
+    fun elCompradorPuroNoVeSelectorDeModos() {
+        assertEquals(listOf(Perfil.COMPRADOR), perfilesDisponibles("CUSTOMER"))
+        assertEquals(listOf(Perfil.COMPRADOR), perfilesDisponibles(null))
+    }
+
+    @Test
+    fun losModosDeTrabajoSiguenSoloALosPermisosDelApi() {
+        assertEquals(listOf(Perfil.ADMIN, Perfil.TAQUILLA, Perfil.PUERTA, Perfil.COMPRADOR), perfilesDisponibles("SUPER_ADMIN"))
+        assertEquals(listOf(Perfil.ADMIN, Perfil.COMPRADOR), perfilesDisponibles("FINANCE"))
+        assertEquals(listOf(Perfil.PROMOTOR, Perfil.COMPRADOR), perfilesDisponibles("PROMOTER"))
+        assertEquals(listOf(Perfil.TAQUILLA, Perfil.PUERTA, Perfil.COMPRADOR), perfilesDisponibles("TAQUILLA"))
+        assertEquals(listOf(Perfil.PUERTA, Perfil.COMPRADOR), perfilesDisponibles("SCANNER"))
+        assertFalse(Perfil.TAQUILLA in perfilesDisponibles("FINANCE"))
+        assertFalse(Perfil.PUERTA in perfilesDisponibles("TAQUILLA_SUPERVISOR"))
+        assertFalse(Perfil.ADMIN in perfilesDisponibles("SCANNER"))
+    }
+
+    @Test
+    fun soloElCompradorDeVerdadSeBorraDesdeLaAppDelComprador() {
+        assertTrue(puedeBorrarseDesdeComprador("CUSTOMER"))
+        assertTrue(puedeBorrarseDesdeComprador(null))
+        for (r in listOf("SUPER_ADMIN", "ADMIN", "FINANCE", "PROMOTER", "TAQUILLA", "SCANNER")) {
+            assertFalse("$r no se borra solo", puedeBorrarseDesdeComprador(r))
+        }
+    }
+
+    @Test
+    fun elPerfilElegidoQueYaNoEstaDisponibleVuelveAlDelRol() {
+        // La lógica de SessionStore.perfilActivo: un perfil guardado que el rol ya no permite se ignora.
+        val elegido = Perfil.TAQUILLA
+        val vigente = elegido.takeIf { it in perfilesDisponibles("FINANCE") } ?: perfilDe("FINANCE")
+        assertEquals(Perfil.ADMIN, vigente)
+        val comprador = Perfil.COMPRADOR.takeIf { it in perfilesDisponibles("FINANCE") } ?: perfilDe("FINANCE")
+        assertEquals(Perfil.COMPRADOR, comprador)
+    }
 }

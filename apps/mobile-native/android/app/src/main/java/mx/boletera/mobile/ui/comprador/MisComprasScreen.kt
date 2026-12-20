@@ -73,6 +73,7 @@ import mx.boletera.mobile.data.textoDeReembolso
 import mx.boletera.mobile.data.titularDeEstado
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.AcentoBT
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.DatosFila
@@ -122,13 +123,13 @@ private fun metodoLegible(m: String?): String = when (m?.uppercase()) {
 
 /** Color del círculo del estado: ninguno es gris; la palabra va escrita siempre (el color solo apoya). */
 private fun colorDeEstado(e: EstadoDeCompra): Color = when (e) {
-    EstadoDeCompra.Pagada -> Color(0xFF2E8B67)
-    EstadoDeCompra.PorPagar -> Color(0xFFA9792B)
-    EstadoDeCompra.Vencida -> Color(0xFF8A6A3A)
-    EstadoDeCompra.Fallida -> Color(0xFFB3261E)
-    EstadoDeCompra.Cancelada -> Color(0xFF7657B4)
-    EstadoDeCompra.ReembolsoEnCurso -> Color(0xFF3F6FB5)
-    EstadoDeCompra.Reembolsada -> Color(0xFF237C8C)
+    EstadoDeCompra.Pagada -> AcentoBT.Verde
+    EstadoDeCompra.PorPagar -> AcentoBT.Dorado
+    EstadoDeCompra.Vencida -> AcentoBT.Dorado
+    EstadoDeCompra.Fallida -> AcentoBT.Coral
+    EstadoDeCompra.Cancelada -> AcentoBT.Violeta
+    EstadoDeCompra.ReembolsoEnCurso -> AcentoBT.Azul
+    EstadoDeCompra.Reembolsada -> AcentoBT.Turquesa
 }
 
 @Composable
@@ -374,7 +375,7 @@ private fun DetalleDeCompra(
             ) {
                 Icon(iconoDeEstado(estado), null, tint = color, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(Esp.S))
-                Text(titularDeEstado(estado), style = Tipo.Secundario.negrita(), color = color)
+                Text(titularDeEstado(estado), style = Tipo.Secundario.negrita(), color = color.comoTexto(piel))
             }
             if (estado == EstadoDeCompra.Vencida || (estado == EstadoDeCompra.Fallida && !compra.sigueApartada(ahora))) {
                 Text(
@@ -444,15 +445,15 @@ private fun DetalleDeCompra(
         GrupoBT(
             titulo = "Recibo",
             filas = buildList {
-                add(DatosFila("Total", Ph.Receipt, valor = precio(compra.total), chevron = false, colorIcono = Color(0xFFA9792B)))
-                if (compra.boletos > 0) add(DatosFila("Boletos", Ph.Ticket, valor = compra.boletos.toString(), chevron = false, colorIcono = Color(0xFF3F6FB5)))
-                add(DatosFila("Pago", Ph.CreditCard, valor = metodoLegible(compra.metodo), chevron = false, colorIcono = Color(0xFF7657B4)))
+                add(DatosFila("Total", Ph.Receipt, valor = precio(compra.total), chevron = false, colorIcono = AcentoBT.Dorado))
+                if (compra.boletos > 0) add(DatosFila("Boletos", Ph.Ticket, valor = compra.boletos.toString(), chevron = false, colorIcono = AcentoBT.Azul))
+                add(DatosFila("Pago", Ph.CreditCard, valor = metodoLegible(compra.metodo), chevron = false, colorIcono = AcentoBT.Violeta))
                 fechaConAnio(compra.creadaEn).takeIf { it.isNotEmpty() }?.let {
-                    add(DatosFila("Fecha de compra", Ph.CalendarBlank, valor = it, chevron = false, colorIcono = Color(0xFF237C8C)))
+                    add(DatosFila("Fecha de compra", Ph.CalendarBlank, valor = it, chevron = false, colorIcono = AcentoBT.Turquesa))
                 }
                 add(
                     DatosFila(
-                        "Folio", Ph.Tag, subtitulo = compra.folio, chevron = false, colorIcono = Color(0xFFC45F3E),
+                        "Folio", Ph.Tag, subtitulo = compra.folio, chevron = false, colorIcono = AcentoBT.Coral,
                         // Un toque lo copia: para escribir a soporte o buscarlo en el correo.
                         onClick = {
                             val portapapeles = contexto.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -467,14 +468,14 @@ private fun DetalleDeCompra(
         if (compra.estado == EstadoDeCompra.Pagada) {
             GrupoBT(
                 filas = buildList {
-                    add(DatosFila("Ver mis boletos", Ph.QrCode, chevron = true, colorIcono = Color(0xFFA9792B), onClick = onVerBoletos))
+                    add(DatosFila("Ver mis boletos", Ph.QrCode, chevron = true, colorIcono = AcentoBT.Dorado, onClick = onVerBoletos))
                     add(
                         DatosFila(
                             "Pedir factura",
                             Ph.FileText,
                             subtitulo = facturaPedida ?: "Con tu RFC, lista en minutos",
                             chevron = facturaPedida == null,
-                            colorIcono = Color(0xFF2E8B67),
+                            colorIcono = AcentoBT.Verde,
                             onClick = if (facturaPedida == null) ({ verFactura = true }) else null,
                         ),
                     )
@@ -511,9 +512,9 @@ private fun TarjetaDeReembolso(compra: Compra, r: ReembolsoDeCompra, onDarCuenta
     val visibleEn = sumarDiasHabiles(enviadoA, compra.diasDeBanco)
     val texto = textoDeReembolso(r.estado, medioDeReembolso(compra.metodo), fechaDePlazo(enviadoA), fechaDePlazo(visibleEn))
     val color = when {
-        texto.alerta -> Color(0xFFB3261E)
-        texto.listo -> Color(0xFF2E8B67)
-        else -> Color(0xFF3F6FB5)
+        texto.alerta -> AcentoBT.Coral
+        texto.listo -> AcentoBT.Verde
+        else -> AcentoBT.Azul
     }
     val pideCuenta = compra.reembolsoQuePideCuenta?.id == r.id
     Column(
@@ -612,7 +613,7 @@ private fun HojaDeFactura(cuenta: CuentaApi, compra: Compra, onCerrar: () -> Uni
                     "Uso de la factura",
                     Ph.FileText,
                     valor = USOS_CFDI.firstOrNull { it.clave == uso }?.let { "${it.titulo} · ${it.clave}" },
-                    colorIcono = Color(0xFF2E8B67),
+                    colorIcono = AcentoBT.Verde,
                     onClick = { eligiendoUso = true },
                 ),
             ),

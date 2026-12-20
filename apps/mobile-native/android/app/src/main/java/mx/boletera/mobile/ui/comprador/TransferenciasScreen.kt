@@ -53,6 +53,7 @@ import mx.boletera.mobile.data.textoDeEstadoDeTransferencia
 import mx.boletera.mobile.data.textoDeFalla
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.AcentoBT
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
@@ -67,10 +68,10 @@ import mx.boletera.mobile.ui.comun.seminegrita
  * las que tú mandaste mientras nadie las acepte. Aceptar un boleto lo mete en «Boletos» con su QR propio.
  */
 
-private val VERDE = Color(0xFF2E8B67)
-private val AZUL = Color(0xFF3F6FB5)
-private val DORADO = Color(0xFFA9792B)
-private val VIOLETA = Color(0xFF7657B4)
+private val VERDE = AcentoBT.Verde
+private val AZUL = AcentoBT.Azul
+private val DORADO = AcentoBT.Dorado
+private val VIOLETA = AcentoBT.Violeta
 
 @Composable
 fun TransferenciasScreen(
@@ -311,10 +312,11 @@ private fun FilaDeTransferencia(t: Transferencia, enviada: Boolean, accion: Stri
                 val cuando = diaYHora(t.inicio)
                 val detalle = listOfNotNull(cuando.takeIf { it.isNotEmpty() }, t.zona).joinToString(" · ")
                 if (detalle.isNotEmpty()) Text(detalle, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (enviada) Text("Para ${correoEnmascarado(t.correo)}", style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    (if (enviada) "Para ${correoEnmascarado(t.correo)}" else "Estado") + " · " + textoDeEstadoDeTransferencia(t.estado, enviada),
+                    textoDeEstadoDeTransferencia(t.estado, enviada),
                     style = Tipo.Secundario.seminegrita(),
-                    color = color,
+                    color = color.comoTexto(piel),
                 )
             }
         }

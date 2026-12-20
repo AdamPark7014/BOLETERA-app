@@ -63,10 +63,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.ui.comun.Apariencia
+import mx.boletera.mobile.ui.BtTemas
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.ModoApariencia
 import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.AcentoBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.GrupoBT
 import mx.boletera.mobile.ui.comun.Legal
@@ -173,7 +175,7 @@ fun AjustesScreen(onVolver: () -> Unit) {
                         DatosFila(
                             "Notificaciones", Ph.Bell,
                             subtitulo = if (encendidas) "Encendidas · avisos de tus boletos y eventos" else "Apagadas · actívalas para que te avisemos de tus eventos",
-                            colorIcono = if (encendidas) Color(0xFF2E8B67) else Color(0xFFC45F3E),
+                            colorIcono = if (encendidas) AcentoBT.Verde else AcentoBT.Coral,
                             onClick = { abrirAjustesDeNotificacionesDeLaApp(contexto) },
                         ),
                         DatosFila(
@@ -183,7 +185,7 @@ fun AjustesScreen(onVolver: () -> Unit) {
                                 !puedeAvisar -> "Encendidos, pero el teléfono no nos deja avisarte: activa las notificaciones"
                                 else -> "Un día antes y dos horas antes de cada evento con boleto"
                             },
-                            colorIcono = Color(0xFF3F6FB5),
+                            colorIcono = AcentoBT.Azul,
                             interruptor = recordatorios,
                             onClick = {
                                 val nuevo = !recordatorios
@@ -214,7 +216,7 @@ fun AjustesScreen(onVolver: () -> Unit) {
                             DatosFila(
                                 "Abrir mis boletos con huella", Ph.LockFill,
                                 subtitulo = textoDelBloqueo(disponibilidad, bloqueo),
-                                colorIcono = Color(0xFF7657B4),
+                                colorIcono = AcentoBT.Violeta,
                                 interruptor = if (disponibilidad == DisponibilidadDelBloqueo.Listo) bloqueo else null,
                                 onClick = {
                                     val a = actividad
@@ -276,10 +278,11 @@ private fun TarjetaDeTema(modo: ModoApariencia, elegido: Boolean, modifier: Modi
     }
 }
 
-private val NOCHE_FONDO = Color(0xFF0A0A0A)
-private val NOCHE_TARJETA = Color(0xFF1C1C21)
-private val MARFIL_FONDO = Color(0xFFF6F1E7)
-private val MARFIL_TARJETA = Color(0xFFFFFFFF)
+// Las dos pantallitas de la vista previa son los temas de verdad: salen de BtTemas, no de colores escritos a mano.
+private val NOCHE_FONDO = BtTemas.Noche.canvas
+private val NOCHE_TARJETA = BtTemas.Noche.surface2
+private val MARFIL_FONDO = BtTemas.Marfil.canvas
+private val MARFIL_TARJETA = BtTemas.Marfil.surface2
 
 /** Una pantallita: fondo, un renglón de título y una tarjeta con su filete dorado. Automática = mitad y mitad. */
 @Composable
@@ -290,17 +293,17 @@ private fun VistaPreviaDeTema(modo: ModoApariencia, modifier: Modifier) {
         Column(modifier.background(fondo).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(Modifier.width(28.dp).height(5.dp).clip(CircleShape).background(tinta))
             Box(Modifier.fillMaxWidth().fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(tarjeta)) {
-                Box(Modifier.padding(6.dp).width(14.dp).height(4.dp).clip(CircleShape).background(Color(0xFFD4B27A)))
+                Box(Modifier.padding(6.dp).width(14.dp).height(4.dp).clip(CircleShape).background(BtTemas.Noche.gold))
             }
         }
     }
-    Row(modifier.clip(forma).border(1.dp, Color(0x33808080), forma)) {
+    Row(modifier.clip(forma).border(1.dp, BtTemas.Noche.controlLine.copy(alpha = 0.4f), forma)) {
         when (modo) {
-            ModoApariencia.OSCURO -> Mitad(NOCHE_FONDO, NOCHE_TARJETA, Color(0xFFF3F1EC), Modifier.weight(1f).fillMaxHeight())
-            ModoApariencia.CLARO -> Mitad(MARFIL_FONDO, MARFIL_TARJETA, Color(0xFF1A1A1A), Modifier.weight(1f).fillMaxHeight())
+            ModoApariencia.OSCURO -> Mitad(NOCHE_FONDO, NOCHE_TARJETA, BtTemas.Noche.text1, Modifier.weight(1f).fillMaxHeight())
+            ModoApariencia.CLARO -> Mitad(MARFIL_FONDO, MARFIL_TARJETA, BtTemas.Marfil.text1, Modifier.weight(1f).fillMaxHeight())
             ModoApariencia.AUTOMATICO -> {
-                Mitad(MARFIL_FONDO, MARFIL_TARJETA, Color(0xFF1A1A1A), Modifier.weight(1f).fillMaxHeight())
-                Mitad(NOCHE_FONDO, NOCHE_TARJETA, Color(0xFFF3F1EC), Modifier.weight(1f).fillMaxHeight())
+                Mitad(MARFIL_FONDO, MARFIL_TARJETA, BtTemas.Marfil.text1, Modifier.weight(1f).fillMaxHeight())
+                Mitad(NOCHE_FONDO, NOCHE_TARJETA, BtTemas.Noche.text1, Modifier.weight(1f).fillMaxHeight())
             }
         }
     }
@@ -338,11 +341,11 @@ fun AcercaDeScreen(onVolver: () -> Unit, onLicencias: () -> Unit) {
                 }
                 GrupoBT(
                     filas = listOf(
-                        DatosFila("Licencias de código abierto", Ph.FileText, subtitulo = "La letra y los íconos de la app", colorIcono = Color(0xFFA9792B), onClick = onLicencias),
-                        DatosFila("Términos de uso", Ph.FileText, colorIcono = Color(0xFF237C8C), onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }),
-                        DatosFila("Aviso de privacidad", Ph.ShieldCheck, colorIcono = Color(0xFF2E8B67), onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }),
+                        DatosFila("Licencias de código abierto", Ph.FileText, subtitulo = "La letra y los íconos de la app", colorIcono = AcentoBT.Dorado, onClick = onLicencias),
+                        DatosFila("Términos de uso", Ph.FileText, colorIcono = AcentoBT.Turquesa, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }),
+                        DatosFila("Aviso de privacidad", Ph.ShieldCheck, colorIcono = AcentoBT.Verde, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }),
                         DatosFila(
-                            "Escribir a soporte", Ph.EnvelopeSimple, colorIcono = Color(0xFF3F6FB5),
+                            "Escribir a soporte", Ph.EnvelopeSimple, colorIcono = AcentoBT.Azul,
                             onClick = { escribirCorreo(contexto, BuildConfig.SOPORTE_EMAIL, "Ayuda con Black Ticket", "Hola, necesito ayuda con Black Ticket ${BuildConfig.VERSION_NAME}.\n\n") },
                         ),
                     ),
@@ -379,7 +382,7 @@ fun LicenciasScreen(onVolver: () -> Unit) {
                     )
                     GrupoBT(
                         filas = LICENCIAS.mapIndexed { n, l ->
-                            DatosFila(l.nombre, if (n == 0) Ph.FileText else Ph.Sparkle, subtitulo = l.detalle, colorIcono = if (n == 0) Color(0xFFA9792B) else Color(0xFF7657B4), onClick = { abierta = n })
+                            DatosFila(l.nombre, if (n == 0) Ph.FileText else Ph.Sparkle, subtitulo = l.detalle, colorIcono = if (n == 0) AcentoBT.Dorado else AcentoBT.Violeta, onClick = { abierta = n })
                         },
                     )
                 } else {

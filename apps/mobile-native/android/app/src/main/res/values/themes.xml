@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema base: negro y de borde a borde. Cada perfil pinta su propia piel encima (TemaDePerfil). -->
+    <!-- Tema base: negro (Noche, la omisión) y de borde a borde. `MainActivity.pintarFondoDeVentana` cambia el fondo de la ventana al
+         del tema elegido (Marfil o Noche) antes del primer cuadro: así Marfil no arranca negro. Cada perfil pinta su piel encima (TemaDePerfil). -->
     <style name="Theme.Boletera" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bt_negro</item>
         <item name="android:colorBackground">@color/bt_negro</item>

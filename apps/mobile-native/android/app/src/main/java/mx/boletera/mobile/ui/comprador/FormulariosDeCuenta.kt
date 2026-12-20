@@ -15,6 +15,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
@@ -22,6 +24,7 @@ import mx.boletera.mobile.data.CausaDeFalla
 import mx.boletera.mobile.data.causaDeFalla
 import mx.boletera.mobile.data.textoDeFalla
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.Piel
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
@@ -94,3 +97,9 @@ fun HojaDeFormulario(
         }
     }
 }
+
+/**
+ * Un color de acento (verde, azul, dorado…) para ESCRIBIR con él: se acerca a la tinta del tema para que la letra chica
+ * llegue a 4.5:1 tanto en Noche (más claro) como en Marfil (más oscuro). Para círculos e íconos se usa el color tal cual.
+ */
+fun Color.comoTexto(piel: Piel): Color = lerp(this, piel.tinta, 0.45f)

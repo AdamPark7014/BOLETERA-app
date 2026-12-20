@@ -44,6 +44,7 @@ import mx.boletera.mobile.data.validarContrasenaNueva
 import mx.boletera.mobile.data.validarPerfil
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.AcentoBT
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
@@ -60,11 +61,11 @@ import mx.boletera.mobile.ui.comun.seminegrita
  * El correo no se edita aquí (es la llave de la cuenta): se enseña, y para cambiarlo se escribe a soporte.
  */
 
-private val DORADO = Color(0xFFA9792B)
-private val VERDE = Color(0xFF2E8B67)
-private val AZUL = Color(0xFF3F6FB5)
-private val VIOLETA = Color(0xFF7657B4)
-private val CORAL = Color(0xFFC45F3E)
+private val DORADO = AcentoBT.Dorado
+private val VERDE = AcentoBT.Verde
+private val AZUL = AcentoBT.Azul
+private val VIOLETA = AcentoBT.Violeta
+private val CORAL = AcentoBT.Coral
 
 @Composable
 fun DatosYSeguridadScreen(
