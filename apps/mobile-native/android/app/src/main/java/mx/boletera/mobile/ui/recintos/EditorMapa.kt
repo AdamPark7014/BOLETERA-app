@@ -57,6 +57,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.MotorDeMapa
 import mx.boletera.mobile.data.PlantillaMapa
 import mx.boletera.mobile.data.ReglasFlujo
 import mx.boletera.mobile.data.Zona
@@ -172,26 +173,16 @@ fun EditorMapa(
     Confirmaciones(vm)
 }
 
-/** Las confirmaciones de lo que no se puede deshacer fácil: reemplazar el mapa, rehacerlo, publicar, archivar, restaurar. */
+/** Las confirmaciones de lo que cambia mucho: rehacer el mapa (con vista previa), publicar, archivar, restaurar. */
 @Composable
 private fun Confirmaciones(vm: EditorVM) {
     val pendiente = vm.pendiente ?: return
     val flujo = vm.flujo
     when (pendiente) {
-        is Pendiente.Plantilla -> ConfirmacionBT(
-            "¿Reemplazar el mapa?",
-            "El mapa actual se cambia por la plantilla ${pendiente.plantilla.nombre} de ${lugares(pendiente.aforo)}. Se guarda en el servidor al momento; si te arrepientes, «Deshacer» devuelve el mapa de hoy y lo guardas otra vez.",
-            "Reemplazar mapa", onConfirmar = vm::confirmarPendiente, onCancelar = { vm.pendiente = null }, peligro = true,
-        )
-        is Pendiente.Describir -> ConfirmacionBT(
-            "¿Reemplazar el mapa?",
-            "La IA arma un mapa nuevo con lo que escribiste y reemplaza el actual en el servidor. Si te arrepientes, «Deshacer» devuelve el mapa de hoy y lo guardas otra vez.",
-            "Reemplazar mapa", onConfirmar = vm::confirmarPendiente, onCancelar = { vm.pendiente = null }, peligro = true,
-        )
         is Pendiente.Reconstruir -> ConfirmacionBT(
             "¿Rehacer todo el mapa?",
-            "La IA propone empezar de cero con la plantilla ${pendiente.op.plantilla.nombre} de ${lugares(pendiente.op.lugares)}. Se guarda en el servidor al momento y reemplaza el mapa actual.",
-            "Rehacer el mapa", onConfirmar = vm::confirmarPendiente, onCancelar = { vm.pendiente = null }, peligro = true,
+            "La IA propone empezar de cero con la plantilla ${pendiente.op.plantilla.nombre} de ${lugares(pendiente.op.lugares)}. Primero verás cómo queda; no se guarda hasta que lo confirmes.",
+            "Ver cómo queda", onConfirmar = vm::confirmarPendiente, onCancelar = { vm.pendiente = null },
         )
         is Pendiente.Paso -> {
             val c = ReglasFlujo.confirmacion(pendiente.paso, flujo ?: return, vm.historial.sinGuardar)
@@ -356,22 +347,78 @@ private fun DetalleZona(vm: EditorVM, z: Zona) {
     val piel = LocalPiel.current
     var renombrar by remember(z.id) { mutableStateOf(false) }
     var colores by remember(z.id) { mutableStateOf(false) }
+    var ajustes by remember(z.id) { mutableStateOf(false) }
     TarjetaRec {
         Column(Modifier.padding(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
             Text(z.nombre, style = Tipo.Subtitulo, color = piel.tinta, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                "${if (z.conButacas) "Con butacas" else "De pie"} · ${lugares(z.capacidad)}" + if (z.bloqueada) " · Bloqueada" else "",
+                "${if (z.conButacas) "Con butacas" else "De pie"} · ${lugares(z.capacidad)}" +
+                    (z.nivelPrecio?.let { " · Nivel $it" } ?: "") + if (z.bloqueada) " · Protegida de la IA" else "",
                 style = Tipo.Secundario.tnum(), color = piel.tintaSuave,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                 BotonBT("Cambiar nombre", { renombrar = true }, modifier = Modifier.weight(1f), estilo = EstiloBoton.Secundario, habilitado = vm.ocupado == null)
                 BotonBT("Color", { colores = true }, modifier = Modifier.weight(1f), estilo = EstiloBoton.Secundario, icono = Ph.Palette, habilitado = vm.ocupado == null)
             }
+            BotonBT("Nivel de precio y protección", { ajustes = true }, estilo = EstiloBoton.Secundario, icono = Ph.CurrencyCircleDollar, habilitado = vm.ocupado == null)
         }
     }
+    if (ajustes) HojaAjustesZona(vm, z.id, onCerrar = { ajustes = false })
     if (renombrar) HojaNombreZona(z.nombre, onGuardar = { vm.renombrarZona(z.id, it); renombrar = false }, onCerrar = { renombrar = false })
     if (colores) HojaColorZona(z.color, onElegir = { vm.recolorearZona(z.id, it); colores = false }, onCerrar = { colores = false })
 }
+
+/**
+ * «Nivel de precio» y «Proteger de la IA» de una zona (igual que la hoja de zona de iOS). Cada cambio se aplica al momento y entra al
+ * historial: «Deshacer» del mapa lo revierte. La hoja lee la zona del mapa en pantalla, así que siempre muestra cómo quedó.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HojaAjustesZona(vm: EditorVM, zonaId: String, onCerrar: () -> Unit) {
+    val piel = LocalPiel.current
+    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val alcance = rememberCoroutineScope()
+    val z = vm.mapaVisible.zonas.firstOrNull { it.id == zonaId }
+    HojaBT(onCerrar = onCerrar, estado = estado) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+            if (z == null) {
+                Text("Esa zona ya no existe", style = Tipo.Subtitulo, color = piel.tinta)
+                Text("Se quitó o se cambió. Cierra esta hoja y elige otra.", style = Tipo.Secundario, color = piel.tintaSuave)
+            } else {
+                Column {
+                    Text("Nivel y protección", style = Tipo.Subtitulo, color = piel.tinta)
+                    Text(z.nombre, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                    Text("Nivel de precio", style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
+                    Text(TEXTO_NIVEL_DE_PRECIO, style = Tipo.Secundario, color = piel.tintaSuave)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                        for (n in MotorDeMapa.NIVELES_PRECIO) {
+                            val elegido = z.nivelPrecio == n
+                            ChipOpcion(
+                                texto = "$n", elegido = elegido,
+                                onClick = { vm.nivelDePrecioZona(z.id, if (elegido) null else n) },
+                                modifier = Modifier.weight(1f).semantics { contentDescription = "Nivel $n" + if (n == 1) ", el más caro" else "" },
+                            )
+                        }
+                    }
+                }
+                GrupoBT(
+                    listOf(
+                        DatosFila(
+                            "Proteger de la IA", Ph.Lock, subtitulo = TEXTO_PROTEGER_DE_LA_IA,
+                            chevron = false, interruptor = z.bloqueada, onClick = { vm.protegerZona(z.id, !z.bloqueada) },
+                        ),
+                    ),
+                )
+            }
+            BotonBT("Listo", { alcance.launch { estado.hide() }.invokeOnCompletion { onCerrar() } })
+        }
+    }
+}
+
+internal const val TEXTO_NIVEL_DE_PRECIO = "El 1 es la zona más cara. Sirve para sugerir precios cuando armas un evento."
+internal const val TEXTO_PROTEGER_DE_LA_IA = "La IA no podrá cambiar esta zona (solo su color)."
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -433,9 +480,14 @@ internal fun TarjetaPropuesta(vm: EditorVM, p: Propuesta) {
     val propuesta = p.mapa.capacidad
     TarjetaRec {
         Column(Modifier.padding(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
-            Text(if (p is Propuesta.Plano) "Esto leí del plano" else "Propuesta de la IA", style = Tipo.Subtitulo, color = piel.tinta)
+            val titulo = when (p) {
+                is Propuesta.Plano -> "Esto leí del plano"
+                is Propuesta.Nuevo -> p.titulo
+                is Propuesta.Edicion -> "Propuesta de la IA"
+            }
+            Text(titulo, style = Tipo.Subtitulo, color = piel.tinta)
             Row(horizontalArrangement = Arrangement.spacedBy(Esp.L)) {
-                Column {
+                if (ahora > 0) Column {
                     Text("Ahora", style = Tipo.Etiqueta, color = piel.tintaSuave)
                     Text(lugares(ahora), style = Tipo.Cuerpo.seminegrita().tnum(), color = piel.tinta)
                 }
@@ -444,13 +496,26 @@ internal fun TarjetaPropuesta(vm: EditorVM, p: Propuesta) {
                     Text(lugares(propuesta), style = Tipo.Cuerpo.seminegrita().tnum(), color = piel.acento)
                 }
             }
-            val lineas: List<String> = when (p) { is Propuesta.Edicion -> p.hecho; is Propuesta.Plano -> p.zonasLeidas }
+            val lineas: List<String> = when (p) { is Propuesta.Edicion -> p.hecho; is Propuesta.Plano -> p.zonasLeidas; is Propuesta.Nuevo -> p.zonas }
             lineas.take(8).forEach { LineaConIcono(Ph.CheckCircle, it, piel.exito) }
             if (lineas.size > 8) Text("y ${lineas.size - 8} más", style = Tipo.Secundario, color = piel.tintaSuave)
             if (p is Propuesta.Edicion) p.omitido.take(4).forEach { LineaConIcono(Ph.WarningCircle, it, piel.aviso) }
+            if (p is Propuesta.Nuevo) {
+                Text(
+                    "Así se vería. Todavía no es tu mapa" + if (p.reemplaza) {
+                        ": al usarlo reemplaza el de hoy y se guarda; «Deshacer» devuelve el de hoy."
+                    } else {
+                        ": al usarlo se guarda como el borrador del recinto."
+                    },
+                    style = Tipo.Secundario, color = piel.tintaSuave,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                 BotonBT("Descartar", vm::descartarPropuesta, modifier = Modifier.weight(1f), estilo = EstiloBoton.Secundario)
-                BotonBT(if (p is Propuesta.Plano) "Usar este mapa" else "Aplicar al mapa", vm::aplicarPropuesta, modifier = Modifier.weight(1f))
+                BotonBT(
+                    when (p) { is Propuesta.Plano -> "Usar este mapa"; is Propuesta.Nuevo -> "Usar y guardar"; is Propuesta.Edicion -> "Aplicar al mapa" },
+                    vm::aplicarPropuesta, modifier = Modifier.weight(1f),
+                )
             }
         }
     }

@@ -216,12 +216,14 @@ class RecintosModeloTest {
         assertTrue(ReglasBloqueo.motivoValido("Cortesía"))
     }
 
-    @Test fun `el recinto nuevo manda solo lo que se lleno`() {
-        val j = RecintoNuevo("Foro Sol", "CDMX", "", "", 65000).aJson()
+    @Test fun `el recinto nuevo manda los cinco datos que pide el API`() {
+        val j = RecintoNuevo("  Foro Sol ", " CDMX", "CDMX ", " Viaducto 1 ", 65000).aJson()
         assertEquals("Foro Sol", j.getString("name"))
+        assertEquals("Viaducto 1", j.getString("address"))
+        assertEquals("CDMX", j.getString("city"))
+        assertEquals("CDMX", j.getString("state"))
         assertEquals(65000, j.getInt("totalCapacity"))
-        assertFalse(j.has("state"))
-        assertFalse(j.has("address"))
+        assertEquals(5, j.length())
     }
 
     /* ── Archivo del plano ── */
@@ -255,13 +257,22 @@ class RecintosModeloTest {
         assertTrue(Regex("^data:(image/(?:png|jpeg|webp)|application/pdf);base64,([A-Za-z0-9+/=]+)$").matches(ReglasPlano.urlDeDatos(TipoPlano.WEBP, "QUJD")))
     }
 
-    @Test fun `las miniaturas solo se bajan solas con red sin costo y hasta seis`() {
+    @Test fun `con el resumen ligero las miniaturas se bajan solas tambien con datos moviles`() {
         val conMapa = parseRecintos(lista)[0]
         val sinMapa = parseRecintos(lista)[1]
-        assertTrue(ReglasMiniatura.bajarSolo(conMapa, true, 0))
-        assertFalse(ReglasMiniatura.bajarSolo(conMapa, false, 0))
-        assertFalse(ReglasMiniatura.bajarSolo(conMapa, true, ReglasMiniatura.MAX_AUTOMATICAS))
-        assertFalse(ReglasMiniatura.bajarSolo(sinMapa, true, 0))
+        assertTrue(ReglasMiniatura.bajarSolo(conMapa, redSinCosto = false, yaBajadas = 0, resumenLigero = true))
+        assertTrue(ReglasMiniatura.bajarSolo(conMapa, redSinCosto = false, yaBajadas = ReglasMiniatura.MAX_AUTOMATICAS, resumenLigero = true))
+        assertFalse(ReglasMiniatura.bajarSolo(conMapa, redSinCosto = true, yaBajadas = ReglasMiniatura.MAX_RESUMENES, resumenLigero = true))
+        assertFalse(ReglasMiniatura.bajarSolo(sinMapa, redSinCosto = true, yaBajadas = 0, resumenLigero = true))
+    }
+
+    @Test fun `sin resumen ligero el mapa entero solo se baja solo con red sin costo y hasta seis`() {
+        val conMapa = parseRecintos(lista)[0]
+        val sinMapa = parseRecintos(lista)[1]
+        assertTrue(ReglasMiniatura.bajarSolo(conMapa, true, 0, resumenLigero = false))
+        assertFalse(ReglasMiniatura.bajarSolo(conMapa, false, 0, resumenLigero = false))
+        assertFalse(ReglasMiniatura.bajarSolo(conMapa, true, ReglasMiniatura.MAX_AUTOMATICAS, resumenLigero = false))
+        assertFalse(ReglasMiniatura.bajarSolo(sinMapa, true, 0, resumenLigero = false))
         assertEquals("v1.sil", ReglasMiniatura.nombreDeArchivo("v1"))
         assertEquals("abc.sil", ReglasMiniatura.nombreDeArchivo("a/b../c"))
     }

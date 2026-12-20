@@ -1,5 +1,7 @@
 package mx.boletera.mobile.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,9 +24,13 @@ class MapaCargado(
     val mapa: MapaEditable,
 )
 
-/** `GET venues/:id/layout` (y el PUT, `from-template` y `suggest`, que devuelven la misma forma). Pesa hasta ~7 MB. */
-fun parseMapaCargado(raw: String, recintoId: String): MapaCargado {
-    val j = JSONObject(raw)
+/**
+ * `GET venues/:id/layout?view=light` (el mapa en `layout.mapData`, sin las filas duplicadas). Sin `view`, la misma forma pero con las
+ * filas `layout.sections` (hasta ~7 MB): se descartan igual, así un servidor viejo también sirve.
+ */
+fun parseMapaCargado(raw: String, recintoId: String): MapaCargado = parseMapaCargado(JSONObject(raw), recintoId)
+
+fun parseMapaCargado(j: JSONObject, recintoId: String): MapaCargado {
     val layout = j.optJSONObject("layout") ?: j
     val mapData = layout.optJSONObject("mapData")
     // El servidor manda las zonas dos veces (`layout.sections` y `layout.mapData.sections`): la copia suelta no se necesita.
@@ -57,9 +63,8 @@ fun parsePropuestaPlano(raw: String): PropuestaPlano {
     val lineas = (0 until zonas.length()).mapNotNull { i ->
         val z = zonas.optJSONObject(i) ?: return@mapNotNull null
         val nombre = z.texto("name").trim().ifEmpty { return@mapNotNull null }
-        val tipo = if (z.optBoolean("seated", true)) "con butacas" else "de pie"
         val aforo = if (z.has("capacity") && !z.isNull("capacity")) z.optInt("capacity", 0) else 0
-        if (aforo > 0) "$nombre · $tipo · ${FormatoEquipo.entero(aforo)} lugares" else "$nombre · $tipo"
+        lineaDeZona(nombre, z.optBoolean("seated", true), aforo)
     }
     return PropuestaPlano(mapa, lineas)
 }
@@ -126,32 +131,33 @@ object ReglasBloqueo {
 }
 
 /**
- * Datos del recinto nuevo (`POST admin/venues`, la misma forma que la web).
- * `aforo` solo es el aforo declarado; el del mapa sale del dibujo.
+ * Datos del recinto nuevo (`POST admin/venues {name, address, city, state, totalCapacity}`): el API pide los cinco
+ * (`AdminService.createVenue`); país y zona horaria toman México por omisión. `aforo` solo es el aforo declarado (0 si no se sabe);
+ * el de verdad sale del mapa.
  */
-class RecintoNuevo(val nombre: String, val ciudad: String, val estado: String, val direccion: String, val aforo: Int?) {
-    fun aJson(): JSONObject = JSONObject().put("name", nombre.trim()).also {
-        if (ciudad.isNotBlank()) it.put("city", ciudad.trim())
-        if (estado.isNotBlank()) it.put("state", estado.trim())
-        if (direccion.isNotBlank()) it.put("address", direccion.trim())
-        if (aforo != null) it.put("totalCapacity", aforo)
-    }
+class RecintoNuevo(val nombre: String, val ciudad: String, val estado: String, val direccion: String, val aforo: Int = 0) {
+    fun aJson(): JSONObject = JSONObject()
+        .put("name", nombre.trim())
+        .put("address", direccion.trim())
+        .put("city", ciudad.trim())
+        .put("state", estado.trim())
+        .put("totalCapacity", aforo)
 }
 
 class RecintosApi(private val http: RecintosHttp) {
 
+    /** Leer un JSON de varios MB no debe pasar en el hilo principal: congelaría la pantalla. */
+    private suspend fun <T> analizar(bloque: () -> T): T = withContext(Dispatchers.Default) { bloque() }
+
     suspend fun recintos(): List<Recinto> = parseRecintos(http.solicitar("GET", "admin/venues", reintentar503 = true))
 
     /**
-     * `POST admin/venues`. El API de hoy NO trae esta ruta (la web también falla): un 404 o 405 se dice con claridad
+     * `POST admin/venues` (existe desde ca77faee, 20-12-2026). Un servidor anterior contesta 404 o 405: se dice con claridad
      * en vez de «Cannot POST». Devuelve el id del recinto creado.
      */
     suspend fun crearRecinto(nuevo: RecintoNuevo): String {
         try {
-            val raw = http.solicitar("POST", "admin/venues", nuevo.aJson())
-            val j = JSONObject(raw)
-            return j.texto("id").ifBlank { j.optJSONObject("venue")?.texto("id").orEmpty() }
-                .ifBlank { throw ApiException(500, "El servidor creó el recinto pero no dijo cuál es. Actualiza la lista.") }
+            return parseRecintoCreado(http.solicitar("POST", "admin/venues", nuevo.aJson()))
         } catch (e: ApiException) {
             if (e.code == 404 || e.code == 405) {
                 throw ApiException(e.code, MENSAJE_CREAR_NO_DISPONIBLE, reason = "CREAR_RECINTO_NO_DISPONIBLE", body = e.body)
@@ -160,28 +166,46 @@ class RecintosApi(private val http: RecintosHttp) {
         }
     }
 
-    /** El mapa guardado. Un recinto que todavía no tiene mapa vuelve como mapa vacío (el API crea el borrador al leerlo). */
+    /**
+     * El mapa guardado, para editarlo (`?view=light`: sin las filas duplicadas, la mitad de peso). Un recinto que todavía no tiene
+     * mapa vuelve como mapa vacío (el API crea el borrador al leerlo).
+     */
     suspend fun cargarMapa(recintoId: String, progreso: RecintosHttp.Progreso? = null): MapaCargado =
-        parseMapaCargado(http.solicitar("GET", "venues/$recintoId/layout", progreso = progreso, reintentar503 = true), recintoId)
+        http.solicitar("GET", "venues/$recintoId/layout?view=light", progreso = progreso, reintentar503 = true).let { raw -> analizar { parseMapaCargado(raw, recintoId) } }
 
-    /** Guarda el mapa (`PUT venues/:id/layout`). No lee la respuesta (es el mapa completo otra vez); el flujo se pide aparte. */
-    suspend fun guardarMapa(recintoId: String, mapa: MapaEditable, progreso: RecintosHttp.Progreso? = null) {
-        http.solicitar("PUT", "venues/$recintoId/layout", JSONObject().put("mapData", mapa.aJson()), progreso = progreso, leerCuerpo = false)
+    /**
+     * Solo para la miniatura (`?view=summary`): sin butacas, unos KB. Un servidor viejo que ignora `view` manda todo el mapa:
+     * entonces vuelve la capa completa y quien llama lo sabe.
+     */
+    suspend fun cargarResumen(recintoId: String): CapaResumen =
+        http.solicitar("GET", "venues/$recintoId/layout?view=summary", reintentar503 = true).let { raw -> analizar { parseCapaResumen(raw, recintoId) } }
+
+    /**
+     * Guarda el mapa (`PUT venues/:id/layout?view=summary`: responde corto, sin el mapa de vuelta). Devuelve la capa guardada
+     * (id del layout, versión, estado) o `null` si el servidor no la dijo; el flujo se pide aparte.
+     */
+    suspend fun guardarMapa(recintoId: String, mapa: MapaEditable, progreso: RecintosHttp.Progreso? = null): MapaCargado? {
+        val raw = http.solicitar("PUT", "venues/$recintoId/layout?view=summary", JSONObject().put("mapData", mapa.aJson()), progreso = progreso)
+        return analizar { parseCapaGuardada(raw, recintoId, mapa) }
     }
 
-    /** Reemplaza el mapa guardado por una plantilla. GUARDA en el servidor. */
-    suspend fun aplicarPlantilla(recintoId: String, plantilla: PlantillaMapa, aforo: Int, zonas: Int? = null, progreso: RecintosHttp.Progreso? = null): MapaCargado {
-        val cuerpo = JSONObject().put("template", plantilla.clave).put("capacity", aforo)
+    /**
+     * Una plantilla en VISTA PREVIA (`dryRun`): el mapa propuesto sin guardar; se guarda al confirmar con [guardarMapa].
+     * Un servidor sin `dryRun` la guarda de una vez y lo dice con [ResultadoMapaNuevo.Guardado].
+     */
+    suspend fun aplicarPlantilla(recintoId: String, plantilla: PlantillaMapa, aforo: Int, zonas: Int? = null, progreso: RecintosHttp.Progreso? = null): ResultadoMapaNuevo {
+        val cuerpo = JSONObject().put("template", plantilla.clave).put("capacity", aforo).put("dryRun", true)
         if (zonas != null) cuerpo.put("sectionCount", zonas)
-        return parseMapaCargado(http.solicitar("POST", "venues/$recintoId/layout/from-template", cuerpo, progreso = progreso), recintoId)
+        val raw = http.solicitar("POST", "venues/$recintoId/layout/from-template", cuerpo, progreso = progreso)
+        return analizar { parseMapaNuevo(raw, recintoId) }
     }
 
-    /** «Describe la sala»: la IA entiende el texto y el motor dibuja. GUARDA en el servidor. */
-    suspend fun describirSala(recintoId: String, texto: String, progreso: RecintosHttp.Progreso? = null): MapaCargado =
-        parseMapaCargado(
-            http.solicitar("POST", "venues/$recintoId/layout/suggest", JSONObject().put("prompt", texto.trim().take(1500)), progreso = progreso),
-            recintoId,
-        )
+    /** «Describe la sala»: la IA entiende el texto y el motor dibuja, en VISTA PREVIA (`dryRun`, como [aplicarPlantilla]). */
+    suspend fun describirSala(recintoId: String, texto: String, progreso: RecintosHttp.Progreso? = null): ResultadoMapaNuevo {
+        val cuerpo = JSONObject().put("prompt", texto.trim().take(1500)).put("dryRun", true)
+        val raw = http.solicitar("POST", "venues/$recintoId/layout/suggest", cuerpo, progreso = progreso)
+        return analizar { parseMapaNuevo(raw, recintoId) }
+    }
 
     /** «Desde un plano»: la IA lee la foto o el PDF y propone el mapa. NO guarda nada. Tarda de 15 a 40 s. */
     suspend fun leerPlano(recintoId: String, archivo: String, aforo: Int, notas: String): PropuestaPlano {

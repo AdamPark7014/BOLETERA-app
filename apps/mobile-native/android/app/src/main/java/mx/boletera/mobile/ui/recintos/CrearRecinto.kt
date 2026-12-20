@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,8 +23,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import mx.boletera.mobile.data.LimitesAforo
+import mx.boletera.mobile.data.ErroresRecinto
 import mx.boletera.mobile.data.RecintoNuevo
+import mx.boletera.mobile.data.ReglasRecinto
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
@@ -31,7 +33,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.TopBarBT
 
-/** «Nuevo recinto»: los mismos datos que la web (nombre, ciudad, estado, dirección y aforo). El mapa se arma después. */
+/** «Nuevo recinto»: los mismos datos que iOS y el API (`POST admin/venues`): nombre, dirección, ciudad y estado, y el aforo si se sabe. El mapa se arma después. */
 @Composable
 fun CrearRecinto(vm: RecintosVM, onAtras: () -> Unit, onCreado: (id: String, nombre: String) -> Unit) {
     val piel = LocalPiel.current
@@ -41,17 +43,15 @@ fun CrearRecinto(vm: RecintosVM, onAtras: () -> Unit, onCreado: (id: String, nom
     var estado by rememberSaveable { mutableStateOf("") }
     var direccion by rememberSaveable { mutableStateOf("") }
     var aforo by rememberSaveable { mutableStateOf("") }
-    var errorNombre by rememberSaveable { mutableStateOf<String?>(null) }
-    var errorAforo by rememberSaveable { mutableStateOf<String?>(null) }
+    var errores by remember { mutableStateOf<ErroresRecinto?>(null) }
 
     fun enviar() {
         foco.clearFocus()
-        errorNombre = if (nombre.trim().length < 2) "Escribe el nombre del recinto." else null
-        val aforoLeido = if (aforo.isBlank()) null else LimitesAforo.leer(aforo)
-        errorAforo = if (aforo.isNotBlank() && aforoLeido == null) LimitesAforo.mensaje() else null
-        if (errorNombre != null || errorAforo != null) return
+        val e = ReglasRecinto.validar(nombre, direccion, ciudad, estado, aforo)
+        errores = e
+        if (e.hayErrores) return
         vm.falloAlCrear = null
-        vm.crear(RecintoNuevo(nombre, ciudad, estado, direccion, aforoLeido), onCreado)
+        vm.crear(RecintoNuevo(nombre, ciudad, estado, direccion, ReglasRecinto.leerAforo(aforo) ?: 0), onCreado)
     }
 
     val palabras = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
@@ -61,13 +61,13 @@ fun CrearRecinto(vm: RecintosVM, onAtras: () -> Unit, onCreado: (id: String, nom
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
-            CampoBT(nombre, { nombre = it; errorNombre = null }, "Nombre del recinto", error = errorNombre, teclado = palabras)
-            CampoBT(ciudad, { ciudad = it }, "Ciudad", teclado = palabras)
-            CampoBT(estado, { estado = it }, "Estado", teclado = palabras)
-            CampoBT(direccion, { direccion = it }, "Dirección", teclado = palabras)
+            CampoBT(nombre, { nombre = it; errores = null }, "Nombre del recinto", error = errores?.nombre, teclado = palabras)
+            CampoBT(direccion, { direccion = it; errores = null }, "Dirección", error = errores?.direccion, ayuda = "Calle y número.", teclado = palabras)
+            CampoBT(ciudad, { ciudad = it; errores = null }, "Ciudad", error = errores?.ciudad, teclado = palabras)
+            CampoBT(estado, { estado = it; errores = null }, "Estado", error = errores?.estado, teclado = palabras)
             CampoBT(
-                aforo, { aforo = it.filter { c -> c.isDigit() || c == ',' || c == ' ' }; errorAforo = null }, "Aforo (opcional)",
-                error = errorAforo, ayuda = "El aforo real sale del mapa; este número solo es una referencia.",
+                aforo, { aforo = it.filter { c -> c.isDigit() || c == ',' || c == ' ' }; errores = null }, "Aforo aproximado (opcional)",
+                error = errores?.aforo, ayuda = "Cuántas personas caben. El mapa define los lugares después.",
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 acciones = KeyboardActions(onDone = { enviar() }),
             )

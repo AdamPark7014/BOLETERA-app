@@ -148,12 +148,18 @@ class Silueta(val zonas: List<ZonaSilueta>, val escenario: List<Punto>, val minX
 
 /** Un cuadro de la cuadrícula de miniaturas: qué se pinta y si el recinto es apto para bajar su mapa solo. */
 object ReglasMiniatura {
-    /** Cuántos mapas se bajan solos por visita a la lista (cada uno pesa hasta 7 MB). */
+    /** Cuántos mapas COMPLETOS se bajan solos por visita a la lista (servidor sin `?view=summary`: cada uno pesa hasta 7 MB). */
     const val MAX_AUTOMATICAS = 6
 
-    /** Un mapa se baja solo únicamente con una red sin costo (Wi-Fi) y si el recinto tiene zonas. */
-    fun bajarSolo(r: Recinto, redSinCosto: Boolean, yaBajadas: Int): Boolean =
-        r.tieneMapa && redSinCosto && yaBajadas < MAX_AUTOMATICAS
+    /** Cuántos resúmenes se bajan solos por visita (cada uno pesa unos KB, así que alcanza para casi toda una lista). */
+    const val MAX_RESUMENES = 30
+
+    /**
+     * Con el resumen ligero (`?view=summary`, unos KB) la miniatura se baja sola también con datos móviles. Si el servidor no lo trae
+     * y manda el mapa entero (hasta 7 MB), solo con una red sin costo (Wi-Fi) y pocas por visita. Siempre y solo si el recinto tiene zonas.
+     */
+    fun bajarSolo(r: Recinto, redSinCosto: Boolean, yaBajadas: Int, resumenLigero: Boolean = true): Boolean =
+        r.tieneMapa && if (resumenLigero) yaBajadas < MAX_RESUMENES else redSinCosto && yaBajadas < MAX_AUTOMATICAS
 
     /** Un archivo por recinto; la primera línea guarda la clave de la versión (`Recinto.claveMiniatura`) y la segunda la silueta. */
     fun nombreDeArchivo(recintoId: String): String = recintoId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(64) + ".sil"

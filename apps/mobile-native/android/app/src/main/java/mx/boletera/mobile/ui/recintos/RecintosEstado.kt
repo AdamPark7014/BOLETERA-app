@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.data.ApiException
 import mx.boletera.mobile.data.BloqueoButaca
+import mx.boletera.mobile.data.CapaResumen
 import mx.boletera.mobile.data.CategoriaBloqueo
 import mx.boletera.mobile.data.EventoDelRecinto
 import mx.boletera.mobile.data.FlujoMapa
@@ -30,9 +31,12 @@ import mx.boletera.mobile.data.RecintoNuevo
 import mx.boletera.mobile.data.RecintosApi
 import mx.boletera.mobile.data.RecintosHttp
 import mx.boletera.mobile.data.ReglasMiniatura
+import mx.boletera.mobile.data.ResultadoMapaNuevo
 import mx.boletera.mobile.data.Silueta
 import mx.boletera.mobile.data.TurnoChat
 import mx.boletera.mobile.data.VersionMapa
+import mx.boletera.mobile.data.deResumen
+import mx.boletera.mobile.data.lineas
 import mx.boletera.mobile.data.parseMapaRecinto
 import org.json.JSONException
 import java.io.File
@@ -112,6 +116,9 @@ class RecintosVM(
     private var trabajo: Job? = null
     private var yaBajadas = 0
 
+    /** Falso cuando el servidor ignora `?view=summary` y manda el mapa entero: entonces las miniaturas solo se bajan solas con Wi-Fi. */
+    private var resumenLigero = true
+
     /** Un aviso que no tapa la lista (por ejemplo, no se pudo actualizar). Va ANTES del `init`: `cargar()` arranca ahí. */
     var aviso by mutableStateOf<String?>(null)
 
@@ -138,21 +145,27 @@ class RecintosVM(
             val guardada = withContext(Dispatchers.IO) { cache.leer(r) }
             if (guardada != null) siluetas[r.id] = guardada
         }
-        // Lo que falta se baja solo con Wi-Fi y de uno en uno: cada mapa pesa hasta 7 MB.
+        // Lo que falta se baja solo y de uno en uno. Con el resumen ligero (unos KB) alcanza también con datos móviles; si el
+        // servidor manda el mapa entero (hasta 7 MB), solo con Wi-Fi.
         for (r in todos) {
             if (siluetas.containsKey(r.id)) continue
-            if (!ReglasMiniatura.bajarSolo(r, redSinCosto(), yaBajadas)) continue
+            if (!ReglasMiniatura.bajarSolo(r, redSinCosto(), yaBajadas, resumenLigero)) continue
             yaBajadas += 1
             bajarMiniatura(r)
         }
     }
 
-    /** Baja el mapa de un recinto solo para dibujar su miniatura. También se usa al tocar «Ver plano». */
+    /** Baja el resumen de un recinto solo para dibujar su miniatura (`?view=summary`). También se usa al tocar «Ver plano». */
     suspend fun bajarMiniatura(r: Recinto) {
         bajando = r.id
         try {
-            val m = svc.cargarMapa(r.id)
-            val s = withContext(Dispatchers.Default) { Silueta.de(m.mapa) }
+            val s = when (val capa = svc.cargarResumen(r.id)) {
+                is CapaResumen.Ligera -> withContext(Dispatchers.Default) { Silueta.deResumen(capa.resumen) }
+                is CapaResumen.Completa -> {
+                    resumenLigero = false
+                    withContext(Dispatchers.Default) { Silueta.de(capa.capa.mapa) }
+                }
+            }
             siluetas[r.id] = s
             withContext(Dispatchers.IO) { cache.guardar(r.id, r.claveMiniatura, s) }
         } catch (e: CancellationException) {
@@ -204,14 +217,19 @@ sealed interface Propuesta {
 
     /** Mapa que salió de leer un plano: nada se guardó todavía. */
     class Plano(override val mapa: MapaEditable, val zonasLeidas: List<String>) : Propuesta
+
+    /**
+     * Mapa nuevo de una plantilla o de «Descríbela», en VISTA PREVIA (`dryRun`): el servidor no guardó nada. Al confirmar se
+     * guarda. `titulo` es lo que dice la tarjeta («Mapa de la plantilla»); `etiqueta`, el nombre del paso en el historial
+     * («Plantilla Teatro»); `reemplaza`, si había un mapa que se cambia.
+     */
+    class Nuevo(override val mapa: MapaEditable, val zonas: List<String>, val titulo: String, val etiqueta: String, val reemplaza: Boolean) : Propuesta
 }
 
 class Pensando(val texto: String, val desdeMs: Long)
 
 /** Lo que hay que confirmar antes de hacerlo (reemplazar el mapa o rehacerlo entero). */
 sealed interface Pendiente {
-    class Plantilla(val plantilla: PlantillaMapa, val aforo: Int, val zonas: Int? = null) : Pendiente
-    class Describir(val texto: String) : Pendiente
     class Reconstruir(val op: OpEdicion.Reconstruir) : Pendiente
     class Paso(val paso: PasoFlujo) : Pendiente
     class Restaurar(val version: VersionMapa) : Pendiente
@@ -352,6 +370,16 @@ class EditorVM(
         cambiar(MotorDeMapa.recolorear(historial.actual, zonaId, hex), "Color de zona")
     }
 
+    /** «Nivel de precio» de una zona (1 = la más cara; `null` lo quita). Entra al historial: «Deshacer» lo revierte. */
+    fun nivelDePrecioZona(zonaId: String, nivel: Int?) {
+        cambiar(MotorDeMapa.nivelDePrecio(historial.actual, zonaId, nivel), "Nivel de precio")
+    }
+
+    /** «Proteger de la IA»: la IA solo podrá cambiarle el color a la zona. Entra al historial. */
+    fun protegerZona(zonaId: String, protegida: Boolean) {
+        cambiar(MotorDeMapa.proteger(historial.actual, zonaId, protegida), if (protegida) "Zona protegida" else "Zona sin protección")
+    }
+
     private fun cambiar(nuevo: MapaEditable, etiqueta: String) {
         if (nuevo === historial.actual) return
         historial = historial.registrar(nuevo, etiqueta)
@@ -389,7 +417,7 @@ class EditorVM(
         falla = null
         viewModelScope.launch {
             try {
-                svc.guardarMapa(recintoId, mapa)
+                svc.guardarMapa(recintoId, mapa)?.let { cargado = it }
                 // Si entre tanto cambió el mapa, solo lo guardado queda como «al día».
                 historial = if (historial.actual === mapa) historial.guardadoComo(mapa) else historial
                 guardarSilueta(mapa)
@@ -407,18 +435,33 @@ class EditorVM(
 
     /* Crear el mapa */
 
-    /** Mapa nuevo desde plantilla: el servidor lo GUARDA. Lo anterior queda en el historial para deshacer. */
+    /**
+     * Mapa nuevo desde plantilla, en VISTA PREVIA: el servidor arma el mapa y NO lo guarda (`dryRun`); se ve en pantalla y se
+     * guarda al confirmar con «Usar este mapa». Lo anterior queda en el historial para deshacer.
+     */
     fun aplicarPlantilla(p: PlantillaMapa, aforo: Int, zonas: Int? = null, alTerminar: (Boolean) -> Unit = {}) {
         trabajar("Armando el mapa…", alTerminar) {
-            val m = svc.aplicarPlantilla(recintoId, p, aforo, zonas, RecintosHttp.Progreso { l, t -> progresoDescarga = l to t })
-            tomarMapaGuardado(m, "Plantilla ${p.nombre}")
+            val r = svc.aplicarPlantilla(recintoId, p, aforo, zonas, RecintosHttp.Progreso { l, t -> progresoDescarga = l to t })
+            recibirMapaNuevo(r, "Mapa de la plantilla", "Plantilla ${p.nombre}")
         }
     }
 
     fun describirSala(texto: String, alTerminar: (Boolean) -> Unit = {}) {
         trabajar("Entendiendo la sala…", alTerminar) {
-            val m = svc.describirSala(recintoId, texto, RecintosHttp.Progreso { l, t -> progresoDescarga = l to t })
-            tomarMapaGuardado(m, "Sala descrita")
+            val r = svc.describirSala(recintoId, texto, RecintosHttp.Progreso { l, t -> progresoDescarga = l to t })
+            recibirMapaNuevo(r, "Mapa según tu descripción", "Sala descrita")
+        }
+    }
+
+    /** Un mapa nuevo del servidor: en vista previa (lo normal) queda como propuesta; si el servidor ya lo guardó (viejo), se toma. */
+    private suspend fun recibirMapaNuevo(r: ResultadoMapaNuevo, titulo: String, etiqueta: String) {
+        when (r) {
+            is ResultadoMapaNuevo.Vista -> {
+                propuesta = Propuesta.Nuevo(r.mapa, r.resumen.lineas(), titulo, etiqueta, reemplaza = !historial.actual.vacio)
+                zonaElegida = null
+                construirVista()
+            }
+            is ResultadoMapaNuevo.Guardado -> tomarMapaGuardado(r.capa, etiqueta)
         }
     }
 
@@ -510,12 +553,23 @@ class EditorVM(
 
     fun aplicarPropuesta() {
         val p = propuesta ?: return
-        val etiqueta = if (p is Propuesta.Plano) "Plano leído" else "Cambio con IA"
+        if (guardando) return
+        val etiqueta = when (p) {
+            is Propuesta.Plano -> "Plano leído"
+            is Propuesta.Nuevo -> p.etiqueta
+            is Propuesta.Edicion -> "Cambio con IA"
+        }
         historial = historial.registrar(p.mapa, etiqueta)
         propuesta = null
         zonaElegida = null
-        aviso = if (p is Propuesta.Plano) "Listo, el mapa del plano ya está en el borrador. Guárdalo para conservarlo." else "Listo, ya está en el mapa. Guárdalo para conservarlo."
-        viewModelScope.launch { construirVista(nuevoMapa = p is Propuesta.Plano) }
+        aviso = when (p) {
+            is Propuesta.Plano -> "Listo, el mapa del plano ya está en el borrador. Guárdalo para conservarlo."
+            is Propuesta.Nuevo -> null
+            is Propuesta.Edicion -> "Listo, ya está en el mapa. Guárdalo para conservarlo."
+        }
+        viewModelScope.launch { construirVista(nuevoMapa = p is Propuesta.Plano || p is Propuesta.Nuevo) }
+        // Una plantilla o una descripción se guardan al confirmar (en la vista previa el servidor no guardó nada).
+        if (p is Propuesta.Nuevo) guardar()
     }
 
     fun descartarPropuesta() {
@@ -529,8 +583,6 @@ class EditorVM(
 
     fun confirmarPendiente() {
         when (val p = pendiente) {
-            is Pendiente.Plantilla -> aplicarPlantilla(p.plantilla, p.aforo, p.zonas)
-            is Pendiente.Describir -> describirSala(p.texto)
             is Pendiente.Reconstruir -> aplicarPlantilla(p.op.plantilla, p.op.lugares, p.op.zonas)
             is Pendiente.Paso -> hacerPaso(p.paso)
             is Pendiente.Restaurar -> restaurar(p.version)

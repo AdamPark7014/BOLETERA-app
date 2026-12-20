@@ -103,6 +103,10 @@ fun CrearMapaMenu(
 
 /* ── Plantilla ── */
 
+/** Plantilla y «Descríbela» arman el mapa en VISTA PREVIA: el servidor no guarda nada hasta que se confirma. */
+private const val AVISO_VISTA_PREVIA = "Verás el mapa nuevo como propuesta. No se guarda hasta que lo confirmes."
+private const val AVISO_VISTA_PREVIA_REEMPLAZA = "Verás el mapa nuevo como propuesta. El mapa de hoy no cambia hasta que lo confirmes."
+
 @Composable
 fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
     val piel = LocalPiel.current
@@ -133,14 +137,13 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
                 error = error, ayuda = "Sugerido para ${plantilla.nombre.lowercase()}: ${FormatoEquipo.entero(plantilla.aforoSugerido)}. Puedes cambiarlo.",
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             )
+            AvisoLinea(if (reemplaza) AVISO_VISTA_PREVIA_REEMPLAZA else AVISO_VISTA_PREVIA)
             vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.M)) {
-            BotonBT("Crear mapa", {
+            BotonBT("Ver cómo queda", {
                 val n = LimitesAforo.leer(aforo)
-                if (n == null) error = LimitesAforo.mensaje()
-                else if (reemplaza) vm.pendiente = Pendiente.Plantilla(plantilla, n)
-                else vm.aplicarPlantilla(plantilla, n)
+                if (n == null) error = LimitesAforo.mensaje() else vm.aplicarPlantilla(plantilla, n)
             })
         }
     }
@@ -222,12 +225,12 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
             if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe la descripción con el teclado.")
             Text("Ejemplos", style = Tipo.Secundario, color = piel.tintaSuave)
             FlujoChips(EJEMPLOS) { texto = it; error = null }
+            AvisoLinea(if (reemplaza) AVISO_VISTA_PREVIA_REEMPLAZA else AVISO_VISTA_PREVIA)
             vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.M)) {
             BotonBT("Crear con IA", {
                 if (texto.trim().length < 8) error = "Cuéntanos un poco más: tipo de sala y cuántos lugares."
-                else if (reemplaza) vm.pendiente = Pendiente.Describir(texto.trim())
                 else vm.describirSala(texto.trim())
             }, icono = Ph.Sparkle)
         }

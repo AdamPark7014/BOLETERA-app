@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 05:10 (México) · claude-code · Android recintos: con el API nuevo (crear recinto, miniaturas ligeras, vista previa antes de guardar) y «Nivel de precio» y «Proteger de la IA» (agente M-RECINTOS, 2.ª pasada)
+
+El coordinador avisó que `ca77faee` ya está en main (`POST admin/venues`, `?view=light|summary`, `dryRun`) y pidió usarlo en Android y igualar a iOS en las dos opciones por zona.
+- **Crear recinto**: manda `{name, address, city, state, totalCapacity}`; el formulario pide nombre, dirección, ciudad y estado (aforo opcional, 0), con el error de cada campo
+  (`ReglasRecinto`). Un servidor viejo (404/405) sigue diciendo que todavía no está disponible.
+- **Miniaturas**: salen de `GET layout?view=summary` (3 KB para la demo de 8,000 butacas, medido con `summarizeMap` real) y se bajan solas también con datos móviles (hasta 30 por
+  visita); si el servidor ignora `view` y manda el mapa entero, la app lo nota y vuelve a «solo con Wi-Fi». El editor carga con `?view=light` y guarda con `PUT ?view=summary`
+  (se queda con el id del layout y la versión). El JSON grande ya no se lee en el hilo principal.
+- **Vista previa**: plantilla y «Descríbela» mandan `dryRun:true`; el mapa nuevo se ve como propuesta («Mapa de la plantilla» / «Mapa según tu descripción», una línea por zona) y
+  se guarda solo con «Usar y guardar» (PUT; «Deshacer» devuelve el de hoy). Se quitaron las confirmaciones «¿Reemplazar el mapa?» porque ya no se guarda al momento. Si un servidor
+  viejo guarda de una vez, se toma como guardado. Rehacer con IA también pasa por la vista previa.
+- **Por zona** (hoja «Nivel de precio y protección», mismos textos que iOS): `priceRank` 1 a 5 (1 = la más cara) y `locked`; entran al historial y la IA respeta `locked`.
+  El chat dice «La IA no toca las zonas protegidas ni las que tienen boletos vendidos…».
+- Verificado: clon limpio de `main`, `:app:testDebugUnitTest :app:assembleDebug` en verde (1,247 pruebas; 98 de Recintos, 24 nuevas), `pnpm check-movil` sin colores sueltos míos.
+  La API local `:4000` corre el código anterior a `ca77faee` (sin `view` ni `dryRun`), así que NO se probó contra el servidor nuevo en marcha; el resumen de prueba es el que
+  genera `summarizeMap` sobre el mapa real. Sin emulador ni capturas (lo visual sigue sin verse); docs y guion actualizados en `C:\dev\datos\capataz\boletera-app\2026-12-20-mapas-3d\`.
+- Aviso: mandar `dryRun` a un servidor VIEJO con un recinto que ya tiene mapa lo reemplaza de verdad (probé una vez contra `:4000` y el servidor falló sin tocar el mapa de la demo).
+- Pendiente: capturas y Capataz; ver la miniatura con cajas (arenas con anillos se ven rectángulos) y, si no gusta, pedir `shape` también en zonas con butacas; probar contra la API nueva.
+
 ## 20-12-2026, 04:50 (México) · claude-code · Android Admin: crear, editar, publicar, duplicar y cancelar eventos + Recintos y mapas dentro del Admin (M-EVENTOS; en main, SIN capturar ni publicar)
 
 Encargo del coordinador: que en la app se pueda hacer lo que hace el panel web con los eventos, y conectar Recintos (`INTEGRAR-RECINTOS-ANDROID.md`).

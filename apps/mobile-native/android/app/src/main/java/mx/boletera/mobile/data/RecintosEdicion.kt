@@ -105,6 +105,9 @@ class Zona(val meta: JSONObject, val asientos: List<Asiento>, private val origin
     val color: String get() = meta.texto("color")
     val nivelId: String? get() = meta.textoONulo("levelId")
     val bloqueada: Boolean get() = meta.optBoolean("locked", false)
+
+    /** Escalón de precio sugerido (`priceRank`): 1 es la zona más cara. `null` = sin nivel. */
+    val nivelPrecio: Int? get() = if (meta.has("priceRank") && !meta.isNull("priceRank")) meta.optInt("priceRank", 0).takeIf { it > 0 } else null
     val capacidadDeclarada: Int get() = if (meta.has("capacity") && !meta.isNull("capacity")) meta.optInt("capacity", 0) else 0
 
     /** Lugares: las butacas dibujadas o, en una zona de pie, el aforo declarado. */
@@ -936,6 +939,34 @@ object MotorDeMapa {
     fun recolorear(m: MapaEditable, zonaId: String, color: String): MapaEditable {
         if (!Regex("^#[0-9a-fA-F]{6}$").matches(color)) return m
         return m.conZonas(m.zonas.map { z -> if (z.id == zonaId) z.conMeta { put("color", color) } else z })
+    }
+
+    /** Niveles de precio que ofrece la pantalla (igual que iOS): del 1 (el más caro) al 5. */
+    val NIVELES_PRECIO: IntRange = 1..5
+
+    /**
+     * Fija el nivel de precio de una zona (`priceRank`); `null` lo quita. Un nivel fuera de 1 a 5, una zona que no existe
+     * o un nivel que ya estaba no cambian nada (devuelve el mismo mapa, para que no quede un paso falso en el historial).
+     */
+    fun nivelDePrecio(m: MapaEditable, zonaId: String, nivel: Int?): MapaEditable {
+        if (nivel != null && nivel !in NIVELES_PRECIO) return m
+        val zona = m.zonas.firstOrNull { it.id == zonaId } ?: return m
+        if (zona.nivelPrecio == nivel) return m
+        return m.conZonas(m.zonas.map { z ->
+            if (z.id != zonaId) z else z.conMeta { if (nivel == null) remove("priceRank") else put("priceRank", nivel) }
+        })
+    }
+
+    /**
+     * Protege una zona de la IA (`locked`): la IA solo puede cambiarle el color. Al quitarla se borra la marca, no se guarda `false`
+     * (así el mapa no cambia de forma para quien no la usa). Sin cambio real devuelve el mismo mapa.
+     */
+    fun proteger(m: MapaEditable, zonaId: String, protegida: Boolean): MapaEditable {
+        val zona = m.zonas.firstOrNull { it.id == zonaId } ?: return m
+        if (zona.bloqueada == protegida) return m
+        return m.conZonas(m.zonas.map { z ->
+            if (z.id != zonaId) z else z.conMeta { if (protegida) put("locked", true) else remove("locked") }
+        })
     }
 }
 

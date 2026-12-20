@@ -146,6 +146,10 @@ private fun Conversacion(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                             SUGERENCIAS.forEach { s -> Sugerencia(s) { onTexto(s) } }
                         }
+                        Text(
+                            "La IA no toca las zonas protegidas ni las que tienen boletos vendidos; te dirá qué no pudo hacer.",
+                            style = Tipo.Secundario, color = piel.tintaSuave,
+                        )
                     }
                 }
             }
