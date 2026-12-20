@@ -787,6 +787,7 @@ struct AdminOrdenDetalleView: View {
     var incrustado = false
     @State private var modelo = AdminOrdenDetalleModelo()
     @State private var confirmarReembolso = false
+    @State private var confirmarCancelar = false
     @State private var folioCopiado = false
 
     private var rol: String? { sesion.usuario?.role }
@@ -814,6 +815,12 @@ struct AdminOrdenDetalleView: View {
                                 cargando: modelo.accionEnCurso == .reembolsar,
                                 deshabilitado: modelo.accionEnCurso != nil,
                                 solicitar: { confirmarReembolso = true })
+                        }
+                        if AdminCancelacionCalculo.puedeCancelar(rol: rol, estado: detalle.estado) {
+                            AdminOrdenCancelarAccion(
+                                cargando: modelo.accionEnCurso == .cancelar,
+                                deshabilitado: modelo.accionEnCurso != nil,
+                                solicitar: { confirmarCancelar = true })
                         }
                     }
                 }
@@ -854,6 +861,18 @@ struct AdminOrdenDetalleView: View {
                 }
             }
         )
+        .hojaConfirmacion(
+            $confirmarCancelar,
+            titulo: "¿Cancelar la orden \(fila.folio)?",
+            mensaje: AdminCancelacionCalculo.mensajeDeConfirmacion(folio: fila.folio),
+            textoAccion: "Sí, cancelar la orden",
+            peligro: true,
+            alConfirmar: {
+                if let detalle = modelo.pantalla.valor {
+                    Task { await modelo.cancelar(api: api, orden: detalle, motivo: "Cancelada desde la app") }
+                }
+            }
+        )
         .hojaMensaje($modelo.mensaje)
     }
 
@@ -889,7 +908,7 @@ struct AdminOrdenDetalleView: View {
     }
 
     private func escribir(_ detalle: AdminOrdenDetalle) {
-        guard let correo = detalle.correo else { return }
+        guard let correo = AdminCorreoRelleno.real(detalle.correo) else { return }
         if let url = Soporte.urlCorreo(para: correo, asunto: "Tu orden \(detalle.folio)", cuerpo: "") {
             abrirURL(url)
         }
@@ -919,11 +938,12 @@ struct AdminOrdenAcciones: View {
     let reenviar: () -> Void
 
     private var puedeReenviar: Bool {
-        AdminPermisos.puedeReenviar(rol: rol, estado: detalle.estado, correo: detalle.correo)
+        AdminPermisos.puedeReenviar(rol: rol, estado: detalle.estado, correo: AdminCorreoRelleno.real(detalle.correo))
     }
 
     private var acciones: [AdminAccionRapida] {
-        AdminAccionesOrden.rapidas(correo: detalle.correo, telefono: detalle.telefono, puedeReenviar: puedeReenviar)
+        AdminAccionesOrden.rapidas(
+            correo: AdminCorreoRelleno.real(detalle.correo), telefono: detalle.telefono, puedeReenviar: puedeReenviar)
     }
 
     private func icono(_ accion: AdminAccionRapida) -> String {
@@ -1020,6 +1040,28 @@ struct AdminOrdenReembolsoAccion: View {
                 cargando: cargando, peligro: true, accion: solicitar)
                 .disabled(deshabilitado)
             Text("Antes de enviarla te pedimos confirmar. El dinero se devuelve desde el portal de pagos.")
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+                .multilineTextAlignment(.leading)
+        }
+    }
+}
+
+/// «Cancelar la orden»: solo una orden sin pagar. Libera sus boletos; no devuelve dinero. Va con su confirmación.
+struct AdminOrdenCancelarAccion: View {
+    @Environment(\.piel) private var piel
+    let cargando: Bool
+    let deshabilitado: Bool
+    let solicitar: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            AdminSeccionTitulo(titulo: "Cancelar")
+            BotonBT(
+                titulo: "Cancelar la orden", estilo: .secundario, icono: "ph_x_circle",
+                cargando: cargando, peligro: true, accion: solicitar)
+                .disabled(deshabilitado)
+            Text("La orden no se cobró: al cancelarla, sus boletos quedan libres. Si ya se pagó, pide el reembolso.")
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.leading)
@@ -1184,8 +1226,12 @@ struct AdminOrdenComprador: View {
     var body: some View {
         AdminBloque(titulo: "Comprador") {
             AdminFilaDato(titulo: "Nombre", valor: detalle.comprador ?? "Sin nombre")
-            if let correo = detalle.correo, !correo.isEmpty {
+            if let correo = AdminCorreoRelleno.real(detalle.correo) {
                 AdminFilaContacto(titulo: "Correo", valor: correo)
+            } else {
+                AdminFilaDato(
+                    titulo: "Correo",
+                    valor: (detalle.canal ?? "").uppercased() == "TAQUILLA" ? "Venta en taquilla · sin correo" : "Sin correo")
             }
             if let telefono = detalle.telefono, !telefono.isEmpty {
                 AdminFilaContacto(titulo: "Teléfono", valor: telefono)

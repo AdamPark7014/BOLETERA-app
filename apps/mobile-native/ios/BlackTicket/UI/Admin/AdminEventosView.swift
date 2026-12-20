@@ -457,6 +457,8 @@ struct AdminEventoDetalleView: View {
     @State private var gruposAbiertos: Set<String> = []
     /// La pestaña elegida. Cada una enseña solo lo suyo (ADM-R3-04): ya no son anclas de una sola página.
     @State private var elegida: AdminSeccionEvento = .resumen
+    /// «Operación del evento»: venta en vivo, avísame, lista de espera, meta, cupones y exportar.
+    @State private var operacionAbierta = false
 
     /// La sede y la ciudad como dos piezas: se juntan con «·» si caben y, si no, una debajo de la otra.
     private var piezasDeLugar: [String] {
@@ -519,6 +521,9 @@ struct AdminEventoDetalleView: View {
         .adminHoja(esHoja: !incrustado)
         .refreshable { await resumen.cargar(api: api, id: ficha.id) }
         .task { await resumen.cargar(api: api, id: ficha.id) }
+        .sheet(isPresented: $operacionAbierta) {
+            AdminOperacionEventoHoja(eventoId: ficha.id, titulo: ficha.titulo)
+        }
     }
 
     // MARK: Fila fija: pestañas y cerrar
@@ -623,6 +628,9 @@ struct AdminEventoDetalleView: View {
             }
             if !sinOrdenes {
                 botonVerOrdenes
+            }
+            BotonBT(titulo: "Operación del evento", estilo: .secundario, icono: "ph_sliders_horizontal") {
+                operacionAbierta = true
             }
             datosGenerales
         }

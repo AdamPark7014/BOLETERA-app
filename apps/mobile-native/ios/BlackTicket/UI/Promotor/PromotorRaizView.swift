@@ -66,6 +66,8 @@ struct PromotorRaizView: View {
                 seleccion = PromotorDestino.ventas.rawValue
             }
         }
+        // Sistema v2 (Noche / Marfil), igual que el admin: botones, filas, chips y tarjetas se pintan con la marca única.
+        .pielV2()
     }
 
     /// Un `NavigationStack` por destino. Las pestañas guardan sus datos en `eventos` y `resumen`, que viven aquí:

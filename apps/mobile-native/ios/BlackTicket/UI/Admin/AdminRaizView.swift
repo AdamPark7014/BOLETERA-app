@@ -23,12 +23,15 @@ enum AdminDestino: String {
 @MainActor
 struct AdminRaizView: View {
     @Environment(\.api) private var api
+    @Environment(SessionStore.self) private var sesion
     @State private var seleccion: String = AdminDestino.hoy.rawValue
     @State private var hoy = AdminHoyModelo()
     @State private var eventos = AdminEventosModelo()
     @State private var ordenes = AdminOrdenesModelo()
     /// «Buscar» de Hoy: Órdenes se abre con el cursor en el buscador.
     @State private var enfocarBusqueda = false
+    /// «Equipo» del Perfil: quién tiene cuenta, altas y bajas (M9).
+    @State private var equipoAbierto = false
 
     init() {}
 
@@ -51,6 +54,11 @@ struct AdminRaizView: View {
                 await eventos.cargar(api: api)
             }
         }
+        .sheet(isPresented: $equipoAbierto) {
+            AdminEquipoView()
+        }
+        // Sistema v2 (Noche / Marfil): al final, para que las hojas de arriba también lo hereden.
+        .pielV2()
     }
 
     private func irAEventos() {
@@ -78,12 +86,23 @@ struct AdminRaizView: View {
             ventasHoy: hoy.ventasHoy, ordenesHoy: hoy.ordenesHoy, eventosProximos: proximos)
     }
 
+    /// «Administración» del Perfil: el equipo, solo para quien puede manejarlo.
+    private var gruposDelPerfil: [GrupoPerfil] {
+        guard AdminEquipoCalculo.puedeAdministrar(rol: sesion.usuario?.role) else { return [] }
+        var equipo = DatosFila(titulo: "Equipo")
+        equipo.icono = "ph_users"
+        equipo.subtitulo = "Altas, bajas y quién puede entrar"
+        equipo.subtituloCompleto = true
+        equipo.accion = { equipoAbierto = true }
+        return [GrupoPerfil(titulo: "Administración", filas: [equipo])]
+    }
+
     /// Un `NavigationStack` por destino (cada vista de pestaña trae el suyo; Perfil lo recibe aquí).
     @ViewBuilder
     private func destinoActual(_ medidas: MedidasBT) -> some View {
         switch AdminDestino(rawValue: seleccion) ?? .hoy {
         case .hoy:
-            AdminHoyView(
+            AdminHoyV2View(
                 modelo: hoy,
                 alVerEventos: { irAEventos() },
                 alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) },
@@ -103,7 +122,7 @@ struct AdminRaizView: View {
                 anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho))
         case .perfil:
             NavigationStack {
-                PerfilEquipoView(cifras: cifrasDelPerfil)
+                PerfilEquipoView(cifras: cifrasDelPerfil, gruposExtra: gruposDelPerfil)
                     .toolbar(.hidden, for: .navigationBar)
             }
         }

@@ -96,8 +96,9 @@ struct AdminOrdenFila: Identifiable, Equatable {
     /// Lo que va como título del renglón: nombre, o correo, o folio.
     var titulo: String {
         if let c = comprador, !c.isEmpty { return c }
-        if let e = correo, !e.isEmpty { return e }
-        return folio
+        // Un correo inventado (taquilla o sin correo) no se enseña como si fuera de una persona.
+        if let e = AdminCorreoRelleno.real(correo) { return e }
+        return canal.uppercased() == "TAQUILLA" ? "Venta en taquilla" : folio
     }
 
     var requiereAccion: Bool { AdminEtiquetas.ordenRequiereAccion(estado) }

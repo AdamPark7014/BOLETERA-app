@@ -637,3 +637,84 @@ final class PromotorEstadoCuentaTests: XCTestCase {
         XCTAssertEqual(PromotorEstadoCuentaCalculo.rutaCsv("e1"), "promoter/events/e1/statement.csv")
     }
 }
+
+// MARK: Hoy v2 · lo que dice la pantalla
+
+final class AdminHoyV2VistaTests: XCTestCase {
+
+    private let jsonHoy = """
+    {"currentHour":14,
+     "today":{"amount":1450.5,"tickets":6,"orders":5,"avgOrder":290.1,"byHour":{"amount":[0,0,100,350.5],"tickets":[0,0,1,2]}},
+     "yesterday":{"amountSoFar":1000,"ticketsSoFar":4,"amountFullDay":3000,"byHour":{"amount":[0,0,200,300,0,0],"tickets":[]}}}
+    """
+
+    func testLosPlurales() {
+        XCTAssertEqual(AdminHoyV2Vista.boletos(1), "1 boleto")
+        XCTAssertEqual(AdminHoyV2Vista.boletos(12), "12 boletos")
+        XCTAssertEqual(AdminHoyV2Vista.ordenes(1), "1 orden")
+        XCTAssertEqual(AdminHoyV2Vista.ordenes(8), "8 órdenes")
+    }
+
+    func testLasCuatroCifrasDeHoyLlevanALaMismaListaDeCompletadas() throws {
+        let datos = try leer(AdminHoyDatos.self, jsonHoy)
+        let kpis = AdminHoyV2Vista.kpis(periodo: .hoy, datos: datos, resumen: nil)
+        XCTAssertEqual(kpis.map { $0.titulo }, ["Boletos", "Órdenes", "Ticket promedio", "Neto"])
+        XCTAssertEqual(kpis[0].valor, "6")
+        XCTAssertEqual(kpis[1].valor, "5")
+        XCTAssertEqual(kpis[2].valor, "$290")
+        // Sin el resumen todavía no hay neto: se dice «—», no «$0».
+        XCTAssertEqual(kpis[3].valor, "—")
+        for kpi in kpis {
+            XCTAssertEqual(kpi.consulta.filtro, .completadas)
+            XCTAssertEqual(kpi.consulta.rango, .hoy)
+        }
+    }
+
+    func testSinOrdenesElTicketPromedioNoSePresumeEnCero() throws {
+        let datos = try leer(AdminHoyDatos.self, "{\"currentHour\":3,\"today\":{\"amount\":0,\"tickets\":0,\"orders\":0,\"avgOrder\":0}}")
+        let kpis = AdminHoyV2Vista.kpis(periodo: .hoy, datos: datos, resumen: nil)
+        XCTAssertEqual(kpis[2].valor, "—")
+    }
+
+    func testLaConsultaDelPeriodoSigueAlPeriodo() {
+        XCTAssertEqual(AdminHoyV2Vista.consultaVendidas(periodo: .sieteDias).rango, .sieteDias)
+        XCTAssertEqual(AdminHoyV2Vista.consultaVendidas(periodo: .treintaDias).rango, .treintaDias)
+        XCTAssertEqual(AdminHoyV2Vista.consultaVendidas(periodo: .hoy).filtro, .completadas)
+    }
+
+    func testLaDiferenciaDelPeriodoUsaLasMismasPalabras() throws {
+        let sube = try leer(AdminKpi.self, "{\"key\":\"grossRevenue\",\"label\":\"Ventas\",\"value\":1200,\"previousValue\":1000,\"deltaPercent\":20,\"unit\":\"mxn\"}")
+        let delta = AdminHoyV2Vista.deltaDelPeriodo(sube)
+        XCTAssertEqual(delta?.sentido, .sube)
+        XCTAssertEqual(delta?.texto, "+20 %")
+        let baja = try leer(AdminKpi.self, "{\"key\":\"grossRevenue\",\"label\":\"Ventas\",\"value\":800,\"previousValue\":1000,\"deltaPercent\":-20,\"unit\":\"mxn\"}")
+        XCTAssertEqual(AdminHoyV2Vista.deltaDelPeriodo(baja)?.sentido, .baja)
+        XCTAssertTrue(AdminHoyV2Vista.deltaDelPeriodo(baja)?.texto.hasPrefix("−") ?? false)
+        let sinReferencia = try leer(AdminKpi.self, "{\"key\":\"grossRevenue\",\"label\":\"Ventas\",\"value\":800,\"previousValue\":0,\"unit\":\"mxn\"}")
+        XCTAssertNil(AdminHoyV2Vista.deltaDelPeriodo(sinReferencia))
+    }
+
+    func testLaLecturaAlArrastrarElDedoDiceLaHoraYLasDosCifras() throws {
+        let datos = try leer(AdminHoyDatos.self, jsonHoy)
+        let hoy = AdminHoyCalculo.puntosHoy(datos)
+        let ayer = AdminHoyCalculo.puntosAyer(datos)
+        // Hoy: 0, 0, 100, 450.5 acumulado; ayer: 0, 0, 200, 500 acumulado.
+        XCTAssertEqual(AdminHoyV2Vista.lecturaDeLaHora(3, hoy: hoy, ayer: ayer), "3 a. m. · hoy $451 · ayer $500")
+        // Pasada la hora actual, hoy todavía no existe.
+        XCTAssertEqual(AdminHoyV2Vista.lecturaDeLaHora(5, hoy: hoy, ayer: ayer), "5 a. m. · hoy — · ayer $500")
+    }
+
+    func testElTituloDeUnaOrdenDeTaquillaNoEsUnCorreoInventado() throws {
+        let taquilla = try leer(AdminOrdenFila.self, "{\"id\":\"o1\",\"publicId\":\"BT-1\",\"status\":\"COMPLETED\",\"channel\":\"TAQUILLA\",\"buyerEmail\":\"x@pos.boletera.local\"}")
+        XCTAssertEqual(taquilla.titulo, "Venta en taquilla")
+        let web = try leer(AdminOrdenFila.self, "{\"id\":\"o2\",\"publicId\":\"BT-2\",\"status\":\"COMPLETED\",\"channel\":\"WEB\",\"buyerEmail\":\"ana@correo.com\"}")
+        XCTAssertEqual(web.titulo, "ana@correo.com")
+        let nadie = try leer(AdminOrdenFila.self, "{\"id\":\"o3\",\"publicId\":\"BT-3\",\"status\":\"PENDING\",\"channel\":\"WEB\"}")
+        XCTAssertEqual(nadie.titulo, "BT-3")
+    }
+
+    func testCancelarEsUnaAccionMasDeLaOrden() {
+        XCTAssertNotEqual(AdminAccionOrden.cancelar, AdminAccionOrden.reembolsar)
+        XCTAssertNotEqual(AdminAccionOrden.cancelar, AdminAccionOrden.reenviar)
+    }
+}

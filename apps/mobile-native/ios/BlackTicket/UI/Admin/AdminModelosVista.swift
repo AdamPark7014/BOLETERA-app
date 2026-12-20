@@ -441,6 +441,7 @@ final class AdminOrdenesModelo {
 enum AdminAccionOrden: Equatable {
     case reenviar
     case reembolsar
+    case cancelar
 }
 
 /// Detalle de una orden dentro de su hoja.
@@ -499,6 +500,26 @@ final class AdminOrdenDetalleModelo {
             if esCancelacion(error) { return }
             Haptica.error()
             mensaje = MensajeHoja.error(AdminErrores.mensaje(error), titulo: "No se pudo pedir el reembolso")
+        }
+    }
+
+    /// M7 · Cancela una orden que no se cobró (pendiente). Libera sus boletos; no devuelve dinero.
+    func cancelar(api: ApiClient, orden: AdminOrdenDetalle, motivo: String) async {
+        guard accionEnCurso == nil else { return }
+        accionEnCurso = .cancelar
+        defer { accionEnCurso = nil }
+        do {
+            _ = try await api.post(
+                AdminCancelacionCalculo.ruta(orden.id),
+                json: AdminCancelacionCalculo.cuerpo(motivo: motivo))
+            Haptica.exito()
+            cambios += 1
+            mensaje = MensajeHoja.exito("Orden cancelada", detalle: "Sus boletos quedaron libres otra vez.")
+            await cargar(api: api, id: orden.id)
+        } catch {
+            if esCancelacion(error) { return }
+            Haptica.error()
+            mensaje = MensajeHoja.error(AdminErrores.mensaje(error), titulo: "No se pudo cancelar la orden")
         }
     }
 }
