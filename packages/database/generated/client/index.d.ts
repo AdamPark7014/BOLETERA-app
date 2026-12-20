@@ -269,6 +269,13 @@ export type PromoterPayout = $Result.DefaultSelection<Prisma.$PromoterPayoutPayl
  */
 export type Cart = $Result.DefaultSelection<Prisma.$CartPayload>
 /**
+ * Model PushDevice
+ * Teléfono de un usuario para avisos push (Adam, 20-12-2026). La estructura queda
+ * lista; el envío con Firebase (Android) y APNs (iOS) se conecta cuando Adam dé las
+ * llaves. Un token pertenece a un solo usuario: al entrar con otra cuenta se reasigna.
+ */
+export type PushDevice = $Result.DefaultSelection<Prisma.$PushDevicePayload>
+/**
  * Model Wishlist
  * 
  */
@@ -459,6 +466,21 @@ export type ClientAccount = $Result.DefaultSelection<Prisma.$ClientAccountPayloa
  * Copia cifrada (AES-256-GCM) de la contraseña de una cuenta de punto. La llave (VAULT_KEY) vive en el entorno.
  */
 export type VaultSecret = $Result.DefaultSelection<Prisma.$VaultSecretPayload>
+/**
+ * Model PastBuyer
+ * Ficha de un comprador traída del sistema anterior. Es archivo: no inicia sesión ni compra.
+ */
+export type PastBuyer = $Result.DefaultSelection<Prisma.$PastBuyerPayload>
+/**
+ * Model MailingContact
+ * Lista de correo: un renglón por dirección, sin más datos de la persona.
+ */
+export type MailingContact = $Result.DefaultSelection<Prisma.$MailingContactPayload>
+/**
+ * Model PastPromoter
+ * Promotor del sistema anterior, con los eventos o recintos que tenía asignados.
+ */
+export type PastPromoter = $Result.DefaultSelection<Prisma.$PastPromoterPayload>
 
 /**
  * Enums
@@ -1882,6 +1904,16 @@ export class PrismaClient<
   get cart(): Prisma.CartDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.pushDevice`: Exposes CRUD operations for the **PushDevice** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PushDevices
+    * const pushDevices = await prisma.pushDevice.findMany()
+    * ```
+    */
+  get pushDevice(): Prisma.PushDeviceDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.wishlist`: Exposes CRUD operations for the **Wishlist** model.
     * Example usage:
     * ```ts
@@ -2210,6 +2242,36 @@ export class PrismaClient<
     * ```
     */
   get vaultSecret(): Prisma.VaultSecretDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.pastBuyer`: Exposes CRUD operations for the **PastBuyer** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PastBuyers
+    * const pastBuyers = await prisma.pastBuyer.findMany()
+    * ```
+    */
+  get pastBuyer(): Prisma.PastBuyerDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.mailingContact`: Exposes CRUD operations for the **MailingContact** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more MailingContacts
+    * const mailingContacts = await prisma.mailingContact.findMany()
+    * ```
+    */
+  get mailingContact(): Prisma.MailingContactDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.pastPromoter`: Exposes CRUD operations for the **PastPromoter** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PastPromoters
+    * const pastPromoters = await prisma.pastPromoter.findMany()
+    * ```
+    */
+  get pastPromoter(): Prisma.PastPromoterDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -2698,6 +2760,7 @@ export namespace Prisma {
     EventAnalytics: 'EventAnalytics',
     PromoterPayout: 'PromoterPayout',
     Cart: 'Cart',
+    PushDevice: 'PushDevice',
     Wishlist: 'Wishlist',
     Review: 'Review',
     WaitlistEntry: 'WaitlistEntry',
@@ -2730,7 +2793,10 @@ export namespace Prisma {
     RoomThread: 'RoomThread',
     RoomMessage: 'RoomMessage',
     ClientAccount: 'ClientAccount',
-    VaultSecret: 'VaultSecret'
+    VaultSecret: 'VaultSecret',
+    PastBuyer: 'PastBuyer',
+    MailingContact: 'MailingContact',
+    PastPromoter: 'PastPromoter'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -2749,7 +2815,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentGatewayAccount" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret"
+      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentGatewayAccount" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "pushDevice" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret" | "pastBuyer" | "mailingContact" | "pastPromoter"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -6231,6 +6297,80 @@ export namespace Prisma {
           }
         }
       }
+      PushDevice: {
+        payload: Prisma.$PushDevicePayload<ExtArgs>
+        fields: Prisma.PushDeviceFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PushDeviceFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PushDeviceFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>
+          }
+          findFirst: {
+            args: Prisma.PushDeviceFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PushDeviceFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>
+          }
+          findMany: {
+            args: Prisma.PushDeviceFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>[]
+          }
+          create: {
+            args: Prisma.PushDeviceCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>
+          }
+          createMany: {
+            args: Prisma.PushDeviceCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PushDeviceCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>[]
+          }
+          delete: {
+            args: Prisma.PushDeviceDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>
+          }
+          update: {
+            args: Prisma.PushDeviceUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>
+          }
+          deleteMany: {
+            args: Prisma.PushDeviceDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PushDeviceUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PushDeviceUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>[]
+          }
+          upsert: {
+            args: Prisma.PushDeviceUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PushDevicePayload>
+          }
+          aggregate: {
+            args: Prisma.PushDeviceAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePushDevice>
+          }
+          groupBy: {
+            args: Prisma.PushDeviceGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PushDeviceGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PushDeviceCountArgs<ExtArgs>
+            result: $Utils.Optional<PushDeviceCountAggregateOutputType> | number
+          }
+        }
+      }
       Wishlist: {
         payload: Prisma.$WishlistPayload<ExtArgs>
         fields: Prisma.WishlistFieldRefs
@@ -8673,6 +8813,228 @@ export namespace Prisma {
           }
         }
       }
+      PastBuyer: {
+        payload: Prisma.$PastBuyerPayload<ExtArgs>
+        fields: Prisma.PastBuyerFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PastBuyerFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PastBuyerFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>
+          }
+          findFirst: {
+            args: Prisma.PastBuyerFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PastBuyerFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>
+          }
+          findMany: {
+            args: Prisma.PastBuyerFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>[]
+          }
+          create: {
+            args: Prisma.PastBuyerCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>
+          }
+          createMany: {
+            args: Prisma.PastBuyerCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PastBuyerCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>[]
+          }
+          delete: {
+            args: Prisma.PastBuyerDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>
+          }
+          update: {
+            args: Prisma.PastBuyerUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>
+          }
+          deleteMany: {
+            args: Prisma.PastBuyerDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PastBuyerUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PastBuyerUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>[]
+          }
+          upsert: {
+            args: Prisma.PastBuyerUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastBuyerPayload>
+          }
+          aggregate: {
+            args: Prisma.PastBuyerAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePastBuyer>
+          }
+          groupBy: {
+            args: Prisma.PastBuyerGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PastBuyerGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PastBuyerCountArgs<ExtArgs>
+            result: $Utils.Optional<PastBuyerCountAggregateOutputType> | number
+          }
+        }
+      }
+      MailingContact: {
+        payload: Prisma.$MailingContactPayload<ExtArgs>
+        fields: Prisma.MailingContactFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.MailingContactFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.MailingContactFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>
+          }
+          findFirst: {
+            args: Prisma.MailingContactFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.MailingContactFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>
+          }
+          findMany: {
+            args: Prisma.MailingContactFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>[]
+          }
+          create: {
+            args: Prisma.MailingContactCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>
+          }
+          createMany: {
+            args: Prisma.MailingContactCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.MailingContactCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>[]
+          }
+          delete: {
+            args: Prisma.MailingContactDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>
+          }
+          update: {
+            args: Prisma.MailingContactUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>
+          }
+          deleteMany: {
+            args: Prisma.MailingContactDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.MailingContactUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.MailingContactUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>[]
+          }
+          upsert: {
+            args: Prisma.MailingContactUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MailingContactPayload>
+          }
+          aggregate: {
+            args: Prisma.MailingContactAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateMailingContact>
+          }
+          groupBy: {
+            args: Prisma.MailingContactGroupByArgs<ExtArgs>
+            result: $Utils.Optional<MailingContactGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.MailingContactCountArgs<ExtArgs>
+            result: $Utils.Optional<MailingContactCountAggregateOutputType> | number
+          }
+        }
+      }
+      PastPromoter: {
+        payload: Prisma.$PastPromoterPayload<ExtArgs>
+        fields: Prisma.PastPromoterFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PastPromoterFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PastPromoterFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>
+          }
+          findFirst: {
+            args: Prisma.PastPromoterFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PastPromoterFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>
+          }
+          findMany: {
+            args: Prisma.PastPromoterFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>[]
+          }
+          create: {
+            args: Prisma.PastPromoterCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>
+          }
+          createMany: {
+            args: Prisma.PastPromoterCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PastPromoterCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>[]
+          }
+          delete: {
+            args: Prisma.PastPromoterDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>
+          }
+          update: {
+            args: Prisma.PastPromoterUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>
+          }
+          deleteMany: {
+            args: Prisma.PastPromoterDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PastPromoterUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PastPromoterUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>[]
+          }
+          upsert: {
+            args: Prisma.PastPromoterUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PastPromoterPayload>
+          }
+          aggregate: {
+            args: Prisma.PastPromoterAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePastPromoter>
+          }
+          groupBy: {
+            args: Prisma.PastPromoterGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PastPromoterGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PastPromoterCountArgs<ExtArgs>
+            result: $Utils.Optional<PastPromoterCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -8816,6 +9178,7 @@ export namespace Prisma {
     eventAnalytics?: EventAnalyticsOmit
     promoterPayout?: PromoterPayoutOmit
     cart?: CartOmit
+    pushDevice?: PushDeviceOmit
     wishlist?: WishlistOmit
     review?: ReviewOmit
     waitlistEntry?: WaitlistEntryOmit
@@ -8849,6 +9212,9 @@ export namespace Prisma {
     roomMessage?: RoomMessageOmit
     clientAccount?: ClientAccountOmit
     vaultSecret?: VaultSecretOmit
+    pastBuyer?: PastBuyerOmit
+    mailingContact?: MailingContactOmit
+    pastPromoter?: PastPromoterOmit
   }
 
   /* Types for Logging */
@@ -8942,6 +9308,9 @@ export namespace Prisma {
     seasonPasses: number
     membershipPlans: number
     artists: number
+    pastBuyers: number
+    mailingContacts: number
+    pastPromoters: number
   }
 
   export type OrganizationCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -8958,6 +9327,9 @@ export namespace Prisma {
     seasonPasses?: boolean | OrganizationCountOutputTypeCountSeasonPassesArgs
     membershipPlans?: boolean | OrganizationCountOutputTypeCountMembershipPlansArgs
     artists?: boolean | OrganizationCountOutputTypeCountArtistsArgs
+    pastBuyers?: boolean | OrganizationCountOutputTypeCountPastBuyersArgs
+    mailingContacts?: boolean | OrganizationCountOutputTypeCountMailingContactsArgs
+    pastPromoters?: boolean | OrganizationCountOutputTypeCountPastPromotersArgs
   }
 
   // Custom InputTypes
@@ -9062,6 +9434,27 @@ export namespace Prisma {
     where?: ArtistWhereInput
   }
 
+  /**
+   * OrganizationCountOutputType without action
+   */
+  export type OrganizationCountOutputTypeCountPastBuyersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PastBuyerWhereInput
+  }
+
+  /**
+   * OrganizationCountOutputType without action
+   */
+  export type OrganizationCountOutputTypeCountMailingContactsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: MailingContactWhereInput
+  }
+
+  /**
+   * OrganizationCountOutputType without action
+   */
+  export type OrganizationCountOutputTypeCountPastPromotersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PastPromoterWhereInput
+  }
+
 
   /**
    * Count Type VenueCountOutputType
@@ -9074,6 +9467,7 @@ export namespace Prisma {
     eventSeries: number
     blackouts: number
     accessZones: number
+    pastPromoters: number
   }
 
   export type VenueCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -9083,6 +9477,7 @@ export namespace Prisma {
     eventSeries?: boolean | VenueCountOutputTypeCountEventSeriesArgs
     blackouts?: boolean | VenueCountOutputTypeCountBlackoutsArgs
     accessZones?: boolean | VenueCountOutputTypeCountAccessZonesArgs
+    pastPromoters?: boolean | VenueCountOutputTypeCountPastPromotersArgs
   }
 
   // Custom InputTypes
@@ -9136,6 +9531,13 @@ export namespace Prisma {
    */
   export type VenueCountOutputTypeCountAccessZonesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: AccessZoneWhereInput
+  }
+
+  /**
+   * VenueCountOutputType without action
+   */
+  export type VenueCountOutputTypeCountPastPromotersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PastPromoterWhereInput
   }
 
 
@@ -9359,6 +9761,7 @@ export namespace Prisma {
     inventoryBlocks: number
     buyerTypes: number
     artists: number
+    pastPromoters: number
     promoterAccess: number
   }
 
@@ -9378,6 +9781,7 @@ export namespace Prisma {
     inventoryBlocks?: boolean | EventCountOutputTypeCountInventoryBlocksArgs
     buyerTypes?: boolean | EventCountOutputTypeCountBuyerTypesArgs
     artists?: boolean | EventCountOutputTypeCountArtistsArgs
+    pastPromoters?: boolean | EventCountOutputTypeCountPastPromotersArgs
     promoterAccess?: boolean | EventCountOutputTypeCountPromoterAccessArgs
   }
 
@@ -9495,6 +9899,13 @@ export namespace Prisma {
    */
   export type EventCountOutputTypeCountArtistsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: EventArtistWhereInput
+  }
+
+  /**
+   * EventCountOutputType without action
+   */
+  export type EventCountOutputTypeCountPastPromotersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PastPromoterWhereInput
   }
 
   /**
@@ -9843,6 +10254,7 @@ export namespace Prisma {
     reviews: number
     fraudFlags: number
     wishlist: number
+    pushDevices: number
     sessions: number
     userPermissions: number
     promoterAccess: number
@@ -9856,6 +10268,7 @@ export namespace Prisma {
     reviews?: boolean | UserCountOutputTypeCountReviewsArgs
     fraudFlags?: boolean | UserCountOutputTypeCountFraudFlagsArgs
     wishlist?: boolean | UserCountOutputTypeCountWishlistArgs
+    pushDevices?: boolean | UserCountOutputTypeCountPushDevicesArgs
     sessions?: boolean | UserCountOutputTypeCountSessionsArgs
     userPermissions?: boolean | UserCountOutputTypeCountUserPermissionsArgs
     promoterAccess?: boolean | UserCountOutputTypeCountPromoterAccessArgs
@@ -9901,6 +10314,13 @@ export namespace Prisma {
    */
   export type UserCountOutputTypeCountWishlistArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: WishlistWhereInput
+  }
+
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountPushDevicesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PushDeviceWhereInput
   }
 
   /**
@@ -10391,6 +10811,46 @@ export namespace Prisma {
 
 
   /**
+   * Count Type PastPromoterCountOutputType
+   */
+
+  export type PastPromoterCountOutputType = {
+    events: number
+    venues: number
+  }
+
+  export type PastPromoterCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    events?: boolean | PastPromoterCountOutputTypeCountEventsArgs
+    venues?: boolean | PastPromoterCountOutputTypeCountVenuesArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * PastPromoterCountOutputType without action
+   */
+  export type PastPromoterCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoterCountOutputType
+     */
+    select?: PastPromoterCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * PastPromoterCountOutputType without action
+   */
+  export type PastPromoterCountOutputTypeCountEventsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: EventWhereInput
+  }
+
+  /**
+   * PastPromoterCountOutputType without action
+   */
+  export type PastPromoterCountOutputTypeCountVenuesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: VenueWhereInput
+  }
+
+
+  /**
    * Models
    */
 
@@ -10848,6 +11308,9 @@ export namespace Prisma {
     seasonPasses?: boolean | Organization$seasonPassesArgs<ExtArgs>
     membershipPlans?: boolean | Organization$membershipPlansArgs<ExtArgs>
     artists?: boolean | Organization$artistsArgs<ExtArgs>
+    pastBuyers?: boolean | Organization$pastBuyersArgs<ExtArgs>
+    mailingContacts?: boolean | Organization$mailingContactsArgs<ExtArgs>
+    pastPromoters?: boolean | Organization$pastPromotersArgs<ExtArgs>
     _count?: boolean | OrganizationCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["organization"]>
 
@@ -10983,6 +11446,9 @@ export namespace Prisma {
     seasonPasses?: boolean | Organization$seasonPassesArgs<ExtArgs>
     membershipPlans?: boolean | Organization$membershipPlansArgs<ExtArgs>
     artists?: boolean | Organization$artistsArgs<ExtArgs>
+    pastBuyers?: boolean | Organization$pastBuyersArgs<ExtArgs>
+    mailingContacts?: boolean | Organization$mailingContactsArgs<ExtArgs>
+    pastPromoters?: boolean | Organization$pastPromotersArgs<ExtArgs>
     _count?: boolean | OrganizationCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type OrganizationIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -11007,6 +11473,9 @@ export namespace Prisma {
       seasonPasses: Prisma.$SeasonPassPayload<ExtArgs>[]
       membershipPlans: Prisma.$MembershipPlanPayload<ExtArgs>[]
       artists: Prisma.$ArtistPayload<ExtArgs>[]
+      pastBuyers: Prisma.$PastBuyerPayload<ExtArgs>[]
+      mailingContacts: Prisma.$MailingContactPayload<ExtArgs>[]
+      pastPromoters: Prisma.$PastPromoterPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -11464,6 +11933,9 @@ export namespace Prisma {
     seasonPasses<T extends Organization$seasonPassesArgs<ExtArgs> = {}>(args?: Subset<T, Organization$seasonPassesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SeasonPassPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     membershipPlans<T extends Organization$membershipPlansArgs<ExtArgs> = {}>(args?: Subset<T, Organization$membershipPlansArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MembershipPlanPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     artists<T extends Organization$artistsArgs<ExtArgs> = {}>(args?: Subset<T, Organization$artistsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ArtistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    pastBuyers<T extends Organization$pastBuyersArgs<ExtArgs> = {}>(args?: Subset<T, Organization$pastBuyersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    mailingContacts<T extends Organization$mailingContactsArgs<ExtArgs> = {}>(args?: Subset<T, Organization$mailingContactsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    pastPromoters<T extends Organization$pastPromotersArgs<ExtArgs> = {}>(args?: Subset<T, Organization$pastPromotersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -12285,6 +12757,78 @@ export namespace Prisma {
   }
 
   /**
+   * Organization.pastBuyers
+   */
+  export type Organization$pastBuyersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    where?: PastBuyerWhereInput
+    orderBy?: PastBuyerOrderByWithRelationInput | PastBuyerOrderByWithRelationInput[]
+    cursor?: PastBuyerWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: PastBuyerScalarFieldEnum | PastBuyerScalarFieldEnum[]
+  }
+
+  /**
+   * Organization.mailingContacts
+   */
+  export type Organization$mailingContactsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    where?: MailingContactWhereInput
+    orderBy?: MailingContactOrderByWithRelationInput | MailingContactOrderByWithRelationInput[]
+    cursor?: MailingContactWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: MailingContactScalarFieldEnum | MailingContactScalarFieldEnum[]
+  }
+
+  /**
+   * Organization.pastPromoters
+   */
+  export type Organization$pastPromotersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    where?: PastPromoterWhereInput
+    orderBy?: PastPromoterOrderByWithRelationInput | PastPromoterOrderByWithRelationInput[]
+    cursor?: PastPromoterWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: PastPromoterScalarFieldEnum | PastPromoterScalarFieldEnum[]
+  }
+
+  /**
    * Organization without action
    */
   export type OrganizationDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -12688,6 +13232,7 @@ export namespace Prisma {
     eventSeries?: boolean | Venue$eventSeriesArgs<ExtArgs>
     blackouts?: boolean | Venue$blackoutsArgs<ExtArgs>
     accessZones?: boolean | Venue$accessZonesArgs<ExtArgs>
+    pastPromoters?: boolean | Venue$pastPromotersArgs<ExtArgs>
     _count?: boolean | VenueCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["venue"]>
 
@@ -12786,6 +13331,7 @@ export namespace Prisma {
     eventSeries?: boolean | Venue$eventSeriesArgs<ExtArgs>
     blackouts?: boolean | Venue$blackoutsArgs<ExtArgs>
     accessZones?: boolean | Venue$accessZonesArgs<ExtArgs>
+    pastPromoters?: boolean | Venue$pastPromotersArgs<ExtArgs>
     _count?: boolean | VenueCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type VenueIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -12805,6 +13351,7 @@ export namespace Prisma {
       eventSeries: Prisma.$EventSeriesPayload<ExtArgs>[]
       blackouts: Prisma.$VenueBlackoutPayload<ExtArgs>[]
       accessZones: Prisma.$AccessZonePayload<ExtArgs>[]
+      pastPromoters: Prisma.$PastPromoterPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -13237,6 +13784,7 @@ export namespace Prisma {
     eventSeries<T extends Venue$eventSeriesArgs<ExtArgs> = {}>(args?: Subset<T, Venue$eventSeriesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventSeriesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     blackouts<T extends Venue$blackoutsArgs<ExtArgs> = {}>(args?: Subset<T, Venue$blackoutsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$VenueBlackoutPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     accessZones<T extends Venue$accessZonesArgs<ExtArgs> = {}>(args?: Subset<T, Venue$accessZonesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AccessZonePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    pastPromoters<T extends Venue$pastPromotersArgs<ExtArgs> = {}>(args?: Subset<T, Venue$pastPromotersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -13828,6 +14376,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: AccessZoneScalarFieldEnum | AccessZoneScalarFieldEnum[]
+  }
+
+  /**
+   * Venue.pastPromoters
+   */
+  export type Venue$pastPromotersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    where?: PastPromoterWhereInput
+    orderBy?: PastPromoterOrderByWithRelationInput | PastPromoterOrderByWithRelationInput[]
+    cursor?: PastPromoterWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: PastPromoterScalarFieldEnum | PastPromoterScalarFieldEnum[]
   }
 
   /**
@@ -31927,6 +32499,7 @@ export namespace Prisma {
     inventoryBlocks?: boolean | Event$inventoryBlocksArgs<ExtArgs>
     buyerTypes?: boolean | Event$buyerTypesArgs<ExtArgs>
     artists?: boolean | Event$artistsArgs<ExtArgs>
+    pastPromoters?: boolean | Event$pastPromotersArgs<ExtArgs>
     promoterAccess?: boolean | Event$promoterAccessArgs<ExtArgs>
     _count?: boolean | EventCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["event"]>
@@ -32108,6 +32681,7 @@ export namespace Prisma {
     inventoryBlocks?: boolean | Event$inventoryBlocksArgs<ExtArgs>
     buyerTypes?: boolean | Event$buyerTypesArgs<ExtArgs>
     artists?: boolean | Event$artistsArgs<ExtArgs>
+    pastPromoters?: boolean | Event$pastPromotersArgs<ExtArgs>
     promoterAccess?: boolean | Event$promoterAccessArgs<ExtArgs>
     _count?: boolean | EventCountOutputTypeDefaultArgs<ExtArgs>
   }
@@ -32144,6 +32718,7 @@ export namespace Prisma {
       inventoryBlocks: Prisma.$InventoryBlockPayload<ExtArgs>[]
       buyerTypes: Prisma.$EventBuyerTypePayload<ExtArgs>[]
       artists: Prisma.$EventArtistPayload<ExtArgs>[]
+      pastPromoters: Prisma.$PastPromoterPayload<ExtArgs>[]
       promoterAccess: Prisma.$EventPromoterAccessPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
@@ -32638,6 +33213,7 @@ export namespace Prisma {
     inventoryBlocks<T extends Event$inventoryBlocksArgs<ExtArgs> = {}>(args?: Subset<T, Event$inventoryBlocksArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$InventoryBlockPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     buyerTypes<T extends Event$buyerTypesArgs<ExtArgs> = {}>(args?: Subset<T, Event$buyerTypesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventBuyerTypePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     artists<T extends Event$artistsArgs<ExtArgs> = {}>(args?: Subset<T, Event$artistsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventArtistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    pastPromoters<T extends Event$pastPromotersArgs<ExtArgs> = {}>(args?: Subset<T, Event$pastPromotersArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     promoterAccess<T extends Event$promoterAccessArgs<ExtArgs> = {}>(args?: Subset<T, Event$promoterAccessArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -33506,6 +34082,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: EventArtistScalarFieldEnum | EventArtistScalarFieldEnum[]
+  }
+
+  /**
+   * Event.pastPromoters
+   */
+  export type Event$pastPromotersArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    where?: PastPromoterWhereInput
+    orderBy?: PastPromoterOrderByWithRelationInput | PastPromoterOrderByWithRelationInput[]
+    cursor?: PastPromoterWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: PastPromoterScalarFieldEnum | PastPromoterScalarFieldEnum[]
   }
 
   /**
@@ -49309,6 +49909,7 @@ export namespace Prisma {
     fraudFlags?: boolean | User$fraudFlagsArgs<ExtArgs>
     cart?: boolean | User$cartArgs<ExtArgs>
     wishlist?: boolean | User$wishlistArgs<ExtArgs>
+    pushDevices?: boolean | User$pushDevicesArgs<ExtArgs>
     sessions?: boolean | User$sessionsArgs<ExtArgs>
     userPermissions?: boolean | User$userPermissionsArgs<ExtArgs>
     promoterAccess?: boolean | User$promoterAccessArgs<ExtArgs>
@@ -49409,6 +50010,7 @@ export namespace Prisma {
     fraudFlags?: boolean | User$fraudFlagsArgs<ExtArgs>
     cart?: boolean | User$cartArgs<ExtArgs>
     wishlist?: boolean | User$wishlistArgs<ExtArgs>
+    pushDevices?: boolean | User$pushDevicesArgs<ExtArgs>
     sessions?: boolean | User$sessionsArgs<ExtArgs>
     userPermissions?: boolean | User$userPermissionsArgs<ExtArgs>
     promoterAccess?: boolean | User$promoterAccessArgs<ExtArgs>
@@ -49433,6 +50035,7 @@ export namespace Prisma {
       fraudFlags: Prisma.$FraudFlagPayload<ExtArgs>[]
       cart: Prisma.$CartPayload<ExtArgs> | null
       wishlist: Prisma.$WishlistPayload<ExtArgs>[]
+      pushDevices: Prisma.$PushDevicePayload<ExtArgs>[]
       sessions: Prisma.$SessionPayload<ExtArgs>[]
       userPermissions: Prisma.$UserPermissionPayload<ExtArgs>[]
       promoterAccess: Prisma.$EventPromoterAccessPayload<ExtArgs>[]
@@ -49871,6 +50474,7 @@ export namespace Prisma {
     fraudFlags<T extends User$fraudFlagsArgs<ExtArgs> = {}>(args?: Subset<T, User$fraudFlagsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$FraudFlagPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     cart<T extends User$cartArgs<ExtArgs> = {}>(args?: Subset<T, User$cartArgs<ExtArgs>>): Prisma__CartClient<$Result.GetResult<Prisma.$CartPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     wishlist<T extends User$wishlistArgs<ExtArgs> = {}>(args?: Subset<T, User$wishlistArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$WishlistPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    pushDevices<T extends User$pushDevicesArgs<ExtArgs> = {}>(args?: Subset<T, User$pushDevicesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     sessions<T extends User$sessionsArgs<ExtArgs> = {}>(args?: Subset<T, User$sessionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SessionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     userPermissions<T extends User$userPermissionsArgs<ExtArgs> = {}>(args?: Subset<T, User$userPermissionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserPermissionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     promoterAccess<T extends User$promoterAccessArgs<ExtArgs> = {}>(args?: Subset<T, User$promoterAccessArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPromoterAccessPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -50457,6 +51061,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: WishlistScalarFieldEnum | WishlistScalarFieldEnum[]
+  }
+
+  /**
+   * User.pushDevices
+   */
+  export type User$pushDevicesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    where?: PushDeviceWhereInput
+    orderBy?: PushDeviceOrderByWithRelationInput | PushDeviceOrderByWithRelationInput[]
+    cursor?: PushDeviceWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: PushDeviceScalarFieldEnum | PushDeviceScalarFieldEnum[]
   }
 
   /**
@@ -68837,6 +69465,1128 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: CartInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model PushDevice
+   */
+
+  export type AggregatePushDevice = {
+    _count: PushDeviceCountAggregateOutputType | null
+    _min: PushDeviceMinAggregateOutputType | null
+    _max: PushDeviceMaxAggregateOutputType | null
+  }
+
+  export type PushDeviceMinAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    platform: string | null
+    token: string | null
+    appVersion: string | null
+    locale: string | null
+    createdAt: Date | null
+    lastSeenAt: Date | null
+    disabledAt: Date | null
+  }
+
+  export type PushDeviceMaxAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    platform: string | null
+    token: string | null
+    appVersion: string | null
+    locale: string | null
+    createdAt: Date | null
+    lastSeenAt: Date | null
+    disabledAt: Date | null
+  }
+
+  export type PushDeviceCountAggregateOutputType = {
+    id: number
+    userId: number
+    platform: number
+    token: number
+    appVersion: number
+    locale: number
+    createdAt: number
+    lastSeenAt: number
+    disabledAt: number
+    _all: number
+  }
+
+
+  export type PushDeviceMinAggregateInputType = {
+    id?: true
+    userId?: true
+    platform?: true
+    token?: true
+    appVersion?: true
+    locale?: true
+    createdAt?: true
+    lastSeenAt?: true
+    disabledAt?: true
+  }
+
+  export type PushDeviceMaxAggregateInputType = {
+    id?: true
+    userId?: true
+    platform?: true
+    token?: true
+    appVersion?: true
+    locale?: true
+    createdAt?: true
+    lastSeenAt?: true
+    disabledAt?: true
+  }
+
+  export type PushDeviceCountAggregateInputType = {
+    id?: true
+    userId?: true
+    platform?: true
+    token?: true
+    appVersion?: true
+    locale?: true
+    createdAt?: true
+    lastSeenAt?: true
+    disabledAt?: true
+    _all?: true
+  }
+
+  export type PushDeviceAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PushDevice to aggregate.
+     */
+    where?: PushDeviceWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PushDevices to fetch.
+     */
+    orderBy?: PushDeviceOrderByWithRelationInput | PushDeviceOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PushDeviceWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PushDevices from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PushDevices.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PushDevices
+    **/
+    _count?: true | PushDeviceCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PushDeviceMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PushDeviceMaxAggregateInputType
+  }
+
+  export type GetPushDeviceAggregateType<T extends PushDeviceAggregateArgs> = {
+        [P in keyof T & keyof AggregatePushDevice]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePushDevice[P]>
+      : GetScalarType<T[P], AggregatePushDevice[P]>
+  }
+
+
+
+
+  export type PushDeviceGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PushDeviceWhereInput
+    orderBy?: PushDeviceOrderByWithAggregationInput | PushDeviceOrderByWithAggregationInput[]
+    by: PushDeviceScalarFieldEnum[] | PushDeviceScalarFieldEnum
+    having?: PushDeviceScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PushDeviceCountAggregateInputType | true
+    _min?: PushDeviceMinAggregateInputType
+    _max?: PushDeviceMaxAggregateInputType
+  }
+
+  export type PushDeviceGroupByOutputType = {
+    id: string
+    userId: string
+    platform: string
+    token: string
+    appVersion: string | null
+    locale: string | null
+    createdAt: Date
+    lastSeenAt: Date
+    disabledAt: Date | null
+    _count: PushDeviceCountAggregateOutputType | null
+    _min: PushDeviceMinAggregateOutputType | null
+    _max: PushDeviceMaxAggregateOutputType | null
+  }
+
+  type GetPushDeviceGroupByPayload<T extends PushDeviceGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PushDeviceGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PushDeviceGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PushDeviceGroupByOutputType[P]>
+            : GetScalarType<T[P], PushDeviceGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PushDeviceSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    platform?: boolean
+    token?: boolean
+    appVersion?: boolean
+    locale?: boolean
+    createdAt?: boolean
+    lastSeenAt?: boolean
+    disabledAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pushDevice"]>
+
+  export type PushDeviceSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    platform?: boolean
+    token?: boolean
+    appVersion?: boolean
+    locale?: boolean
+    createdAt?: boolean
+    lastSeenAt?: boolean
+    disabledAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pushDevice"]>
+
+  export type PushDeviceSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    platform?: boolean
+    token?: boolean
+    appVersion?: boolean
+    locale?: boolean
+    createdAt?: boolean
+    lastSeenAt?: boolean
+    disabledAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pushDevice"]>
+
+  export type PushDeviceSelectScalar = {
+    id?: boolean
+    userId?: boolean
+    platform?: boolean
+    token?: boolean
+    appVersion?: boolean
+    locale?: boolean
+    createdAt?: boolean
+    lastSeenAt?: boolean
+    disabledAt?: boolean
+  }
+
+  export type PushDeviceOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "platform" | "token" | "appVersion" | "locale" | "createdAt" | "lastSeenAt" | "disabledAt", ExtArgs["result"]["pushDevice"]>
+  export type PushDeviceInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type PushDeviceIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type PushDeviceIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+
+  export type $PushDevicePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PushDevice"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      userId: string
+      /**
+       * ANDROID o IOS.
+       */
+      platform: string
+      /**
+       * Token de FCM o de APNs.
+       */
+      token: string
+      appVersion: string | null
+      /**
+       * es-MX, en-US…
+       */
+      locale: string | null
+      createdAt: Date
+      lastSeenAt: Date
+      /**
+       * Cuando el proveedor dice que el token ya no sirve, o el usuario cierra sesión.
+       */
+      disabledAt: Date | null
+    }, ExtArgs["result"]["pushDevice"]>
+    composites: {}
+  }
+
+  type PushDeviceGetPayload<S extends boolean | null | undefined | PushDeviceDefaultArgs> = $Result.GetResult<Prisma.$PushDevicePayload, S>
+
+  type PushDeviceCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PushDeviceFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PushDeviceCountAggregateInputType | true
+    }
+
+  export interface PushDeviceDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PushDevice'], meta: { name: 'PushDevice' } }
+    /**
+     * Find zero or one PushDevice that matches the filter.
+     * @param {PushDeviceFindUniqueArgs} args - Arguments to find a PushDevice
+     * @example
+     * // Get one PushDevice
+     * const pushDevice = await prisma.pushDevice.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PushDeviceFindUniqueArgs>(args: SelectSubset<T, PushDeviceFindUniqueArgs<ExtArgs>>): Prisma__PushDeviceClient<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PushDevice that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PushDeviceFindUniqueOrThrowArgs} args - Arguments to find a PushDevice
+     * @example
+     * // Get one PushDevice
+     * const pushDevice = await prisma.pushDevice.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PushDeviceFindUniqueOrThrowArgs>(args: SelectSubset<T, PushDeviceFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PushDeviceClient<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PushDevice that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PushDeviceFindFirstArgs} args - Arguments to find a PushDevice
+     * @example
+     * // Get one PushDevice
+     * const pushDevice = await prisma.pushDevice.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PushDeviceFindFirstArgs>(args?: SelectSubset<T, PushDeviceFindFirstArgs<ExtArgs>>): Prisma__PushDeviceClient<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PushDevice that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PushDeviceFindFirstOrThrowArgs} args - Arguments to find a PushDevice
+     * @example
+     * // Get one PushDevice
+     * const pushDevice = await prisma.pushDevice.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PushDeviceFindFirstOrThrowArgs>(args?: SelectSubset<T, PushDeviceFindFirstOrThrowArgs<ExtArgs>>): Prisma__PushDeviceClient<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PushDevices that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PushDeviceFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PushDevices
+     * const pushDevices = await prisma.pushDevice.findMany()
+     * 
+     * // Get first 10 PushDevices
+     * const pushDevices = await prisma.pushDevice.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const pushDeviceWithIdOnly = await prisma.pushDevice.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PushDeviceFindManyArgs>(args?: SelectSubset<T, PushDeviceFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PushDevice.
+     * @param {PushDeviceCreateArgs} args - Arguments to create a PushDevice.
+     * @example
+     * // Create one PushDevice
+     * const PushDevice = await prisma.pushDevice.create({
+     *   data: {
+     *     // ... data to create a PushDevice
+     *   }
+     * })
+     * 
+     */
+    create<T extends PushDeviceCreateArgs>(args: SelectSubset<T, PushDeviceCreateArgs<ExtArgs>>): Prisma__PushDeviceClient<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PushDevices.
+     * @param {PushDeviceCreateManyArgs} args - Arguments to create many PushDevices.
+     * @example
+     * // Create many PushDevices
+     * const pushDevice = await prisma.pushDevice.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PushDeviceCreateManyArgs>(args?: SelectSubset<T, PushDeviceCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PushDevices and returns the data saved in the database.
+     * @param {PushDeviceCreateManyAndReturnArgs} args - Arguments to create many PushDevices.
+     * @example
+     * // Create many PushDevices
+     * const pushDevice = await prisma.pushDevice.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PushDevices and only return the `id`
+     * const pushDeviceWithIdOnly = await prisma.pushDevice.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PushDeviceCreateManyAndReturnArgs>(args?: SelectSubset<T, PushDeviceCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PushDevice.
+     * @param {PushDeviceDeleteArgs} args - Arguments to delete one PushDevice.
+     * @example
+     * // Delete one PushDevice
+     * const PushDevice = await prisma.pushDevice.delete({
+     *   where: {
+     *     // ... filter to delete one PushDevice
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PushDeviceDeleteArgs>(args: SelectSubset<T, PushDeviceDeleteArgs<ExtArgs>>): Prisma__PushDeviceClient<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PushDevice.
+     * @param {PushDeviceUpdateArgs} args - Arguments to update one PushDevice.
+     * @example
+     * // Update one PushDevice
+     * const pushDevice = await prisma.pushDevice.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PushDeviceUpdateArgs>(args: SelectSubset<T, PushDeviceUpdateArgs<ExtArgs>>): Prisma__PushDeviceClient<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PushDevices.
+     * @param {PushDeviceDeleteManyArgs} args - Arguments to filter PushDevices to delete.
+     * @example
+     * // Delete a few PushDevices
+     * const { count } = await prisma.pushDevice.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PushDeviceDeleteManyArgs>(args?: SelectSubset<T, PushDeviceDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PushDevices.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PushDeviceUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PushDevices
+     * const pushDevice = await prisma.pushDevice.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PushDeviceUpdateManyArgs>(args: SelectSubset<T, PushDeviceUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PushDevices and returns the data updated in the database.
+     * @param {PushDeviceUpdateManyAndReturnArgs} args - Arguments to update many PushDevices.
+     * @example
+     * // Update many PushDevices
+     * const pushDevice = await prisma.pushDevice.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PushDevices and only return the `id`
+     * const pushDeviceWithIdOnly = await prisma.pushDevice.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PushDeviceUpdateManyAndReturnArgs>(args: SelectSubset<T, PushDeviceUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PushDevice.
+     * @param {PushDeviceUpsertArgs} args - Arguments to update or create a PushDevice.
+     * @example
+     * // Update or create a PushDevice
+     * const pushDevice = await prisma.pushDevice.upsert({
+     *   create: {
+     *     // ... data to create a PushDevice
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PushDevice we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PushDeviceUpsertArgs>(args: SelectSubset<T, PushDeviceUpsertArgs<ExtArgs>>): Prisma__PushDeviceClient<$Result.GetResult<Prisma.$PushDevicePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PushDevices.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PushDeviceCountArgs} args - Arguments to filter PushDevices to count.
+     * @example
+     * // Count the number of PushDevices
+     * const count = await prisma.pushDevice.count({
+     *   where: {
+     *     // ... the filter for the PushDevices we want to count
+     *   }
+     * })
+    **/
+    count<T extends PushDeviceCountArgs>(
+      args?: Subset<T, PushDeviceCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PushDeviceCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PushDevice.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PushDeviceAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PushDeviceAggregateArgs>(args: Subset<T, PushDeviceAggregateArgs>): Prisma.PrismaPromise<GetPushDeviceAggregateType<T>>
+
+    /**
+     * Group by PushDevice.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PushDeviceGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PushDeviceGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PushDeviceGroupByArgs['orderBy'] }
+        : { orderBy?: PushDeviceGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PushDeviceGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPushDeviceGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PushDevice model
+   */
+  readonly fields: PushDeviceFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PushDevice.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PushDeviceClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PushDevice model
+   */
+  interface PushDeviceFieldRefs {
+    readonly id: FieldRef<"PushDevice", 'String'>
+    readonly userId: FieldRef<"PushDevice", 'String'>
+    readonly platform: FieldRef<"PushDevice", 'String'>
+    readonly token: FieldRef<"PushDevice", 'String'>
+    readonly appVersion: FieldRef<"PushDevice", 'String'>
+    readonly locale: FieldRef<"PushDevice", 'String'>
+    readonly createdAt: FieldRef<"PushDevice", 'DateTime'>
+    readonly lastSeenAt: FieldRef<"PushDevice", 'DateTime'>
+    readonly disabledAt: FieldRef<"PushDevice", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PushDevice findUnique
+   */
+  export type PushDeviceFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * Filter, which PushDevice to fetch.
+     */
+    where: PushDeviceWhereUniqueInput
+  }
+
+  /**
+   * PushDevice findUniqueOrThrow
+   */
+  export type PushDeviceFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * Filter, which PushDevice to fetch.
+     */
+    where: PushDeviceWhereUniqueInput
+  }
+
+  /**
+   * PushDevice findFirst
+   */
+  export type PushDeviceFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * Filter, which PushDevice to fetch.
+     */
+    where?: PushDeviceWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PushDevices to fetch.
+     */
+    orderBy?: PushDeviceOrderByWithRelationInput | PushDeviceOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PushDevices.
+     */
+    cursor?: PushDeviceWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PushDevices from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PushDevices.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PushDevices.
+     */
+    distinct?: PushDeviceScalarFieldEnum | PushDeviceScalarFieldEnum[]
+  }
+
+  /**
+   * PushDevice findFirstOrThrow
+   */
+  export type PushDeviceFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * Filter, which PushDevice to fetch.
+     */
+    where?: PushDeviceWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PushDevices to fetch.
+     */
+    orderBy?: PushDeviceOrderByWithRelationInput | PushDeviceOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PushDevices.
+     */
+    cursor?: PushDeviceWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PushDevices from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PushDevices.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PushDevices.
+     */
+    distinct?: PushDeviceScalarFieldEnum | PushDeviceScalarFieldEnum[]
+  }
+
+  /**
+   * PushDevice findMany
+   */
+  export type PushDeviceFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * Filter, which PushDevices to fetch.
+     */
+    where?: PushDeviceWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PushDevices to fetch.
+     */
+    orderBy?: PushDeviceOrderByWithRelationInput | PushDeviceOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PushDevices.
+     */
+    cursor?: PushDeviceWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PushDevices from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PushDevices.
+     */
+    skip?: number
+    distinct?: PushDeviceScalarFieldEnum | PushDeviceScalarFieldEnum[]
+  }
+
+  /**
+   * PushDevice create
+   */
+  export type PushDeviceCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * The data needed to create a PushDevice.
+     */
+    data: XOR<PushDeviceCreateInput, PushDeviceUncheckedCreateInput>
+  }
+
+  /**
+   * PushDevice createMany
+   */
+  export type PushDeviceCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PushDevices.
+     */
+    data: PushDeviceCreateManyInput | PushDeviceCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PushDevice createManyAndReturn
+   */
+  export type PushDeviceCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * The data used to create many PushDevices.
+     */
+    data: PushDeviceCreateManyInput | PushDeviceCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * PushDevice update
+   */
+  export type PushDeviceUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * The data needed to update a PushDevice.
+     */
+    data: XOR<PushDeviceUpdateInput, PushDeviceUncheckedUpdateInput>
+    /**
+     * Choose, which PushDevice to update.
+     */
+    where: PushDeviceWhereUniqueInput
+  }
+
+  /**
+   * PushDevice updateMany
+   */
+  export type PushDeviceUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PushDevices.
+     */
+    data: XOR<PushDeviceUpdateManyMutationInput, PushDeviceUncheckedUpdateManyInput>
+    /**
+     * Filter which PushDevices to update
+     */
+    where?: PushDeviceWhereInput
+    /**
+     * Limit how many PushDevices to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PushDevice updateManyAndReturn
+   */
+  export type PushDeviceUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * The data used to update PushDevices.
+     */
+    data: XOR<PushDeviceUpdateManyMutationInput, PushDeviceUncheckedUpdateManyInput>
+    /**
+     * Filter which PushDevices to update
+     */
+    where?: PushDeviceWhereInput
+    /**
+     * Limit how many PushDevices to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * PushDevice upsert
+   */
+  export type PushDeviceUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * The filter to search for the PushDevice to update in case it exists.
+     */
+    where: PushDeviceWhereUniqueInput
+    /**
+     * In case the PushDevice found by the `where` argument doesn't exist, create a new PushDevice with this data.
+     */
+    create: XOR<PushDeviceCreateInput, PushDeviceUncheckedCreateInput>
+    /**
+     * In case the PushDevice was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PushDeviceUpdateInput, PushDeviceUncheckedUpdateInput>
+  }
+
+  /**
+   * PushDevice delete
+   */
+  export type PushDeviceDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
+    /**
+     * Filter which PushDevice to delete.
+     */
+    where: PushDeviceWhereUniqueInput
+  }
+
+  /**
+   * PushDevice deleteMany
+   */
+  export type PushDeviceDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PushDevices to delete
+     */
+    where?: PushDeviceWhereInput
+    /**
+     * Limit how many PushDevices to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PushDevice without action
+   */
+  export type PushDeviceDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PushDevice
+     */
+    select?: PushDeviceSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PushDevice
+     */
+    omit?: PushDeviceOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PushDeviceInclude<ExtArgs> | null
   }
 
 
@@ -108259,6 +110009,3379 @@ export namespace Prisma {
 
 
   /**
+   * Model PastBuyer
+   */
+
+  export type AggregatePastBuyer = {
+    _count: PastBuyerCountAggregateOutputType | null
+    _min: PastBuyerMinAggregateOutputType | null
+    _max: PastBuyerMaxAggregateOutputType | null
+  }
+
+  export type PastBuyerMinAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    source: string | null
+    externalId: string | null
+    email: string | null
+    firstName: string | null
+    lastName: string | null
+    phone: string | null
+    postalCode: string | null
+    registeredAt: Date | null
+    lastAccessAt: Date | null
+    acceptsOffers: boolean | null
+    createdAt: Date | null
+  }
+
+  export type PastBuyerMaxAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    source: string | null
+    externalId: string | null
+    email: string | null
+    firstName: string | null
+    lastName: string | null
+    phone: string | null
+    postalCode: string | null
+    registeredAt: Date | null
+    lastAccessAt: Date | null
+    acceptsOffers: boolean | null
+    createdAt: Date | null
+  }
+
+  export type PastBuyerCountAggregateOutputType = {
+    id: number
+    organizationId: number
+    source: number
+    externalId: number
+    email: number
+    firstName: number
+    lastName: number
+    phone: number
+    postalCode: number
+    registeredAt: number
+    lastAccessAt: number
+    acceptsOffers: number
+    data: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type PastBuyerMinAggregateInputType = {
+    id?: true
+    organizationId?: true
+    source?: true
+    externalId?: true
+    email?: true
+    firstName?: true
+    lastName?: true
+    phone?: true
+    postalCode?: true
+    registeredAt?: true
+    lastAccessAt?: true
+    acceptsOffers?: true
+    createdAt?: true
+  }
+
+  export type PastBuyerMaxAggregateInputType = {
+    id?: true
+    organizationId?: true
+    source?: true
+    externalId?: true
+    email?: true
+    firstName?: true
+    lastName?: true
+    phone?: true
+    postalCode?: true
+    registeredAt?: true
+    lastAccessAt?: true
+    acceptsOffers?: true
+    createdAt?: true
+  }
+
+  export type PastBuyerCountAggregateInputType = {
+    id?: true
+    organizationId?: true
+    source?: true
+    externalId?: true
+    email?: true
+    firstName?: true
+    lastName?: true
+    phone?: true
+    postalCode?: true
+    registeredAt?: true
+    lastAccessAt?: true
+    acceptsOffers?: true
+    data?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type PastBuyerAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PastBuyer to aggregate.
+     */
+    where?: PastBuyerWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PastBuyers to fetch.
+     */
+    orderBy?: PastBuyerOrderByWithRelationInput | PastBuyerOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PastBuyerWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PastBuyers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PastBuyers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PastBuyers
+    **/
+    _count?: true | PastBuyerCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PastBuyerMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PastBuyerMaxAggregateInputType
+  }
+
+  export type GetPastBuyerAggregateType<T extends PastBuyerAggregateArgs> = {
+        [P in keyof T & keyof AggregatePastBuyer]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePastBuyer[P]>
+      : GetScalarType<T[P], AggregatePastBuyer[P]>
+  }
+
+
+
+
+  export type PastBuyerGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PastBuyerWhereInput
+    orderBy?: PastBuyerOrderByWithAggregationInput | PastBuyerOrderByWithAggregationInput[]
+    by: PastBuyerScalarFieldEnum[] | PastBuyerScalarFieldEnum
+    having?: PastBuyerScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PastBuyerCountAggregateInputType | true
+    _min?: PastBuyerMinAggregateInputType
+    _max?: PastBuyerMaxAggregateInputType
+  }
+
+  export type PastBuyerGroupByOutputType = {
+    id: string
+    organizationId: string
+    source: string
+    externalId: string
+    email: string | null
+    firstName: string | null
+    lastName: string | null
+    phone: string | null
+    postalCode: string | null
+    registeredAt: Date | null
+    lastAccessAt: Date | null
+    acceptsOffers: boolean | null
+    data: JsonValue
+    createdAt: Date
+    _count: PastBuyerCountAggregateOutputType | null
+    _min: PastBuyerMinAggregateOutputType | null
+    _max: PastBuyerMaxAggregateOutputType | null
+  }
+
+  type GetPastBuyerGroupByPayload<T extends PastBuyerGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PastBuyerGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PastBuyerGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PastBuyerGroupByOutputType[P]>
+            : GetScalarType<T[P], PastBuyerGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PastBuyerSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    source?: boolean
+    externalId?: boolean
+    email?: boolean
+    firstName?: boolean
+    lastName?: boolean
+    phone?: boolean
+    postalCode?: boolean
+    registeredAt?: boolean
+    lastAccessAt?: boolean
+    acceptsOffers?: boolean
+    data?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pastBuyer"]>
+
+  export type PastBuyerSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    source?: boolean
+    externalId?: boolean
+    email?: boolean
+    firstName?: boolean
+    lastName?: boolean
+    phone?: boolean
+    postalCode?: boolean
+    registeredAt?: boolean
+    lastAccessAt?: boolean
+    acceptsOffers?: boolean
+    data?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pastBuyer"]>
+
+  export type PastBuyerSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    source?: boolean
+    externalId?: boolean
+    email?: boolean
+    firstName?: boolean
+    lastName?: boolean
+    phone?: boolean
+    postalCode?: boolean
+    registeredAt?: boolean
+    lastAccessAt?: boolean
+    acceptsOffers?: boolean
+    data?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pastBuyer"]>
+
+  export type PastBuyerSelectScalar = {
+    id?: boolean
+    organizationId?: boolean
+    source?: boolean
+    externalId?: boolean
+    email?: boolean
+    firstName?: boolean
+    lastName?: boolean
+    phone?: boolean
+    postalCode?: boolean
+    registeredAt?: boolean
+    lastAccessAt?: boolean
+    acceptsOffers?: boolean
+    data?: boolean
+    createdAt?: boolean
+  }
+
+  export type PastBuyerOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "source" | "externalId" | "email" | "firstName" | "lastName" | "phone" | "postalCode" | "registeredAt" | "lastAccessAt" | "acceptsOffers" | "data" | "createdAt", ExtArgs["result"]["pastBuyer"]>
+  export type PastBuyerInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }
+  export type PastBuyerIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }
+  export type PastBuyerIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }
+
+  export type $PastBuyerPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PastBuyer"
+    objects: {
+      organization: Prisma.$OrganizationPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      organizationId: string
+      /**
+       * Sistema de origen (p. ej. «palco4») y su identificador ahí.
+       */
+      source: string
+      externalId: string
+      email: string | null
+      firstName: string | null
+      lastName: string | null
+      phone: string | null
+      postalCode: string | null
+      registeredAt: Date | null
+      lastAccessAt: Date | null
+      /**
+       * Lo que dijo sobre recibir publicidad. Nulo: el origen no lo sabe.
+       */
+      acceptsOffers: boolean | null
+      /**
+       * La ficha completa tal como venía.
+       */
+      data: Prisma.JsonValue
+      createdAt: Date
+    }, ExtArgs["result"]["pastBuyer"]>
+    composites: {}
+  }
+
+  type PastBuyerGetPayload<S extends boolean | null | undefined | PastBuyerDefaultArgs> = $Result.GetResult<Prisma.$PastBuyerPayload, S>
+
+  type PastBuyerCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PastBuyerFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PastBuyerCountAggregateInputType | true
+    }
+
+  export interface PastBuyerDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PastBuyer'], meta: { name: 'PastBuyer' } }
+    /**
+     * Find zero or one PastBuyer that matches the filter.
+     * @param {PastBuyerFindUniqueArgs} args - Arguments to find a PastBuyer
+     * @example
+     * // Get one PastBuyer
+     * const pastBuyer = await prisma.pastBuyer.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PastBuyerFindUniqueArgs>(args: SelectSubset<T, PastBuyerFindUniqueArgs<ExtArgs>>): Prisma__PastBuyerClient<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PastBuyer that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PastBuyerFindUniqueOrThrowArgs} args - Arguments to find a PastBuyer
+     * @example
+     * // Get one PastBuyer
+     * const pastBuyer = await prisma.pastBuyer.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PastBuyerFindUniqueOrThrowArgs>(args: SelectSubset<T, PastBuyerFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PastBuyerClient<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PastBuyer that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastBuyerFindFirstArgs} args - Arguments to find a PastBuyer
+     * @example
+     * // Get one PastBuyer
+     * const pastBuyer = await prisma.pastBuyer.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PastBuyerFindFirstArgs>(args?: SelectSubset<T, PastBuyerFindFirstArgs<ExtArgs>>): Prisma__PastBuyerClient<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PastBuyer that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastBuyerFindFirstOrThrowArgs} args - Arguments to find a PastBuyer
+     * @example
+     * // Get one PastBuyer
+     * const pastBuyer = await prisma.pastBuyer.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PastBuyerFindFirstOrThrowArgs>(args?: SelectSubset<T, PastBuyerFindFirstOrThrowArgs<ExtArgs>>): Prisma__PastBuyerClient<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PastBuyers that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastBuyerFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PastBuyers
+     * const pastBuyers = await prisma.pastBuyer.findMany()
+     * 
+     * // Get first 10 PastBuyers
+     * const pastBuyers = await prisma.pastBuyer.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const pastBuyerWithIdOnly = await prisma.pastBuyer.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PastBuyerFindManyArgs>(args?: SelectSubset<T, PastBuyerFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PastBuyer.
+     * @param {PastBuyerCreateArgs} args - Arguments to create a PastBuyer.
+     * @example
+     * // Create one PastBuyer
+     * const PastBuyer = await prisma.pastBuyer.create({
+     *   data: {
+     *     // ... data to create a PastBuyer
+     *   }
+     * })
+     * 
+     */
+    create<T extends PastBuyerCreateArgs>(args: SelectSubset<T, PastBuyerCreateArgs<ExtArgs>>): Prisma__PastBuyerClient<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PastBuyers.
+     * @param {PastBuyerCreateManyArgs} args - Arguments to create many PastBuyers.
+     * @example
+     * // Create many PastBuyers
+     * const pastBuyer = await prisma.pastBuyer.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PastBuyerCreateManyArgs>(args?: SelectSubset<T, PastBuyerCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PastBuyers and returns the data saved in the database.
+     * @param {PastBuyerCreateManyAndReturnArgs} args - Arguments to create many PastBuyers.
+     * @example
+     * // Create many PastBuyers
+     * const pastBuyer = await prisma.pastBuyer.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PastBuyers and only return the `id`
+     * const pastBuyerWithIdOnly = await prisma.pastBuyer.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PastBuyerCreateManyAndReturnArgs>(args?: SelectSubset<T, PastBuyerCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PastBuyer.
+     * @param {PastBuyerDeleteArgs} args - Arguments to delete one PastBuyer.
+     * @example
+     * // Delete one PastBuyer
+     * const PastBuyer = await prisma.pastBuyer.delete({
+     *   where: {
+     *     // ... filter to delete one PastBuyer
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PastBuyerDeleteArgs>(args: SelectSubset<T, PastBuyerDeleteArgs<ExtArgs>>): Prisma__PastBuyerClient<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PastBuyer.
+     * @param {PastBuyerUpdateArgs} args - Arguments to update one PastBuyer.
+     * @example
+     * // Update one PastBuyer
+     * const pastBuyer = await prisma.pastBuyer.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PastBuyerUpdateArgs>(args: SelectSubset<T, PastBuyerUpdateArgs<ExtArgs>>): Prisma__PastBuyerClient<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PastBuyers.
+     * @param {PastBuyerDeleteManyArgs} args - Arguments to filter PastBuyers to delete.
+     * @example
+     * // Delete a few PastBuyers
+     * const { count } = await prisma.pastBuyer.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PastBuyerDeleteManyArgs>(args?: SelectSubset<T, PastBuyerDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PastBuyers.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastBuyerUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PastBuyers
+     * const pastBuyer = await prisma.pastBuyer.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PastBuyerUpdateManyArgs>(args: SelectSubset<T, PastBuyerUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PastBuyers and returns the data updated in the database.
+     * @param {PastBuyerUpdateManyAndReturnArgs} args - Arguments to update many PastBuyers.
+     * @example
+     * // Update many PastBuyers
+     * const pastBuyer = await prisma.pastBuyer.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PastBuyers and only return the `id`
+     * const pastBuyerWithIdOnly = await prisma.pastBuyer.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PastBuyerUpdateManyAndReturnArgs>(args: SelectSubset<T, PastBuyerUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PastBuyer.
+     * @param {PastBuyerUpsertArgs} args - Arguments to update or create a PastBuyer.
+     * @example
+     * // Update or create a PastBuyer
+     * const pastBuyer = await prisma.pastBuyer.upsert({
+     *   create: {
+     *     // ... data to create a PastBuyer
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PastBuyer we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PastBuyerUpsertArgs>(args: SelectSubset<T, PastBuyerUpsertArgs<ExtArgs>>): Prisma__PastBuyerClient<$Result.GetResult<Prisma.$PastBuyerPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PastBuyers.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastBuyerCountArgs} args - Arguments to filter PastBuyers to count.
+     * @example
+     * // Count the number of PastBuyers
+     * const count = await prisma.pastBuyer.count({
+     *   where: {
+     *     // ... the filter for the PastBuyers we want to count
+     *   }
+     * })
+    **/
+    count<T extends PastBuyerCountArgs>(
+      args?: Subset<T, PastBuyerCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PastBuyerCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PastBuyer.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastBuyerAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PastBuyerAggregateArgs>(args: Subset<T, PastBuyerAggregateArgs>): Prisma.PrismaPromise<GetPastBuyerAggregateType<T>>
+
+    /**
+     * Group by PastBuyer.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastBuyerGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PastBuyerGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PastBuyerGroupByArgs['orderBy'] }
+        : { orderBy?: PastBuyerGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PastBuyerGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPastBuyerGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PastBuyer model
+   */
+  readonly fields: PastBuyerFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PastBuyer.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PastBuyerClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    organization<T extends OrganizationDefaultArgs<ExtArgs> = {}>(args?: Subset<T, OrganizationDefaultArgs<ExtArgs>>): Prisma__OrganizationClient<$Result.GetResult<Prisma.$OrganizationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PastBuyer model
+   */
+  interface PastBuyerFieldRefs {
+    readonly id: FieldRef<"PastBuyer", 'String'>
+    readonly organizationId: FieldRef<"PastBuyer", 'String'>
+    readonly source: FieldRef<"PastBuyer", 'String'>
+    readonly externalId: FieldRef<"PastBuyer", 'String'>
+    readonly email: FieldRef<"PastBuyer", 'String'>
+    readonly firstName: FieldRef<"PastBuyer", 'String'>
+    readonly lastName: FieldRef<"PastBuyer", 'String'>
+    readonly phone: FieldRef<"PastBuyer", 'String'>
+    readonly postalCode: FieldRef<"PastBuyer", 'String'>
+    readonly registeredAt: FieldRef<"PastBuyer", 'DateTime'>
+    readonly lastAccessAt: FieldRef<"PastBuyer", 'DateTime'>
+    readonly acceptsOffers: FieldRef<"PastBuyer", 'Boolean'>
+    readonly data: FieldRef<"PastBuyer", 'Json'>
+    readonly createdAt: FieldRef<"PastBuyer", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PastBuyer findUnique
+   */
+  export type PastBuyerFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * Filter, which PastBuyer to fetch.
+     */
+    where: PastBuyerWhereUniqueInput
+  }
+
+  /**
+   * PastBuyer findUniqueOrThrow
+   */
+  export type PastBuyerFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * Filter, which PastBuyer to fetch.
+     */
+    where: PastBuyerWhereUniqueInput
+  }
+
+  /**
+   * PastBuyer findFirst
+   */
+  export type PastBuyerFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * Filter, which PastBuyer to fetch.
+     */
+    where?: PastBuyerWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PastBuyers to fetch.
+     */
+    orderBy?: PastBuyerOrderByWithRelationInput | PastBuyerOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PastBuyers.
+     */
+    cursor?: PastBuyerWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PastBuyers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PastBuyers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PastBuyers.
+     */
+    distinct?: PastBuyerScalarFieldEnum | PastBuyerScalarFieldEnum[]
+  }
+
+  /**
+   * PastBuyer findFirstOrThrow
+   */
+  export type PastBuyerFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * Filter, which PastBuyer to fetch.
+     */
+    where?: PastBuyerWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PastBuyers to fetch.
+     */
+    orderBy?: PastBuyerOrderByWithRelationInput | PastBuyerOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PastBuyers.
+     */
+    cursor?: PastBuyerWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PastBuyers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PastBuyers.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PastBuyers.
+     */
+    distinct?: PastBuyerScalarFieldEnum | PastBuyerScalarFieldEnum[]
+  }
+
+  /**
+   * PastBuyer findMany
+   */
+  export type PastBuyerFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * Filter, which PastBuyers to fetch.
+     */
+    where?: PastBuyerWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PastBuyers to fetch.
+     */
+    orderBy?: PastBuyerOrderByWithRelationInput | PastBuyerOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PastBuyers.
+     */
+    cursor?: PastBuyerWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PastBuyers from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PastBuyers.
+     */
+    skip?: number
+    distinct?: PastBuyerScalarFieldEnum | PastBuyerScalarFieldEnum[]
+  }
+
+  /**
+   * PastBuyer create
+   */
+  export type PastBuyerCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * The data needed to create a PastBuyer.
+     */
+    data: XOR<PastBuyerCreateInput, PastBuyerUncheckedCreateInput>
+  }
+
+  /**
+   * PastBuyer createMany
+   */
+  export type PastBuyerCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PastBuyers.
+     */
+    data: PastBuyerCreateManyInput | PastBuyerCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PastBuyer createManyAndReturn
+   */
+  export type PastBuyerCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * The data used to create many PastBuyers.
+     */
+    data: PastBuyerCreateManyInput | PastBuyerCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * PastBuyer update
+   */
+  export type PastBuyerUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * The data needed to update a PastBuyer.
+     */
+    data: XOR<PastBuyerUpdateInput, PastBuyerUncheckedUpdateInput>
+    /**
+     * Choose, which PastBuyer to update.
+     */
+    where: PastBuyerWhereUniqueInput
+  }
+
+  /**
+   * PastBuyer updateMany
+   */
+  export type PastBuyerUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PastBuyers.
+     */
+    data: XOR<PastBuyerUpdateManyMutationInput, PastBuyerUncheckedUpdateManyInput>
+    /**
+     * Filter which PastBuyers to update
+     */
+    where?: PastBuyerWhereInput
+    /**
+     * Limit how many PastBuyers to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PastBuyer updateManyAndReturn
+   */
+  export type PastBuyerUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * The data used to update PastBuyers.
+     */
+    data: XOR<PastBuyerUpdateManyMutationInput, PastBuyerUncheckedUpdateManyInput>
+    /**
+     * Filter which PastBuyers to update
+     */
+    where?: PastBuyerWhereInput
+    /**
+     * Limit how many PastBuyers to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * PastBuyer upsert
+   */
+  export type PastBuyerUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * The filter to search for the PastBuyer to update in case it exists.
+     */
+    where: PastBuyerWhereUniqueInput
+    /**
+     * In case the PastBuyer found by the `where` argument doesn't exist, create a new PastBuyer with this data.
+     */
+    create: XOR<PastBuyerCreateInput, PastBuyerUncheckedCreateInput>
+    /**
+     * In case the PastBuyer was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PastBuyerUpdateInput, PastBuyerUncheckedUpdateInput>
+  }
+
+  /**
+   * PastBuyer delete
+   */
+  export type PastBuyerDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+    /**
+     * Filter which PastBuyer to delete.
+     */
+    where: PastBuyerWhereUniqueInput
+  }
+
+  /**
+   * PastBuyer deleteMany
+   */
+  export type PastBuyerDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PastBuyers to delete
+     */
+    where?: PastBuyerWhereInput
+    /**
+     * Limit how many PastBuyers to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PastBuyer without action
+   */
+  export type PastBuyerDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastBuyer
+     */
+    select?: PastBuyerSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastBuyer
+     */
+    omit?: PastBuyerOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastBuyerInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model MailingContact
+   */
+
+  export type AggregateMailingContact = {
+    _count: MailingContactCountAggregateOutputType | null
+    _min: MailingContactMinAggregateOutputType | null
+    _max: MailingContactMaxAggregateOutputType | null
+  }
+
+  export type MailingContactMinAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    email: string | null
+    optedOut: boolean | null
+    createdAt: Date | null
+  }
+
+  export type MailingContactMaxAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    email: string | null
+    optedOut: boolean | null
+    createdAt: Date | null
+  }
+
+  export type MailingContactCountAggregateOutputType = {
+    id: number
+    organizationId: number
+    email: number
+    optedOut: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type MailingContactMinAggregateInputType = {
+    id?: true
+    organizationId?: true
+    email?: true
+    optedOut?: true
+    createdAt?: true
+  }
+
+  export type MailingContactMaxAggregateInputType = {
+    id?: true
+    organizationId?: true
+    email?: true
+    optedOut?: true
+    createdAt?: true
+  }
+
+  export type MailingContactCountAggregateInputType = {
+    id?: true
+    organizationId?: true
+    email?: true
+    optedOut?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type MailingContactAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MailingContact to aggregate.
+     */
+    where?: MailingContactWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MailingContacts to fetch.
+     */
+    orderBy?: MailingContactOrderByWithRelationInput | MailingContactOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: MailingContactWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MailingContacts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MailingContacts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned MailingContacts
+    **/
+    _count?: true | MailingContactCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: MailingContactMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: MailingContactMaxAggregateInputType
+  }
+
+  export type GetMailingContactAggregateType<T extends MailingContactAggregateArgs> = {
+        [P in keyof T & keyof AggregateMailingContact]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateMailingContact[P]>
+      : GetScalarType<T[P], AggregateMailingContact[P]>
+  }
+
+
+
+
+  export type MailingContactGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: MailingContactWhereInput
+    orderBy?: MailingContactOrderByWithAggregationInput | MailingContactOrderByWithAggregationInput[]
+    by: MailingContactScalarFieldEnum[] | MailingContactScalarFieldEnum
+    having?: MailingContactScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: MailingContactCountAggregateInputType | true
+    _min?: MailingContactMinAggregateInputType
+    _max?: MailingContactMaxAggregateInputType
+  }
+
+  export type MailingContactGroupByOutputType = {
+    id: string
+    organizationId: string
+    email: string
+    optedOut: boolean
+    createdAt: Date
+    _count: MailingContactCountAggregateOutputType | null
+    _min: MailingContactMinAggregateOutputType | null
+    _max: MailingContactMaxAggregateOutputType | null
+  }
+
+  type GetMailingContactGroupByPayload<T extends MailingContactGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<MailingContactGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof MailingContactGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], MailingContactGroupByOutputType[P]>
+            : GetScalarType<T[P], MailingContactGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type MailingContactSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    email?: boolean
+    optedOut?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mailingContact"]>
+
+  export type MailingContactSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    email?: boolean
+    optedOut?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mailingContact"]>
+
+  export type MailingContactSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    email?: boolean
+    optedOut?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mailingContact"]>
+
+  export type MailingContactSelectScalar = {
+    id?: boolean
+    organizationId?: boolean
+    email?: boolean
+    optedOut?: boolean
+    createdAt?: boolean
+  }
+
+  export type MailingContactOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "email" | "optedOut" | "createdAt", ExtArgs["result"]["mailingContact"]>
+  export type MailingContactInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }
+  export type MailingContactIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }
+  export type MailingContactIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }
+
+  export type $MailingContactPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "MailingContact"
+    objects: {
+      organization: Prisma.$OrganizationPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      organizationId: string
+      /**
+       * Siempre en minúsculas.
+       */
+      email: string
+      /**
+       * Dijo que no quiere publicidad, o se dio de baja: nunca sale en la lista.
+       */
+      optedOut: boolean
+      createdAt: Date
+    }, ExtArgs["result"]["mailingContact"]>
+    composites: {}
+  }
+
+  type MailingContactGetPayload<S extends boolean | null | undefined | MailingContactDefaultArgs> = $Result.GetResult<Prisma.$MailingContactPayload, S>
+
+  type MailingContactCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<MailingContactFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: MailingContactCountAggregateInputType | true
+    }
+
+  export interface MailingContactDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['MailingContact'], meta: { name: 'MailingContact' } }
+    /**
+     * Find zero or one MailingContact that matches the filter.
+     * @param {MailingContactFindUniqueArgs} args - Arguments to find a MailingContact
+     * @example
+     * // Get one MailingContact
+     * const mailingContact = await prisma.mailingContact.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends MailingContactFindUniqueArgs>(args: SelectSubset<T, MailingContactFindUniqueArgs<ExtArgs>>): Prisma__MailingContactClient<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one MailingContact that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {MailingContactFindUniqueOrThrowArgs} args - Arguments to find a MailingContact
+     * @example
+     * // Get one MailingContact
+     * const mailingContact = await prisma.mailingContact.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends MailingContactFindUniqueOrThrowArgs>(args: SelectSubset<T, MailingContactFindUniqueOrThrowArgs<ExtArgs>>): Prisma__MailingContactClient<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MailingContact that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MailingContactFindFirstArgs} args - Arguments to find a MailingContact
+     * @example
+     * // Get one MailingContact
+     * const mailingContact = await prisma.mailingContact.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends MailingContactFindFirstArgs>(args?: SelectSubset<T, MailingContactFindFirstArgs<ExtArgs>>): Prisma__MailingContactClient<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MailingContact that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MailingContactFindFirstOrThrowArgs} args - Arguments to find a MailingContact
+     * @example
+     * // Get one MailingContact
+     * const mailingContact = await prisma.mailingContact.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends MailingContactFindFirstOrThrowArgs>(args?: SelectSubset<T, MailingContactFindFirstOrThrowArgs<ExtArgs>>): Prisma__MailingContactClient<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more MailingContacts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MailingContactFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all MailingContacts
+     * const mailingContacts = await prisma.mailingContact.findMany()
+     * 
+     * // Get first 10 MailingContacts
+     * const mailingContacts = await prisma.mailingContact.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const mailingContactWithIdOnly = await prisma.mailingContact.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends MailingContactFindManyArgs>(args?: SelectSubset<T, MailingContactFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a MailingContact.
+     * @param {MailingContactCreateArgs} args - Arguments to create a MailingContact.
+     * @example
+     * // Create one MailingContact
+     * const MailingContact = await prisma.mailingContact.create({
+     *   data: {
+     *     // ... data to create a MailingContact
+     *   }
+     * })
+     * 
+     */
+    create<T extends MailingContactCreateArgs>(args: SelectSubset<T, MailingContactCreateArgs<ExtArgs>>): Prisma__MailingContactClient<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many MailingContacts.
+     * @param {MailingContactCreateManyArgs} args - Arguments to create many MailingContacts.
+     * @example
+     * // Create many MailingContacts
+     * const mailingContact = await prisma.mailingContact.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends MailingContactCreateManyArgs>(args?: SelectSubset<T, MailingContactCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many MailingContacts and returns the data saved in the database.
+     * @param {MailingContactCreateManyAndReturnArgs} args - Arguments to create many MailingContacts.
+     * @example
+     * // Create many MailingContacts
+     * const mailingContact = await prisma.mailingContact.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many MailingContacts and only return the `id`
+     * const mailingContactWithIdOnly = await prisma.mailingContact.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends MailingContactCreateManyAndReturnArgs>(args?: SelectSubset<T, MailingContactCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a MailingContact.
+     * @param {MailingContactDeleteArgs} args - Arguments to delete one MailingContact.
+     * @example
+     * // Delete one MailingContact
+     * const MailingContact = await prisma.mailingContact.delete({
+     *   where: {
+     *     // ... filter to delete one MailingContact
+     *   }
+     * })
+     * 
+     */
+    delete<T extends MailingContactDeleteArgs>(args: SelectSubset<T, MailingContactDeleteArgs<ExtArgs>>): Prisma__MailingContactClient<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one MailingContact.
+     * @param {MailingContactUpdateArgs} args - Arguments to update one MailingContact.
+     * @example
+     * // Update one MailingContact
+     * const mailingContact = await prisma.mailingContact.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends MailingContactUpdateArgs>(args: SelectSubset<T, MailingContactUpdateArgs<ExtArgs>>): Prisma__MailingContactClient<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more MailingContacts.
+     * @param {MailingContactDeleteManyArgs} args - Arguments to filter MailingContacts to delete.
+     * @example
+     * // Delete a few MailingContacts
+     * const { count } = await prisma.mailingContact.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends MailingContactDeleteManyArgs>(args?: SelectSubset<T, MailingContactDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MailingContacts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MailingContactUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many MailingContacts
+     * const mailingContact = await prisma.mailingContact.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends MailingContactUpdateManyArgs>(args: SelectSubset<T, MailingContactUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MailingContacts and returns the data updated in the database.
+     * @param {MailingContactUpdateManyAndReturnArgs} args - Arguments to update many MailingContacts.
+     * @example
+     * // Update many MailingContacts
+     * const mailingContact = await prisma.mailingContact.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more MailingContacts and only return the `id`
+     * const mailingContactWithIdOnly = await prisma.mailingContact.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends MailingContactUpdateManyAndReturnArgs>(args: SelectSubset<T, MailingContactUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one MailingContact.
+     * @param {MailingContactUpsertArgs} args - Arguments to update or create a MailingContact.
+     * @example
+     * // Update or create a MailingContact
+     * const mailingContact = await prisma.mailingContact.upsert({
+     *   create: {
+     *     // ... data to create a MailingContact
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the MailingContact we want to update
+     *   }
+     * })
+     */
+    upsert<T extends MailingContactUpsertArgs>(args: SelectSubset<T, MailingContactUpsertArgs<ExtArgs>>): Prisma__MailingContactClient<$Result.GetResult<Prisma.$MailingContactPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of MailingContacts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MailingContactCountArgs} args - Arguments to filter MailingContacts to count.
+     * @example
+     * // Count the number of MailingContacts
+     * const count = await prisma.mailingContact.count({
+     *   where: {
+     *     // ... the filter for the MailingContacts we want to count
+     *   }
+     * })
+    **/
+    count<T extends MailingContactCountArgs>(
+      args?: Subset<T, MailingContactCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], MailingContactCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a MailingContact.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MailingContactAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends MailingContactAggregateArgs>(args: Subset<T, MailingContactAggregateArgs>): Prisma.PrismaPromise<GetMailingContactAggregateType<T>>
+
+    /**
+     * Group by MailingContact.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MailingContactGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends MailingContactGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: MailingContactGroupByArgs['orderBy'] }
+        : { orderBy?: MailingContactGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, MailingContactGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetMailingContactGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the MailingContact model
+   */
+  readonly fields: MailingContactFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for MailingContact.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__MailingContactClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    organization<T extends OrganizationDefaultArgs<ExtArgs> = {}>(args?: Subset<T, OrganizationDefaultArgs<ExtArgs>>): Prisma__OrganizationClient<$Result.GetResult<Prisma.$OrganizationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the MailingContact model
+   */
+  interface MailingContactFieldRefs {
+    readonly id: FieldRef<"MailingContact", 'String'>
+    readonly organizationId: FieldRef<"MailingContact", 'String'>
+    readonly email: FieldRef<"MailingContact", 'String'>
+    readonly optedOut: FieldRef<"MailingContact", 'Boolean'>
+    readonly createdAt: FieldRef<"MailingContact", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * MailingContact findUnique
+   */
+  export type MailingContactFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * Filter, which MailingContact to fetch.
+     */
+    where: MailingContactWhereUniqueInput
+  }
+
+  /**
+   * MailingContact findUniqueOrThrow
+   */
+  export type MailingContactFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * Filter, which MailingContact to fetch.
+     */
+    where: MailingContactWhereUniqueInput
+  }
+
+  /**
+   * MailingContact findFirst
+   */
+  export type MailingContactFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * Filter, which MailingContact to fetch.
+     */
+    where?: MailingContactWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MailingContacts to fetch.
+     */
+    orderBy?: MailingContactOrderByWithRelationInput | MailingContactOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MailingContacts.
+     */
+    cursor?: MailingContactWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MailingContacts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MailingContacts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MailingContacts.
+     */
+    distinct?: MailingContactScalarFieldEnum | MailingContactScalarFieldEnum[]
+  }
+
+  /**
+   * MailingContact findFirstOrThrow
+   */
+  export type MailingContactFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * Filter, which MailingContact to fetch.
+     */
+    where?: MailingContactWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MailingContacts to fetch.
+     */
+    orderBy?: MailingContactOrderByWithRelationInput | MailingContactOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MailingContacts.
+     */
+    cursor?: MailingContactWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MailingContacts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MailingContacts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MailingContacts.
+     */
+    distinct?: MailingContactScalarFieldEnum | MailingContactScalarFieldEnum[]
+  }
+
+  /**
+   * MailingContact findMany
+   */
+  export type MailingContactFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * Filter, which MailingContacts to fetch.
+     */
+    where?: MailingContactWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MailingContacts to fetch.
+     */
+    orderBy?: MailingContactOrderByWithRelationInput | MailingContactOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing MailingContacts.
+     */
+    cursor?: MailingContactWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MailingContacts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MailingContacts.
+     */
+    skip?: number
+    distinct?: MailingContactScalarFieldEnum | MailingContactScalarFieldEnum[]
+  }
+
+  /**
+   * MailingContact create
+   */
+  export type MailingContactCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * The data needed to create a MailingContact.
+     */
+    data: XOR<MailingContactCreateInput, MailingContactUncheckedCreateInput>
+  }
+
+  /**
+   * MailingContact createMany
+   */
+  export type MailingContactCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many MailingContacts.
+     */
+    data: MailingContactCreateManyInput | MailingContactCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * MailingContact createManyAndReturn
+   */
+  export type MailingContactCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * The data used to create many MailingContacts.
+     */
+    data: MailingContactCreateManyInput | MailingContactCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * MailingContact update
+   */
+  export type MailingContactUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * The data needed to update a MailingContact.
+     */
+    data: XOR<MailingContactUpdateInput, MailingContactUncheckedUpdateInput>
+    /**
+     * Choose, which MailingContact to update.
+     */
+    where: MailingContactWhereUniqueInput
+  }
+
+  /**
+   * MailingContact updateMany
+   */
+  export type MailingContactUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update MailingContacts.
+     */
+    data: XOR<MailingContactUpdateManyMutationInput, MailingContactUncheckedUpdateManyInput>
+    /**
+     * Filter which MailingContacts to update
+     */
+    where?: MailingContactWhereInput
+    /**
+     * Limit how many MailingContacts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * MailingContact updateManyAndReturn
+   */
+  export type MailingContactUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * The data used to update MailingContacts.
+     */
+    data: XOR<MailingContactUpdateManyMutationInput, MailingContactUncheckedUpdateManyInput>
+    /**
+     * Filter which MailingContacts to update
+     */
+    where?: MailingContactWhereInput
+    /**
+     * Limit how many MailingContacts to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * MailingContact upsert
+   */
+  export type MailingContactUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * The filter to search for the MailingContact to update in case it exists.
+     */
+    where: MailingContactWhereUniqueInput
+    /**
+     * In case the MailingContact found by the `where` argument doesn't exist, create a new MailingContact with this data.
+     */
+    create: XOR<MailingContactCreateInput, MailingContactUncheckedCreateInput>
+    /**
+     * In case the MailingContact was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<MailingContactUpdateInput, MailingContactUncheckedUpdateInput>
+  }
+
+  /**
+   * MailingContact delete
+   */
+  export type MailingContactDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+    /**
+     * Filter which MailingContact to delete.
+     */
+    where: MailingContactWhereUniqueInput
+  }
+
+  /**
+   * MailingContact deleteMany
+   */
+  export type MailingContactDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MailingContacts to delete
+     */
+    where?: MailingContactWhereInput
+    /**
+     * Limit how many MailingContacts to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * MailingContact without action
+   */
+  export type MailingContactDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MailingContact
+     */
+    select?: MailingContactSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MailingContact
+     */
+    omit?: MailingContactOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MailingContactInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model PastPromoter
+   */
+
+  export type AggregatePastPromoter = {
+    _count: PastPromoterCountAggregateOutputType | null
+    _min: PastPromoterMinAggregateOutputType | null
+    _max: PastPromoterMaxAggregateOutputType | null
+  }
+
+  export type PastPromoterMinAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    source: string | null
+    externalId: string | null
+    name: string | null
+    createdAt: Date | null
+  }
+
+  export type PastPromoterMaxAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    source: string | null
+    externalId: string | null
+    name: string | null
+    createdAt: Date | null
+  }
+
+  export type PastPromoterCountAggregateOutputType = {
+    id: number
+    organizationId: number
+    source: number
+    externalId: number
+    name: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type PastPromoterMinAggregateInputType = {
+    id?: true
+    organizationId?: true
+    source?: true
+    externalId?: true
+    name?: true
+    createdAt?: true
+  }
+
+  export type PastPromoterMaxAggregateInputType = {
+    id?: true
+    organizationId?: true
+    source?: true
+    externalId?: true
+    name?: true
+    createdAt?: true
+  }
+
+  export type PastPromoterCountAggregateInputType = {
+    id?: true
+    organizationId?: true
+    source?: true
+    externalId?: true
+    name?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type PastPromoterAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PastPromoter to aggregate.
+     */
+    where?: PastPromoterWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PastPromoters to fetch.
+     */
+    orderBy?: PastPromoterOrderByWithRelationInput | PastPromoterOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PastPromoterWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PastPromoters from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PastPromoters.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PastPromoters
+    **/
+    _count?: true | PastPromoterCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PastPromoterMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PastPromoterMaxAggregateInputType
+  }
+
+  export type GetPastPromoterAggregateType<T extends PastPromoterAggregateArgs> = {
+        [P in keyof T & keyof AggregatePastPromoter]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePastPromoter[P]>
+      : GetScalarType<T[P], AggregatePastPromoter[P]>
+  }
+
+
+
+
+  export type PastPromoterGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PastPromoterWhereInput
+    orderBy?: PastPromoterOrderByWithAggregationInput | PastPromoterOrderByWithAggregationInput[]
+    by: PastPromoterScalarFieldEnum[] | PastPromoterScalarFieldEnum
+    having?: PastPromoterScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PastPromoterCountAggregateInputType | true
+    _min?: PastPromoterMinAggregateInputType
+    _max?: PastPromoterMaxAggregateInputType
+  }
+
+  export type PastPromoterGroupByOutputType = {
+    id: string
+    organizationId: string
+    source: string
+    externalId: string
+    name: string
+    createdAt: Date
+    _count: PastPromoterCountAggregateOutputType | null
+    _min: PastPromoterMinAggregateOutputType | null
+    _max: PastPromoterMaxAggregateOutputType | null
+  }
+
+  type GetPastPromoterGroupByPayload<T extends PastPromoterGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PastPromoterGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PastPromoterGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PastPromoterGroupByOutputType[P]>
+            : GetScalarType<T[P], PastPromoterGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PastPromoterSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    source?: boolean
+    externalId?: boolean
+    name?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+    events?: boolean | PastPromoter$eventsArgs<ExtArgs>
+    venues?: boolean | PastPromoter$venuesArgs<ExtArgs>
+    _count?: boolean | PastPromoterCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pastPromoter"]>
+
+  export type PastPromoterSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    source?: boolean
+    externalId?: boolean
+    name?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pastPromoter"]>
+
+  export type PastPromoterSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    source?: boolean
+    externalId?: boolean
+    name?: boolean
+    createdAt?: boolean
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["pastPromoter"]>
+
+  export type PastPromoterSelectScalar = {
+    id?: boolean
+    organizationId?: boolean
+    source?: boolean
+    externalId?: boolean
+    name?: boolean
+    createdAt?: boolean
+  }
+
+  export type PastPromoterOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "source" | "externalId" | "name" | "createdAt", ExtArgs["result"]["pastPromoter"]>
+  export type PastPromoterInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+    events?: boolean | PastPromoter$eventsArgs<ExtArgs>
+    venues?: boolean | PastPromoter$venuesArgs<ExtArgs>
+    _count?: boolean | PastPromoterCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type PastPromoterIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }
+  export type PastPromoterIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    organization?: boolean | OrganizationDefaultArgs<ExtArgs>
+  }
+
+  export type $PastPromoterPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PastPromoter"
+    objects: {
+      organization: Prisma.$OrganizationPayload<ExtArgs>
+      events: Prisma.$EventPayload<ExtArgs>[]
+      venues: Prisma.$VenuePayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      organizationId: string
+      source: string
+      externalId: string
+      name: string
+      createdAt: Date
+    }, ExtArgs["result"]["pastPromoter"]>
+    composites: {}
+  }
+
+  type PastPromoterGetPayload<S extends boolean | null | undefined | PastPromoterDefaultArgs> = $Result.GetResult<Prisma.$PastPromoterPayload, S>
+
+  type PastPromoterCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PastPromoterFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PastPromoterCountAggregateInputType | true
+    }
+
+  export interface PastPromoterDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PastPromoter'], meta: { name: 'PastPromoter' } }
+    /**
+     * Find zero or one PastPromoter that matches the filter.
+     * @param {PastPromoterFindUniqueArgs} args - Arguments to find a PastPromoter
+     * @example
+     * // Get one PastPromoter
+     * const pastPromoter = await prisma.pastPromoter.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PastPromoterFindUniqueArgs>(args: SelectSubset<T, PastPromoterFindUniqueArgs<ExtArgs>>): Prisma__PastPromoterClient<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PastPromoter that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PastPromoterFindUniqueOrThrowArgs} args - Arguments to find a PastPromoter
+     * @example
+     * // Get one PastPromoter
+     * const pastPromoter = await prisma.pastPromoter.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PastPromoterFindUniqueOrThrowArgs>(args: SelectSubset<T, PastPromoterFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PastPromoterClient<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PastPromoter that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastPromoterFindFirstArgs} args - Arguments to find a PastPromoter
+     * @example
+     * // Get one PastPromoter
+     * const pastPromoter = await prisma.pastPromoter.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PastPromoterFindFirstArgs>(args?: SelectSubset<T, PastPromoterFindFirstArgs<ExtArgs>>): Prisma__PastPromoterClient<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PastPromoter that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastPromoterFindFirstOrThrowArgs} args - Arguments to find a PastPromoter
+     * @example
+     * // Get one PastPromoter
+     * const pastPromoter = await prisma.pastPromoter.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PastPromoterFindFirstOrThrowArgs>(args?: SelectSubset<T, PastPromoterFindFirstOrThrowArgs<ExtArgs>>): Prisma__PastPromoterClient<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PastPromoters that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastPromoterFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PastPromoters
+     * const pastPromoters = await prisma.pastPromoter.findMany()
+     * 
+     * // Get first 10 PastPromoters
+     * const pastPromoters = await prisma.pastPromoter.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const pastPromoterWithIdOnly = await prisma.pastPromoter.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PastPromoterFindManyArgs>(args?: SelectSubset<T, PastPromoterFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PastPromoter.
+     * @param {PastPromoterCreateArgs} args - Arguments to create a PastPromoter.
+     * @example
+     * // Create one PastPromoter
+     * const PastPromoter = await prisma.pastPromoter.create({
+     *   data: {
+     *     // ... data to create a PastPromoter
+     *   }
+     * })
+     * 
+     */
+    create<T extends PastPromoterCreateArgs>(args: SelectSubset<T, PastPromoterCreateArgs<ExtArgs>>): Prisma__PastPromoterClient<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PastPromoters.
+     * @param {PastPromoterCreateManyArgs} args - Arguments to create many PastPromoters.
+     * @example
+     * // Create many PastPromoters
+     * const pastPromoter = await prisma.pastPromoter.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PastPromoterCreateManyArgs>(args?: SelectSubset<T, PastPromoterCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PastPromoters and returns the data saved in the database.
+     * @param {PastPromoterCreateManyAndReturnArgs} args - Arguments to create many PastPromoters.
+     * @example
+     * // Create many PastPromoters
+     * const pastPromoter = await prisma.pastPromoter.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PastPromoters and only return the `id`
+     * const pastPromoterWithIdOnly = await prisma.pastPromoter.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PastPromoterCreateManyAndReturnArgs>(args?: SelectSubset<T, PastPromoterCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PastPromoter.
+     * @param {PastPromoterDeleteArgs} args - Arguments to delete one PastPromoter.
+     * @example
+     * // Delete one PastPromoter
+     * const PastPromoter = await prisma.pastPromoter.delete({
+     *   where: {
+     *     // ... filter to delete one PastPromoter
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PastPromoterDeleteArgs>(args: SelectSubset<T, PastPromoterDeleteArgs<ExtArgs>>): Prisma__PastPromoterClient<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PastPromoter.
+     * @param {PastPromoterUpdateArgs} args - Arguments to update one PastPromoter.
+     * @example
+     * // Update one PastPromoter
+     * const pastPromoter = await prisma.pastPromoter.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PastPromoterUpdateArgs>(args: SelectSubset<T, PastPromoterUpdateArgs<ExtArgs>>): Prisma__PastPromoterClient<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PastPromoters.
+     * @param {PastPromoterDeleteManyArgs} args - Arguments to filter PastPromoters to delete.
+     * @example
+     * // Delete a few PastPromoters
+     * const { count } = await prisma.pastPromoter.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PastPromoterDeleteManyArgs>(args?: SelectSubset<T, PastPromoterDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PastPromoters.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastPromoterUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PastPromoters
+     * const pastPromoter = await prisma.pastPromoter.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PastPromoterUpdateManyArgs>(args: SelectSubset<T, PastPromoterUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PastPromoters and returns the data updated in the database.
+     * @param {PastPromoterUpdateManyAndReturnArgs} args - Arguments to update many PastPromoters.
+     * @example
+     * // Update many PastPromoters
+     * const pastPromoter = await prisma.pastPromoter.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PastPromoters and only return the `id`
+     * const pastPromoterWithIdOnly = await prisma.pastPromoter.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PastPromoterUpdateManyAndReturnArgs>(args: SelectSubset<T, PastPromoterUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PastPromoter.
+     * @param {PastPromoterUpsertArgs} args - Arguments to update or create a PastPromoter.
+     * @example
+     * // Update or create a PastPromoter
+     * const pastPromoter = await prisma.pastPromoter.upsert({
+     *   create: {
+     *     // ... data to create a PastPromoter
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PastPromoter we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PastPromoterUpsertArgs>(args: SelectSubset<T, PastPromoterUpsertArgs<ExtArgs>>): Prisma__PastPromoterClient<$Result.GetResult<Prisma.$PastPromoterPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PastPromoters.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastPromoterCountArgs} args - Arguments to filter PastPromoters to count.
+     * @example
+     * // Count the number of PastPromoters
+     * const count = await prisma.pastPromoter.count({
+     *   where: {
+     *     // ... the filter for the PastPromoters we want to count
+     *   }
+     * })
+    **/
+    count<T extends PastPromoterCountArgs>(
+      args?: Subset<T, PastPromoterCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PastPromoterCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PastPromoter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastPromoterAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PastPromoterAggregateArgs>(args: Subset<T, PastPromoterAggregateArgs>): Prisma.PrismaPromise<GetPastPromoterAggregateType<T>>
+
+    /**
+     * Group by PastPromoter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PastPromoterGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PastPromoterGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PastPromoterGroupByArgs['orderBy'] }
+        : { orderBy?: PastPromoterGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PastPromoterGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPastPromoterGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PastPromoter model
+   */
+  readonly fields: PastPromoterFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PastPromoter.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PastPromoterClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    organization<T extends OrganizationDefaultArgs<ExtArgs> = {}>(args?: Subset<T, OrganizationDefaultArgs<ExtArgs>>): Prisma__OrganizationClient<$Result.GetResult<Prisma.$OrganizationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    events<T extends PastPromoter$eventsArgs<ExtArgs> = {}>(args?: Subset<T, PastPromoter$eventsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    venues<T extends PastPromoter$venuesArgs<ExtArgs> = {}>(args?: Subset<T, PastPromoter$venuesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$VenuePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PastPromoter model
+   */
+  interface PastPromoterFieldRefs {
+    readonly id: FieldRef<"PastPromoter", 'String'>
+    readonly organizationId: FieldRef<"PastPromoter", 'String'>
+    readonly source: FieldRef<"PastPromoter", 'String'>
+    readonly externalId: FieldRef<"PastPromoter", 'String'>
+    readonly name: FieldRef<"PastPromoter", 'String'>
+    readonly createdAt: FieldRef<"PastPromoter", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PastPromoter findUnique
+   */
+  export type PastPromoterFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * Filter, which PastPromoter to fetch.
+     */
+    where: PastPromoterWhereUniqueInput
+  }
+
+  /**
+   * PastPromoter findUniqueOrThrow
+   */
+  export type PastPromoterFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * Filter, which PastPromoter to fetch.
+     */
+    where: PastPromoterWhereUniqueInput
+  }
+
+  /**
+   * PastPromoter findFirst
+   */
+  export type PastPromoterFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * Filter, which PastPromoter to fetch.
+     */
+    where?: PastPromoterWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PastPromoters to fetch.
+     */
+    orderBy?: PastPromoterOrderByWithRelationInput | PastPromoterOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PastPromoters.
+     */
+    cursor?: PastPromoterWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PastPromoters from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PastPromoters.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PastPromoters.
+     */
+    distinct?: PastPromoterScalarFieldEnum | PastPromoterScalarFieldEnum[]
+  }
+
+  /**
+   * PastPromoter findFirstOrThrow
+   */
+  export type PastPromoterFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * Filter, which PastPromoter to fetch.
+     */
+    where?: PastPromoterWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PastPromoters to fetch.
+     */
+    orderBy?: PastPromoterOrderByWithRelationInput | PastPromoterOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PastPromoters.
+     */
+    cursor?: PastPromoterWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PastPromoters from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PastPromoters.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PastPromoters.
+     */
+    distinct?: PastPromoterScalarFieldEnum | PastPromoterScalarFieldEnum[]
+  }
+
+  /**
+   * PastPromoter findMany
+   */
+  export type PastPromoterFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * Filter, which PastPromoters to fetch.
+     */
+    where?: PastPromoterWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PastPromoters to fetch.
+     */
+    orderBy?: PastPromoterOrderByWithRelationInput | PastPromoterOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PastPromoters.
+     */
+    cursor?: PastPromoterWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PastPromoters from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PastPromoters.
+     */
+    skip?: number
+    distinct?: PastPromoterScalarFieldEnum | PastPromoterScalarFieldEnum[]
+  }
+
+  /**
+   * PastPromoter create
+   */
+  export type PastPromoterCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * The data needed to create a PastPromoter.
+     */
+    data: XOR<PastPromoterCreateInput, PastPromoterUncheckedCreateInput>
+  }
+
+  /**
+   * PastPromoter createMany
+   */
+  export type PastPromoterCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PastPromoters.
+     */
+    data: PastPromoterCreateManyInput | PastPromoterCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PastPromoter createManyAndReturn
+   */
+  export type PastPromoterCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * The data used to create many PastPromoters.
+     */
+    data: PastPromoterCreateManyInput | PastPromoterCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * PastPromoter update
+   */
+  export type PastPromoterUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * The data needed to update a PastPromoter.
+     */
+    data: XOR<PastPromoterUpdateInput, PastPromoterUncheckedUpdateInput>
+    /**
+     * Choose, which PastPromoter to update.
+     */
+    where: PastPromoterWhereUniqueInput
+  }
+
+  /**
+   * PastPromoter updateMany
+   */
+  export type PastPromoterUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PastPromoters.
+     */
+    data: XOR<PastPromoterUpdateManyMutationInput, PastPromoterUncheckedUpdateManyInput>
+    /**
+     * Filter which PastPromoters to update
+     */
+    where?: PastPromoterWhereInput
+    /**
+     * Limit how many PastPromoters to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PastPromoter updateManyAndReturn
+   */
+  export type PastPromoterUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * The data used to update PastPromoters.
+     */
+    data: XOR<PastPromoterUpdateManyMutationInput, PastPromoterUncheckedUpdateManyInput>
+    /**
+     * Filter which PastPromoters to update
+     */
+    where?: PastPromoterWhereInput
+    /**
+     * Limit how many PastPromoters to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * PastPromoter upsert
+   */
+  export type PastPromoterUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * The filter to search for the PastPromoter to update in case it exists.
+     */
+    where: PastPromoterWhereUniqueInput
+    /**
+     * In case the PastPromoter found by the `where` argument doesn't exist, create a new PastPromoter with this data.
+     */
+    create: XOR<PastPromoterCreateInput, PastPromoterUncheckedCreateInput>
+    /**
+     * In case the PastPromoter was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PastPromoterUpdateInput, PastPromoterUncheckedUpdateInput>
+  }
+
+  /**
+   * PastPromoter delete
+   */
+  export type PastPromoterDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+    /**
+     * Filter which PastPromoter to delete.
+     */
+    where: PastPromoterWhereUniqueInput
+  }
+
+  /**
+   * PastPromoter deleteMany
+   */
+  export type PastPromoterDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PastPromoters to delete
+     */
+    where?: PastPromoterWhereInput
+    /**
+     * Limit how many PastPromoters to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PastPromoter.events
+   */
+  export type PastPromoter$eventsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Event
+     */
+    select?: EventSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the Event
+     */
+    omit?: EventOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: EventInclude<ExtArgs> | null
+    where?: EventWhereInput
+    orderBy?: EventOrderByWithRelationInput | EventOrderByWithRelationInput[]
+    cursor?: EventWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: EventScalarFieldEnum | EventScalarFieldEnum[]
+  }
+
+  /**
+   * PastPromoter.venues
+   */
+  export type PastPromoter$venuesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Venue
+     */
+    select?: VenueSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the Venue
+     */
+    omit?: VenueOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: VenueInclude<ExtArgs> | null
+    where?: VenueWhereInput
+    orderBy?: VenueOrderByWithRelationInput | VenueOrderByWithRelationInput[]
+    cursor?: VenueWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: VenueScalarFieldEnum | VenueScalarFieldEnum[]
+  }
+
+  /**
+   * PastPromoter without action
+   */
+  export type PastPromoterDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PastPromoter
+     */
+    select?: PastPromoterSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PastPromoter
+     */
+    omit?: PastPromoterOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: PastPromoterInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -109167,6 +114290,21 @@ export namespace Prisma {
   export type CartScalarFieldEnum = (typeof CartScalarFieldEnum)[keyof typeof CartScalarFieldEnum]
 
 
+  export const PushDeviceScalarFieldEnum: {
+    id: 'id',
+    userId: 'userId',
+    platform: 'platform',
+    token: 'token',
+    appVersion: 'appVersion',
+    locale: 'locale',
+    createdAt: 'createdAt',
+    lastSeenAt: 'lastSeenAt',
+    disabledAt: 'disabledAt'
+  };
+
+  export type PushDeviceScalarFieldEnum = (typeof PushDeviceScalarFieldEnum)[keyof typeof PushDeviceScalarFieldEnum]
+
+
   export const WishlistScalarFieldEnum: {
     id: 'id',
     userId: 'userId',
@@ -109780,6 +114918,49 @@ export namespace Prisma {
   };
 
   export type VaultSecretScalarFieldEnum = (typeof VaultSecretScalarFieldEnum)[keyof typeof VaultSecretScalarFieldEnum]
+
+
+  export const PastBuyerScalarFieldEnum: {
+    id: 'id',
+    organizationId: 'organizationId',
+    source: 'source',
+    externalId: 'externalId',
+    email: 'email',
+    firstName: 'firstName',
+    lastName: 'lastName',
+    phone: 'phone',
+    postalCode: 'postalCode',
+    registeredAt: 'registeredAt',
+    lastAccessAt: 'lastAccessAt',
+    acceptsOffers: 'acceptsOffers',
+    data: 'data',
+    createdAt: 'createdAt'
+  };
+
+  export type PastBuyerScalarFieldEnum = (typeof PastBuyerScalarFieldEnum)[keyof typeof PastBuyerScalarFieldEnum]
+
+
+  export const MailingContactScalarFieldEnum: {
+    id: 'id',
+    organizationId: 'organizationId',
+    email: 'email',
+    optedOut: 'optedOut',
+    createdAt: 'createdAt'
+  };
+
+  export type MailingContactScalarFieldEnum = (typeof MailingContactScalarFieldEnum)[keyof typeof MailingContactScalarFieldEnum]
+
+
+  export const PastPromoterScalarFieldEnum: {
+    id: 'id',
+    organizationId: 'organizationId',
+    source: 'source',
+    externalId: 'externalId',
+    name: 'name',
+    createdAt: 'createdAt'
+  };
+
+  export type PastPromoterScalarFieldEnum = (typeof PastPromoterScalarFieldEnum)[keyof typeof PastPromoterScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -110740,6 +115921,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassListRelationFilter
     membershipPlans?: MembershipPlanListRelationFilter
     artists?: ArtistListRelationFilter
+    pastBuyers?: PastBuyerListRelationFilter
+    mailingContacts?: MailingContactListRelationFilter
+    pastPromoters?: PastPromoterListRelationFilter
   }
 
   export type OrganizationOrderByWithRelationInput = {
@@ -110794,6 +115978,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassOrderByRelationAggregateInput
     membershipPlans?: MembershipPlanOrderByRelationAggregateInput
     artists?: ArtistOrderByRelationAggregateInput
+    pastBuyers?: PastBuyerOrderByRelationAggregateInput
+    mailingContacts?: MailingContactOrderByRelationAggregateInput
+    pastPromoters?: PastPromoterOrderByRelationAggregateInput
   }
 
   export type OrganizationWhereUniqueInput = Prisma.AtLeast<{
@@ -110851,6 +116038,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassListRelationFilter
     membershipPlans?: MembershipPlanListRelationFilter
     artists?: ArtistListRelationFilter
+    pastBuyers?: PastBuyerListRelationFilter
+    mailingContacts?: MailingContactListRelationFilter
+    pastPromoters?: PastPromoterListRelationFilter
   }, "id" | "slug">
 
   export type OrganizationOrderByWithAggregationInput = {
@@ -110973,6 +116163,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesListRelationFilter
     blackouts?: VenueBlackoutListRelationFilter
     accessZones?: AccessZoneListRelationFilter
+    pastPromoters?: PastPromoterListRelationFilter
   }
 
   export type VenueOrderByWithRelationInput = {
@@ -111008,6 +116199,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesOrderByRelationAggregateInput
     blackouts?: VenueBlackoutOrderByRelationAggregateInput
     accessZones?: AccessZoneOrderByRelationAggregateInput
+    pastPromoters?: PastPromoterOrderByRelationAggregateInput
   }
 
   export type VenueWhereUniqueInput = Prisma.AtLeast<{
@@ -111046,6 +116238,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesListRelationFilter
     blackouts?: VenueBlackoutListRelationFilter
     accessZones?: AccessZoneListRelationFilter
+    pastPromoters?: PastPromoterListRelationFilter
   }, "id" | "externalId" | "slug">
 
   export type VenueOrderByWithAggregationInput = {
@@ -112478,6 +117671,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockListRelationFilter
     buyerTypes?: EventBuyerTypeListRelationFilter
     artists?: EventArtistListRelationFilter
+    pastPromoters?: PastPromoterListRelationFilter
     promoterAccess?: EventPromoterAccessListRelationFilter
   }
 
@@ -112548,6 +117742,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockOrderByRelationAggregateInput
     buyerTypes?: EventBuyerTypeOrderByRelationAggregateInput
     artists?: EventArtistOrderByRelationAggregateInput
+    pastPromoters?: PastPromoterOrderByRelationAggregateInput
     promoterAccess?: EventPromoterAccessOrderByRelationAggregateInput
   }
 
@@ -112621,6 +117816,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockListRelationFilter
     buyerTypes?: EventBuyerTypeListRelationFilter
     artists?: EventArtistListRelationFilter
+    pastPromoters?: PastPromoterListRelationFilter
     promoterAccess?: EventPromoterAccessListRelationFilter
   }, "id" | "externalId" | "slug">
 
@@ -114140,6 +119336,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagListRelationFilter
     cart?: XOR<CartNullableScalarRelationFilter, CartWhereInput> | null
     wishlist?: WishlistListRelationFilter
+    pushDevices?: PushDeviceListRelationFilter
     sessions?: SessionListRelationFilter
     userPermissions?: UserPermissionListRelationFilter
     promoterAccess?: EventPromoterAccessListRelationFilter
@@ -114179,6 +119376,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagOrderByRelationAggregateInput
     cart?: CartOrderByWithRelationInput
     wishlist?: WishlistOrderByRelationAggregateInput
+    pushDevices?: PushDeviceOrderByRelationAggregateInput
     sessions?: SessionOrderByRelationAggregateInput
     userPermissions?: UserPermissionOrderByRelationAggregateInput
     promoterAccess?: EventPromoterAccessOrderByRelationAggregateInput
@@ -114221,6 +119419,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagListRelationFilter
     cart?: XOR<CartNullableScalarRelationFilter, CartWhereInput> | null
     wishlist?: WishlistListRelationFilter
+    pushDevices?: PushDeviceListRelationFilter
     sessions?: SessionListRelationFilter
     userPermissions?: UserPermissionListRelationFilter
     promoterAccess?: EventPromoterAccessListRelationFilter
@@ -115532,6 +120731,81 @@ export namespace Prisma {
     userId?: StringWithAggregatesFilter<"Cart"> | string
     items?: JsonWithAggregatesFilter<"Cart">
     expiresAt?: DateTimeWithAggregatesFilter<"Cart"> | Date | string
+  }
+
+  export type PushDeviceWhereInput = {
+    AND?: PushDeviceWhereInput | PushDeviceWhereInput[]
+    OR?: PushDeviceWhereInput[]
+    NOT?: PushDeviceWhereInput | PushDeviceWhereInput[]
+    id?: StringFilter<"PushDevice"> | string
+    userId?: StringFilter<"PushDevice"> | string
+    platform?: StringFilter<"PushDevice"> | string
+    token?: StringFilter<"PushDevice"> | string
+    appVersion?: StringNullableFilter<"PushDevice"> | string | null
+    locale?: StringNullableFilter<"PushDevice"> | string | null
+    createdAt?: DateTimeFilter<"PushDevice"> | Date | string
+    lastSeenAt?: DateTimeFilter<"PushDevice"> | Date | string
+    disabledAt?: DateTimeNullableFilter<"PushDevice"> | Date | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }
+
+  export type PushDeviceOrderByWithRelationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    platform?: SortOrder
+    token?: SortOrder
+    appVersion?: SortOrderInput | SortOrder
+    locale?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    lastSeenAt?: SortOrder
+    disabledAt?: SortOrderInput | SortOrder
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type PushDeviceWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    token?: string
+    AND?: PushDeviceWhereInput | PushDeviceWhereInput[]
+    OR?: PushDeviceWhereInput[]
+    NOT?: PushDeviceWhereInput | PushDeviceWhereInput[]
+    userId?: StringFilter<"PushDevice"> | string
+    platform?: StringFilter<"PushDevice"> | string
+    appVersion?: StringNullableFilter<"PushDevice"> | string | null
+    locale?: StringNullableFilter<"PushDevice"> | string | null
+    createdAt?: DateTimeFilter<"PushDevice"> | Date | string
+    lastSeenAt?: DateTimeFilter<"PushDevice"> | Date | string
+    disabledAt?: DateTimeNullableFilter<"PushDevice"> | Date | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }, "id" | "token">
+
+  export type PushDeviceOrderByWithAggregationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    platform?: SortOrder
+    token?: SortOrder
+    appVersion?: SortOrderInput | SortOrder
+    locale?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    lastSeenAt?: SortOrder
+    disabledAt?: SortOrderInput | SortOrder
+    _count?: PushDeviceCountOrderByAggregateInput
+    _max?: PushDeviceMaxOrderByAggregateInput
+    _min?: PushDeviceMinOrderByAggregateInput
+  }
+
+  export type PushDeviceScalarWhereWithAggregatesInput = {
+    AND?: PushDeviceScalarWhereWithAggregatesInput | PushDeviceScalarWhereWithAggregatesInput[]
+    OR?: PushDeviceScalarWhereWithAggregatesInput[]
+    NOT?: PushDeviceScalarWhereWithAggregatesInput | PushDeviceScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PushDevice"> | string
+    userId?: StringWithAggregatesFilter<"PushDevice"> | string
+    platform?: StringWithAggregatesFilter<"PushDevice"> | string
+    token?: StringWithAggregatesFilter<"PushDevice"> | string
+    appVersion?: StringNullableWithAggregatesFilter<"PushDevice"> | string | null
+    locale?: StringNullableWithAggregatesFilter<"PushDevice"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"PushDevice"> | Date | string
+    lastSeenAt?: DateTimeWithAggregatesFilter<"PushDevice"> | Date | string
+    disabledAt?: DateTimeNullableWithAggregatesFilter<"PushDevice"> | Date | string | null
   }
 
   export type WishlistWhereInput = {
@@ -118716,6 +123990,230 @@ export namespace Prisma {
     createdAt?: DateTimeWithAggregatesFilter<"VaultSecret"> | Date | string
   }
 
+  export type PastBuyerWhereInput = {
+    AND?: PastBuyerWhereInput | PastBuyerWhereInput[]
+    OR?: PastBuyerWhereInput[]
+    NOT?: PastBuyerWhereInput | PastBuyerWhereInput[]
+    id?: StringFilter<"PastBuyer"> | string
+    organizationId?: StringFilter<"PastBuyer"> | string
+    source?: StringFilter<"PastBuyer"> | string
+    externalId?: StringFilter<"PastBuyer"> | string
+    email?: StringNullableFilter<"PastBuyer"> | string | null
+    firstName?: StringNullableFilter<"PastBuyer"> | string | null
+    lastName?: StringNullableFilter<"PastBuyer"> | string | null
+    phone?: StringNullableFilter<"PastBuyer"> | string | null
+    postalCode?: StringNullableFilter<"PastBuyer"> | string | null
+    registeredAt?: DateTimeNullableFilter<"PastBuyer"> | Date | string | null
+    lastAccessAt?: DateTimeNullableFilter<"PastBuyer"> | Date | string | null
+    acceptsOffers?: BoolNullableFilter<"PastBuyer"> | boolean | null
+    data?: JsonFilter<"PastBuyer">
+    createdAt?: DateTimeFilter<"PastBuyer"> | Date | string
+    organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
+  }
+
+  export type PastBuyerOrderByWithRelationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    email?: SortOrderInput | SortOrder
+    firstName?: SortOrderInput | SortOrder
+    lastName?: SortOrderInput | SortOrder
+    phone?: SortOrderInput | SortOrder
+    postalCode?: SortOrderInput | SortOrder
+    registeredAt?: SortOrderInput | SortOrder
+    lastAccessAt?: SortOrderInput | SortOrder
+    acceptsOffers?: SortOrderInput | SortOrder
+    data?: SortOrder
+    createdAt?: SortOrder
+    organization?: OrganizationOrderByWithRelationInput
+  }
+
+  export type PastBuyerWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    organizationId_source_externalId?: PastBuyerOrganizationIdSourceExternalIdCompoundUniqueInput
+    AND?: PastBuyerWhereInput | PastBuyerWhereInput[]
+    OR?: PastBuyerWhereInput[]
+    NOT?: PastBuyerWhereInput | PastBuyerWhereInput[]
+    organizationId?: StringFilter<"PastBuyer"> | string
+    source?: StringFilter<"PastBuyer"> | string
+    externalId?: StringFilter<"PastBuyer"> | string
+    email?: StringNullableFilter<"PastBuyer"> | string | null
+    firstName?: StringNullableFilter<"PastBuyer"> | string | null
+    lastName?: StringNullableFilter<"PastBuyer"> | string | null
+    phone?: StringNullableFilter<"PastBuyer"> | string | null
+    postalCode?: StringNullableFilter<"PastBuyer"> | string | null
+    registeredAt?: DateTimeNullableFilter<"PastBuyer"> | Date | string | null
+    lastAccessAt?: DateTimeNullableFilter<"PastBuyer"> | Date | string | null
+    acceptsOffers?: BoolNullableFilter<"PastBuyer"> | boolean | null
+    data?: JsonFilter<"PastBuyer">
+    createdAt?: DateTimeFilter<"PastBuyer"> | Date | string
+    organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
+  }, "id" | "organizationId_source_externalId">
+
+  export type PastBuyerOrderByWithAggregationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    email?: SortOrderInput | SortOrder
+    firstName?: SortOrderInput | SortOrder
+    lastName?: SortOrderInput | SortOrder
+    phone?: SortOrderInput | SortOrder
+    postalCode?: SortOrderInput | SortOrder
+    registeredAt?: SortOrderInput | SortOrder
+    lastAccessAt?: SortOrderInput | SortOrder
+    acceptsOffers?: SortOrderInput | SortOrder
+    data?: SortOrder
+    createdAt?: SortOrder
+    _count?: PastBuyerCountOrderByAggregateInput
+    _max?: PastBuyerMaxOrderByAggregateInput
+    _min?: PastBuyerMinOrderByAggregateInput
+  }
+
+  export type PastBuyerScalarWhereWithAggregatesInput = {
+    AND?: PastBuyerScalarWhereWithAggregatesInput | PastBuyerScalarWhereWithAggregatesInput[]
+    OR?: PastBuyerScalarWhereWithAggregatesInput[]
+    NOT?: PastBuyerScalarWhereWithAggregatesInput | PastBuyerScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PastBuyer"> | string
+    organizationId?: StringWithAggregatesFilter<"PastBuyer"> | string
+    source?: StringWithAggregatesFilter<"PastBuyer"> | string
+    externalId?: StringWithAggregatesFilter<"PastBuyer"> | string
+    email?: StringNullableWithAggregatesFilter<"PastBuyer"> | string | null
+    firstName?: StringNullableWithAggregatesFilter<"PastBuyer"> | string | null
+    lastName?: StringNullableWithAggregatesFilter<"PastBuyer"> | string | null
+    phone?: StringNullableWithAggregatesFilter<"PastBuyer"> | string | null
+    postalCode?: StringNullableWithAggregatesFilter<"PastBuyer"> | string | null
+    registeredAt?: DateTimeNullableWithAggregatesFilter<"PastBuyer"> | Date | string | null
+    lastAccessAt?: DateTimeNullableWithAggregatesFilter<"PastBuyer"> | Date | string | null
+    acceptsOffers?: BoolNullableWithAggregatesFilter<"PastBuyer"> | boolean | null
+    data?: JsonWithAggregatesFilter<"PastBuyer">
+    createdAt?: DateTimeWithAggregatesFilter<"PastBuyer"> | Date | string
+  }
+
+  export type MailingContactWhereInput = {
+    AND?: MailingContactWhereInput | MailingContactWhereInput[]
+    OR?: MailingContactWhereInput[]
+    NOT?: MailingContactWhereInput | MailingContactWhereInput[]
+    id?: StringFilter<"MailingContact"> | string
+    organizationId?: StringFilter<"MailingContact"> | string
+    email?: StringFilter<"MailingContact"> | string
+    optedOut?: BoolFilter<"MailingContact"> | boolean
+    createdAt?: DateTimeFilter<"MailingContact"> | Date | string
+    organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
+  }
+
+  export type MailingContactOrderByWithRelationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    email?: SortOrder
+    optedOut?: SortOrder
+    createdAt?: SortOrder
+    organization?: OrganizationOrderByWithRelationInput
+  }
+
+  export type MailingContactWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    organizationId_email?: MailingContactOrganizationIdEmailCompoundUniqueInput
+    AND?: MailingContactWhereInput | MailingContactWhereInput[]
+    OR?: MailingContactWhereInput[]
+    NOT?: MailingContactWhereInput | MailingContactWhereInput[]
+    organizationId?: StringFilter<"MailingContact"> | string
+    email?: StringFilter<"MailingContact"> | string
+    optedOut?: BoolFilter<"MailingContact"> | boolean
+    createdAt?: DateTimeFilter<"MailingContact"> | Date | string
+    organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
+  }, "id" | "organizationId_email">
+
+  export type MailingContactOrderByWithAggregationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    email?: SortOrder
+    optedOut?: SortOrder
+    createdAt?: SortOrder
+    _count?: MailingContactCountOrderByAggregateInput
+    _max?: MailingContactMaxOrderByAggregateInput
+    _min?: MailingContactMinOrderByAggregateInput
+  }
+
+  export type MailingContactScalarWhereWithAggregatesInput = {
+    AND?: MailingContactScalarWhereWithAggregatesInput | MailingContactScalarWhereWithAggregatesInput[]
+    OR?: MailingContactScalarWhereWithAggregatesInput[]
+    NOT?: MailingContactScalarWhereWithAggregatesInput | MailingContactScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"MailingContact"> | string
+    organizationId?: StringWithAggregatesFilter<"MailingContact"> | string
+    email?: StringWithAggregatesFilter<"MailingContact"> | string
+    optedOut?: BoolWithAggregatesFilter<"MailingContact"> | boolean
+    createdAt?: DateTimeWithAggregatesFilter<"MailingContact"> | Date | string
+  }
+
+  export type PastPromoterWhereInput = {
+    AND?: PastPromoterWhereInput | PastPromoterWhereInput[]
+    OR?: PastPromoterWhereInput[]
+    NOT?: PastPromoterWhereInput | PastPromoterWhereInput[]
+    id?: StringFilter<"PastPromoter"> | string
+    organizationId?: StringFilter<"PastPromoter"> | string
+    source?: StringFilter<"PastPromoter"> | string
+    externalId?: StringFilter<"PastPromoter"> | string
+    name?: StringFilter<"PastPromoter"> | string
+    createdAt?: DateTimeFilter<"PastPromoter"> | Date | string
+    organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
+    events?: EventListRelationFilter
+    venues?: VenueListRelationFilter
+  }
+
+  export type PastPromoterOrderByWithRelationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+    organization?: OrganizationOrderByWithRelationInput
+    events?: EventOrderByRelationAggregateInput
+    venues?: VenueOrderByRelationAggregateInput
+  }
+
+  export type PastPromoterWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    organizationId_source_externalId?: PastPromoterOrganizationIdSourceExternalIdCompoundUniqueInput
+    AND?: PastPromoterWhereInput | PastPromoterWhereInput[]
+    OR?: PastPromoterWhereInput[]
+    NOT?: PastPromoterWhereInput | PastPromoterWhereInput[]
+    organizationId?: StringFilter<"PastPromoter"> | string
+    source?: StringFilter<"PastPromoter"> | string
+    externalId?: StringFilter<"PastPromoter"> | string
+    name?: StringFilter<"PastPromoter"> | string
+    createdAt?: DateTimeFilter<"PastPromoter"> | Date | string
+    organization?: XOR<OrganizationScalarRelationFilter, OrganizationWhereInput>
+    events?: EventListRelationFilter
+    venues?: VenueListRelationFilter
+  }, "id" | "organizationId_source_externalId">
+
+  export type PastPromoterOrderByWithAggregationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+    _count?: PastPromoterCountOrderByAggregateInput
+    _max?: PastPromoterMaxOrderByAggregateInput
+    _min?: PastPromoterMinOrderByAggregateInput
+  }
+
+  export type PastPromoterScalarWhereWithAggregatesInput = {
+    AND?: PastPromoterScalarWhereWithAggregatesInput | PastPromoterScalarWhereWithAggregatesInput[]
+    OR?: PastPromoterScalarWhereWithAggregatesInput[]
+    NOT?: PastPromoterScalarWhereWithAggregatesInput | PastPromoterScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PastPromoter"> | string
+    organizationId?: StringWithAggregatesFilter<"PastPromoter"> | string
+    source?: StringWithAggregatesFilter<"PastPromoter"> | string
+    externalId?: StringWithAggregatesFilter<"PastPromoter"> | string
+    name?: StringWithAggregatesFilter<"PastPromoter"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"PastPromoter"> | Date | string
+  }
+
   export type OrganizationCreateInput = {
     id?: string
     name: string
@@ -118768,6 +124266,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateInput = {
@@ -118822,6 +124323,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUpdateInput = {
@@ -118876,6 +124380,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateInput = {
@@ -118930,6 +124437,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationCreateManyInput = {
@@ -119078,6 +124588,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUncheckedCreateInput = {
@@ -119112,6 +124623,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutUncheckedCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneUncheckedCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUpdateInput = {
@@ -119146,6 +124658,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateInput = {
@@ -119180,6 +124693,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUncheckedUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUncheckedUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueCreateManyInput = {
@@ -120765,6 +126279,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -120832,6 +126347,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -120899,6 +126415,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -120966,6 +126483,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -122715,6 +128233,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -122753,6 +128272,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -122791,6 +128311,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -122829,6 +128350,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -124270,6 +129792,89 @@ export namespace Prisma {
     userId?: StringFieldUpdateOperationsInput | string
     items?: JsonNullValueInput | InputJsonValue
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PushDeviceCreateInput = {
+    id?: string
+    platform: string
+    token: string
+    appVersion?: string | null
+    locale?: string | null
+    createdAt?: Date | string
+    lastSeenAt?: Date | string
+    disabledAt?: Date | string | null
+    user: UserCreateNestedOneWithoutPushDevicesInput
+  }
+
+  export type PushDeviceUncheckedCreateInput = {
+    id?: string
+    userId: string
+    platform: string
+    token: string
+    appVersion?: string | null
+    locale?: string | null
+    createdAt?: Date | string
+    lastSeenAt?: Date | string
+    disabledAt?: Date | string | null
+  }
+
+  export type PushDeviceUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    platform?: StringFieldUpdateOperationsInput | string
+    token?: StringFieldUpdateOperationsInput | string
+    appVersion?: NullableStringFieldUpdateOperationsInput | string | null
+    locale?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    user?: UserUpdateOneRequiredWithoutPushDevicesNestedInput
+  }
+
+  export type PushDeviceUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    platform?: StringFieldUpdateOperationsInput | string
+    token?: StringFieldUpdateOperationsInput | string
+    appVersion?: NullableStringFieldUpdateOperationsInput | string | null
+    locale?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PushDeviceCreateManyInput = {
+    id?: string
+    userId: string
+    platform: string
+    token: string
+    appVersion?: string | null
+    locale?: string | null
+    createdAt?: Date | string
+    lastSeenAt?: Date | string
+    disabledAt?: Date | string | null
+  }
+
+  export type PushDeviceUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    platform?: StringFieldUpdateOperationsInput | string
+    token?: StringFieldUpdateOperationsInput | string
+    appVersion?: NullableStringFieldUpdateOperationsInput | string | null
+    locale?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PushDeviceUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    platform?: StringFieldUpdateOperationsInput | string
+    token?: StringFieldUpdateOperationsInput | string
+    appVersion?: NullableStringFieldUpdateOperationsInput | string | null
+    locale?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type WishlistCreateInput = {
@@ -127903,6 +133508,249 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type PastBuyerCreateInput = {
+    id?: string
+    source: string
+    externalId: string
+    email?: string | null
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    postalCode?: string | null
+    registeredAt?: Date | string | null
+    lastAccessAt?: Date | string | null
+    acceptsOffers?: boolean | null
+    data: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutPastBuyersInput
+  }
+
+  export type PastBuyerUncheckedCreateInput = {
+    id?: string
+    organizationId: string
+    source: string
+    externalId: string
+    email?: string | null
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    postalCode?: string | null
+    registeredAt?: Date | string | null
+    lastAccessAt?: Date | string | null
+    acceptsOffers?: boolean | null
+    data: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+  }
+
+  export type PastBuyerUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    registeredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastAccessAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    acceptsOffers?: NullableBoolFieldUpdateOperationsInput | boolean | null
+    data?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutPastBuyersNestedInput
+  }
+
+  export type PastBuyerUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    registeredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastAccessAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    acceptsOffers?: NullableBoolFieldUpdateOperationsInput | boolean | null
+    data?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PastBuyerCreateManyInput = {
+    id?: string
+    organizationId: string
+    source: string
+    externalId: string
+    email?: string | null
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    postalCode?: string | null
+    registeredAt?: Date | string | null
+    lastAccessAt?: Date | string | null
+    acceptsOffers?: boolean | null
+    data: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+  }
+
+  export type PastBuyerUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    registeredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastAccessAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    acceptsOffers?: NullableBoolFieldUpdateOperationsInput | boolean | null
+    data?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PastBuyerUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    registeredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastAccessAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    acceptsOffers?: NullableBoolFieldUpdateOperationsInput | boolean | null
+    data?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MailingContactCreateInput = {
+    id?: string
+    email: string
+    optedOut?: boolean
+    createdAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutMailingContactsInput
+  }
+
+  export type MailingContactUncheckedCreateInput = {
+    id?: string
+    organizationId: string
+    email: string
+    optedOut?: boolean
+    createdAt?: Date | string
+  }
+
+  export type MailingContactUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    optedOut?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutMailingContactsNestedInput
+  }
+
+  export type MailingContactUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    optedOut?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MailingContactCreateManyInput = {
+    id?: string
+    organizationId: string
+    email: string
+    optedOut?: boolean
+    createdAt?: Date | string
+  }
+
+  export type MailingContactUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    optedOut?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MailingContactUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    optedOut?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PastPromoterCreateInput = {
+    id?: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutPastPromotersInput
+    events?: EventCreateNestedManyWithoutPastPromotersInput
+    venues?: VenueCreateNestedManyWithoutPastPromotersInput
+  }
+
+  export type PastPromoterUncheckedCreateInput = {
+    id?: string
+    organizationId: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+    events?: EventUncheckedCreateNestedManyWithoutPastPromotersInput
+    venues?: VenueUncheckedCreateNestedManyWithoutPastPromotersInput
+  }
+
+  export type PastPromoterUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutPastPromotersNestedInput
+    events?: EventUpdateManyWithoutPastPromotersNestedInput
+    venues?: VenueUpdateManyWithoutPastPromotersNestedInput
+  }
+
+  export type PastPromoterUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    events?: EventUncheckedUpdateManyWithoutPastPromotersNestedInput
+    venues?: VenueUncheckedUpdateManyWithoutPastPromotersNestedInput
+  }
+
+  export type PastPromoterCreateManyInput = {
+    id?: string
+    organizationId: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+  }
+
+  export type PastPromoterUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PastPromoterUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -128115,6 +133963,24 @@ export namespace Prisma {
     none?: ArtistWhereInput
   }
 
+  export type PastBuyerListRelationFilter = {
+    every?: PastBuyerWhereInput
+    some?: PastBuyerWhereInput
+    none?: PastBuyerWhereInput
+  }
+
+  export type MailingContactListRelationFilter = {
+    every?: MailingContactWhereInput
+    some?: MailingContactWhereInput
+    none?: MailingContactWhereInput
+  }
+
+  export type PastPromoterListRelationFilter = {
+    every?: PastPromoterWhereInput
+    some?: PastPromoterWhereInput
+    none?: PastPromoterWhereInput
+  }
+
   export type SortOrderInput = {
     sort: SortOrder
     nulls?: NullsOrder
@@ -128169,6 +134035,18 @@ export namespace Prisma {
   }
 
   export type ArtistOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type PastBuyerOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type MailingContactOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type PastPromoterOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -131110,6 +136988,12 @@ export namespace Prisma {
     none?: WishlistWhereInput
   }
 
+  export type PushDeviceListRelationFilter = {
+    every?: PushDeviceWhereInput
+    some?: PushDeviceWhereInput
+    none?: PushDeviceWhereInput
+  }
+
   export type SessionListRelationFilter = {
     every?: SessionWhereInput
     some?: SessionWhereInput
@@ -131141,6 +137025,10 @@ export namespace Prisma {
   }
 
   export type WishlistOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type PushDeviceOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -132176,6 +138064,42 @@ export namespace Prisma {
     id?: SortOrder
     userId?: SortOrder
     expiresAt?: SortOrder
+  }
+
+  export type PushDeviceCountOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    platform?: SortOrder
+    token?: SortOrder
+    appVersion?: SortOrder
+    locale?: SortOrder
+    createdAt?: SortOrder
+    lastSeenAt?: SortOrder
+    disabledAt?: SortOrder
+  }
+
+  export type PushDeviceMaxOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    platform?: SortOrder
+    token?: SortOrder
+    appVersion?: SortOrder
+    locale?: SortOrder
+    createdAt?: SortOrder
+    lastSeenAt?: SortOrder
+    disabledAt?: SortOrder
+  }
+
+  export type PushDeviceMinOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    platform?: SortOrder
+    token?: SortOrder
+    appVersion?: SortOrder
+    locale?: SortOrder
+    createdAt?: SortOrder
+    lastSeenAt?: SortOrder
+    disabledAt?: SortOrder
   }
 
   export type WishlistUserIdEventIdCompoundUniqueInput = {
@@ -134551,6 +140475,136 @@ export namespace Prisma {
     keyVersion?: SortOrder
   }
 
+  export type BoolNullableFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel> | null
+    not?: NestedBoolNullableFilter<$PrismaModel> | boolean | null
+  }
+
+  export type PastBuyerOrganizationIdSourceExternalIdCompoundUniqueInput = {
+    organizationId: string
+    source: string
+    externalId: string
+  }
+
+  export type PastBuyerCountOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    email?: SortOrder
+    firstName?: SortOrder
+    lastName?: SortOrder
+    phone?: SortOrder
+    postalCode?: SortOrder
+    registeredAt?: SortOrder
+    lastAccessAt?: SortOrder
+    acceptsOffers?: SortOrder
+    data?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PastBuyerMaxOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    email?: SortOrder
+    firstName?: SortOrder
+    lastName?: SortOrder
+    phone?: SortOrder
+    postalCode?: SortOrder
+    registeredAt?: SortOrder
+    lastAccessAt?: SortOrder
+    acceptsOffers?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PastBuyerMinOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    email?: SortOrder
+    firstName?: SortOrder
+    lastName?: SortOrder
+    phone?: SortOrder
+    postalCode?: SortOrder
+    registeredAt?: SortOrder
+    lastAccessAt?: SortOrder
+    acceptsOffers?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type BoolNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel> | null
+    not?: NestedBoolNullableWithAggregatesFilter<$PrismaModel> | boolean | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedBoolNullableFilter<$PrismaModel>
+    _max?: NestedBoolNullableFilter<$PrismaModel>
+  }
+
+  export type MailingContactOrganizationIdEmailCompoundUniqueInput = {
+    organizationId: string
+    email: string
+  }
+
+  export type MailingContactCountOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    email?: SortOrder
+    optedOut?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type MailingContactMaxOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    email?: SortOrder
+    optedOut?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type MailingContactMinOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    email?: SortOrder
+    optedOut?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PastPromoterOrganizationIdSourceExternalIdCompoundUniqueInput = {
+    organizationId: string
+    source: string
+    externalId: string
+  }
+
+  export type PastPromoterCountOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PastPromoterMaxOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PastPromoterMinOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    source?: SortOrder
+    externalId?: SortOrder
+    name?: SortOrder
+    createdAt?: SortOrder
+  }
+
   export type OrgInvitationCreateNestedManyWithoutOrganizationInput = {
     create?: XOR<OrgInvitationCreateWithoutOrganizationInput, OrgInvitationUncheckedCreateWithoutOrganizationInput> | OrgInvitationCreateWithoutOrganizationInput[] | OrgInvitationUncheckedCreateWithoutOrganizationInput[]
     connectOrCreate?: OrgInvitationCreateOrConnectWithoutOrganizationInput | OrgInvitationCreateOrConnectWithoutOrganizationInput[]
@@ -134660,6 +140714,27 @@ export namespace Prisma {
     connect?: ArtistWhereUniqueInput | ArtistWhereUniqueInput[]
   }
 
+  export type PastBuyerCreateNestedManyWithoutOrganizationInput = {
+    create?: XOR<PastBuyerCreateWithoutOrganizationInput, PastBuyerUncheckedCreateWithoutOrganizationInput> | PastBuyerCreateWithoutOrganizationInput[] | PastBuyerUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: PastBuyerCreateOrConnectWithoutOrganizationInput | PastBuyerCreateOrConnectWithoutOrganizationInput[]
+    createMany?: PastBuyerCreateManyOrganizationInputEnvelope
+    connect?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+  }
+
+  export type MailingContactCreateNestedManyWithoutOrganizationInput = {
+    create?: XOR<MailingContactCreateWithoutOrganizationInput, MailingContactUncheckedCreateWithoutOrganizationInput> | MailingContactCreateWithoutOrganizationInput[] | MailingContactUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: MailingContactCreateOrConnectWithoutOrganizationInput | MailingContactCreateOrConnectWithoutOrganizationInput[]
+    createMany?: MailingContactCreateManyOrganizationInputEnvelope
+    connect?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+  }
+
+  export type PastPromoterCreateNestedManyWithoutOrganizationInput = {
+    create?: XOR<PastPromoterCreateWithoutOrganizationInput, PastPromoterUncheckedCreateWithoutOrganizationInput> | PastPromoterCreateWithoutOrganizationInput[] | PastPromoterUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutOrganizationInput | PastPromoterCreateOrConnectWithoutOrganizationInput[]
+    createMany?: PastPromoterCreateManyOrganizationInputEnvelope
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+  }
+
   export type OrgInvitationUncheckedCreateNestedManyWithoutOrganizationInput = {
     create?: XOR<OrgInvitationCreateWithoutOrganizationInput, OrgInvitationUncheckedCreateWithoutOrganizationInput> | OrgInvitationCreateWithoutOrganizationInput[] | OrgInvitationUncheckedCreateWithoutOrganizationInput[]
     connectOrCreate?: OrgInvitationCreateOrConnectWithoutOrganizationInput | OrgInvitationCreateOrConnectWithoutOrganizationInput[]
@@ -134767,6 +140842,27 @@ export namespace Prisma {
     connectOrCreate?: ArtistCreateOrConnectWithoutOrganizationInput | ArtistCreateOrConnectWithoutOrganizationInput[]
     createMany?: ArtistCreateManyOrganizationInputEnvelope
     connect?: ArtistWhereUniqueInput | ArtistWhereUniqueInput[]
+  }
+
+  export type PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput = {
+    create?: XOR<PastBuyerCreateWithoutOrganizationInput, PastBuyerUncheckedCreateWithoutOrganizationInput> | PastBuyerCreateWithoutOrganizationInput[] | PastBuyerUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: PastBuyerCreateOrConnectWithoutOrganizationInput | PastBuyerCreateOrConnectWithoutOrganizationInput[]
+    createMany?: PastBuyerCreateManyOrganizationInputEnvelope
+    connect?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+  }
+
+  export type MailingContactUncheckedCreateNestedManyWithoutOrganizationInput = {
+    create?: XOR<MailingContactCreateWithoutOrganizationInput, MailingContactUncheckedCreateWithoutOrganizationInput> | MailingContactCreateWithoutOrganizationInput[] | MailingContactUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: MailingContactCreateOrConnectWithoutOrganizationInput | MailingContactCreateOrConnectWithoutOrganizationInput[]
+    createMany?: MailingContactCreateManyOrganizationInputEnvelope
+    connect?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+  }
+
+  export type PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput = {
+    create?: XOR<PastPromoterCreateWithoutOrganizationInput, PastPromoterUncheckedCreateWithoutOrganizationInput> | PastPromoterCreateWithoutOrganizationInput[] | PastPromoterUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutOrganizationInput | PastPromoterCreateOrConnectWithoutOrganizationInput[]
+    createMany?: PastPromoterCreateManyOrganizationInputEnvelope
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
   }
 
   export type StringFieldUpdateOperationsInput = {
@@ -135025,6 +141121,48 @@ export namespace Prisma {
     deleteMany?: ArtistScalarWhereInput | ArtistScalarWhereInput[]
   }
 
+  export type PastBuyerUpdateManyWithoutOrganizationNestedInput = {
+    create?: XOR<PastBuyerCreateWithoutOrganizationInput, PastBuyerUncheckedCreateWithoutOrganizationInput> | PastBuyerCreateWithoutOrganizationInput[] | PastBuyerUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: PastBuyerCreateOrConnectWithoutOrganizationInput | PastBuyerCreateOrConnectWithoutOrganizationInput[]
+    upsert?: PastBuyerUpsertWithWhereUniqueWithoutOrganizationInput | PastBuyerUpsertWithWhereUniqueWithoutOrganizationInput[]
+    createMany?: PastBuyerCreateManyOrganizationInputEnvelope
+    set?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+    disconnect?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+    delete?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+    connect?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+    update?: PastBuyerUpdateWithWhereUniqueWithoutOrganizationInput | PastBuyerUpdateWithWhereUniqueWithoutOrganizationInput[]
+    updateMany?: PastBuyerUpdateManyWithWhereWithoutOrganizationInput | PastBuyerUpdateManyWithWhereWithoutOrganizationInput[]
+    deleteMany?: PastBuyerScalarWhereInput | PastBuyerScalarWhereInput[]
+  }
+
+  export type MailingContactUpdateManyWithoutOrganizationNestedInput = {
+    create?: XOR<MailingContactCreateWithoutOrganizationInput, MailingContactUncheckedCreateWithoutOrganizationInput> | MailingContactCreateWithoutOrganizationInput[] | MailingContactUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: MailingContactCreateOrConnectWithoutOrganizationInput | MailingContactCreateOrConnectWithoutOrganizationInput[]
+    upsert?: MailingContactUpsertWithWhereUniqueWithoutOrganizationInput | MailingContactUpsertWithWhereUniqueWithoutOrganizationInput[]
+    createMany?: MailingContactCreateManyOrganizationInputEnvelope
+    set?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+    disconnect?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+    delete?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+    connect?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+    update?: MailingContactUpdateWithWhereUniqueWithoutOrganizationInput | MailingContactUpdateWithWhereUniqueWithoutOrganizationInput[]
+    updateMany?: MailingContactUpdateManyWithWhereWithoutOrganizationInput | MailingContactUpdateManyWithWhereWithoutOrganizationInput[]
+    deleteMany?: MailingContactScalarWhereInput | MailingContactScalarWhereInput[]
+  }
+
+  export type PastPromoterUpdateManyWithoutOrganizationNestedInput = {
+    create?: XOR<PastPromoterCreateWithoutOrganizationInput, PastPromoterUncheckedCreateWithoutOrganizationInput> | PastPromoterCreateWithoutOrganizationInput[] | PastPromoterUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutOrganizationInput | PastPromoterCreateOrConnectWithoutOrganizationInput[]
+    upsert?: PastPromoterUpsertWithWhereUniqueWithoutOrganizationInput | PastPromoterUpsertWithWhereUniqueWithoutOrganizationInput[]
+    createMany?: PastPromoterCreateManyOrganizationInputEnvelope
+    set?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    disconnect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    delete?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    update?: PastPromoterUpdateWithWhereUniqueWithoutOrganizationInput | PastPromoterUpdateWithWhereUniqueWithoutOrganizationInput[]
+    updateMany?: PastPromoterUpdateManyWithWhereWithoutOrganizationInput | PastPromoterUpdateManyWithWhereWithoutOrganizationInput[]
+    deleteMany?: PastPromoterScalarWhereInput | PastPromoterScalarWhereInput[]
+  }
+
   export type OrgInvitationUncheckedUpdateManyWithoutOrganizationNestedInput = {
     create?: XOR<OrgInvitationCreateWithoutOrganizationInput, OrgInvitationUncheckedCreateWithoutOrganizationInput> | OrgInvitationCreateWithoutOrganizationInput[] | OrgInvitationUncheckedCreateWithoutOrganizationInput[]
     connectOrCreate?: OrgInvitationCreateOrConnectWithoutOrganizationInput | OrgInvitationCreateOrConnectWithoutOrganizationInput[]
@@ -135237,6 +141375,48 @@ export namespace Prisma {
     deleteMany?: ArtistScalarWhereInput | ArtistScalarWhereInput[]
   }
 
+  export type PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput = {
+    create?: XOR<PastBuyerCreateWithoutOrganizationInput, PastBuyerUncheckedCreateWithoutOrganizationInput> | PastBuyerCreateWithoutOrganizationInput[] | PastBuyerUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: PastBuyerCreateOrConnectWithoutOrganizationInput | PastBuyerCreateOrConnectWithoutOrganizationInput[]
+    upsert?: PastBuyerUpsertWithWhereUniqueWithoutOrganizationInput | PastBuyerUpsertWithWhereUniqueWithoutOrganizationInput[]
+    createMany?: PastBuyerCreateManyOrganizationInputEnvelope
+    set?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+    disconnect?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+    delete?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+    connect?: PastBuyerWhereUniqueInput | PastBuyerWhereUniqueInput[]
+    update?: PastBuyerUpdateWithWhereUniqueWithoutOrganizationInput | PastBuyerUpdateWithWhereUniqueWithoutOrganizationInput[]
+    updateMany?: PastBuyerUpdateManyWithWhereWithoutOrganizationInput | PastBuyerUpdateManyWithWhereWithoutOrganizationInput[]
+    deleteMany?: PastBuyerScalarWhereInput | PastBuyerScalarWhereInput[]
+  }
+
+  export type MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput = {
+    create?: XOR<MailingContactCreateWithoutOrganizationInput, MailingContactUncheckedCreateWithoutOrganizationInput> | MailingContactCreateWithoutOrganizationInput[] | MailingContactUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: MailingContactCreateOrConnectWithoutOrganizationInput | MailingContactCreateOrConnectWithoutOrganizationInput[]
+    upsert?: MailingContactUpsertWithWhereUniqueWithoutOrganizationInput | MailingContactUpsertWithWhereUniqueWithoutOrganizationInput[]
+    createMany?: MailingContactCreateManyOrganizationInputEnvelope
+    set?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+    disconnect?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+    delete?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+    connect?: MailingContactWhereUniqueInput | MailingContactWhereUniqueInput[]
+    update?: MailingContactUpdateWithWhereUniqueWithoutOrganizationInput | MailingContactUpdateWithWhereUniqueWithoutOrganizationInput[]
+    updateMany?: MailingContactUpdateManyWithWhereWithoutOrganizationInput | MailingContactUpdateManyWithWhereWithoutOrganizationInput[]
+    deleteMany?: MailingContactScalarWhereInput | MailingContactScalarWhereInput[]
+  }
+
+  export type PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput = {
+    create?: XOR<PastPromoterCreateWithoutOrganizationInput, PastPromoterUncheckedCreateWithoutOrganizationInput> | PastPromoterCreateWithoutOrganizationInput[] | PastPromoterUncheckedCreateWithoutOrganizationInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutOrganizationInput | PastPromoterCreateOrConnectWithoutOrganizationInput[]
+    upsert?: PastPromoterUpsertWithWhereUniqueWithoutOrganizationInput | PastPromoterUpsertWithWhereUniqueWithoutOrganizationInput[]
+    createMany?: PastPromoterCreateManyOrganizationInputEnvelope
+    set?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    disconnect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    delete?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    update?: PastPromoterUpdateWithWhereUniqueWithoutOrganizationInput | PastPromoterUpdateWithWhereUniqueWithoutOrganizationInput[]
+    updateMany?: PastPromoterUpdateManyWithWhereWithoutOrganizationInput | PastPromoterUpdateManyWithWhereWithoutOrganizationInput[]
+    deleteMany?: PastPromoterScalarWhereInput | PastPromoterScalarWhereInput[]
+  }
+
   export type OrganizationCreateNestedOneWithoutVenuesInput = {
     create?: XOR<OrganizationCreateWithoutVenuesInput, OrganizationUncheckedCreateWithoutVenuesInput>
     connectOrCreate?: OrganizationCreateOrConnectWithoutVenuesInput
@@ -135285,6 +141465,12 @@ export namespace Prisma {
     connect?: AccessZoneWhereUniqueInput | AccessZoneWhereUniqueInput[]
   }
 
+  export type PastPromoterCreateNestedManyWithoutVenuesInput = {
+    create?: XOR<PastPromoterCreateWithoutVenuesInput, PastPromoterUncheckedCreateWithoutVenuesInput> | PastPromoterCreateWithoutVenuesInput[] | PastPromoterUncheckedCreateWithoutVenuesInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutVenuesInput | PastPromoterCreateOrConnectWithoutVenuesInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+  }
+
   export type EventUncheckedCreateNestedManyWithoutVenueInput = {
     create?: XOR<EventCreateWithoutVenueInput, EventUncheckedCreateWithoutVenueInput> | EventCreateWithoutVenueInput[] | EventUncheckedCreateWithoutVenueInput[]
     connectOrCreate?: EventCreateOrConnectWithoutVenueInput | EventCreateOrConnectWithoutVenueInput[]
@@ -135325,6 +141511,12 @@ export namespace Prisma {
     connectOrCreate?: AccessZoneCreateOrConnectWithoutVenueInput | AccessZoneCreateOrConnectWithoutVenueInput[]
     createMany?: AccessZoneCreateManyVenueInputEnvelope
     connect?: AccessZoneWhereUniqueInput | AccessZoneWhereUniqueInput[]
+  }
+
+  export type PastPromoterUncheckedCreateNestedManyWithoutVenuesInput = {
+    create?: XOR<PastPromoterCreateWithoutVenuesInput, PastPromoterUncheckedCreateWithoutVenuesInput> | PastPromoterCreateWithoutVenuesInput[] | PastPromoterUncheckedCreateWithoutVenuesInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutVenuesInput | PastPromoterCreateOrConnectWithoutVenuesInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
   }
 
   export type NullableFloatFieldUpdateOperationsInput = {
@@ -135435,6 +141627,19 @@ export namespace Prisma {
     deleteMany?: AccessZoneScalarWhereInput | AccessZoneScalarWhereInput[]
   }
 
+  export type PastPromoterUpdateManyWithoutVenuesNestedInput = {
+    create?: XOR<PastPromoterCreateWithoutVenuesInput, PastPromoterUncheckedCreateWithoutVenuesInput> | PastPromoterCreateWithoutVenuesInput[] | PastPromoterUncheckedCreateWithoutVenuesInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutVenuesInput | PastPromoterCreateOrConnectWithoutVenuesInput[]
+    upsert?: PastPromoterUpsertWithWhereUniqueWithoutVenuesInput | PastPromoterUpsertWithWhereUniqueWithoutVenuesInput[]
+    set?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    disconnect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    delete?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    update?: PastPromoterUpdateWithWhereUniqueWithoutVenuesInput | PastPromoterUpdateWithWhereUniqueWithoutVenuesInput[]
+    updateMany?: PastPromoterUpdateManyWithWhereWithoutVenuesInput | PastPromoterUpdateManyWithWhereWithoutVenuesInput[]
+    deleteMany?: PastPromoterScalarWhereInput | PastPromoterScalarWhereInput[]
+  }
+
   export type EventUncheckedUpdateManyWithoutVenueNestedInput = {
     create?: XOR<EventCreateWithoutVenueInput, EventUncheckedCreateWithoutVenueInput> | EventCreateWithoutVenueInput[] | EventUncheckedCreateWithoutVenueInput[]
     connectOrCreate?: EventCreateOrConnectWithoutVenueInput | EventCreateOrConnectWithoutVenueInput[]
@@ -135517,6 +141722,19 @@ export namespace Prisma {
     update?: AccessZoneUpdateWithWhereUniqueWithoutVenueInput | AccessZoneUpdateWithWhereUniqueWithoutVenueInput[]
     updateMany?: AccessZoneUpdateManyWithWhereWithoutVenueInput | AccessZoneUpdateManyWithWhereWithoutVenueInput[]
     deleteMany?: AccessZoneScalarWhereInput | AccessZoneScalarWhereInput[]
+  }
+
+  export type PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput = {
+    create?: XOR<PastPromoterCreateWithoutVenuesInput, PastPromoterUncheckedCreateWithoutVenuesInput> | PastPromoterCreateWithoutVenuesInput[] | PastPromoterUncheckedCreateWithoutVenuesInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutVenuesInput | PastPromoterCreateOrConnectWithoutVenuesInput[]
+    upsert?: PastPromoterUpsertWithWhereUniqueWithoutVenuesInput | PastPromoterUpsertWithWhereUniqueWithoutVenuesInput[]
+    set?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    disconnect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    delete?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    update?: PastPromoterUpdateWithWhereUniqueWithoutVenuesInput | PastPromoterUpdateWithWhereUniqueWithoutVenuesInput[]
+    updateMany?: PastPromoterUpdateManyWithWhereWithoutVenuesInput | PastPromoterUpdateManyWithWhereWithoutVenuesInput[]
+    deleteMany?: PastPromoterScalarWhereInput | PastPromoterScalarWhereInput[]
   }
 
   export type VenueCreateNestedOneWithoutLayoutsInput = {
@@ -136372,6 +142590,12 @@ export namespace Prisma {
     connect?: EventArtistWhereUniqueInput | EventArtistWhereUniqueInput[]
   }
 
+  export type PastPromoterCreateNestedManyWithoutEventsInput = {
+    create?: XOR<PastPromoterCreateWithoutEventsInput, PastPromoterUncheckedCreateWithoutEventsInput> | PastPromoterCreateWithoutEventsInput[] | PastPromoterUncheckedCreateWithoutEventsInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutEventsInput | PastPromoterCreateOrConnectWithoutEventsInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+  }
+
   export type EventPromoterAccessCreateNestedManyWithoutEventInput = {
     create?: XOR<EventPromoterAccessCreateWithoutEventInput, EventPromoterAccessUncheckedCreateWithoutEventInput> | EventPromoterAccessCreateWithoutEventInput[] | EventPromoterAccessUncheckedCreateWithoutEventInput[]
     connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutEventInput | EventPromoterAccessCreateOrConnectWithoutEventInput[]
@@ -136488,6 +142712,12 @@ export namespace Prisma {
     connectOrCreate?: EventArtistCreateOrConnectWithoutEventInput | EventArtistCreateOrConnectWithoutEventInput[]
     createMany?: EventArtistCreateManyEventInputEnvelope
     connect?: EventArtistWhereUniqueInput | EventArtistWhereUniqueInput[]
+  }
+
+  export type PastPromoterUncheckedCreateNestedManyWithoutEventsInput = {
+    create?: XOR<PastPromoterCreateWithoutEventsInput, PastPromoterUncheckedCreateWithoutEventsInput> | PastPromoterCreateWithoutEventsInput[] | PastPromoterUncheckedCreateWithoutEventsInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutEventsInput | PastPromoterCreateOrConnectWithoutEventsInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
   }
 
   export type EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput = {
@@ -136755,6 +142985,19 @@ export namespace Prisma {
     deleteMany?: EventArtistScalarWhereInput | EventArtistScalarWhereInput[]
   }
 
+  export type PastPromoterUpdateManyWithoutEventsNestedInput = {
+    create?: XOR<PastPromoterCreateWithoutEventsInput, PastPromoterUncheckedCreateWithoutEventsInput> | PastPromoterCreateWithoutEventsInput[] | PastPromoterUncheckedCreateWithoutEventsInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutEventsInput | PastPromoterCreateOrConnectWithoutEventsInput[]
+    upsert?: PastPromoterUpsertWithWhereUniqueWithoutEventsInput | PastPromoterUpsertWithWhereUniqueWithoutEventsInput[]
+    set?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    disconnect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    delete?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    update?: PastPromoterUpdateWithWhereUniqueWithoutEventsInput | PastPromoterUpdateWithWhereUniqueWithoutEventsInput[]
+    updateMany?: PastPromoterUpdateManyWithWhereWithoutEventsInput | PastPromoterUpdateManyWithWhereWithoutEventsInput[]
+    deleteMany?: PastPromoterScalarWhereInput | PastPromoterScalarWhereInput[]
+  }
+
   export type EventPromoterAccessUpdateManyWithoutEventNestedInput = {
     create?: XOR<EventPromoterAccessCreateWithoutEventInput, EventPromoterAccessUncheckedCreateWithoutEventInput> | EventPromoterAccessCreateWithoutEventInput[] | EventPromoterAccessUncheckedCreateWithoutEventInput[]
     connectOrCreate?: EventPromoterAccessCreateOrConnectWithoutEventInput | EventPromoterAccessCreateOrConnectWithoutEventInput[]
@@ -136987,6 +143230,19 @@ export namespace Prisma {
     update?: EventArtistUpdateWithWhereUniqueWithoutEventInput | EventArtistUpdateWithWhereUniqueWithoutEventInput[]
     updateMany?: EventArtistUpdateManyWithWhereWithoutEventInput | EventArtistUpdateManyWithWhereWithoutEventInput[]
     deleteMany?: EventArtistScalarWhereInput | EventArtistScalarWhereInput[]
+  }
+
+  export type PastPromoterUncheckedUpdateManyWithoutEventsNestedInput = {
+    create?: XOR<PastPromoterCreateWithoutEventsInput, PastPromoterUncheckedCreateWithoutEventsInput> | PastPromoterCreateWithoutEventsInput[] | PastPromoterUncheckedCreateWithoutEventsInput[]
+    connectOrCreate?: PastPromoterCreateOrConnectWithoutEventsInput | PastPromoterCreateOrConnectWithoutEventsInput[]
+    upsert?: PastPromoterUpsertWithWhereUniqueWithoutEventsInput | PastPromoterUpsertWithWhereUniqueWithoutEventsInput[]
+    set?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    disconnect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    delete?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    connect?: PastPromoterWhereUniqueInput | PastPromoterWhereUniqueInput[]
+    update?: PastPromoterUpdateWithWhereUniqueWithoutEventsInput | PastPromoterUpdateWithWhereUniqueWithoutEventsInput[]
+    updateMany?: PastPromoterUpdateManyWithWhereWithoutEventsInput | PastPromoterUpdateManyWithWhereWithoutEventsInput[]
+    deleteMany?: PastPromoterScalarWhereInput | PastPromoterScalarWhereInput[]
   }
 
   export type EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput = {
@@ -138176,6 +144432,13 @@ export namespace Prisma {
     connect?: WishlistWhereUniqueInput | WishlistWhereUniqueInput[]
   }
 
+  export type PushDeviceCreateNestedManyWithoutUserInput = {
+    create?: XOR<PushDeviceCreateWithoutUserInput, PushDeviceUncheckedCreateWithoutUserInput> | PushDeviceCreateWithoutUserInput[] | PushDeviceUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: PushDeviceCreateOrConnectWithoutUserInput | PushDeviceCreateOrConnectWithoutUserInput[]
+    createMany?: PushDeviceCreateManyUserInputEnvelope
+    connect?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+  }
+
   export type SessionCreateNestedManyWithoutUserInput = {
     create?: XOR<SessionCreateWithoutUserInput, SessionUncheckedCreateWithoutUserInput> | SessionCreateWithoutUserInput[] | SessionUncheckedCreateWithoutUserInput[]
     connectOrCreate?: SessionCreateOrConnectWithoutUserInput | SessionCreateOrConnectWithoutUserInput[]
@@ -138250,6 +144513,13 @@ export namespace Prisma {
     connectOrCreate?: WishlistCreateOrConnectWithoutUserInput | WishlistCreateOrConnectWithoutUserInput[]
     createMany?: WishlistCreateManyUserInputEnvelope
     connect?: WishlistWhereUniqueInput | WishlistWhereUniqueInput[]
+  }
+
+  export type PushDeviceUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<PushDeviceCreateWithoutUserInput, PushDeviceUncheckedCreateWithoutUserInput> | PushDeviceCreateWithoutUserInput[] | PushDeviceUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: PushDeviceCreateOrConnectWithoutUserInput | PushDeviceCreateOrConnectWithoutUserInput[]
+    createMany?: PushDeviceCreateManyUserInputEnvelope
+    connect?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
   }
 
   export type SessionUncheckedCreateNestedManyWithoutUserInput = {
@@ -138372,6 +144642,20 @@ export namespace Prisma {
     update?: WishlistUpdateWithWhereUniqueWithoutUserInput | WishlistUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: WishlistUpdateManyWithWhereWithoutUserInput | WishlistUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: WishlistScalarWhereInput | WishlistScalarWhereInput[]
+  }
+
+  export type PushDeviceUpdateManyWithoutUserNestedInput = {
+    create?: XOR<PushDeviceCreateWithoutUserInput, PushDeviceUncheckedCreateWithoutUserInput> | PushDeviceCreateWithoutUserInput[] | PushDeviceUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: PushDeviceCreateOrConnectWithoutUserInput | PushDeviceCreateOrConnectWithoutUserInput[]
+    upsert?: PushDeviceUpsertWithWhereUniqueWithoutUserInput | PushDeviceUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: PushDeviceCreateManyUserInputEnvelope
+    set?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+    disconnect?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+    delete?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+    connect?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+    update?: PushDeviceUpdateWithWhereUniqueWithoutUserInput | PushDeviceUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: PushDeviceUpdateManyWithWhereWithoutUserInput | PushDeviceUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: PushDeviceScalarWhereInput | PushDeviceScalarWhereInput[]
   }
 
   export type SessionUpdateManyWithoutUserNestedInput = {
@@ -138522,6 +144806,20 @@ export namespace Prisma {
     update?: WishlistUpdateWithWhereUniqueWithoutUserInput | WishlistUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: WishlistUpdateManyWithWhereWithoutUserInput | WishlistUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: WishlistScalarWhereInput | WishlistScalarWhereInput[]
+  }
+
+  export type PushDeviceUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<PushDeviceCreateWithoutUserInput, PushDeviceUncheckedCreateWithoutUserInput> | PushDeviceCreateWithoutUserInput[] | PushDeviceUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: PushDeviceCreateOrConnectWithoutUserInput | PushDeviceCreateOrConnectWithoutUserInput[]
+    upsert?: PushDeviceUpsertWithWhereUniqueWithoutUserInput | PushDeviceUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: PushDeviceCreateManyUserInputEnvelope
+    set?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+    disconnect?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+    delete?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+    connect?: PushDeviceWhereUniqueInput | PushDeviceWhereUniqueInput[]
+    update?: PushDeviceUpdateWithWhereUniqueWithoutUserInput | PushDeviceUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: PushDeviceUpdateManyWithWhereWithoutUserInput | PushDeviceUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: PushDeviceScalarWhereInput | PushDeviceScalarWhereInput[]
   }
 
   export type SessionUncheckedUpdateManyWithoutUserNestedInput = {
@@ -139182,6 +145480,20 @@ export namespace Prisma {
     upsert?: UserUpsertWithoutCartInput
     connect?: UserWhereUniqueInput
     update?: XOR<XOR<UserUpdateToOneWithWhereWithoutCartInput, UserUpdateWithoutCartInput>, UserUncheckedUpdateWithoutCartInput>
+  }
+
+  export type UserCreateNestedOneWithoutPushDevicesInput = {
+    create?: XOR<UserCreateWithoutPushDevicesInput, UserUncheckedCreateWithoutPushDevicesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutPushDevicesInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type UserUpdateOneRequiredWithoutPushDevicesNestedInput = {
+    create?: XOR<UserCreateWithoutPushDevicesInput, UserUncheckedCreateWithoutPushDevicesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutPushDevicesInput
+    upsert?: UserUpsertWithoutPushDevicesInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutPushDevicesInput, UserUpdateWithoutPushDevicesInput>, UserUncheckedUpdateWithoutPushDevicesInput>
   }
 
   export type UserCreateNestedOneWithoutWishlistInput = {
@@ -140409,6 +146721,128 @@ export namespace Prisma {
     upsert?: ClientAccountUpsertWithoutVaultInput
     connect?: ClientAccountWhereUniqueInput
     update?: XOR<XOR<ClientAccountUpdateToOneWithWhereWithoutVaultInput, ClientAccountUpdateWithoutVaultInput>, ClientAccountUncheckedUpdateWithoutVaultInput>
+  }
+
+  export type OrganizationCreateNestedOneWithoutPastBuyersInput = {
+    create?: XOR<OrganizationCreateWithoutPastBuyersInput, OrganizationUncheckedCreateWithoutPastBuyersInput>
+    connectOrCreate?: OrganizationCreateOrConnectWithoutPastBuyersInput
+    connect?: OrganizationWhereUniqueInput
+  }
+
+  export type NullableBoolFieldUpdateOperationsInput = {
+    set?: boolean | null
+  }
+
+  export type OrganizationUpdateOneRequiredWithoutPastBuyersNestedInput = {
+    create?: XOR<OrganizationCreateWithoutPastBuyersInput, OrganizationUncheckedCreateWithoutPastBuyersInput>
+    connectOrCreate?: OrganizationCreateOrConnectWithoutPastBuyersInput
+    upsert?: OrganizationUpsertWithoutPastBuyersInput
+    connect?: OrganizationWhereUniqueInput
+    update?: XOR<XOR<OrganizationUpdateToOneWithWhereWithoutPastBuyersInput, OrganizationUpdateWithoutPastBuyersInput>, OrganizationUncheckedUpdateWithoutPastBuyersInput>
+  }
+
+  export type OrganizationCreateNestedOneWithoutMailingContactsInput = {
+    create?: XOR<OrganizationCreateWithoutMailingContactsInput, OrganizationUncheckedCreateWithoutMailingContactsInput>
+    connectOrCreate?: OrganizationCreateOrConnectWithoutMailingContactsInput
+    connect?: OrganizationWhereUniqueInput
+  }
+
+  export type OrganizationUpdateOneRequiredWithoutMailingContactsNestedInput = {
+    create?: XOR<OrganizationCreateWithoutMailingContactsInput, OrganizationUncheckedCreateWithoutMailingContactsInput>
+    connectOrCreate?: OrganizationCreateOrConnectWithoutMailingContactsInput
+    upsert?: OrganizationUpsertWithoutMailingContactsInput
+    connect?: OrganizationWhereUniqueInput
+    update?: XOR<XOR<OrganizationUpdateToOneWithWhereWithoutMailingContactsInput, OrganizationUpdateWithoutMailingContactsInput>, OrganizationUncheckedUpdateWithoutMailingContactsInput>
+  }
+
+  export type OrganizationCreateNestedOneWithoutPastPromotersInput = {
+    create?: XOR<OrganizationCreateWithoutPastPromotersInput, OrganizationUncheckedCreateWithoutPastPromotersInput>
+    connectOrCreate?: OrganizationCreateOrConnectWithoutPastPromotersInput
+    connect?: OrganizationWhereUniqueInput
+  }
+
+  export type EventCreateNestedManyWithoutPastPromotersInput = {
+    create?: XOR<EventCreateWithoutPastPromotersInput, EventUncheckedCreateWithoutPastPromotersInput> | EventCreateWithoutPastPromotersInput[] | EventUncheckedCreateWithoutPastPromotersInput[]
+    connectOrCreate?: EventCreateOrConnectWithoutPastPromotersInput | EventCreateOrConnectWithoutPastPromotersInput[]
+    connect?: EventWhereUniqueInput | EventWhereUniqueInput[]
+  }
+
+  export type VenueCreateNestedManyWithoutPastPromotersInput = {
+    create?: XOR<VenueCreateWithoutPastPromotersInput, VenueUncheckedCreateWithoutPastPromotersInput> | VenueCreateWithoutPastPromotersInput[] | VenueUncheckedCreateWithoutPastPromotersInput[]
+    connectOrCreate?: VenueCreateOrConnectWithoutPastPromotersInput | VenueCreateOrConnectWithoutPastPromotersInput[]
+    connect?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+  }
+
+  export type EventUncheckedCreateNestedManyWithoutPastPromotersInput = {
+    create?: XOR<EventCreateWithoutPastPromotersInput, EventUncheckedCreateWithoutPastPromotersInput> | EventCreateWithoutPastPromotersInput[] | EventUncheckedCreateWithoutPastPromotersInput[]
+    connectOrCreate?: EventCreateOrConnectWithoutPastPromotersInput | EventCreateOrConnectWithoutPastPromotersInput[]
+    connect?: EventWhereUniqueInput | EventWhereUniqueInput[]
+  }
+
+  export type VenueUncheckedCreateNestedManyWithoutPastPromotersInput = {
+    create?: XOR<VenueCreateWithoutPastPromotersInput, VenueUncheckedCreateWithoutPastPromotersInput> | VenueCreateWithoutPastPromotersInput[] | VenueUncheckedCreateWithoutPastPromotersInput[]
+    connectOrCreate?: VenueCreateOrConnectWithoutPastPromotersInput | VenueCreateOrConnectWithoutPastPromotersInput[]
+    connect?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+  }
+
+  export type OrganizationUpdateOneRequiredWithoutPastPromotersNestedInput = {
+    create?: XOR<OrganizationCreateWithoutPastPromotersInput, OrganizationUncheckedCreateWithoutPastPromotersInput>
+    connectOrCreate?: OrganizationCreateOrConnectWithoutPastPromotersInput
+    upsert?: OrganizationUpsertWithoutPastPromotersInput
+    connect?: OrganizationWhereUniqueInput
+    update?: XOR<XOR<OrganizationUpdateToOneWithWhereWithoutPastPromotersInput, OrganizationUpdateWithoutPastPromotersInput>, OrganizationUncheckedUpdateWithoutPastPromotersInput>
+  }
+
+  export type EventUpdateManyWithoutPastPromotersNestedInput = {
+    create?: XOR<EventCreateWithoutPastPromotersInput, EventUncheckedCreateWithoutPastPromotersInput> | EventCreateWithoutPastPromotersInput[] | EventUncheckedCreateWithoutPastPromotersInput[]
+    connectOrCreate?: EventCreateOrConnectWithoutPastPromotersInput | EventCreateOrConnectWithoutPastPromotersInput[]
+    upsert?: EventUpsertWithWhereUniqueWithoutPastPromotersInput | EventUpsertWithWhereUniqueWithoutPastPromotersInput[]
+    set?: EventWhereUniqueInput | EventWhereUniqueInput[]
+    disconnect?: EventWhereUniqueInput | EventWhereUniqueInput[]
+    delete?: EventWhereUniqueInput | EventWhereUniqueInput[]
+    connect?: EventWhereUniqueInput | EventWhereUniqueInput[]
+    update?: EventUpdateWithWhereUniqueWithoutPastPromotersInput | EventUpdateWithWhereUniqueWithoutPastPromotersInput[]
+    updateMany?: EventUpdateManyWithWhereWithoutPastPromotersInput | EventUpdateManyWithWhereWithoutPastPromotersInput[]
+    deleteMany?: EventScalarWhereInput | EventScalarWhereInput[]
+  }
+
+  export type VenueUpdateManyWithoutPastPromotersNestedInput = {
+    create?: XOR<VenueCreateWithoutPastPromotersInput, VenueUncheckedCreateWithoutPastPromotersInput> | VenueCreateWithoutPastPromotersInput[] | VenueUncheckedCreateWithoutPastPromotersInput[]
+    connectOrCreate?: VenueCreateOrConnectWithoutPastPromotersInput | VenueCreateOrConnectWithoutPastPromotersInput[]
+    upsert?: VenueUpsertWithWhereUniqueWithoutPastPromotersInput | VenueUpsertWithWhereUniqueWithoutPastPromotersInput[]
+    set?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+    disconnect?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+    delete?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+    connect?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+    update?: VenueUpdateWithWhereUniqueWithoutPastPromotersInput | VenueUpdateWithWhereUniqueWithoutPastPromotersInput[]
+    updateMany?: VenueUpdateManyWithWhereWithoutPastPromotersInput | VenueUpdateManyWithWhereWithoutPastPromotersInput[]
+    deleteMany?: VenueScalarWhereInput | VenueScalarWhereInput[]
+  }
+
+  export type EventUncheckedUpdateManyWithoutPastPromotersNestedInput = {
+    create?: XOR<EventCreateWithoutPastPromotersInput, EventUncheckedCreateWithoutPastPromotersInput> | EventCreateWithoutPastPromotersInput[] | EventUncheckedCreateWithoutPastPromotersInput[]
+    connectOrCreate?: EventCreateOrConnectWithoutPastPromotersInput | EventCreateOrConnectWithoutPastPromotersInput[]
+    upsert?: EventUpsertWithWhereUniqueWithoutPastPromotersInput | EventUpsertWithWhereUniqueWithoutPastPromotersInput[]
+    set?: EventWhereUniqueInput | EventWhereUniqueInput[]
+    disconnect?: EventWhereUniqueInput | EventWhereUniqueInput[]
+    delete?: EventWhereUniqueInput | EventWhereUniqueInput[]
+    connect?: EventWhereUniqueInput | EventWhereUniqueInput[]
+    update?: EventUpdateWithWhereUniqueWithoutPastPromotersInput | EventUpdateWithWhereUniqueWithoutPastPromotersInput[]
+    updateMany?: EventUpdateManyWithWhereWithoutPastPromotersInput | EventUpdateManyWithWhereWithoutPastPromotersInput[]
+    deleteMany?: EventScalarWhereInput | EventScalarWhereInput[]
+  }
+
+  export type VenueUncheckedUpdateManyWithoutPastPromotersNestedInput = {
+    create?: XOR<VenueCreateWithoutPastPromotersInput, VenueUncheckedCreateWithoutPastPromotersInput> | VenueCreateWithoutPastPromotersInput[] | VenueUncheckedCreateWithoutPastPromotersInput[]
+    connectOrCreate?: VenueCreateOrConnectWithoutPastPromotersInput | VenueCreateOrConnectWithoutPastPromotersInput[]
+    upsert?: VenueUpsertWithWhereUniqueWithoutPastPromotersInput | VenueUpsertWithWhereUniqueWithoutPastPromotersInput[]
+    set?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+    disconnect?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+    delete?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+    connect?: VenueWhereUniqueInput | VenueWhereUniqueInput[]
+    update?: VenueUpdateWithWhereUniqueWithoutPastPromotersInput | VenueUpdateWithWhereUniqueWithoutPastPromotersInput[]
+    updateMany?: VenueUpdateManyWithWhereWithoutPastPromotersInput | VenueUpdateManyWithWhereWithoutPastPromotersInput[]
+    deleteMany?: VenueScalarWhereInput | VenueScalarWhereInput[]
   }
 
   export type NestedStringFilter<$PrismaModel = never> = {
@@ -141713,6 +148147,19 @@ export namespace Prisma {
     _max?: NestedEnumClientAccountTypeFilter<$PrismaModel>
   }
 
+  export type NestedBoolNullableFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel> | null
+    not?: NestedBoolNullableFilter<$PrismaModel> | boolean | null
+  }
+
+  export type NestedBoolNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel> | null
+    not?: NestedBoolNullableWithAggregatesFilter<$PrismaModel> | boolean | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedBoolNullableFilter<$PrismaModel>
+    _max?: NestedBoolNullableFilter<$PrismaModel>
+  }
+
   export type OrgInvitationCreateWithoutOrganizationInput = {
     id?: string
     email: string
@@ -141809,6 +148256,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUncheckedCreateWithoutOrganizationInput = {
@@ -141842,6 +148290,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutUncheckedCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneUncheckedCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueCreateOrConnectWithoutOrganizationInput = {
@@ -141917,6 +148366,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -141983,6 +148433,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -142069,6 +148520,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -142106,6 +148558,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -142601,6 +149054,102 @@ export namespace Prisma {
 
   export type ArtistCreateManyOrganizationInputEnvelope = {
     data: ArtistCreateManyOrganizationInput | ArtistCreateManyOrganizationInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type PastBuyerCreateWithoutOrganizationInput = {
+    id?: string
+    source: string
+    externalId: string
+    email?: string | null
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    postalCode?: string | null
+    registeredAt?: Date | string | null
+    lastAccessAt?: Date | string | null
+    acceptsOffers?: boolean | null
+    data: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+  }
+
+  export type PastBuyerUncheckedCreateWithoutOrganizationInput = {
+    id?: string
+    source: string
+    externalId: string
+    email?: string | null
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    postalCode?: string | null
+    registeredAt?: Date | string | null
+    lastAccessAt?: Date | string | null
+    acceptsOffers?: boolean | null
+    data: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+  }
+
+  export type PastBuyerCreateOrConnectWithoutOrganizationInput = {
+    where: PastBuyerWhereUniqueInput
+    create: XOR<PastBuyerCreateWithoutOrganizationInput, PastBuyerUncheckedCreateWithoutOrganizationInput>
+  }
+
+  export type PastBuyerCreateManyOrganizationInputEnvelope = {
+    data: PastBuyerCreateManyOrganizationInput | PastBuyerCreateManyOrganizationInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type MailingContactCreateWithoutOrganizationInput = {
+    id?: string
+    email: string
+    optedOut?: boolean
+    createdAt?: Date | string
+  }
+
+  export type MailingContactUncheckedCreateWithoutOrganizationInput = {
+    id?: string
+    email: string
+    optedOut?: boolean
+    createdAt?: Date | string
+  }
+
+  export type MailingContactCreateOrConnectWithoutOrganizationInput = {
+    where: MailingContactWhereUniqueInput
+    create: XOR<MailingContactCreateWithoutOrganizationInput, MailingContactUncheckedCreateWithoutOrganizationInput>
+  }
+
+  export type MailingContactCreateManyOrganizationInputEnvelope = {
+    data: MailingContactCreateManyOrganizationInput | MailingContactCreateManyOrganizationInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type PastPromoterCreateWithoutOrganizationInput = {
+    id?: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+    events?: EventCreateNestedManyWithoutPastPromotersInput
+    venues?: VenueCreateNestedManyWithoutPastPromotersInput
+  }
+
+  export type PastPromoterUncheckedCreateWithoutOrganizationInput = {
+    id?: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+    events?: EventUncheckedCreateNestedManyWithoutPastPromotersInput
+    venues?: VenueUncheckedCreateNestedManyWithoutPastPromotersInput
+  }
+
+  export type PastPromoterCreateOrConnectWithoutOrganizationInput = {
+    where: PastPromoterWhereUniqueInput
+    create: XOR<PastPromoterCreateWithoutOrganizationInput, PastPromoterUncheckedCreateWithoutOrganizationInput>
+  }
+
+  export type PastPromoterCreateManyOrganizationInputEnvelope = {
+    data: PastPromoterCreateManyOrganizationInput | PastPromoterCreateManyOrganizationInput[]
     skipDuplicates?: boolean
   }
 
@@ -143265,6 +149814,97 @@ export namespace Prisma {
     updatedAt?: DateTimeFilter<"Artist"> | Date | string
   }
 
+  export type PastBuyerUpsertWithWhereUniqueWithoutOrganizationInput = {
+    where: PastBuyerWhereUniqueInput
+    update: XOR<PastBuyerUpdateWithoutOrganizationInput, PastBuyerUncheckedUpdateWithoutOrganizationInput>
+    create: XOR<PastBuyerCreateWithoutOrganizationInput, PastBuyerUncheckedCreateWithoutOrganizationInput>
+  }
+
+  export type PastBuyerUpdateWithWhereUniqueWithoutOrganizationInput = {
+    where: PastBuyerWhereUniqueInput
+    data: XOR<PastBuyerUpdateWithoutOrganizationInput, PastBuyerUncheckedUpdateWithoutOrganizationInput>
+  }
+
+  export type PastBuyerUpdateManyWithWhereWithoutOrganizationInput = {
+    where: PastBuyerScalarWhereInput
+    data: XOR<PastBuyerUpdateManyMutationInput, PastBuyerUncheckedUpdateManyWithoutOrganizationInput>
+  }
+
+  export type PastBuyerScalarWhereInput = {
+    AND?: PastBuyerScalarWhereInput | PastBuyerScalarWhereInput[]
+    OR?: PastBuyerScalarWhereInput[]
+    NOT?: PastBuyerScalarWhereInput | PastBuyerScalarWhereInput[]
+    id?: StringFilter<"PastBuyer"> | string
+    organizationId?: StringFilter<"PastBuyer"> | string
+    source?: StringFilter<"PastBuyer"> | string
+    externalId?: StringFilter<"PastBuyer"> | string
+    email?: StringNullableFilter<"PastBuyer"> | string | null
+    firstName?: StringNullableFilter<"PastBuyer"> | string | null
+    lastName?: StringNullableFilter<"PastBuyer"> | string | null
+    phone?: StringNullableFilter<"PastBuyer"> | string | null
+    postalCode?: StringNullableFilter<"PastBuyer"> | string | null
+    registeredAt?: DateTimeNullableFilter<"PastBuyer"> | Date | string | null
+    lastAccessAt?: DateTimeNullableFilter<"PastBuyer"> | Date | string | null
+    acceptsOffers?: BoolNullableFilter<"PastBuyer"> | boolean | null
+    data?: JsonFilter<"PastBuyer">
+    createdAt?: DateTimeFilter<"PastBuyer"> | Date | string
+  }
+
+  export type MailingContactUpsertWithWhereUniqueWithoutOrganizationInput = {
+    where: MailingContactWhereUniqueInput
+    update: XOR<MailingContactUpdateWithoutOrganizationInput, MailingContactUncheckedUpdateWithoutOrganizationInput>
+    create: XOR<MailingContactCreateWithoutOrganizationInput, MailingContactUncheckedCreateWithoutOrganizationInput>
+  }
+
+  export type MailingContactUpdateWithWhereUniqueWithoutOrganizationInput = {
+    where: MailingContactWhereUniqueInput
+    data: XOR<MailingContactUpdateWithoutOrganizationInput, MailingContactUncheckedUpdateWithoutOrganizationInput>
+  }
+
+  export type MailingContactUpdateManyWithWhereWithoutOrganizationInput = {
+    where: MailingContactScalarWhereInput
+    data: XOR<MailingContactUpdateManyMutationInput, MailingContactUncheckedUpdateManyWithoutOrganizationInput>
+  }
+
+  export type MailingContactScalarWhereInput = {
+    AND?: MailingContactScalarWhereInput | MailingContactScalarWhereInput[]
+    OR?: MailingContactScalarWhereInput[]
+    NOT?: MailingContactScalarWhereInput | MailingContactScalarWhereInput[]
+    id?: StringFilter<"MailingContact"> | string
+    organizationId?: StringFilter<"MailingContact"> | string
+    email?: StringFilter<"MailingContact"> | string
+    optedOut?: BoolFilter<"MailingContact"> | boolean
+    createdAt?: DateTimeFilter<"MailingContact"> | Date | string
+  }
+
+  export type PastPromoterUpsertWithWhereUniqueWithoutOrganizationInput = {
+    where: PastPromoterWhereUniqueInput
+    update: XOR<PastPromoterUpdateWithoutOrganizationInput, PastPromoterUncheckedUpdateWithoutOrganizationInput>
+    create: XOR<PastPromoterCreateWithoutOrganizationInput, PastPromoterUncheckedCreateWithoutOrganizationInput>
+  }
+
+  export type PastPromoterUpdateWithWhereUniqueWithoutOrganizationInput = {
+    where: PastPromoterWhereUniqueInput
+    data: XOR<PastPromoterUpdateWithoutOrganizationInput, PastPromoterUncheckedUpdateWithoutOrganizationInput>
+  }
+
+  export type PastPromoterUpdateManyWithWhereWithoutOrganizationInput = {
+    where: PastPromoterScalarWhereInput
+    data: XOR<PastPromoterUpdateManyMutationInput, PastPromoterUncheckedUpdateManyWithoutOrganizationInput>
+  }
+
+  export type PastPromoterScalarWhereInput = {
+    AND?: PastPromoterScalarWhereInput | PastPromoterScalarWhereInput[]
+    OR?: PastPromoterScalarWhereInput[]
+    NOT?: PastPromoterScalarWhereInput | PastPromoterScalarWhereInput[]
+    id?: StringFilter<"PastPromoter"> | string
+    organizationId?: StringFilter<"PastPromoter"> | string
+    source?: StringFilter<"PastPromoter"> | string
+    externalId?: StringFilter<"PastPromoter"> | string
+    name?: StringFilter<"PastPromoter"> | string
+    createdAt?: DateTimeFilter<"PastPromoter"> | Date | string
+  }
+
   export type OrganizationCreateWithoutVenuesInput = {
     id?: string
     name: string
@@ -143316,6 +149956,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutVenuesInput = {
@@ -143369,6 +150012,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutVenuesInput = {
@@ -143439,6 +150085,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -143505,6 +150152,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -143728,6 +150376,31 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type PastPromoterCreateWithoutVenuesInput = {
+    id?: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutPastPromotersInput
+    events?: EventCreateNestedManyWithoutPastPromotersInput
+  }
+
+  export type PastPromoterUncheckedCreateWithoutVenuesInput = {
+    id?: string
+    organizationId: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+    events?: EventUncheckedCreateNestedManyWithoutPastPromotersInput
+  }
+
+  export type PastPromoterCreateOrConnectWithoutVenuesInput = {
+    where: PastPromoterWhereUniqueInput
+    create: XOR<PastPromoterCreateWithoutVenuesInput, PastPromoterUncheckedCreateWithoutVenuesInput>
+  }
+
   export type OrganizationUpsertWithoutVenuesInput = {
     update: XOR<OrganizationUpdateWithoutVenuesInput, OrganizationUncheckedUpdateWithoutVenuesInput>
     create: XOR<OrganizationCreateWithoutVenuesInput, OrganizationUncheckedCreateWithoutVenuesInput>
@@ -143790,6 +150463,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutVenuesInput = {
@@ -143843,6 +150519,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type EventUpsertWithWhereUniqueWithoutVenueInput = {
@@ -143990,6 +150669,22 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"AccessZone"> | Date | string
   }
 
+  export type PastPromoterUpsertWithWhereUniqueWithoutVenuesInput = {
+    where: PastPromoterWhereUniqueInput
+    update: XOR<PastPromoterUpdateWithoutVenuesInput, PastPromoterUncheckedUpdateWithoutVenuesInput>
+    create: XOR<PastPromoterCreateWithoutVenuesInput, PastPromoterUncheckedCreateWithoutVenuesInput>
+  }
+
+  export type PastPromoterUpdateWithWhereUniqueWithoutVenuesInput = {
+    where: PastPromoterWhereUniqueInput
+    data: XOR<PastPromoterUpdateWithoutVenuesInput, PastPromoterUncheckedUpdateWithoutVenuesInput>
+  }
+
+  export type PastPromoterUpdateManyWithWhereWithoutVenuesInput = {
+    where: PastPromoterScalarWhereInput
+    data: XOR<PastPromoterUpdateManyMutationInput, PastPromoterUncheckedUpdateManyWithoutVenuesInput>
+  }
+
   export type VenueCreateWithoutLayoutsInput = {
     id?: string
     externalId?: string | null
@@ -144021,6 +150716,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUncheckedCreateWithoutLayoutsInput = {
@@ -144054,6 +150750,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutUncheckedCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneUncheckedCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueCreateOrConnectWithoutLayoutsInput = {
@@ -144197,6 +150894,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateWithoutLayoutsInput = {
@@ -144230,6 +150928,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUncheckedUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUncheckedUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput
   }
 
   export type SectionUpsertWithWhereUniqueWithoutLayoutInput = {
@@ -145233,6 +151932,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -145299,6 +151999,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -145428,6 +152129,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -145494,6 +152196,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -145613,6 +152316,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -145679,6 +152383,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -145802,6 +152507,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -145868,6 +152574,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -145981,6 +152688,7 @@ export namespace Prisma {
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -146047,6 +152755,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -146229,6 +152938,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -146295,6 +153005,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -146461,6 +153172,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutTenantThemeInput = {
@@ -146514,6 +153228,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutTenantThemeInput = {
@@ -146583,6 +153300,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutTenantThemeInput = {
@@ -146636,6 +153356,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type VenueCreateWithoutAccessZonesInput = {
@@ -146669,6 +153392,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutVenueInput
     eventSeries?: EventSeriesCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUncheckedCreateWithoutAccessZonesInput = {
@@ -146702,6 +153426,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutVenueInput
     eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutUncheckedCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueCreateOrConnectWithoutAccessZonesInput = {
@@ -146781,6 +153506,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutVenueNestedInput
     eventSeries?: EventSeriesUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateWithoutAccessZonesInput = {
@@ -146814,6 +153540,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutVenueNestedInput
     eventSeries?: EventSeriesUncheckedUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUncheckedUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput
   }
 
   export type TicketScanUpsertWithWhereUniqueWithoutZoneInput = {
@@ -147073,6 +153800,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutPaymentGatewayAccountInput = {
@@ -147126,6 +153856,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutPaymentGatewayAccountInput = {
@@ -147195,6 +153928,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutPaymentGatewayAccountInput = {
@@ -147248,6 +153984,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationCreateWithoutEventsInput = {
@@ -147301,6 +154040,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutEventsInput = {
@@ -147354,6 +154096,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutEventsInput = {
@@ -147392,6 +154137,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUncheckedCreateWithoutEventsInput = {
@@ -147425,6 +154171,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutUncheckedCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneUncheckedCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueCreateOrConnectWithoutEventsInput = {
@@ -148170,6 +154917,31 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type PastPromoterCreateWithoutEventsInput = {
+    id?: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutPastPromotersInput
+    venues?: VenueCreateNestedManyWithoutPastPromotersInput
+  }
+
+  export type PastPromoterUncheckedCreateWithoutEventsInput = {
+    id?: string
+    organizationId: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+    venues?: VenueUncheckedCreateNestedManyWithoutPastPromotersInput
+  }
+
+  export type PastPromoterCreateOrConnectWithoutEventsInput = {
+    where: PastPromoterWhereUniqueInput
+    create: XOR<PastPromoterCreateWithoutEventsInput, PastPromoterUncheckedCreateWithoutEventsInput>
+  }
+
   export type EventPromoterAccessCreateWithoutEventInput = {
     id?: string
     createdById?: string | null
@@ -148258,6 +155030,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutEventsInput = {
@@ -148311,6 +155086,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type VenueUpsertWithoutEventsInput = {
@@ -148355,6 +155133,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateWithoutEventsInput = {
@@ -148388,6 +155167,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUncheckedUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUncheckedUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput
   }
 
   export type EventSeriesUpsertWithoutEventsInput = {
@@ -148905,6 +155685,22 @@ export namespace Prisma {
     sortOrder?: IntFilter<"EventArtist"> | number
   }
 
+  export type PastPromoterUpsertWithWhereUniqueWithoutEventsInput = {
+    where: PastPromoterWhereUniqueInput
+    update: XOR<PastPromoterUpdateWithoutEventsInput, PastPromoterUncheckedUpdateWithoutEventsInput>
+    create: XOR<PastPromoterCreateWithoutEventsInput, PastPromoterUncheckedCreateWithoutEventsInput>
+  }
+
+  export type PastPromoterUpdateWithWhereUniqueWithoutEventsInput = {
+    where: PastPromoterWhereUniqueInput
+    data: XOR<PastPromoterUpdateWithoutEventsInput, PastPromoterUncheckedUpdateWithoutEventsInput>
+  }
+
+  export type PastPromoterUpdateManyWithWhereWithoutEventsInput = {
+    where: PastPromoterScalarWhereInput
+    data: XOR<PastPromoterUpdateManyMutationInput, PastPromoterUncheckedUpdateManyWithoutEventsInput>
+  }
+
   export type EventPromoterAccessUpsertWithWhereUniqueWithoutEventInput = {
     where: EventPromoterAccessWhereUniqueInput
     update: XOR<EventPromoterAccessUpdateWithoutEventInput, EventPromoterAccessUncheckedUpdateWithoutEventInput>
@@ -148984,6 +155780,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutEventSeriesInput = {
@@ -149037,6 +155836,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutEventSeriesInput = {
@@ -149075,6 +155877,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUncheckedCreateWithoutEventSeriesInput = {
@@ -149108,6 +155911,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutUncheckedCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneUncheckedCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueCreateOrConnectWithoutEventSeriesInput = {
@@ -149178,6 +155982,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -149244,6 +156049,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -149319,6 +156125,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutEventSeriesInput = {
@@ -149372,6 +156181,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type VenueUpsertWithoutEventSeriesInput = {
@@ -149416,6 +156228,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateWithoutEventSeriesInput = {
@@ -149449,6 +156262,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUncheckedUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUncheckedUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput
   }
 
   export type EventUpsertWithWhereUniqueWithoutSeriesInput = {
@@ -149530,6 +156344,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -149596,6 +156411,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -149678,6 +156494,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -149744,6 +156561,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -149778,6 +156596,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutVenueInput
     eventSeries?: EventSeriesCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUncheckedCreateWithoutBlackoutsInput = {
@@ -149811,6 +156630,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutVenueInput
     eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneUncheckedCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueCreateOrConnectWithoutBlackoutsInput = {
@@ -149860,6 +156680,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutVenueNestedInput
     eventSeries?: EventSeriesUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateWithoutBlackoutsInput = {
@@ -149893,6 +156714,7 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutVenueNestedInput
     eventSeries?: EventSeriesUncheckedUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUncheckedUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput
   }
 
   export type EventCreateWithoutOffersInput = {
@@ -149958,6 +156780,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -150024,6 +156847,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -150296,6 +157120,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -150362,6 +157187,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -150510,6 +157336,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -150576,6 +157403,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -150988,6 +157816,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -151054,6 +157883,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -151387,6 +158217,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutOrdersInput = {
@@ -151440,6 +158273,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutOrdersInput = {
@@ -151510,6 +158346,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -151576,6 +158413,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -151613,6 +158451,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -151650,6 +158489,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -151997,6 +158837,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutOrdersInput = {
@@ -152050,6 +158893,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type EventUpsertWithoutOrdersInput = {
@@ -152126,6 +158972,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -152192,6 +159039,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -152235,6 +159083,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -152272,6 +159121,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -152973,6 +159823,7 @@ export namespace Prisma {
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -153039,6 +159890,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -153161,6 +160013,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -153227,6 +160080,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -153297,6 +160151,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceCreateNestedManyWithoutOrganizationInput
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutArtistsInput = {
@@ -153350,6 +160207,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUncheckedCreateNestedManyWithoutOrganizationInput
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutArtistsInput = {
@@ -153441,6 +160301,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUpdateManyWithoutOrganizationNestedInput
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutArtistsInput = {
@@ -153494,6 +160357,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUncheckedUpdateManyWithoutOrganizationNestedInput
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type EventArtistUpsertWithWhereUniqueWithoutArtistInput = {
@@ -153575,6 +160441,7 @@ export namespace Prisma {
     salePhases?: SalePhaseCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -153641,6 +160508,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -153758,6 +160626,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -153824,6 +160693,7 @@ export namespace Prisma {
     salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -154195,6 +161065,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutUsersInput = {
@@ -154248,6 +161121,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutUsersInput = {
@@ -154457,6 +161333,38 @@ export namespace Prisma {
 
   export type WishlistCreateManyUserInputEnvelope = {
     data: WishlistCreateManyUserInput | WishlistCreateManyUserInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type PushDeviceCreateWithoutUserInput = {
+    id?: string
+    platform: string
+    token: string
+    appVersion?: string | null
+    locale?: string | null
+    createdAt?: Date | string
+    lastSeenAt?: Date | string
+    disabledAt?: Date | string | null
+  }
+
+  export type PushDeviceUncheckedCreateWithoutUserInput = {
+    id?: string
+    platform: string
+    token: string
+    appVersion?: string | null
+    locale?: string | null
+    createdAt?: Date | string
+    lastSeenAt?: Date | string
+    disabledAt?: Date | string | null
+  }
+
+  export type PushDeviceCreateOrConnectWithoutUserInput = {
+    where: PushDeviceWhereUniqueInput
+    create: XOR<PushDeviceCreateWithoutUserInput, PushDeviceUncheckedCreateWithoutUserInput>
+  }
+
+  export type PushDeviceCreateManyUserInputEnvelope = {
+    data: PushDeviceCreateManyUserInput | PushDeviceCreateManyUserInput[]
     skipDuplicates?: boolean
   }
 
@@ -154718,6 +161626,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutUsersInput = {
@@ -154771,6 +161682,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrderUpsertWithWhereUniqueWithoutUserInput = {
@@ -154868,6 +161782,37 @@ export namespace Prisma {
     userId?: StringFilter<"Wishlist"> | string
     eventId?: StringFilter<"Wishlist"> | string
     createdAt?: DateTimeFilter<"Wishlist"> | Date | string
+  }
+
+  export type PushDeviceUpsertWithWhereUniqueWithoutUserInput = {
+    where: PushDeviceWhereUniqueInput
+    update: XOR<PushDeviceUpdateWithoutUserInput, PushDeviceUncheckedUpdateWithoutUserInput>
+    create: XOR<PushDeviceCreateWithoutUserInput, PushDeviceUncheckedCreateWithoutUserInput>
+  }
+
+  export type PushDeviceUpdateWithWhereUniqueWithoutUserInput = {
+    where: PushDeviceWhereUniqueInput
+    data: XOR<PushDeviceUpdateWithoutUserInput, PushDeviceUncheckedUpdateWithoutUserInput>
+  }
+
+  export type PushDeviceUpdateManyWithWhereWithoutUserInput = {
+    where: PushDeviceScalarWhereInput
+    data: XOR<PushDeviceUpdateManyMutationInput, PushDeviceUncheckedUpdateManyWithoutUserInput>
+  }
+
+  export type PushDeviceScalarWhereInput = {
+    AND?: PushDeviceScalarWhereInput | PushDeviceScalarWhereInput[]
+    OR?: PushDeviceScalarWhereInput[]
+    NOT?: PushDeviceScalarWhereInput | PushDeviceScalarWhereInput[]
+    id?: StringFilter<"PushDevice"> | string
+    userId?: StringFilter<"PushDevice"> | string
+    platform?: StringFilter<"PushDevice"> | string
+    token?: StringFilter<"PushDevice"> | string
+    appVersion?: StringNullableFilter<"PushDevice"> | string | null
+    locale?: StringNullableFilter<"PushDevice"> | string | null
+    createdAt?: DateTimeFilter<"PushDevice"> | Date | string
+    lastSeenAt?: DateTimeFilter<"PushDevice"> | Date | string
+    disabledAt?: DateTimeNullableFilter<"PushDevice"> | Date | string | null
   }
 
   export type SessionUpsertWithWhereUniqueWithoutUserInput = {
@@ -155074,6 +162019,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -155111,6 +162057,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -155164,6 +162111,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -155201,6 +162149,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -155373,6 +162322,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     identities?: UserIdentityCreateNestedManyWithoutUserInput
@@ -155410,6 +162360,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
@@ -155484,6 +162435,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUpdateManyWithoutUserNestedInput
@@ -155521,6 +162473,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
@@ -155585,6 +162538,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
     identities?: UserIdentityCreateNestedManyWithoutUserInput
@@ -155622,6 +162576,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
     identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
@@ -155675,6 +162630,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUpdateManyWithoutUserNestedInput
@@ -155712,6 +162668,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
@@ -155770,6 +162727,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutPosTerminalsInput = {
@@ -155823,6 +162783,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutPosTerminalsInput = {
@@ -155920,6 +162883,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutPosTerminalsInput = {
@@ -155973,6 +162939,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type PosCashierSessionUpsertWithWhereUniqueWithoutTerminalInput = {
@@ -156518,6 +163487,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -156584,6 +163554,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -156725,6 +163696,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -156791,6 +163763,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -157026,6 +163999,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -157092,6 +164066,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -157271,6 +164246,7 @@ export namespace Prisma {
     reviews?: ReviewCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -157308,6 +164284,7 @@ export namespace Prisma {
     reviews?: ReviewUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -157395,6 +164372,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -157461,6 +164439,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -157658,6 +164637,7 @@ export namespace Prisma {
     reviews?: ReviewUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -157695,6 +164675,7 @@ export namespace Prisma {
     reviews?: ReviewUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -157754,6 +164735,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutPromoterPayoutsInput = {
@@ -157807,6 +164791,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutPromoterPayoutsInput = {
@@ -157906,6 +164893,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutPromoterPayoutsInput = {
@@ -157959,6 +164949,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type PromoterPayoutLineUpsertWithWhereUniqueWithoutPayoutInput = {
@@ -158020,6 +165013,7 @@ export namespace Prisma {
     reviews?: ReviewCreateNestedManyWithoutUserInput
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -158057,6 +165051,7 @@ export namespace Prisma {
     reviews?: ReviewUncheckedCreateNestedManyWithoutUserInput
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -158110,6 +165105,7 @@ export namespace Prisma {
     reviews?: ReviewUpdateManyWithoutUserNestedInput
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -158146,6 +165142,175 @@ export namespace Prisma {
     orders?: OrderUncheckedUpdateManyWithoutUserNestedInput
     reviews?: ReviewUncheckedUpdateManyWithoutUserNestedInput
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
+    wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
+    sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
+    userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
+    memberships?: MembershipUncheckedUpdateManyWithoutUserNestedInput
+    membershipCheckouts?: MembershipCheckoutUncheckedUpdateManyWithoutUserNestedInput
+  }
+
+  export type UserCreateWithoutPushDevicesInput = {
+    id?: string
+    email: string
+    emailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    firstName: string
+    lastName: string
+    profileImage?: string | null
+    phone?: string | null
+    role?: $Enums.UserRole
+    password?: string | null
+    passwordResetToken?: string | null
+    passwordResetAt?: Date | string | null
+    provider?: string | null
+    providerId?: string | null
+    twoFactorEnabled?: boolean
+    twoFactorSecret?: string | null
+    active?: boolean
+    lastLogin?: Date | string | null
+    loyaltyPoints?: number
+    resalePayoutClabe?: string | null
+    resalePayoutClabeAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization?: OrganizationCreateNestedOneWithoutUsersInput
+    orders?: OrderCreateNestedManyWithoutUserInput
+    reviews?: ReviewCreateNestedManyWithoutUserInput
+    fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
+    cart?: CartCreateNestedOneWithoutUserInput
+    wishlist?: WishlistCreateNestedManyWithoutUserInput
+    sessions?: SessionCreateNestedManyWithoutUserInput
+    userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
+    identities?: UserIdentityCreateNestedManyWithoutUserInput
+    memberships?: MembershipCreateNestedManyWithoutUserInput
+    membershipCheckouts?: MembershipCheckoutCreateNestedManyWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutPushDevicesInput = {
+    id?: string
+    email: string
+    emailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    firstName: string
+    lastName: string
+    profileImage?: string | null
+    phone?: string | null
+    role?: $Enums.UserRole
+    organizationId?: string | null
+    password?: string | null
+    passwordResetToken?: string | null
+    passwordResetAt?: Date | string | null
+    provider?: string | null
+    providerId?: string | null
+    twoFactorEnabled?: boolean
+    twoFactorSecret?: string | null
+    active?: boolean
+    lastLogin?: Date | string | null
+    loyaltyPoints?: number
+    resalePayoutClabe?: string | null
+    resalePayoutClabeAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    orders?: OrderUncheckedCreateNestedManyWithoutUserInput
+    reviews?: ReviewUncheckedCreateNestedManyWithoutUserInput
+    fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
+    cart?: CartUncheckedCreateNestedOneWithoutUserInput
+    wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
+    userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
+    identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
+    memberships?: MembershipUncheckedCreateNestedManyWithoutUserInput
+    membershipCheckouts?: MembershipCheckoutUncheckedCreateNestedManyWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutPushDevicesInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutPushDevicesInput, UserUncheckedCreateWithoutPushDevicesInput>
+  }
+
+  export type UserUpsertWithoutPushDevicesInput = {
+    update: XOR<UserUpdateWithoutPushDevicesInput, UserUncheckedUpdateWithoutPushDevicesInput>
+    create: XOR<UserCreateWithoutPushDevicesInput, UserUncheckedCreateWithoutPushDevicesInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutPushDevicesInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutPushDevicesInput, UserUncheckedUpdateWithoutPushDevicesInput>
+  }
+
+  export type UserUpdateWithoutPushDevicesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstName?: StringFieldUpdateOperationsInput | string
+    lastName?: StringFieldUpdateOperationsInput | string
+    profileImage?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetToken?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    provider?: NullableStringFieldUpdateOperationsInput | string | null
+    providerId?: NullableStringFieldUpdateOperationsInput | string | null
+    twoFactorEnabled?: BoolFieldUpdateOperationsInput | boolean
+    twoFactorSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    active?: BoolFieldUpdateOperationsInput | boolean
+    lastLogin?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    loyaltyPoints?: IntFieldUpdateOperationsInput | number
+    resalePayoutClabe?: NullableStringFieldUpdateOperationsInput | string | null
+    resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneWithoutUsersNestedInput
+    orders?: OrderUpdateManyWithoutUserNestedInput
+    reviews?: ReviewUpdateManyWithoutUserNestedInput
+    fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
+    cart?: CartUpdateOneWithoutUserNestedInput
+    wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    sessions?: SessionUpdateManyWithoutUserNestedInput
+    userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
+    identities?: UserIdentityUpdateManyWithoutUserNestedInput
+    memberships?: MembershipUpdateManyWithoutUserNestedInput
+    membershipCheckouts?: MembershipCheckoutUpdateManyWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutPushDevicesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    emailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstName?: StringFieldUpdateOperationsInput | string
+    lastName?: StringFieldUpdateOperationsInput | string
+    profileImage?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    password?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetToken?: NullableStringFieldUpdateOperationsInput | string | null
+    passwordResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    provider?: NullableStringFieldUpdateOperationsInput | string | null
+    providerId?: NullableStringFieldUpdateOperationsInput | string | null
+    twoFactorEnabled?: BoolFieldUpdateOperationsInput | boolean
+    twoFactorSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    active?: BoolFieldUpdateOperationsInput | boolean
+    lastLogin?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    loyaltyPoints?: IntFieldUpdateOperationsInput | number
+    resalePayoutClabe?: NullableStringFieldUpdateOperationsInput | string | null
+    resalePayoutClabeAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    orders?: OrderUncheckedUpdateManyWithoutUserNestedInput
+    reviews?: ReviewUncheckedUpdateManyWithoutUserNestedInput
+    fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
+    cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
@@ -158184,6 +165349,7 @@ export namespace Prisma {
     reviews?: ReviewCreateNestedManyWithoutUserInput
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -158221,6 +165387,7 @@ export namespace Prisma {
     reviews?: ReviewUncheckedCreateNestedManyWithoutUserInput
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -158274,6 +165441,7 @@ export namespace Prisma {
     reviews?: ReviewUpdateManyWithoutUserNestedInput
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -158311,6 +165479,7 @@ export namespace Prisma {
     reviews?: ReviewUncheckedUpdateManyWithoutUserNestedInput
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -158382,6 +165551,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -158448,6 +165618,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -158485,6 +165656,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -158522,6 +165694,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -158609,6 +165782,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -158675,6 +165849,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -158718,6 +165893,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -158755,6 +165931,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -158826,6 +166003,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -158892,6 +166070,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -158974,6 +166153,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -159040,6 +166220,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -159218,6 +166399,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutApiKeysInput = {
@@ -159271,6 +166455,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutApiKeysInput = {
@@ -159340,6 +166527,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutApiKeysInput = {
@@ -159393,6 +166583,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationCreateWithoutFiscalProfileInput = {
@@ -159446,6 +166639,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutFiscalProfileInput = {
@@ -159499,6 +166695,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutFiscalProfileInput = {
@@ -159568,6 +166767,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutFiscalProfileInput = {
@@ -159621,6 +166823,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationCreateWithoutCfdiInvoicesInput = {
@@ -159674,6 +166879,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutCfdiInvoicesInput = {
@@ -159727,6 +166935,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutCfdiInvoicesInput = {
@@ -159879,6 +167090,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutCfdiInvoicesInput = {
@@ -159932,6 +167146,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrderUpsertWithoutCfdiInvoicesInput = {
@@ -160074,6 +167291,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutSeasonPassesInput = {
@@ -160127,6 +167347,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutSeasonPassesInput = {
@@ -160165,6 +167388,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueUncheckedCreateWithoutSeasonPassesInput = {
@@ -160198,6 +167422,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutVenueInput
     blackouts?: VenueBlackoutUncheckedCreateNestedManyWithoutVenueInput
     accessZones?: AccessZoneUncheckedCreateNestedManyWithoutVenueInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutVenuesInput
   }
 
   export type VenueCreateOrConnectWithoutSeasonPassesInput = {
@@ -160371,6 +167596,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutSeasonPassesInput = {
@@ -160424,6 +167652,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type VenueUpsertWithoutSeasonPassesInput = {
@@ -160468,6 +167699,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateWithoutSeasonPassesInput = {
@@ -160501,6 +167733,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUncheckedUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUncheckedUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput
   }
 
   export type SeasonPassEventUpsertWithWhereUniqueWithoutSeasonPassInput = {
@@ -160703,6 +167936,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -160769,6 +168003,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -160906,6 +168141,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -160972,6 +168208,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -161234,6 +168471,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutInvitationsInput = {
@@ -161287,6 +168527,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutInvitationsInput = {
@@ -161356,6 +168599,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutInvitationsInput = {
@@ -161409,6 +168655,9 @@ export namespace Prisma {
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type EventCreateWithoutDisclosuresInput = {
@@ -161474,6 +168723,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -161540,6 +168790,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -161622,6 +168873,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -161688,6 +168940,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -161742,6 +168995,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceCreateNestedManyWithoutOrganizationInput
     seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
     artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationUncheckedCreateWithoutMembershipPlansInput = {
@@ -161795,6 +169051,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUncheckedCreateNestedManyWithoutOrganizationInput
     seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
     artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
   }
 
   export type OrganizationCreateOrConnectWithoutMembershipPlansInput = {
@@ -161990,6 +169249,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUpdateManyWithoutOrganizationNestedInput
     seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
   }
 
   export type OrganizationUncheckedUpdateWithoutMembershipPlansInput = {
@@ -162043,6 +169305,9 @@ export namespace Prisma {
     cfdiInvoices?: CfdiInvoiceUncheckedUpdateManyWithoutOrganizationNestedInput
     seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
     artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
   }
 
   export type MembershipUpsertWithWhereUniqueWithoutPlanInput = {
@@ -162180,6 +169445,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -162217,6 +169483,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -162377,6 +169644,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -162414,6 +169682,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -162896,6 +170165,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutUserInput
@@ -162933,6 +170203,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutUserInput
@@ -163033,6 +170304,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -163070,6 +170342,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -163224,6 +170497,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
   }
 
@@ -163290,6 +170564,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
     promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
   }
 
@@ -163431,6 +170706,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -163497,6 +170773,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -163629,6 +170906,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
     artists?: EventArtistCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutEventsInput
   }
 
   export type EventUncheckedCreateWithoutPromoterAccessInput = {
@@ -163695,6 +170973,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
     buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
     artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutEventsInput
   }
 
   export type EventCreateOrConnectWithoutPromoterAccessInput = {
@@ -163732,6 +171011,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagCreateNestedManyWithoutUserInput
     cart?: CartCreateNestedOneWithoutUserInput
     wishlist?: WishlistCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceCreateNestedManyWithoutUserInput
     sessions?: SessionCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionCreateNestedManyWithoutUserInput
     identities?: UserIdentityCreateNestedManyWithoutUserInput
@@ -163769,6 +171049,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutUserInput
     cart?: CartUncheckedCreateNestedOneWithoutUserInput
     wishlist?: WishlistUncheckedCreateNestedManyWithoutUserInput
+    pushDevices?: PushDeviceUncheckedCreateNestedManyWithoutUserInput
     sessions?: SessionUncheckedCreateNestedManyWithoutUserInput
     userPermissions?: UserPermissionUncheckedCreateNestedManyWithoutUserInput
     identities?: UserIdentityUncheckedCreateNestedManyWithoutUserInput
@@ -163856,6 +171137,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
   }
 
   export type EventUncheckedUpdateWithoutPromoterAccessInput = {
@@ -163922,6 +171204,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
   }
 
   export type UserUpsertWithoutPromoterAccessInput = {
@@ -163965,6 +171248,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUpdateManyWithoutUserNestedInput
@@ -164002,6 +171286,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     identities?: UserIdentityUncheckedUpdateManyWithoutUserNestedInput
@@ -164858,6 +172143,970 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type OrganizationCreateWithoutPastBuyersInput = {
+    id?: string
+    name: string
+    slug: string
+    description?: string | null
+    type?: $Enums.OrgType
+    website?: string | null
+    logoUrl?: string | null
+    bannerUrl?: string | null
+    email: string
+    phone?: string | null
+    country: string
+    timezone?: string
+    currency?: $Enums.Currency
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    postalCode?: string | null
+    bankAccountName?: string | null
+    bankCode?: string | null
+    bankRoutingNumber?: string | null
+    bankAccountNumber?: string | null
+    paypalEmail?: string | null
+    stripeAccountId?: string | null
+    taxId?: string | null
+    verified?: boolean
+    verifiedAt?: Date | string | null
+    kycStatus?: $Enums.KYCStatus
+    amlStatus?: $Enums.AMLStatus
+    commissionRate?: number
+    feesInclusive?: boolean
+    allowResale?: boolean
+    resaleCommission?: number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    invitations?: OrgInvitationCreateNestedManyWithoutOrganizationInput
+    paymentGatewayAccount?: PaymentGatewayAccountCreateNestedOneWithoutOrganizationInput
+    venues?: VenueCreateNestedManyWithoutOrganizationInput
+    events?: EventCreateNestedManyWithoutOrganizationInput
+    eventSeries?: EventSeriesCreateNestedManyWithoutOrganizationInput
+    users?: UserCreateNestedManyWithoutOrganizationInput
+    orders?: OrderCreateNestedManyWithoutOrganizationInput
+    promoterPayouts?: PromoterPayoutCreateNestedManyWithoutOrganizationInput
+    tenantTheme?: TenantThemeCreateNestedOneWithoutOrganizationInput
+    posTerminals?: PosTerminalCreateNestedManyWithoutOrganizationInput
+    apiKeys?: ApiKeyCreateNestedManyWithoutOrganizationInput
+    fiscalProfile?: FiscalProfileCreateNestedOneWithoutOrganizationInput
+    cfdiInvoices?: CfdiInvoiceCreateNestedManyWithoutOrganizationInput
+    seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
+    membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
+    artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
+  }
+
+  export type OrganizationUncheckedCreateWithoutPastBuyersInput = {
+    id?: string
+    name: string
+    slug: string
+    description?: string | null
+    type?: $Enums.OrgType
+    website?: string | null
+    logoUrl?: string | null
+    bannerUrl?: string | null
+    email: string
+    phone?: string | null
+    country: string
+    timezone?: string
+    currency?: $Enums.Currency
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    postalCode?: string | null
+    bankAccountName?: string | null
+    bankCode?: string | null
+    bankRoutingNumber?: string | null
+    bankAccountNumber?: string | null
+    paypalEmail?: string | null
+    stripeAccountId?: string | null
+    taxId?: string | null
+    verified?: boolean
+    verifiedAt?: Date | string | null
+    kycStatus?: $Enums.KYCStatus
+    amlStatus?: $Enums.AMLStatus
+    commissionRate?: number
+    feesInclusive?: boolean
+    allowResale?: boolean
+    resaleCommission?: number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    invitations?: OrgInvitationUncheckedCreateNestedManyWithoutOrganizationInput
+    paymentGatewayAccount?: PaymentGatewayAccountUncheckedCreateNestedOneWithoutOrganizationInput
+    venues?: VenueUncheckedCreateNestedManyWithoutOrganizationInput
+    events?: EventUncheckedCreateNestedManyWithoutOrganizationInput
+    eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutOrganizationInput
+    users?: UserUncheckedCreateNestedManyWithoutOrganizationInput
+    orders?: OrderUncheckedCreateNestedManyWithoutOrganizationInput
+    promoterPayouts?: PromoterPayoutUncheckedCreateNestedManyWithoutOrganizationInput
+    tenantTheme?: TenantThemeUncheckedCreateNestedOneWithoutOrganizationInput
+    posTerminals?: PosTerminalUncheckedCreateNestedManyWithoutOrganizationInput
+    apiKeys?: ApiKeyUncheckedCreateNestedManyWithoutOrganizationInput
+    fiscalProfile?: FiscalProfileUncheckedCreateNestedOneWithoutOrganizationInput
+    cfdiInvoices?: CfdiInvoiceUncheckedCreateNestedManyWithoutOrganizationInput
+    seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
+    membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
+    artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
+  }
+
+  export type OrganizationCreateOrConnectWithoutPastBuyersInput = {
+    where: OrganizationWhereUniqueInput
+    create: XOR<OrganizationCreateWithoutPastBuyersInput, OrganizationUncheckedCreateWithoutPastBuyersInput>
+  }
+
+  export type OrganizationUpsertWithoutPastBuyersInput = {
+    update: XOR<OrganizationUpdateWithoutPastBuyersInput, OrganizationUncheckedUpdateWithoutPastBuyersInput>
+    create: XOR<OrganizationCreateWithoutPastBuyersInput, OrganizationUncheckedCreateWithoutPastBuyersInput>
+    where?: OrganizationWhereInput
+  }
+
+  export type OrganizationUpdateToOneWithWhereWithoutPastBuyersInput = {
+    where?: OrganizationWhereInput
+    data: XOR<OrganizationUpdateWithoutPastBuyersInput, OrganizationUncheckedUpdateWithoutPastBuyersInput>
+  }
+
+  export type OrganizationUpdateWithoutPastBuyersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: EnumOrgTypeFieldUpdateOperationsInput | $Enums.OrgType
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    bankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankRoutingNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    paypalEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    stripeAccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    taxId?: NullableStringFieldUpdateOperationsInput | string | null
+    verified?: BoolFieldUpdateOperationsInput | boolean
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    kycStatus?: EnumKYCStatusFieldUpdateOperationsInput | $Enums.KYCStatus
+    amlStatus?: EnumAMLStatusFieldUpdateOperationsInput | $Enums.AMLStatus
+    commissionRate?: FloatFieldUpdateOperationsInput | number
+    feesInclusive?: BoolFieldUpdateOperationsInput | boolean
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    resaleCommission?: FloatFieldUpdateOperationsInput | number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    invitations?: OrgInvitationUpdateManyWithoutOrganizationNestedInput
+    paymentGatewayAccount?: PaymentGatewayAccountUpdateOneWithoutOrganizationNestedInput
+    venues?: VenueUpdateManyWithoutOrganizationNestedInput
+    events?: EventUpdateManyWithoutOrganizationNestedInput
+    eventSeries?: EventSeriesUpdateManyWithoutOrganizationNestedInput
+    users?: UserUpdateManyWithoutOrganizationNestedInput
+    orders?: OrderUpdateManyWithoutOrganizationNestedInput
+    promoterPayouts?: PromoterPayoutUpdateManyWithoutOrganizationNestedInput
+    tenantTheme?: TenantThemeUpdateOneWithoutOrganizationNestedInput
+    posTerminals?: PosTerminalUpdateManyWithoutOrganizationNestedInput
+    apiKeys?: ApiKeyUpdateManyWithoutOrganizationNestedInput
+    fiscalProfile?: FiscalProfileUpdateOneWithoutOrganizationNestedInput
+    cfdiInvoices?: CfdiInvoiceUpdateManyWithoutOrganizationNestedInput
+    seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
+    membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
+    artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
+  }
+
+  export type OrganizationUncheckedUpdateWithoutPastBuyersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: EnumOrgTypeFieldUpdateOperationsInput | $Enums.OrgType
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    bankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankRoutingNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    paypalEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    stripeAccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    taxId?: NullableStringFieldUpdateOperationsInput | string | null
+    verified?: BoolFieldUpdateOperationsInput | boolean
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    kycStatus?: EnumKYCStatusFieldUpdateOperationsInput | $Enums.KYCStatus
+    amlStatus?: EnumAMLStatusFieldUpdateOperationsInput | $Enums.AMLStatus
+    commissionRate?: FloatFieldUpdateOperationsInput | number
+    feesInclusive?: BoolFieldUpdateOperationsInput | boolean
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    resaleCommission?: FloatFieldUpdateOperationsInput | number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    invitations?: OrgInvitationUncheckedUpdateManyWithoutOrganizationNestedInput
+    paymentGatewayAccount?: PaymentGatewayAccountUncheckedUpdateOneWithoutOrganizationNestedInput
+    venues?: VenueUncheckedUpdateManyWithoutOrganizationNestedInput
+    events?: EventUncheckedUpdateManyWithoutOrganizationNestedInput
+    eventSeries?: EventSeriesUncheckedUpdateManyWithoutOrganizationNestedInput
+    users?: UserUncheckedUpdateManyWithoutOrganizationNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutOrganizationNestedInput
+    promoterPayouts?: PromoterPayoutUncheckedUpdateManyWithoutOrganizationNestedInput
+    tenantTheme?: TenantThemeUncheckedUpdateOneWithoutOrganizationNestedInput
+    posTerminals?: PosTerminalUncheckedUpdateManyWithoutOrganizationNestedInput
+    apiKeys?: ApiKeyUncheckedUpdateManyWithoutOrganizationNestedInput
+    fiscalProfile?: FiscalProfileUncheckedUpdateOneWithoutOrganizationNestedInput
+    cfdiInvoices?: CfdiInvoiceUncheckedUpdateManyWithoutOrganizationNestedInput
+    seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
+    membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
+    artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
+  }
+
+  export type OrganizationCreateWithoutMailingContactsInput = {
+    id?: string
+    name: string
+    slug: string
+    description?: string | null
+    type?: $Enums.OrgType
+    website?: string | null
+    logoUrl?: string | null
+    bannerUrl?: string | null
+    email: string
+    phone?: string | null
+    country: string
+    timezone?: string
+    currency?: $Enums.Currency
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    postalCode?: string | null
+    bankAccountName?: string | null
+    bankCode?: string | null
+    bankRoutingNumber?: string | null
+    bankAccountNumber?: string | null
+    paypalEmail?: string | null
+    stripeAccountId?: string | null
+    taxId?: string | null
+    verified?: boolean
+    verifiedAt?: Date | string | null
+    kycStatus?: $Enums.KYCStatus
+    amlStatus?: $Enums.AMLStatus
+    commissionRate?: number
+    feesInclusive?: boolean
+    allowResale?: boolean
+    resaleCommission?: number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    invitations?: OrgInvitationCreateNestedManyWithoutOrganizationInput
+    paymentGatewayAccount?: PaymentGatewayAccountCreateNestedOneWithoutOrganizationInput
+    venues?: VenueCreateNestedManyWithoutOrganizationInput
+    events?: EventCreateNestedManyWithoutOrganizationInput
+    eventSeries?: EventSeriesCreateNestedManyWithoutOrganizationInput
+    users?: UserCreateNestedManyWithoutOrganizationInput
+    orders?: OrderCreateNestedManyWithoutOrganizationInput
+    promoterPayouts?: PromoterPayoutCreateNestedManyWithoutOrganizationInput
+    tenantTheme?: TenantThemeCreateNestedOneWithoutOrganizationInput
+    posTerminals?: PosTerminalCreateNestedManyWithoutOrganizationInput
+    apiKeys?: ApiKeyCreateNestedManyWithoutOrganizationInput
+    fiscalProfile?: FiscalProfileCreateNestedOneWithoutOrganizationInput
+    cfdiInvoices?: CfdiInvoiceCreateNestedManyWithoutOrganizationInput
+    seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
+    membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
+    artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterCreateNestedManyWithoutOrganizationInput
+  }
+
+  export type OrganizationUncheckedCreateWithoutMailingContactsInput = {
+    id?: string
+    name: string
+    slug: string
+    description?: string | null
+    type?: $Enums.OrgType
+    website?: string | null
+    logoUrl?: string | null
+    bannerUrl?: string | null
+    email: string
+    phone?: string | null
+    country: string
+    timezone?: string
+    currency?: $Enums.Currency
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    postalCode?: string | null
+    bankAccountName?: string | null
+    bankCode?: string | null
+    bankRoutingNumber?: string | null
+    bankAccountNumber?: string | null
+    paypalEmail?: string | null
+    stripeAccountId?: string | null
+    taxId?: string | null
+    verified?: boolean
+    verifiedAt?: Date | string | null
+    kycStatus?: $Enums.KYCStatus
+    amlStatus?: $Enums.AMLStatus
+    commissionRate?: number
+    feesInclusive?: boolean
+    allowResale?: boolean
+    resaleCommission?: number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    invitations?: OrgInvitationUncheckedCreateNestedManyWithoutOrganizationInput
+    paymentGatewayAccount?: PaymentGatewayAccountUncheckedCreateNestedOneWithoutOrganizationInput
+    venues?: VenueUncheckedCreateNestedManyWithoutOrganizationInput
+    events?: EventUncheckedCreateNestedManyWithoutOrganizationInput
+    eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutOrganizationInput
+    users?: UserUncheckedCreateNestedManyWithoutOrganizationInput
+    orders?: OrderUncheckedCreateNestedManyWithoutOrganizationInput
+    promoterPayouts?: PromoterPayoutUncheckedCreateNestedManyWithoutOrganizationInput
+    tenantTheme?: TenantThemeUncheckedCreateNestedOneWithoutOrganizationInput
+    posTerminals?: PosTerminalUncheckedCreateNestedManyWithoutOrganizationInput
+    apiKeys?: ApiKeyUncheckedCreateNestedManyWithoutOrganizationInput
+    fiscalProfile?: FiscalProfileUncheckedCreateNestedOneWithoutOrganizationInput
+    cfdiInvoices?: CfdiInvoiceUncheckedCreateNestedManyWithoutOrganizationInput
+    seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
+    membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
+    artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    pastPromoters?: PastPromoterUncheckedCreateNestedManyWithoutOrganizationInput
+  }
+
+  export type OrganizationCreateOrConnectWithoutMailingContactsInput = {
+    where: OrganizationWhereUniqueInput
+    create: XOR<OrganizationCreateWithoutMailingContactsInput, OrganizationUncheckedCreateWithoutMailingContactsInput>
+  }
+
+  export type OrganizationUpsertWithoutMailingContactsInput = {
+    update: XOR<OrganizationUpdateWithoutMailingContactsInput, OrganizationUncheckedUpdateWithoutMailingContactsInput>
+    create: XOR<OrganizationCreateWithoutMailingContactsInput, OrganizationUncheckedCreateWithoutMailingContactsInput>
+    where?: OrganizationWhereInput
+  }
+
+  export type OrganizationUpdateToOneWithWhereWithoutMailingContactsInput = {
+    where?: OrganizationWhereInput
+    data: XOR<OrganizationUpdateWithoutMailingContactsInput, OrganizationUncheckedUpdateWithoutMailingContactsInput>
+  }
+
+  export type OrganizationUpdateWithoutMailingContactsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: EnumOrgTypeFieldUpdateOperationsInput | $Enums.OrgType
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    bankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankRoutingNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    paypalEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    stripeAccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    taxId?: NullableStringFieldUpdateOperationsInput | string | null
+    verified?: BoolFieldUpdateOperationsInput | boolean
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    kycStatus?: EnumKYCStatusFieldUpdateOperationsInput | $Enums.KYCStatus
+    amlStatus?: EnumAMLStatusFieldUpdateOperationsInput | $Enums.AMLStatus
+    commissionRate?: FloatFieldUpdateOperationsInput | number
+    feesInclusive?: BoolFieldUpdateOperationsInput | boolean
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    resaleCommission?: FloatFieldUpdateOperationsInput | number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    invitations?: OrgInvitationUpdateManyWithoutOrganizationNestedInput
+    paymentGatewayAccount?: PaymentGatewayAccountUpdateOneWithoutOrganizationNestedInput
+    venues?: VenueUpdateManyWithoutOrganizationNestedInput
+    events?: EventUpdateManyWithoutOrganizationNestedInput
+    eventSeries?: EventSeriesUpdateManyWithoutOrganizationNestedInput
+    users?: UserUpdateManyWithoutOrganizationNestedInput
+    orders?: OrderUpdateManyWithoutOrganizationNestedInput
+    promoterPayouts?: PromoterPayoutUpdateManyWithoutOrganizationNestedInput
+    tenantTheme?: TenantThemeUpdateOneWithoutOrganizationNestedInput
+    posTerminals?: PosTerminalUpdateManyWithoutOrganizationNestedInput
+    apiKeys?: ApiKeyUpdateManyWithoutOrganizationNestedInput
+    fiscalProfile?: FiscalProfileUpdateOneWithoutOrganizationNestedInput
+    cfdiInvoices?: CfdiInvoiceUpdateManyWithoutOrganizationNestedInput
+    seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
+    membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
+    artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutOrganizationNestedInput
+  }
+
+  export type OrganizationUncheckedUpdateWithoutMailingContactsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: EnumOrgTypeFieldUpdateOperationsInput | $Enums.OrgType
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    bankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankRoutingNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    paypalEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    stripeAccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    taxId?: NullableStringFieldUpdateOperationsInput | string | null
+    verified?: BoolFieldUpdateOperationsInput | boolean
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    kycStatus?: EnumKYCStatusFieldUpdateOperationsInput | $Enums.KYCStatus
+    amlStatus?: EnumAMLStatusFieldUpdateOperationsInput | $Enums.AMLStatus
+    commissionRate?: FloatFieldUpdateOperationsInput | number
+    feesInclusive?: BoolFieldUpdateOperationsInput | boolean
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    resaleCommission?: FloatFieldUpdateOperationsInput | number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    invitations?: OrgInvitationUncheckedUpdateManyWithoutOrganizationNestedInput
+    paymentGatewayAccount?: PaymentGatewayAccountUncheckedUpdateOneWithoutOrganizationNestedInput
+    venues?: VenueUncheckedUpdateManyWithoutOrganizationNestedInput
+    events?: EventUncheckedUpdateManyWithoutOrganizationNestedInput
+    eventSeries?: EventSeriesUncheckedUpdateManyWithoutOrganizationNestedInput
+    users?: UserUncheckedUpdateManyWithoutOrganizationNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutOrganizationNestedInput
+    promoterPayouts?: PromoterPayoutUncheckedUpdateManyWithoutOrganizationNestedInput
+    tenantTheme?: TenantThemeUncheckedUpdateOneWithoutOrganizationNestedInput
+    posTerminals?: PosTerminalUncheckedUpdateManyWithoutOrganizationNestedInput
+    apiKeys?: ApiKeyUncheckedUpdateManyWithoutOrganizationNestedInput
+    fiscalProfile?: FiscalProfileUncheckedUpdateOneWithoutOrganizationNestedInput
+    cfdiInvoices?: CfdiInvoiceUncheckedUpdateManyWithoutOrganizationNestedInput
+    seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
+    membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
+    artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutOrganizationNestedInput
+  }
+
+  export type OrganizationCreateWithoutPastPromotersInput = {
+    id?: string
+    name: string
+    slug: string
+    description?: string | null
+    type?: $Enums.OrgType
+    website?: string | null
+    logoUrl?: string | null
+    bannerUrl?: string | null
+    email: string
+    phone?: string | null
+    country: string
+    timezone?: string
+    currency?: $Enums.Currency
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    postalCode?: string | null
+    bankAccountName?: string | null
+    bankCode?: string | null
+    bankRoutingNumber?: string | null
+    bankAccountNumber?: string | null
+    paypalEmail?: string | null
+    stripeAccountId?: string | null
+    taxId?: string | null
+    verified?: boolean
+    verifiedAt?: Date | string | null
+    kycStatus?: $Enums.KYCStatus
+    amlStatus?: $Enums.AMLStatus
+    commissionRate?: number
+    feesInclusive?: boolean
+    allowResale?: boolean
+    resaleCommission?: number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    invitations?: OrgInvitationCreateNestedManyWithoutOrganizationInput
+    paymentGatewayAccount?: PaymentGatewayAccountCreateNestedOneWithoutOrganizationInput
+    venues?: VenueCreateNestedManyWithoutOrganizationInput
+    events?: EventCreateNestedManyWithoutOrganizationInput
+    eventSeries?: EventSeriesCreateNestedManyWithoutOrganizationInput
+    users?: UserCreateNestedManyWithoutOrganizationInput
+    orders?: OrderCreateNestedManyWithoutOrganizationInput
+    promoterPayouts?: PromoterPayoutCreateNestedManyWithoutOrganizationInput
+    tenantTheme?: TenantThemeCreateNestedOneWithoutOrganizationInput
+    posTerminals?: PosTerminalCreateNestedManyWithoutOrganizationInput
+    apiKeys?: ApiKeyCreateNestedManyWithoutOrganizationInput
+    fiscalProfile?: FiscalProfileCreateNestedOneWithoutOrganizationInput
+    cfdiInvoices?: CfdiInvoiceCreateNestedManyWithoutOrganizationInput
+    seasonPasses?: SeasonPassCreateNestedManyWithoutOrganizationInput
+    membershipPlans?: MembershipPlanCreateNestedManyWithoutOrganizationInput
+    artists?: ArtistCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactCreateNestedManyWithoutOrganizationInput
+  }
+
+  export type OrganizationUncheckedCreateWithoutPastPromotersInput = {
+    id?: string
+    name: string
+    slug: string
+    description?: string | null
+    type?: $Enums.OrgType
+    website?: string | null
+    logoUrl?: string | null
+    bannerUrl?: string | null
+    email: string
+    phone?: string | null
+    country: string
+    timezone?: string
+    currency?: $Enums.Currency
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    postalCode?: string | null
+    bankAccountName?: string | null
+    bankCode?: string | null
+    bankRoutingNumber?: string | null
+    bankAccountNumber?: string | null
+    paypalEmail?: string | null
+    stripeAccountId?: string | null
+    taxId?: string | null
+    verified?: boolean
+    verifiedAt?: Date | string | null
+    kycStatus?: $Enums.KYCStatus
+    amlStatus?: $Enums.AMLStatus
+    commissionRate?: number
+    feesInclusive?: boolean
+    allowResale?: boolean
+    resaleCommission?: number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    invitations?: OrgInvitationUncheckedCreateNestedManyWithoutOrganizationInput
+    paymentGatewayAccount?: PaymentGatewayAccountUncheckedCreateNestedOneWithoutOrganizationInput
+    venues?: VenueUncheckedCreateNestedManyWithoutOrganizationInput
+    events?: EventUncheckedCreateNestedManyWithoutOrganizationInput
+    eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutOrganizationInput
+    users?: UserUncheckedCreateNestedManyWithoutOrganizationInput
+    orders?: OrderUncheckedCreateNestedManyWithoutOrganizationInput
+    promoterPayouts?: PromoterPayoutUncheckedCreateNestedManyWithoutOrganizationInput
+    tenantTheme?: TenantThemeUncheckedCreateNestedOneWithoutOrganizationInput
+    posTerminals?: PosTerminalUncheckedCreateNestedManyWithoutOrganizationInput
+    apiKeys?: ApiKeyUncheckedCreateNestedManyWithoutOrganizationInput
+    fiscalProfile?: FiscalProfileUncheckedCreateNestedOneWithoutOrganizationInput
+    cfdiInvoices?: CfdiInvoiceUncheckedCreateNestedManyWithoutOrganizationInput
+    seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutOrganizationInput
+    membershipPlans?: MembershipPlanUncheckedCreateNestedManyWithoutOrganizationInput
+    artists?: ArtistUncheckedCreateNestedManyWithoutOrganizationInput
+    pastBuyers?: PastBuyerUncheckedCreateNestedManyWithoutOrganizationInput
+    mailingContacts?: MailingContactUncheckedCreateNestedManyWithoutOrganizationInput
+  }
+
+  export type OrganizationCreateOrConnectWithoutPastPromotersInput = {
+    where: OrganizationWhereUniqueInput
+    create: XOR<OrganizationCreateWithoutPastPromotersInput, OrganizationUncheckedCreateWithoutPastPromotersInput>
+  }
+
+  export type EventCreateWithoutPastPromotersInput = {
+    id?: string
+    externalId?: string | null
+    slug: string
+    title: string
+    description?: string | null
+    image?: string | null
+    bannerImage?: string | null
+    category?: $Enums.EventCategory
+    genre?: string | null
+    rating?: string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+    timezone: string
+    doorsAt?: Date | string | null
+    durationMinutes?: number | null
+    status?: $Enums.EventStatus
+    publishedAt?: Date | string | null
+    cancelledAt?: Date | string | null
+    cancellationReason?: string | null
+    announceAt?: Date | string | null
+    publishAt?: Date | string | null
+    salesStartAt?: Date | string | null
+    salesEndAt?: Date | string | null
+    rescheduledFrom?: Date | string | null
+    scheduleNote?: string | null
+    seriesOrder?: number | null
+    minPrice?: Decimal | DecimalJsLike | number | string
+    maxPrice?: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    totalCapacity: number
+    holdableCapacity?: number | null
+    allowResale?: boolean
+    transferAllowed?: boolean
+    refundable?: boolean
+    nonTransferable?: boolean
+    holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: boolean
+    surgeThreshold?: number
+    surgePriceMultiplier?: number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutEventsInput
+    venue: VenueCreateNestedOneWithoutEventsInput
+    series?: EventSeriesCreateNestedOneWithoutEventsInput
+    offers?: OfferCreateNestedManyWithoutEventInput
+    tickets?: TicketCreateNestedManyWithoutEventInput
+    orders?: OrderCreateNestedManyWithoutEventInput
+    dynamicPrices?: DynamicPriceCreateNestedManyWithoutEventInput
+    pricingRecommendations?: PricingRecommendationCreateNestedManyWithoutEventInput
+    reviews?: ReviewCreateNestedManyWithoutEventInput
+    fraudFlags?: FraudFlagCreateNestedManyWithoutEventInput
+    seatMap?: EventSeatMapCreateNestedOneWithoutEventInput
+    disclosures?: EventDisclosureCreateNestedManyWithoutEventInput
+    holds?: SeatHoldCreateNestedManyWithoutEventInput
+    waitlistEntries?: WaitlistEntryCreateNestedManyWithoutEventInput
+    seasonPassEvents?: SeasonPassEventCreateNestedManyWithoutEventInput
+    salePhases?: SalePhaseCreateNestedManyWithoutEventInput
+    inventoryBlocks?: InventoryBlockCreateNestedManyWithoutEventInput
+    buyerTypes?: EventBuyerTypeCreateNestedManyWithoutEventInput
+    artists?: EventArtistCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessCreateNestedManyWithoutEventInput
+  }
+
+  export type EventUncheckedCreateWithoutPastPromotersInput = {
+    id?: string
+    externalId?: string | null
+    slug: string
+    organizationId: string
+    venueId: string
+    title: string
+    description?: string | null
+    image?: string | null
+    bannerImage?: string | null
+    category?: $Enums.EventCategory
+    genre?: string | null
+    rating?: string | null
+    startsAt: Date | string
+    endsAt?: Date | string | null
+    timezone: string
+    doorsAt?: Date | string | null
+    durationMinutes?: number | null
+    status?: $Enums.EventStatus
+    publishedAt?: Date | string | null
+    cancelledAt?: Date | string | null
+    cancellationReason?: string | null
+    announceAt?: Date | string | null
+    publishAt?: Date | string | null
+    salesStartAt?: Date | string | null
+    salesEndAt?: Date | string | null
+    rescheduledFrom?: Date | string | null
+    scheduleNote?: string | null
+    seriesId?: string | null
+    seriesOrder?: number | null
+    minPrice?: Decimal | DecimalJsLike | number | string
+    maxPrice?: Decimal | DecimalJsLike | number | string
+    currency?: $Enums.Currency
+    totalCapacity: number
+    holdableCapacity?: number | null
+    allowResale?: boolean
+    transferAllowed?: boolean
+    refundable?: boolean
+    nonTransferable?: boolean
+    holdExpiration?: number
+    ticketVatTreatment?: $Enums.TicketVatTreatment
+    municipalTaxRate?: Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: boolean
+    surgeThreshold?: number
+    surgePriceMultiplier?: number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    offers?: OfferUncheckedCreateNestedManyWithoutEventInput
+    tickets?: TicketUncheckedCreateNestedManyWithoutEventInput
+    orders?: OrderUncheckedCreateNestedManyWithoutEventInput
+    dynamicPrices?: DynamicPriceUncheckedCreateNestedManyWithoutEventInput
+    pricingRecommendations?: PricingRecommendationUncheckedCreateNestedManyWithoutEventInput
+    reviews?: ReviewUncheckedCreateNestedManyWithoutEventInput
+    fraudFlags?: FraudFlagUncheckedCreateNestedManyWithoutEventInput
+    seatMap?: EventSeatMapUncheckedCreateNestedOneWithoutEventInput
+    disclosures?: EventDisclosureUncheckedCreateNestedManyWithoutEventInput
+    holds?: SeatHoldUncheckedCreateNestedManyWithoutEventInput
+    waitlistEntries?: WaitlistEntryUncheckedCreateNestedManyWithoutEventInput
+    seasonPassEvents?: SeasonPassEventUncheckedCreateNestedManyWithoutEventInput
+    salePhases?: SalePhaseUncheckedCreateNestedManyWithoutEventInput
+    inventoryBlocks?: InventoryBlockUncheckedCreateNestedManyWithoutEventInput
+    buyerTypes?: EventBuyerTypeUncheckedCreateNestedManyWithoutEventInput
+    artists?: EventArtistUncheckedCreateNestedManyWithoutEventInput
+    promoterAccess?: EventPromoterAccessUncheckedCreateNestedManyWithoutEventInput
+  }
+
+  export type EventCreateOrConnectWithoutPastPromotersInput = {
+    where: EventWhereUniqueInput
+    create: XOR<EventCreateWithoutPastPromotersInput, EventUncheckedCreateWithoutPastPromotersInput>
+  }
+
+  export type VenueCreateWithoutPastPromotersInput = {
+    id?: string
+    externalId?: string | null
+    name: string
+    slug: string
+    description?: string | null
+    address: string
+    city: string
+    state: string
+    country: string
+    postalCode?: string | null
+    latitude?: number | null
+    longitude?: number | null
+    timezone: string
+    totalCapacity: number
+    accessibilitySeats?: number
+    premiumSeats?: number
+    generalSeats?: number
+    phone?: string | null
+    email?: string | null
+    website?: string | null
+    image?: string | null
+    boxOfficeHours?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    organization: OrganizationCreateNestedOneWithoutVenuesInput
+    events?: EventCreateNestedManyWithoutVenueInput
+    layouts?: VenueLayoutCreateNestedManyWithoutVenueInput
+    seasonPasses?: SeasonPassCreateNestedManyWithoutVenueInput
+    eventSeries?: EventSeriesCreateNestedManyWithoutVenueInput
+    blackouts?: VenueBlackoutCreateNestedManyWithoutVenueInput
+    accessZones?: AccessZoneCreateNestedManyWithoutVenueInput
+  }
+
+  export type VenueUncheckedCreateWithoutPastPromotersInput = {
+    id?: string
+    externalId?: string | null
+    organizationId: string
+    name: string
+    slug: string
+    description?: string | null
+    address: string
+    city: string
+    state: string
+    country: string
+    postalCode?: string | null
+    latitude?: number | null
+    longitude?: number | null
+    timezone: string
+    totalCapacity: number
+    accessibilitySeats?: number
+    premiumSeats?: number
+    generalSeats?: number
+    phone?: string | null
+    email?: string | null
+    website?: string | null
+    image?: string | null
+    boxOfficeHours?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    events?: EventUncheckedCreateNestedManyWithoutVenueInput
+    layouts?: VenueLayoutUncheckedCreateNestedManyWithoutVenueInput
+    seasonPasses?: SeasonPassUncheckedCreateNestedManyWithoutVenueInput
+    eventSeries?: EventSeriesUncheckedCreateNestedManyWithoutVenueInput
+    blackouts?: VenueBlackoutUncheckedCreateNestedManyWithoutVenueInput
+    accessZones?: AccessZoneUncheckedCreateNestedManyWithoutVenueInput
+  }
+
+  export type VenueCreateOrConnectWithoutPastPromotersInput = {
+    where: VenueWhereUniqueInput
+    create: XOR<VenueCreateWithoutPastPromotersInput, VenueUncheckedCreateWithoutPastPromotersInput>
+  }
+
+  export type OrganizationUpsertWithoutPastPromotersInput = {
+    update: XOR<OrganizationUpdateWithoutPastPromotersInput, OrganizationUncheckedUpdateWithoutPastPromotersInput>
+    create: XOR<OrganizationCreateWithoutPastPromotersInput, OrganizationUncheckedCreateWithoutPastPromotersInput>
+    where?: OrganizationWhereInput
+  }
+
+  export type OrganizationUpdateToOneWithWhereWithoutPastPromotersInput = {
+    where?: OrganizationWhereInput
+    data: XOR<OrganizationUpdateWithoutPastPromotersInput, OrganizationUncheckedUpdateWithoutPastPromotersInput>
+  }
+
+  export type OrganizationUpdateWithoutPastPromotersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: EnumOrgTypeFieldUpdateOperationsInput | $Enums.OrgType
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    bankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankRoutingNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    paypalEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    stripeAccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    taxId?: NullableStringFieldUpdateOperationsInput | string | null
+    verified?: BoolFieldUpdateOperationsInput | boolean
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    kycStatus?: EnumKYCStatusFieldUpdateOperationsInput | $Enums.KYCStatus
+    amlStatus?: EnumAMLStatusFieldUpdateOperationsInput | $Enums.AMLStatus
+    commissionRate?: FloatFieldUpdateOperationsInput | number
+    feesInclusive?: BoolFieldUpdateOperationsInput | boolean
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    resaleCommission?: FloatFieldUpdateOperationsInput | number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    invitations?: OrgInvitationUpdateManyWithoutOrganizationNestedInput
+    paymentGatewayAccount?: PaymentGatewayAccountUpdateOneWithoutOrganizationNestedInput
+    venues?: VenueUpdateManyWithoutOrganizationNestedInput
+    events?: EventUpdateManyWithoutOrganizationNestedInput
+    eventSeries?: EventSeriesUpdateManyWithoutOrganizationNestedInput
+    users?: UserUpdateManyWithoutOrganizationNestedInput
+    orders?: OrderUpdateManyWithoutOrganizationNestedInput
+    promoterPayouts?: PromoterPayoutUpdateManyWithoutOrganizationNestedInput
+    tenantTheme?: TenantThemeUpdateOneWithoutOrganizationNestedInput
+    posTerminals?: PosTerminalUpdateManyWithoutOrganizationNestedInput
+    apiKeys?: ApiKeyUpdateManyWithoutOrganizationNestedInput
+    fiscalProfile?: FiscalProfileUpdateOneWithoutOrganizationNestedInput
+    cfdiInvoices?: CfdiInvoiceUpdateManyWithoutOrganizationNestedInput
+    seasonPasses?: SeasonPassUpdateManyWithoutOrganizationNestedInput
+    membershipPlans?: MembershipPlanUpdateManyWithoutOrganizationNestedInput
+    artists?: ArtistUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUpdateManyWithoutOrganizationNestedInput
+  }
+
+  export type OrganizationUncheckedUpdateWithoutPastPromotersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    type?: EnumOrgTypeFieldUpdateOperationsInput | $Enums.OrgType
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    bankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    bankRoutingNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    bankAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    paypalEmail?: NullableStringFieldUpdateOperationsInput | string | null
+    stripeAccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    taxId?: NullableStringFieldUpdateOperationsInput | string | null
+    verified?: BoolFieldUpdateOperationsInput | boolean
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    kycStatus?: EnumKYCStatusFieldUpdateOperationsInput | $Enums.KYCStatus
+    amlStatus?: EnumAMLStatusFieldUpdateOperationsInput | $Enums.AMLStatus
+    commissionRate?: FloatFieldUpdateOperationsInput | number
+    feesInclusive?: BoolFieldUpdateOperationsInput | boolean
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    resaleCommission?: FloatFieldUpdateOperationsInput | number
+    settings?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    invitations?: OrgInvitationUncheckedUpdateManyWithoutOrganizationNestedInput
+    paymentGatewayAccount?: PaymentGatewayAccountUncheckedUpdateOneWithoutOrganizationNestedInput
+    venues?: VenueUncheckedUpdateManyWithoutOrganizationNestedInput
+    events?: EventUncheckedUpdateManyWithoutOrganizationNestedInput
+    eventSeries?: EventSeriesUncheckedUpdateManyWithoutOrganizationNestedInput
+    users?: UserUncheckedUpdateManyWithoutOrganizationNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutOrganizationNestedInput
+    promoterPayouts?: PromoterPayoutUncheckedUpdateManyWithoutOrganizationNestedInput
+    tenantTheme?: TenantThemeUncheckedUpdateOneWithoutOrganizationNestedInput
+    posTerminals?: PosTerminalUncheckedUpdateManyWithoutOrganizationNestedInput
+    apiKeys?: ApiKeyUncheckedUpdateManyWithoutOrganizationNestedInput
+    fiscalProfile?: FiscalProfileUncheckedUpdateOneWithoutOrganizationNestedInput
+    cfdiInvoices?: CfdiInvoiceUncheckedUpdateManyWithoutOrganizationNestedInput
+    seasonPasses?: SeasonPassUncheckedUpdateManyWithoutOrganizationNestedInput
+    membershipPlans?: MembershipPlanUncheckedUpdateManyWithoutOrganizationNestedInput
+    artists?: ArtistUncheckedUpdateManyWithoutOrganizationNestedInput
+    pastBuyers?: PastBuyerUncheckedUpdateManyWithoutOrganizationNestedInput
+    mailingContacts?: MailingContactUncheckedUpdateManyWithoutOrganizationNestedInput
+  }
+
+  export type EventUpsertWithWhereUniqueWithoutPastPromotersInput = {
+    where: EventWhereUniqueInput
+    update: XOR<EventUpdateWithoutPastPromotersInput, EventUncheckedUpdateWithoutPastPromotersInput>
+    create: XOR<EventCreateWithoutPastPromotersInput, EventUncheckedCreateWithoutPastPromotersInput>
+  }
+
+  export type EventUpdateWithWhereUniqueWithoutPastPromotersInput = {
+    where: EventWhereUniqueInput
+    data: XOR<EventUpdateWithoutPastPromotersInput, EventUncheckedUpdateWithoutPastPromotersInput>
+  }
+
+  export type EventUpdateManyWithWhereWithoutPastPromotersInput = {
+    where: EventScalarWhereInput
+    data: XOR<EventUpdateManyMutationInput, EventUncheckedUpdateManyWithoutPastPromotersInput>
+  }
+
+  export type VenueUpsertWithWhereUniqueWithoutPastPromotersInput = {
+    where: VenueWhereUniqueInput
+    update: XOR<VenueUpdateWithoutPastPromotersInput, VenueUncheckedUpdateWithoutPastPromotersInput>
+    create: XOR<VenueCreateWithoutPastPromotersInput, VenueUncheckedCreateWithoutPastPromotersInput>
+  }
+
+  export type VenueUpdateWithWhereUniqueWithoutPastPromotersInput = {
+    where: VenueWhereUniqueInput
+    data: XOR<VenueUpdateWithoutPastPromotersInput, VenueUncheckedUpdateWithoutPastPromotersInput>
+  }
+
+  export type VenueUpdateManyWithWhereWithoutPastPromotersInput = {
+    where: VenueScalarWhereInput
+    data: XOR<VenueUpdateManyMutationInput, VenueUncheckedUpdateManyWithoutPastPromotersInput>
+  }
+
   export type OrgInvitationCreateManyOrganizationInput = {
     id?: string
     email: string
@@ -165140,6 +173389,37 @@ export namespace Prisma {
     updatedAt?: Date | string
   }
 
+  export type PastBuyerCreateManyOrganizationInput = {
+    id?: string
+    source: string
+    externalId: string
+    email?: string | null
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    postalCode?: string | null
+    registeredAt?: Date | string | null
+    lastAccessAt?: Date | string | null
+    acceptsOffers?: boolean | null
+    data: JsonNullValueInput | InputJsonValue
+    createdAt?: Date | string
+  }
+
+  export type MailingContactCreateManyOrganizationInput = {
+    id?: string
+    email: string
+    optedOut?: boolean
+    createdAt?: Date | string
+  }
+
+  export type PastPromoterCreateManyOrganizationInput = {
+    id?: string
+    source: string
+    externalId: string
+    name: string
+    createdAt?: Date | string
+  }
+
   export type OrgInvitationUpdateWithoutOrganizationInput = {
     id?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
@@ -165204,6 +173484,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateWithoutOrganizationInput = {
@@ -165237,6 +173518,7 @@ export namespace Prisma {
     eventSeries?: EventSeriesUncheckedUpdateManyWithoutVenueNestedInput
     blackouts?: VenueBlackoutUncheckedUpdateManyWithoutVenueNestedInput
     accessZones?: AccessZoneUncheckedUpdateManyWithoutVenueNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutVenuesNestedInput
   }
 
   export type VenueUncheckedUpdateManyWithoutOrganizationInput = {
@@ -165329,6 +173611,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -165395,6 +173678,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -165526,6 +173810,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUpdateManyWithoutUserNestedInput
     cart?: CartUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUpdateManyWithoutUserNestedInput
     sessions?: SessionUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutUserNestedInput
@@ -165563,6 +173848,7 @@ export namespace Prisma {
     fraudFlags?: FraudFlagUncheckedUpdateManyWithoutUserNestedInput
     cart?: CartUncheckedUpdateOneWithoutUserNestedInput
     wishlist?: WishlistUncheckedUpdateManyWithoutUserNestedInput
+    pushDevices?: PushDeviceUncheckedUpdateManyWithoutUserNestedInput
     sessions?: SessionUncheckedUpdateManyWithoutUserNestedInput
     userPermissions?: UserPermissionUncheckedUpdateManyWithoutUserNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutUserNestedInput
@@ -166082,6 +174368,103 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type PastBuyerUpdateWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    registeredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastAccessAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    acceptsOffers?: NullableBoolFieldUpdateOperationsInput | boolean | null
+    data?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PastBuyerUncheckedUpdateWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    registeredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastAccessAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    acceptsOffers?: NullableBoolFieldUpdateOperationsInput | boolean | null
+    data?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PastBuyerUncheckedUpdateManyWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    registeredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastAccessAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    acceptsOffers?: NullableBoolFieldUpdateOperationsInput | boolean | null
+    data?: JsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MailingContactUpdateWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    optedOut?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MailingContactUncheckedUpdateWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    optedOut?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MailingContactUncheckedUpdateManyWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    optedOut?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PastPromoterUpdateWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    events?: EventUpdateManyWithoutPastPromotersNestedInput
+    venues?: VenueUpdateManyWithoutPastPromotersNestedInput
+  }
+
+  export type PastPromoterUncheckedUpdateWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    events?: EventUncheckedUpdateManyWithoutPastPromotersNestedInput
+    venues?: VenueUncheckedUpdateManyWithoutPastPromotersNestedInput
+  }
+
+  export type PastPromoterUncheckedUpdateManyWithoutOrganizationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type EventCreateManyVenueInput = {
     id?: string
     externalId?: string | null
@@ -166266,6 +174649,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -166332,6 +174716,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -166613,6 +174998,35 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     slug?: StringFieldUpdateOperationsInput | string
     capacity?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PastPromoterUpdateWithoutVenuesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutPastPromotersNestedInput
+    events?: EventUpdateManyWithoutPastPromotersNestedInput
+  }
+
+  export type PastPromoterUncheckedUpdateWithoutVenuesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    events?: EventUncheckedUpdateManyWithoutPastPromotersNestedInput
+  }
+
+  export type PastPromoterUncheckedUpdateManyWithoutVenuesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -168212,6 +176626,35 @@ export namespace Prisma {
     sortOrder?: IntFieldUpdateOperationsInput | number
   }
 
+  export type PastPromoterUpdateWithoutEventsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutPastPromotersNestedInput
+    venues?: VenueUpdateManyWithoutPastPromotersNestedInput
+  }
+
+  export type PastPromoterUncheckedUpdateWithoutEventsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    venues?: VenueUncheckedUpdateManyWithoutPastPromotersNestedInput
+  }
+
+  export type PastPromoterUncheckedUpdateManyWithoutEventsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    source?: StringFieldUpdateOperationsInput | string
+    externalId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type EventPromoterAccessUpdateWithoutEventInput = {
     id?: StringFieldUpdateOperationsInput | string
     createdById?: NullableStringFieldUpdateOperationsInput | string | null
@@ -168348,6 +176791,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
     artists?: EventArtistUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
   }
 
@@ -168414,6 +176858,7 @@ export namespace Prisma {
     inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
     buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
     artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    pastPromoters?: PastPromoterUncheckedUpdateManyWithoutEventsNestedInput
     promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
   }
 
@@ -169682,6 +178127,17 @@ export namespace Prisma {
     createdAt?: Date | string
   }
 
+  export type PushDeviceCreateManyUserInput = {
+    id?: string
+    platform: string
+    token: string
+    appVersion?: string | null
+    locale?: string | null
+    createdAt?: Date | string
+    lastSeenAt?: Date | string
+    disabledAt?: Date | string | null
+  }
+
   export type SessionCreateManyUserInput = {
     id?: string
     token: string
@@ -169964,6 +178420,39 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     eventId?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PushDeviceUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    platform?: StringFieldUpdateOperationsInput | string
+    token?: StringFieldUpdateOperationsInput | string
+    appVersion?: NullableStringFieldUpdateOperationsInput | string | null
+    locale?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PushDeviceUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    platform?: StringFieldUpdateOperationsInput | string
+    token?: StringFieldUpdateOperationsInput | string
+    appVersion?: NullableStringFieldUpdateOperationsInput | string | null
+    locale?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PushDeviceUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    platform?: StringFieldUpdateOperationsInput | string
+    token?: StringFieldUpdateOperationsInput | string
+    appVersion?: NullableStringFieldUpdateOperationsInput | string | null
+    locale?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastSeenAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    disabledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type SessionUpdateWithoutUserInput = {
@@ -171270,6 +179759,286 @@ export namespace Prisma {
     body?: StringFieldUpdateOperationsInput | string
     internal?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type EventUpdateWithoutPastPromotersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    slug?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
+    genre?: NullableStringFieldUpdateOperationsInput | string | null
+    rating?: NullableStringFieldUpdateOperationsInput | string | null
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    doorsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    status?: EnumEventStatusFieldUpdateOperationsInput | $Enums.EventStatus
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancelledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancellationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    announceAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesStartAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesEndAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rescheduledFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    scheduleNote?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesOrder?: NullableIntFieldUpdateOperationsInput | number | null
+    minPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    maxPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    holdableCapacity?: NullableIntFieldUpdateOperationsInput | number | null
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    transferAllowed?: BoolFieldUpdateOperationsInput | boolean
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    nonTransferable?: BoolFieldUpdateOperationsInput | boolean
+    holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: BoolFieldUpdateOperationsInput | boolean
+    surgeThreshold?: FloatFieldUpdateOperationsInput | number
+    surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutEventsNestedInput
+    venue?: VenueUpdateOneRequiredWithoutEventsNestedInput
+    series?: EventSeriesUpdateOneWithoutEventsNestedInput
+    offers?: OfferUpdateManyWithoutEventNestedInput
+    tickets?: TicketUpdateManyWithoutEventNestedInput
+    orders?: OrderUpdateManyWithoutEventNestedInput
+    dynamicPrices?: DynamicPriceUpdateManyWithoutEventNestedInput
+    pricingRecommendations?: PricingRecommendationUpdateManyWithoutEventNestedInput
+    reviews?: ReviewUpdateManyWithoutEventNestedInput
+    fraudFlags?: FraudFlagUpdateManyWithoutEventNestedInput
+    seatMap?: EventSeatMapUpdateOneWithoutEventNestedInput
+    disclosures?: EventDisclosureUpdateManyWithoutEventNestedInput
+    holds?: SeatHoldUpdateManyWithoutEventNestedInput
+    waitlistEntries?: WaitlistEntryUpdateManyWithoutEventNestedInput
+    seasonPassEvents?: SeasonPassEventUpdateManyWithoutEventNestedInput
+    salePhases?: SalePhaseUpdateManyWithoutEventNestedInput
+    inventoryBlocks?: InventoryBlockUpdateManyWithoutEventNestedInput
+    buyerTypes?: EventBuyerTypeUpdateManyWithoutEventNestedInput
+    artists?: EventArtistUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUpdateManyWithoutEventNestedInput
+  }
+
+  export type EventUncheckedUpdateWithoutPastPromotersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    slug?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    venueId?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
+    genre?: NullableStringFieldUpdateOperationsInput | string | null
+    rating?: NullableStringFieldUpdateOperationsInput | string | null
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    doorsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    status?: EnumEventStatusFieldUpdateOperationsInput | $Enums.EventStatus
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancelledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancellationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    announceAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesStartAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesEndAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rescheduledFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    scheduleNote?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesId?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesOrder?: NullableIntFieldUpdateOperationsInput | number | null
+    minPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    maxPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    holdableCapacity?: NullableIntFieldUpdateOperationsInput | number | null
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    transferAllowed?: BoolFieldUpdateOperationsInput | boolean
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    nonTransferable?: BoolFieldUpdateOperationsInput | boolean
+    holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: BoolFieldUpdateOperationsInput | boolean
+    surgeThreshold?: FloatFieldUpdateOperationsInput | number
+    surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    offers?: OfferUncheckedUpdateManyWithoutEventNestedInput
+    tickets?: TicketUncheckedUpdateManyWithoutEventNestedInput
+    orders?: OrderUncheckedUpdateManyWithoutEventNestedInput
+    dynamicPrices?: DynamicPriceUncheckedUpdateManyWithoutEventNestedInput
+    pricingRecommendations?: PricingRecommendationUncheckedUpdateManyWithoutEventNestedInput
+    reviews?: ReviewUncheckedUpdateManyWithoutEventNestedInput
+    fraudFlags?: FraudFlagUncheckedUpdateManyWithoutEventNestedInput
+    seatMap?: EventSeatMapUncheckedUpdateOneWithoutEventNestedInput
+    disclosures?: EventDisclosureUncheckedUpdateManyWithoutEventNestedInput
+    holds?: SeatHoldUncheckedUpdateManyWithoutEventNestedInput
+    waitlistEntries?: WaitlistEntryUncheckedUpdateManyWithoutEventNestedInput
+    seasonPassEvents?: SeasonPassEventUncheckedUpdateManyWithoutEventNestedInput
+    salePhases?: SalePhaseUncheckedUpdateManyWithoutEventNestedInput
+    inventoryBlocks?: InventoryBlockUncheckedUpdateManyWithoutEventNestedInput
+    buyerTypes?: EventBuyerTypeUncheckedUpdateManyWithoutEventNestedInput
+    artists?: EventArtistUncheckedUpdateManyWithoutEventNestedInput
+    promoterAccess?: EventPromoterAccessUncheckedUpdateManyWithoutEventNestedInput
+  }
+
+  export type EventUncheckedUpdateManyWithoutPastPromotersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    slug?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    venueId?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
+    genre?: NullableStringFieldUpdateOperationsInput | string | null
+    rating?: NullableStringFieldUpdateOperationsInput | string | null
+    startsAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    endsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    doorsAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    status?: EnumEventStatusFieldUpdateOperationsInput | $Enums.EventStatus
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancelledAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cancellationReason?: NullableStringFieldUpdateOperationsInput | string | null
+    announceAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesStartAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    salesEndAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    rescheduledFrom?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    scheduleNote?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesId?: NullableStringFieldUpdateOperationsInput | string | null
+    seriesOrder?: NullableIntFieldUpdateOperationsInput | number | null
+    minPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    maxPrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    holdableCapacity?: NullableIntFieldUpdateOperationsInput | number | null
+    allowResale?: BoolFieldUpdateOperationsInput | boolean
+    transferAllowed?: BoolFieldUpdateOperationsInput | boolean
+    refundable?: BoolFieldUpdateOperationsInput | boolean
+    nonTransferable?: BoolFieldUpdateOperationsInput | boolean
+    holdExpiration?: IntFieldUpdateOperationsInput | number
+    ticketVatTreatment?: EnumTicketVatTreatmentFieldUpdateOperationsInput | $Enums.TicketVatTreatment
+    municipalTaxRate?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    enableDynamic?: BoolFieldUpdateOperationsInput | boolean
+    surgeThreshold?: FloatFieldUpdateOperationsInput | number
+    surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    metadata?: NullableJsonNullValueInput | InputJsonValue
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type VenueUpdateWithoutPastPromotersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: StringFieldUpdateOperationsInput | string
+    city?: StringFieldUpdateOperationsInput | string
+    state?: StringFieldUpdateOperationsInput | string
+    country?: StringFieldUpdateOperationsInput | string
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    accessibilitySeats?: IntFieldUpdateOperationsInput | number
+    premiumSeats?: IntFieldUpdateOperationsInput | number
+    generalSeats?: IntFieldUpdateOperationsInput | number
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    organization?: OrganizationUpdateOneRequiredWithoutVenuesNestedInput
+    events?: EventUpdateManyWithoutVenueNestedInput
+    layouts?: VenueLayoutUpdateManyWithoutVenueNestedInput
+    seasonPasses?: SeasonPassUpdateManyWithoutVenueNestedInput
+    eventSeries?: EventSeriesUpdateManyWithoutVenueNestedInput
+    blackouts?: VenueBlackoutUpdateManyWithoutVenueNestedInput
+    accessZones?: AccessZoneUpdateManyWithoutVenueNestedInput
+  }
+
+  export type VenueUncheckedUpdateWithoutPastPromotersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: StringFieldUpdateOperationsInput | string
+    city?: StringFieldUpdateOperationsInput | string
+    state?: StringFieldUpdateOperationsInput | string
+    country?: StringFieldUpdateOperationsInput | string
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    accessibilitySeats?: IntFieldUpdateOperationsInput | number
+    premiumSeats?: IntFieldUpdateOperationsInput | number
+    generalSeats?: IntFieldUpdateOperationsInput | number
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    events?: EventUncheckedUpdateManyWithoutVenueNestedInput
+    layouts?: VenueLayoutUncheckedUpdateManyWithoutVenueNestedInput
+    seasonPasses?: SeasonPassUncheckedUpdateManyWithoutVenueNestedInput
+    eventSeries?: EventSeriesUncheckedUpdateManyWithoutVenueNestedInput
+    blackouts?: VenueBlackoutUncheckedUpdateManyWithoutVenueNestedInput
+    accessZones?: AccessZoneUncheckedUpdateManyWithoutVenueNestedInput
+  }
+
+  export type VenueUncheckedUpdateManyWithoutPastPromotersInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    externalId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    slug?: StringFieldUpdateOperationsInput | string
+    description?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: StringFieldUpdateOperationsInput | string
+    city?: StringFieldUpdateOperationsInput | string
+    state?: StringFieldUpdateOperationsInput | string
+    country?: StringFieldUpdateOperationsInput | string
+    postalCode?: NullableStringFieldUpdateOperationsInput | string | null
+    latitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    longitude?: NullableFloatFieldUpdateOperationsInput | number | null
+    timezone?: StringFieldUpdateOperationsInput | string
+    totalCapacity?: IntFieldUpdateOperationsInput | number
+    accessibilitySeats?: IntFieldUpdateOperationsInput | number
+    premiumSeats?: IntFieldUpdateOperationsInput | number
+    generalSeats?: IntFieldUpdateOperationsInput | number
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    image?: NullableStringFieldUpdateOperationsInput | string | null
+    boxOfficeHours?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
 

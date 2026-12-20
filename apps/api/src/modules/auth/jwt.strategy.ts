@@ -80,7 +80,7 @@ export const AUTH_CACHE_TTL_MS = (() => {
  * la fila de User refresca `updatedAt`. Reduce la precisión de la revocación
  * por `updatedAt` a un minuto, lo cual es irrelevante frente al TTL de sesión.
  */
-const TOKEN_ISSUANCE_SKEW_SECONDS = 60;
+export const TOKEN_ISSUANCE_SKEW_SECONDS = 60;
 
 const snapshotCache = new Map<string, { snapshot: AuthSnapshot | null; expiresAt: number }>();
 

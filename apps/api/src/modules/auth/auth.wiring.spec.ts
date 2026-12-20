@@ -7,6 +7,7 @@ import { AccountDeletionService } from './account-deletion.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { EmailCodeLoginService } from './email-code-login.service';
+import { SessionRefreshService } from './session-refresh.service';
 import { RedisService } from '../../common/redis.service';
 import { MailService } from '../notification/mail.service';
 import { InvitationsService } from './invitations.service';
@@ -31,6 +32,7 @@ describe('AuthModule · cableado de Google, Apple y eliminar cuenta', () => {
         SocialAuthService,
         AccountDeletionService,
         EmailCodeLoginService,
+        SessionRefreshService,
         { provide: RedisService, useValue: {} },
         { provide: MailService, useValue: {} },
         { provide: PrismaService, useValue: {} },

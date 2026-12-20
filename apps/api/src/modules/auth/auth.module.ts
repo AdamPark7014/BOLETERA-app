@@ -13,6 +13,7 @@ import { InvitationsService } from './invitations.service';
 import { JwtStrategy } from './jwt.strategy';
 import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard';
 import { EmailCodeLoginService } from './email-code-login.service';
+import { SessionRefreshService } from './session-refresh.service';
 import { OrgAccessGuard } from './org-access.guard';
 import { EventOrgAccessGuard } from './event-org-access.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -47,6 +48,7 @@ import { requireJwtSecret } from './jwt-secret';
   controllers: [AuthController, StreamTicketController],
   providers: [
     EmailCodeLoginService,
+    SessionRefreshService,
     // El inquilino se fija en el contexto asíncrono para TODA la petición.
     // Es defensa que no depende de recordar un guard al añadir una ruta: los
     // servicios pueden exigir `requireOrganization()` estén donde estén.

@@ -810,6 +810,40 @@ export function loginCodeEmail(ctx: {
   };
 }
 
+/**
+ * Aviso del organizador a quienes tienen boletos de un evento (cambio de hora, de
+ * puerta, recomendaciones). El texto lo escribe el organizador; va como párrafos.
+ */
+export function eventAnnouncementEmail(ctx: {
+  eventTitle: string;
+  subject: string;
+  message: string;
+  eventUrl?: string | null;
+}): EmailDocument {
+  const paragraphs = ctx.message
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  return {
+    subject: `${ctx.subject} · ${ctx.eventTitle}`,
+    preheader: paragraphs[0]?.slice(0, 120) ?? ctx.eventTitle,
+    heading: ctx.subject,
+    blocks: [
+      ...paragraphs.map((text) => ({ kind: 'paragraph' as const, text })),
+      ...(ctx.eventUrl
+        ? [{ kind: 'cta' as const, url: ctx.eventUrl, label: 'Ver el evento' }]
+        : []),
+      {
+        kind: 'paragraph' as const,
+        muted: true,
+        text: `Te escribimos porque tienes boletos para ${ctx.eventTitle}.`,
+      },
+    ],
+    footerNote: 'Aviso del organizador del evento.',
+  };
+}
+
 export function ticketTransferEmail(ctx: {
   eventTitle: string;
   transferCode: string;

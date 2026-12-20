@@ -32,6 +32,7 @@ import {
   summarizeGateTraffic,
   ticketIsInside,
 } from './access.flow';
+import { SCAN_REASON_ENTRY_UNDONE, UNDO_ENTRY_WINDOW_MS, readAccessConfig } from './access.ops';
 
 /** Identidad del solicitante. Siempre sale del JWT, nunca del cuerpo (F2-14). */
 export type Requester = {
@@ -929,6 +930,127 @@ export class AccessService {
         }))
         .sort((a, b) => b.inside - a.inside || b.admitted - a.admitted),
       at: now.toISOString(),
+    };
+  }
+
+  /**
+   * Puertas de la función: las zonas de acceso del recinto con su regla del evento
+   * (`metadata.access.gates`). La app las muestra para que el portero elija «mi puerta»
+   * y mande `zoneId` al escanear (Adam, 20-12-2026).
+   */
+  async listGates(eventId: string, scope: { organizationId?: string | null; role?: string }) {
+    await this.assertGateEvent(eventId, scope.organizationId, scope.role);
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { venueId: true, metadata: true },
+    });
+    const zones = event
+      ? await this.prisma.accessZone.findMany({
+          where: { venueId: event.venueId },
+          select: { id: true, name: true, slug: true, capacity: true },
+          orderBy: { name: 'asc' },
+        })
+      : [];
+    const cfg = readAccessConfig(event?.metadata);
+    return {
+      eventId,
+      /** true si el evento tiene reglas por puerta: entonces conviene mandar `zoneId`. */
+      gateRules: Object.keys(cfg.gates).length > 0,
+      gates: zones.map((z) => {
+        const rule = cfg.gates[z.id];
+        return {
+          id: z.id,
+          name: z.name,
+          slug: z.slug,
+          capacity: z.capacity,
+          label: rule?.label ?? z.name,
+          allowedZones: rule?.allowedZones ?? [],
+          allowedTicketTypes: rule?.allowedTicketTypes ?? [],
+          allowedSections: rule?.allowedSections ?? [],
+        };
+      }),
+    };
+  }
+
+  /**
+   * Deshacer una entrada marcada por error (Adam, 20-12-2026). Solo la última acción
+   * del boleto, solo si fue entrada o reingreso, dentro de 10 minutos y por quien la
+   * marcó (o un ADMIN de la organización). El escaneo no se borra: queda como
+   * `ENTRY_UNDONE` sin éxito, así los conteos lo ignoran y la historia se conserva.
+   */
+  async undoEntry(params: {
+    eventId: string;
+    ticketId: string;
+    reason?: string;
+    userId: string;
+    scannerOrganizationId?: string | null;
+    scannerRole?: string;
+    now?: Date;
+  }) {
+    if (typeof params.ticketId !== 'string' || !params.ticketId || params.ticketId.length > 64) {
+      throw new BadRequestException('ticketId inválido');
+    }
+    await this.assertGateEvent(params.eventId, params.scannerOrganizationId, params.scannerRole);
+    const ticket = await this.prisma.ticket.findUnique({
+      where: { id: params.ticketId },
+      select: { id: true, eventId: true, status: true, code: true },
+    });
+    if (!ticket || ticket.eventId !== params.eventId) {
+      throw new NotFoundException('Boleto no encontrado en esta función');
+    }
+    const last = await this.prisma.ticketScan.findFirst({
+      where: { ticketId: ticket.id, success: true },
+      orderBy: { scannedAt: 'desc' },
+      select: { id: true, reason: true, scannedAt: true, scannedBy: true },
+    });
+    if (!last || !isEntryReason(last.reason)) {
+      throw new ConflictException('La última acción de este boleto no es una entrada.');
+    }
+    const now = params.now ?? new Date();
+    if (now.getTime() - last.scannedAt.getTime() > UNDO_ENTRY_WINDOW_MS) {
+      throw new ConflictException(
+        'Solo se puede deshacer en los primeros 10 minutos. Pide a un supervisor que lo revise.'
+      );
+    }
+    const isAdmin = params.scannerRole === 'ADMIN' || params.scannerRole === 'SUPER_ADMIN';
+    if (!isAdmin && last.scannedBy && last.scannedBy !== params.userId) {
+      throw new ForbiddenException('Solo quien marcó la entrada o un administrador la deshace.');
+    }
+
+    const reentry = last.reason === SCAN_REASON_REENTRY;
+    await this.prisma.$transaction(async (tx) => {
+      // Candado: si otro ya lo deshizo, esta llamada no encuentra el escaneo con éxito.
+      const undone = await tx.ticketScan.updateMany({
+        where: { id: last.id, success: true },
+        data: { success: false, reason: SCAN_REASON_ENTRY_UNDONE },
+      });
+      if (undone.count === 0) {
+        throw new ConflictException('Esta entrada ya se deshizo.');
+      }
+      if (!reentry) {
+        await tx.ticket.updateMany({
+          where: { id: ticket.id, status: TicketStatus.USED },
+          data: { status: TicketStatus.SOLD, usedAt: null, checkedInAt: null },
+        });
+      }
+    });
+    await this.audit.log({
+      action: 'ticket.entry_undone',
+      entityType: 'Ticket',
+      entityId: ticket.id,
+      userId: params.userId,
+      metadata: {
+        scanId: last.id,
+        was: last.reason ?? SCAN_REASON_ENTRY,
+        reason: String(params.reason ?? '').slice(0, 200) || null,
+      },
+    });
+    return {
+      ok: true,
+      ticketId: ticket.id,
+      ticketCode: ticket.code,
+      status: reentry ? TicketStatus.USED : TicketStatus.SOLD,
+      undone: reentry ? ('REENTRY' as const) : ('ENTRY' as const),
     };
   }
 

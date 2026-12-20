@@ -875,6 +875,18 @@ exports.Prisma.CartScalarFieldEnum = {
   expiresAt: 'expiresAt'
 };
 
+exports.Prisma.PushDeviceScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  platform: 'platform',
+  token: 'token',
+  appVersion: 'appVersion',
+  locale: 'locale',
+  createdAt: 'createdAt',
+  lastSeenAt: 'lastSeenAt',
+  disabledAt: 'disabledAt'
+};
+
 exports.Prisma.WishlistScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -1388,6 +1400,40 @@ exports.Prisma.VaultSecretScalarFieldEnum = {
   keyVersion: 'keyVersion',
   rotatedAt: 'rotatedAt',
   rotatedById: 'rotatedById',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.PastBuyerScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  source: 'source',
+  externalId: 'externalId',
+  email: 'email',
+  firstName: 'firstName',
+  lastName: 'lastName',
+  phone: 'phone',
+  postalCode: 'postalCode',
+  registeredAt: 'registeredAt',
+  lastAccessAt: 'lastAccessAt',
+  acceptsOffers: 'acceptsOffers',
+  data: 'data',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.MailingContactScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  email: 'email',
+  optedOut: 'optedOut',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.PastPromoterScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  source: 'source',
+  externalId: 'externalId',
+  name: 'name',
   createdAt: 'createdAt'
 };
 
@@ -1918,6 +1964,7 @@ exports.Prisma.ModelName = {
   EventAnalytics: 'EventAnalytics',
   PromoterPayout: 'PromoterPayout',
   Cart: 'Cart',
+  PushDevice: 'PushDevice',
   Wishlist: 'Wishlist',
   Review: 'Review',
   WaitlistEntry: 'WaitlistEntry',
@@ -1950,7 +1997,10 @@ exports.Prisma.ModelName = {
   RoomThread: 'RoomThread',
   RoomMessage: 'RoomMessage',
   ClientAccount: 'ClientAccount',
-  VaultSecret: 'VaultSecret'
+  VaultSecret: 'VaultSecret',
+  PastBuyer: 'PastBuyer',
+  MailingContact: 'MailingContact',
+  PastPromoter: 'PastPromoter'
 };
 
 /**

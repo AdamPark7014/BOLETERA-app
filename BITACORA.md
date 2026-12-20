@@ -3,6 +3,32 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 01:30 (México) · claude-code · API: siete funciones que pedía la app para llegar a 10 (sin desplegar)
+
+Adam: «Continúa llevándolo a 10… hay muchos detallitos de funciones que faltan». Lista de la app:
+`C:\dev\datos\capataz\boletera-app\2026-12-20-funciones-faltantes\FALTANTES.md` (piezas de clase B).
+
+1. **Cartera con el estado del evento**: `orders/mine/wallet` y `orders/:id/wallet` traen `status`, `cancelledAt`,
+   `cancellationReason`, `rescheduledFrom`, `doorsAt` y `notice` (`CANCELLED` / `RESCHEDULED` / null).
+2. **Puertas**: `GET access/events/:eventId/gates` (zonas del recinto con su regla y `gateRules`), para mandar `zoneId`.
+3. **Versión mínima**: `GET app/config?platform=android&version=2.0.1` → `status` OK / UPDATE_AVAILABLE /
+   UPDATE_REQUIRED (variables `APP_MIN_VERSION_*`, `APP_LATEST_VERSION_*`, `APP_STORE_URL_*`; vacías = sin mínimo).
+   **Renovar sesión**: login, código y Google/Apple devuelven además `refreshToken` (30 días, uso único);
+   `POST auth/refresh {refreshToken}` da un par nuevo. «Cerrar sesión en todos» y la baja lo invalidan.
+4. **Favoritos**: `GET/PUT me/favorites`, `POST/DELETE me/favorites/:eventId` sobre `Wishlist` (solo eventos publicados).
+5. **Teléfonos para push**: tabla `PushDevice` (migración `20261220060000_push_devices`) y `GET/POST/DELETE me/devices`.
+   No envía nada: Firebase y APNs esperan las llaves de Adam. Se borran al eliminar la cuenta.
+6. **Deshacer entrada**: `POST access/events/:eventId/undo-entry {ticketId, reason?}`; solo la última entrada o reingreso,
+   10 min, quien la marcó o ADMIN. El escaneo queda `ENTRY_UNDONE` (no se borra) y se audita.
+7. **Aviso a compradores** (`POST admin/events/:eventId/announcements`, `GET …/announcements/audience`) y **cortesías por
+   correo** (`POST admin/events/:eventId/courtesies`, solo ADMIN). Candado `BUYER_EMAILS_ENABLED` apagado: sin él, o sin
+   `send: true`, solo regresan la vista previa (cuántos y a quién, enmascarado). Nada sale a clientes sin el sí de Adam.
+
+- Verificado: jest completo 1,016 pruebas en verde (nuevas en `modules/app-config/funciones-faltantes.spec.ts`), tsc
+  0 errores, eslint 0 errores. Cliente de Prisma regenerado y en el commit (el servidor no lo genera).
+- Pendiente: desplegar con el sí de Adam (lleva migración); la app debe usar estas rutas; al desplegar, cargar
+  `APP_MIN_VERSION_*` cuando haya versión en tienda.
+
 ## 20-12-2026, 12:30 (México) · claude-code · Android comprador, Fase 1 del sistema v2 (sin desplegar, sin publicar)
 
 Encargo de Adam: la jerarquía visual de la app nativa estaba en 2/10; aprobó el sistema v2 y «aplica todo de la forma más profesional».

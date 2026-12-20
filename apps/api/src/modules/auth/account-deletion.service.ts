@@ -548,6 +548,8 @@ export class AccountDeletionService {
     await tx.waitlistEntry.deleteMany({ where: { email: original } });
     await tx.review.updateMany({ where: { userId: user.id }, data: { comment: null } });
     await tx.wishlist.deleteMany({ where: { userId: user.id } });
+    // Sus teléfonos dejan de recibir avisos (20-12-2026).
+    await tx.pushDevice.deleteMany({ where: { userId: user.id } });
     await tx.cart.deleteMany({ where: { userId: user.id } });
 
     // Acceso: sesiones, permisos y portal de promotor fuera.

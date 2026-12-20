@@ -3,6 +3,10 @@
 export const SCAN_REASON_ENTRY = 'ENTRY';
 export const SCAN_REASON_EXIT = 'EXIT';
 export const SCAN_REASON_REENTRY = 'REENTRY';
+/** Entrada marcada por error y deshecha en la puerta (no cuenta como éxito). */
+export const SCAN_REASON_ENTRY_UNDONE = 'ENTRY_UNDONE';
+/** Plazo para deshacer una entrada desde la puerta. */
+export const UNDO_ENTRY_WINDOW_MS = 10 * 60_000;
 
 export type AccessGateRule = {
   allowedZones?: string[];

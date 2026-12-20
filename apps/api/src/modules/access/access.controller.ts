@@ -74,6 +74,38 @@ export class AccessController {
     });
   }
 
+  /** Puertas de la función para elegir «mi puerta» y mandar `zoneId` al escanear. */
+  @Get('events/:eventId/gates')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...GATE_ROLES)
+  @ApiBearerAuth()
+  gates(@Request() req: { user: JwtUser }, @Param('eventId') eventId: string) {
+    return this.access.listGates(eventId, {
+      organizationId: req.user.organizationId ?? null,
+      role: req.user.role,
+    });
+  }
+
+  /** Deshace la última entrada de un boleto marcada por error (10 min, quien la marcó o ADMIN). */
+  @Post('events/:eventId/undo-entry')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...GATE_ROLES)
+  @ApiBearerAuth()
+  undoEntry(
+    @Request() req: { user: JwtUser },
+    @Param('eventId') eventId: string,
+    @Body() body: { ticketId?: string; reason?: string }
+  ) {
+    return this.access.undoEntry({
+      eventId,
+      ticketId: String(body?.ticketId ?? ''),
+      reason: body?.reason,
+      userId: req.user.sub,
+      scannerOrganizationId: req.user.organizationId ?? null,
+      scannerRole: req.user.role,
+    });
+  }
+
   /** Búsqueda manual por nombre, correo o folio (quien no trae el teléfono). */
   @Get('events/:eventId/lookup')
   @UseGuards(JwtAuthGuard, RolesGuard)

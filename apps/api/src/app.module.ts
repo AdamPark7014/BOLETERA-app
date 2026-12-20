@@ -1,3 +1,7 @@
+import { BuyerOutreachModule } from './modules/buyer-outreach/buyer-outreach.module';
+import { FavoritesModule } from './modules/favorites/favorites.module';
+import { PushDevicesModule } from './modules/push-devices/push-devices.module';
+import { AppConfigModule } from './modules/app-config/app-config.module';
 import { Logger, Module } from '@nestjs/common';
 import { clientIp } from './common/client-ip';
 import { APP_GUARD } from '@nestjs/core';
@@ -291,6 +295,10 @@ import { PromoterPortalModule } from './modules/promoter-portal/promoter-portal.
 
     // Core Modules
     AuthModule,
+    AppConfigModule,
+    FavoritesModule,
+    PushDevicesModule,
+    BuyerOutreachModule,
     DiscoveryModule,
     InventoryModule,
     PricingModule,

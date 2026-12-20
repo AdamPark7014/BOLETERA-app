@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
   BadRequestException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
@@ -112,6 +112,13 @@ export function validatePasswordlessRegistration(data: {
   return { email, firstName, lastName, phone };
 }
 
+export const REFRESH_TOKEN_PURPOSE = 'refresh';
+
+/** Vida del token de renovación: 30 días por omisión (`JWT_REFRESH_EXPIRATION`). */
+export function refreshTokenTtl(): JwtSignOptions['expiresIn'] {
+  return (process.env.JWT_REFRESH_EXPIRATION || '30d') as JwtSignOptions['expiresIn'];
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -174,8 +181,16 @@ export class AuthService {
       organizationId: user.organizationId,
     };
     const accessToken = this.jwt.sign(payload);
+    // Renovar sin volver a entrar (Adam, 20-12-2026: un turno largo caía en «entra de
+    // nuevo» a las 2 h). Token aparte, de propósito único: JwtStrategy lo rechaza como
+    // acceso y `auth/refresh` lo cambia una sola vez por un par nuevo.
+    const refreshToken = this.jwt.sign(
+      { sub: user.id, purpose: REFRESH_TOKEN_PURPOSE, jti: randomBytes(16).toString('hex') },
+      { expiresIn: refreshTokenTtl() }
+    );
     return {
       accessToken,
+      refreshToken,
       user: {
         id: user.id,
         email: user.email,

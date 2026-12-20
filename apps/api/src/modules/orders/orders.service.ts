@@ -130,6 +130,52 @@ export function newOrderFolio(): string {
   return `ORD-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`;
 }
 
+/** Campos del evento que la cartera necesita para avisar de cancelación o cambio de fecha. */
+const WALLET_EVENT_SELECT = {
+  id: true,
+  title: true,
+  startsAt: true,
+  doorsAt: true,
+  status: true,
+  cancelledAt: true,
+  cancellationReason: true,
+  rescheduledFrom: true,
+  venue: { select: { id: true, name: true } },
+} as const;
+
+type WalletEventRow = {
+  id: string;
+  title: string;
+  startsAt: Date;
+  doorsAt: Date | null;
+  status: string;
+  cancelledAt: Date | null;
+  cancellationReason: string | null;
+  rescheduledFrom: Date | null;
+  venue: { id: string; name: string } | null;
+};
+
+/**
+ * Evento tal como lo pinta la cartera (Adam, 20-12-2026: la app no avisaba si el evento
+ * se canceló o cambió de fecha). `notice` es el aviso listo para mostrar; null = sin cambios.
+ */
+export function walletEventView(e: WalletEventRow) {
+  const cancelled = e.status === 'CANCELLED';
+  const rescheduled = !cancelled && e.rescheduledFrom != null;
+  return {
+    id: e.id,
+    title: e.title,
+    startsAt: e.startsAt,
+    doorsAt: e.doorsAt,
+    venue: e.venue?.name ?? null,
+    status: e.status,
+    cancelledAt: e.cancelledAt,
+    cancellationReason: e.cancellationReason,
+    rescheduledFrom: e.rescheduledFrom,
+    notice: cancelled ? ('CANCELLED' as const) : rescheduled ? ('RESCHEDULED' as const) : null,
+  };
+}
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -1861,14 +1907,21 @@ export class OrdersService {
       order.items.flatMap((item) => item.tickets.map((t) => [t.id, item.buyerTypeName] as const))
     );
 
+    const eventRow = await this.prisma.event.findUnique({
+      where: { id: order.eventId },
+      select: WALLET_EVENT_SELECT,
+    });
+
     return {
       publicId: order.publicId,
-      event: {
-        id: order.eventId,
-        title: order.event.title,
-        startsAt: order.event.startsAt,
-        venue: order.event.venue?.name ?? null,
-      },
+      event: eventRow
+        ? walletEventView(eventRow)
+        : {
+            id: order.eventId,
+            title: order.event.title,
+            startsAt: order.event.startsAt,
+            venue: order.event.venue?.name ?? null,
+          },
       /** Segundos que dura cada ventana; el telefono usa el mismo valor. */
       rotationSeconds: QR_ROTATION_SECONDS,
       tickets: tickets.map((t) => {
@@ -1913,14 +1966,7 @@ export class OrdersService {
         status: { in: [TicketStatus.SOLD, TicketStatus.USED] },
       },
       include: {
-        event: {
-          select: {
-            id: true,
-            title: true,
-            startsAt: true,
-            venue: { select: { id: true, name: true } },
-          },
-        },
+        event: { select: WALLET_EVENT_SELECT },
         offer: { select: { zone: true } },
         orderItem: { select: { buyerTypeName: true } },
       },
@@ -1958,12 +2004,7 @@ export class OrdersService {
     return {
       rotationSeconds: QR_ROTATION_SECONDS,
       events: [...porEvento.values()].map(({ event, tickets: ts }) => ({
-        event: {
-          id: event.id,
-          title: event.title,
-          startsAt: event.startsAt,
-          venue: event.venue?.name ?? null,
-        },
+        event: walletEventView(event),
         tickets: ts.map((t) => {
           const accessZones = event.venue?.id ? (zonesByVenue.get(event.venue.id) ?? []) : [];
           const fields = walletTicketFields(

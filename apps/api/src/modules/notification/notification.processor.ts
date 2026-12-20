@@ -17,6 +17,7 @@ import {
   fraudAlertEmail,
   orderConfirmationEmail,
   passwordResetEmail,
+  eventAnnouncementEmail,
   paymentPendingEmail,
   paymentReceivedEmail,
   payoutReadyEmail,
@@ -812,6 +813,13 @@ export class NotificationProcessor {
           return passwordResetEmail({
             firstName: (d.firstName as string) ?? null,
             resetUrl: String(d.resetUrl ?? this.webUrl()),
+          });
+        case 'event-announcement':
+          return eventAnnouncementEmail({
+            eventTitle: String(d.eventTitle ?? 'tu evento'),
+            subject: String(d.subject ?? 'Aviso del evento'),
+            message: String(d.message ?? ''),
+            eventUrl: (d.eventUrl as string) ?? null,
           });
         case 'ticket-transfer':
           return ticketTransferEmail({

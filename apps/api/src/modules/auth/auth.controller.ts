@@ -17,6 +17,7 @@ import type { Response } from 'express';
 import { AccountDeletionService, type DeleteAccountInput } from './account-deletion.service';
 import { AuthService } from './auth.service';
 import { EmailCodeLoginService } from './email-code-login.service';
+import { SessionRefreshService } from './session-refresh.service';
 import { InvitationsService } from './invitations.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { OrgAccessGuard } from './org-access.guard';
@@ -49,7 +50,8 @@ export class AuthController {
     private social: SocialAuthService,
     private socialProof: SocialProofService,
     private accountDeletion: AccountDeletionService,
-    private codeLogin: EmailCodeLoginService
+    private codeLogin: EmailCodeLoginService,
+    private sessionRefresh: SessionRefreshService
   ) {}
 
   @Post('login')
@@ -82,6 +84,13 @@ export class AuthController {
       return { ...sent, next: 'verify-code' as const };
     }
     return this.auth.register(body as never);
+  }
+
+  /** Cambia el token de renovación (uso único) por una sesión nueva, sin volver a entrar. */
+  @Post('refresh')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  refresh(@Body() body: { refreshToken?: string }) {
+    return this.sessionRefresh.refresh(body?.refreshToken);
   }
 
   /** Manda un código de 6 dígitos al correo para entrar sin contraseña. */

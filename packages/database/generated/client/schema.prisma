@@ -79,6 +79,9 @@ model Organization {
   seasonPasses    SeasonPass[]
   membershipPlans MembershipPlan[]
   artists         Artist[]
+  pastBuyers      PastBuyer[]
+  mailingContacts MailingContact[]
+  pastPromoters   PastPromoter[]
 
   // Audit
   createdAt DateTime @default(now())
@@ -131,8 +134,9 @@ model Venue {
   accessZones  AccessZone[]
 
   // Audit
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  pastPromoters PastPromoter[]
 
   @@index([organizationId])
   @@index([slug])
@@ -563,6 +567,7 @@ model Event {
   inventoryBlocks        InventoryBlock[]
   buyerTypes             EventBuyerType[]
   artists                EventArtist[]
+  pastPromoters          PastPromoter[]
   promoterAccess         EventPromoterAccess[]
 
   // Audit
@@ -1116,6 +1121,7 @@ model User {
   fraudFlags          FraudFlag[]           @relation("UserFraudFlags")
   cart                Cart?
   wishlist            Wishlist[]
+  pushDevices         PushDevice[]
   sessions            Session[]
   userPermissions     UserPermission[]
   promoterAccess      EventPromoterAccess[] @relation("PromoterAccessUser")
@@ -1515,6 +1521,28 @@ model Cart {
   items Json // Array of { offerId, quantity, addedAt }
 
   expiresAt DateTime
+
+  @@index([userId])
+}
+
+/// Teléfono de un usuario para avisos push (Adam, 20-12-2026). La estructura queda
+/// lista; el envío con Firebase (Android) y APNs (iOS) se conecta cuando Adam dé las
+/// llaves. Un token pertenece a un solo usuario: al entrar con otra cuenta se reasigna.
+model PushDevice {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// ANDROID o IOS.
+  platform   String    @db.VarChar(16)
+  /// Token de FCM o de APNs.
+  token      String    @unique @db.VarChar(512)
+  appVersion String?   @db.VarChar(32)
+  /// es-MX, en-US…
+  locale     String?   @db.VarChar(16)
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  /// Cuando el proveedor dice que el token ya no sirve, o el usuario cierra sesión.
+  disabledAt DateTime?
 
   @@index([userId])
 }
@@ -2811,4 +2839,64 @@ model VaultSecret {
   rotatedAt   DateTime      @default(now())
   rotatedById String?
   createdAt   DateTime      @default(now())
+}
+
+// ============================================================================
+// HISTORIAL DE OTRA BOLETERA (18-12-2026): compradores, correos y promotores
+// ============================================================================
+
+/// Ficha de un comprador traída del sistema anterior. Es archivo: no inicia sesión ni compra.
+model PastBuyer {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Sistema de origen (p. ej. «palco4») y su identificador ahí.
+  source         String
+  externalId     String
+  email          String?
+  firstName      String?
+  lastName       String?
+  phone          String?
+  postalCode     String?
+  registeredAt   DateTime?
+  lastAccessAt   DateTime?
+  /// Lo que dijo sobre recibir publicidad. Nulo: el origen no lo sabe.
+  acceptsOffers  Boolean?
+  /// La ficha completa tal como venía.
+  data           Json
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, source, externalId])
+  @@index([organizationId, email])
+  @@index([organizationId, registeredAt])
+}
+
+/// Lista de correo: un renglón por dirección, sin más datos de la persona.
+model MailingContact {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Siempre en minúsculas.
+  email          String
+  /// Dijo que no quiere publicidad, o se dio de baja: nunca sale en la lista.
+  optedOut       Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, email])
+  @@index([organizationId, optedOut])
+}
+
+/// Promotor del sistema anterior, con los eventos o recintos que tenía asignados.
+model PastPromoter {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  source         String
+  externalId     String
+  name           String
+  events         Event[]
+  venues         Venue[]
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, source, externalId])
 }
