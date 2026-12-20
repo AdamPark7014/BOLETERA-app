@@ -4,11 +4,13 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   Request,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { OrgAccessGuard, type OrgScopedRequest } from '../auth/org-access.guard';
@@ -36,6 +38,28 @@ export class TicketTransferController {
       toEmail: body.toEmail,
       message: body.message,
     });
+  }
+
+  /** Repartir varios boletos: `{ transfers: [{ ticketId, toEmail, message? }] }`. */
+  @Post('bulk')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiBearerAuth()
+  initiateMany(@CurrentUser() user: { sub: string }, @Body() body: { transfers?: unknown }) {
+    return this.transferService.initiateMany(user.sub, body?.transfers);
+  }
+
+  /** Nombre de quien va a entrar con el boleto: `{ name }`. */
+  @Patch('holder/:ticketId')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiBearerAuth()
+  setHolder(
+    @CurrentUser() user: { sub: string },
+    @Param('ticketId') ticketId: string,
+    @Body() body: { name?: string }
+  ) {
+    return this.transferService.setHolderName(ticketId, user.sub, body?.name);
   }
 
   @Post('accept')

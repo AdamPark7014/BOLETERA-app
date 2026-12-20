@@ -38,6 +38,9 @@ export async function currentHolderId(
   return orderUserId ?? null;
 }
 
+/** Boletos por reparto en un solo paso. */
+export const TRANSFER_BULK_MAX = 20;
+
 @Injectable()
 export class TicketTransferService {
   constructor(
@@ -157,6 +160,117 @@ export class TicketTransferService {
     });
 
     return transfer;
+  }
+
+  /**
+   * Repartir varios boletos de una vez (Adam, 20-12-2026): cada uno a su correo. Cada
+   * boleto pasa por las mismas reglas que `initiate`; si uno falla, los demás siguen y
+   * la respuesta dice cuál y por qué.
+   */
+  async initiateMany(
+    fromUserId: string,
+    items: unknown
+  ): Promise<{
+    sent: number;
+    failed: number;
+    results: Array<{ ticketId: string; ok: boolean; transferId?: string; error?: string }>;
+  }> {
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new BadRequestException('Agrega al menos un boleto para repartir.');
+    }
+    if (items.length > TRANSFER_BULK_MAX) {
+      throw new BadRequestException(`Máximo ${TRANSFER_BULK_MAX} boletos por envío.`);
+    }
+    const seen = new Set<string>();
+    const results: Array<{ ticketId: string; ok: boolean; transferId?: string; error?: string }> =
+      [];
+    for (const raw of items) {
+      const it = (raw ?? {}) as { ticketId?: unknown; toEmail?: unknown; message?: unknown };
+      const ticketId = typeof it.ticketId === 'string' ? it.ticketId : '';
+      if (!ticketId || ticketId.length > 64) {
+        results.push({ ticketId, ok: false, error: 'Boleto inválido' });
+        continue;
+      }
+      if (seen.has(ticketId)) {
+        results.push({ ticketId, ok: false, error: 'Boleto repetido en la lista' });
+        continue;
+      }
+      seen.add(ticketId);
+      try {
+        const t = await this.initiate({
+          ticketId,
+          fromUserId,
+          toEmail: typeof it.toEmail === 'string' ? it.toEmail : '',
+          message: typeof it.message === 'string' ? it.message : undefined,
+        });
+        results.push({ ticketId, ok: true, transferId: t.id });
+      } catch (error) {
+        results.push({
+          ticketId,
+          ok: false,
+          error: error instanceof Error ? error.message : 'No se pudo transferir',
+        });
+      }
+    }
+    const sent = results.filter((r) => r.ok).length;
+    return { sent, failed: results.length - sent, results };
+  }
+
+  /**
+   * Nombre del titular del boleto (el que ve la puerta y sale en el boleto). Solo quien
+   * porta hoy el boleto, mientras siga activo, antes del evento y si el evento permite
+   * cambiar de dueño: en un evento intransferible el nombre es parte del control.
+   */
+  async setHolderName(ticketId: string, userId: string, rawName: unknown) {
+    const name = String(rawName ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (name.length < 2 || name.length > 120) {
+      throw new BadRequestException('Escribe el nombre completo de quien va a entrar.');
+    }
+    const ticket = await this.prisma.ticket.findUnique({
+      where: { id: String(ticketId ?? '') },
+      select: {
+        id: true,
+        status: true,
+        buyerName: true,
+        event: {
+          select: {
+            startsAt: true,
+            transferAllowed: true,
+            nonTransferable: true,
+            organizationId: true,
+          },
+        },
+        orderItem: { select: { order: { select: { userId: true } } } },
+      },
+    });
+    if (!ticket) throw new NotFoundException('Boleto no encontrado');
+    const ownerId = await currentHolderId(this.prisma, ticket.id, ticket.orderItem?.order?.userId);
+    if (!ownerId || ownerId !== userId) {
+      throw new UnauthorizedException('No eres el dueño de este boleto');
+    }
+    if (ticket.status !== TicketStatus.SOLD) {
+      throw new BadRequestException('Solo se cambia el titular de un boleto activo.');
+    }
+    if (ticket.event.startsAt && ticket.event.startsAt.getTime() <= Date.now()) {
+      throw new BadRequestException('El evento ya empezó: el titular ya no se cambia.');
+    }
+    if (!ticket.event.transferAllowed || ticket.event.nonTransferable) {
+      throw new BadRequestException(
+        'En este evento el boleto es nominativo y no cambia de titular.'
+      );
+    }
+    await this.prisma.ticket.update({ where: { id: ticket.id }, data: { buyerName: name } });
+    await this.audit.log({
+      action: 'TICKET_HOLDER_RENAMED',
+      entityType: 'Ticket',
+      entityId: ticket.id,
+      organizationId: ticket.event.organizationId,
+      userId,
+      metadata: { from: ticket.buyerName ?? null, to: name },
+    });
+    return { ok: true, ticketId: ticket.id, holderName: name };
   }
 
   async accept(transferCode: string, toUserId: string) {

@@ -875,7 +875,7 @@ export class AccessService {
   ) {
     await this.assertGateEvent(eventId, scope.organizationId, scope.role);
     const since = new Date(now.getTime() - 10 * 60_000);
-    const [admitted, expected, allScans, recent] = await Promise.all([
+    const [admitted, expected, allScans, recent, wrongGate] = await Promise.all([
       this.prisma.ticket.count({ where: { eventId, status: 'USED' } }),
       this.prisma.ticket.count({
         where: { eventId, status: { in: ['SOLD', 'USED', 'RESOLD'] } },
@@ -893,7 +893,19 @@ export class AccessService {
         },
         select: { scannedAt: true, reason: true },
       }),
+      // Rebotes por puerta equivocada: dicen qué letrero o qué fila está mal puesto.
+      this.prisma.ticketScan.groupBy({
+        by: ['zoneId'],
+        where: { success: false, reason: 'Wrong gate', ticket: { eventId } },
+        _count: { _all: true },
+      }),
     ]);
+    const wrongByZone = new Map(
+      (wrongGate as Array<{ zoneId: string | null; _count: { _all: number } }>).map((w) => [
+        w.zoneId ?? null,
+        w._count._all,
+      ])
+    );
     const traffic = summarizeGateTraffic(
       allScans.map((s) => ({ zoneId: s.zoneId, reason: s.reason }))
     );
@@ -919,6 +931,7 @@ export class AccessService {
       insideNow: traffic.insideNow,
       exited: traffic.exited,
       lastTenMinutes: recent.length,
+      wrongGateTotal: [...wrongByZone.values()].reduce((a, b) => a + b, 0),
       perMinute,
       byGate: [...traffic.byZone.entries()]
         .map(([zoneId, row]) => ({
@@ -927,6 +940,7 @@ export class AccessService {
           admitted: row.entries,
           exited: row.exited,
           inside: row.inside,
+          wrongGate: wrongByZone.get(zoneId ?? null) ?? 0,
         }))
         .sort((a, b) => b.inside - a.inside || b.admitted - a.admitted),
       at: now.toISOString(),

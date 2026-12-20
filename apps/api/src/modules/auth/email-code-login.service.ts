@@ -122,6 +122,28 @@ export class EmailCodeLoginService {
   }
 
   async verifyCode(rawEmail: unknown, rawCode: unknown) {
+    const userId = await this.consumeCode(rawEmail, rawCode);
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.active)
+      throw new BadRequestException('El código venció o ya se usó. Pide uno nuevo.');
+    // El código prueba que el correo es suyo. `updatedAt` se conserva: entrar no es
+    // un cambio de cuenta y no debe cerrar las otras sesiones (ver AuthService.login).
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        lastLogin: new Date(),
+        ...(user.emailVerified ? {} : { emailVerified: true, emailVerifiedAt: new Date() }),
+        updatedAt: user.updatedAt,
+      },
+    });
+    return this.auth.issueSession(user);
+  }
+
+  /**
+   * Revisa y quema el código (uso único). Devuelve el id de la cuenta a la que se mandó.
+   * También lo usa «crear contraseña» en una cuenta que solo entraba con código.
+   */
+  async consumeCode(rawEmail: unknown, rawCode: unknown): Promise<string> {
     const email = normalizeLoginEmail(rawEmail);
     const code = String(rawCode ?? '').replace(/\D/g, '');
     if (code.length !== 6) throw new BadRequestException('Escribe los 6 dígitos del código.');
@@ -151,21 +173,7 @@ export class EmailCodeLoginService {
     // Uso único.
     await this.redis.del(this.codeKey(email));
     await this.redis.del(this.triesKey(email));
-
-    const user = await this.prisma.user.findUnique({ where: { id: stored.u } });
-    if (!user?.active)
-      throw new BadRequestException('El código venció o ya se usó. Pide uno nuevo.');
-    // El código prueba que el correo es suyo. `updatedAt` se conserva: entrar no es
-    // un cambio de cuenta y no debe cerrar las otras sesiones (ver AuthService.login).
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        lastLogin: new Date(),
-        ...(user.emailVerified ? {} : { emailVerified: true, emailVerifiedAt: new Date() }),
-        updatedAt: user.updatedAt,
-      },
-    });
-    return this.auth.issueSession(user);
+    return stored.u;
   }
 
   private codeKey(email: string) {

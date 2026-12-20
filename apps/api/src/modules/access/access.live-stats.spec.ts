@@ -31,6 +31,7 @@ describe('AccessService · totales en vivo', () => {
             { scannedAt: new Date(now.getTime() - 45_000), reason: 'ENTRY' },
             { scannedAt: new Date(now.getTime() - 5 * 60_000 - 1000), reason: 'ENTRY' },
           ]),
+        groupBy: jest.fn().mockResolvedValue([{ zoneId: 'z1', _count: { _all: 4 } }]),
       },
       accessZone: {
         findMany: jest.fn().mockResolvedValue([
@@ -63,7 +64,9 @@ describe('AccessService · totales en vivo', () => {
       admitted: 2,
       exited: 1,
       inside: 1,
+      wrongGate: 4,
     });
+    expect(stats.wrongGateTotal).toBe(4);
   });
 
   it('otra organización no ve los totales', async () => {

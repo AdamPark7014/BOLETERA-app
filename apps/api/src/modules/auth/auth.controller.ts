@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -18,6 +19,7 @@ import { AccountDeletionService, type DeleteAccountInput } from './account-delet
 import { AuthService } from './auth.service';
 import { EmailCodeLoginService } from './email-code-login.service';
 import { SessionRefreshService } from './session-refresh.service';
+import { AccountProfileService } from './account-profile.service';
 import { InvitationsService } from './invitations.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { OrgAccessGuard } from './org-access.guard';
@@ -51,7 +53,8 @@ export class AuthController {
     private socialProof: SocialProofService,
     private accountDeletion: AccountDeletionService,
     private codeLogin: EmailCodeLoginService,
-    private sessionRefresh: SessionRefreshService
+    private sessionRefresh: SessionRefreshService,
+    private profile: AccountProfileService
   ) {}
 
   @Post('login')
@@ -132,6 +135,34 @@ export class AuthController {
   @ApiBearerAuth()
   me(@Request() req: { user: { sub: string } }) {
     return this.auth.me(req.user.sub);
+  }
+
+  /** Editar nombre y celular: `{ fullName? | firstName?, lastName?, phone? }`. */
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiBearerAuth()
+  updateMe(
+    @Request() req: { user: { sub: string } },
+    @Body()
+    body: { fullName?: string; firstName?: string; lastName?: string; phone?: string | null }
+  ) {
+    return this.profile.update(req.user.sub, body ?? {});
+  }
+
+  /**
+   * Cambiar contraseña: `{ currentPassword, newPassword }`. Sin contraseña previa,
+   * `{ code, newPassword }` con el código de `auth/code/request`. Devuelve sesión nueva.
+   */
+  @Post('me/password')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiBearerAuth()
+  changePassword(
+    @Request() req: { user: { sub: string } },
+    @Body() body: { currentPassword?: string; newPassword?: string; code?: string }
+  ) {
+    return this.profile.changePassword(req.user.sub, body ?? {});
   }
 
   /**
