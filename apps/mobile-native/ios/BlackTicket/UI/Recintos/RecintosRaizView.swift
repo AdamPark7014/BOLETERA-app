@@ -7,10 +7,6 @@ import SwiftUI
 //
 // Lista de recintos → un recinto: el mapa en 2D, edición directa de una zona, chat con la IA, flujo de publicación.
 
-/// Lo que se le pasa al «Ver en 3D»: recibe el id y el nombre del recinto y devuelve el visor. Otro agente construye el visor
-/// (`UI/Visor3D`); mientras no lo conecten, el botón avisa que llega pronto.
-typealias ConstructorVista3DRecinto = (_ recintoId: String, _ nombre: String) -> AnyView
-
 /// Quién puede qué (igual que el API): ver y ajustar el mapa, o además usar la IA y el flujo de publicación.
 enum PermisosRecintos {
     static func puedeVer(rol: String?) -> Bool {
@@ -44,11 +40,8 @@ extension View {
 // MARK: Raíz
 
 struct RecintosRaizView: View {
-    /// El visor 3D del recinto (lo conecta quien construye `UI/Visor3D`). `nil` = el botón avisa que llega pronto.
-    var vista3D: ConstructorVista3DRecinto? = nil
-
     var body: some View {
-        RecintosListaContenido(vista3D: vista3D).pielRecintos()
+        RecintosListaContenido().pielRecintos()
     }
 }
 
@@ -59,7 +52,6 @@ private struct RecintosListaContenido: View {
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
 
-    let vista3D: ConstructorVista3DRecinto?
 
     @State private var servicio: RecintosServicio?
     @State private var modelo = RecintosListaModelo()
@@ -87,7 +79,7 @@ private struct RecintosListaContenido: View {
                     RecintoDetalleView(
                         recinto: recinto, servicio: servicio,
                         modelo: abiertos.editor(para: recinto, servicio: servicio, puedeUsarIA: PermisosRecintos.puedeUsarIA(rol: rol)),
-                        vista3D: vista3D, alCambiar: { (nuevo: RecintoResumen) in modelo.reemplazar(nuevo) })
+                        alCambiar: { (nuevo: RecintoResumen) in modelo.reemplazar(nuevo) })
                 }
             }
         }

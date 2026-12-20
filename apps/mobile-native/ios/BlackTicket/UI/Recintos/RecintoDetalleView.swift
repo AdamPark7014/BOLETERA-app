@@ -27,7 +27,6 @@ struct RecintoDetalleView: View {
     let recinto: RecintoResumen
     let servicio: RecintosServicio
     @Bindable var modelo: RecintoEditorModelo
-    let vista3D: ConstructorVista3DRecinto?
     let alCambiar: (RecintoResumen) -> Void
 
     @State private var hoja: Hoja?
@@ -80,7 +79,11 @@ struct RecintoDetalleView: View {
             Task { await modelo.cargar() }
         }
         .fullScreenCover(isPresented: $ver3D) {
-            if let vista3D { vista3D(recinto.id, recinto.nombre) }
+            if let mapa = modelo.docVisible {
+                Recinto3DHoja(
+                    nombre: recinto.nombre, doc: mapa,
+                    origen: modelo.propuesta != nil ? .propuesta : (modelo.sucio ? .sinGuardar : .guardado))
+            }
         }
     }
 
@@ -108,18 +111,15 @@ struct RecintoDetalleView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { hoja = nueva }
     }
 
+    /// El 3D enseña lo que hay en pantalla (la propuesta de la IA o los cambios sin guardar); no hace falta guardar primero.
     private func abrir3D() {
-        if vista3D == nil {
+        guard let mapa = modelo.docVisible, !mapa.secciones.isEmpty else {
             modelo.mensaje = MensajeHoja(
-                tipo: .info, titulo: "El 3D llega pronto",
-                detalle: "Pronto podrás recorrer el recinto con tu mapa en 3D desde aquí.")
-        } else if modelo.sucio {
-            modelo.mensaje = MensajeHoja(
-                tipo: .aviso, titulo: "Guarda primero",
-                detalle: "El 3D enseña el último mapa guardado. Guarda tus cambios para verlos.")
-        } else {
-            ver3D = true
+                tipo: .info, titulo: "Todavía no hay mapa",
+                detalle: "Crea el mapa del recinto y después podrás recorrerlo en 3D.")
+            return
         }
+        ver3D = true
     }
 
     // MARK: Contenido
