@@ -106,6 +106,16 @@
     > :first-child {
       grid-column: 1 / -1;
     }
+
+    label:not(:has(input)),
+    .filterLabel {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
 }
 

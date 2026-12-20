@@ -363,9 +363,21 @@ function OrdersList({
         </button>
       ) : null}
 
-      <div className={styles.kpis} role="group" aria-label="Resumen de órdenes">
+      {/* En el teléfono las tres cifras caben en una línea y la lista sube (revisor r4: «0 órdenes al abrir»). */}
+      <p className={styles.phoneSummary}>
+        {totals.length > 0
+          ? totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')
+          : 'Sin cobros'}{' '}
+        · {formatCount(completedCount)} completadas
+        {attention.length > 0 ? ` · ${formatCount(attention.length)} por atender` : ''}
+      </p>
+      <div
+        className={`${styles.kpis} ${styles.kpisDesk}`}
+        role="group"
+        aria-label="Resumen de órdenes"
+      >
         <Link href="/reports" className={styles.kpi}>
-          <p className={styles.kpiLabel}>Cobrado en lo cargado</p>
+          <p className={styles.kpiLabel}>Cobrado</p>
           <p className={styles.kpiValue}>
             {totals.length > 0
               ? totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')
