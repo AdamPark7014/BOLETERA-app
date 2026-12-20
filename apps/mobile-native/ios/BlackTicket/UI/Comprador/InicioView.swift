@@ -67,15 +67,25 @@ struct InicioView: View {
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.medidasComprador) private var medidas
     @State private var modelo = InicioModelo()
+    /// Ya se desplazó lo bastante como para que el héroe dejara de estar bajo la barra de estado: entonces vuelve el velo.
+    @State private var pasoElHeroe = false
 
     init() {}
+
+    /// v2 en teléfono vertical: el cartel del héroe sube hasta el borde de arriba (bajo la hora y las señales).
+    private var heroeAlBorde: Bool {
+        guard piel.v2, eventosEnDosPaneles == nil, medidas.ancho < 600 else { return false }
+        if case .listo(let eventos) = modelo.estado, !eventos.isEmpty, !modelo.filtro.hayFiltros { return true }
+        return false
+    }
 
     var body: some View {
         NavigationStack {
             pagina
                 .background(piel.fondo.ignoresSafeArea())
                 // Sin barra de navegación, lo que se desplaza pasaba por debajo del reloj (COMP-05): fondo bajo la barra de estado.
-                .scrimBarraEstado()
+                // Con el héroe al borde el velo solo aparece cuando el héroe ya salió de la pantalla.
+                .modifier(VeloBarraEstadoCondicional(activo: !heroeAlBorde || pasoElHeroe))
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
                     CarteleraDestinoVista(destino: destino)
@@ -101,13 +111,25 @@ struct InicioView: View {
             dosPaneles(eventos)
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: Esp.m) {
+                VStack(alignment: .leading, spacing: piel.v2 ? BtEspacio.s6 : Esp.m) {
                     encabezado
                     cuerpo
                 }
-                .padding(.top, Esp.s)
+                .padding(.top, heroeAlBorde ? 0 : Esp.s)
                 .padding(.bottom, Esp.xl)
                 .compradorAnchoLegible(Adaptable.anchoContenido)
+                .background(
+                    GeometryReader { (g: GeometryProxy) in
+                        Color.clear.preference(
+                            key: DesplazamientoInicioKey.self, value: g.frame(in: .named("inicio")).minY
+                        )
+                    }
+                )
+            }
+            .coordinateSpace(name: "inicio")
+            .onPreferenceChange(DesplazamientoInicioKey.self) { (y: CGFloat) in
+                let paso: Bool = y < -(Adaptable.altoHeroe(tamano) * 0.6)
+                if paso != pasoElHeroe { pasoElHeroe = paso }
             }
             .scrollIndicators(.hidden)
             .refreshable { await refrescar() }
@@ -161,17 +183,27 @@ struct InicioView: View {
     }
 
     /// Saludo y, si hace falta, el aviso de que se muestra la cartelera de la última vez.
+    @ViewBuilder
     private var encabezado: some View {
-        VStack(alignment: .leading, spacing: Esp.m) {
-            EncabezadoPantalla(
-                titulo: CompradorLogica.saludo(sesion.usuario?.nombreCompleto),
-                subtitulo: "Lo que viene, con boletos de verdad"
-            )
+        if piel.v2 {
+            // v2: sin saludo, sin lema y sin avatar (≈190 pt que no decían qué comprar). Solo el aviso, si lo hay.
             if let aviso = modelo.aviso {
                 BannerAviso(texto: aviso, tipo: .aviso)
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.top, heroeAlBorde ? AreaSegura.arriba : 0)
             }
+        } else {
+            VStack(alignment: .leading, spacing: Esp.m) {
+                EncabezadoPantalla(
+                    titulo: CompradorLogica.saludo(sesion.usuario?.nombreCompleto),
+                    subtitulo: "Lo que viene, con boletos de verdad"
+                )
+                if let aviso = modelo.aviso {
+                    BannerAviso(texto: aviso, tipo: .aviso)
+                }
+            }
+            .padding(.horizontal, Esp.margen)
         }
-        .padding(.horizontal, Esp.margen)
     }
 
     /// Boletos vigentes de eventos de hoy, de la cartera que lee la raíz.
@@ -206,7 +238,8 @@ struct InicioView: View {
                     eventos: eventos,
                     filtro: $modelo.filtro,
                     boletosDeHoy: boletosDeHoy,
-                    abrirBoletos: abrirBoletosDeHoy
+                    abrirBoletos: abrirBoletosDeHoy,
+                    heroeAlBorde: heroeAlBorde
                 )
             }
         }
@@ -218,6 +251,22 @@ struct InicioView: View {
         } else {
             nav.pestana = .boletos
         }
+    }
+}
+
+/// El desplazamiento de la página de Inicio (para saber cuándo el héroe ya salió de la pantalla).
+private struct DesplazamientoInicioKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// El velo de la barra de estado, solo cuando se pide.
+private struct VeloBarraEstadoCondicional: ViewModifier {
+    let activo: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if activo { content.scrimBarraEstado() } else { content }
     }
 }
 
@@ -246,6 +295,7 @@ enum HeroeInicio {
 /// «Tu boleto de hoy», filtros, destacados y carriles, ya con eventos en mano. Se acomoda por el ancho del panel que le
 /// toca: columnas de tarjetas, páginas del héroe y tarjetas de carril salen de `Adaptable`.
 struct InicioContenido: View {
+    @Environment(CompradorNavegacion.self) private var nav
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.medidasComprador) private var medidas
@@ -254,6 +304,8 @@ struct InicioContenido: View {
     var boletosDeHoy: [CompradorBoletoDeEvento] = []
     var abrirBoletos: () -> Void = {}
     var modo: InicioModo = .unico
+    /// v2 en teléfono vertical: el héroe va de borde a borde y sube bajo la barra de estado.
+    var heroeAlBorde = false
     /// Ancho del panel donde va. `nil` = el del contenido del comprador (la ventana menos el riel).
     var anchoPanel: CGFloat? = nil
     /// Alto del héroe cuando llena el panel izquierdo. `nil` = el que sale de `Adaptable.altoHeroe`.
@@ -270,9 +322,27 @@ struct InicioContenido: View {
         let categorias: [String] = CarteleraLogica.categoriasPresentes(eventos)
         let ciudades: [String] = CompradorLogica.ciudadesPresentes(eventos)
 
-        VStack(alignment: .leading, spacing: Esp.m) {
+        VStack(alignment: .leading, spacing: piel.v2 ? BtEspacio.s6 : Esp.m) {
             if modo == .soloHeroe {
                 heroe(CompradorLogica.elegirDestacados(eventos), ahora: ahora)
+            } else if piel.v2 {
+                // v2: primero lo que se compra (el héroe), luego el boleto de hoy, los chips y los carriles.
+                if modo == .unico && !filtro.hayFiltros {
+                    heroe(CompradorLogica.elegirDestacados(eventos), ahora: ahora)
+                } else if modo == .unico {
+                    barraSuperior(sobreImagen: false, ciudades: ciudades)
+                        .padding(.horizontal, Esp.margen)
+                }
+                if !boletosDeHoy.isEmpty {
+                    CompradorBoletoDeHoyTarjeta(boletos: boletosDeHoy, accion: abrirBoletos)
+                        .padding(.horizontal, Esp.margen)
+                }
+                chips(categorias: categorias, ciudades: ciudades)
+                if filtro.hayFiltros {
+                    resultados(ahora: ahora)
+                } else {
+                    portada(ahora: ahora)
+                }
             } else {
                 if !boletosDeHoy.isEmpty {
                     CompradorBoletoDeHoyTarjeta(boletos: boletosDeHoy, accion: abrirBoletos)
@@ -315,14 +385,14 @@ struct InicioContenido: View {
     private func chips(categorias: [String], ciudades: [String]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Esp.s) {
-                ChipBT(titulo: "Todo", icono: "square.grid.2x2.fill", elegido: !filtro.hayFiltros) {
+                ChipBT(titulo: "Todo", icono: piel.v2 ? nil : "square.grid.2x2.fill", elegido: !filtro.hayFiltros) {
                     filtro = CompradorFiltroInicio()
                 }
-                ChipBT(titulo: "Esta semana", icono: "calendar", elegido: filtro.estaSemana) {
+                ChipBT(titulo: "Esta semana", icono: piel.v2 ? nil : "calendar", elegido: filtro.estaSemana) {
                     filtro.estaSemana.toggle()
                 }
                 if ciudades.count > 1 {
-                    ChipBT(titulo: filtro.ciudad ?? "Ciudad", icono: "mappin.and.ellipse", elegido: filtro.ciudad != nil) {
+                    ChipBT(titulo: filtro.ciudad ?? "Ciudad", icono: piel.v2 ? nil : "mappin.and.ellipse", elegido: filtro.ciudad != nil) {
                         eligiendoCiudad = true
                     }
                 }
@@ -330,7 +400,7 @@ struct InicioContenido: View {
                     ForEach(categorias, id: \.self) { (clave: String) in
                         ChipBT(
                             titulo: CategoriaEvento.nombre(clave),
-                            icono: CategoriaEvento.icono(clave),
+                            icono: piel.v2 ? nil : CategoriaEvento.icono(clave),
                             elegido: filtro.categoria == clave
                         ) {
                             filtro.categoria = filtro.categoria == clave ? nil : clave
@@ -348,10 +418,7 @@ struct InicioContenido: View {
     @ViewBuilder
     private func resultados(ahora: Date) -> some View {
         let filtrados: [EventoCatalogo] = CompradorLogica.filtrarInicio(eventos, filtro, ahora: ahora)
-        Text(CompradorLogica.tituloLista(filtro).uppercased())
-            .font(Tipografia.titulo(22))
-            .foregroundStyle(piel.tinta)
-            .accessibilityAddTraits(.isHeader)
+        tituloDeSeccion(CompradorLogica.tituloLista(filtro))
             .padding(.horizontal, Esp.margen)
         if filtrados.isEmpty {
             EstadoVacioView(
@@ -377,7 +444,7 @@ struct InicioContenido: View {
         let carriles: [CompradorCarril] = CompradorLogica.armarCarriles(
             eventos, ahora: ahora, yaMostrados: Set(destacados.map { (e: EventoCatalogo) -> String in e.id })
         )
-        if modo == .unico {
+        if modo == .unico && !piel.v2 {
             heroe(destacados, ahora: ahora)
         }
         ForEach(carriles) { (carril: CompradorCarril) in
@@ -391,22 +458,29 @@ struct InicioContenido: View {
     private func heroe(_ destacados: [EventoCatalogo], ahora: Date) -> some View {
         if !destacados.isEmpty {
             let util: CGFloat = Adaptable.anchoUtil(anchoDelPanel, maximo: Adaptable.anchoContenido)
-            let pagina: CGFloat = destacados.count > 1
-                ? Adaptable.anchoPaginaHeroe(anchoPanel: util)
-                : max(0, util - 2 * Adaptable.margen)
+            let superior: CGFloat = heroeAlBorde ? MainActor.assumeIsolated { AreaSegura.arriba } : 0
+            let pagina: CGFloat = heroeAlBorde
+                ? util
+                : (destacados.count > 1
+                    ? Adaptable.anchoPaginaHeroe(anchoPanel: util)
+                    : max(0, util - 2 * Adaptable.margen))
+            let base: CGFloat = heroeAlBorde
+                ? min(468, max(416, medidas.alto * 0.52)) - superior
+                : Adaptable.altoHeroe(tamano)
             let alto: CGFloat = altoHeroePanel
-                ?? HeroeInicio.alto(
-                    base: Adaptable.altoHeroe(tamano), letraGrande: Adaptable.esLetraGrande(tamano), ventana: medidas.alto)
+                ?? HeroeInicio.alto(base: base, letraGrande: Adaptable.esLetraGrande(tamano), ventana: medidas.alto)
             let actual: Int = destacados.firstIndex { (e: EventoCatalogo) -> Bool in e.id == paginaHeroe } ?? 0
             VStack(spacing: Esp.s) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: Esp.m) {
+                    LazyHStack(spacing: heroeAlBorde ? 0 : Esp.m) {
                         ForEach(destacados) { (evento: EventoCatalogo) in
                             NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
                                 CarteleraDestacado(
                                     evento: evento,
                                     etiqueta: CompradorLogica.etiquetaUrgencia(evento, ahora: ahora),
-                                    alto: alto
+                                    alto: alto,
+                                    sangrado: heroeAlBorde,
+                                    superior: superior
                                 )
                             }
                             .buttonStyle(EstiloPresionado())
@@ -416,14 +490,98 @@ struct InicioContenido: View {
                     }
                     .scrollTargetLayout()
                 }
-                .contentMargins(.horizontal, Esp.margen, for: .scrollContent)
+                .contentMargins(.horizontal, heroeAlBorde ? 0 : Esp.margen, for: .scrollContent)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $paginaHeroe)
-                if destacados.count > 1 {
+                // v2: la ciudad y la lupa flotan sobre el cartel (vidrio); las barras de página van sobre el borde de abajo.
+                .overlay(alignment: .top) {
+                    if piel.v2 {
+                        barraSuperior(sobreImagen: true, ciudades: CompradorLogica.ciudadesPresentes(eventos))
+                            .padding(.horizontal, Esp.margen)
+                            .padding(.top, superior + Esp.s)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if piel.v2 && destacados.count > 1 {
+                        barrasDePagina(total: destacados.count, actual: actual)
+                            .padding(.bottom, Esp.s)
+                    }
+                }
+                if !piel.v2 && destacados.count > 1 {
                     puntosDePagina(total: destacados.count, actual: actual)
                 }
             }
+            .padding(.top, -superior)
         }
+    }
+
+    // MARK: v2: barra de arriba y títulos
+
+    /// La ciudad (pastilla de vidrio, abre la hoja de ciudades si hay más de una) y la lupa (lleva a Buscar).
+    @ViewBuilder
+    private func barraSuperior(sobreImagen: Bool, ciudades: [String]) -> some View {
+        HStack(spacing: Esp.s) {
+            let ciudad: String = filtro.ciudad ?? ciudades.first ?? "Todas las ciudades"
+            Button {
+                if ciudades.count > 1 { eligiendoCiudad = true }
+            } label: {
+                HStack(spacing: 6) {
+                    IconoBT("ph_map_pin", tam: 16, relleno: false)
+                    Text(ciudad).btRol(BtLetra.callout).lineLimit(1)
+                    if ciudades.count > 1 { IconoBT("ph_caret_down", tam: 14) }
+                }
+                .foregroundStyle(sobreImagen ? Color.white : piel.tinta)
+                .padding(.horizontal, 14)
+                .frame(minHeight: BtTamano.tactilMinimo - 4)
+                .modifier(PildoraDeBarra(sobreImagen: sobreImagen))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ciudad: \(ciudad)")
+            .accessibilityHint(ciudades.count > 1 ? "Cambia la ciudad" : "")
+            Spacer(minLength: 0)
+            Button {
+                nav.pestana = .buscar
+            } label: {
+                IconoBT("ph_magnifying_glass", tam: 22)
+                    .foregroundStyle(sobreImagen ? Color.white : piel.tinta)
+                    .frame(width: BtTamano.tactilMinimo, height: BtTamano.tactilMinimo)
+                    .modifier(PildoraDeBarra(sobreImagen: sobreImagen))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Buscar")
+        }
+    }
+
+    /// Título de una sección: Archivo en sentido normal (las mayúsculas solo van en el héroe).
+    @ViewBuilder
+    private func tituloDeSeccion(_ texto: String) -> some View {
+        if piel.v2 {
+            Text(texto)
+                .btRol(BtLetra.headline)
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            Text(texto.uppercased())
+                .font(Tipografia.titulo(22))
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    /// Barras de página del héroe (v2): la activa es oro y más larga.
+    private func barrasDePagina(total: Int, actual: Int) -> some View {
+        HStack(spacing: 6) {
+            ForEach(0..<total, id: \.self) { (indice: Int) in
+                Capsule()
+                    .fill(indice == actual ? BtTemas.noche.gold : Color.white.opacity(0.38))
+                    .frame(width: indice == actual ? 28 : 12, height: 4)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Destacado \(actual + 1) de \(total)")
     }
 
     private func puntosDePagina(total: Int, actual: Int) -> some View {
@@ -445,10 +603,7 @@ struct InicioContenido: View {
     @ViewBuilder
     private func carrilVista(_ carril: CompradorCarril) -> some View {
         VStack(alignment: .leading, spacing: Esp.s) {
-            Text(carril.titulo.uppercased())
-                .font(Tipografia.titulo(22))
-                .foregroundStyle(piel.tinta)
-                .accessibilityAddTraits(.isHeader)
+            tituloDeSeccion(carril.titulo)
                 .padding(.horizontal, Esp.margen)
             let anchoTarjeta: CGFloat = Adaptable.anchoTarjeta(tamano, anchoPantalla: anchoDelPanel)
             if carril.clave == "mas" {
@@ -479,6 +634,23 @@ struct InicioContenido: View {
                 }
                 .contentMargins(.horizontal, Esp.margen, for: .scrollContent)
             }
+        }
+    }
+}
+
+/// El fondo de la ciudad y la lupa: vidrio sobre el cartel; superficie 2 con filete cuando van sobre el fondo de la pantalla.
+private struct PildoraDeBarra: ViewModifier {
+    @Environment(\.piel) private var piel
+    let sobreImagen: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if sobreImagen {
+            content.btVidrio()
+        } else {
+            content
+                .background(piel.bt.surface2, in: Capsule())
+                .overlay(Capsule().stroke(piel.bt.hairline, lineWidth: 1))
         }
     }
 }

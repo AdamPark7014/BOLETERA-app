@@ -395,3 +395,103 @@ struct BtMonograma: View {
             .accessibilityHidden(true)
     }
 }
+
+// MARK: Vidrio y pastilla sobre imágenes
+
+/// Un fondo de vidrio para lo que va SOBRE una foto o un cartel (ciudad, lupa, fecha, etiquetas): material fino con el tono
+/// de Noche, porque la imagen siempre va oscurecida y estos elementos se ven igual en Noche y en Marfil.
+struct BtVidrio<Forma: Shape>: ViewModifier {
+    let forma: Forma
+
+    func body(content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: forma)
+            .background(BtTemas.noche.glass.opacity(0.55), in: forma)
+            .overlay(forma.stroke(Color.white.opacity(0.14), lineWidth: 1))
+    }
+}
+
+extension View {
+    /// Vidrio en cápsula (pastillas y botones redondos sobre una imagen).
+    func btVidrio() -> some View { modifier(BtVidrio(forma: Capsule())) }
+
+    /// Vidrio con esquina redonda (tarjetas pequeñas sobre una imagen).
+    func btVidrio(radio: CGFloat) -> some View {
+        modifier(BtVidrio(forma: RoundedRectangle(cornerRadius: radio, style: .continuous)))
+    }
+}
+
+/// La pastilla de acción dibujada, SIN ser un botón: va dentro de un `NavigationLink` o de una tarjeta que ya se toca entera
+/// (el héroe de Inicio, la barra de la ficha). Se ve igual que `BotonBT` v2.
+struct BtPildora: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    var icono: String? = nil
+    var tipo: BtBotonTipo = .principal
+    var alto: CGFloat = BtTamano.boton
+    /// Sobre una foto siempre se usa el tema Noche (el héroe va oscurecido en los dos temas).
+    var sobreImagen = false
+    var expandida = false
+
+    private var colores: BtColores { sobreImagen ? BtTemas.noche : piel.bt }
+
+    var body: some View {
+        HStack(spacing: Esp.s) {
+            if let icono { IconoBT(icono, tam: 20) }
+            Text(titulo)
+                .btRol(BtLetra.bodyStrong)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(tipo == .principal ? colores.onPrimary : colores.text1)
+        .padding(.horizontal, BtEspacio.s6)
+        .frame(maxWidth: expandida ? .infinity : nil, minHeight: alto)
+        .background(fondo, in: Capsule())
+        .overlay(Capsule().stroke(tipo == .secundario ? colores.controlLine : Color.clear, lineWidth: 1.5))
+        .shadow(color: tipo == .principal && colores.oscuro ? colores.gold.opacity(0.28) : Color.clear, radius: 12, x: 0, y: 5)
+        .accessibilityElement(children: .ignore)
+    }
+
+    private var fondo: AnyShapeStyle {
+        switch tipo {
+        case .principal: return AnyShapeStyle(colores.primaryFill)
+        case .secundario: return AnyShapeStyle(Color.clear)
+        case .tonal: return AnyShapeStyle(colores.surface4)
+        case .destructivo: return AnyShapeStyle(colores.dangerWash)
+        }
+    }
+}
+
+// MARK: Cartel de reserva (sin imagen)
+
+extension BtMonograma {
+    /// Un número estable (0…1) sacado del id del evento: el mismo evento siempre se ve igual y dos eventos no se parecen.
+    static func semilla(_ id: String) -> Double {
+        var h: UInt32 = 5381
+        for e in id.unicodeScalars { h = (h &* 33) &+ e.value }
+        return Double(h % 1000) / 1000
+    }
+}
+
+/// El fondo de un cartel sin imagen: superficie oscura con un resplandor dorado que cambia de lugar por evento y la inicial
+/// del título al 8 %. Nunca un degradado vacío ni un ícono de categoría.
+struct BtCartelReserva: View {
+    let id: String
+    let titulo: String
+
+    var body: some View {
+        let s: Double = BtMonograma.semilla(id)
+        let n = BtTemas.noche
+        ZStack {
+            LinearGradient(colors: [n.surface3, n.surface1], startPoint: .top, endPoint: .bottom)
+            RadialGradient(
+                colors: [n.gold.opacity(0.26), n.gold.opacity(0)],
+                center: UnitPoint(x: 0.15 + 0.7 * s, y: 0.18 + 0.25 * (1 - s)),
+                startRadius: 4, endRadius: 260
+            )
+            BtMonograma(texto: titulo.isEmpty ? id : titulo)
+                .offset(x: 18 * (s - 0.5), y: 10)
+        }
+        .accessibilityHidden(true)
+    }
+}

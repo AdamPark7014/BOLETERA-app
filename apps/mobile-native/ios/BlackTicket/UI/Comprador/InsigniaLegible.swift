@@ -12,6 +12,28 @@ struct InsigniaLegible: View {
     var tamano: CGFloat = 12
 
     var body: some View {
+        if piel.v2 { v2 } else { clasica }
+    }
+
+    /// v2: sin tonos por categoría. El estado manda (rojo si es de peligro, ámbar si apura); cualquier otra cosa es una
+    /// pastilla neutra de superficie 3 con letra secundaria.
+    @ViewBuilder
+    private var v2: some View {
+        let colores: BtColores = piel.bt
+        let esPeligro: Bool = hex == piel.hex.peligro
+        let esAviso: Bool = hex == HexModulo.ambar
+        Text(texto)
+            .font(BtFuente.captionSemibold)
+            .foregroundStyle(esPeligro ? colores.danger : (esAviso ? colores.warn : colores.text2))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: true)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(esPeligro ? colores.dangerWash : (esAviso ? colores.warnWash : colores.surface3), in: Capsule())
+    }
+
+    @ViewBuilder
+    private var clasica: some View {
         let relleno: UInt32 = CarteleraChipLegible.relleno(color: hex, sobre: piel.hex.superficie)
         let tinta: UInt32 = CarteleraChipLegible.texto(color: hex, sobre: piel.hex.superficie)
         Text(texto)

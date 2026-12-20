@@ -52,10 +52,32 @@ struct CarteleraCartel: View {
     /// El ícono de la categoría cuando no hay imagen (o mientras carga). Un evento agotado no lo lleva: «Agotado» ya lo dice
     /// su etiqueta y el cartel solo se atenúa (COMP-R5-01).
     var conGlifo = true
+    /// El título del evento: su inicial es el monograma del cartel sin imagen (sistema v2).
+    var titulo = ""
 
     var body: some View {
+        if piel.v2 {
+            ZStack {
+                BtCartelReserva(id: id, titulo: titulo)
+                if let url {
+                    AsyncImage(url: url) { (fase: AsyncImagePhase) in
+                        switch fase {
+                        case .success(let imagen):
+                            imagen.resizable().scaledToFill()
+                        default:
+                            Color.clear
+                        }
+                    }
+                }
+            }
+        } else {
+            clasico
+        }
+    }
+
+    private var clasico: some View {
         let tinta: CarteleraTinta = CarteleraLogica.tinta(categoria: categoria, id: id)
-        ZStack {
+        return ZStack {
             LinearGradient(
                 colors: [Color(hex: tinta.claro), Color(hex: tinta.oscuro)],
                 startPoint: .topLeading,
@@ -104,9 +126,8 @@ struct CarteleraDato: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            IconoBT(icono, tam: 22)
-                .font(.system(size: tamano - 1, weight: .semibold))
-                .foregroundStyle(color)
+            IconoBT(icono, tam: piel.v2 ? 16 : 20)
+                .foregroundStyle(piel.v2 ? piel.tintaSuave : color)
                 .frame(width: 18)
                 .accessibilityHidden(true)
             // Fechas, horas y precios van en Archivo con cifras tabulares; con letra grande la línea crece, no se corta.
@@ -143,7 +164,8 @@ struct CarteleraTarjeta: View {
     private var cartel: some View {
         let agotado: Bool = CarteleraLogica.estaAgotado(evento)
         return CarteleraCartel(
-            url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id, conGlifo: !agotado
+            url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id, conGlifo: !agotado,
+            titulo: evento.title
         )
         .frame(width: 92, height: 124)
         .saturation(agotado ? 0.35 : 1)
@@ -201,9 +223,10 @@ struct CarteleraTarjeta: View {
         if CarteleraLogica.estaAgotado(evento) {
             InsigniaLegible(texto: "Agotado", hex: piel.hex.peligro, tamano: 12)
         } else if let desde = CarteleraLogica.desdeTexto(evento) {
+            // v2: el precio va en blanco (el oro es solo para la acción).
             Text(desde)
                 .font(Tipografia.cifra(16))
-                .foregroundStyle(piel.acento)
+                .foregroundStyle(piel.v2 ? piel.tinta : piel.acento)
         }
     }
 }
@@ -219,6 +242,80 @@ struct CarteleraTarjetaCompacta: View {
     var ancho: CGFloat = Adaptable.anchoTarjeta(.large)
 
     var body: some View {
+        if piel.v2 { v2 } else { clasica }
+    }
+
+    // MARK: v2: cartel 3:4 con la fecha en vidrio, título, lugar y el precio en blanco
+
+    /// «SÁB 20 DIC» sacado de «Sáb 20 dic · 20:30».
+    private var fechaCorta: String {
+        let completa: String = CompradorLogica.diaYHora(evento.startsAt)
+        let dia: String = completa.components(separatedBy: " · ").first ?? completa
+        return dia.uppercased()
+    }
+
+    private var v2: some View {
+        let agotado: Bool = CarteleraLogica.estaAgotado(evento)
+        return VStack(alignment: .leading, spacing: Esp.s) {
+            CarteleraCartel(
+                url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id,
+                conGlifo: false, titulo: evento.title
+            )
+            .frame(width: ancho, height: ancho * 4 / 3)
+            .saturation(agotado ? 0.35 : 1)
+            .overlay { if agotado { Color.black.opacity(0.45) } }
+            .overlay(alignment: .topLeading) {
+                if !fechaCorta.isEmpty {
+                    Text(fechaCorta)
+                        .font(BtFuente.captionSemibold)
+                        .tracking(0.4)
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .btVidrio()
+                        .padding(Esp.s)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if let urgencia = CompradorLogica.etiquetaUrgencia(evento, ahora: Date()) {
+                    EtiquetaUrgencia(texto: urgencia).padding(Esp.s)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
+            Text(evento.title)
+                .btRol(BtLetra.subhead)
+                .foregroundStyle(piel.tinta)
+                .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 4 : 2, reservesSpace: true)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                .frame(width: ancho, alignment: .leading)
+            let lugar: String = CarteleraLogica.lugar(evento)
+            if !lugar.isEmpty {
+                Text(lugar)
+                    .btRol(BtLetra.callout)
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? 3 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .frame(width: ancho, alignment: .leading)
+            }
+            if agotado {
+                Text("Agotado")
+                    .btRol(BtLetra.callout)
+                    .foregroundStyle(piel.peligro)
+            } else if let desde = CarteleraLogica.desdeTexto(evento) {
+                Text(desde)
+                    .font(BtFuente.calloutSemibold.monospacedDigit())
+                    .foregroundStyle(piel.tinta)
+            }
+        }
+        .frame(width: ancho, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Abre el evento")
+    }
+
+    private var clasica: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
             CarteleraCartel(url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id)
                 .frame(width: ancho, height: ancho * 4 / 3)
@@ -266,13 +363,24 @@ struct EtiquetaUrgencia: View {
     let texto: String
 
     var body: some View {
-        Text(texto)
-            .font(Tipo.etiquetaNegrita)
-            .foregroundStyle(texto == "Agotado" ? Color.white : Color.black)
-            .lineLimit(1)
-            .padding(.horizontal, Esp.s)
-            .padding(.vertical, Esp.mini)
-            .background(texto == "Agotado" ? piel.peligroRelleno : piel.acento, in: Capsule())
+        if piel.v2 {
+            // v2: vidrio con letra de estado (rojo si está agotado, oro si apura), nunca un relleno macizo sobre el cartel.
+            Text(texto)
+                .font(BtFuente.captionSemibold)
+                .foregroundStyle(texto == "Agotado" ? BtTemas.noche.danger : BtTemas.noche.goldText)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .btVidrio()
+        } else {
+            Text(texto)
+                .font(Tipo.etiquetaNegrita)
+                .foregroundStyle(texto == "Agotado" ? Color.white : Color.black)
+                .lineLimit(1)
+                .padding(.horizontal, Esp.s)
+                .padding(.vertical, Esp.mini)
+                .background(texto == "Agotado" ? piel.peligroRelleno : piel.acento, in: Capsule())
+        }
     }
 }
 
@@ -286,11 +394,121 @@ struct CarteleraDestacado: View {
     var etiqueta: String? = nil
     /// Lo pone quien la usa con `Adaptable.altoHeroe` (crece con la letra); por omisión, el de letra normal.
     var alto: CGFloat = Adaptable.altoHeroe(.large)
+    /// v2 a todo el ancho: sin esquinas arriba, el cartel sube bajo la barra de estado (`superior` es lo que mide esa barra).
+    var sangrado = false
+    var superior: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     private var grande: Bool { Adaptable.esLetraGrande(tamanoLetra) }
 
     var body: some View {
+        if piel.v2 { heroeV2 } else { clasico }
+    }
+
+    // MARK: v2
+
+    /// «SÁB 20 DIC · 20:30» (la fecha del evento) para la línea de oro; si hay una urgencia («Hoy 20:00») va esa.
+    private var sobreTitulo: String {
+        let fecha: String = CompradorLogica.diaYHora(evento.startsAt).isEmpty
+            ? Formato.fechaHora(evento.startsAt)
+            : CompradorLogica.diaYHora(evento.startsAt)
+        return fecha.uppercased()
+    }
+
+    private var heroeV2: some View {
+        let agotado: Bool = CarteleraLogica.estaAgotado(evento)
+        let n = BtTemas.noche
+        let forma = UnevenRoundedRectangle(
+            topLeadingRadius: sangrado ? 0 : BtRadio.lg, bottomLeadingRadius: BtRadio.lg,
+            bottomTrailingRadius: BtRadio.lg, topTrailingRadius: sangrado ? 0 : BtRadio.lg, style: .continuous
+        )
+        return Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: alto + superior)
+            .overlay {
+                CarteleraCartel(
+                    url: Configuracion.urlImagen(evento.image), categoria: evento.category, id: evento.id,
+                    conGlifo: false, titulo: evento.title
+                )
+                .saturation(agotado ? 0.4 : 1)
+            }
+            .overlay(alignment: .bottom) {
+                // Un velo de abajo hacia arriba: el título y el precio siempre se leen, sea cual sea el cartel.
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: Color.black.opacity(0), location: 0),
+                        Gradient.Stop(color: Color.black.opacity(0.55), location: 0.45),
+                        Gradient.Stop(color: Color.black.opacity(0.94), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: (alto + superior) * 0.78)
+                .allowsHitTesting(false)
+            }
+            .overlay(alignment: .bottomLeading) { textosV2(agotado: agotado, n: n) }
+            .clipShape(forma)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Abre el evento")
+    }
+
+    private func textosV2(agotado: Bool, n: BtColores) -> some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Text(agotado ? "AGOTADO" : (etiqueta.map { (e: String) -> String in e.uppercased() } ?? sobreTitulo))
+                .btRol(BtLetra.overline)
+                .foregroundStyle(agotado ? n.danger : n.gold)
+                .lineLimit(2)
+            Text(evento.title)
+                .btRol(BtLetra.hero)
+                .foregroundStyle(n.text1)
+                .lineLimit(grande ? 5 : 3)
+                .minimumScaleFactor(grande ? 0.7 : 0.75)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            let lugar: String = CarteleraLogica.lugar(evento)
+            if !lugar.isEmpty {
+                // Con letra grande el lugar baja de renglón: «Ciudad de M…» cortado era COMP-06.
+                Text(lugar)
+                    .btRol(BtLetra.callout)
+                    .foregroundStyle(n.text2)
+                    .lineLimit(grande ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !agotado {
+                // El precio en blanco y UN botón de oro: lo que se hace, no lo que se paga.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Esp.m) {
+                        precioV2(n)
+                        Spacer(minLength: Esp.s)
+                        BtPildora(titulo: "Ver boletos", tipo: .principal, sobreImagen: true)
+                    }
+                    VStack(alignment: .leading, spacing: Esp.s) {
+                        precioV2(n)
+                        BtPildora(titulo: "Ver boletos", tipo: .principal, sobreImagen: true, expandida: true)
+                    }
+                }
+                .padding(.top, Esp.mini)
+            }
+        }
+        .padding(.horizontal, BtEspacio.margen)
+        .padding(.bottom, 30)
+        .padding(.top, 60)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func precioV2(_ n: BtColores) -> some View {
+        if let desde = CarteleraLogica.desdeTexto(evento) {
+            Text(desde)
+                .btRol(BtLetra.figure)
+                .foregroundStyle(n.text1)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+    }
+
+    // MARK: Clásico
+
+    private var clasico: some View {
         Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: alto)
@@ -377,10 +595,17 @@ struct CarteleraChip: View {
     let accion: () -> Void
 
     var body: some View {
+        if piel.v2 {
+            ChipBT(titulo: titulo, icono: nil, elegido: activo, accion: accion)
+        } else {
+            clasico
+        }
+    }
+
+    private var clasico: some View {
         Button(action: accion) {
             HStack(spacing: 6) {
                 IconoBT(icono, tam: 15)
-                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(activo ? piel.sobreAcento : color)
                 Text(titulo)
                     .font(Tipografia.texto(14, .semibold))
