@@ -262,6 +262,9 @@ export class AdminService {
    * `venues/:id/layout`.
    */
   async createVenue(orgId: string, body: VenueWrite, actorId?: string) {
+    if (!orgId) {
+      throw new BadRequestException('Elige la organización del recinto (?organizationId=).');
+    }
     const name = requiredText(body?.name, 'Nombre del recinto');
     const slugBase = name
       .normalize('NFD')

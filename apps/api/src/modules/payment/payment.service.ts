@@ -1336,6 +1336,9 @@ export class PaymentService {
       if (typeof data.amount !== 'number' || !Number.isFinite(data.amount) || data.amount <= 0) {
         throw new BadRequestException('El importe del reembolso debe ser positivo');
       }
+      if (Math.round(data.amount * 100) !== data.amount * 100) {
+        throw new BadRequestException('El importe va en pesos con hasta 2 decimales');
+      }
     }
 
     const reserved = await this.prisma.$transaction(async (tx) => {
@@ -1394,6 +1397,21 @@ export class PaymentService {
           `El reembolso (${amount}) excede lo pendiente de devolver (${remaining}) sobre un cobro de ${charged}`
         );
       }
+      // Doble envío sin Idempotency-Key (panel web): mismo importe, misma persona, en menos de
+      // 60 s → se devuelve el primero en vez de reservar otro.
+      if (!idempotencyKey) {
+        const twin = await tx.refund.findFirst({
+          where: {
+            orderId: order.id,
+            requestedBy,
+            amount,
+            status: { in: [RefundStatus.PENDING, RefundStatus.COMPLETED] },
+            requestedAt: { gte: new Date(Date.now() - 60_000) },
+          },
+          orderBy: { requestedAt: 'desc' },
+        });
+        if (twin) return { replay: twin } as const;
+      }
       const refund = await tx.refund.create({
         data: {
           orderId: order.id,
@@ -1436,7 +1454,7 @@ export class PaymentService {
       };
     }
 
-    const { order, charged } = reserved;
+    const { order } = reserved;
     const refundAmount = Number(reserved.refund.amount);
     const result = await this.banorte.refund(order.payment!.externalId, refundAmount);
 
@@ -1454,11 +1472,11 @@ export class PaymentService {
       refund = (await this.prisma.refund.findUnique({ where: { id: refund.id } })) ?? refund;
       if (claimed.count === 1) {
         // «Completo» = lo ya DEVUELTO (otros COMPLETED) + este cubre lo cobrado.
-        const full = await this.isFullyRefunded(order.id, charged);
-        await this.applyRefundInventory(order.id, full);
+        // Solo quien deja la orden completa dice «completo»: un aviso por reembolso.
+        const { becameFull } = await this.applyRefundInventory(order.id);
         await this.notifyRefund(order.id, order.buyerEmail, refundAmount, {
           reason: data.reason,
-          partial: !full,
+          partial: !becameFull,
         });
       }
     } else {
@@ -1500,17 +1518,6 @@ export class PaymentService {
     };
   }
 
-  /** Lo devuelto de verdad (COMPLETED) ya cubre lo cobrado. */
-  private async isFullyRefunded(orderId: string, charged: Decimal): Promise<boolean> {
-    const done = await this.prisma.refund.aggregate({
-      _sum: { amount: true },
-      where: { orderId, status: RefundStatus.COMPLETED },
-    });
-    return new Decimal(done._sum.amount ?? 0).greaterThanOrEqualTo(
-      charged.minus(SETTLEMENT_TOLERANCE)
-    );
-  }
-
   /** After staff completes Banorte portal refund, finalize order + inventory. */
   async completeManualRefund(
     refundId: string,
@@ -1539,9 +1546,6 @@ export class PaymentService {
       );
     }
 
-    const charged = refund.order.payment
-      ? new Decimal(refund.order.payment.amount)
-      : new Decimal(refund.order.totalAmount);
     // Cierre atómico: si dos personas lo cierran a la vez, solo una pasa (20-12-2026). La otra
     // recibe alreadyCompleted y no repite el aviso ni el inventario.
     const claimed = await this.prisma.refund.updateMany({
@@ -1564,13 +1568,11 @@ export class PaymentService {
      * "Completo" se mide contra lo COBRADO y con lo ya DEVUELTO (COMPLETED, este incluido):
      * dos parciales que juntos cubren el cobro también liberan butacas.
      */
-    const full = await this.isFullyRefunded(refund.orderId, charged);
-
-    await this.applyRefundInventory(refund.orderId, full);
+    const { full, becameFull } = await this.applyRefundInventory(refund.orderId);
 
     await this.notifyRefund(refund.orderId, refund.order.buyerEmail, Number(refund.amount), {
       reason: banorteReference ? `Banorte ref: ${banorteReference}` : undefined,
-      partial: !full,
+      partial: !becameFull,
     });
 
     await this.prisma.auditEvent.create({
@@ -1624,24 +1626,49 @@ export class PaymentService {
    * Un reembolso PARCIAL no libera nada: no sabemos qué butaca concreta
    * corresponde a la fracción devuelta. Solo cambia el estado de la orden.
    */
-  private async applyRefundInventory(orderId: string, fullRefund: boolean) {
+  private async applyRefundInventory(
+    orderId: string
+  ): Promise<{ full: boolean; becameFull: boolean }> {
     let eventId: string | null = null;
+    let full = false;
+    let becameFull = false;
     await this.prisma.$transaction(async (tx) => {
+      // Candado y cálculo DENTRO (revisión 20-12-2026): dos cierres simultáneos dejaban la orden en
+      // PARTIALLY_REFUNDED con los boletos ya liberados, o mandaban dos avisos de «completo».
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
       const orderMeta = await tx.order.findUnique({
         where: { id: orderId },
-        select: { eventId: true },
-      });
-      eventId = orderMeta?.eventId ?? null;
-
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          status: fullRefund ? OrderStatus.REFUNDED : OrderStatus.PARTIALLY_REFUNDED,
-          refundedAt: new Date(),
+        select: {
+          eventId: true,
+          status: true,
+          totalAmount: true,
+          payment: { select: { amount: true } },
         },
       });
+      eventId = orderMeta?.eventId ?? null;
+      const charged = new Decimal(orderMeta?.payment?.amount ?? orderMeta?.totalAmount ?? 0);
+      const done = await tx.refund.aggregate({
+        _sum: { amount: true },
+        where: { orderId, status: RefundStatus.COMPLETED },
+      });
+      full = new Decimal(done._sum.amount ?? 0).greaterThanOrEqualTo(
+        charged.minus(SETTLEMENT_TOLERANCE)
+      );
+      const wasFull = orderMeta?.status === OrderStatus.REFUNDED;
+      becameFull = full && !wasFull;
 
-      if (!fullRefund) return;
+      // Nunca se baja de REFUNDED a parcial.
+      if (!wasFull) {
+        await tx.order.update({
+          where: { id: orderId },
+          data: {
+            status: full ? OrderStatus.REFUNDED : OrderStatus.PARTIALLY_REFUNDED,
+            refundedAt: new Date(),
+          },
+        });
+      }
+
+      if (!full) return;
 
       const items = await tx.orderItem.findMany({
         where: { orderId },
@@ -1677,9 +1704,10 @@ export class PaymentService {
     });
 
     // Reembolso total libera boletos al precio original: avisa a la lista de espera.
-    if (fullRefund && eventId) {
+    if (becameFull && eventId) {
       void this.waitlist?.offerNext(eventId, { source: 'refund' }).catch(() => undefined);
     }
+    return { full, becameFull };
   }
 
   /**
@@ -1779,10 +1807,9 @@ export class PaymentService {
       return { order, charged, committed, refundAmount, refund };
     });
     const { order, charged, committed, refundAmount, refund } = locked;
-    // "Completo" = lo DEVUELTO (COMPLETED, este incluido) cubre lo cobrado: libera butacas.
-    const fullRefund = await this.isFullyRefunded(order.id, charged);
 
-    await this.applyRefundInventory(order.id, fullRefund);
+    // "Completo" = lo DEVUELTO (COMPLETED, este incluido) cubre lo cobrado: libera butacas.
+    const { full: fullRefund, becameFull } = await this.applyRefundInventory(order.id);
 
     await this.prisma.auditEvent.create({
       data: {
@@ -1806,7 +1833,7 @@ export class PaymentService {
 
     await this.notifyRefund(order.id, order.buyerEmail, refundAmount.toNumber(), {
       reason: data.reason,
-      partial: !fullRefund,
+      partial: !becameFull,
     });
 
     return {

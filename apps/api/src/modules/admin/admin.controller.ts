@@ -34,7 +34,8 @@ function scopeOf(req: {
   user?: { organizationId?: string | null };
   scopedOrganizationId?: string | null;
 }): string {
-  return (req.scopedOrganizationId ?? req.user?.organizationId ?? '') as string;
+  // SUPER_ADMIN sin organización y sin ?organizationId= sigue como antes (sin filtro).
+  return (req.scopedOrganizationId ?? req.user?.organizationId ?? undefined) as string;
 }
 
 /** Roles que liquidan reembolsos SPEI y necesitan la CLABE completa. */
@@ -107,7 +108,20 @@ export class AdminController {
     @Request() req: { user: { organizationId?: string; role?: string } },
     @Param('id') id: string
   ) {
-    const order = await this.admin.getOrder(scopeOf(req), id);
+    const raw = await this.admin.getOrder(scopeOf(req), id);
+    // FINANCE entra para reembolsar (20-12-2026), no para la puerta: sin el código de cada
+    // boleto (con él se arma un QR válido) ni la respuesta cruda de la pasarela.
+    const order =
+      req.user.role === 'FINANCE'
+        ? {
+            ...raw,
+            payment: raw.payment ? { ...raw.payment, metadata: null } : raw.payment,
+            items: raw.items.map((item) => ({
+              ...item,
+              tickets: item.tickets.map((ticket) => ({ ...ticket, code: null })),
+            })),
+          }
+        : raw;
     // La CLABE completa solo para quien paga el reembolso; el resto ve los últimos 4.
     if (CLABE_FULL_ROLES.has(req.user.role ?? '')) return order;
     return {
