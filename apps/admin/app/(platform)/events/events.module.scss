@@ -125,8 +125,14 @@
 
 @media (max-width: 640px) {
   .grid {
-    grid-template-columns: 1fr;
+    /* minmax(0, 1fr): con «1fr» la columna crecía al ancho del título más largo y las tarjetas se salían
+       14 px por la derecha (revisión r10). */
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+
+  .grid > li {
+    min-width: 0;
   }
 }
 
