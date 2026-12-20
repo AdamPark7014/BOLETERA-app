@@ -182,9 +182,17 @@ function EventsBody() {
                         {dayWord(event.startsAt) ? (
                           <span className={styles.chipWarn}>{dayWord(event.startsAt)}</span>
                         ) : null}
-                        <span className={statusChip(event.status)}>
-                          {statusLabel(event.status)}
-                        </span>
+                        {/* «Programado» en gris en todas no decía si vende (revisión r13): un evento publicado y
+                            futuro está «En venta» en la tienda, o «Agotado» si ya no hay cupo. */}
+                        {event.status === 'SCHEDULED' && cap > 0 && sold >= cap ? (
+                          <span className={styles.chipWarn}>Agotado</span>
+                        ) : event.status === 'SCHEDULED' && when === 'proximos' ? (
+                          <span className={styles.chipOk}>En venta</span>
+                        ) : (
+                          <span className={statusChip(event.status)}>
+                            {statusLabel(event.status)}
+                          </span>
+                        )}
                         {suitesOnly ? <span className={styles.chip}>Solo suites</span> : null}
                       </span>
                       {/* Un borrador no vende: «0 de 250 vendidos» no decía nada (revisión r11). */}
