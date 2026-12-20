@@ -28,7 +28,14 @@ import {
   refundReasonWord,
   ticketStatusWord,
 } from '../_bt/read';
-import { formatMoney, formatMoneyDelta, toNumber } from '../_ui/format';
+import {
+  formatMoney,
+  formatMoneyDelta,
+  paymentGatewayWord,
+  paymentMethodWord,
+  paymentStatusWord,
+  toNumber,
+} from '../_ui/format';
 import {
   buildOrderTimeline,
   checkSettlement,
@@ -104,7 +111,9 @@ type OrderDetail = {
 };
 
 /** Boletos que cuentan como emitidos para la línea de tiempo. */
-const ISSUED_TICKET_STATES = new Set(['VALID', 'ISSUED', 'USED', 'TRANSFERRED', 'SCANNED']);
+// SOLD es el estado real de un boleto vendido en la base (enum TicketStatus): sin él, una orden completada salía
+// con «0 de 1 boletos emitidos».
+const ISSUED_TICKET_STATES = new Set(['VALID', 'ISSUED', 'SOLD', 'USED', 'TRANSFERRED', 'SCANNED']);
 
 const STEP_LABEL: Record<TimelineStep['state'], string> = {
   done: 'Listo',
@@ -350,7 +359,7 @@ function OrderView({
   const paymentMethod = order.payment
     ? [
         order.payment.brand,
-        order.payment.method,
+        order.payment.method ? paymentMethodWord(order.payment.method) : null,
         order.payment.lastFourDigits ? `•••• ${order.payment.lastFourDigits}` : null,
       ]
         .filter(Boolean)
@@ -541,11 +550,11 @@ function OrderView({
           <div className={styles.rows}>
             <div className={bt.pair}>
               <p className={bt.pairLabel}>Pasarela</p>
-              <p className={bt.pairValue}>{order.payment.gateway ?? '—'}</p>
+              <p className={bt.pairValue}>{paymentGatewayWord(order.payment.gateway)}</p>
             </div>
             <div className={bt.pair}>
               <p className={bt.pairLabel}>Estado</p>
-              <p className={bt.pairValue}>{order.payment.status ?? '—'}</p>
+              <p className={bt.pairValue}>{paymentStatusWord(order.payment.status)}</p>
             </div>
             <div className={bt.pair}>
               <p className={bt.pairLabel}>Método</p>

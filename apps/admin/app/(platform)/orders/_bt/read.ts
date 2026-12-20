@@ -130,6 +130,10 @@ export function refundReasonWord(value: string): string {
 const TICKET_STATUS: Record<string, string> = {
   VALID: 'Válido',
   ISSUED: 'Emitido',
+  SOLD: 'Vendido',
+  HELD: 'Apartado',
+  RESOLD: 'Revendido',
+  EXPIRED: 'Vencido',
   USED: 'Usado',
   SCANNED: 'Escaneado',
   TRANSFERRED: 'Transferido',

@@ -121,3 +121,45 @@ export const SETTLEMENT_EPSILON = 0.01;
 export function isSettlementMismatch(expected: number, actual: number): boolean {
   return Math.abs(expected - actual) > SETTLEMENT_EPSILON;
 }
+
+/** Palabras en español para los datos crudos del pago (auditoría 20-12: salían CASH, COMPLETED…). */
+const PAYMENT_STATUS_WORD: Record<string, string> = {
+  PENDING: 'Pendiente',
+  COMPLETED: 'Cobrado',
+  FAILED: 'Rechazado',
+  DECLINED: 'Rechazado',
+  REFUNDED: 'Reembolsado',
+  CANCELLED: 'Cancelado',
+  DISPUTE: 'En disputa',
+};
+
+const PAYMENT_GATEWAY_WORD: Record<string, string> = {
+  CASH: 'Efectivo en taquilla',
+  CARD_TERMINAL: 'Terminal de taquilla',
+  COURTESY: 'Cortesía',
+  STRIPE: 'Stripe',
+  CENTUMPAY: 'CentumPay',
+  BANORTE: 'Banorte',
+  MERCADOPAGO: 'Mercado Pago',
+  OPENPAY: 'Openpay',
+};
+
+const PAYMENT_METHOD_WORD: Record<string, string> = {
+  CASH: 'Efectivo',
+  CARD: 'Tarjeta',
+  CREDIT_CARD: 'Tarjeta de crédito',
+  DEBIT_CARD: 'Tarjeta de débito',
+  SPEI: 'Transferencia SPEI',
+  OXXO: 'OXXO',
+  COURTESY: 'Cortesía',
+};
+
+function wordFrom(map: Record<string, string>, value: string | null | undefined): string {
+  if (!value) return '—';
+  return map[value.toUpperCase()] ?? value;
+}
+
+export const paymentStatusWord = (v: string | null | undefined) => wordFrom(PAYMENT_STATUS_WORD, v);
+export const paymentGatewayWord = (v: string | null | undefined) =>
+  wordFrom(PAYMENT_GATEWAY_WORD, v);
+export const paymentMethodWord = (v: string | null | undefined) => wordFrom(PAYMENT_METHOD_WORD, v);

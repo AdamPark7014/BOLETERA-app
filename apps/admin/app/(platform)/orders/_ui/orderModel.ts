@@ -12,7 +12,7 @@
  *    la interfaz la pintaba como un estado desconocido gris.
  */
 
-import { isSettlementMismatch, toNumber } from './format';
+import { isSettlementMismatch, paymentGatewayWord, paymentStatusWord, toNumber } from './format';
 
 export type OrderStatusTone = 'ok' | 'pending' | 'danger' | 'neutral' | 'attention';
 
@@ -220,7 +220,9 @@ export function buildOrderTimeline(order: OrderTimelineInput): TimelineStep[] {
     label: 'Intento de cobro',
     at: attemptedAt,
     detail: payment
-      ? `${payment.gateway ?? 'pasarela'} · ${payment.status ?? 'sin estado'}`
+      ? `${payment.gateway ? paymentGatewayWord(payment.gateway) : 'pasarela'} · ${
+          payment.status ? paymentStatusWord(payment.status).toLowerCase() : 'sin estado'
+        }`
       : undefined,
     state: !payment
       ? FAILED_ORDER_STATES.has(status)

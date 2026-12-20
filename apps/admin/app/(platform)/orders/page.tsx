@@ -460,7 +460,7 @@ function OrdersList({
 
       {filtered.length === 0 ? (
         <div className={bt.block}>
-          {orders.length === 0 ? (
+          {orders.length === 0 && !filtering ? (
             <p className={styles.quiet}>
               Sin órdenes todavía. La primera orden cobrada aparecerá aquí.
             </p>
