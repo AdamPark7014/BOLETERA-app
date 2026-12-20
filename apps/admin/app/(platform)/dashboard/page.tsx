@@ -580,7 +580,10 @@ function Alertas({ data }: { data: DashboardData }) {
               </p>
               <p className={styles.rowTitle}>{alert.title}</p>
               <p className={styles.quiet}>{alert.explanation}</p>
-              <Link href={alertActionHref(alert)} className={styles.panelLink}>
+              <Link
+                href={alertActionHref(alert)}
+                className={`${styles.panelLink} ${own.alertAction}`}
+              >
                 {alert.suggestedAction || `Ir a ${alert.entityLabel ?? 'detalle'}`}
               </Link>
             </li>
