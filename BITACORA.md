@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 23:55 (México) · claude-code · publicado `ab33c705`: entrar con código al correo (y el diseño del teléfono que ya estaba en main)
+
+Adam: «Si» (a «¿Lo publico en el servidor?»).
+
+- Respaldo antes: `respaldos/blackticket-20261220-antes-login-codigo.dump` (19 MB) y `env-20261220-antes-login-codigo`.
+- `desplegar.sh` con main `ab33c705`: sin migraciones pendientes; CentumPay se conserva del servidor.
+- Verificado dentro del servidor: health ok (base, Redis), `auth/code/request` 201 con la respuesta neutra,
+  `auth/code/verify` 400 sin código, correo inválido 400; tienda 200 («Cartelera oficial | Black Ticket»), panel `/login`
+  200, taquilla 200; 0 errores en los registros de API y web. Desde fuera los dominios piden acceso (401/302), como antes.
+- Ojo: main también llevaba los cambios de diseño del teléfono que el hilo de diseño no da por terminados; abren bien.
+- Servidor con 8.4 GB libres.
+
 ## 20-12-2026, 03:00 (México) · claude-code · teléfono, ronda 6 (sin desplegar)
 
 - Revisores frescos ronda 5: panel 6.8, tienda 6.3.

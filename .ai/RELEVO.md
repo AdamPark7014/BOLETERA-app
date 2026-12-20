@@ -1,5 +1,6 @@
 # RELEVO
 
+> 19-12 23:55 · claude-code · `ab33c705` en producción (entrar con código al correo + diseño del teléfono de main); respaldo `antes-login-codigo`; 8.4 GB libres; ver `BITACORA.md`.
 > 20-12 03:00 · claude-code · teléfono ronda 6 (`9f0111b8`…`ab33c705`): pie de app, cabecera solo marca, hoja de compra baja, equipo como Ajustes; revisores r5 panel 6.8, tienda 6.3; ver `BITACORA.md` 03:00. Sin desplegar.
 > 20-12 01:30 · claude-code · teléfono rondas 4 y 5 (`07d851ad`…`285c0ae5`): un solo precio en buscador, escáner, ficha, tarjetas parejas, órdenes y organización; revisores panel 6.3, tienda 5.5; ver `BITACORA.md` 01:30. Sin desplegar.
 > 19-12 23:59 · claude-code · teléfono ronda 3: listas nativas (recintos, artistas, equipo), escáner con jsQR (aprobado por Adam), ficha a sangre; ver `BITACORA.md` 23:59. Sin desplegar.
