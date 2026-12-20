@@ -107,6 +107,22 @@ misma imagen que la que está en uso. Dejé `experiencebt-admin:rollback-2026122
 hilo de ExperienceBT publicó hace media hora. Los contenedores `ebt-*` siguen arriba. Disco: de 5.4 a 8.2 GB libres;
 alcanza para el próximo despliegue de Black Ticket (pide 6).
 
+## 20-12-2026, 03:40 (México) · claude-code · ronda 10 del teléfono (sin desplegar)
+
+- Adam reinició la laptop («continua… manda todos los hilos a continuar»): se volvió a prender Docker, Redis y la
+  demo local (`prender-oculto.ps1 -Solo todo`).
+- Revisores frescos sobre r10 (`datos/proyectos-claude/black-ticket/hiperpulida/movil/r10`): tienda 6/10, panel 6/10
+  (venían de 5.5 y 5.3).
+- Arreglado y en main: eventos del panel sin salirse por la derecha (87c8554e); API de métricas: cada orden cae dentro
+  del periodo pedido, con «7 d» la gráfica pintaba 12 días (d0812ec3, pruebas en metrics.helpers.spec); Abonos con
+  pestañas y la barra de compra de Abonos/Membresías encima de ellas (72433a5d); aviso de Órdenes dice cuál orden y
+  lleva a resolverla (b1d8efb0); Automatizaciones con «Revisar conciliación» y hallazgos que abren Conciliación
+  (88389698); pie de página en el teléfono solo en Inicio, Ayuda y Cuenta (9225813b). Antes, en esta misma racha:
+  compra con el mapa más arriba (d2ee5a26), buscar con botón de borrar (992f5249), «‹» en pantallas de detalle (411a5218).
+- Pendiente: cifras que no cuadran entre Tablero/Órdenes/Reportes (28/40/45/50+ órdenes), cabecera de tres niveles del
+  panel, Escáner como flujo de puerta, leyenda de precios por zona en el paso de lugares, «Verificación» sin acción
+  (falta saber quién la hace: decisión de Adam). Nada se despliega sin su sí.
+
 ## 20-12-2026, 02:30 (México) · claude-code · ronda 9 y páginas para tiendas (sin desplegar)
 
 - **Tiendas (pedido del coordinador):** página pública `/eliminar-cuenta` (Google Play la pide) y privacidad/términos
