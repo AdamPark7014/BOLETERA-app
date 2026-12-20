@@ -65,11 +65,12 @@ private struct RecintosListaContenido: View {
     @State private var modelo = RecintosListaModelo()
     @State private var abiertos = AlmacenEditores()
     @State private var creando = false
+    @State private var ruta = NavigationPath()
 
     private var rol: String? { sesion.usuario?.role }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $ruta) {
             Group {
                 if !PermisosRecintos.puedeVer(rol: rol) {
                     sinPermiso
@@ -129,6 +130,8 @@ private struct RecintosListaContenido: View {
         .sheet(isPresented: $creando) {
             RecintoNuevoHoja(servicio: servicio) { (nuevo: RecintoResumen) in
                 modelo.agregar(nuevo)
+                // Recién creado: lo natural es armar su mapa. Se entra a él cuando la hoja ya cerró.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { ruta.append(nuevo) }
             }
         }
     }
@@ -443,8 +446,12 @@ struct RecintoNuevoHoja: View {
     var body: some View {
         RecintoHojaMarco(titulo: "Recinto nuevo", subtitulo: "Primero el lugar; el mapa lo armas después.") {
             CampoBT(titulo: "Nombre", texto: $borrador.nombre, marcador: "Auditorio, arena, teatro…", mayusculas: .words)
+            CampoBT(titulo: "Dirección", texto: $borrador.direccion, marcador: "Calle y número", contenido: .fullStreetAddress, mayusculas: .words)
             CampoBT(titulo: "Ciudad", texto: $borrador.ciudad, marcador: "Puebla", contenido: .addressCity, mayusculas: .words)
-            CampoBT(titulo: "Dirección (opcional)", texto: $borrador.direccion, marcador: "Calle y número", contenido: .fullStreetAddress, mayusculas: .words)
+            CampoBT(titulo: "Estado", texto: $borrador.estado, marcador: "Puebla", contenido: .addressState, mayusculas: .words)
+            CampoBT(
+                titulo: "Aforo aproximado (opcional)", texto: $borrador.aforo, marcador: "1200", teclado: .numberPad, corregir: false,
+                ayuda: "Cuántas personas caben. El mapa define los lugares después.")
             if let error {
                 BannerAviso(texto: error, tipo: noDisponible ? .aviso : .error)
             }

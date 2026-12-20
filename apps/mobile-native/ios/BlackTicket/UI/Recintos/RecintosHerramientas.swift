@@ -209,9 +209,9 @@ struct EscanerPlanoView: UIViewControllerRepresentable {
 
 // MARK: Miniaturas de la lista
 
-/// La silueta de cada mapa para la lista de recintos. No hay un endpoint liviano: la miniatura sale del mapa completo (unos 7 MB).
-/// Por eso se hace UNA a la vez, solo de las filas que se ven, y se guarda en el disco con la versión del mapa como llave: la
-/// siguiente vez no se descarga nada. Recomendación al API: un endpoint de miniatura (ver el informe).
+/// La silueta de cada mapa para la lista de recintos. Sale de `venues/:id/layout?view=summary` (zonas con contorno y color, sin
+/// butacas, unos pocos KB). Un servidor viejo no sabe armarla: entonces se baja el mapa completo (unos 7 MB). Se hace UNA a la vez,
+/// solo de las filas que se ven, y se guarda en el disco con la versión del mapa como llave: la siguiente vez no se descarga nada.
 actor MiniaturasMapa {
     static let compartida = MiniaturasMapa()
 
@@ -243,10 +243,19 @@ actor MiniaturasMapa {
             _ = await anterior?.value
             if Task.isCancelled { return nil }
             if let d = Self.leerDisco(clave) { return d }
-            guard let capa = try? await servicio.cargarCapa(recinto.id), let doc = capa.doc, !Task.isCancelled else { return nil }
-            let imagen = await Task.detached(priority: .utility) { () -> UIImage in
-                MiniaturasMapa.dibujar(doc)
-            }.value
+            let resumen: ResumenMapa? = try? await servicio.cargarResumen(recinto.id)
+            if Task.isCancelled { return nil }
+            let imagen: UIImage
+            if let resumen {
+                imagen = await Task.detached(priority: .utility) { () -> UIImage in
+                    MiniaturasMapa.dibujar(resumen)
+                }.value
+            } else {
+                guard let capa = try? await servicio.cargarCapa(recinto.id), let doc = capa.doc, !Task.isCancelled else { return nil }
+                imagen = await Task.detached(priority: .utility) { () -> UIImage in
+                    MiniaturasMapa.dibujar(doc)
+                }.value
+            }
             Self.guardarDisco(imagen, clave)
             return imagen
         }
@@ -270,6 +279,56 @@ actor MiniaturasMapa {
         guard let datos = imagen.pngData() else { return }
         try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
         try? datos.write(to: carpeta.appendingPathComponent(clave + ".png"), options: .atomic)
+    }
+
+    /// La misma silueta desde el resumen del servidor: cada zona es su contorno relleno con su color.
+    static func dibujar(_ resumen: ResumenMapa, tam: CGSize = CGSize(width: 240, height: 160)) -> UIImage {
+        var minX = Double.greatestFiniteMagnitude
+        var minY = Double.greatestFiniteMagnitude
+        var maxX = -Double.greatestFiniteMagnitude
+        var maxY = -Double.greatestFiniteMagnitude
+        func incluir(_ x: Double, _ y: Double) {
+            minX = min(minX, x)
+            minY = min(minY, y)
+            maxX = max(maxX, x)
+            maxY = max(maxY, y)
+        }
+        for z in resumen.zonas { for p in z.contorno where p.count >= 2 { incluir(p[0], p[1]) } }
+        if let e = resumen.escenario {
+            incluir(e.x, e.y)
+            incluir(e.x + e.ancho, e.y + (e.fondo ?? 20))
+        }
+        let ancho = max(maxX - minX, 1)
+        let alto = max(maxY - minY, 1)
+        let margen: CGFloat = 12
+        let escala = min((tam.width - margen * 2) / CGFloat(ancho), (tam.height - margen * 2) / CGFloat(alto))
+        let origenX = (tam.width - CGFloat(ancho) * escala) / 2 - CGFloat(minX) * escala
+        let origenY = (tam.height - CGFloat(alto) * escala) / 2 - CGFloat(minY) * escala
+        func px(_ x: Double) -> CGFloat { origenX + CGFloat(x) * escala }
+        func py(_ y: Double) -> CGFloat { origenY + CGFloat(y) * escala }
+        let formato = UIGraphicsImageRendererFormat.default()
+        formato.scale = 2
+        formato.opaque = true
+        return UIGraphicsImageRenderer(size: tam, format: formato).image { (contexto: UIGraphicsImageRendererContext) in
+            let c = contexto.cgContext
+            UIColor(BtTemas.noche.surface1).setFill()
+            c.fill(CGRect(origin: .zero, size: tam))
+            if let e = resumen.escenario {
+                let r = CGRect(x: px(e.x), y: py(e.y), width: CGFloat(e.ancho) * escala, height: CGFloat(e.fondo ?? 20) * escala)
+                UIColor(BtTemas.noche.gold).withAlphaComponent(0.85).setFill()
+                UIBezierPath(roundedRect: r, cornerRadius: 3).fill()
+            }
+            for z in resumen.zonas {
+                c.setFillColor(ColorZona.cg(z.color, opacidad: 0.85))
+                c.beginPath()
+                for (i, p) in z.contorno.enumerated() where p.count >= 2 {
+                    let q = CGPoint(x: px(p[0]), y: py(p[1]))
+                    if i == 0 { c.move(to: q) } else { c.addLine(to: q) }
+                }
+                c.closePath()
+                c.fillPath()
+            }
+        }
     }
 
     /// Dibuja la silueta: puntos de butacas del color de su zona, contornos de las zonas de pie y una barra para el escenario.

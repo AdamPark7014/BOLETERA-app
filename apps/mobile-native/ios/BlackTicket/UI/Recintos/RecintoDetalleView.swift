@@ -423,16 +423,25 @@ struct RecintoDetalleView: View {
         }
     }
 
+    private func titulo(de origen: PropuestaMapa.Origen) -> String {
+        switch origen {
+        case .plano: return "Mapa leído del plano"
+        case .plantilla: return "Mapa de la plantilla"
+        case .descripcion: return "Mapa según tu descripción"
+        case .chat: return "Propuesta de la IA"
+        }
+    }
+
     private func tarjetaPropuesta(_ p: PropuestaMapa) -> some View {
         VStack(alignment: .leading, spacing: Esp.s) {
             HStack(spacing: Esp.s) {
                 IconoBT("ph_sparkle", tam: 20).foregroundStyle(piel.bt.gold)
-                Text(p.origen == .plano ? "Mapa leído del plano" : "Propuesta de la IA")
+                Text(titulo(de: p.origen))
                     .btRol(BtLetra.bodyStrong)
                     .foregroundStyle(piel.bt.text1)
                 Spacer(minLength: 0)
             }
-            Text("Así se vería. Todavía no es tu mapa: aplícalo o descártalo.")
+            Text("Así se vería. Todavía no es tu mapa: aplícalo y luego guarda, o descártalo.")
                 .btRol(BtLetra.callout)
                 .foregroundStyle(piel.bt.text2)
             ForEach(Array((p.hechas + p.leido).prefix(4).enumerated()), id: \.offset) { item in

@@ -283,18 +283,35 @@ enum AccionFlujo: String, Hashable {
 /// Un recinto que la persona va a crear (`POST admin/venues`). El mapa se crea después, desde la pantalla del recinto.
 struct RecintoBorrador {
     var nombre: String = ""
-    var ciudad: String = ""
     var direccion: String = ""
+    var ciudad: String = ""
+    var estado: String = ""
+    /// El aforo aproximado, tal cual se escribe; vacío = 0 (el mapa lo define después).
+    var aforo: String = ""
 
-    var nombreLimpio: String { nombre.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var valido: Bool { nombreLimpio.count >= 2 }
+    private static func limpio(_ t: String) -> String { t.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var nombreLimpio: String { Self.limpio(nombre) }
+    /// El API pide nombre, dirección, ciudad y estado (`POST admin/venues`); el aforo es un número desde 0.
+    var valido: Bool {
+        nombreLimpio.count >= 2 && !Self.limpio(direccion).isEmpty && !Self.limpio(ciudad).isEmpty && !Self.limpio(estado).isEmpty
+            && aforoNumero != nil
+    }
+
+    var aforoNumero: Int? {
+        let digitos = aforo.filter { (c: Character) -> Bool in c.isNumber }
+        if digitos.isEmpty { return 0 }
+        guard let n = Int(digitos), n >= 0, n <= LimitesRecinto.maxLugares else { return nil }
+        return n
+    }
 
     func json() -> [String: Any] {
-        var cuerpo: [String: Any] = ["name": nombreLimpio]
-        let c = ciudad.trimmingCharacters(in: .whitespacesAndNewlines)
-        let d = direccion.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !c.isEmpty { cuerpo["city"] = c }
-        if !d.isEmpty { cuerpo["address"] = d }
-        return cuerpo
+        [
+            "name": nombreLimpio,
+            "address": Self.limpio(direccion),
+            "city": Self.limpio(ciudad),
+            "state": Self.limpio(estado),
+            "totalCapacity": aforoNumero ?? 0,
+        ]
     }
 }

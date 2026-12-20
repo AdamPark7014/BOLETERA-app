@@ -106,7 +106,7 @@ struct RecintoCrearMapaHoja: View {
         } pie: {
             if modelo.tieneMapa && metodo != .plano {
                 BannerAviso(
-                    texto: "Esto reemplaza el mapa actual. Si te arrepientes, «Deshacer» lo trae de vuelta.", tipo: .aviso, tamano: 13)
+                    texto: "Verás el mapa nuevo como propuesta. No cambia nada hasta que lo apliques y guardes.", tipo: .aviso, tamano: 13)
             }
             BotonBT(titulo: tituloBoton, icono: iconoBoton, cargando: preparando) { pedir() }
                 .disabled(!puedeCrear)
@@ -114,7 +114,7 @@ struct RecintoCrearMapaHoja: View {
         .onDisappear { dictado.parar() }
         .hojaConfirmacion(
             $confirmar, titulo: "¿Reemplazar el mapa?",
-            mensaje: "El mapa que tiene el recinto se cambia por el nuevo. Puedes deshacerlo mientras no salgas de la pantalla.",
+            mensaje: "Vas a armar un mapa nuevo en lugar del que tiene el recinto. Primero lo verás como propuesta y decides si lo aplicas.",
             textoAccion: "Reemplazar", peligro: true
         ) { crear() }
         .fullScreenCover(isPresented: $camara) {
@@ -436,11 +436,11 @@ struct RecintoCrearMapaHoja: View {
             guard let n = capacidadNumero else { return }
             let elegida = plantilla
             cerrar()
-            Task { await modelo.crearConPlantilla(elegida, capacidad: n) }
+            modelo.crearConPlantilla(elegida, capacidad: n)
         case .describir:
             let texto = descripcionLimpia
             cerrar()
-            Task { await modelo.crearDescribiendo(texto) }
+            modelo.crearDescribiendo(texto)
         case .plano:
             guard let p = plano, let n = capacidadPlanoNumero else { return }
             let nota = String(notas.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))

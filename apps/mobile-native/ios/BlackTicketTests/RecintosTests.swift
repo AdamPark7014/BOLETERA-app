@@ -315,17 +315,58 @@ final class RecintosModelosTests: XCTestCase {
         XCTAssertEqual(zeta.lugar, "Puebla")
     }
 
-    func testElRecintoNuevoSoloMandaLoQueSeEscribio() {
+    func testElRecintoNuevoMandaLoQueExigeElServidor() {
         var b = RecintoBorrador()
         XCTAssertFalse(b.valido)
         b.nombre = "  Foro Sur  "
+        b.direccion = " Av. 5 de Mayo 10 "
+        b.ciudad = "Puebla"
+        XCTAssertFalse(b.valido, "falta el estado")
+        b.estado = "Puebla"
         XCTAssertTrue(b.valido)
         let j = b.json()
         XCTAssertEqual(j["name"] as? String, "Foro Sur")
-        XCTAssertNil(j["city"])
-        XCTAssertNil(j["address"])
-        b.ciudad = "Puebla"
-        XCTAssertEqual(b.json()["city"] as? String, "Puebla")
+        XCTAssertEqual(j["address"] as? String, "Av. 5 de Mayo 10")
+        XCTAssertEqual(j["city"] as? String, "Puebla")
+        XCTAssertEqual(j["state"] as? String, "Puebla")
+        XCTAssertEqual(j["totalCapacity"] as? Int, 0, "sin aforo escrito se manda 0")
+        b.aforo = "1,200"
+        XCTAssertEqual(b.json()["totalCapacity"] as? Int, 1200)
+        b.aforo = "999999999"
+        XCTAssertFalse(b.valido, "un aforo imposible no se manda")
+    }
+
+    func testElResumenDelMapaDaLaSiluetaDeLaMiniatura() throws {
+        let json = #"""
+        {"venue":{"id":"v1"},"layout":{"id":"l1","summary":{"version":3,
+          "stage":{"x":100,"y":10,"width":200,"depth":30},
+          "sections":[
+           {"id":"a","name":"Platea","color":"#d4af37","capacity":120,"box":{"minX":50,"minY":100,"maxX":350,"maxY":200},"shape":null},
+           {"id":"b","name":"Palco","color":"#5b8def","capacity":30,"box":null,"shape":{"points":[[0,0],[50,0],[50,40],[0,40]]}},
+           {"id":"c","name":"Sin forma","color":"#fff","capacity":5,"box":null,"shape":null}]}}}
+        """#
+        let r = try XCTUnwrap(ResumenMapa.desde(Data(json.utf8)))
+        XCTAssertEqual(r.zonas.count, 2, "la zona sin caja ni contorno se omite")
+        XCTAssertEqual(r.zonas[0].contorno.count, 4)
+        XCTAssertEqual(r.zonas[0].lugares, 120)
+        XCTAssertEqual(r.zonas[1].contorno.first ?? [], [0, 0])
+        XCTAssertEqual(r.escenario?.ancho, 200)
+        XCTAssertNil(ResumenMapa.desde(Data(#"{"layout":{"id":"l1"}}"#.utf8)), "un servidor viejo no trae resumen")
+        let imagen = MiniaturasMapa.dibujar(r)
+        XCTAssertEqual(imagen.size.width, 240)
+    }
+
+    func testLaRespuestaCortaDelGuardadoConservaElMapaEnviado() throws {
+        let doc = try XCTUnwrap(MapaDoc(json: ["version": 3, "sections": [
+            ["id": "s1", "name": "Platea", "color": "#d4af37", "seats": [] as [Any], "capacity": 40],
+        ]]))
+        let corta = #"{"venue":{"id":"v1"},"layout":{"id":"l9","version":4,"publishStatus":"DRAFT","updatedAt":"2026-12-20T10:00:00.000Z","summary":{"sections":[]}}}"#
+        let capa = try CapaMapa.desde(Data(corta.utf8), recintoId: "v1", respaldo: doc)
+        XCTAssertEqual(capa.layoutId, "l9")
+        XCTAssertEqual(capa.version, 4)
+        XCTAssertEqual(capa.doc?.secciones.count, 1, "la respuesta no trae el mapa: queda el que se mandó")
+        let sin = try CapaMapa.desde(Data(corta.utf8), recintoId: "v1")
+        XCTAssertNil(sin.doc)
     }
 
     func testLosLimitesDelAforo() {

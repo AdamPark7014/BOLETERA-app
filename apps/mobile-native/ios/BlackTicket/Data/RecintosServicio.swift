@@ -100,9 +100,10 @@ struct CapaMapa {
     var eventosLigados: Int
     var actualizado: String
 
-    /// Lee la respuesta de `GET venues/:id/layout` (y la de PUT, from-template y suggest, que traen la misma forma).
-    /// Pesa unos 7 MB: se llama fuera del hilo principal.
-    static func desde(_ datos: Data, recintoId: String) throws -> CapaMapa {
+    /// Lee la respuesta de `GET venues/:id/layout` (y la de PUT, que trae la misma forma). Con `?view=light` pesa unos 3.5 MB y
+    /// sin `view` unos 7: se llama fuera del hilo principal. Con `?view=summary` la respuesta NO trae el mapa: `respaldo` es el
+    /// mapa que se mandó, que es el que quedó guardado.
+    static func desde(_ datos: Data, recintoId: String, respaldo: MapaDoc? = nil) throws -> CapaMapa {
         guard let j = try JSONSerialization.jsonObject(with: datos) as? [String: Any] else {
             throw URLError(.cannotParseResponse)
         }
@@ -110,6 +111,8 @@ struct CapaMapa {
         var doc: MapaDoc? = nil
         if let mapData = layout["mapData"] as? [String: Any], let d = MapaDoc(json: mapData), !d.secciones.isEmpty {
             doc = d
+        } else if layout["mapData"] == nil, let respaldo, !respaldo.secciones.isEmpty {
+            doc = respaldo
         }
         return CapaMapa(
             recintoId: recintoId,
@@ -175,6 +178,63 @@ enum CategoriaBloqueo: String, CaseIterable, Identifiable {
     }
 }
 
+/// Lo que contesta crear con plantilla o descripción: la propuesta sin guardar (servidor nuevo) o el mapa ya guardado (servidor viejo).
+enum ResultadoCreacion {
+    case propuesta(MapaDoc)
+    case guardado(CapaMapa)
+}
+
+/// La silueta de un mapa (`?view=summary`): lo justo para una miniatura.
+struct ResumenMapa: @unchecked Sendable {
+    struct Zona {
+        var color: String
+        /// El contorno de la zona; si no trae, la caja de sus butacas.
+        var contorno: [[Double]]
+        var lugares: Int
+    }
+
+    var zonas: [Zona]
+    var escenario: EscenarioDoc?
+
+    /// `nil` si la respuesta no trae `layout.summary` (servidor viejo) o no tiene zonas.
+    static func desde(_ datos: Data) -> ResumenMapa? {
+        guard let j = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any],
+              let layout = j["layout"] as? [String: Any],
+              let resumen = layout["summary"] as? [String: Any],
+              let lista = resumen["sections"] as? [Any], !lista.isEmpty else { return nil }
+        var zonas: [Zona] = []
+        for v in lista {
+            guard let o = v as? [String: Any] else { continue }
+            var contorno: [[Double]] = []
+            if let forma = o["shape"] as? [String: Any], let pts = forma["points"] as? [Any] {
+                for p in pts {
+                    guard let par = p as? [Any], par.count >= 2, let x = MapaJSON.numero(par[0]), let y = MapaJSON.numero(par[1]) else { continue }
+                    contorno.append([x, y])
+                }
+            }
+            if contorno.count < 3, let caja = o["box"] as? [String: Any],
+               let x0 = MapaJSON.numero(caja["minX"]), let y0 = MapaJSON.numero(caja["minY"]),
+               let x1 = MapaJSON.numero(caja["maxX"]), let y1 = MapaJSON.numero(caja["maxY"]) {
+                let h = 10.0
+                contorno = [[x0 - h, y0 - h], [x1 + h, y0 - h], [x1 + h, y1 + h], [x0 - h, y1 + h]]
+            }
+            if contorno.count < 3 { continue }
+            zonas.append(Zona(
+                color: MapaJSON.texto(o["color"]), contorno: contorno,
+                lugares: MapaJSON.entero(o["capacity"]) ?? MapaJSON.entero(o["seatCount"]) ?? 0))
+        }
+        if zonas.isEmpty { return nil }
+        var escenario: EscenarioDoc? = nil
+        if let e = resumen["stage"] as? [String: Any], let ancho = MapaJSON.numero(e["width"]) {
+            let clase = e["kind"] != nil ? MapaJSON.texto(e["kind"]).lowercased() : "stage"
+            escenario = EscenarioDoc(
+                x: MapaJSON.numero(e["x"]) ?? 0, y: MapaJSON.numero(e["y"]) ?? 0, ancho: ancho,
+                fondo: MapaJSON.numero(e["depth"]), esCancha: clase == "field")
+        }
+        return ResumenMapa(zonas: zonas, escenario: escenario)
+    }
+}
+
 struct RecintosServicio {
     let red: RecintosRed
 
@@ -189,7 +249,7 @@ struct RecintosServicio {
         return try RecintoResumen.lista(datos)
     }
 
-    /// `POST admin/venues`. El API de hoy NO trae esta ruta (la web también falla): un 404 o 405 se dice con claridad.
+    /// `POST admin/venues` (nombre, dirección, ciudad, estado y aforo). Un servidor viejo sin la ruta contesta 404 o 405: se dice con claridad.
     func crearRecinto(_ borrador: RecintoBorrador) async throws -> RecintoResumen {
         let cuerpo = try JSONSerialization.data(withJSONObject: borrador.json())
         do {
@@ -208,7 +268,8 @@ struct RecintosServicio {
 
     func cargarCapa(_ recintoId: String) async throws -> CapaMapa {
         do {
-            let datos = try await red.pedir("GET", "venues/\(recintoId)/layout")
+            // `view=light` quita las filas duplicadas del mapa (la mitad del peso); un servidor viejo lo ignora y manda todo.
+            let datos = try await red.pedir("GET", "venues/\(recintoId)/layout?view=light")
             return try await Self.leerCapa(datos, recintoId: recintoId)
         } catch let e as ApiError where e.codigo == 404 {
             // Un recinto nuevo todavía no tiene mapa guardado.
@@ -218,10 +279,21 @@ struct RecintosServicio {
         }
     }
 
-    private static func leerCapa(_ datos: Data, recintoId: String) async throws -> CapaMapa {
+    private static func leerCapa(_ datos: Data, recintoId: String, respaldo: MapaDoc? = nil) async throws -> CapaMapa {
         try await Task.detached(priority: .userInitiated) { () throws -> CapaMapa in
-            try CapaMapa.desde(datos, recintoId: recintoId)
+            try CapaMapa.desde(datos, recintoId: recintoId, respaldo: respaldo)
         }.value
+    }
+
+    /// La silueta del mapa para la miniatura (`?view=summary`): zonas con su contorno y color, sin una sola butaca. `nil` si el
+    /// servidor es viejo y no sabe armarla (entonces se usa el mapa completo) o si el recinto no tiene mapa.
+    func cargarResumen(_ recintoId: String) async throws -> ResumenMapa? {
+        do {
+            let datos = try await red.pedir("GET", "venues/\(recintoId)/layout?view=summary")
+            return await Task.detached(priority: .utility) { () -> ResumenMapa? in ResumenMapa.desde(datos) }.value
+        } catch let e as ApiError where e.codigo == 404 {
+            return nil
+        }
     }
 
     /// Guarda el mapa (`PUT venues/:id/layout`). Devuelve lo que el servidor dejó guardado.
@@ -235,22 +307,40 @@ struct RecintosServicio {
             }
             return try JSONSerialization.data(withJSONObject: objeto)
         }.value
-        let datos = try await red.pedir("PUT", "venues/\(recintoId)/layout", cuerpo: cuerpo)
-        return try await Self.leerCapa(datos, recintoId: recintoId)
+        // `view=summary`: el servidor no devuelve el mapa que acabo de mandar (3.5 MB de ida y vuelta menos).
+        let datos = try await red.pedir("PUT", "venues/\(recintoId)/layout?view=summary", cuerpo: cuerpo)
+        return try await Self.leerCapa(datos, recintoId: recintoId, respaldo: doc)
     }
 
-    /// Reemplaza el mapa guardado por una plantilla (`from-template`). GUARDA en el servidor.
-    func desdePlantilla(_ recintoId: String, plantilla: PlantillaRecinto, capacidad: Int) async throws -> CapaMapa {
-        let cuerpo = try JSONSerialization.data(withJSONObject: ["template": plantilla.rawValue, "capacity": capacidad] as [String: Any])
+    /// Una plantilla (`from-template`) con `dryRun`: el servidor arma el mapa y NO lo guarda; la persona lo ve y decide.
+    /// Un servidor viejo ignora `dryRun` y guarda: entonces se devuelve lo que quedó guardado.
+    func desdePlantilla(_ recintoId: String, plantilla: PlantillaRecinto, capacidad: Int) async throws -> ResultadoCreacion {
+        let cuerpo = try JSONSerialization.data(
+            withJSONObject: ["template": plantilla.rawValue, "capacity": capacidad, "dryRun": true] as [String: Any])
         let datos = try await red.pedir("POST", "venues/\(recintoId)/layout/from-template", cuerpo: cuerpo)
-        return try await Self.leerCapa(datos, recintoId: recintoId)
+        return try await Self.leerCreacion(datos, recintoId: recintoId)
     }
 
-    /// «Describe la sala»: la IA lee el texto y el motor dibuja el mapa (`suggest`). GUARDA en el servidor.
-    func describir(_ recintoId: String, texto: String) async throws -> CapaMapa {
-        let cuerpo = try JSONSerialization.data(withJSONObject: ["prompt": texto] as [String: Any])
+    /// «Describe la sala» (`suggest`) con `dryRun`: la IA lee el texto, el motor dibuja y la persona ve la propuesta antes de guardar.
+    func describir(_ recintoId: String, texto: String) async throws -> ResultadoCreacion {
+        let cuerpo = try JSONSerialization.data(withJSONObject: ["prompt": texto, "dryRun": true] as [String: Any])
         let datos = try await red.pedir("POST", "venues/\(recintoId)/layout/suggest", cuerpo: cuerpo)
-        return try await Self.leerCapa(datos, recintoId: recintoId)
+        return try await Self.leerCreacion(datos, recintoId: recintoId)
+    }
+
+    private static func leerCreacion(_ datos: Data, recintoId: String) async throws -> ResultadoCreacion {
+        try await Task.detached(priority: .userInitiated) { () throws -> ResultadoCreacion in
+            guard let j = try JSONSerialization.jsonObject(with: datos) as? [String: Any] else { throw URLError(.cannotParseResponse) }
+            if MapaJSON.booleano(j["dryRun"]) {
+                guard let mapData = j["mapData"] as? [String: Any], let doc = MapaDoc(json: mapData), !doc.secciones.isEmpty else {
+                    throw ApiError(
+                        codigo: 422, mensaje: "No se pudo armar el mapa. Prueba con otra descripción.",
+                        mensajeServidor: nil, razon: nil, codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil)
+                }
+                return .propuesta(doc)
+            }
+            return .guardado(try CapaMapa.desde(datos, recintoId: recintoId))
+        }.value
     }
 
     /// «Desde un plano»: la IA lee la foto o el PDF y propone el mapa completo. NO guarda nada.

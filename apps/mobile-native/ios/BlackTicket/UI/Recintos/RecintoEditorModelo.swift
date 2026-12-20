@@ -13,7 +13,7 @@ import SwiftUI
 
 /// Una propuesta de cambio que se ve en el mapa pero todavía no es del mapa.
 struct PropuestaMapa {
-    enum Origen { case chat, plano }
+    enum Origen { case chat, plano, plantilla, descripcion }
 
     var origen: Origen
     var doc: MapaDoc
@@ -281,34 +281,57 @@ final class RecintoEditorModelo {
         carga = .listo(true)
     }
 
-    func crearConPlantilla(_ plantilla: PlantillaRecinto, capacidad: Int) async {
-        await correr(
-            TrabajoMapa(
-                titulo: "Armando el mapa de \(plantilla.titulo.lowercased())",
-                detalle: "Se dibujan las zonas y los \(MotorMapa.numero(capacidad)) lugares. Puede tardar unos segundos.",
-                inicio: Date(), cancelable: false)
-        ) { [servicio, recinto] () async throws -> CapaMapa in
-            try await servicio.desdePlantilla(recinto.id, plantilla: plantilla, capacidad: capacidad)
-        } alTerminar: { [weak self] (nueva: CapaMapa) in
-            self?.reemplazarGuardado(con: nueva)
-            self?.mensaje = MensajeHoja.exito("Mapa creado", detalle: "Revísalo, ajústalo con la IA y publícalo cuando esté listo.")
+    func crearConPlantilla(_ plantilla: PlantillaRecinto, capacidad: Int) {
+        guard trabajo == nil else { return }
+        tareaIA?.cancel()
+        tareaIA = Task { [weak self] in
+            guard let self else { return }
+            await self.correr(
+                TrabajoMapa(
+                    titulo: "Armando el mapa de \(plantilla.titulo.lowercased())",
+                    detalle: "Se dibujan las zonas y los \(MotorMapa.numero(capacidad)) lugares. Puede tardar unos segundos.",
+                    inicio: Date(), cancelable: true)
+            ) { [servicio = self.servicio, recinto = self.recinto] () async throws -> ResultadoCreacion in
+                try await servicio.desdePlantilla(recinto.id, plantilla: plantilla, capacidad: capacidad)
+            } alTerminar: { [weak self] (resultado: ResultadoCreacion) in
+                self?.recibir(resultado, origen: .plantilla, queEs: "Mapa de \(plantilla.titulo.lowercased())")
+            }
         }
-        await recargarFlujo()
     }
 
-    func crearDescribiendo(_ texto: String) async {
-        await correr(
-            TrabajoMapa(
-                titulo: "Leyendo tu descripción",
-                detalle: "La IA entiende cómo es la sala y el motor dibuja los lugares. Suele tardar de 10 a 25 segundos.",
-                inicio: Date(), cancelable: false)
-        ) { [servicio, recinto] () async throws -> CapaMapa in
-            try await servicio.describir(recinto.id, texto: texto)
-        } alTerminar: { [weak self] (nueva: CapaMapa) in
-            self?.reemplazarGuardado(con: nueva)
-            self?.mensaje = MensajeHoja.exito("Mapa creado", detalle: "Así entendió tu descripción. Cámbialo con la IA si hace falta.")
+    func crearDescribiendo(_ texto: String) {
+        guard trabajo == nil else { return }
+        tareaIA?.cancel()
+        tareaIA = Task { [weak self] in
+            guard let self else { return }
+            await self.correr(
+                TrabajoMapa(
+                    titulo: "Leyendo tu descripción",
+                    detalle: "La IA entiende cómo es la sala y el motor dibuja los lugares. Suele tardar de 10 a 25 segundos.",
+                    inicio: Date(), cancelable: true)
+            ) { [servicio = self.servicio, recinto = self.recinto] () async throws -> ResultadoCreacion in
+                try await servicio.describir(recinto.id, texto: texto)
+            } alTerminar: { [weak self] (resultado: ResultadoCreacion) in
+                self?.recibir(resultado, origen: .descripcion, queEs: "Mapa según tu descripción")
+            }
         }
-        await recargarFlujo()
+    }
+
+    /// Lo que contestó el servidor al crear: una propuesta sin guardar (la normal) o, con un servidor viejo, el mapa ya guardado.
+    private func recibir(_ resultado: ResultadoCreacion, origen: PropuestaMapa.Origen, queEs: String) {
+        switch resultado {
+        case .propuesta(let doc):
+            seleccion = nil
+            propuesta = PropuestaMapa(
+                origen: origen, doc: doc,
+                hechas: ["\(queEs) con \(doc.secciones.count) zonas y \(MotorMapa.numero(doc.totalLugares)) lugares"], omitidas: [])
+            revision += 1
+            encuadre += 1
+        case .guardado(let capa):
+            reemplazarGuardado(con: capa)
+            mensaje = MensajeHoja.exito("Mapa creado", detalle: "Revísalo, ajústalo con la IA y publícalo cuando esté listo.")
+            Task { await recargarFlujo() }
+        }
     }
 
     func leerPlano(_ plano: PlanoListo, capacidad: Int, notas: String) {
@@ -373,7 +396,7 @@ final class RecintoEditorModelo {
         aplicar(p.doc)
         propuesta = nil
         seleccion = nil
-        if p.origen == .plano { encuadre += 1 }
+        if p.origen != .chat { encuadre += 1 }
         mensajes.append(MensajeChat(autor: .asistente, texto: "Listo, lo apliqué al mapa. Recuerda guardar los cambios."))
     }
 
@@ -381,7 +404,7 @@ final class RecintoEditorModelo {
         guard let p = propuesta else { return }
         propuesta = nil
         revision += 1
-        if p.origen == .plano { encuadre += 1 }
+        if p.origen != .chat { encuadre += 1 }
         validarSeleccion()
     }
 
