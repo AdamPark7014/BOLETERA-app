@@ -1,5 +1,7 @@
 # RELEVO
 
+> 19-12 19:00 · claude-code · boletos: código de 6 dígitos al correo para ver el QR con el enlace y título debajo del arte (`a430b241` sin desplegar, espera sí de Adam); ver `BITACORA.md`.
+
 > 19-12 18:40 · claude-code · `22ef1d1e` en producción con correo por Brevo (llave en el .env local y del servidor); respaldo `antes-brevo`; servidor con 2.3 GB libres; ver `BITACORA.md`.
 
 > 19-12 18:40 · claude-code · app Android ronda 7 del capataz en main sin desplegar (taquilla: dinero y 2.0/acostado; puerta; promotor; comprador/admin; mapa con asientos para lector): 754 pruebas verdes; falta vista desde el asiento (decide Adam), formularios de Común y tabletas; ver `BITACORA.md`.

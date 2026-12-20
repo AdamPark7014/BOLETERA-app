@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 19:00 (México) · claude-code · boletos con código de acceso y sin título encimado (`a430b241`, sin desplegar)
+
+- **Adam** (captura del iPhone): «Revisa que no se encimen… si no cualquiera con ese link puede entrar»; aprobó la propuesta:
+  «Si algo así inteligente suena bien».
+- **Seguridad:** el enlace del correo (`?t=`) abre la compra pero ya no el QR, la cartera ni el PDF. Esos piden el pase del
+  teléfono (`x-bt-device`, o `device` en el PDF): HMAC derivado de `JWT_SECRET`, 30 días, ligado a la orden
+  (`orders/order-device.ts`). Se gana con un código de 6 dígitos que se manda al correo del comprador
+  (`POST /orders/:publicId/device-code`, `device-verify`; `order-device.service.ts`): Redis, hash del código, 10 min, uso
+  único, 5 intentos con contador atómico, 45 s entre envíos y 5 por hora. El navegador que compra recibe el pase al crear la
+  orden. Con cuenta (JWT) no cambia nada. Sin pase, la orden llega sin códigos de boleto y con `deviceVerified: false`.
+- **Tienda:** `components/DeviceGate.tsx` («Confirma que eres tú»); el título va debajo del arte del boleto; botones del boleto
+  en un renglón («Revender»); la descarga del PDF dentro del boleto mandaba el token como Bearer y no servía a invitados.
+- **Probado:** 150 pruebas de órdenes/correo en verde; tsc y eslint de la tienda limpios; capturas a 390 y 1366 con el API
+  simulado en `C:\dev\datos\proyectos-claude\black-ticket\seguridad-boletos-2026-12-19`.
+- **Falta:** el sí de Adam para desplegar. Al desplegar, los boletos abiertos antes solo por enlace pedirán el código una vez.
+  Apps: no aplica (entran con cuenta).
+
 ## 19-12-2026, 18:40 (México) · claude-code · Brevo y main 22ef1d1e en producción
 
 - **Adam:** «si» a publicar los correos de Brevo con el boleto nuevo. Respaldo `respaldos/blackticket-20261219-antes-brevo.dump`
