@@ -322,7 +322,8 @@ struct EventoContenido: View {
         GeometryReader { (g: GeometryProxy) in
             Color.clear
                 .onChange(of: g.frame(in: .global).maxY, initial: true) { _, bajo in
-                    let fuera: Bool = usaHeroe && bajo < superiorDelHeroe + 64
+                    // El título del cartel mide ~130 pt y vive al pie: la franja tiene que estar ANTES de que llegue a los botones de vidrio.
+                    let fuera: Bool = usaHeroe && bajo < superiorDelHeroe + 140
                     if fuera != heroeFuera { heroeFuera = fuera }
                 }
         }
