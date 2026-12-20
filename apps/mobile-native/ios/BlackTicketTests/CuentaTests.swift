@@ -102,6 +102,62 @@ final class CuentaComprasTests: XCTestCase {
         XCTAssertEqual(ReglasDeCompra.sumarDiasHabiles(desde: viernes, dias: 0), viernes)
     }
 
+    func testLosUsosDeFacturaSonLosMismosQueAndroid() {
+        XCTAssertEqual(ReglasDeCompra.usosDeFactura.map { $0.clave }, ["G03", "S01", "P01"])
+    }
+
+    func testLaFechaDeCompraLlevaAnioYElPlazoNo() throws {
+        XCTAssertEqual(ReglasDeCompra.fechaConAnio("2026-12-01T18:00:00.000Z"), "1 dic 2026")
+        XCTAssertEqual(ReglasDeCompra.fechaConAnio(nil), "")
+        let viernes = try XCTUnwrap(Formato.fecha("2026-12-04T18:00:00.000Z"))
+        let lunes = ReglasDeCompra.sumarDiasHabiles(desde: viernes, dias: 1)
+        XCTAssertTrue(ReglasDeCompra.fechaDePlazo(lunes).hasPrefix("lun"), ReglasDeCompra.fechaDePlazo(lunes))
+    }
+
+    func testElPlazoDelReembolsoCuentaDesdeQueSeProceso() throws {
+        // Procesado el viernes 4-dic: sale 5 hábiles después (11-dic) y el banco lo refleja 10 hábiles más (25-dic).
+        let json = """
+        [{"publicId":"BT-9","status":"PARTIALLY_REFUNDED","totalAmount":"300","paymentMethod":"CARD",
+          "refunds":[{"id":"r1","amount":"300","status":"PENDING","createdAt":"2026-11-30T18:00:00.000Z","processedAt":"2026-12-04T18:00:00.000Z"}],
+          "settlementBusinessDays":5,"bankBusinessDays":10}]
+        """
+        let c = try XCTUnwrap(ComprasParser.compras(Data(json.utf8)).first)
+        let r = try XCTUnwrap(c.reembolsos.first)
+        let fechas = c.fechasDeReembolso(r)
+        let procesado = try XCTUnwrap(Formato.fecha("2026-12-04T18:00:00.000Z"))
+        XCTAssertEqual(fechas.enviadoA, ReglasDeCompra.sumarDiasHabiles(desde: procesado, dias: 5))
+        XCTAssertEqual(fechas.visibleEn, ReglasDeCompra.sumarDiasHabiles(desde: fechas.enviadoA, dias: 10))
+        XCTAssertGreaterThan(fechas.visibleEn, fechas.enviadoA)
+    }
+
+    func testElAvisoDeLaCompraDiceQueFaltaOQueSigue() throws {
+        func compra(_ json: String) throws -> Compra { try XCTUnwrap(ComprasParser.compras(Data(json.utf8)).first) }
+        let ahora = try XCTUnwrap(Formato.fecha("2026-12-01T09:00:00.000Z"))
+        let tarde = try XCTUnwrap(Formato.fecha("2026-12-01T11:00:00.000Z"))
+
+        let pagada = try compra(#"[{"publicId":"A","status":"COMPLETED","totalAmount":"10","paymentMethod":"CARD"}]"#)
+        XCTAssertNil(ReglasDeCompra.aviso(de: pagada, ahora: ahora))
+
+        let porPagar = try compra(#"[{"publicId":"B","status":"PENDING","totalAmount":"10","paymentMethod":"CARD","expiresAt":"2026-12-01T10:00:00.000Z"}]"#)
+        XCTAssertEqual(ReglasDeCompra.aviso(de: porPagar, ahora: ahora)?.texto, "Termina tu pago para conservar tus lugares")
+        XCTAssertEqual(ReglasDeCompra.aviso(de: porPagar, ahora: tarde)?.texto, "Se liberaron tus lugares")
+
+        let oxxo = try compra(#"[{"publicId":"C","status":"PENDING","totalAmount":"10","paymentMethod":"OXXO","expiresAt":"2026-12-01T10:00:00.000Z"}]"#)
+        XCTAssertEqual(ReglasDeCompra.aviso(de: oxxo, ahora: ahora)?.texto, "Esperando tu pago")
+
+        let rechazada = try compra(#"[{"publicId":"D","status":"FAILED","totalAmount":"10","paymentMethod":"CARD","expiresAt":"2026-12-01T10:00:00.000Z"}]"#)
+        let aviso = try XCTUnwrap(ReglasDeCompra.aviso(de: rechazada, ahora: ahora))
+        XCTAssertEqual(aviso.texto, "El banco rechazó el pago")
+        XCTAssertTrue(aviso.peligro)
+        XCTAssertEqual(ReglasDeCompra.aviso(de: rechazada, ahora: tarde)?.texto, "El banco rechazó el pago y se liberaron tus lugares")
+
+        let efectivo = try compra("""
+        [{"publicId":"E","status":"PARTIALLY_REFUNDED","totalAmount":"10","paymentMethod":"OXXO",
+          "refunds":[{"id":"r1","amount":"10","status":"PENDING"}]}]
+        """)
+        XCTAssertEqual(ReglasDeCompra.aviso(de: efectivo, ahora: ahora)?.texto, "Falta tu cuenta para devolverte el dinero")
+    }
+
     func testElRfcSeValidaConHomoclave() {
         XCTAssertTrue(ReglasDeCompra.rfcValido("XAXX010101000"))
         XCTAssertTrue(ReglasDeCompra.rfcValido(" xaxx010101000 "))

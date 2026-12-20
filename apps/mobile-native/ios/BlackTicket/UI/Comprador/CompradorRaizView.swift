@@ -90,6 +90,9 @@ struct PerfilCompradorView: View {
     @Environment(CompradorNavegacion.self) private var nav
     @State private var verVentas = false
     @State private var verAbonos = false
+    @State private var verCompras = false
+    @State private var verTransferencias = false
+    @State private var verDatos = false
 
     private var ventasActivas: Int {
         CompradorLogica.ventasActivas(nav.ventas ?? [])
@@ -115,6 +118,18 @@ struct PerfilCompradorView: View {
                 accion: { nav.pestana = .boletos }
             ),
             DatosFila(
+                titulo: "Mis compras",
+                icono: "ph_receipt",
+                subtitulo: "Recibos, reembolsos y facturas",
+                accion: { verCompras = true }
+            ),
+            DatosFila(
+                titulo: "Transferencias",
+                icono: "ph_paper_plane_tilt",
+                subtitulo: "Los boletos que mandas y recibes",
+                accion: { verTransferencias = true }
+            ),
+            DatosFila(
                 titulo: "Mis ventas en reventa",
                 icono: "tag.fill",
                 subtitulo: CompradorLogica.subtituloVentas(activas: ventasActivas),
@@ -123,9 +138,28 @@ struct PerfilCompradorView: View {
         ])
     }
 
+    private var grupoCuenta: GrupoPerfil {
+        GrupoPerfil(titulo: "Cuenta", filas: [
+            DatosFila(
+                titulo: "Datos y seguridad",
+                icono: "ph_shield_check",
+                subtitulo: "Nombre, celular y contraseña",
+                colorIcono: ColoresDelPerfil.miCuenta,
+                accion: { verDatos = true }
+            ),
+        ])
+    }
+
+    /// Cierra lo que se empujó desde el Perfil y abre la pestaña de boletos.
+    private func irABoletos() {
+        verCompras = false
+        verTransferencias = false
+        nav.pestana = .boletos
+    }
+
     var body: some View {
         NavigationStack {
-            PerfilEquipoView(cifras: cifras, gruposExtra: [grupoCompras])
+            PerfilEquipoView(cifras: cifras, gruposExtra: [grupoCompras, grupoCuenta])
                 .contenidoCentrado(maximo: Adaptable.anchoForma)
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(isPresented: $verVentas) {
@@ -133,6 +167,15 @@ struct PerfilCompradorView: View {
                 }
                 .navigationDestination(isPresented: $verAbonos) {
                     AbonosView()
+                }
+                .navigationDestination(isPresented: $verCompras) {
+                    MisComprasView(alVerBoletos: irABoletos)
+                }
+                .navigationDestination(isPresented: $verTransferencias) {
+                    TransferenciasView(alVerBoletos: irABoletos)
+                }
+                .navigationDestination(isPresented: $verDatos) {
+                    DatosYSeguridadView()
                 }
         }
     }

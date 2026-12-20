@@ -113,6 +113,16 @@ struct Compra: Equatable, Identifiable {
         return sinPagar || estado == .reembolsoEnCurso || reembolsoAbierto
     }
 
+    /// Cuándo sale el dinero de nuestras manos y cuándo lo refleja el banco: a partir de que se procesó el reembolso (o, si
+    /// aún no, de cuando se pidió), `diasDeLiquidacion` hábiles para salir y `diasDeBanco` hábiles más para verse. Sin fecha
+    /// se cuenta desde `ahora`. Los textos dicen siempre «a más tardar el».
+    func fechasDeReembolso(_ r: ReembolsoDeCompra, ahora: Date = Date()) -> (enviadoA: Date, visibleEn: Date) {
+        let base: Date = Formato.fecha(r.procesadoEn) ?? Formato.fecha(r.solicitadoEn) ?? ahora
+        let enviadoA: Date = ReglasDeCompra.sumarDiasHabiles(desde: base, dias: diasDeLiquidacion)
+        let visibleEn: Date = ReglasDeCompra.sumarDiasHabiles(desde: enviadoA, dias: diasDeBanco)
+        return (enviadoA, visibleEn)
+    }
+
     /// La fecha del plazo del reembolso: `dias` hábiles después de pedirlo (o, sin fecha, después de ahora).
     func plazoDeReembolso(_ r: ReembolsoDeCompra, dias: Int, ahora: Date = Date()) -> Date {
         let desde: Date = Formato.fecha(r.solicitadoEn) ?? ahora
@@ -234,11 +244,66 @@ enum ReglasDeCompra {
             .range(of: "^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$", options: .regularExpression) != nil
     }
 
-    /// Los usos de factura que más se piden (clave del SAT y nombre en español).
+    /// Los usos de factura que más se piden (clave del SAT y nombre en español). Los mismos tres que Android y la web.
     static let usosDeFactura: [(clave: String, nombre: String)] = [
         ("G03", "Gastos en general"),
         ("S01", "Sin efectos fiscales"),
+        ("P01", "Por definir"),
     ]
+
+    private static func formateador(_ plantilla: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "es_MX")
+        f.timeZone = Formato.zona
+        f.dateFormat = plantilla
+        return f
+    }
+
+    /// «12 dic 2026»: la fecha de la compra, con año (las compras viejas se distinguen por el año).
+    static func fechaConAnio(_ iso: String?) -> String {
+        guard let d = Formato.fecha(iso) else { return "" }
+        return formateador("d MMM yyyy").string(from: d).replacingOccurrences(of: ".", with: "")
+    }
+
+    /// «lun 7 dic»: un plazo de reembolso.
+    static func fechaDePlazo(_ fecha: Date) -> String {
+        formateador("EEE d MMM").string(from: fecha).replacingOccurrences(of: ".", with: "")
+    }
+
+    /// Qué falta o qué sigue en una compra, en una frase; `nil` si no hay nada pendiente de la persona.
+    /// `peligro` marca lo que va en rojo (el banco rechazó el pago).
+    struct AvisoDeCompra: Equatable {
+        let texto: String
+        let peligro: Bool
+    }
+
+    static func aviso(de c: Compra, ahora: Date) -> AvisoDeCompra? {
+        if c.reembolsoQuePideCuenta != nil {
+            return AvisoDeCompra(texto: "Falta tu cuenta para devolverte el dinero", peligro: false)
+        }
+        if c.estado == .fallida && c.sigueApartada(ahora: ahora) {
+            return AvisoDeCompra(texto: "El banco rechazó el pago", peligro: true)
+        }
+        if c.estado == .fallida {
+            return AvisoDeCompra(texto: "El banco rechazó el pago y se liberaron tus lugares", peligro: true)
+        }
+        if c.estadoEn(ahora: ahora) == .vencida {
+            return AvisoDeCompra(texto: "Se liberaron tus lugares", peligro: false)
+        }
+        if c.estado == .porPagar && c.sePuedeReintentarElPago {
+            return AvisoDeCompra(texto: "Termina tu pago para conservar tus lugares", peligro: false)
+        }
+        if c.estado == .porPagar {
+            return AvisoDeCompra(texto: "Esperando tu pago", peligro: false)
+        }
+        if c.estado == .reembolsoEnCurso {
+            return AvisoDeCompra(texto: "Tu reembolso va en camino", peligro: false)
+        }
+        if let r = c.reembolsos.first(where: { $0.estado.uppercased() == "PENDING" }) {
+            return AvisoDeCompra(texto: "Reembolso de \(Formato.precio(r.monto)) en camino", peligro: false)
+        }
+        return nil
+    }
 }
 
 // MARK: Lectura de `GET orders/mine`
