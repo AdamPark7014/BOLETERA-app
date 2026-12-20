@@ -570,7 +570,7 @@ function OrdersList({
         </div>
       )}
       {filtered.length > shown || hasMore ? (
-        <div className={bt.actions}>
+        <div className={`${bt.actions} ${bt.moreRow}`}>
           <TicketButton
             variant="ghost"
             disabled={loadingMore}

@@ -735,3 +735,25 @@
     padding-block: 1px;
   }
 }
+
+/* Teléfono (revisor r5): el borde izquierdo grueso sobre esquina redonda se veía como media luna; el tono va en el
+   borde completo y el fondo. La nota «Toca uno…» baja a su renglón. */
+@media (max-width: 640px) {
+  .strip.strip {
+    border-left-width: 1px;
+  }
+
+  .strip[data-tone='warn'] {
+    border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  }
+
+  .strip[data-tone='danger'] {
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  }
+
+  .sectionHead.sectionHead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}

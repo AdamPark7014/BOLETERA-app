@@ -142,3 +142,16 @@
     width: 100%;
   }
 }
+
+/* «Ver más órdenes»: separado de la lista y a lo ancho en el teléfono, como el «Cargar más» de una app. */
+.moreRow {
+  margin-top: 16px;
+}
+
+@media (max-width: 640px) {
+  .moreRow > * {
+    flex: 1;
+    width: 100%;
+    min-height: 48px;
+  }
+}

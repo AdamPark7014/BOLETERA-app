@@ -220,7 +220,16 @@ export function automationHealth(data: AutomationsOverview): AutomationHealth {
   const danger = failingNow.length > 0 || unsent > 0 || rec.errors > 0;
   return {
     tone: danger ? 'danger' : 'warn',
-    title: parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ` · y ${parts.length - 3} más` : ''),
+    // Frase con «y» en vez de «·»: al partir la línea en el teléfono el punto quedaba huérfano al inicio.
+    title: joinSpanish(
+      parts.length > 3 ? [...parts.slice(0, 3), `${parts.length - 3} más`] : parts
+    ),
     detail: details.join(' '),
   };
+}
+
+/** «a», «a y b», «a, b y c». */
+function joinSpanish(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
 }
