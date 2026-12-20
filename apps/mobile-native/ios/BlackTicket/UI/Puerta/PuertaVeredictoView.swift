@@ -380,6 +380,9 @@ private struct BotonDeVeredicto: View {
             .foregroundStyle(colores.fondo)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
+            // Aire propio: con letra grande el texto pasa a dos renglones y no debe tocar el borde del botón.
+            .padding(.horizontal, Esp.m)
+            .padding(.vertical, Esp.s)
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(colores.letra, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.horizontal, Esp.l)
