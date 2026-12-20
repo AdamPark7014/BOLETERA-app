@@ -512,15 +512,22 @@
   }
 
   /* Con «‹» la fila es «atrás · marca · acciones». */
+  /* Barra de navegación como iOS: «‹» a la izquierda y la marca centrada (revisión r14: el logo quedaba corrido
+     junto a la flecha). */
   .inner:has(> .back) {
-    grid-template-columns: auto auto 1fr;
+    grid-template-columns: 1fr auto 1fr;
     grid-template-areas:
       'back logo actions'
       'search search search';
     column-gap: 4px;
   }
 
+  .inner:has(> .back) > .logo {
+    justify-self: center;
+  }
+
   .back {
     grid-area: back;
+    justify-self: start;
   }
 }
