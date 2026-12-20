@@ -347,6 +347,22 @@ function OrdersList({
         </p>
       </header>
 
+      {/* Lo urgente primero y tocable (revisor del teléfono 19-12): antes era texto rojo suelto bajo las cifras. */}
+      {attention.length > 0 ? (
+        <button
+          type="button"
+          className={styles.alertBanner}
+          onClick={() => setStatus('PENDING_REFUND')}
+        >
+          <span>
+            {attention.length === 1
+              ? '1 orden cobrada sin boletos'
+              : `${formatCount(attention.length)} órdenes cobradas sin boletos`}
+          </span>
+          <span className={styles.alertBannerAction}>Devolver el dinero ›</span>
+        </button>
+      ) : null}
+
       <div className={styles.kpis} role="group" aria-label="Resumen de órdenes">
         <Link href="/reports" className={styles.kpi}>
           <p className={styles.kpiLabel}>Cobrado en lo cargado</p>
@@ -371,21 +387,6 @@ function OrdersList({
           </span>
         </button>
       </div>
-
-      {attention.length > 0 ? (
-        <div className={bt.block}>
-          <p className={styles.danger} role="alert">
-            {attention.length === 1
-              ? '1 orden cobrada sin boletos: hay que devolver el dinero.'
-              : `${formatCount(attention.length)} órdenes cobradas sin boletos: hay que devolver el dinero.`}
-          </p>
-          <div className={bt.actions}>
-            <TicketButton variant="ghost" onClick={() => setStatus('PENDING_REFUND')}>
-              Ver solo reembolsos obligados
-            </TicketButton>
-          </div>
-        </div>
-      ) : null}
 
       <div className={bt.block}>
         <div className={bt.toolbar}>
