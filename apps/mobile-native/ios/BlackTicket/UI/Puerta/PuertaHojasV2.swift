@@ -343,6 +343,7 @@ struct HojaCodigoManualPuertaView: View {
 struct BarraDeshacerPuertaView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     var body: some View {
         if let aviso = modelo.avisoDeshacer {
@@ -360,42 +361,18 @@ struct BarraDeshacerPuertaView: View {
             .accessibilityIdentifier("puerta.deshacer.aviso")
         } else if let entrada = modelo.entradaDeshacible {
             tarjeta {
-                HStack(spacing: Esp.s) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entrada.accion == .reingreso ? "Reingreso marcado" : "Entrada marcada")
-                            .font(Tipo.cuerpoNegrita)
-                            .foregroundStyle(piel.tinta)
-                        if let nombre = entrada.nombre, !nombre.isEmpty {
-                            Text(nombre)
-                                .font(Tipo.secundario)
-                                .foregroundStyle(piel.tintaSuave)
-                                .lineLimit(1)
-                        }
+                if Adaptable.esLetraGrande(tamanoDeLetra) {
+                    // Con letra grande el texto va arriba, completo, y el botón debajo a todo el ancho: nada se corta con «…».
+                    VStack(alignment: .leading, spacing: Esp.s) {
+                        textos(entrada, unRenglon: false)
+                        botonDeshacer
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Button {
-                        Task { await modelo.deshacerUltimaEntrada() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if modelo.deshaciendo {
-                                ProgressView().tint(piel.sobreAcento)
-                            } else {
-                                Image(systemName: "arrow.uturn.backward")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .accessibilityHidden(true)
-                            }
-                            Text("Deshacer")
-                                .font(Tipo.cuerpoNegrita)
-                        }
-                        .foregroundStyle(piel.sobreAcento)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: Alto.toque)
-                        .background(piel.acento, in: Capsule())
+                } else {
+                    HStack(spacing: Esp.s) {
+                        textos(entrada, unRenglon: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        botonDeshacer
                     }
-                    .buttonStyle(EstiloPresionado())
-                    .disabled(modelo.deshaciendo)
-                    .accessibilityLabel("Deshacer la entrada")
-                    .accessibilityIdentifier("puerta.deshacer.boton")
                 }
             }
             .task(id: entrada.id) {
@@ -409,6 +386,50 @@ struct BarraDeshacerPuertaView: View {
             }
             .accessibilityIdentifier("puerta.deshacer.barra")
         }
+    }
+
+    private func textos(_ entrada: EntradaDeshacible, unRenglon: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(entrada.accion == .reingreso ? "Reingreso marcado" : "Entrada marcada")
+                .font(Tipo.cuerpoNegrita)
+                .foregroundStyle(piel.tinta)
+                .fixedSize(horizontal: false, vertical: true)
+            if let nombre = entrada.nombre, !nombre.isEmpty {
+                Text(nombre)
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(unRenglon ? 1 : nil)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var botonDeshacer: some View {
+        Button {
+            Task { await modelo.deshacerUltimaEntrada() }
+        } label: {
+            HStack(spacing: 6) {
+                if modelo.deshaciendo {
+                    ProgressView().tint(piel.sobreAcento)
+                } else {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 16, weight: .bold))
+                        .accessibilityHidden(true)
+                }
+                Text("Deshacer")
+                    .font(Tipo.cuerpoNegrita)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(piel.sobreAcento)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: Adaptable.esLetraGrande(tamanoDeLetra) ? CGFloat.infinity : nil, minHeight: Alto.toque)
+            .background(piel.acento, in: Capsule())
+        }
+        .buttonStyle(EstiloPresionado())
+        .disabled(modelo.deshaciendo)
+        .accessibilityLabel("Deshacer la entrada")
+        .accessibilityIdentifier("puerta.deshacer.boton")
     }
 
     private func tarjeta<Contenido: View>(@ViewBuilder _ contenido: () -> Contenido) -> some View {
