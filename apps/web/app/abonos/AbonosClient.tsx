@@ -32,8 +32,10 @@ const showFmt = new Intl.DateTimeFormat('es-MX', {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
-  hour: 'numeric',
+  hour: '2-digit',
   minute: '2-digit',
+  // 24 h como el resto de la tienda («20:00», no «8:00 p.m.»).
+  hourCycle: 'h23',
 });
 
 function range(a: string, b: string) {
@@ -197,7 +199,10 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
           </p>
 
           {pass.events.length ? (
-            <ul className={purchase.seatList} aria-label="Funciones incluidas">
+            <ul
+              className={`${purchase.seatList} ${styles.showList}`}
+              aria-label="Funciones incluidas"
+            >
               {pass.events.map((e) => (
                 <li key={e.slug}>
                   <Link href={`/events/${e.slug}`} className={purchase.link}>

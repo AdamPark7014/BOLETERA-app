@@ -321,3 +321,23 @@
 .page:has(.emptyPlans) {
   padding-bottom: 32px;
 }
+
+/* Abono agotado (revisor r5): tarjeta compacta, precio apagado, sin el hueco de 150 px. */
+.plan:disabled {
+  min-height: 0;
+  opacity: 0.55;
+
+  .planPrice {
+    color: var(--text-secondary);
+    text-decoration: line-through;
+  }
+}
+
+/* La fecha de cada función en la misma línea base que su título. */
+.showList.showList li {
+  align-items: center;
+
+  > * {
+    align-self: center;
+  }
+}
