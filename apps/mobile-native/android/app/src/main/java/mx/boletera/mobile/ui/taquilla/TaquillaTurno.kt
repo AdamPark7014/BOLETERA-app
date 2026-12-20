@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -96,22 +97,24 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
     val disp = rememberDisposicion()
     val enLinea = rememberEnLinea()
     var fondoTexto by rememberSaveable { mutableStateOf("") }
-    val fondo = montoDeTexto(fondoTexto) ?: 0.0
+    // v2 §4.6: con un fondo anterior, un solo botón «Abrir con $500»; el teclado sale con «Otro monto».
+    var otroMonto by rememberSaveable { mutableStateOf(false) }
+    val anterior = vm.fondoAnterior
+    val rapida = anterior != null && !otroMonto
+    val fondo = if (rapida) anterior ?: 0.0 else montoDeTexto(fondoTexto) ?: 0.0
 
     // Al llegar se le pregunta al servidor si contesta; la apertura se ofrece cuando contesta bien.
     LaunchedEffect(Unit) { vm.sondearServidor() }
 
-    val alElegir: (String) -> Unit = { fondoTexto = it; vm.limpiarErrorAbrir() }
     val alTeclear: (String) -> Unit = { fondoTexto = teclear(fondoTexto, it); vm.limpiarErrorAbrir() }
     val alEscribir: (String) -> Unit = { fondoTexto = filtrarMonto(it); vm.limpiarErrorAbrir() }
 
-    // El monto y los atajos son dos piezas: en horizontal los atajos van FUERA del desplazamiento, sobre el botón,
-    // para que no los corte nadie (TQ-G1). En vertical van juntas dentro del encabezado que mide el teclado.
-    val resumen: @Composable () -> Unit = {
-        ResumenDeFondo(fondoTexto)
-        Spacer(Modifier.height(8.dp))
-        AtajosDeFondo(fondoTexto, alElegir)
+    if (rapida) {
+        AperturaRapida(vm, enLinea, anterior ?: 0.0, onOtroMonto = { otroMonto = true; fondoTexto = ""; vm.limpiarErrorAbrir() })
+        return
     }
+    // El resumen es el monto tecleado; ya no hay atajos de $0/$500/$1,000 (v2: eran tres decisiones sin dato).
+    val resumen: @Composable () -> Unit = { ResumenDeFondo(fondoTexto) }
     val campo: @Composable () -> Unit = {
         CampoBT(
             valor = fondoTexto,
@@ -139,8 +142,6 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) { ResumenDeFondo(fondoTexto) }
-                    Spacer(Modifier.height(8.dp))
-                    AtajosDeFondo(fondoTexto, alElegir)
                     Spacer(Modifier.height(10.dp))
                     ConLetraAcotada(LETRA_TOPE_PIE) { Column(Modifier.fillMaxWidth(), content = pie) }
                 }
@@ -215,7 +216,7 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
 private fun ResumenDeFondo(fondoTexto: String) {
     val piel = LocalPiel.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Monto("ABRIR TURNO", tamano = 30.sp, color = piel.acento)
+        Monto("ABRIR TURNO", tamano = 30.sp)
         Texto("¿Con cuánto efectivo empieza tu caja?", color = piel.tintaSuave, alineacion = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Column(
@@ -227,30 +228,43 @@ private fun ResumenDeFondo(fondoTexto: String) {
         ) {
             Texto("Fondo de caja inicial", color = piel.tintaSuave)
             // Con aire debajo: la cifra de 44 sp ya no toca el borde de la tarjeta al desplazar en horizontal (A6-TAQUILLA-13).
-            Monto(montoTecleado(fondoTexto), tamano = 44.sp, color = piel.acento, alineacion = TextAlign.Center, modifier = Modifier.padding(bottom = 4.dp))
+            Monto(montoTecleado(fondoTexto), tamano = 44.sp, alineacion = TextAlign.Center, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
 }
 
-/** Atajos de $0 / $500 / $1,000: lo más común se abre con dos toques. Los montos salen del formateador único. */
+/**
+ * Abrir con el fondo de la última vez: el monto grande y un solo botón. «Otro monto» saca el teclado. Es lo que hace casi
+ * siempre quien abre caja (Square: «Starting cash» con el último valor): 1 toque y sin teclear.
+ */
 @Composable
-private fun AtajosDeFondo(fondoTexto: String, alElegir: (String) -> Unit) {
+private fun AperturaRapida(vm: TaquillaViewModel, enLinea: Boolean, fondo: Double, onOtroMonto: () -> Unit) {
     val piel = LocalPiel.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(0.0, 500.0, 1000.0).forEach { monto ->
-            val valor = monto.toLong().toString()
-            val etiqueta = billete(monto)
-            val elegido = fondoTexto == valor
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 56.dp)
-                    .background(if (elegido) piel.acento else piel.superficie, RoundedCornerShape(14.dp))
-                    .border(1.dp, if (elegido) piel.acento else piel.borde, RoundedCornerShape(14.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Fondo de $etiqueta") { alElegir(valor) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Monto(etiqueta, tamano = 24.sp, color = if (elegido) piel.sobreAcento else piel.tinta)
+    val maxAncho = MedidasEquipo.TECLADO_MAX_DP.dp
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            ConLetraAcotada {
+                Column(Modifier.widthIn(max = maxAncho), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Texto("Fondo de caja", color = piel.tintaSuave, tamano = 20.sp, peso = FontWeight.SemiBold, alineacion = TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Monto(billete(fondo), tamano = 64.sp, alineacion = TextAlign.Center)
+                    Spacer(Modifier.height(10.dp))
+                    Texto("Con lo que abriste la última vez. Si hoy es otro, toca «Otro monto».", color = piel.tintaSuave, alineacion = TextAlign.Center)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().background(piel.superficie), contentAlignment = Alignment.TopCenter) {
+            ConLetraAcotada(LETRA_TOPE_PIE) {
+                Column(Modifier.widthIn(max = maxAncho).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    PieDeApertura(vm, enLinea, fondo, textoAbrir = "Abrir con ${billete(fondo)}") {
+                        Spacer(Modifier.height(10.dp))
+                        BotonContorno("Otro monto", onOtroMonto, alto = 56.dp)
+                    }
+                }
             }
         }
     }
@@ -286,7 +300,13 @@ private fun AvisoDeApertura(texto: String, color: Color, icono: ImageVector?, mo
  *  - error: el motivo en rojo con ícono, y el botón pasa a «Reintentar».
  */
 @Composable
-private fun ColumnScope.PieDeApertura(vm: TaquillaViewModel, enLinea: Boolean, fondo: Double) {
+private fun ColumnScope.PieDeApertura(
+    vm: TaquillaViewModel,
+    enLinea: Boolean,
+    fondo: Double,
+    textoAbrir: String? = null,
+    extra: @Composable ColumnScope.() -> Unit = {},
+) {
     val piel = LocalPiel.current
     val estado = estadoDeApertura(vm.abriendoTurno, enLinea, vm.errorAbrir, vm.servidor)
     val servidor = vm.servidor
@@ -320,7 +340,7 @@ private fun ColumnScope.PieDeApertura(vm: TaquillaViewModel, enLinea: Boolean, f
             EstadoApertura.ERROR -> "Reintentar"
             EstadoApertura.SERVIDOR_FALLA -> "Reintentar"
             EstadoApertura.COMPROBANDO -> if (servidor is EstadoServidor.Lento) "Reintentar" else "Conectando…"
-            else -> "Abrir turno con ${billete(fondo)}"
+            else -> textoAbrir ?: "Abrir turno con ${billete(fondo)}"
         },
         onClick = {
             // Con el servidor sin contestar, el botón vuelve a preguntarle; abrir el turno solo cuando contestó bien.
@@ -330,6 +350,7 @@ private fun ColumnScope.PieDeApertura(vm: TaquillaViewModel, enLinea: Boolean, f
         alto = AlturaBotonPrincipal,
         cargando = estado == EstadoApertura.ABRIENDO,
     )
+    extra()
 }
 
 /** Resumen del turno que se acaba de cerrar. «Listo» regresa a abrir turno. */

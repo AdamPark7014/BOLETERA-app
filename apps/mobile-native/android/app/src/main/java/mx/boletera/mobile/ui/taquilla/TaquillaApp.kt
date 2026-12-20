@@ -39,15 +39,14 @@ import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 
-/** Colores de cada pestaña: a color siempre, nunca grises (Vender ámbar, Entregar azul, Corte verde). */
-internal val ColorVender = Color(0xFFF2B54A)
-internal val ColorEntregar = Color(0xFF7FC4FF)
-internal val ColorCorte = Color(0xFF8EE3B5)
-
-private enum class PestanaTaquilla(val etiqueta: String, val icono: ImageVector, val color: Color) {
-    VENDER("Vender", Icons.Outlined.PointOfSale, ColorVender),
-    ENTREGAR("Entregar", Icons.Outlined.Inventory2, ColorEntregar),
-    CORTE("Corte", Icons.Outlined.ReceiptLong, ColorCorte),
+/**
+ * Las tres pestañas. Sistema v2 (SISTEMA-V2, 04 §2 T5): ya no hay un color por módulo; la pestaña activa lleva el dorado de
+ * acción y las demás el neutro suave, así el color siempre dice «esto es lo que está abierto» y nada más.
+ */
+private enum class PestanaTaquilla(val etiqueta: String, val icono: ImageVector) {
+    VENDER("Vender", Icons.Outlined.PointOfSale),
+    ENTREGAR("Entregar", Icons.Outlined.Inventory2),
+    CORTE("Corte", Icons.Outlined.ReceiptLong),
 }
 
 /**
@@ -345,8 +344,8 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
                 selected = activa,
                 onClick = { onElegir(p) },
                 icon = {
-                    // El ícono siempre lleva el color de su módulo; la pestaña activa se marca con la pastilla.
-                    Icon(p.icono, contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(30.dp))
+                    // Activa: dorado de acción con su pastilla. Inactiva: neutro suave (la forma del ícono y la etiqueta bastan).
+                    Icon(p.icono, contentDescription = p.etiqueta, tint = if (activa) piel.acento else piel.tintaSuave, modifier = Modifier.size(30.dp))
                 },
                 label = {
                     Text(
@@ -354,17 +353,17 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
                         fontSize = 16.sp,
                         fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
                         fontFamily = Fuentes.Texto,
-                        color = if (activa) p.color else piel.tintaSuave,
+                        color = if (activa) piel.acento else piel.tintaSuave,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = p.color,
-                    unselectedIconColor = p.color,
-                    selectedTextColor = p.color,
+                    selectedIconColor = piel.acento,
+                    unselectedIconColor = piel.tintaSuave,
+                    selectedTextColor = piel.acento,
                     unselectedTextColor = piel.tintaSuave,
-                    indicatorColor = p.color.copy(alpha = 0.18f),
+                    indicatorColor = piel.acento.copy(alpha = 0.18f),
                 ),
                 modifier = Modifier.heightIn(min = 72.dp),
             )
@@ -386,24 +385,24 @@ private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) ->
             NavigationRailItem(
                 selected = activa,
                 onClick = { onElegir(p) },
-                icon = { Icon(p.icono, contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(28.dp)) },
+                icon = { Icon(p.icono, contentDescription = p.etiqueta, tint = if (activa) piel.acento else piel.tintaSuave, modifier = Modifier.size(28.dp)) },
                 label = {
                     Text(
                         p.etiqueta,
                         fontSize = 16.sp,
                         fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
                         fontFamily = Fuentes.Texto,
-                        color = if (activa) p.color else piel.tintaSuave,
+                        color = if (activa) piel.acento else piel.tintaSuave,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = p.color,
-                    unselectedIconColor = p.color,
-                    selectedTextColor = p.color,
+                    selectedIconColor = piel.acento,
+                    unselectedIconColor = piel.tintaSuave,
+                    selectedTextColor = piel.acento,
                     unselectedTextColor = piel.tintaSuave,
-                    indicatorColor = p.color.copy(alpha = 0.18f),
+                    indicatorColor = piel.acento.copy(alpha = 0.18f),
                 ),
                 modifier = Modifier.heightIn(min = 64.dp),
             )

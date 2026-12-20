@@ -112,8 +112,8 @@ internal object CompartirBoletos {
      * WhatsApp directo al chat del cliente, con las imágenes y el texto. Si WhatsApp no está (o no deja abrir el chat por
      * número) se abre el selector de apps con lo mismo. Devuelve false si no pudo abrir nada.
      */
-    fun porWhatsApp(ctx: Context, recibo: PosRecibo, comprador: PosComprador, celular: String): Boolean {
-        val texto = textoDeBoletos(recibo, comprador)
+    fun porWhatsApp(ctx: Context, recibo: PosRecibo, comprador: PosComprador, celular: String, enlace: String? = null, correoDeLaOrden: String = ""): Boolean {
+        val texto = textoDeBoletos(recibo, comprador, enlace, correoDeLaOrden)
         val numero = celularParaWhatsApp(celular)
         val uris = imagenesDe(ctx, recibo)
         if (uris.isEmpty()) {
@@ -137,9 +137,9 @@ internal object CompartirBoletos {
     }
 
     /** Correo con el asunto, el texto y los boletos adjuntos, dirigido al correo del cliente. */
-    fun porCorreo(ctx: Context, recibo: PosRecibo, comprador: PosComprador, correo: String): Boolean {
+    fun porCorreo(ctx: Context, recibo: PosRecibo, comprador: PosComprador, correo: String, enlace: String? = null, correoDeLaOrden: String = ""): Boolean {
         val uris = imagenesDe(ctx, recibo)
-        val intent = intentDeImagenes(ctx, uris, textoDeBoletos(recibo, comprador), asuntoDeBoletos(recibo)).apply {
+        val intent = intentDeImagenes(ctx, uris, textoDeBoletos(recibo, comprador, enlace, correoDeLaOrden), asuntoDeBoletos(recibo)).apply {
             type = "message/rfc822"
             if (correo.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(correo.trim()))
         }
@@ -147,9 +147,9 @@ internal object CompartirBoletos {
     }
 
     /** El selector de apps del teléfono (Mensajes, Drive, AirDrop de Android…). */
-    fun otraApp(ctx: Context, recibo: PosRecibo, comprador: PosComprador): Boolean {
+    fun otraApp(ctx: Context, recibo: PosRecibo, comprador: PosComprador, enlace: String? = null, correoDeLaOrden: String = ""): Boolean {
         val uris = imagenesDe(ctx, recibo)
-        return lanzar(ctx, Intent.createChooser(intentDeImagenes(ctx, uris, textoDeBoletos(recibo, comprador)), "Enviar boletos"))
+        return lanzar(ctx, Intent.createChooser(intentDeImagenes(ctx, uris, textoDeBoletos(recibo, comprador, enlace, correoDeLaOrden)), "Enviar boletos"))
     }
 
     private fun lanzar(ctx: Context, intent: Intent): Boolean = try {

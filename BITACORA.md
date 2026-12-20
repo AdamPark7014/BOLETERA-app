@@ -3,6 +3,29 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:55 (México) · claude-code · Taquilla Android ola 2b: color único, abrir con $X, pie Efectivo/Tarjeta y enlace de la compra (sin capturas, sin desplegar)
+
+Pedido del coordinador sobre `ac4d387c` («lo visual que quedó sin hacer») y, después, el enlace del cobro (API `e6713086`). Solo
+`ui/taquilla/*`, `data/Taquilla*.kt` y sus pruebas; la API no se tocó.
+- **Color:** se quitan `ColorVender/Entregar/Corte`; la pestaña activa lleva el dorado de acción y las demás el gris suave. «Cerrar turno»
+  pasa a neutro (`destacado`); los importes (precio de zona, total del corte, fondo, retiro, orden en Entregar) van en blanco o gris.
+- **Turno:** `TaquillaLocal.ultimoFondo` guarda con cuánto abrió cada cajero; si hay, la pantalla es «Fondo de caja $500» + «Abrir con $500»
+  (72 dp) + «Otro monto» (saca el teclado); sin historial, el teclado directo. Se quitan los chips $0/$500/$1,000.
+- **Vender (teléfono vertical):** zonas en filas de ancho completo (precio 30 sp blanco, «Quedan N»); la elegida lleva ✓ y la cantidad dentro;
+  tocar la fila elegida suma uno. Pie fijo: «2 boletos · General», el total a 40 sp tabular (tocarlo enseña el desglose) y dos botones,
+  «Efectivo» (2/3) y «Tarjeta» (1/3), que abren la hoja de cobro ya en ese método (`abrirCobroCon`). Lógica de estados en `pieDeVender`
+  (`data/TaquillaPie.kt`, `TaquillaPieTest`). Sin señal: «Tarjeta» apagada. Tableta y teléfono acostado: el panel del carrito pierde el selector de pago (lo reemplazan los dos botones).
+- **Enlace de la compra:** el cobro trae `shareUrl`; si no (reenvío desde Entregar o repetición) se pide `POST taquilla/orders/:id/share-link`.
+  El mensaje de WhatsApp/correo lleva «Tu compra: <enlace>» y la línea del código de 6 dígitos **solo si la orden tiene el correo real del
+  cliente**; sin correo no va el enlace (el código no le llegaría a nadie) y la hoja lo dice en una línea; en el cobro, bajo «Correo», se explica.
+- Pruebas: 975 en verde (44 en `TaquillaOla2Test`, 7 en `TaquillaPieTest`); `assembleDebug` verde en clon limpio de HEAD.
+- **No se pudo probar contra la API local:** el proceso en :4000 es `node dist/main.js` arrancado a las 02:59, antes del commit `e6713086`
+  (`POST taquilla/orders/x/share-link` da 404 como una ruta inventada). Las pruebas usan JSON con la forma exacta del código de la API.
+  Cuando se reinicie con el código nuevo hay que correr los pasos 33–35 del guion de capturas.
+- Límites: no hay endpoint para poner o cambiar el correo de una orden ya cobrada, así que «pedir el correo» solo puede ser en el cobro;
+  las ventas abiertas desde «Últimas ventas» del corte no conocen el correo y se reenvían sin enlace.
+- Sin capturas (emulador de otro agente): la nota del capataz sigue incompleta; guion actualizado (pasos 24–35).
+
 ## 20-12-2026, 03:20 (México) · claude-code · iOS admin y promotor v2: Hoy, operación del evento, cupones, equipo, estado de cuenta (`96e362db`, `6caa4f0e`; SIN compilar ni capturar)
 
 Encargo del coordinador (agente I-ADMIN/I-PROMOTOR iOS). Solo `UI/Admin`, `UI/Promotor`, `Data/Admin*`, `Data/Promotor*` y su prueba; sin Mac: se compila en Actions.

@@ -80,6 +80,8 @@ data class PosRecibo(
     val total: Double,
     val metodo: String?,
     val boletos: List<PosBoletoRecibo>,
+    /** `shareUrl` si el servidor lo manda en el recibo (hoy lo trae el cobro y `orders/:id/share-link`). */
+    val enlace: String? = null,
 ) {
     val tieneBoletos: Boolean get() = boletos.isNotEmpty()
 }
@@ -103,8 +105,38 @@ internal fun parsePosRecibo(raw: String, orderId: String): PosRecibo? {
         total = o.optDouble("total", 0.0).let { if (it.isNaN()) 0.0 else it },
         metodo = o.optStringOrNull("paymentMethod"),
         boletos = boletos,
+        enlace = enlaceValido(o.optStringOrNull("shareUrl")),
     )
 }
+
+/** El enlace de la compra solo vale si es una dirección web: nunca se manda a un cliente un texto cualquiera. */
+fun enlaceValido(enlace: String?): String? =
+    enlace?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
+
+/** `POST taquilla/orders/:id/share-link` → `{ orderId, shareUrl }`. */
+internal fun parseEnlaceDeOrden(raw: String): String? =
+    runCatching { enlaceValido(JSONObject(raw).optStringOrNull("shareUrl")) }.getOrNull()
+
+/**
+ * ¿Va el enlace de la compra en el mensaje? Solo si la orden tiene el correo REAL del cliente: el enlace abre la compra, pero
+ * para ver el QR pide un código de 6 dígitos que se manda a ese correo. Sin correo (o con el de relleno de la taquilla) el código
+ * no le llega a nadie y el enlace solo confunde: se mandan las imágenes de los boletos, que sirven igual en la entrada.
+ */
+fun enlaceParaMensaje(enlace: String?, correoDeLaOrden: String): String? =
+    enlaceValido(enlace)?.takeIf { correoValido(correoDeLaOrden) && !correoDeLaOrden.trim().endsWith("@pos.boletera.local", ignoreCase = true) }
+
+/** Lo que se le explica a la persona de la taquilla, en una línea, sobre el enlace y el código del correo. */
+fun notaDelEnlace(correoDeLaOrden: String, hayEnlace: Boolean): String {
+    val correoReal = enlaceParaMensaje("https://x", correoDeLaOrden) != null
+    return when {
+        hayEnlace -> "El mensaje lleva el enlace de la compra. Para abrir el QR en el enlace, el cliente recibe un código de 6 dígitos en ${correoDeLaOrden.trim()}."
+        correoReal -> "No pudimos crear el enlace de la compra. Se mandan las imágenes de los boletos; el QR sirve en la entrada."
+        else -> "Sin correo en la venta no va el enlace: el código de 6 dígitos para abrirlo no le llegaría. Se mandan las imágenes de los boletos; el QR sirve en la entrada."
+    }
+}
+
+/** Lo que se le dice al capturar el correo en el cobro. */
+const val AYUDA_CORREO_DEL_COBRO = "Con su correo el cliente recibe el código de 6 dígitos para abrir sus boletos desde el enlace."
 
 /**
  * Lugar legible de un boleto del recibo. El API manda «Zona-Fila-Asiento» o «GA», y a veces el tipo de comprador después
@@ -119,7 +151,7 @@ internal fun lugarDeRecibo(seatInfo: String?): String {
 }
 
 /** Texto del mensaje que acompaña los boletos (WhatsApp o correo). Sin cifras de dinero: es del cliente. */
-fun textoDeBoletos(recibo: PosRecibo, comprador: PosComprador = PosComprador()): String {
+fun textoDeBoletos(recibo: PosRecibo, comprador: PosComprador = PosComprador(), enlace: String? = null, correoDeLaOrden: String = ""): String {
     val saludo = comprador.nombreLimpio().ifBlank { null }?.let { "Hola $it, " } ?: "Hola, "
     val evento = recibo.evento.ifBlank { "tu evento" }
     val lineas = mutableListOf<String>()
@@ -129,6 +161,10 @@ fun textoDeBoletos(recibo: PosRecibo, comprador: PosComprador = PosComprador()):
         lineas += "Boleto ${i + 1}: ${b.lugar} · código ${b.codigo}"
     }
     lineas += "Muestra el código QR de cada boleto en la entrada."
+    enlaceValido(enlace)?.let {
+        lineas += "Tu compra: $it"
+        if (correoValido(correoDeLaOrden)) lineas += "Para abrirla te llega un código de 6 dígitos a ${correoDeLaOrden.trim()}."
+    }
     return lineas.joinToString("\n")
 }
 

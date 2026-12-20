@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.*
@@ -60,7 +62,7 @@ internal fun VenderScreen(
             onNueva = vm::nuevaVenta,
             onEntregar = exito.cobro.folio.takeIf { it.isNotBlank() && !exito.sinEnviar }?.let { folio -> { onEntregarOrden(folio) } },
             // T1: los boletos al cliente, con los datos que se capturaron en el cobro.
-            onEnviar = orden?.let { id -> { vm.pedirEnvio(id, exito.cobro.folio, exito.comprador) } },
+            onEnviar = orden?.let { id -> { vm.pedirEnvio(id, exito.cobro.folio, exito.comprador, exito.cobro.enlace) } },
             // T3: anular con el PIN del gerente, sin salir de la pantalla.
             onAnular = orden?.let { id ->
                 { vm.pedirAnulacion(id, exito.cobro.folio, exito.cobro.total, exito.metodo == MetodoPago.EFECTIVO && !exito.cortesia) }
@@ -161,18 +163,18 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                         BannerTurnoLargo(vm, onIrACorte, compacto = disp.letraGrande)
                         SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.letraGrande) { eligiendoFuncion = true }
                         Spacer(Modifier.height(12.dp))
-                        // Con letra grande el rótulo «Zona» sobra: las tarjetas se explican solas y el espacio es de ellas.
-                        if (!disp.letraGrande) TituloDeSeccion("Zona")
+                        // Sin rótulo «Zona» (v2): las filas se explican solas. Una fila de ancho completo por zona, con el precio grande
+                        // y la cantidad dentro de la elegida.
                         if (funcion.ofertas.isEmpty()) {
                             Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
                         } else {
-                            SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                            SelectorDeZonas(vm, funcion.ofertas, 1, enFilas = true)
                         }
                         BloqueDeDescuentos(vm, funcion)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                BarraDeCobro(vm, enLinea, conCantidad = true, onOpciones = { verOpciones = true })
+                BarraDeCobro(vm, enLinea, onOpciones = { verOpciones = true })
             }
         }
     }
@@ -239,11 +241,6 @@ private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit, comp
             }
         }
     }
-}
-
-@Composable
-private fun TituloDeSeccion(titulo: String) {
-    Texto(titulo, tamano = 20.sp, peso = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
 }
 
 @Composable
@@ -488,17 +485,13 @@ private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: 
                 Texto("Elige una zona a la izquierda.", color = piel.tintaSuave)
             } else {
                 Texto(zona.nombre, tamano = 18.sp, peso = FontWeight.SemiBold, maxLineas = 2)
-                Monto(dinero(zona.precio).removeSuffix(".00") + " c/u", tamano = 24.sp, color = piel.acento)
+                Monto(dinero(zona.precio).removeSuffix(".00") + " c/u", tamano = 24.sp)
             }
             if (!compacto) {
                 Spacer(Modifier.height(14.dp))
                 Texto("Cantidad", color = piel.tintaSuave, peso = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 CantidadDeBoletos(vm, compacto = false)
-                Spacer(Modifier.height(14.dp))
-                Texto("Pago", color = piel.tintaSuave, peso = FontWeight.SemiBold)
-                Spacer(Modifier.height(6.dp))
-                SelectorDeMetodo(vm, conIconos = true)
             } else {
                 // Teléfono acostado: la cantidad va aquí, en el cuerpo, y no en la barra: así «Cobrar $X» ocupa todo el
                 // ancho de la barra y se lee el total completo (TQ-A4-04).
@@ -509,17 +502,20 @@ private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: 
             if (!compacto) OpcionesExtra(vm)
             Spacer(Modifier.height(8.dp))
         }
-        BarraDeCobro(vm, enLinea, conCantidad = false, onOpciones = if (compacto) onOpciones else null)
+        BarraDeCobro(vm, enLinea, onOpciones = if (compacto) onOpciones else null)
     }
 }
 
 /**
- * Lo de abajo: de dónde sale el total («$780 + cargo por servicio + IVA») y una sola fila de acción:
- * `[− N +] [Cobrar $X] [Más]`. El método de pago NO vive aquí: se elige en la hoja de cobro (TQ-B2). La barra no
- * crece con la letra del teléfono más allá de 1.3: con 2.0 se comería la lista (TQ-G2), y aun así se lee a un metro.
+ * El pie fijo de Vender, en la zona del pulgar y de dos niveles (v2 §4.7):
+ *  1. «2 boletos · General» en voz baja y el TOTAL, grande y de cifras fijas (40 sp; tocarlo enseña el desglose: cargo por servicio
+ *     e IVA); a la izquierda, «Más» (Cortesía y Código) cuando aplica;
+ *  2. «Efectivo» (relleno, 2/3 del ancho) y «Tarjeta» (contorno, 1/3). Cada uno abre la hoja de cobro ya en ese método.
+ * Con otro estado (sin zona, calculando, sin señal, cortesía) hay un solo botón que dice qué pasa. La barra no crece con la letra
+ * más allá de 1.3 (con 2.0 se comería la lista) y aun así se lee a un metro.
  */
 @Composable
-private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: Boolean, onOpciones: (() -> Unit)?) {
+private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, onOpciones: (() -> Unit)?) {
     val piel = LocalPiel.current
     val cot = vm.cotizacion
     val total = vm.totalVenta()
@@ -528,15 +524,23 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: B
     val estimado = (cot as? Cotizacion.Lista)?.estimado == true
     // También sin señal pero con el total ya calculado (efectivo, sin descuentos): se cobra y la venta queda guardada.
     val sinSenalOk = !enLinea && !estimado && vm.puedeVenderSinSenal()
-    val texto = textoDeCobrar(
+    val pie = pieDeVender(
         hayZona = vm.zonaActual() != null,
         avisoDeTipos = vm.avisoDeTipos() != null,
         cotizando = cot is Cotizacion.Calculando,
         fallo = cot is Cotizacion.Falla,
         cortesia = cortesia,
         total = total,
+        enLinea = enLinea,
+        estimado = estimado,
+        sinSenalOk = sinSenalOk,
     )
+    var verDesglose by rememberSaveable { mutableStateOf(false) }
+    val desglose = (cot as? Cotizacion.Lista)?.takeIf { !cortesia && !estimado }?.desglose()?.sinCifrasHuerfanas()
+    val hayMas = onOpciones != null && vm.zonaActual() != null
     ConLetraAcotada {
+        // Con letra grande el resumen «2 boletos · General» sube a su renglón: el total no se aprieta ni se corta.
+        val letraGrande = LocalDensity.current.fontScale > 1.15f
         Column(
             Modifier
                 .fillMaxWidth()
@@ -552,72 +556,87 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: B
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
                 cot is Cotizacion.Lista -> {
-                    Texto(
-                        when {
-                            estimado -> "Sin señal · total estimado. " + VentaSinSenal.SE_ENVIA_SOLA
-                            sinSenalOk -> "Sin señal · " + VentaSinSenal.SE_ENVIA_SOLA
-                            cortesia -> "Cortesía: sin cobro (valor ${dinero(cot.total)})"
-                            else -> cot.desglose().sinCifrasHuerfanas()
-                        },
-                        color = piel.tintaSuave,
-                        maxLineas = 2,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
+                    val aviso = when {
+                        estimado -> "Sin señal · total estimado. " + VentaSinSenal.SE_ENVIA_SOLA
+                        sinSenalOk -> "Sin señal · " + VentaSinSenal.SE_ENVIA_SOLA
+                        cortesia -> "Cortesía: sin cobro (valor ${dinero(cot.total)})"
+                        else -> null
+                    }
+                    if (aviso != null) Texto(aviso, color = piel.tintaSuave, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
                     if (cot.descuento > 0.004 && !cortesia) {
                         Texto("Incluye descuento de ${dinero(cot.descuento)}", color = piel.exito, maxLineas = 1, modifier = Modifier.padding(bottom = 6.dp))
                     }
                 }
             }
-            val contador: @Composable () -> Unit = {
-                Contador(
-                    valor = vm.cantidad,
-                    onMenos = { vm.cambiarCantidad(-1) },
-                    onMas = { vm.cambiarCantidad(1) },
-                    puedeBajar = vm.cantidad > 1,
-                    puedeSubir = vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
-                    compacto = true,
-                )
+            val resumen = resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre)
+            if (letraGrande && vm.zonaActual() != null) {
+                Texto(resumen, color = piel.tintaSuave, maxLineas = 1)
             }
-            val botonCobrar: @Composable (Modifier) -> Unit = { m ->
-                BotonGrande(
-                    // Sin señal el botón apagado no enseña un precio sin confirmar: dice por qué está apagado (A6-TAQUILLA-15).
-                    texto = when {
-                        !enLinea && !estimado && !sinSenalOk && cot !is Cotizacion.Falla && vm.zonaActual() != null -> VentaSinSenal.PIE_REINTENTANDO
-                        (estimado || sinSenalOk) && total != null -> "Cobrar ${dinero(total)} · sin señal"
-                        else -> texto
-                    },
-                    onClick = if (cot is Cotizacion.Falla) vm::cotizar else vm::abrirCobro,
-                    habilitado = cot is Cotizacion.Falla || (total != null && (enLinea || estimado || sinSenalOk)),
-                    alto = AlturaBotonPrincipal,
-                    modifier = m,
-                )
-            }
-            val hayMas = onOpciones != null && vm.zonaActual() != null
-            val masOpciones: @Composable () -> Unit = {
-                BotonMas(activa = cortesia || vm.codigoPromo.isNotBlank(), onClick = onOpciones ?: {})
-            }
-            if (LocalDensity.current.fontScale > 1.15f) {
-                // Con letra grande el importe no cabe junto al contador y a «Más»: el botón de cobrar toma todo el ancho en su
-                // renglón y la cantidad y «Más» van arriba. Nunca «$3,490…» cortado en un botón de dinero (capataz r7, a ojo).
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (conCantidad) contador()
+            // Nivel 1: [Más] [2 boletos · General] ........ [$1,004.40]
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (hayMas) {
+                    BotonMas(activa = cortesia || vm.codigoPromo.isNotBlank(), onClick = onOpciones ?: {})
+                    Spacer(Modifier.width(10.dp))
+                }
+                if (letraGrande) {
                     Spacer(Modifier.weight(1f))
-                    if (hayMas) masOpciones()
+                } else {
+                    Texto(
+                        if (vm.zonaActual() != null) resumen else "",
+                        color = piel.tintaSuave,
+                        maxLineas = 2,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
-                Spacer(Modifier.height(8.dp))
-                botonCobrar(Modifier.fillMaxWidth())
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (conCantidad) {
-                        contador()
-                        Spacer(Modifier.width(10.dp))
-                    }
-                    botonCobrar(Modifier.weight(1f))
-                    if (hayMas) {
-                        Spacer(Modifier.width(8.dp))
-                        masOpciones()
+                Row(
+                    Modifier
+                        .heightIn(min = 56.dp)
+                        .clickable(enabled = desglose != null, role = Role.Button, onClickLabel = "Ver de dónde sale el total") { verDesglose = !verDesglose },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Monto(
+                        total?.let { dinero(it) } ?: "—",
+                        tamano = if (letraGrande) 36.sp else 40.sp,
+                        color = if (total != null) piel.tinta else piel.tintaSuave,
+                        alineacion = TextAlign.End,
+                    )
+                    if (desglose != null) {
+                        Icon(
+                            if (verDesglose) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = piel.tintaSuave,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
+            }
+            if (verDesglose && desglose != null) {
+                Texto(desglose, color = piel.tintaSuave, maxLineas = 3, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            // Nivel 2: los dos botones, o el único que explica el estado.
+            when (pie) {
+                is PieDeVender.Metodos -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BotonGrande(
+                        "Efectivo",
+                        onClick = { vm.abrirCobroCon(MetodoPago.EFECTIVO) },
+                        alto = AlturaBotonPrincipal,
+                        modifier = Modifier.weight(if (letraGrande) 1f else 2f),
+                    )
+                    BotonContorno(
+                        "Tarjeta",
+                        onClick = { vm.abrirCobroCon(MetodoPago.TARJETA) },
+                        habilitado = pie.tarjetaDisponible,
+                        alto = AlturaBotonPrincipal,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                is PieDeVender.Unica -> BotonGrande(
+                    pie.texto,
+                    onClick = if (pie.reintentar) vm::cotizar else vm::abrirCobro,
+                    habilitado = pie.habilitado,
+                    alto = AlturaBotonPrincipal,
+                )
             }
         }
     }
@@ -630,7 +649,7 @@ private fun BotonMas(activa: Boolean, onClick: () -> Unit) {
     val forma = RoundedCornerShape(16.dp)
     Box(
         Modifier
-            .size(AlturaBotonPrincipal)
+            .size(56.dp)
             .background(if (activa) piel.destacado else piel.fondo, forma)
             .border(if (activa) 2.dp else 1.dp, if (activa) piel.acento else piel.borde, forma)
             .clickable(role = Role.Button, onClickLabel = "Más opciones: cortesía y código", onClick = onClick),
@@ -638,9 +657,9 @@ private fun BotonMas(activa: Boolean, onClick: () -> Unit) {
     ) {
         // Con su etiqueta: «Más» dice qué esconde el icono (Cortesía y Código) sin tener que descubrirlo (A6-TAQUILLA-19).
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = if (activa) piel.acento else piel.tinta, modifier = Modifier.size(28.dp))
+            Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = if (activa) piel.acento else piel.tinta, modifier = Modifier.size(24.dp))
             Texto("Más", color = if (activa) piel.acento else piel.tinta, peso = FontWeight.SemiBold, maxLineas = 1)
         }
-        if (activa) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(10.dp).background(piel.acento, CircleShape))
+        if (activa) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp).background(piel.acento, CircleShape))
     }
 }

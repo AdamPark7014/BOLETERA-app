@@ -390,4 +390,59 @@ class TaquillaOla2Test {
         assertEquals("RCP-ORD-77", codigoParaBuscar("RCP-ORD-77"))
         assertEquals("", codigoParaBuscar("   "))
     }
+
+    // ── Enlace de la compra (shareUrl del cobro y de orders/:id/share-link) ──
+
+    private val ENLACE = "https://blackticketapp.com/orders/ORD-9K2?t=AbC_123"
+
+    @Test
+    fun cobro_traeElEnlaceDeLaCompra() {
+        val raw = """{"orderId":"o1","publicId":"ORD-9K2","shareUrl":"$ENLACE","total":900,"subtotal":800,"fees":100,"quantity":2,"paymentMethod":"CASH","cashReceived":1000,"changeGiven":100}"""
+        val cobro = parsePosCobro(raw)
+        assertEquals(ENLACE, cobro.enlace)
+        assertEquals("ORD-9K2", cobro.folio)
+    }
+
+    @Test
+    fun cobroRepetido_noTraeEnlace() {
+        // Una repetición del cobro (mismo clientSaleId) responde `shareUrl: null`: se pedirá uno con share-link.
+        val raw = """{"orderId":"o1","publicId":"ORD-9K2","shareUrl":null,"total":900,"quantity":2,"paymentMethod":"CASH"}"""
+        assertNull(parsePosCobro(raw).enlace)
+        assertNull(parsePosCobro("""{"orderId":"o1","publicId":"ORD-9K2","total":900}""").enlace)
+    }
+
+    @Test
+    fun enlaceDeOrden_leeElShareUrlYSoloAceptaDireccionesWeb() {
+        assertEquals(ENLACE, parseEnlaceDeOrden("""{"orderId":"o1","shareUrl":"$ENLACE"}"""))
+        assertNull(parseEnlaceDeOrden("""{"orderId":"o1","shareUrl":"javascript:alert(1)"}"""))
+        assertNull(parseEnlaceDeOrden("""{"orderId":"o1"}"""))
+        assertNull(parseEnlaceDeOrden("no es json"))
+    }
+
+    @Test
+    fun enlaceParaMensaje_soloConCorreoRealDeLaOrden() {
+        assertEquals(ENLACE, enlaceParaMensaje(ENLACE, "ana@correo.com"))
+        assertNull(enlaceParaMensaje(ENLACE, ""))
+        assertNull(enlaceParaMensaje(ENLACE, "taquilla+t1@pos.boletera.local"))
+        assertNull(enlaceParaMensaje(null, "ana@correo.com"))
+    }
+
+    @Test
+    fun mensaje_llevaElEnlaceYDiceDondeLlegaElCodigo() {
+        val recibo = PosRecibo("o1", "RCP-ORD-9K2", "Final Regional", 1, 450.0, "CASH", listOf(PosBoletoRecibo("TKT-1", "Cielo · 305")))
+        val con = textoDeBoletos(recibo, PosComprador("Ana", "ana@correo.com", ""), ENLACE, "ana@correo.com")
+        assertTrue(con.contains("Tu compra: $ENLACE"))
+        assertTrue(con.contains("código de 6 dígitos a ana@correo.com"))
+        assertTrue(con.contains("TKT-1"))
+        val sin = textoDeBoletos(recibo, PosComprador("Ana", "", ""))
+        assertFalse(sin.contains("Tu compra"))
+        assertFalse(sin.contains("6 dígitos"))
+    }
+
+    @Test
+    fun nota_dicePorQueVaONoVaElEnlace() {
+        assertTrue(notaDelEnlace("ana@correo.com", true).contains("ana@correo.com"))
+        assertTrue(notaDelEnlace("", false).contains("Sin correo"))
+        assertTrue(notaDelEnlace("ana@correo.com", false).contains("No pudimos crear el enlace"))
+    }
 }

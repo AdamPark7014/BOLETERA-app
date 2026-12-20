@@ -48,6 +48,8 @@ internal fun SelectorDeZonas(
     ofertas: List<PosOferta>,
     columnas: Int,
     modifier: Modifier = Modifier,
+    /** Teléfono vertical (v2 §4.7): una fila de ancho completo por zona, con la cantidad dentro de la elegida. */
+    enFilas: Boolean = false,
 ) {
     val piel = LocalPiel.current
     var consulta by rememberSaveable { mutableStateOf("") }
@@ -70,7 +72,7 @@ internal fun SelectorDeZonas(
                 if (resultados.isEmpty()) {
                     Texto("No hay una zona con «${consulta.trim()}».", color = piel.aviso, peso = FontWeight.SemiBold)
                 } else {
-                    CuadriculaDeZonas(vm, resultados, columnas, nombreCompleto = true)
+                    CuadriculaDeZonas(vm, resultados, columnas, nombreCompleto = true, enFilas = enFilas)
                 }
             }
             agrupar -> {
@@ -86,13 +88,13 @@ internal fun SelectorDeZonas(
                 Spacer(Modifier.height(10.dp))
                 if (nivelActivo != null) {
                     if (nivelActivo.esUnaZona) {
-                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = true)
+                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = true, enFilas = enFilas)
                     } else {
-                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = false)
+                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = false, enFilas = enFilas)
                     }
                 }
             }
-            else -> CuadriculaDeZonas(vm, ofertas, columnas, nombreCompleto = true)
+            else -> CuadriculaDeZonas(vm, ofertas, columnas, nombreCompleto = true, enFilas = enFilas)
         }
     }
 }
@@ -180,7 +182,11 @@ private fun FichaDeNivel(nivel: NivelDeZonas, activo: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun CuadriculaDeZonas(vm: TaquillaViewModel, zonas: List<PosOferta>, columnas: Int, nombreCompleto: Boolean) {
+private fun CuadriculaDeZonas(vm: TaquillaViewModel, zonas: List<PosOferta>, columnas: Int, nombreCompleto: Boolean, enFilas: Boolean = false) {
+    if (enFilas) {
+        zonas.forEach { o -> FilaDeZona(vm, o, if (nombreCompleto) o.nombre else (partirZona(o.nombre).seccion ?: o.nombre)) }
+        return
+    }
     zonas.chunked(columnas.coerceAtLeast(1)).forEach { fila ->
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             fila.forEach { o ->
@@ -192,6 +198,78 @@ private fun CuadriculaDeZonas(vm: TaquillaViewModel, zonas: List<PosOferta>, col
                 ) { vm.elegirZona(o.id) }
             }
             repeat(columnas.coerceAtLeast(1) - fila.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/**
+ * Una zona en una fila de ancho completo (v2 §4.7): a la izquierda el nombre y cuántos quedan; a la derecha el PRECIO, grande y
+ * en la tinta normal (el dinero va en blanco; el dorado es solo de la acción y de lo elegido). La elegida lleva ✓, borde de 3 dp y
+ * adentro la cantidad (− N +); tocar otra vez la fila suma un boleto. Agotada: apagada y sin tocar, pero legible.
+ */
+@Composable
+private fun FilaDeZona(vm: TaquillaViewModel, oferta: PosOferta, titulo: String) {
+    val piel = LocalPiel.current
+    val elegida = oferta.id == vm.zonaId
+    val agotada = oferta.agotada
+    val forma = RoundedCornerShape(16.dp)
+    val libres = oferta.libres
+    val estado = when {
+        agotada -> "Agotado"
+        libres != null -> "Quedan $libres"
+        else -> "Disponible"
+    }
+    val colorEstado = when {
+        agotada -> piel.peligro
+        libres != null && libres <= 20 -> piel.aviso
+        else -> piel.tintaSuave
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
+            .heightIn(min = 76.dp)
+            .background(if (elegida) piel.destacado else piel.superficie, forma)
+            .border(if (elegida) 3.dp else 1.dp, if (elegida) piel.acento else piel.borde, forma)
+            .semantics { selected = elegida }
+            .clickable(enabled = !agotada, role = Role.RadioButton) { if (elegida) vm.cambiarCantidad(1) else vm.elegirZona(oferta.id) }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Texto(
+                        titulo,
+                        peso = FontWeight.SemiBold,
+                        tamano = 20.sp,
+                        maxLineas = 2,
+                        color = if (agotada) piel.tintaSuave else piel.tinta,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (elegida) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Outlined.Check, contentDescription = "Zona elegida", tint = piel.acento, modifier = Modifier.size(26.dp))
+                    }
+                }
+                Texto(estado, color = colorEstado, maxLineas = 1)
+            }
+            Spacer(Modifier.width(10.dp))
+            Monto(dinero(oferta.precio).removeSuffix(".00"), tamano = 30.sp, color = if (agotada) piel.tintaSuave else piel.tinta)
+        }
+        if (elegida) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Texto("Boletos", color = piel.tintaSuave, peso = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Contador(
+                    valor = vm.cantidad,
+                    onMenos = { vm.cambiarCantidad(-1) },
+                    onMas = { vm.cambiarCantidad(1) },
+                    puedeBajar = vm.cantidad > 1,
+                    puedeSubir = vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
+                    compacto = true,
+                )
+            }
         }
     }
 }
@@ -238,12 +316,12 @@ private fun TarjetaDeZona(oferta: PosOferta, titulo: String, elegida: Boolean, m
             // El texto crece con la letra: el umbral de «caben lado a lado» también (200 dp a 1.0; 300 a 1.5).
             if (maxWidth < 200.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
                 Column {
-                    Monto(precio, tamano = if (tableta) 34.sp else 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
+                    Monto(precio, tamano = if (tableta) 34.sp else 26.sp, color = if (agotada) piel.tintaSuave else piel.tinta)
                     Texto(estado, color = colorEstado, maxLineas = 1)
                 }
             } else {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Monto(precio, tamano = if (tableta) 34.sp else 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
+                    Monto(precio, tamano = if (tableta) 34.sp else 26.sp, color = if (agotada) piel.tintaSuave else piel.tinta)
                     Spacer(Modifier.weight(1f))
                     Texto(estado, color = colorEstado, maxLineas = 1)
                 }

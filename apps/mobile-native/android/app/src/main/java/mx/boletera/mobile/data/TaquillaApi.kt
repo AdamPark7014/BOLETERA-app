@@ -264,6 +264,8 @@ data class PosCobro(
     val partes: List<Pair<String, Double>> = emptyList(),
     /** `status` de la orden («COMPLETED»…), si el servidor lo manda. */
     val estado: String? = null,
+    /** `shareUrl`: el enlace de la compra para WhatsApp o correo. Null si el cobro fue una repetición o la API es anterior. */
+    val enlace: String? = null,
 )
 
 data class PosVentaReciente(
@@ -438,6 +440,7 @@ internal fun parsePosCobro(raw: String): PosCobro {
             }
         } ?: emptyList(),
         estado = o.optStringOrNull("status"),
+        enlace = enlaceValido(o.optStringOrNull("shareUrl")),
     )
 }
 
@@ -689,6 +692,16 @@ class TaquillaApi(private val api: ApiClient) {
         return parsePosRecibo(raw, orderId) ?: throw ApiException(0, "No pudimos leer el recibo.")
     }
 
+    /** Enlace nuevo de la compra (`POST taquilla/orders/:id/share-link`): rota el token, el anterior vale 24 h más. Null si falla. */
+    suspend fun enlaceDeOrden(orderId: String): String? =
+        try {
+            parseEnlaceDeOrden(api.post("taquilla/orders/${urlSegura(orderId)}/share-link", JSONObject()))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+
     /** T3: anula la venta con el PIN del gerente. Devuelve el estado que dejó el servidor (REFUNDED, CANCELLED…). */
     suspend fun anular(orderId: String, sessionId: String?, motivo: String, pin: String): String? {
         val raw = api.post("taquilla/void", cuerpoDeAnulacion(orderId, sessionId, motivo, pin))
@@ -760,6 +773,14 @@ class TaquillaLocal(context: Context) {
             .putFloat("fondo:$userId", turno.fondo.toFloat())
             .apply { if (turno.inicio != null) putString("inicio:$userId", turno.inicio) else remove("inicio:$userId") }
             .apply()
+    }
+
+    /** Con cuánto abrió este cajero su última caja: «Abrir con $500» a un toque. Es una cifra de caja, no un secreto. */
+    fun ultimoFondo(userId: String): Double? =
+        if (prefs.contains("ultimoFondo:$userId")) prefs.getFloat("ultimoFondo:$userId", 0f).toDouble() else null
+
+    fun guardarUltimoFondo(userId: String, fondo: Double) {
+        prefs.edit().putFloat("ultimoFondo:$userId", fondo.toFloat()).apply()
     }
 
     fun borrarTurno(userId: String) {

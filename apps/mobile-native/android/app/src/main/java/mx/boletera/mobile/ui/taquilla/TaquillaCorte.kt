@@ -85,7 +85,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                     .tocable("Actualizar el corte", true, vm::cargarResumen),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Actualizar", tint = ColorCorte, modifier = Modifier.size(30.dp))
+                Icon(Icons.Outlined.Refresh, contentDescription = "Actualizar", tint = piel.tinta, modifier = Modifier.size(30.dp))
             }
         }
         // Sin señal: se ve el último dato, con su sello (TQ-A4-19).
@@ -117,8 +117,9 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 onClick = vm::abrirCierre,
                 // Con ventas sin enviar el efectivo no cuadra con el servidor: primero se envían (T5).
                 habilitado = vm.pendientes == 0,
-                fondo = ColorCorte,
-                tinta = piel.sobreAcento,
+                // v2 §4.11: «Cerrar turno» es la acción final, en neutro: ni dorado de acción ni verde de dinero.
+                fondo = piel.destacado,
+                tinta = piel.sobreDestacado,
                 alto = AlturaBotonPrincipal,
             )
             if (vm.pendientes > 0) {
@@ -136,14 +137,14 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
             }
             Spacer(Modifier.height(10.dp))
             // «Retirar efectivo» saca dinero de la caja a media jornada (pide el PIN del gerente).
-            BotonContorno("Retirar efectivo de la caja", onClick = vm::abrirRetiro, icono = Icons.Outlined.Savings, color = ColorCorte)
+            BotonContorno("Retirar efectivo de la caja", onClick = vm::abrirRetiro, icono = Icons.Outlined.Savings)
             Spacer(Modifier.height(14.dp))
             Column(Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp)) {
                 FilaMonto("Fondo inicial", dinero(r.fondo))
                 FilaMonto("Ventas en efectivo", dinero(r.efectivo))
                 if (r.retiros > 0.004) FilaMonto("Retiros", "−" + dinero(r.retiros), color = piel.aviso)
                 FilaMonto("Ventas con tarjeta", dinero(r.tarjeta))
-                FilaMonto("Total vendido", dinero(r.ventaTotal), color = ColorCorte, grande = true)
+                FilaMonto("Total vendido", dinero(r.ventaTotal), grande = true)
                 FilaMonto("Ventas", r.transacciones.toString())
                 if (r.cortesias > 0) FilaMonto("Cortesías", r.cortesias.toString())
                 if (vm.pendientes > 0) FilaMonto("Por enviar (sin señal)", vm.pendientes.toString(), color = piel.aviso)
@@ -249,8 +250,6 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
                 habilitado = listo,
                 cargando = vm.cerrando,
                 error = vm.errorCierre,
-                fondo = ColorCorte,
-                tinta = piel.sobreAcento,
             )
         },
     ) {
@@ -267,7 +266,6 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
             BotonContorno(
                 if (porBilletes) "Teclear el total" else "Contar por billetes y monedas",
                 onClick = { porBilletes = !porBilletes },
-                color = ColorCorte,
             )
             if (contado != null) {
                 Spacer(Modifier.height(12.dp))
@@ -297,7 +295,7 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
                             puedeBajar = n > 0,
                             puedeSubir = n < 999,
                             compacto = true,
-                            color = ColorCorte,
+                            color = piel.acento,
                             modifier = Modifier.width(190.dp),
                         )
                     }
@@ -316,7 +314,7 @@ private fun CifraVivaEnPie(etiqueta: String, valor: String, detalle: Pair<String
     val piel = LocalPiel.current
     Row(Modifier.fillMaxWidth().padding(bottom = if (detalle == null) 8.dp else 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Texto(etiqueta, color = piel.tintaSuave, modifier = Modifier.weight(1f), maxLineas = 1)
-        Monto(valor, tamano = 30.sp, color = piel.acento)
+        Monto(valor, tamano = 30.sp, color = piel.tinta)
     }
     if (detalle != null) {
         Texto(detalle.first, color = detalle.second, peso = FontWeight.SemiBold, alineacion = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), maxLineas = 1)
@@ -337,9 +335,9 @@ private fun CampoPin(pin: String, onCambio: (String) -> Unit) {
         textStyle = TextStyle(color = piel.tinta, fontSize = 22.sp),
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = ColorCorte,
+            focusedBorderColor = piel.acento,
             unfocusedBorderColor = piel.borde,
-            cursorColor = ColorCorte,
+            cursorColor = piel.acento,
         ),
     )
 }
@@ -368,8 +366,6 @@ private fun HojaDeRetiro(vm: TaquillaViewModel) {
                 habilitado = listo,
                 cargando = vm.retirando,
                 error = vm.errorRetiro,
-                fondo = ColorCorte,
-                tinta = piel.sobreAcento,
             )
         },
     ) {
@@ -377,7 +373,7 @@ private fun HojaDeRetiro(vm: TaquillaViewModel) {
             Texto("Retirar efectivo", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
             Texto("Queda en el corte del turno y baja el efectivo que debe haber en caja.", color = piel.tintaSuave)
             Spacer(Modifier.height(8.dp))
-            FilaMonto("Monto a retirar", montoTecleado(montoTexto), color = piel.acento, grande = true)
+            FilaMonto("Monto a retirar", montoTecleado(montoTexto), grande = true)
             if (!disp.apaisado) TecladoNumerico(onTecla = { montoTexto = teclear(montoTexto, it) }, alturaTecla = 56.dp)
             Spacer(Modifier.height(10.dp))
             CampoDeAutorizacion(nota, { nota = it.take(80) }, "Nota (opcional)", KeyboardType.Text)

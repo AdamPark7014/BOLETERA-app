@@ -151,7 +151,7 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                     EstadoDelTotal(vm)
                     Texto("¿Cuánto paga en efectivo? El resto va a la tarjeta.", color = piel.tintaSuave)
                     Spacer(Modifier.height(6.dp))
-                    FilaMonto("Efectivo", montoTecleado(vm.efectivoMixtoTexto), color = piel.acento, grande = true)
+                    FilaMonto("Efectivo", montoTecleado(vm.efectivoMixtoTexto), grande = true)
                     FilaMonto(
                         "Tarjeta (el resto)",
                         if (confirmado) dinero(maxOf(0.0, tarjeta)) else "…",

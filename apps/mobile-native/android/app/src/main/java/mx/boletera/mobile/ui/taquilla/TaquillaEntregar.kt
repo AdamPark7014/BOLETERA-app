@@ -64,9 +64,9 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                 }),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ColorEntregar,
+                    focusedBorderColor = piel.acento,
                     unfocusedBorderColor = piel.borde,
-                    cursorColor = ColorEntregar,
+                    cursorColor = piel.acento,
                     focusedContainerColor = piel.superficie,
                     unfocusedContainerColor = piel.superficie,
                 ),
@@ -75,7 +75,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
             Box(
                 Modifier
                     .size(AlturaBoton)
-                    .background(if (puedeBuscar) ColorEntregar else piel.superficie, RoundedCornerShape(16.dp))
+                    .background(if (puedeBuscar) piel.acento else piel.superficie, RoundedCornerShape(16.dp))
                     .tocable(if (puedeBuscar) "Buscar" else "Escanear boleto") {
                         foco.clearFocus()
                         if (puedeBuscar) vm.buscarOrdenes() else escaneando = true
@@ -85,7 +85,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                 Icon(
                     if (puedeBuscar) Icons.Outlined.Search else Ph.Camera,
                     contentDescription = if (puedeBuscar) "Buscar" else "Escanear boleto",
-                    tint = if (puedeBuscar) piel.sobreAcento else ColorEntregar,
+                    tint = if (puedeBuscar) piel.sobreAcento else piel.acento,
                     modifier = Modifier.size(30.dp),
                 )
             }
@@ -119,7 +119,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     Icons.Outlined.Inventory2,
                     "Busca la orden del cliente",
                     "Escribe su folio, su correo o su nombre, o toca la cámara para escanear su boleto.",
-                    ColorEntregar,
+                    piel.tintaSuave,
                     modifier = Modifier.padding(vertical = 0.dp),
                 )
             }
@@ -135,7 +135,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                             if (r.datos.isEmpty()) "No encontramos esa orden" else "Ninguna es de esta función",
                             if (r.datos.isEmpty()) "Revisa el folio o el correo, o prueba con el nombre."
                             else "Hay ${r.datos.size} ${if (r.datos.size == 1) "orden" else "órdenes"} de otras funciones.",
-                            ColorEntregar,
+                            piel.tintaSuave,
                             modifier = Modifier.padding(vertical = 8.dp),
                         )
                         if (r.datos.isNotEmpty()) {
@@ -143,8 +143,6 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                             BotonGrande(
                                 "Ver ${if (r.datos.size == 1) "la orden" else "las ${r.datos.size} órdenes"}",
                                 onClick = { vm.cambiarFiltroDeEntrega(false) },
-                                fondo = ColorEntregar,
-                                tinta = piel.sobreAcento,
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             )
                         }
@@ -199,7 +197,7 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit, onEnviar: ()
                 Texto(orden.comprador, tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2)
                 Folio(orden.folio, Modifier.fillMaxWidth(), color = piel.tintaSuave, peso = FontWeight.Normal)
             }
-            Monto(dinero(orden.total), tamano = 24.sp, color = piel.acento)
+            Monto(dinero(orden.total), tamano = 24.sp, color = piel.tintaSuave)
         }
         Spacer(Modifier.height(4.dp))
         Texto(orden.funcion, color = piel.tintaSuave, maxLineas = 2)
@@ -214,7 +212,7 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit, onEnviar: ()
                 Spacer(Modifier.height(8.dp))
                 Texto("No hay nada que entregar. Avisa a tu supervisor o a soporte.", color = piel.tintaSuave)
             }
-            else -> BotonGrande("Entregar boletos", onEntregar, fondo = ColorEntregar, tinta = piel.sobreAcento)
+            else -> BotonGrande("Entregar boletos", onEntregar)
         }
         // T4: reenviar sus boletos (cliente que perdió el correo, o los quiere en su WhatsApp). También las ya entregadas.
         if (orden.boletos.isNotEmpty()) {
@@ -235,8 +233,6 @@ private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
                 "Sí, entregar",
                 onClick = vm::confirmarEntrega,
                 habilitado = puedeEntregarse(orden),
-                fondo = ColorEntregar,
-                tinta = piel.sobreAcento,
                 cargando = vm.entregando,
                 alto = AlturaBotonPrincipal,
             )

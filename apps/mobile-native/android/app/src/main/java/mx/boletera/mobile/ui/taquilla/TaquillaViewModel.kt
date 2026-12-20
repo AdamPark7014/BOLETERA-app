@@ -294,6 +294,10 @@ class TaquillaViewModel(
 
     // ───────────── Abrir turno ─────────────
 
+    /** Con cuánto abrió este cajero su última caja (null la primera vez): el botón principal de «Abrir turno». */
+    var fondoAnterior by mutableStateOf(local.ultimoFondo(userId))
+        private set
+
     fun abrirTurno(fondo: Double) {
         if (abriendoTurno) return
         val org = organizationId
@@ -311,6 +315,11 @@ class TaquillaViewModel(
                 val nuevo = PosTurnoLocal(abierto.sessionId, abierto.fondo, abierto.inicio)
                 local.guardarTurno(userId, nuevo)
                 retomado = if (abierto.retomado) RetomadoInfo(abierto.inicio, abierto.fondo, fondoPedido = fondo) else null
+                // «Abrir con $X» la próxima vez: solo lo que se abrió de verdad, no el fondo de un turno retomado.
+                if (!abierto.retomado) {
+                    local.guardarUltimoFondo(userId, fondo)
+                    fondoAnterior = fondo
+                }
                 cierreMostrado = null
                 avisoSinTurno = null
                 turno = nuevo
@@ -671,6 +680,16 @@ class TaquillaViewModel(
             if (efectivo >= total - 0.004) return "Si todo es efectivo, elige Efectivo."
         }
         return null
+    }
+
+    /**
+     * Los dos botones del pie de Vender: «Efectivo» y «Tarjeta» abren la hoja de cobro YA en ese método. Primero se abre la hoja
+     * (con el total que hay) y luego se cambia el método, como cuando se toca la pestaña dentro de la hoja: así no se pierde el
+     * total mientras se vuelve a cotizar para tarjeta.
+     */
+    fun abrirCobroCon(m: MetodoPago) {
+        abrirCobro()
+        if (hojaCobro) elegirMetodo(m)
     }
 
     fun abrirCobro() {
@@ -1253,25 +1272,33 @@ class TaquillaViewModel(
     // ── T1 / T4: boleto en la mano ──
 
     /** Abre la hoja para mandar los boletos de la orden por WhatsApp o correo; carga el recibo con sus códigos. */
-    fun pedirEnvio(orderId: String, folio: String, para: PosComprador) {
+    fun pedirEnvio(orderId: String, folio: String, para: PosComprador, enlace: String? = null) {
         val t = terminal ?: return
         if (orderId.isBlank()) return
-        envio = EnvioDeBoletos(orderId, folio, para, CargaPersonal.Cargando)
+        envio = EnvioDeBoletos(orderId, folio, para, CargaPersonal.Cargando, enlaceValido(enlace))
         viewModelScope.launch {
+            var enlaceDeLaCompra = enlaceValido(enlace)
             val resultado: CargaPersonal<PosRecibo> = try {
-                CargaPersonal.Listo(api.recibo(orderId, t.id))
+                val recibo = api.recibo(orderId, t.id)
+                enlaceDeLaCompra = enlaceDeLaCompra ?: recibo.enlace
+                // El cobro ya trajo su enlace; si no (reenvío desde Entregar o repetición), se pide uno nuevo, pero solo si la orden
+                // tiene el correo real del cliente: sin él el enlace no se manda y no se rota un token para nada.
+                if (enlaceDeLaCompra == null && enlaceParaMensaje("https://x", para.correo) != null) {
+                    enlaceDeLaCompra = api.enlaceDeOrden(orderId)
+                }
+                CargaPersonal.Listo(recibo)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 CargaPersonal.Falla(avisoDe(e, "No pudimos cargar los boletos. Inténtalo de nuevo."))
             }
-            envio = envio?.takeIf { it.orderId == orderId }?.copy(recibo = resultado)
+            envio = envio?.takeIf { it.orderId == orderId }?.copy(recibo = resultado, enlace = enlaceDeLaCompra)
         }
     }
 
     fun reintentarEnvio() {
         val e = envio ?: return
-        pedirEnvio(e.orderId, e.folio, e.comprador)
+        pedirEnvio(e.orderId, e.folio, e.comprador, e.enlace)
     }
 
     fun cerrarEnvio() {
@@ -1579,6 +1606,8 @@ data class EnvioDeBoletos(
     val folio: String,
     val comprador: PosComprador,
     val recibo: CargaPersonal<PosRecibo>,
+    /** Enlace de la compra (`shareUrl`) para el mensaje; null si no hay o si la orden no tiene el correo del cliente. */
+    val enlace: String? = null,
 )
 
 /** T3: la venta que se va a anular. `efectivo` dice si hay que devolver billetes. */

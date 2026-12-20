@@ -91,6 +91,7 @@ internal fun HojaComprador(vm: TaquillaViewModel) {
         CampoDeHoja(celular, { celular = it.take(20) }, "Celular (WhatsApp)", KeyboardType.Phone, error = actual.errorCelular)
         Spacer(Modifier.height(10.dp))
         CampoDeHoja(correo, { correo = it.take(120) }, "Correo", KeyboardType.Email, error = actual.errorCorreo)
+        Texto(AYUDA_CORREO_DEL_COBRO, color = piel.tintaSuave, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -137,6 +138,9 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
     var correo by rememberSaveable(envio.orderId) { mutableStateOf(envio.comprador.correoLimpio()) }
     var fallo by remember(envio.orderId) { mutableStateOf<String?>(null) }
     val quien = PosComprador(envio.comprador.nombre, correo, celular)
+    // El enlace de la compra solo va si la ORDEN tiene el correo real del cliente (ahí le llega el código de 6 dígitos para el QR).
+    val correoDeLaOrden = envio.comprador.correoLimpio()
+    val enlace = enlaceParaMensaje(envio.enlace, correoDeLaOrden)
     HojaInferior(
         onCerrar = vm::cerrarEnvio,
         pie = { BotonContorno("Cerrar", vm::cerrarEnvio) },
@@ -158,13 +162,16 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
                         color = piel.tintaSuave,
                         maxLineas = 2,
                     )
+                    Spacer(Modifier.height(6.dp))
+                    // Una línea que dice qué lleva el mensaje y por qué (el código de 6 dígitos va al correo de la venta).
+                    Texto(notaDelEnlace(correoDeLaOrden, enlace != null), color = piel.tintaSuave)
                     Spacer(Modifier.height(12.dp))
                     CampoDeHoja(celular, { celular = it.take(20); fallo = null }, "Celular (WhatsApp)", KeyboardType.Phone, error = quien.errorCelular)
                     Spacer(Modifier.height(8.dp))
                     BotonGrande(
                         "Enviar por WhatsApp",
                         onClick = {
-                            val ok = CompartirBoletos.porWhatsApp(ctx, recibo, quien, celular)
+                            val ok = CompartirBoletos.porWhatsApp(ctx, recibo, quien, celular, enlace, correoDeLaOrden)
                             fallo = if (ok) null else "No pudimos abrir WhatsApp. Prueba con «Otra app»."
                         },
                         habilitado = celularParaWhatsApp(celular) != null,
@@ -177,7 +184,7 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
                     BotonContorno(
                         "Enviar por correo",
                         onClick = {
-                            val ok = CompartirBoletos.porCorreo(ctx, recibo, quien, correo)
+                            val ok = CompartirBoletos.porCorreo(ctx, recibo, quien, correo, enlace, correoDeLaOrden)
                             fallo = if (ok) null else "No pudimos abrir el correo. Prueba con «Otra app»."
                         },
                         habilitado = correoValido(correo),
@@ -187,7 +194,7 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
                     BotonContorno(
                         "Otra app…",
                         onClick = {
-                            val ok = CompartirBoletos.otraApp(ctx, recibo, quien)
+                            val ok = CompartirBoletos.otraApp(ctx, recibo, quien, enlace, correoDeLaOrden)
                             fallo = if (ok) null else "No hay una app para compartir."
                         },
                         icono = Ph.Export,
