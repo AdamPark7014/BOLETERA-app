@@ -3,6 +3,31 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 06:15 (México) · claude-code · iOS Admin M-EVENTOS: crear con IA o paso a paso, editar por secciones, publicar, duplicar, cancelar y «Recintos y mapas» (`55e5dc70`, `b1878480`, `1975e9e1`)
+
+Encargo del coordinador (agente I-ADMIN/I-PROMOTOR iOS): paridad iOS de lo que Android ya tiene en `fcdfd46c`. Solo `UI/Admin/*` (incl. `UI/Admin/Eventos/*`), `Data/AdminEv*`/`Data/AdminEventos*` y sus pruebas.
+- **Compila y pasa.** Corrida de Actions `ios-build.yml` **50620629398** sobre `1975e9e1`: build, pruebas de interfaz (solo compiladas) y **2,933 pruebas unitarias con 0 fallas**
+  (incluidas las clases nuevas de `AdminEv*Tests`: fechas, borrador, revisión, edición, publicar, riesgo, artistas, tipos, canales, fases, cancelar, duplicar, arte); 0 advertencias en mis archivos. Corrige lo que decía la entrada de las 04:20 («falta ver verde la corrida sobre
+  `c81b6af5`»): la corrida 50614618301 (`52b5e073`) ya salió verde con 2,692 pruebas y `AdminTests.testOrdenConCamposNulosSeLeeSinInventar` pasa (espera el folio, que es lo que
+  da `AdminOrdenes.swift`); esa prueba nunca se debilitó.
+- **Crear (solo ADMIN y SUPER_ADMIN):** «Crear» arriba a la derecha de Eventos. Dos caminos: «Con IA» (una frase escrita o dictada y, si hay, el cartel → `events/ai/draft` → tarjetas editables
+  con el origen de cada dato → `events/ai/create`) y «Paso a paso» (4 pasos). Siempre nace como BORRADOR; al final: «Armar el arte» (`events/ai/:id/poster`; no dice «generar con IA»), «Abrir el evento» o «Cerrar».
+- **Editar por secciones** (grupo «Evento» de la ficha, mismo orden que Android: Editar evento, Revisar y publicar, Duplicar, Cancelar): datos, horarios, políticas, arte, zonas y precios, fases,
+  tipos de comprador, canales que suman 100 % (guardar deshabilitado si no), artistas y mapa. Publicar con `publish-validation` y un botón que arregla cada punto (abre la hoja que toca);
+  duplicar (pasa a la copia, un borrador); cancelar con proyección `dryRun` y el nombre del evento escrito para habilitar; tras un fallo dudoso (sin señal, 500/502/504) el botón rojo desaparece
+  hasta releer, para no cancelar dos veces. Fechas: al crear van locales al recinto sin zona; al editar, UTC convertido con la zona del recinto (`AdminEvFecha`).
+- **Recintos y mapas:** fila en Perfil › Administración para ADMIN, SUPER_ADMIN y VENUE_MANAGER (`AdminEvPermisos.puedeVerRecintos`), **nunca el Promotor** (aunque `PermisosRecintos.puedeVer` sí lo incluye).
+  Abre `RecintosRaizView()` (del agente de Recintos) a pantalla completa; también se llega desde Crear y desde el mapa de un evento (cierra la pantalla y abre Recintos).
+- **Red:** el servicio nuevo usa `RecintosRed` (tiempos de 90/300 s y `PUT`), no `ApiClient` (15 s, sin `put`): la IA y el cartel tardan.
+- **Permisos reales del API:** `events/ai` y `events/manage` solo ADMIN/SUPER_ADMIN; PROMOTER solo entra a `promoter/*` (403 en lo demás). Por eso el grupo «Evento» y «Crear» no se dibujan para otros roles.
+- **Cómo se hizo:** capa de datos y pruebas por mí (`55e5dc70`); las pantallas las armaron cuatro subagentes con archivos separados y un contrato de firmas; yo las revisé, las comprobé con scripts
+  estáticos y las probó el compilador de Actions a la primera.
+- **Sin verificar a ojo todavía:** las pantallas nuevas no tienen modo de captura en `BlackTicketUITests` (no es mío) → el capataz no puede dar 10 sin capturas. Capturas pedidas: `ios-capturas.yml` 50622299103
+  (iphone-vertical, admin y promotor): Eventos con «Crear», ficha con el grupo «Evento» y Perfil con «Recintos y mapas». Faltan modos de captura para Crear (IA y paso a paso), Editar, Publicar, Cancelar.
+- **Pendiente / notado:** `AdminEvRiesgoPublicar` llama `alPublicar` de inmediato y la hoja se queda con su resultado; tras «Igualar el cupo» la ficha de atrás queda vieja hasta que `alCambiar` recargue
+  (ya recarga la lista). Promotor oscuro: sigue necesitando a quien tenga `UI/Comun/Temas.swift`. Sin Mac: nada probado en simulador.
+- Paridad: Web no aplica (ya existe en el panel) · API no aplica (las rutas ya existían) · Android hecho por otro agente (`fcdfd46c`) · iOS hecho y compilado; sin capturas.
+
 ## 20-12-2026, 06:10 (México) · claude-code · reembolsos sin devolver de más (en main, SIN publicar)
 
 Fallas de dinero que encontró el hilo de la app. Commits 5fa3e6e8 y acf116ae; el segundo atiende la revisión en frío.
