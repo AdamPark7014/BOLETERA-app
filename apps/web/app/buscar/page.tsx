@@ -2,7 +2,8 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { SiteHeader } from '@/components/SiteHeader';
+import Link from 'next/link';
+import { NAV_CATEGORIES, SiteHeader } from '@/components/SiteHeader';
 import { SearchBox, SEARCH_EXAMPLES } from '@/components/search/SearchBox';
 import { RecommendedForYou } from '@/components/search/RecommendedForYou';
 import { onePerEvent } from '@/lib/event-dates';
@@ -135,7 +136,9 @@ function BuscarInner() {
           ) : null}
         </header>
 
-        {chips.length > 0 ? (
+        {/* Una sola etiqueta igual a lo escrito no dice nada nuevo: «rock» en la caja y «Rock ×» abajo (revisión r12). */}
+        {chips.length > 0 &&
+        !(chips.length === 1 && chips[0]!.trim().toLowerCase() === q.trim().toLowerCase()) ? (
           <div className={styles.chips} aria-label="Cómo se entendió">
             {/* «Rock» salía tres veces (caja, frase y etiqueta): la frase solo va si dice algo más que las etiquetas. */}
             {understood &&
@@ -178,12 +181,28 @@ function BuscarInner() {
           </section>
         ) : null}
 
+        {/* Sin resultados exactos la búsqueda ofrece salidas: categorías y toda la cartelera (revisión r12:
+            «callejón sin salida»). */}
+        {results.length === 0 && (state === 'empty' || alternatives.length > 0) ? (
+          <section className={styles.section} aria-label="Otras búsquedas">
+            <p className={styles.noExact}>No encontramos eventos con esa búsqueda.</p>
+            <ul className={styles.exits}>
+              {NAV_CATEGORIES.filter((c) => c.href.startsWith('/categoria')).map((c) => (
+                <li key={c.href}>
+                  <Link href={c.href}>{c.label}</Link>
+                </li>
+              ))}
+              <li>
+                <Link href="/events">Toda la cartelera</Link>
+              </li>
+            </ul>
+          </section>
+        ) : null}
+
         {alternatives.length > 0 ? (
           <section className={styles.section} aria-label="Alternativas">
             <h2 className={styles.h2}>
-              {results.length === 0
-                ? 'Sin resultados exactos. Quizá te interese'
-                : 'También te puede interesar'}
+              {results.length === 0 ? 'Quizá te interese' : 'También te puede interesar'}
             </h2>
             <div className={styles.grid}>
               {/* Seis bastan: sin resultados exactos no se enseña el catálogo entero. */}

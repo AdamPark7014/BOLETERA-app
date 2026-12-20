@@ -135,3 +135,36 @@
     margin-bottom: 16px;
   }
 }
+
+.noExact {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+}
+
+/* Salidas de una búsqueda sin resultados: píldoras de 44 px que se deslizan en un renglón. */
+.exits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--bt-pro-card, #111114);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+
+    &:active {
+      opacity: 0.7;
+    }
+  }
+}
