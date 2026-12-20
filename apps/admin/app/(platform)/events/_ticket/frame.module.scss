@@ -3844,10 +3844,13 @@ button.kpi:focus-visible {
       background: rgba(214, 178, 122, 0.16);
     }
 
+    /* Una cifra nunca se parte (revisor r3): un renglón, números tabulares y tamaño que baja con el ancho. */
     .kpiValue {
-      font-size: clamp(20px, 6vw, 24px);
+      font-size: clamp(18px, 5.4vw, 22px);
       line-height: 1.1;
-      overflow-wrap: anywhere;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
     }
 
     .kpis > :first-child .kpiValue {
@@ -3984,6 +3987,27 @@ button.kpi:focus-visible {
       tr:active {
         background: rgba(255, 255, 255, 0.04);
       }
+    }
+  }
+}
+
+/* Teléfono (revisor r3: «tarjeta fantasma» en Reportes): el panel con lista ya no es tarjeta, así que tampoco lleva
+   el filo de luz de arriba; lo mismo la envoltura de la tabla dentro de él. */
+@media (max-width: 640px) {
+  .root.root {
+    .panel:has(.table),
+    .panel:has([role='table']),
+    .panel:has(.table) .tableWrap:not(:has(> .phoneList)) {
+      box-shadow: none;
+    }
+  }
+}
+
+/* Teléfono, ronda 4 (revisor r3): las pestañas de arriba se desvanecen en la orilla en lugar de cortarse en seco. */
+@media (max-width: 640px) {
+  .root.root {
+    .subTabs {
+      mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
     }
   }
 }
