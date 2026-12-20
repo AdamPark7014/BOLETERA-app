@@ -87,8 +87,15 @@ export function TabBar() {
 
   const onCuenta = pathname.startsWith('/cuenta');
   const active = (id: string) => {
+    // Todo lo que se recorre desde la cartelera (recintos, artistas, abonos, puntos de venta…) vive bajo Explorar:
+    // antes esas pantallas no marcaban ninguna pestaña y se perdía dónde estabas (revisión r12).
     if (id === 'explore')
-      return pathname === '/' || pathname === '/events' || pathname.startsWith('/categoria');
+      return (
+        !pathname.startsWith('/buscar') &&
+        !onCuenta &&
+        !pathname.startsWith('/login') &&
+        !pathname.startsWith('/ayuda')
+      );
     if (id === 'search') return pathname.startsWith('/buscar');
     if (id === 'tickets') return onCuenta && cuentaTab !== 'datos';
     // Entrar es la cara de «Cuenta» sin sesión.
