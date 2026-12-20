@@ -1,6 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { SeatMapViewer, type SelectedSeatInfo } from '@/components/SeatMapViewer';
 import {
@@ -78,6 +86,36 @@ function isInventoryError(value: unknown): value is InventoryError {
     'kind' in value &&
     typeof (value as InventoryError).message === 'string'
   );
+}
+
+/**
+ * El visor 3D carga texturas que suspenden el render. Sin un límite propio, la suspensión subía hasta el
+ * `loading.tsx` de la ruta y, al elegir una butaca en el teléfono, toda la página se cambiaba por el esqueleto
+ * «Cargando el evento» (auditoría de procesos, 20-12-2026). Aquí solo espera el recuadro del visor.
+ */
+function withSuspense(
+  Viewer: ComponentType<Venue3DViewerProps>
+): ComponentType<Venue3DViewerProps> {
+  function Viewer3DWithFallback(props: Venue3DViewerProps) {
+    return (
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            aria-label="Cargando la vista 3D"
+            style={{
+              height: props.height ?? 360,
+              borderRadius: 16,
+              background: 'rgba(255, 255, 255, 0.04)',
+            }}
+          />
+        }
+      >
+        <Viewer {...props} />
+      </Suspense>
+    );
+  }
+  return Viewer3DWithFallback;
 }
 
 export function EventPurchaseClient({
@@ -234,7 +272,7 @@ export function EventPurchaseClient({
     import('@boletera/venue-3d')
       .then((m) => {
         if (cancelled) return;
-        setVenue3DViewer(() => m.Venue3DViewer);
+        setVenue3DViewer(() => withSuspense(m.Venue3DViewer));
       })
       .catch(() => {
         if (cancelled) return;
