@@ -546,29 +546,51 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: B
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (conCantidad) {
-                    Contador(
-                        valor = vm.cantidad,
-                        onMenos = { vm.cambiarCantidad(-1) },
-                        onMas = { vm.cambiarCantidad(1) },
-                        puedeBajar = vm.cantidad > 1,
-                        puedeSubir = vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
-                        compacto = true,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                }
+            val contador: @Composable () -> Unit = {
+                Contador(
+                    valor = vm.cantidad,
+                    onMenos = { vm.cambiarCantidad(-1) },
+                    onMas = { vm.cambiarCantidad(1) },
+                    puedeBajar = vm.cantidad > 1,
+                    puedeSubir = vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
+                    compacto = true,
+                )
+            }
+            val botonCobrar: @Composable (Modifier) -> Unit = { m ->
                 BotonGrande(
                     // Sin señal el botón apagado no enseña un precio sin confirmar: dice por qué está apagado (A6-TAQUILLA-15).
                     texto = if (!enLinea && cot !is Cotizacion.Falla && vm.zonaActual() != null) "Sin señal" else texto,
                     onClick = if (cot is Cotizacion.Falla) vm::cotizar else vm::abrirCobro,
                     habilitado = cot is Cotizacion.Falla || (total != null && enLinea),
                     alto = AlturaBotonPrincipal,
-                    modifier = Modifier.weight(1f),
+                    modifier = m,
                 )
-                if (onOpciones != null && vm.zonaActual() != null) {
-                    Spacer(Modifier.width(8.dp))
-                    BotonMas(activa = cortesia || vm.codigoPromo.isNotBlank(), onClick = onOpciones)
+            }
+            val hayMas = onOpciones != null && vm.zonaActual() != null
+            val masOpciones: @Composable () -> Unit = {
+                BotonMas(activa = cortesia || vm.codigoPromo.isNotBlank(), onClick = onOpciones ?: {})
+            }
+            if (LocalDensity.current.fontScale > 1.15f) {
+                // Con letra grande el importe no cabe junto al contador y a «Más»: el botón de cobrar toma todo el ancho en su
+                // renglón y la cantidad y «Más» van arriba. Nunca «$3,490…» cortado en un botón de dinero (capataz r7, a ojo).
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (conCantidad) contador()
+                    Spacer(Modifier.weight(1f))
+                    if (hayMas) masOpciones()
+                }
+                Spacer(Modifier.height(8.dp))
+                botonCobrar(Modifier.fillMaxWidth())
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (conCantidad) {
+                        contador()
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    botonCobrar(Modifier.weight(1f))
+                    if (hayMas) {
+                        Spacer(Modifier.width(8.dp))
+                        masOpciones()
+                    }
                 }
             }
         }
