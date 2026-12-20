@@ -83,6 +83,16 @@ extension CompradorPestana {
         case .perfil: return "person.crop.circle.fill"
         }
     }
+
+    /// El glifo Phosphor de la pestaña (regular; `_fill` cuando está activa).
+    var phIcono: String {
+        switch self {
+        case .inicio: return "ph_house"
+        case .buscar: return "ph_magnifying_glass"
+        case .boletos: return "ph_ticket"
+        case .perfil: return "ph_user"
+        }
+    }
 }
 
 // MARK: Riel
@@ -129,8 +139,7 @@ struct CompradorRiel: View {
             seleccion = pestana
         } label: {
             VStack(spacing: Esp.mini) {
-                Image(systemName: pestana.icono)
-                    .font(.title3.weight(.semibold))
+                IconoBT(pestana.phIcono, tam: BtTamano.iconoAccion, relleno: activa)
                     .foregroundStyle(color)
                     .padding(.horizontal, Esp.l)
                     .padding(.vertical, Esp.s)

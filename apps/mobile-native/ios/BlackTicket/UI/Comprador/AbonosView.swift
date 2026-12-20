@@ -193,7 +193,7 @@ struct AbonosView: View {
                 icono: "building.2.fill",
                 titulo: "No encontramos los abonos",
                 detalle: "No pudimos saber de qué organización mostrarte los abonos. Inténtalo de nuevo en un momento.",
-                color: ColorModulo.ambar,
+                color: BtAccion.marca,
                 accionTitulo: "Reintentar"
             ) {
                 Task { await recargarDeCero() }
@@ -203,7 +203,7 @@ struct AbonosView: View {
                 icono: "ticket.fill",
                 titulo: "Por ahora no hay abonos a la venta",
                 detalle: "Cuando se abra una temporada, la verás aquí.",
-                color: ColorModulo.oro
+                color: BtAccion.marca
             )
         } else {
             ventaConAbonos
@@ -379,7 +379,7 @@ struct AbonoTarjeta: View {
         if abono.agotado {
             InsigniaLegible(texto: "Agotado", hex: piel.hex.peligro, tamano: 12)
         } else {
-            Image(systemName: seleccionado ? "checkmark.circle.fill" : "circle")
+            IconoBT(seleccionado ? "checkmark.circle.fill" : "circle", tam: 26)
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(seleccionado ? piel.acento : piel.borde)
                 .accessibilityHidden(true)
@@ -416,7 +416,7 @@ struct AbonoDetalleTarjeta: View {
                     EtiquetaDeSeccionAbono(texto: "Incluye")
                     ForEach(0..<abono.beneficios.count, id: \.self) { (i: Int) in
                         HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: "checkmark.circle.fill")
+                            IconoBT("checkmark.circle.fill", tam: 18)
                                 .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(piel.exito)
                                 .padding(.top, 2)
@@ -527,7 +527,7 @@ struct AbonosOpciones: View {
             Haptica.toque(.light)
             accion()
         } label: {
-            Image(systemName: icono)
+            IconoBT(icono, tam: 20)
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(activo ? piel.acento : piel.tintaSuave)
                 .frame(width: Alto.toque, height: Alto.toque)
@@ -562,7 +562,7 @@ struct AbonoMetodoFila: View {
     var body: some View {
         Button(action: alTocar) {
             HStack(spacing: 12) {
-                Image(systemName: icono)
+                IconoBT(icono, tam: 20)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(piel.acento)
                     .frame(width: 28)
@@ -581,7 +581,7 @@ struct AbonoMetodoFila: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: elegido ? "largecircle.fill.circle" : "circle")
+                IconoBT(elegido ? "largecircle.fill.circle" : "circle", tam: 24)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(elegido ? piel.acento : piel.borde)
                     .accessibilityHidden(true)
@@ -697,7 +697,7 @@ struct AbonosMisAbonos: View {
                     icono: "ticket.fill",
                     titulo: "Todavía no tienes abonos",
                     detalle: "Cuando pagues uno, aparece aquí.",
-                    color: ColorModulo.oro,
+                    color: BtAccion.marca,
                     accionTitulo: "Ver abonos a la venta"
                 ) {
                     modelo.pestana = .aLaVenta

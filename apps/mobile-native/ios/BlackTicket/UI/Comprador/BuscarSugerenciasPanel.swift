@@ -35,7 +35,7 @@ struct BuscarSugerenciasPanel: View {
                         titulo: BuscarInteligenteLogica.textoDeBuscar(escrito),
                         icono: "sparkles",
                         subtitulo: "Entiende fecha, ciudad, precio y género",
-                        colorIcono: ColorModulo.morado,
+                        colorIcono: BtAccion.marca,
                         accion: alBuscar
                     )
                 ])
@@ -60,7 +60,7 @@ struct BuscarSugerenciasPanel: View {
     private var filaBuscarCompleta: some View {
         Button(action: alBuscar) {
             HStack(alignment: .top, spacing: Esp.m) {
-                IconoCuadro(sistema: "sparkles", color: ColorModulo.morado, lado: 34)
+                IconoCuadro(sistema: "sparkles", color: BtAccion.marca, lado: 34)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(BuscarInteligenteLogica.textoDeBuscar(escrito))
                         .font(Tipo.cuerpoSemi)
@@ -93,7 +93,7 @@ struct BuscarSugerenciasPanel: View {
                     titulo: a.name,
                     icono: "music.mic",
                     subtitulo: a.genre.map { (g: String) -> String in g.capitalized },
-                    colorIcono: ColorModulo.coral,
+                    colorIcono: BtAccion.marca,
                     accion: { alAbrirArtista(a) }
                 )
             })
@@ -104,7 +104,7 @@ struct BuscarSugerenciasPanel: View {
                     titulo: e.title,
                     icono: "ticket.fill",
                     subtitulo: BuscarSugerenciasPanel.subtituloDeEvento(e),
-                    colorIcono: ColorModulo.azul,
+                    colorIcono: BtAccion.marca,
                     accion: { alAbrirEvento(e) }
                 )
             })
@@ -115,7 +115,7 @@ struct BuscarSugerenciasPanel: View {
                     titulo: r.title,
                     icono: "building.2.fill",
                     subtitulo: r.subtitle,
-                    colorIcono: ColorModulo.turquesa,
+                    colorIcono: BtAccion.marca,
                     accion: { alElegirRecinto(r) }
                 )
             })
@@ -126,7 +126,7 @@ struct BuscarSugerenciasPanel: View {
                     titulo: c.title,
                     icono: "mappin.and.ellipse",
                     subtitulo: "Ver los eventos de esta ciudad",
-                    colorIcono: ColorModulo.ambar,
+                    colorIcono: BtAccion.marca,
                     accion: { alElegirCiudad(c) }
                 )
             })

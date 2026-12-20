@@ -102,7 +102,7 @@ struct PerfilEquipoView<Extra: View>: View {
             $eligiendoApariencia,
             titulo: "Apariencia",
             opciones: ModoApariencia.allCases.map { modo in
-                OpcionHoja(clave: modo.rawValue, titulo: modo.etiqueta, detalle: modo.detalle, elegida: modo == Apariencia.compartida.modo)
+                OpcionHoja(clave: modo.rawValue, titulo: modo.etiqueta, detalle: modo.detalle, elegida: modo == Apariencia.compartida.modoEfectivo(para: sesion.perfilActivo))
             },
             alElegir: { opcion in Apariencia.compartida.elegir(ModoApariencia.deClave(opcion.clave)) }
         )
@@ -253,7 +253,7 @@ struct PerfilEquipoView<Extra: View>: View {
         // Solo donde se puede cambiar (el admin): una fila que parece botón y no hace nada no se dibuja.
         if PerfilFilasR8.muestraApariencia(perfil: sesion.perfilActivo) && variantes {
             filas.append(DatosFila(
-                titulo: "Apariencia", icono: "circle.lefthalf.filled", valor: Apariencia.compartida.modo.etiqueta, chevron: true,
+                titulo: "Apariencia", icono: "circle.lefthalf.filled", valor: Apariencia.compartida.modoEfectivo(para: sesion.perfilActivo).etiqueta, chevron: true,
                 colorIcono: ColoresDelPerfil.miCuenta,
                 accion: { eligiendoApariencia = true }
             ))

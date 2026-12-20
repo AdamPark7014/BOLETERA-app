@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// La barra de pestañas de abajo del comprador (menos de 600 pt de ancho). Es propia y OPACA: la del sistema, en iOS 26, es
+/// La barra de pestañas de abajo del comprador (menos de 600 pt de ancho), en el sistema v2: una sola barra, glifos Phosphor. Es propia y OPACA: la del sistema, en iOS 26, es
 /// una cápsula de cristal que flota sobre el contenido y deja ver a través lo que pasa por debajo (COMP-05). Esta ocupa su
 /// propio renglón (`ContenidoConBarraInferior`), así que ninguna lista ni barra de compra queda debajo de ella.
 ///
@@ -10,68 +10,65 @@ import SwiftUI
 struct CompradorBarraPestanas: View {
     @Environment(\.piel) private var piel
     @Binding var seleccion: CompradorPestana
-    /// Boletos vigentes de eventos que no han pasado: el número que lleva Boletos.
+    /// Boletos vigentes de eventos que no han pasado: lo lee VoiceOver («3 próximos»).
     let proximos: Int
+    /// Hay un evento hoy (en menos de 24 h): Boletos lleva UN PUNTO dorado, no un número (SISTEMA-V2 §3.4).
+    var puntoEnBoletos = false
 
     var body: some View {
-        HStack(spacing: Esp.mini) {
+        let colores: BtColores = piel.bt
+        HStack(spacing: 0) {
             ForEach(CompradorPestana.allCases, id: \.self) { (pestana: CompradorPestana) in
-                boton(pestana)
+                boton(pestana, colores: colores)
             }
         }
         .padding(.horizontal, Esp.s)
         .padding(.top, 6)
         .padding(.bottom, 2)
-        .background(piel.superficie.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
+        .background(colores.surface1.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(colores.hairline).frame(height: 1) }
         .letraAcotada()
     }
 
-    private func boton(_ pestana: CompradorPestana) -> some View {
+    /// Activa = glifo relleno en oro sobre un lavado de 56 × 32 y la etiqueta en gold-soft; inactiva = contorno gris claro.
+    private func boton(_ pestana: CompradorPestana, colores: BtColores) -> some View {
         let activa: Bool = seleccion == pestana
         let insignia: Int = CompradorBarraRegla.insignia(de: pestana, proximos: proximos)
-        let color: Color = activa ? piel.acento : piel.tintaSuave
+        let punto: Bool = pestana == .boletos && puntoEnBoletos
+        let colorGlifo: Color = activa ? colores.acentoGlifo : colores.text2
         return Button {
             if !activa { Haptica.toque(.light) }
             seleccion = pestana
         } label: {
-            VStack(spacing: 3) {
-                Image(systemName: pestana.icono)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(color)
-                    .frame(height: 26)
+            VStack(spacing: 2) {
+                IconoBT(pestana.phIcono, tam: BtTamano.iconoAccion, relleno: activa)
+                    .foregroundStyle(colorGlifo)
+                    .frame(width: BtTamano.pildoraPestanaAncho, height: BtTamano.pildoraPestanaAlto)
+                    .background(activa ? colores.goldWash : Color.clear, in: Capsule())
                     .overlay(alignment: .topTrailing) {
-                        if insignia > 0 { distintivo(insignia) }
+                        if punto {
+                            Circle()
+                                .fill(colores.gold)
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().stroke(colores.surface1, lineWidth: 2))
+                                .offset(x: -8, y: 2)
+                                .accessibilityHidden(true)
+                        }
                     }
                 Text(pestana.titulo)
-                    .font(Tipografia.texto(11, activa ? .bold : .medium))
-                    .foregroundStyle(color)
+                    .font(activa ? BtFuente.captionSemibold : BtLetra.caption.font)
+                    .foregroundStyle(activa ? colores.goldText : colores.text2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(activa ? piel.acento.opacity(0.16) : Color.clear)
-            )
+            .frame(maxWidth: .infinity, minHeight: BtTamano.barraPestanas - 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pestana.titulo)
-        .accessibilityValue(insignia > 0 ? "\(insignia) próximos" : "")
+        .accessibilityValue(insignia > 0 ? "\(insignia) próximos" : (punto ? "Hay un evento hoy" : ""))
         .accessibilityAddTraits(activa ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
-    }
-
-    private func distintivo(_ cuantos: Int) -> some View {
-        Text(CompradorBarraRegla.textoInsignia(cuantos))
-            .font(Tipografia.texto(11, .bold))
-            .foregroundStyle(piel.sobreAcento)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(piel.acento, in: Capsule())
-            .offset(x: 14, y: -5)
-            .accessibilityHidden(true)
     }
 }
 

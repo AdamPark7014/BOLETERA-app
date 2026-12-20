@@ -98,10 +98,10 @@ struct BoletoInactivoView: View {
     /// Color del estado: cada uno distinto y ninguno en gris.
     static func color(de boleto: WalletTicket, piel: Piel) -> Color {
         switch boleto.status.uppercased() {
-        case "USED": return ColorModulo.turquesa
-        case "REFUNDED": return ColorModulo.ambar
+        case "USED": return BtAccion.neutro
+        case "REFUNDED": return BtAccion.aviso
         case "CANCELLED": return piel.peligro
-        case "TRANSFERRED": return ColorModulo.azul
+        case "TRANSFERRED": return BtAccion.marca
         default: return piel.aviso
         }
     }
@@ -110,7 +110,7 @@ struct BoletoInactivoView: View {
         let estado: EstadoBoletoInactivo = CompradorBoletosLogica.estadoInactivo(boleto)
         let color: Color = Self.color(de: boleto, piel: piel)
         VStack(spacing: 10) {
-            Image(systemName: estado.icono)
+            IconoBT(estado.icono, tam: 62)
                 .font(.system(size: 56, weight: .semibold))
                 .foregroundStyle(color)
             Text(estado.titulo)

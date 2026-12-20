@@ -60,7 +60,7 @@ struct TransferirHoja: View {
 
     private var encabezado: some View {
         HStack(spacing: 12) {
-            IconoCuadro(sistema: "paperplane.fill", color: ColorModulo.azul, lado: 44)
+            IconoCuadro(sistema: "paperplane.fill", color: BtAccion.marca, lado: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Transferir boleto")
                     .font(Tipografia.texto(20, .bold))
@@ -116,7 +116,7 @@ struct TransferirHoja: View {
     @ViewBuilder
     private func exito(_ destino: String) -> some View {
         VStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill")
+            IconoBT("checkmark.circle.fill", tam: 48)
                 .font(.system(size: 44, weight: .semibold))
                 .foregroundStyle(piel.exito)
             Text("Transferencia enviada")

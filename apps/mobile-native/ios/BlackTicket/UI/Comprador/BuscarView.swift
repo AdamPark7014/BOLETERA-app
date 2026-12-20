@@ -472,7 +472,7 @@ struct BuscarView: View {
                     .font(Tipo.cuerpoSemi)
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
-                frasesTocables(BuscarLogica.ejemplosDeFrase, icono: "sparkles", color: ColorModulo.morado)
+                frasesTocables(BuscarLogica.ejemplosDeFrase, icono: "sparkles", color: BtAccion.marca)
             }
             VStack(alignment: .leading, spacing: Esp.s) {
                 Text("Búsquedas populares")
@@ -550,7 +550,7 @@ struct BuscarView: View {
                     detalle: sinFiltrar > 0 && filtros.activos > 0
                         ? "Quita un filtro o prueba con otra fecha."
                         : "Prueba con otra palabra, una ciudad o una categoría.",
-                    color: ColorModulo.ambar,
+                    color: BtAccion.marca,
                     accionTitulo: quitarFiltros == nil ? nil : "Quitar filtros",
                     accion: quitarFiltros
                 )
@@ -617,7 +617,7 @@ struct BuscarView: View {
                             : (busqueda.chips.isEmpty
                                 ? "Prueba con otra palabra, una ciudad o una categoría."
                                 : "Quita alguno de los filtros de arriba o prueba con otras palabras.")),
-                    color: ColorModulo.ambar,
+                    color: BtAccion.marca,
                     accionTitulo: quitarFiltros == nil ? nil : "Quitar filtros",
                     accion: quitarFiltros
                 )

@@ -124,7 +124,7 @@ struct CodigoRotativoView: View {
                     .scaledToFit()
             } else if modelo.fallo {
                 VStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 32)).foregroundStyle(.red)
+                    IconoBT("exclamationmark.triangle.fill", tam: 35).font(.system(size: 32)).foregroundStyle(.red)
                     Text("Este boleto no se puede mostrar. Actualiza tus boletos con señal.")
                         .font(Tipografia.texto(14)).foregroundStyle(.black).multilineTextAlignment(.center)
                 }

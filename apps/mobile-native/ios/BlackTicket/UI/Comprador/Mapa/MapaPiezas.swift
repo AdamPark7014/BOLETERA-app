@@ -15,7 +15,7 @@ struct BotonMapa: View {
 
     var body: some View {
         Button(action: accion) {
-            Image(systemName: icono)
+            IconoBT(icono, tam: 20)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Marca.doradoSuave)
                 .rotationEffect(.degrees(giro))
@@ -42,7 +42,7 @@ struct ChipVerTodo: View {
     var body: some View {
         Button(action: accion) {
             HStack(spacing: Esp.mini + 2) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                IconoBT("arrow.up.left.and.arrow.down.right", tam: 15)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Marca.doradoSuave)
                 if !soloIcono {
@@ -80,7 +80,7 @@ struct ChipEscenario: View {
     var body: some View {
         Button(action: accion) {
             HStack(spacing: Esp.mini + 2) {
-                Image(systemName: "arrow.up")
+                IconoBT("arrow.up", tam: 15)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Marca.doradoSuave)
                     .rotationEffect(.degrees(giro))
@@ -250,7 +250,7 @@ struct SinMapaAviso: View {
 
     var body: some View {
         HStack(spacing: Esp.s + Esp.mini) {
-            Image(systemName: "map")
+            IconoBT("map", tam: 29)
                 .font(.system(size: 26, weight: .regular))
                 .foregroundStyle(Marca.doradoSuave)
                 .accessibilityHidden(true)
@@ -280,7 +280,7 @@ struct AvisoSinSenalAsientos: View {
 
     var body: some View {
         HStack(spacing: Esp.s) {
-            Image(systemName: "wifi.slash")
+            IconoBT("wifi.slash", tam: 18)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(piel.aviso)
                 .accessibilityHidden(true)

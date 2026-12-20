@@ -124,7 +124,7 @@ struct ArtistaContenido: View {
                 .multilineTextAlignment(.leading)
                 .accessibilityAddTraits(.isHeader)
             if let genero = perfil.genre, !genero.isEmpty {
-                Insignia(texto: genero, color: ColorModulo.oro, tamano: 13)
+                Insignia(texto: genero, color: BtAccion.marca, tamano: 13)
             }
             if let bio = perfil.bio, !bio.isEmpty {
                 Text(bio)
@@ -146,7 +146,7 @@ struct ArtistaContenido: View {
                     icono: "calendar.badge.clock",
                     titulo: "Sin fechas por ahora",
                     detalle: "Cuando anuncie una fecha, aparecerá aquí.",
-                    color: ColorModulo.azul
+                    color: BtAccion.marca
                 )
                 .tarjeta(piel)
             } else {
@@ -180,13 +180,13 @@ struct ArtistaEnlaces: View {
     private var enlaces: [ArtistaEnlace] {
         var lista: [ArtistaEnlace] = []
         if let url = enlaceSeguro(perfil.website) {
-            lista.append(ArtistaEnlace(titulo: "Sitio web", icono: "globe", color: ColorModulo.azul, url: url))
+            lista.append(ArtistaEnlace(titulo: "Sitio web", icono: "globe", color: BtAccion.marca, url: url))
         }
         if let url = enlaceSeguro(perfil.instagram) {
-            lista.append(ArtistaEnlace(titulo: "Instagram", icono: "camera.fill", color: ColorModulo.coral, url: url))
+            lista.append(ArtistaEnlace(titulo: "Instagram", icono: "camera.fill", color: BtAccion.marca, url: url))
         }
         if let url = enlaceSeguro(perfil.spotify) {
-            lista.append(ArtistaEnlace(titulo: "Spotify", icono: "music.note", color: ColorModulo.verde, url: url))
+            lista.append(ArtistaEnlace(titulo: "Spotify", icono: "music.note", color: BtAccion.marca, url: url))
         }
         return lista
     }
@@ -204,7 +204,7 @@ struct ArtistaEnlaces: View {
                                 }
                             } label: {
                                 HStack(spacing: 6) {
-                                    Image(systemName: enlace.icono)
+                                    IconoBT(enlace.icono, tam: 15)
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(enlace.color)
                                     Text(enlace.titulo)

@@ -39,7 +39,7 @@ struct BuscarCampoView: View {
 
     private var campo: some View {
         HStack(spacing: Esp.s) {
-            Image(systemName: "magnifyingglass")
+            IconoBT("magnifyingglass", tam: 19)
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(piel.tintaSuave)
                 .accessibilityHidden(true)
@@ -78,7 +78,7 @@ struct BuscarCampoView: View {
             texto = ""
             enfocado.wrappedValue = true
         } label: {
-            Image(systemName: "xmark.circle.fill")
+            IconoBT("xmark.circle.fill", tam: 20)
                 .font(.system(size: 18))
                 .foregroundStyle(piel.tintaSuave)
                 .frame(width: Alto.toque, height: Alto.toque)

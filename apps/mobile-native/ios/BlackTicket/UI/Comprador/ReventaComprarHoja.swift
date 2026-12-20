@@ -77,7 +77,7 @@ struct ReventaComprarHoja: View {
 
     private var encabezado: some View {
         HStack(spacing: 12) {
-            IconoCuadro(sistema: "tag.fill", color: ColorModulo.verde, lado: 44)
+            IconoCuadro(sistema: "tag.fill", color: BtAccion.marca, lado: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Boleto de reventa")
                     .font(Tipografia.texto(20, .bold))
@@ -137,9 +137,9 @@ struct ReventaComprarHoja: View {
         .accessibilityElement(children: .combine)
 
         VStack(alignment: .leading, spacing: 10) {
-            garantia(icono: "checkmark.seal.fill", color: ColorModulo.verde, texto: "Reventa oficial: el boleto sale de la misma boletera.")
-            garantia(icono: "lock.shield.fill", color: ColorModulo.azul, texto: "Verificado: el servidor revisa que el boleto siga vigente.")
-            garantia(icono: "qrcode", color: ColorModulo.morado, texto: "QR nuevo al comprar: el del vendedor deja de servir.")
+            garantia(icono: "checkmark.seal.fill", color: BtAccion.marca, texto: "Reventa oficial: el boleto sale de la misma boletera.")
+            garantia(icono: "lock.shield.fill", color: BtAccion.marca, texto: "Verificado: el servidor revisa que el boleto siga vigente.")
+            garantia(icono: "qrcode", color: BtAccion.marca, texto: "QR nuevo al comprar: el del vendedor deja de servir.")
         }
         .tarjeta(piel)
 
@@ -162,7 +162,7 @@ struct ReventaComprarHoja: View {
 
     private func garantia(icono: String, color: Color, texto: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icono).foregroundStyle(color)
+            IconoBT(icono, tam: 22).foregroundStyle(color)
             Text(texto)
                 .font(Tipografia.texto(14))
                 .foregroundStyle(piel.tinta)
@@ -196,7 +196,7 @@ struct ReventaComprarHoja: View {
         .accessibilityElement(children: .combine)
 
         if let url = urlDePagoActual {
-            BotonSecundario(titulo: "Abrir la página de pago", icono: "creditcard.fill", color: ColorModulo.azul) {
+            BotonSecundario(titulo: "Abrir la página de pago", icono: "creditcard.fill", color: BtAccion.marca) {
                 paginaPago = ReventaPaginaPago(url: url)
             }
         }
@@ -212,7 +212,7 @@ struct ReventaComprarHoja: View {
     @ViewBuilder
     private var pagada: some View {
         VStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill")
+            IconoBT("checkmark.circle.fill", tam: 57)
                 .font(.system(size: 52, weight: .semibold))
                 .foregroundStyle(piel.exito)
             Text("¡Listo, es tuyo!")
@@ -232,7 +232,7 @@ struct ReventaComprarHoja: View {
     @ViewBuilder
     private func fallo(_ mensaje: String) -> some View {
         VStack(spacing: 12) {
-            Image(systemName: "xmark.octagon.fill")
+            IconoBT("xmark.octagon.fill", tam: 51)
                 .font(.system(size: 46, weight: .semibold))
                 .foregroundStyle(piel.peligro)
             Text("No se pudo comprar")
@@ -257,9 +257,9 @@ struct ReventaComprarHoja: View {
     @ViewBuilder
     private var devolucion: some View {
         VStack(spacing: 12) {
-            Image(systemName: "arrow.uturn.backward.circle.fill")
+            IconoBT("arrow.uturn.backward.circle.fill", tam: 51)
                 .font(.system(size: 46, weight: .semibold))
-                .foregroundStyle(ColorModulo.ambar)
+                .foregroundStyle(BtAccion.marca)
             Text("Estamos devolviendo tu pago")
                 .font(Tipografia.texto(20, .bold))
                 .foregroundStyle(piel.tinta)
@@ -278,9 +278,9 @@ struct ReventaComprarHoja: View {
     @ViewBuilder
     private var sinRespuesta: some View {
         VStack(spacing: 12) {
-            Image(systemName: "clock.fill")
+            IconoBT("clock.fill", tam: 51)
                 .font(.system(size: 46, weight: .semibold))
-                .foregroundStyle(ColorModulo.ambar)
+                .foregroundStyle(BtAccion.marca)
             Text("Todavía no vemos tu pago")
                 .font(Tipografia.texto(20, .bold))
                 .foregroundStyle(piel.tinta)
@@ -299,7 +299,7 @@ struct ReventaComprarHoja: View {
             intentoDeRevision += 1
         }
         if let url = urlDePagoActual {
-            BotonSecundario(titulo: "Abrir la página de pago", icono: "creditcard.fill", color: ColorModulo.azul) {
+            BotonSecundario(titulo: "Abrir la página de pago", icono: "creditcard.fill", color: BtAccion.marca) {
                 fase = .esperandoPago
                 paginaPago = ReventaPaginaPago(url: url)
             }

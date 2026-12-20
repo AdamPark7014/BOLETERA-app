@@ -197,9 +197,9 @@ struct FallaEsperaView: View {
 
     private var color: Color {
         switch falla {
-        case .noEncontrada, .vencida: return ColorModulo.ambar
-        case .sinSenal: return ColorModulo.azul
-        case .otra: return ColorModulo.coral
+        case .noEncontrada, .vencida: return BtAccion.aviso
+        case .sinSenal: return BtAccion.marca
+        case .otra: return BtAccion.peligro
         }
     }
 
@@ -294,7 +294,7 @@ struct ReclamoContenido: View {
             precio
             if let correo = reclamo.correoOculto, !correo.isEmpty {
                 CarteleraDato(
-                    icono: "envelope.fill", color: ColorModulo.azul, texto: "Reservado para " + correo,
+                    icono: "envelope.fill", color: BtAccion.marca, texto: "Reservado para " + correo,
                     tamano: TabletaRonda8.apoyo(ancho: anchoMedido)
                 )
             }

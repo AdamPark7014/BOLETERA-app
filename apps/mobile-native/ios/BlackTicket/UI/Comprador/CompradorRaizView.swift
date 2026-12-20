@@ -34,6 +34,7 @@ struct CompradorRaizView: View {
             let total: MedidasBT = MedidasBT(geo, claseRegular: claseHorizontal == .regular)
             let panel: MedidasBT = CompradorMedidas.panel(de: total, tamano: tamano)
             let proximos: Int = CompradorLogica.boletosProximos(nav.carteras, ahora: Date())
+            let hayBoletoHoy: Bool = !CompradorLogica.boletosDeHoy(nav.carteras, ahora: Date()).isEmpty
             HStack(spacing: 0) {
                 if total.usaRiel {
                     CompradorRiel(
@@ -43,7 +44,7 @@ struct CompradorRaizView: View {
                     )
                 }
                 ContenidoConBarraInferior(conRiel: total.usaRiel) {
-                    CompradorBarraPestanas(seleccion: pestanaElegida, proximos: proximos)
+                    CompradorBarraPestanas(seleccion: pestanaElegida, proximos: proximos, puntoEnBoletos: hayBoletoHoy)
                 } contenido: {
                     pestanas
                         .environment(\.medidasComprador, panel)
@@ -105,21 +106,18 @@ struct PerfilCompradorView: View {
                 titulo: "Abonos de temporada",
                 icono: "calendar",
                 subtitulo: "Compra y consulta tus abonos",
-                colorIcono: ColorModulo.morado,
                 accion: { verAbonos = true }
             ),
             // Sin contador: «Boletos próximos» ya lo dice la cifra de arriba (COMP-R3-06, no repetir el mismo número).
             DatosFila(
                 titulo: "Mis boletos",
                 icono: "ticket.fill",
-                colorIcono: ColorModulo.oro,
                 accion: { nav.pestana = .boletos }
             ),
             DatosFila(
                 titulo: "Mis ventas en reventa",
                 icono: "tag.fill",
                 subtitulo: CompradorLogica.subtituloVentas(activas: ventasActivas),
-                colorIcono: ColorModulo.verde,
                 accion: { verVentas = true }
             ),
         ])

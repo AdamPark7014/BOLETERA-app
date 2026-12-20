@@ -77,7 +77,7 @@ struct EventoDetalleView: View {
             Button {
                 verAsistente = true
             } label: {
-                Image(systemName: "sparkles")
+                IconoBT("sparkles", tam: 19)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(piel.acento)
                     .frame(width: 44, height: 44)
@@ -96,7 +96,7 @@ struct EventoDetalleView: View {
                 subject: Text(evento.title),
                 message: Text(CompraEnlaces.textoCompartir(evento))
             ) {
-                Image(systemName: "square.and.arrow.up")
+                IconoBT("square.and.arrow.up", tam: 19)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(piel.acento)
                     .frame(width: 44, height: 44)
@@ -570,7 +570,7 @@ struct EventoEncabezado: View {
                         tamano: 12
                     )
                     if let genero = evento.genre, !genero.isEmpty {
-                        Insignia(texto: genero.capitalized, color: ColorModulo.morado, tamano: 12)
+                        Insignia(texto: genero.capitalized, color: BtAccion.marca, tamano: 12)
                     }
                 }
                 Text(evento.title.uppercased())
@@ -621,7 +621,7 @@ struct EventoInfoFila: View {
                     HStack(spacing: 4) {
                         Text(accion)
                             .font(Tipografia.texto(13, .semibold))
-                        Image(systemName: "arrow.up.right")
+                        IconoBT("arrow.up.right", tam: 14)
                             .font(.system(size: 13, weight: .bold))
                             .accessibilityHidden(true)
                     }
@@ -633,7 +633,7 @@ struct EventoInfoFila: View {
                 Text(accion)
                     .font(Tipografia.texto(13, .semibold))
                     .foregroundStyle(piel.acento)
-                Image(systemName: "arrow.up.right")
+                IconoBT("arrow.up.right", tam: 14)
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(piel.acento)
                     .accessibilityHidden(true)
@@ -665,13 +665,13 @@ struct EventoDatos: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            EventoInfoFila(icono: "calendar", color: ColorModulo.azul, titulo: fecha, detalle: hora)
+            EventoInfoFila(icono: "calendar", color: BtAccion.marca, titulo: fecha, detalle: hora)
             recinto
             if let horario = evento.boxOfficeHours, !horario.isEmpty {
-                EventoInfoFila(icono: "clock.fill", color: ColorModulo.ambar, titulo: "Taquilla", detalle: horario)
+                EventoInfoFila(icono: "clock.fill", color: BtAccion.marca, titulo: "Taquilla", detalle: horario)
             }
             if let edad = evento.ageSummary, !edad.isEmpty {
-                EventoInfoFila(icono: "person.fill.checkmark", color: ColorModulo.morado, titulo: edad)
+                EventoInfoFila(icono: "person.fill.checkmark", color: BtAccion.marca, titulo: edad)
             }
             whatsapp
         }
@@ -690,7 +690,7 @@ struct EventoDatos: View {
                 Link(destination: url) {
                     EventoInfoFila(
                         icono: "mappin.and.ellipse",
-                        color: ColorModulo.coral,
+                        color: BtAccion.marca,
                         titulo: nombre,
                         detalle: detalleRecinto,
                         accion: "Cómo llegar"
@@ -698,7 +698,7 @@ struct EventoDatos: View {
                 }
                 .accessibilityHint("Abre el mapa")
             } else {
-                EventoInfoFila(icono: "mappin.and.ellipse", color: ColorModulo.coral, titulo: nombre, detalle: detalleRecinto)
+                EventoInfoFila(icono: "mappin.and.ellipse", color: BtAccion.marca, titulo: nombre, detalle: detalleRecinto)
             }
         }
     }
@@ -709,7 +709,7 @@ struct EventoDatos: View {
             Link(destination: url) {
                 EventoInfoFila(
                     icono: "message.fill",
-                    color: ColorModulo.verde,
+                    color: BtAccion.marca,
                     titulo: "¿Dudas? Escríbenos por WhatsApp",
                     detalle: "Te contesta el equipo del evento.",
                     accion: "Abrir"
@@ -773,7 +773,7 @@ struct EventoArtistaFila: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right")
+            IconoBT("chevron.right", tam: 14)
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(piel.acento)
                 .accessibilityHidden(true)
@@ -795,7 +795,7 @@ struct FotoArtista: View {
     var body: some View {
         ZStack {
             Circle().fill(piel.destacado)
-            Image(systemName: "person.fill")
+            IconoBT("person.fill", tam: 22)
                 .font(.system(size: lado * 0.42, weight: .semibold))
                 .foregroundStyle(piel.acento)
                 .accessibilityHidden(true)
@@ -827,7 +827,7 @@ struct EventoReventa: View {
                 ReventaView(eventId: evento.id, tituloEvento: evento.title)
             } label: {
                 HStack(spacing: 12) {
-                    IconoCuadro(sistema: "arrow.triangle.2.circlepath", color: ColorModulo.turquesa, lado: 40)
+                    IconoCuadro(sistema: "arrow.triangle.2.circlepath", color: BtAccion.marca, lado: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Comprar en reventa")
                             .font(Tipografia.texto(16, .semibold))
@@ -838,7 +838,7 @@ struct EventoReventa: View {
                             .multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
+                    IconoBT("chevron.right", tam: 14)
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(piel.acento)
                         .accessibilityHidden(true)

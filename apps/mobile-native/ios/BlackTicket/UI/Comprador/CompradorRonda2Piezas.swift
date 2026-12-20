@@ -279,7 +279,7 @@ struct CompradorSinCuentaTarjeta: View {
     var body: some View {
         Button(action: accion) {
             HStack(spacing: Esp.m) {
-                Image(systemName: "envelope.badge")
+                IconoBT("envelope.badge", tam: 24)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(piel.acento)
                     .frame(width: 44, height: 44)
@@ -293,7 +293,7 @@ struct CompradorSinCuentaTarjeta: View {
                         .foregroundStyle(piel.acento)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
+                IconoBT("chevron.right", tam: 15)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(piel.tintaSuave)
                     .accessibilityHidden(true)
@@ -403,7 +403,7 @@ struct CompradorBoletoDeHoyTarjeta: View {
         if let evento {
             Button(action: accion) {
                 HStack(spacing: Esp.m) {
-                    Image(systemName: "qrcode")
+                    IconoBT("qrcode", tam: 29)
                         .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(piel.sobreAcento)
                         .frame(width: 56, height: 56)
@@ -428,7 +428,7 @@ struct CompradorBoletoDeHoyTarjeta: View {
                             .multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
+                    IconoBT("chevron.right", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(piel.tintaSuave)
                         .accessibilityHidden(true)

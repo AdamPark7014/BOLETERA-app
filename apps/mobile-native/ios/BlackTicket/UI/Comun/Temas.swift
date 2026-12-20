@@ -22,6 +22,9 @@ struct PielHex: Equatable {
 /// y puerta azul noche. Son los colores EXACTOS de Android (`ui/Temas.kt`).
 struct Piel: Equatable {
     let hex: PielHex
+    /// Sistema v2 (una sola marca: Noche y Marfil, oro como única acción). Hoy solo el comprador; las demás pieles
+    /// siguen como estaban hasta sus fases (Puerta y Taquilla, Admin y Promotor).
+    var v2: Bool = false
 
     var fondo: Color { Color(hex: hex.fondo) }
     var superficie: Color { Color(hex: hex.superficie) }
@@ -40,13 +43,20 @@ struct Piel: Equatable {
 }
 
 enum Pieles {
-    /// Dorado vivo (`Marca.doradoSuave`) como acento: igual a Android desde la ronda 3 del capataz. Sobre negro el dorado
-    /// apagado (`Marca.dorado`) se leía grisáceo; este sí lo hace destacar. El ícono de la interfaz sigue en `Marca.dorado`.
+    /// Comprador en Noche (sistema v2, `BtTemas.noche`): canvas #050506, tarjetas #17171C, oro champaña #D6B27A como único
+    /// color de acción (la letra sobre oro es #120E08). Una sola marca: ya no hay taupe cálido ni dorado apagado.
     static let comprador = Piel(hex: PielHex(
-        fondo: 0x000000, superficie: 0x141414, borde: 0x2A2A2A,
-        tinta: 0xF5F2EB, tintaSuave: 0xB8B0A4, acento: 0xC4A882, sobreAcento: 0x000000,
-        destacado: 0x1A1A1A, sobreDestacado: 0xF5F2EB,
-        exito: 0x6FCF97, aviso: 0xE6C07B, peligro: 0xE57373, oscura: true))
+        fondo: 0x050506, superficie: 0x17171C, borde: 0x2A2A32,
+        tinta: 0xF5F5F7, tintaSuave: 0xA1A1A8, acento: 0xD6B27A, sobreAcento: 0x120E08,
+        destacado: 0x212128, sobreDestacado: 0xF5F5F7,
+        exito: 0x4CC38A, aviso: 0xF5A524, peligro: 0xFF6B70, oscura: true), v2: true)
+
+    /// Comprador en Marfil (`BtTemas.marfil`): el oro como texto es la tinta dorada #7D5F33; el botón principal es tinta.
+    static let compradorMarfil = Piel(hex: PielHex(
+        fondo: 0xF7F6F3, superficie: 0xFFFFFF, borde: 0xE3E0DA,
+        tinta: 0x0A0A0C, tintaSuave: 0x4A4A52, acento: 0x7D5F33, sobreAcento: 0xFFFFFF,
+        destacado: 0x16161C, sobreDestacado: 0xF5F5F7,
+        exito: 0x17724A, aviso: 0x8F5200, peligro: 0xC42B31, oscura: false), v2: true)
 
     static let admin = Piel(hex: PielHex(
         fondo: 0xF6F3EE, superficie: 0xFFFFFF, borde: 0xE8E2D8,
@@ -81,13 +91,13 @@ enum Pieles {
         destacado: 0x15803D, sobreDestacado: 0xFFFFFF,
         exito: 0x15803D, aviso: 0xB45309, peligro: 0xB91C1C, oscura: true))
 
-    /// Piel de reposo del perfil (la clara, para el admin).
-    static func de(_ perfil: Perfil) -> Piel { de(perfil, oscuro: false) }
+    /// Piel de reposo del perfil: la clara para el admin y Noche para el comprador (su tema por omisión).
+    static func de(_ perfil: Perfil) -> Piel { de(perfil, oscuro: perfil == .comprador) }
 
     /// Piel del perfil con la variante pedida; los perfiles de una sola piel ignoran `oscuro`.
     static func de(_ perfil: Perfil, oscuro: Bool) -> Piel {
         switch perfil {
-        case .comprador: return comprador
+        case .comprador: return oscuro ? comprador : compradorMarfil
         case .admin: return oscuro ? adminOscuro : admin
         case .promotor: return promotor
         case .taquilla: return taquilla
@@ -95,8 +105,8 @@ enum Pieles {
         }
     }
 
-    /// ¿Este perfil tiene piel clara y oscura? Solo entonces el selector de Apariencia cambia algo.
-    static func tieneVariantes(_ perfil: Perfil) -> Bool { perfil == .admin }
+    /// ¿Este perfil tiene piel clara y oscura? Solo entonces el selector de Apariencia cambia algo (el admin y el comprador).
+    static func tieneVariantes(_ perfil: Perfil) -> Bool { perfil == .admin || perfil == .comprador }
 }
 
 extension Color {
@@ -117,6 +127,8 @@ enum Marca {
     static let dorado = Color(hex: 0xA68A6B)
     static let doradoSuave = Color(hex: 0xC4A882)
     static let negro = Color(hex: 0x000000)
+    /// El oro champaña del sistema v2 (`BtTemas.noche.gold`), para lo que no lee la piel.
+    static let oro = Color(hex: 0xD6B27A)
 }
 
 /// Un color propio por módulo: los íconos de pestaña nunca van en gris.

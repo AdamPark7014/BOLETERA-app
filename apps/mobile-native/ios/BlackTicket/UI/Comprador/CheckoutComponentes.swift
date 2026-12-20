@@ -54,7 +54,7 @@ struct CheckoutResumen: View {
         if modelo.orden == nil {
             if modelo.vencido {
                 HStack(spacing: 8) {
-                    Image(systemName: "lock.fill").foregroundStyle(piel.peligro)
+                    IconoBT("lock.fill", tam: 22).foregroundStyle(piel.peligro)
                     Text("Venció")
                         .font(Tipografia.texto(15, .bold))
                         .foregroundStyle(piel.peligro)
@@ -62,8 +62,8 @@ struct CheckoutResumen: View {
                 .accessibilityElement(children: .combine)
             } else if let segundos = modelo.segundos {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "timer")
-                        .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : ColorModulo.ambar)
+                    IconoBT("timer", tam: 22)
+                        .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : BtAccion.aviso)
                     Text("Tu apartado vence en \(CompraReloj.texto(segundos))")
                         .font(Tipografia.cifra(15, .semibold))
                         .foregroundStyle(CompraReloj.estaPorVencer(segundos) ? piel.peligro : piel.tinta)
@@ -111,7 +111,7 @@ struct CheckoutFormulario: View {
                 texto: "El apartado venció y los lugares se liberaron. Vuelve al evento para elegir otra vez.",
                 tipo: .aviso
             )
-            BotonSecundario(titulo: "Volver al evento", icono: "arrow.uturn.backward", color: ColorModulo.ambar) {
+            BotonSecundario(titulo: "Volver al evento", icono: "arrow.uturn.backward", color: BtAccion.marca) {
                 alVencer()
             }
         }
@@ -209,7 +209,7 @@ struct CheckoutTipoFila: View {
                 Button {
                     modelo.cambiarTipo(opcion.tipo, delta: -1)
                 } label: {
-                    Image(systemName: "minus.circle.fill")
+                    IconoBT("minus.circle.fill", tam: 31)
                         .font(.system(size: 28))
                         .foregroundStyle(piel.acento)
                         .frame(width: 44, height: 44)
@@ -223,7 +223,7 @@ struct CheckoutTipoFila: View {
                 Button {
                     modelo.cambiarTipo(opcion.tipo, delta: 1)
                 } label: {
-                    Image(systemName: "plus.circle.fill")
+                    IconoBT("plus.circle.fill", tam: 31)
                         .font(.system(size: 28))
                         .foregroundStyle(piel.acento)
                         .frame(width: 44, height: 44)
@@ -327,7 +327,7 @@ struct CheckoutMetodos: View {
                         CarteleraChip(
                             titulo: CheckoutLogica.textoPlan(plan),
                             icono: "calendar",
-                            color: ColorModulo.azul,
+                            color: BtAccion.marca,
                             activo: modelo.mensualidades == plan
                         ) {
                             modelo.mensualidades = plan
@@ -350,9 +350,9 @@ struct CheckoutMetodoFila: View {
 
     private var color: Color {
         switch clave.uppercased() {
-        case "CARD": return ColorModulo.azul
-        case "SPEI": return ColorModulo.verde
-        default: return ColorModulo.ambar
+        case "CARD": return BtAccion.marca
+        case "SPEI": return BtAccion.marca
+        default: return BtAccion.marca
         }
     }
 
@@ -365,7 +365,7 @@ struct CheckoutMetodoFila: View {
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: activo ? "largecircle.fill.circle" : "circle")
+                IconoBT(activo ? "largecircle.fill.circle" : "circle", tam: 24)
                     .font(.system(size: 22))
                     .foregroundStyle(piel.acento)
                     .accessibilityHidden(true)
@@ -416,7 +416,7 @@ struct CheckoutTotal: View {
             descuento
             if let error = modelo.errorCotizacion {
                 BannerAviso(texto: error, tipo: .error)
-                BotonSecundario(titulo: "Volver a calcular", icono: "arrow.clockwise", color: ColorModulo.azul) {
+                BotonSecundario(titulo: "Volver a calcular", icono: "arrow.clockwise", color: BtAccion.marca) {
                     Task { await modelo.cotizar(api: sesion.comprador) }
                 }
             }
@@ -466,7 +466,7 @@ struct CheckoutPendiente: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                IconoCuadro(sistema: "hourglass", color: ColorModulo.ambar, lado: 42)
+                IconoCuadro(sistema: "hourglass", color: BtAccion.marca, lado: 42)
                 Text("¿Ya pagaste?")
                     .font(Tipografia.texto(20, .bold))
                     .foregroundStyle(piel.tinta)
@@ -493,14 +493,14 @@ struct CheckoutPendiente: View {
                 if let error = modelo.errorPago {
                     BannerAviso(texto: error, tipo: .error)
                 }
-                BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2", color: ColorModulo.morado) {
+                BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2", color: BtAccion.marca) {
                     Task { await modelo.simularPagoDemo(api: sesion.comprador) }
                 }
                 .accessibilityIdentifier("checkout.simular-pago")
             }
             #endif
             if modelo.urlBanco != nil {
-                BotonSecundario(titulo: "Volver al banco", icono: "building.columns.fill", color: ColorModulo.azul) {
+                BotonSecundario(titulo: "Volver al banco", icono: "building.columns.fill", color: BtAccion.marca) {
                     modelo.reabrirBanco()
                 }
             }
@@ -526,7 +526,7 @@ struct CheckoutReferencia: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                IconoCuadro(sistema: CompraTextos.iconoMetodo(modelo.metodo), color: ColorModulo.verde, lado: 42)
+                IconoCuadro(sistema: CompraTextos.iconoMetodo(modelo.metodo), color: BtAccion.marca, lado: 42)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Referencia de pago")
                         .font(Tipografia.texto(20, .bold))
@@ -561,7 +561,7 @@ struct CheckoutReferencia: View {
                 if let error = modelo.errorPago {
                     BannerAviso(texto: error, tipo: .error)
                 }
-                BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2", color: ColorModulo.morado) {
+                BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2", color: BtAccion.marca) {
                     Task { await modelo.simularPagoDemo(api: sesion.comprador) }
                 }
                 .accessibilityIdentifier("checkout.simular-pago")
@@ -610,7 +610,7 @@ struct CheckoutCampoCopiable: View {
                 Haptica.toque(.light)
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: copiado ? "checkmark" : "doc.on.doc.fill")
+                    IconoBT(copiado ? "checkmark" : "doc.on.doc.fill", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
                     Text(copiado ? "Copiado" : "Copiar")
                         .font(Tipografia.texto(14, .semibold))
@@ -648,7 +648,7 @@ struct CheckoutPagado: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "checkmark.seal.fill")
+            IconoBT("checkmark.seal.fill", tam: 66)
                 .font(.system(size: 60))
                 .foregroundStyle(piel.exito)
                 .padding(.top, 12)

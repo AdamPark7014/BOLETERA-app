@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import BlackTicket
 
 /// Tabla de perfiles: la misma que Android (`PerfilTest.kt`) y que `APP-PERFILES.md`.
@@ -51,13 +52,48 @@ final class PerfilTests: XCTestCase {
 /// Los colores de cada piel son EXACTAMENTE los de Android (`ui/Temas.kt`).
 final class PielesTests: XCTestCase {
 
-    func testCompradorEsNegroConDorado() {
+    /// Sistema v2: el comprador es Noche (canvas casi negro, oro champaña) y Marfil es su gemelo claro. Los números salen de
+    /// `BtTemas`; si una piel se desvía de los tokens, esta prueba lo dice.
+    func testCompradorEsNocheConOroChampana() {
         let h = Pieles.comprador.hex
-        XCTAssertEqual(h.fondo, 0x000000)
-        // Dorado vivo (`Marca.doradoSuave`), como Android desde la ronda 3.
-        XCTAssertEqual(h.acento, 0xC4A882)
-        XCTAssertEqual(h.tinta, 0xF5F2EB)
+        XCTAssertEqual(h.fondo, 0x050506)
+        XCTAssertEqual(h.superficie, 0x17171C)
+        XCTAssertEqual(h.acento, 0xD6B27A)
+        XCTAssertEqual(h.sobreAcento, 0x120E08)
+        XCTAssertEqual(h.tinta, 0xF5F5F7)
         XCTAssertTrue(h.oscura)
+        XCTAssertTrue(Pieles.comprador.v2)
+    }
+
+    func testCompradorMarfilEsSuGemeloClaro() {
+        let h = Pieles.compradorMarfil.hex
+        XCTAssertEqual(h.fondo, 0xF7F6F3)
+        XCTAssertEqual(h.superficie, 0xFFFFFF)
+        XCTAssertEqual(h.acento, 0x7D5F33)
+        XCTAssertEqual(h.tinta, 0x0A0A0C)
+        XCTAssertFalse(h.oscura)
+        XCTAssertTrue(Pieles.compradorMarfil.v2)
+        XCTAssertEqual(Pieles.de(.comprador, oscuro: false), Pieles.compradorMarfil)
+        XCTAssertEqual(Pieles.de(.comprador, oscuro: true), Pieles.comprador)
+        // Por omisión (sin elegir) el comprador es Noche.
+        XCTAssertEqual(Pieles.de(.comprador), Pieles.comprador)
+    }
+
+    /// Solo el comprador estrena el sistema v2: las demás pieles siguen como estaban hasta sus fases.
+    func testSoloElCompradorEsV2() {
+        for perfil in Perfil.allCases {
+            XCTAssertEqual(Pieles.de(perfil).v2, perfil == .comprador, "\(perfil)")
+        }
+    }
+
+    /// Cada color de la piel v2 coincide con el token del mismo tema (la piel es un espejo de `BtTemas`, no otra paleta).
+    func testLasPielesV2NoSeDesvianDeLosTokens() {
+        XCTAssertEqual(Pieles.comprador.bt.oscuro, true)
+        XCTAssertEqual(Pieles.compradorMarfil.bt.oscuro, false)
+        XCTAssertEqual(UIColor(Pieles.comprador.bt.canvas).hexRgb, 0x050506)
+        XCTAssertEqual(UIColor(Pieles.compradorMarfil.bt.canvas).hexRgb, 0xF7F6F3)
+        XCTAssertEqual(UIColor(Pieles.comprador.bt.gold).hexRgb, Pieles.comprador.hex.acento)
+        XCTAssertEqual(UIColor(Pieles.compradorMarfil.bt.goldText).hexRgb, Pieles.compradorMarfil.hex.acento)
     }
 
     func testAdminEsClaroConTintaNegra() {
@@ -100,5 +136,15 @@ final class PielesTests: XCTestCase {
         }
         // Admin y promotor son claros pero no iguales; ninguna piel repite fondo.
         XCTAssertEqual(fondos.count, Perfil.allCases.count)
+    }
+}
+
+
+private extension UIColor {
+    /// 0xRRGGBB de un color sRGB (para comparar con los hex de las pieles).
+    var hexRgb: UInt32 {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (UInt32((r * 255).rounded()) << 16) | (UInt32((g * 255).rounded()) << 8) | UInt32((b * 255).rounded())
     }
 }

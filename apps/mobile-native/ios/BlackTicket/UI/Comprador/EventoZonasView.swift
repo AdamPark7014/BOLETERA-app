@@ -175,7 +175,7 @@ struct EventoZonasView: View {
             icono: "ticket.fill",
             titulo: "Aún no hay boletos a la venta",
             detalle: "Cuando el organizador publique zonas, aparecerán aquí.",
-            color: ColorModulo.oro
+            color: BtAccion.marca
         )
         .tarjeta(piel)
     }
@@ -187,7 +187,7 @@ struct EventoZonasView: View {
             Text("Únete a la lista de espera y te avisamos si se libera un boleto.")
                 .font(Tipo.cuerpo)
                 .foregroundStyle(piel.tinta)
-            BotonSecundario(titulo: "Avisarme si se libera", icono: "bell.badge.fill", color: ColorModulo.ambar) {
+            BotonSecundario(titulo: "Avisarme si se libera", icono: "bell.badge.fill", color: BtAccion.marca) {
                 pedirEspera(nil)
             }
         }
@@ -282,7 +282,7 @@ struct EventoZonasView: View {
         accion: @escaping () -> Void
     ) -> some View {
         Button(action: accion) {
-            Image(systemName: simbolo)
+            IconoBT(simbolo, tam: 20)
                 .font(.system(size: 18, weight: .bold))
                 .foregroundStyle(habilitado ? piel.acento : piel.tintaSuave.opacity(0.5))
                 .frame(width: 44, height: 44)
@@ -302,14 +302,14 @@ struct EventoZonasView: View {
                 withAnimation(.easeOut(duration: 0.2)) { verCodigo.toggle() }
             } label: {
                 HStack(spacing: Esp.s) {
-                    Image(systemName: "key.fill")
+                    IconoBT("key.fill", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(piel.acento)
                     Text("¿Tienes un código?")
                         .font(Tipo.cuerpoSemi)
                         .foregroundStyle(piel.tinta)
                     Spacer(minLength: Esp.s)
-                    Image(systemName: abierto ? "chevron.up" : "chevron.down")
+                    IconoBT(abierto ? "chevron.up" : "chevron.down", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(piel.tintaSuave)
                 }
@@ -363,11 +363,11 @@ struct EventoNivelGrupo<Contenido: View>: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if seleccionado && !abierto {
-                        Image(systemName: "checkmark.circle.fill")
+                        IconoBT("checkmark.circle.fill", tam: 22)
                             .foregroundStyle(piel.acento)
                             .accessibilityHidden(true)
                     }
-                    Image(systemName: "chevron.down")
+                    IconoBT("chevron.down", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(piel.tintaSuave)
                         .rotationEffect(.degrees(abierto ? 180 : 0))
@@ -429,7 +429,7 @@ struct EventoZonaFila: View {
                 if conAvisarme {
                     BotonBT(
                         titulo: "Avisarme si se libera", estilo: .secundario, icono: "bell.badge.fill",
-                        color: ColorModulo.ambar, alto: Alto.toque, tamano: 16, accion: avisarme
+                        color: BtAccion.marca, alto: Alto.toque, tamano: 16, accion: avisarme
                     )
                     .accessibilityIdentifier("zona.avisarme")
                 }
@@ -490,7 +490,7 @@ struct EventoZonaFila: View {
 
     private var contenido: some View {
         HStack(alignment: .top, spacing: Esp.m) {
-            Image(systemName: seleccionada && !oferta.agotada ? "checkmark.circle.fill" : "circle")
+            IconoBT(seleccionada && !oferta.agotada ? "checkmark.circle.fill" : "circle", tam: 24)
                 .font(.system(size: 22))
                 .foregroundStyle(seleccionada && !oferta.agotada ? piel.acento : piel.tintaSuave.opacity(0.6))
                 .accessibilityHidden(true)
@@ -553,12 +553,12 @@ struct EventoZonaFila: View {
                 if let disponibilidad {
                     Insignia(
                         texto: disponibilidad,
-                        color: oferta.agotada ? piel.peligro : ColorModulo.ambar,
+                        color: oferta.agotada ? piel.peligro : BtAccion.aviso,
                         tamano: 12
                     )
                 }
                 if let edad {
-                    Insignia(texto: edad, color: ColorModulo.morado, tamano: 12)
+                    Insignia(texto: edad, color: BtAccion.marca, tamano: 12)
                 }
             }
         }
@@ -691,7 +691,7 @@ struct EventoAsientosElegidos: View {
                     .font(Tipografia.cifra(14, .semibold))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
-                Image(systemName: "xmark")
+                IconoBT("xmark", tam: 13)
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Marca.doradoSuave)
                     .accessibilityHidden(true)

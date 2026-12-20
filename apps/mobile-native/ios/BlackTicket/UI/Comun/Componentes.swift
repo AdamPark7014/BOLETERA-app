@@ -65,19 +65,41 @@ struct BotonTexto: View {
 extension View {
     /// Superficie de la piel con borde fino: la «tarjeta» de todas las pantallas.
     func tarjeta(_ piel: Piel, relleno: CGFloat = Esp.m, radio: CGFloat = Radio.tarjeta) -> some View {
-        self
-            .padding(relleno)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: radio, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: radio, style: .continuous).stroke(piel.borde, lineWidth: 1)
-            )
+        modifier(TarjetaBT(piel: piel, relleno: relleno, radio: radio))
     }
 
     /// Aplica la piel de un perfil a toda la pantalla: colores, esquema claro u oscuro y acento.
     /// El admin respeta la preferencia de Apariencia (Automática, Clara u Oscura).
     func conPiel(_ perfil: Perfil) -> some View {
         modifier(ModificadorPiel(perfil: perfil))
+    }
+}
+
+/// La tarjeta de todas las pantallas. Clásica: superficie con borde fino. v2 (comprador): superficie 2, esquina de 16, filete
+/// de 1 px arriba y sin sombra en Noche; en Marfil, sombra suave y sin filete (SISTEMA-V2 §3.3).
+struct TarjetaBT: ViewModifier {
+    let piel: Piel
+    let relleno: CGFloat
+    let radio: CGFloat
+
+    func body(content: Content) -> some View {
+        if piel.v2 {
+            let forma = RoundedRectangle(cornerRadius: min(radio, BtRadio.md + 4), style: .continuous)
+            content
+                .padding(relleno)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(piel.bt.surface2, in: forma)
+                .overlay(forma.stroke(piel.bt.hairline, lineWidth: 1))
+                .shadow(color: piel.oscura ? Color.clear : Color.black.opacity(0.06), radius: 10, x: 0, y: 3)
+        } else {
+            content
+                .padding(relleno)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(piel.superficie, in: RoundedRectangle(cornerRadius: radio, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: radio, style: .continuous).stroke(piel.borde, lineWidth: 1)
+                )
+        }
     }
 }
 
@@ -91,27 +113,37 @@ struct Insignia: View {
     var body: some View {
         Text(texto)
             // En la taquilla y la puerta ninguna letra baja de 16 pt (`TamanosQuiosco`).
-            .font(Tipografia.texto(TamanosQuiosco.tamano(tamano, quiosco: piel.esQuiosco), .bold))
+            .font(piel.v2 ? BtFuente.captionSemibold : Tipografia.texto(TamanosQuiosco.tamano(tamano, quiosco: piel.esQuiosco), .bold))
             .foregroundStyle(color)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(color.opacity(0.16), in: Capsule())
+            .background(color.opacity(piel.v2 ? 0.14 : 0.16), in: Capsule())
     }
 }
 
 /// Recuadro con ícono de color para encabezar una tarjeta o un renglón.
 struct IconoCuadro: View {
+    @Environment(\.piel) private var piel
     let sistema: String
     let color: Color
     var lado: CGFloat = 40
 
     var body: some View {
-        Image(systemName: sistema)
-            .font(.system(size: lado * 0.45, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: lado, height: lado)
-            .background(color, in: RoundedRectangle(cornerRadius: lado * 0.3, style: .continuous))
-            .accessibilityHidden(true)
+        if piel.v2 {
+            // v2: sin mosaicos de color. Superficie 3 y el glifo en el oro de la marca (el color que se pida no pinta).
+            IconoBT(sistema, tam: max(16, (lado * 0.5).rounded()))
+                .foregroundStyle(piel.bt.acentoGlifo)
+                .frame(width: lado, height: lado)
+                .background(piel.bt.surface3, in: RoundedRectangle(cornerRadius: lado * 0.3, style: .continuous))
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: sistema)
+                .font(.system(size: lado * 0.45, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: lado, height: lado)
+                .background(color, in: RoundedRectangle(cornerRadius: lado * 0.3, style: .continuous))
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -250,10 +282,15 @@ struct EstadoVacioView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: icono)
-                .font(.system(size: EstadosRonda8.tamanoIcono, weight: .semibold))
-                .foregroundStyle(color ?? piel.acento)
-                .accessibilityHidden(true)
+            if piel.v2 {
+                IconoBT(icono, tam: BtTamano.iconoVacio)
+                    .foregroundStyle(color ?? piel.acento)
+            } else {
+                Image(systemName: icono)
+                    .font(.system(size: EstadosRonda8.tamanoIcono, weight: .semibold))
+                    .foregroundStyle(color ?? piel.acento)
+                    .accessibilityHidden(true)
+            }
             Text(titulo).font(Tipografia.texto(EstadosRonda8.tamanoTitulo, .bold)).foregroundStyle(piel.tinta)
                 .multilineTextAlignment(.center)
             if let detalle {
@@ -281,10 +318,15 @@ struct EstadoErrorView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill")
-                .font(.system(size: EstadosRonda8.tamanoIcono, weight: .semibold))
-                .foregroundStyle(sinSenal ? piel.aviso : piel.peligro)
-                .accessibilityHidden(true)
+            if piel.v2 {
+                IconoBT(sinSenal ? "ph_wifi_slash" : "ph_warning", tam: BtTamano.iconoVacio, relleno: !sinSenal)
+                    .foregroundStyle(sinSenal ? piel.aviso : piel.peligro)
+            } else {
+                Image(systemName: sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill")
+                    .font(.system(size: EstadosRonda8.tamanoIcono, weight: .semibold))
+                    .foregroundStyle(sinSenal ? piel.aviso : piel.peligro)
+                    .accessibilityHidden(true)
+            }
             Text(sinSenal ? "Sin señal" : "No se pudo cargar")
                 .font(Tipo.subtitulo).foregroundStyle(piel.tinta)
                 .multilineTextAlignment(.center)

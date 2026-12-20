@@ -42,8 +42,8 @@ struct FondoAcceso: View {
     }
 }
 
-/// El logo de la marca. Si la compilación trae la imagen `LogoMarca` (el ícono de la app, de frente y sin fondo) se usa esa;
-/// mientras no esté, cuadro dorado con la «B» (AUTH-R3-08: el logo canon es el del ícono, no una «B» plana).
+/// El logo de la marca: el del ícono de la app, de frente y sin fondo (`LogoMarca` en `Assets.xcassets`, boleto negro con la
+/// «B» dorada). Sin logo de prueba: si el activo faltara, se dibuja el boleto de Phosphor en oro, nunca una «B» suelta.
 struct LogoMarca: View {
     var lado: CGFloat = 56
 
@@ -58,11 +58,9 @@ struct LogoMarca: View {
                 .frame(width: lado, height: lado)
                 .accessibilityHidden(true)
         } else {
-            Text("B")
-                .font(.custom(Tipografia.Familia.condExtrabold, fixedSize: lado * 0.62))
-                .foregroundStyle(Color.black)
+            IconoBT("ph_ticket", tam: lado * 0.8, relleno: true)
+                .foregroundStyle(Marca.oro)
                 .frame(width: lado, height: lado)
-                .background(Marca.dorado, in: RoundedRectangle(cornerRadius: lado * 0.25, style: .continuous))
                 .accessibilityHidden(true)
         }
     }

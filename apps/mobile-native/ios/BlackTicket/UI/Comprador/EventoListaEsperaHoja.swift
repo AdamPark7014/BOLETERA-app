@@ -97,7 +97,7 @@ struct EventoListaEsperaHoja: View {
 
     private var encabezado: some View {
         HStack(alignment: .top, spacing: 12) {
-            IconoCuadro(sistema: "bell.badge.fill", color: ColorModulo.ambar, lado: 44)
+            IconoCuadro(sistema: "bell.badge.fill", color: BtAccion.marca, lado: 44)
             VStack(alignment: .leading, spacing: 4) {
                 Text(evento.title)
                     .font(Tipografia.texto(18, .bold))

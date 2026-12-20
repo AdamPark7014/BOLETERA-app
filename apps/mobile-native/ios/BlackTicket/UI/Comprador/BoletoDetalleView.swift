@@ -97,7 +97,7 @@ struct BoletoDetalleView: View {
                     icono: "ticket.fill",
                     titulo: "Ya no tienes boletos de este evento",
                     detalle: "Si los transferiste o los pusiste en reventa, ya no aparecen aquí.",
-                    color: ColorModulo.oro,
+                    color: BtAccion.marca,
                     accionTitulo: "Volver a Boletos",
                     accion: { cerrar() }
                 )
@@ -319,8 +319,8 @@ struct BoletoDetalleView: View {
                     copiar(folio)
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: copiado ? "checkmark.circle.fill" : "doc.on.doc.fill")
-                            .foregroundStyle(copiado ? piel.exito : ColorModulo.oro)
+                        IconoBT(copiado ? "checkmark.circle.fill" : "doc.on.doc.fill", tam: 22)
+                            .foregroundStyle(copiado ? piel.exito : BtAccion.marca)
                         Text(copiado ? "Copiado" : "Copiar")
                             .font(Tipografia.texto(15, .semibold))
                             .foregroundStyle(piel.tinta)
@@ -529,7 +529,7 @@ struct DatosDelBoleto: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let comprador = boleto.buyerType {
-                Insignia(texto: comprador, color: ColorModulo.morado)
+                Insignia(texto: comprador, color: BtAccion.marca)
             }
         }
         .accessibilityElement(children: .combine)
@@ -557,7 +557,7 @@ struct DatosDelBoleto: View {
                 Button {
                     copiarCodigo()
                 } label: {
-                    Image(systemName: codigoCopiado ? "checkmark.circle.fill" : "doc.on.doc")
+                    IconoBT(codigoCopiado ? "checkmark.circle.fill" : "doc.on.doc", tam: 20)
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(codigoCopiado ? piel.exito : piel.tintaSuave)
                         .frame(width: Alto.toque, height: Alto.toque)
@@ -587,14 +587,14 @@ struct DatosDelBoleto: View {
     private var nota: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "lock.fill").foregroundStyle(ColorModulo.oro)
+                IconoBT("lock.fill", tam: 22).foregroundStyle(BtAccion.marca)
                 Text("El código se genera en este \(TextosSalida.aparatoActual()). Una captura no sirve: caduca en \(RotatingTicketCode.rotationSeconds) segundos.")
                     .font(Tipografia.cifra(14, .regular))
                     .foregroundStyle(piel.tintaSuave)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 8) {
-                Image(systemName: sincronizada ? "wifi.slash" : "exclamationmark.circle.fill")
+                IconoBT(sincronizada ? "wifi.slash" : "exclamationmark.circle.fill", tam: 22)
                     .foregroundStyle(sincronizada ? piel.exito : piel.aviso)
                 Text(sincronizada ? "Funciona sin internet" : "Sin conexión · copia guardada")
                     .font(Tipografia.texto(14, .semibold))
@@ -638,7 +638,7 @@ struct BoletoAccionFila: View {
                 if ocupado {
                     ProgressView().tint(color)
                 } else {
-                    Image(systemName: "chevron.right")
+                    IconoBT("chevron.right", tam: 14)
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(color)
                 }

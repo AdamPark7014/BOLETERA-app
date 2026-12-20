@@ -27,15 +27,15 @@ struct CarteleraDestinoVista: View {
 enum CarteleraEstilo {
     static func color(_ categoria: String?) -> Color {
         switch (categoria ?? "").uppercased() {
-        case "MUSIC": return ColorModulo.oro
-        case "SPORTS": return ColorModulo.azul
-        case "THEATER": return ColorModulo.coral
-        case "COMEDY": return ColorModulo.ambar
-        case "FESTIVAL": return ColorModulo.turquesa
-        case "FAMILY": return ColorModulo.verde
-        case "CONFERENCE": return ColorModulo.morado
-        case "ARTS": return ColorModulo.morado
-        default: return ColorModulo.oro
+        case "MUSIC": return BtAccion.marca
+        case "SPORTS": return BtAccion.marca
+        case "THEATER": return BtAccion.marca
+        case "COMEDY": return BtAccion.marca
+        case "FESTIVAL": return BtAccion.marca
+        case "FAMILY": return BtAccion.marca
+        case "CONFERENCE": return BtAccion.marca
+        case "ARTS": return BtAccion.marca
+        default: return BtAccion.marca
         }
     }
 }
@@ -82,7 +82,7 @@ struct CarteleraCartel: View {
     @ViewBuilder
     private var glifo: some View {
         if conGlifo {
-            Image(systemName: CategoriaEvento.icono(categoria))
+            IconoBT(CategoriaEvento.icono(categoria), tam: 37)
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(piel.acento.opacity(0.8))
                 .accessibilityHidden(true)
@@ -104,7 +104,7 @@ struct CarteleraDato: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: icono)
+            IconoBT(icono, tam: 22)
                 .font(.system(size: tamano - 1, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: 18)
@@ -174,13 +174,13 @@ struct CarteleraTarjeta: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
             CarteleraDato(
-                icono: "calendar", color: ColorModulo.azul, texto: fechaTexto,
+                icono: "calendar", color: BtAccion.marca, texto: fechaTexto,
                 tamano: TabletaRonda8.fecha(ancho: medidas.ancho)
             )
             let lugar: String = CarteleraLogica.lugar(evento)
             if !lugar.isEmpty {
                 CarteleraDato(
-                    icono: "mappin.and.ellipse", color: ColorModulo.coral, texto: lugar,
+                    icono: "mappin.and.ellipse", color: BtAccion.marca, texto: lugar,
                     tamano: TabletaRonda8.apoyo(ancho: medidas.ancho)
                 )
             }
@@ -379,7 +379,7 @@ struct CarteleraChip: View {
     var body: some View {
         Button(action: accion) {
             HStack(spacing: 6) {
-                Image(systemName: icono)
+                IconoBT(icono, tam: 15)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(activo ? piel.sobreAcento : color)
                 Text(titulo)
@@ -411,7 +411,7 @@ struct CarteleraChips: View {
                     CarteleraChip(
                         titulo: "Todo",
                         icono: "square.grid.2x2.fill",
-                        color: ColorModulo.oro,
+                        color: BtAccion.marca,
                         activo: seleccion == nil
                     ) {
                         seleccion = nil

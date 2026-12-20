@@ -68,6 +68,67 @@ struct BotonBT: View {
     }
 
     var body: some View {
+        if piel.v2 {
+            botonV2
+        } else {
+            botonClasico
+        }
+    }
+
+    // MARK: Sistema v2 (comprador)
+
+    /// Pastilla de 52 pt (SISTEMA-V2 §3.4). Principal = degradado oro (tinta en Marfil); secundario = contorno; el rojo es un
+    /// lavado, nunca la masa más fuerte de la pantalla. Desactivado = contorno y letra apagados.
+    @ViewBuilder private var botonV2: some View {
+        let colores: BtColores = piel.bt
+        if estilo == .texto {
+            Button {
+                toques += 1
+                accion()
+            } label: {
+                etiquetaV2(colores)
+                    .foregroundStyle(peligro ? colores.danger : (color ?? colores.goldText))
+                    .frame(minHeight: Alto.toque)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(EstiloPresionado())
+            .sensoryFeedback(.impact(weight: .light), trigger: toques)
+            .accessibilityLabel(titulo)
+        } else {
+            Button {
+                guard !cargando else { return }
+                toques += 1
+                accion()
+            } label: {
+                etiquetaV2(colores)
+            }
+            .buttonStyle(BtEstiloBoton(
+                tipo: peligro ? .destructivo : (estilo == .primario ? .principal : .secundario),
+                colores: colores,
+                habilitado: habilitado || cargando,
+                alto: alto == Alto.boton ? BtTamano.boton : alto
+            ))
+            .sensoryFeedback(.impact(weight: .light), trigger: toques)
+            .accessibilityLabel(titulo)
+        }
+    }
+
+    private func etiquetaV2(_ colores: BtColores) -> some View {
+        HStack(spacing: Esp.s) {
+            if cargando {
+                ProgressView().tint(estilo == .primario && !peligro ? colores.onPrimary : colores.text1)
+            } else if let icono {
+                IconoBT(icono, tam: 20)
+            }
+            Text(titulo)
+                .btRol(BtLetra.bodyStrong)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.85)
+        }
+    }
+
+    private var botonClasico: some View {
         Button {
             guard !cargando else { return }
             toques += 1
@@ -181,15 +242,23 @@ struct FilaBT: View {
     private var contenido: some View {
         HStack(alignment: .center, spacing: Esp.m) {
             if let icono = datos.icono {
-                Image(systemName: icono)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(datos.colorIcono != nil ? Color.white : (datos.peligro ? piel.peligroTexto : piel.tinta))
-                    .frame(width: 36, height: 36)
-                    .background(
-                        (datos.colorIcono ?? (datos.peligro ? piel.peligroTexto : piel.tinta).opacity(0.10)),
-                        in: Circle()
-                    )
-                    .accessibilityHidden(true)
+                if piel.v2 {
+                    // v2: sin mosaicos de color. Círculo de superficie 3 y el glifo en oro (en rojo si es peligro).
+                    IconoBT(icono, tam: 20)
+                        .foregroundStyle(datos.peligro ? piel.peligroTexto : piel.acento)
+                        .frame(width: 36, height: 36)
+                        .background(piel.bt.surface3, in: Circle())
+                } else {
+                    Image(systemName: icono)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(datos.colorIcono != nil ? Color.white : (datos.peligro ? piel.peligroTexto : piel.tinta))
+                        .frame(width: 36, height: 36)
+                        .background(
+                            (datos.colorIcono ?? (datos.peligro ? piel.peligroTexto : piel.tinta).opacity(0.10)),
+                            in: Circle()
+                        )
+                        .accessibilityHidden(true)
+                }
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(datos.titulo).font(Tipo.cuerpo).foregroundStyle(colorTexto).lineLimit(2)
@@ -213,11 +282,15 @@ struct FilaBT: View {
                     .frame(maxWidth: 160, alignment: .trailing)
             }
             if datos.marcada {
-                Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(piel.acento)
-                    .accessibilityHidden(true)
+                if piel.v2 { IconoBT("ph_check", tam: 20).foregroundStyle(piel.acento) } else {
+                    Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(piel.acento)
+                        .accessibilityHidden(true)
+                }
             } else if datos.chevron && datos.accion != nil {
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(piel.tintaSuave)
-                    .accessibilityHidden(true)
+                if piel.v2 { IconoBT("ph_caret_right", tam: 18).foregroundStyle(piel.tintaSuave) } else {
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(piel.tintaSuave)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .padding(.horizontal, Esp.m)
@@ -442,7 +515,21 @@ struct TopBarBT: View {
         .background(HabilitarGestoDeVolver())
     }
 
-    private func textoTitulo(lineas: Int) -> some View {
+    @ViewBuilder private func textoTitulo(lineas: Int) -> some View {
+        if piel.v2 {
+            // v2: título grande de 32/36 en condensada, en minúsculas con inicial (las mayúsculas solo van en el héroe).
+            Text(titulo)
+                .btRol(BtLetra.title)
+                .foregroundStyle(piel.tinta)
+                .lineLimit(lineas)
+                .minimumScaleFactor(lineas == 1 ? 0.6 : 1)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            tituloClasico(lineas: lineas)
+        }
+    }
+
+    private func tituloClasico(lineas: Int) -> some View {
         Text(titulo)
             .font(Tipo.titulo)
             .textCase(.uppercase)
@@ -458,8 +545,10 @@ struct TopBarBT: View {
     private func botonAtras(_ accion: @escaping () -> Void, conTexto: Bool = true) -> some View {
         Button(action: accion) {
             HStack(spacing: 6) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .semibold))
+                if piel.v2 { IconoBT("ph_caret_left", tam: 22) } else {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 18, weight: .semibold))
+                }
                 if conTexto {
                     Text("Atrás")
                         .font(Tipografia.texto(17, .semibold))
@@ -480,7 +569,9 @@ struct TopBarBT: View {
                 Button(action: a.accion) {
                     Group {
                         if let icono = a.icono {
-                            Image(systemName: icono).font(.system(size: 18, weight: .semibold))
+                            if piel.v2 { IconoBT(icono, tam: 24) } else {
+                                Image(systemName: icono).font(.system(size: 18, weight: .semibold))
+                            }
                         } else if let titulo = a.titulo {
                             Text(titulo).font(piel.tipoSecundarioNegrita)
                         }
@@ -879,29 +970,43 @@ struct ChipBT: View {
 
     var body: some View {
         Button(action: accion) {
-            HStack(spacing: Esp.mini) {
-                if let icono { Image(systemName: icono).font(.system(size: 13, weight: .semibold)) }
-                Text(titulo)
-                    .font(piel.tipoSecundarioSemi)
-                    .lineLimit(quitable && Adaptable.esLetraGrande(tamanoLetra) ? nil : 1)
-                    .fixedSize(horizontal: false, vertical: quitable)
-                    .multilineTextAlignment(.leading)
-                if quitable {
-                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
-                        .accessibilityHidden(true)
-                }
-            }
-            .foregroundStyle(elegido ? piel.sobreAcento : piel.tinta)
-            .padding(.horizontal, Esp.m)
-            .padding(.vertical, quitable ? Esp.s : 0)
-            .frame(minHeight: quitable ? 44 : 40)
-            .background(elegido ? piel.acento : piel.superficie, in: Capsule())
-            .overlay(Capsule().stroke(elegido ? Color.clear : piel.borde, lineWidth: 1))
-            .contentShape(Capsule())
+            etiqueta
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityLabel(etiquetaAccesible ?? titulo)
         .accessibilityHint(pistaAccesible ?? "")
         .accessibilityAddTraits(elegido ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+    }
+    /// El contenido del chip. v2: lavado dorado + filo dorado + letra gold-soft cuando está elegido; sin elegir, superficie 2.
+    @ViewBuilder private var etiqueta: some View {
+        let contenido = HStack(spacing: Esp.mini) {
+            if let icono {
+                if piel.v2 { IconoBT(icono, tam: 16, relleno: elegido) } else { Image(systemName: icono).font(.system(size: 13, weight: .semibold)) }
+            }
+            Text(titulo)
+                .font(piel.v2 ? BtFuente.calloutMedium : piel.tipoSecundarioSemi)
+                .lineLimit(quitable && Adaptable.esLetraGrande(tamanoLetra) ? nil : 1)
+                .fixedSize(horizontal: false, vertical: quitable)
+                .multilineTextAlignment(.leading)
+            if quitable {
+                if piel.v2 { IconoBT("ph_x", tam: 14) } else {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).accessibilityHidden(true)
+                }
+            }
+        }
+        .padding(.horizontal, Esp.m)
+        .padding(.vertical, quitable ? Esp.s : 0)
+        .frame(minHeight: quitable ? 44 : 40)
+        if piel.v2 {
+            contenido
+                .modifier(BtChipFondo(colores: piel.bt, elegido: elegido))
+                .contentShape(Capsule())
+        } else {
+            contenido
+                .foregroundStyle(elegido ? piel.sobreAcento : piel.tinta)
+                .background(elegido ? piel.acento : piel.superficie, in: Capsule())
+                .overlay(Capsule().stroke(elegido ? Color.clear : piel.borde, lineWidth: 1))
+                .contentShape(Capsule())
+        }
     }
 }

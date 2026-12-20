@@ -56,17 +56,28 @@ final class Apariencia {
     static let clave = "apariencia"
 
     private(set) var modo: ModoApariencia
+    /// ¿La persona ya eligió una apariencia? Sin elegir, el comprador se ve en Noche (la marca) y no sigue al teléfono.
+    private(set) var eligio: Bool
 
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.modo = ModoApariencia.deClave(defaults.string(forKey: Apariencia.clave))
+        self.eligio = defaults.string(forKey: Apariencia.clave) != nil
     }
 
     func elegir(_ nuevo: ModoApariencia) {
         defaults.set(nuevo.rawValue, forKey: Apariencia.clave)
         modo = nuevo
+        eligio = true
+    }
+
+    /// El modo que cuenta para un perfil: el elegido; y, si nadie eligió, Noche para el comprador (`.oscuro`) y
+    /// Automática para el admin.
+    func modoEfectivo(para perfil: Perfil) -> ModoApariencia {
+        if perfil == .comprador && !eligio { return .oscuro }
+        return modo
     }
 }
 
@@ -78,7 +89,7 @@ struct ModificadorPiel: ViewModifier {
 
     func body(content: Content) -> some View {
         let variantes = Pieles.tieneVariantes(perfil)
-        let modo = Apariencia.compartida.modo
+        let modo = Apariencia.compartida.modoEfectivo(para: perfil)
         let oscuro = variantes ? modo.resolverOscuro(sistemaOscuro: esquemaDelSistema == .dark) : Pieles.de(perfil).oscura
         let piel = Pieles.de(perfil, oscuro: oscuro)
         let forzado: ColorScheme? = variantes ? modo.esquemaForzado : piel.esquema

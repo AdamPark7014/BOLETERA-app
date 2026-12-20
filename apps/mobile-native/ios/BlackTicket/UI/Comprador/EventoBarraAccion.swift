@@ -86,7 +86,7 @@ struct EventoBarraAccion: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .layoutPriority(1)
-                        Image(systemName: "info.circle")
+                        IconoBT("info.circle", tam: 15)
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(piel.acento)
                             .accessibilityHidden(true)
@@ -182,8 +182,8 @@ struct EventoApartadoActivo: View {
     @ViewBuilder
     private func cuenta(_ restantes: Int?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "timer")
-                .foregroundStyle(ColorModulo.ambar)
+            IconoBT("timer", tam: 22)
+                .foregroundStyle(BtAccion.marca)
                 .accessibilityHidden(true)
             if let restantes {
                 Text("Apartado: \(apartado.resumen) · vence en \(CompraReloj.texto(restantes))")

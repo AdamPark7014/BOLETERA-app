@@ -32,10 +32,10 @@ struct ReventaTarjetaAnuncio: View {
                             .lineLimit(grande ? nil : 2)
                             .fixedSize(horizontal: false, vertical: true)
                         if Formato.fecha(anuncio.empiezaEn) != nil {
-                            linea(icono: "calendar", color: ColorModulo.azul, texto: Formato.fechaHora(anuncio.empiezaEn), cifras: true)
+                            linea(icono: "calendar", color: BtAccion.marca, texto: Formato.fechaHora(anuncio.empiezaEn), cifras: true)
                         }
                         if let lugar = anuncio.lugar, !lugar.isEmpty {
-                            linea(icono: "mappin.and.ellipse", color: ColorModulo.coral, texto: lugar, cifras: false)
+                            linea(icono: "mappin.and.ellipse", color: BtAccion.marca, texto: lugar, cifras: false)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -51,11 +51,11 @@ struct ReventaTarjetaAnuncio: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    Insignia(texto: "Reventa oficial · Verificado · QR nuevo al comprar", color: ColorModulo.verde)
+                    Insignia(texto: "Reventa oficial · Verificado · QR nuevo al comprar", color: BtAccion.exito)
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
+                    IconoBT("chevron.right", tam: 14)
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(ColorModulo.verde)
+                        .foregroundStyle(BtAccion.marca)
                 }
             }
             .tarjeta(piel)
@@ -68,7 +68,7 @@ struct ReventaTarjetaAnuncio: View {
 
     private func linea(icono: String, color: Color, texto: String, cifras: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: icono).foregroundStyle(color)
+            IconoBT(icono, tam: 22).foregroundStyle(color)
             Text(texto)
                 .font(cifras ? Tipografia.cifra(13, .regular) : Tipografia.texto(13))
                 .foregroundStyle(piel.tintaSuave)
@@ -91,7 +91,7 @@ struct ReventaFilaVendible: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                IconoCuadro(sistema: "ticket.fill", color: ColorModulo.oro, lado: 40)
+                IconoCuadro(sistema: "ticket.fill", color: BtAccion.marca, lado: 40)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(vendible.evento)
                         .font(Tipografia.texto(16, .bold))
@@ -112,7 +112,7 @@ struct ReventaFilaVendible: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            BotonSecundario(titulo: "Poner en venta", icono: "tag.fill", color: ColorModulo.verde, alto: 48, tamano: 15, accion: accion)
+            BotonSecundario(titulo: "Poner en venta", icono: "tag.fill", color: BtAccion.marca, alto: 48, tamano: 15, accion: accion)
         }
         .tarjeta(piel)
         .accessibilityElement(children: .contain)
@@ -150,7 +150,7 @@ struct ReventaClabeTarjeta: View {
 
     private var encabezado: some View {
         HStack(spacing: 12) {
-            IconoCuadro(sistema: "dollarsign.circle.fill", color: ColorModulo.verde, lado: 40)
+            IconoCuadro(sistema: "dollarsign.circle.fill", color: BtAccion.marca, lado: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text("CLABE para depósito")
                     .font(Tipografia.texto(17, .bold))
@@ -196,7 +196,7 @@ struct ReventaClabeTarjeta: View {
 
     private func resumen(_ enmascarada: String) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(piel.exito)
+            IconoBT("checkmark.circle.fill", tam: 22).foregroundStyle(piel.exito)
             Text(enmascarada)
                 .font(Tipografia.codigo(17))
                 .foregroundStyle(piel.tinta)
@@ -321,14 +321,14 @@ struct ReventaTarjetaVenta: View {
                 // Depósito y «Recibes $…» en una línea; si la letra es grande y no caben, uno debajo del otro.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
-                        Image(systemName: "dollarsign.circle.fill").foregroundStyle(colorDelDeposito)
+                        IconoBT("dollarsign.circle.fill", tam: 22).foregroundStyle(colorDelDeposito)
                         textoDeposito(deposito)
                         textoNeto
                         Spacer(minLength: 0)
                     }
                     VStack(alignment: .leading, spacing: Esp.mini) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: "dollarsign.circle.fill").foregroundStyle(colorDelDeposito)
+                            IconoBT("dollarsign.circle.fill", tam: 22).foregroundStyle(colorDelDeposito)
                             textoDeposito(deposito)
                         }
                         textoNeto
@@ -371,13 +371,13 @@ struct ReventaTarjetaVenta: View {
 
     private var colorDelEstado: Color {
         switch venta.estado.uppercased() {
-        case "ACTIVE": return ColorModulo.verde
-        case "SOLD": return ColorModulo.azul
-        default: return ColorModulo.ambar
+        case "ACTIVE": return BtAccion.exito
+        case "SOLD": return BtAccion.marca
+        default: return BtAccion.aviso
         }
     }
 
     private var colorDelDeposito: Color {
-        (venta.estadoDeposito ?? "").uppercased() == "PAID" ? piel.exito : ColorModulo.ambar
+        (venta.estadoDeposito ?? "").uppercased() == "PAID" ? piel.exito : BtAccion.aviso
     }
 }

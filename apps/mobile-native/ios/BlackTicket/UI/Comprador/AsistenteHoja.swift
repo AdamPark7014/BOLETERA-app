@@ -171,7 +171,7 @@ struct AsistenteHoja: View {
 
     private var encabezado: some View {
         HStack(alignment: .top, spacing: Esp.m) {
-            IconoCuadro(sistema: "sparkles", color: ColorModulo.morado, lado: 44)
+            IconoCuadro(sistema: "sparkles", color: BtAccion.marca, lado: 44)
             VStack(alignment: .leading, spacing: Esp.mini) {
                 Text("Pregúntale a Black Ticket")
                     .font(Tipo.subtitulo)
@@ -187,7 +187,7 @@ struct AsistenteHoja: View {
             Button {
                 cerrar()
             } label: {
-                Image(systemName: "xmark")
+                IconoBT("xmark", tam: 16)
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(piel.tintaSuave)
                     .frame(width: 44, height: 44)
@@ -298,7 +298,7 @@ struct AsistenteHoja: View {
                     .textSelection(.enabled)
             case .fallo(let sinSenal):
                 HStack(alignment: .top, spacing: Esp.s) {
-                    Image(systemName: sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill")
+                    IconoBT(sinSenal ? "wifi.slash" : "exclamationmark.triangle.fill", tam: 16)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(piel.peligroTexto)
                         .accessibilityHidden(true)
@@ -356,7 +356,7 @@ struct AsistenteHoja: View {
             Button {
                 enviar(borrador)
             } label: {
-                Image(systemName: "arrow.up")
+                IconoBT("arrow.up", tam: 19)
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(puedeEnviar ? piel.sobreAcento : piel.tintaSuave)
                     .frame(width: 48, height: 48)

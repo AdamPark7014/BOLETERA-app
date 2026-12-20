@@ -50,7 +50,7 @@ struct BoletoReenviarHoja: View {
 
     @ViewBuilder
     private var confirmacion: some View {
-        IconoCuadro(sistema: "envelope.fill", color: ColorModulo.azul, lado: 52)
+        IconoCuadro(sistema: "envelope.fill", color: BtAccion.marca, lado: 52)
         Text("Reenviar boletos")
             .font(Tipografia.texto(20, .bold))
             .foregroundStyle(piel.tinta)
@@ -71,7 +71,7 @@ struct BoletoReenviarHoja: View {
 
     @ViewBuilder
     private func resultadoListo(_ destino: String?) -> some View {
-        Image(systemName: "checkmark.circle.fill")
+        IconoBT("checkmark.circle.fill", tam: 48)
             .font(.system(size: 44, weight: .semibold))
             .foregroundStyle(piel.exito)
         Text("Reenviamos los boletos")
@@ -87,7 +87,7 @@ struct BoletoReenviarHoja: View {
 
     @ViewBuilder
     private func resultadoFallo(_ mensaje: String) -> some View {
-        Image(systemName: "xmark.octagon.fill")
+        IconoBT("xmark.octagon.fill", tam: 48)
             .font(.system(size: 44, weight: .semibold))
             .foregroundStyle(piel.peligro)
         Text("No se pudieron reenviar")

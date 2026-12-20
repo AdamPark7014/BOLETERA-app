@@ -46,7 +46,7 @@ struct EventoFilaTarjeta: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                IconoCuadro(sistema: "person.3.fill", color: ColorModulo.morado, lado: 42)
+                IconoCuadro(sistema: "person.3.fill", color: BtAccion.marca, lado: 42)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Estás en la fila")
                         .font(Tipografia.texto(18, .bold))
@@ -61,13 +61,13 @@ struct EventoFilaTarjeta: View {
                 .foregroundStyle(piel.acento)
                 .accessibilityAddTraits(.updatesFrequently)
             if situacion.ahead > 0 {
-                CarteleraDato(icono: "person.2.fill", color: ColorModulo.azul, texto: "Delante: \(Formato.entero(situacion.ahead))")
+                CarteleraDato(icono: "person.2.fill", color: BtAccion.marca, texto: "Delante: \(Formato.entero(situacion.ahead))")
             }
             if let espera = CompraFila.textoEspera(situacion) {
-                CarteleraDato(icono: "hourglass", color: ColorModulo.ambar, texto: espera)
+                CarteleraDato(icono: "hourglass", color: BtAccion.marca, texto: espera)
             }
             if let abre = CompraFila.textoApertura(situacion.opensAt) {
-                CarteleraDato(icono: "clock.fill", color: ColorModulo.turquesa, texto: abre)
+                CarteleraDato(icono: "clock.fill", color: BtAccion.marca, texto: abre)
             }
             if let aviso {
                 BannerAviso(texto: aviso, tipo: .aviso)

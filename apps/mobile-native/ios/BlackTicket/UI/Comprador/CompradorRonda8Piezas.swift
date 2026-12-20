@@ -44,7 +44,7 @@ struct GrupoFrasesCompletasBT: View {
             alTocar(frase)
         } label: {
             HStack(alignment: .center, spacing: Esp.m) {
-                Image(systemName: icono)
+                IconoBT(icono, tam: 19)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(tintaIcono)
                     .frame(width: 36, height: 36)

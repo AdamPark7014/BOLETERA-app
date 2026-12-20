@@ -116,7 +116,7 @@ struct BoletosView: View {
             ruta.append(.reventa)
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "tag.fill").foregroundStyle(piel.acento)
+                IconoBT("tag.fill", tam: 22).foregroundStyle(piel.acento)
                 Text("Reventa")
                     .font(Tipografia.texto(15, .semibold))
                     .foregroundStyle(piel.tinta)
@@ -198,7 +198,7 @@ struct BoletosView: View {
                     icono: "ticket.fill",
                     titulo: "Todavía no hay boletos aquí",
                     detalle: "Cuando compres un boleto lo verás en esta pestaña, con su QR listo para la puerta.",
-                    color: ColorModulo.oro,
+                    color: BtAccion.marca,
                     accionTitulo: "Ver cartelera",
                     accion: { nav.pestana = .inicio }
                 )
@@ -294,7 +294,7 @@ struct BoletosTarjetaEvento: View {
                     .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "calendar").foregroundStyle(ColorModulo.azul)
+                    IconoBT("calendar", tam: 22).foregroundStyle(BtAccion.marca)
                     Text(Formato.fechaHora(cartera.event.startsAt))
                         .font(Tipografia.cifra(TabletaRonda8.fecha(ancho: medidas.ancho), .regular))
                         .foregroundStyle(piel.tintaSuave)
@@ -303,7 +303,7 @@ struct BoletosTarjetaEvento: View {
                 }
                 if let recinto = cartera.event.venue, !recinto.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: "mappin.and.ellipse").foregroundStyle(ColorModulo.coral)
+                        IconoBT("mappin.and.ellipse", tam: 22).foregroundStyle(BtAccion.marca)
                         Text(recinto)
                             .font(Tipografia.texto(TabletaRonda8.apoyo(ancho: medidas.ancho)))
                             .foregroundStyle(piel.tintaSuave)
@@ -313,18 +313,18 @@ struct BoletosTarjetaEvento: View {
                 }
                 CompradorFlujo {
                     if !pasado, let dia = CompradorLogica.etiquetaDia(cartera.event.startsAt, ahora: Date()) {
-                        Insignia(texto: dia, color: ColorModulo.verde)
+                        Insignia(texto: dia, color: BtAccion.marca)
                     }
                     Insignia(
                         texto: CompradorBoletosLogica.resumenCantidad(cartera),
-                        color: pasado ? ColorModulo.ambar : ColorModulo.oro
+                        color: pasado ? BtAccion.marca : BtAccion.marca
                     )
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right")
+            IconoBT("chevron.right", tam: 15)
                 .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(ColorModulo.oro)
+                .foregroundStyle(BtAccion.marca)
         }
         // En una rejilla de 2 o 3 columnas las tarjetas de una fila miden lo mismo aunque un título baje de renglón
         // (COMP-R8-03). En una sola columna nadie propone alto y la tarjeta mide lo que su contenido.
@@ -366,7 +366,7 @@ struct BoletosTarjetaEvento: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             } else {
-                Image(systemName: "ticket.fill")
+                IconoBT("ticket.fill", tam: 20)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Color.white)
             }

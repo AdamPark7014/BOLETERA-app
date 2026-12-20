@@ -198,7 +198,7 @@ struct AbonoEstadoTarjeta: View {
                     .tint(color)
                     .frame(width: 28, height: 28)
             } else {
-                Image(systemName: icono)
+                IconoBT(icono, tam: 29)
                     .font(.system(size: 26, weight: .semibold))
                     .foregroundStyle(color)
                     .frame(width: 28, height: 28)

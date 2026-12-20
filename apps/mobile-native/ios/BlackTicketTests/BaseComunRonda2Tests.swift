@@ -219,12 +219,27 @@ final class BaseComunRonda2Tests: XCTestCase {
 
     // MARK: Apariencia y pieles
 
-    func testApariciaSoloAfectaAlAdmin() {
+    /// La apariencia (Automática, Clara, Oscura) cambia algo solo en el admin y en el comprador (Noche y Marfil); las demás
+    /// pieles son una sola.
+    func testApariciaSoloAfectaAlAdminYAlComprador() {
         XCTAssertTrue(Pieles.tieneVariantes(.admin))
-        for p in [Perfil.comprador, .promotor, .taquilla, .puerta] {
+        XCTAssertTrue(Pieles.tieneVariantes(.comprador))
+        XCTAssertNotEqual(Pieles.de(.comprador, oscuro: true), Pieles.de(.comprador, oscuro: false))
+        for p in [Perfil.promotor, .taquilla, .puerta] {
             XCTAssertFalse(Pieles.tieneVariantes(p))
             XCTAssertEqual(Pieles.de(p, oscuro: true), Pieles.de(p, oscuro: false))
         }
+    }
+
+    /// Sin elegir nada, el comprador se ve en Noche (la marca) y no sigue al teléfono; al elegir, manda su elección.
+    func testElCompradorSinElegirEsNocheYElAdminSigueAutomatico() {
+        let defaults = UserDefaults(suiteName: "bt.test.apariencia.\(UUID().uuidString)")!
+        let apariencia = Apariencia(defaults: defaults)
+        XCTAssertEqual(apariencia.modoEfectivo(para: .comprador), .oscuro)
+        XCTAssertEqual(apariencia.modoEfectivo(para: .admin), .automatico)
+        apariencia.elegir(.claro)
+        XCTAssertEqual(apariencia.modoEfectivo(para: .comprador), .claro)
+        XCTAssertEqual(apariencia.modoEfectivo(para: .admin), .claro)
     }
 
     func testAdminOscuroTraeLosColoresDeAndroid() {

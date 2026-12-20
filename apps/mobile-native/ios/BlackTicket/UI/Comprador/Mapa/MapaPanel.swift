@@ -98,7 +98,7 @@ struct TarjetaDeZonaMapa: View {
                 .accessibilityElement(children: .combine)
 
                 Button(action: alCerrar) {
-                    Image(systemName: "xmark")
+                    IconoBT("xmark", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(piel.tintaSuave)
                         .frame(width: Alto.toque, height: Alto.toque)
@@ -121,7 +121,7 @@ struct TarjetaDeZonaMapa: View {
                 .accessibilityIdentifier("mapa.zona.elegirAsientos")
             case .avisarmeSiSeLibera:
                 if let alAvisarme {
-                    BotonBT(titulo: "Avisarme si se libera", estilo: .secundario, icono: "bell.badge.fill", color: ColorModulo.ambar, alto: Alto.toque, tamano: 16) {
+                    BotonBT(titulo: "Avisarme si se libera", estilo: .secundario, icono: "bell.badge.fill", color: BtAccion.marca, alto: Alto.toque, tamano: 16) {
                         alAvisarme()
                     }
                     .padding(.horizontal, Esp.m)
@@ -323,7 +323,7 @@ struct PieDelMapa: View {
                         .font(Tipo.secundarioSemi)
                         .foregroundStyle(piel.tinta)
                     Spacer(minLength: Esp.s)
-                    Image(systemName: leyendaAbierta ? "chevron.up" : "chevron.down")
+                    IconoBT(leyendaAbierta ? "chevron.up" : "chevron.down", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Marca.doradoSuave)
                         .accessibilityHidden(true)

@@ -58,7 +58,7 @@ struct ReventaPublicarHoja: View {
 
     private var encabezado: some View {
         HStack(spacing: 12) {
-            IconoCuadro(sistema: "tag.fill", color: ColorModulo.verde, lado: 44)
+            IconoCuadro(sistema: "tag.fill", color: BtAccion.marca, lado: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Poner en reventa")
                     .font(Tipografia.texto(20, .bold))
@@ -116,7 +116,7 @@ struct ReventaPublicarHoja: View {
     @ViewBuilder
     private var exito: some View {
         VStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill")
+            IconoBT("checkmark.circle.fill", tam: 48)
                 .font(.system(size: 44, weight: .semibold))
                 .foregroundStyle(piel.exito)
             Text("Tu boleto está a la venta")

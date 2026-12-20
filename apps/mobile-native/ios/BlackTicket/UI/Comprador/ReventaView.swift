@@ -197,7 +197,7 @@ struct ReventaView: View {
                     detalle: eventId != nil
                         ? "Cuando alguien ponga a la venta un boleto de este evento, lo verás aquí."
                         : "Cuando alguien ponga un boleto a la venta, lo verás aquí con su precio.",
-                    color: ColorModulo.verde
+                    color: BtAccion.marca
                 )
             } else {
                 CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (anuncio: ReventaAnuncio) in
@@ -238,7 +238,7 @@ struct ReventaView: View {
                     detalle: eventId != nil
                         ? "No tienes boletos vigentes de este evento."
                         : "Aquí aparecen tus boletos vigentes de eventos que aún no pasan.",
-                    color: ColorModulo.oro
+                    color: BtAccion.marca
                 )
             } else {
                 CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (vendible: ReventaVendible) in
@@ -274,7 +274,7 @@ struct ReventaView: View {
                     icono: "dollarsign.circle.fill",
                     titulo: "Todavía no vendes boletos",
                     detalle: "Cuando pongas un boleto en venta, lo verás aquí con su estado y su depósito.",
-                    color: ColorModulo.verde
+                    color: BtAccion.marca
                 )
             } else {
                 CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (venta: ReventaMiVenta) in

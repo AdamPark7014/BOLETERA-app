@@ -196,7 +196,7 @@ struct InicioView: View {
                     icono: "ticket.fill",
                     titulo: "Aún no hay eventos",
                     detalle: "Vuelve pronto: aquí aparecen los próximos eventos con boletos.",
-                    color: ColorModulo.oro,
+                    color: BtAccion.marca,
                     accionTitulo: "Actualizar",
                     accion: { Task { await modelo.cargar(api: sesion.comprador) } }
                 )
@@ -358,7 +358,7 @@ struct InicioContenido: View {
                 icono: "line.3.horizontal.decrease.circle",
                 titulo: "No hay eventos con esos filtros",
                 detalle: "Prueba con otra ciudad o categoría.",
-                color: ColorModulo.oro,
+                color: BtAccion.marca,
                 accionTitulo: "Quitar filtros",
                 accion: { filtro = CompradorFiltroInicio() }
             )
