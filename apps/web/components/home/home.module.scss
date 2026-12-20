@@ -866,3 +866,30 @@
     animation: none;
   }
 }
+
+/* Membresía en el teléfono (revisor r3: «bloque vacío de 180 pt» mientras baja la foto): tarjeta de la casa, sin foto,
+   con un brillo dorado y el botón dorado. Mide lo que su texto. */
+@include bt.phone {
+  .member {
+    padding-top: 0;
+    border: 1px solid rgba(214, 178, 122, 0.28);
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgba(214, 178, 122, 0.28), transparent 60%),
+      linear-gradient(160deg, #1a1510, #0b0907 70%);
+  }
+
+  .memberArt {
+    display: none;
+  }
+
+  .memberTitle {
+    font-size: 34px;
+  }
+
+  .memberCopy .secondary {
+    align-self: flex-start;
+    border-color: transparent;
+    background: var(--bt-pro-gold-fill, #d6b27a);
+    color: #120e08;
+  }
+}
