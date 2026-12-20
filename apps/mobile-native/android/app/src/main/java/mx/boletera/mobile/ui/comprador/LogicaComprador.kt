@@ -475,3 +475,34 @@ fun hayBoletoUtilizable(grupo: GrupoBoletos): Boolean = grupo.boletos.any { it.b
 
 /** Primer boleto que se puede mostrar en la puerta (o el primero si ninguno): lo que abre «Mostrar QR». */
 fun boletoParaMostrar(grupo: GrupoBoletos): BoletoDeEvento = grupo.boletos.firstOrNull { it.boleto.esUtilizable } ?: grupo.boletos.first()
+
+/* ── Perfil del comprador ── */
+
+private val MESES_CORTOS = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+/** «dic 2026» (mes en México) a partir de la fecha de alta; null si el API aún no la dio. */
+fun miembroDesde(creadaIso: String?): String? {
+    val ms = FormatoEquipo.parseInstante(creadaIso) ?: return null
+    val (anio, mes) = FormatoEquipo.fechaIsoDelDiaMx(ms).split("-").map { it.toInt() }
+    return "${MESES_CORTOS[mes - 1]} $anio"
+}
+
+/** Cómo entra esta cuenta, dicho para una persona: lo que muestra la fila «Cómo entras». */
+fun descripcionDeAcceso(metodo: String?): String = when (metodo) {
+    "code" -> "Código por correo"
+    "google" -> "Google"
+    "password" -> "Contraseña"
+    else -> "Correo"
+}
+
+/**
+ * Número (0 a 5) que escoge el color del avatar a partir del nombre: la misma persona siempre tiene el mismo color y
+ * dos personas distintas rara vez comparten. Sin nombre, 0.
+ */
+fun semillaDeAvatar(nombre: String?, correo: String?): Int {
+    val base = (nombre?.takeIf { it.isNotBlank() } ?: correo ?: "").trim().lowercase()
+    if (base.isEmpty()) return 0
+    var h = 7
+    for (c in base) h = (h * 31 + c.code) and 0x7fffffff
+    return h % 6
+}

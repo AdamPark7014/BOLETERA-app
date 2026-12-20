@@ -472,7 +472,7 @@ private fun abrirAjustesDeNotificaciones(contexto: android.content.Context) {
     }
 }
 
-private fun pedirBajaPorCorreo(contexto: android.content.Context, nombre: String?, correo: String?) {
+internal fun pedirBajaPorCorreo(contexto: android.content.Context, nombre: String?, correo: String?) {
     escribirCorreo(
         contexto,
         BuildConfig.SOPORTE_EMAIL,

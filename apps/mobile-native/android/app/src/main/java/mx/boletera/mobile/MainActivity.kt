@@ -17,6 +17,10 @@ import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
+import mx.boletera.mobile.ui.comprador.AcercaDeScreen
+import mx.boletera.mobile.ui.comprador.AjustesScreen
+import mx.boletera.mobile.ui.comprador.LicenciasScreen
+import mx.boletera.mobile.ui.comprador.PerfilCompradorScreen
 import mx.boletera.mobile.ui.comprador.cifrasComprador
 import mx.boletera.mobile.ui.comprador.ventasActivas
 import androidx.compose.foundation.layout.padding
@@ -650,48 +654,52 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             composable(Tab.Perfil.route) {
                 val puntosDeVenta by vm.puntos.collectAsState()
                 val reventa by vm.reventa.collectAsState()
-                // Las ventas se piden una vez para la cifra «Ventas activas»; si ya están, no se vuelve a la red.
-                LaunchedEffect(Unit) { if (vm.reventa.value.sales == null && vm.session.isLoggedIn()) vm.cargarReventa(null) }
-                val activas = remember(reventa.sales) { ventasActivas(parseVentasReventa(reventa.sales)) }
-                val cifras = remember(cartera.carteras, ahora, activas) { cifrasComprador(cartera.carteras, ahora, activas) }
-                // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
-                // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía). Para regresarla basta
-                // que el API devuelva puntos: `puntosDeVenta.ciudades` deja de estar vacío y la fila reaparece.
-                val filasCompras = buildList {
-                    add(
-                        DatosFila(
-                            "Abonos de temporada", Ph.IdentificationCard,
-                            subtitulo = "Compra y consulta tus abonos",
-                            onClick = { nav.navigate("abonos") },
-                        ),
-                    )
-                    add(
-                        DatosFila(
-                            "Mis ventas en reventa", Ph.Tag,
-                            subtitulo = if (activas > 0) "$activas ${if (activas == 1) "anuncio activo" else "anuncios activos"}" else "Boletos que pusiste a la venta",
-                            onClick = { nav.navigate("reventa?tab=ventas") },
-                        ),
-                    )
-                    if (puntosDeVenta.ciudades.isNotEmpty()) {
-                        add(DatosFila("Puntos de venta", Ph.MapPin, subtitulo = "Dónde comprar en persona", onClick = { nav.navigate("puntos") }))
-                    }
+                val abonosUi by vm.abonos.ui.collectAsState()
+                // Las ventas y los abonos se piden una vez para las cifras de los accesos; si ya están, no se vuelve a la red.
+                LaunchedEffect(Unit) {
+                    if (vm.reventa.value.sales == null && vm.session.isLoggedIn()) vm.cargarReventa(null)
+                    if (vm.abonos.ui.value.misAbonos == null && vm.session.isLoggedIn()) vm.abonos.cargarMisAbonos()
                 }
+                val activas = remember(reventa.sales) { ventasActivas(parseVentasReventa(reventa.sales)) }
+                val proximos = remember(cartera.carteras, ahora) { boletosProximos(cartera.carteras, ahora) }
+                var pasoEliminar by rememberSaveable { mutableIntStateOf(0) }
                 // En tableta y en horizontal el perfil no se estira: columna centrada de 640 dp como los demás formularios.
                 ContenidoCentrado(maximo = Adaptable.AnchoForma) {
-                    PerfilEquipoScreen(
+                    PerfilCompradorScreen(
                         nombre = vm.session.userName(),
                         correo = vm.session.userEmail(),
-                        rol = nombreDeRol(vm.session.userRole()),
-                        organizacion = vm.session.organizationName(),
-                        perfilActual = Perfil.COMPRADOR,
-                        disponibles = perfilesDisponibles(vm.session.userRole()),
-                        onCambiar = vm::cambiarPerfil,
+                        creadaIso = vm.session.userCreatedAt(),
+                        celular = vm.session.userPhone(),
+                        metodoDeAcceso = vm.session.metodoDeAcceso(),
+                        boletosProximos = proximos,
+                        abonos = abonosUi.misAbonos?.sumOf { it.cantidad },
+                        ventasActivas = activas,
+                        // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
+                        // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía).
+                        hayPuntosDeVenta = puntosDeVenta.ciudades.isNotEmpty(),
+                        onBoletos = { irATab(Tab.Boletos.route) },
+                        onAbonos = { nav.navigate("abonos?tab=mis") },
+                        onReventa = { nav.navigate("reventa?tab=ventas") },
+                        onPuntosDeVenta = { nav.navigate("puntos") },
+                        onAjustes = { nav.navigate("ajustes") },
+                        onAcercaDe = { nav.navigate("acerca") },
                         onSalir = vm::logout,
-                        cifras = cifras,
-                        gruposExtra = listOf(GrupoPerfil(titulo = "Compras y ventas", filas = filasCompras)),
+                        onEliminar = { pasoEliminar = 1 },
+                    )
+                }
+                when (pasoEliminar) {
+                    1 -> EliminarCuentaAviso(onConservar = { pasoEliminar = 0 }, onContinuar = { pasoEliminar = 2 })
+                    2 -> EliminarCuentaHoja(
+                        onCerrar = { pasoEliminar = 0 },
+                        // Ya se eliminó en el servidor y se borró lo del teléfono: se sale de la sesión.
+                        onEliminada = { pasoEliminar = 0; vm.logout() },
+                        onSoporte = { pedirBajaPorCorreo(ctx, vm.session.userName(), vm.session.userEmail()) },
                     )
                 }
             }
+            composable("ajustes") { AjustesScreen(onVolver = { nav.popBackStack() }) }
+            composable("acerca") { AcercaDeScreen(onVolver = { nav.popBackStack() }, onLicencias = { nav.navigate("licencias") }) }
+            composable("licencias") { LicenciasScreen(onVolver = { nav.popBackStack() }) }
             composable("puntos") {
                 val pts by vm.puntos.collectAsState()
                 LaunchedEffect(Unit) { vm.cargarPuntos() }

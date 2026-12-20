@@ -77,10 +77,21 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 
+    // «Acerca de → Licencias» lee los textos de las licencias de apps/mobile-native/licencias (la misma fuente que iOS):
+    // se copian a un directorio generado y de ahí entran al APK como assets, sin duplicarlos en el repo.
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/licencias/assets"))
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
 }
+
+val copiarLicencias by tasks.registering(Copy::class) {
+    from(rootProject.projectDir.resolve("../licencias")) { include("*.txt") }
+    into(layout.buildDirectory.dir("generated/licencias/assets/licencias"))
+}
+tasks.matching { it.name.matches(Regex("merge.*Assets")) || it.name.matches(Regex("lintVitalAnalyze.*")) || it.name.matches(Regex("lintAnalyze.*")) }
+    .configureEach { dependsOn(copiarLicencias) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.02.00")

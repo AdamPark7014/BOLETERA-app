@@ -55,6 +55,9 @@ class SessionStore(context: Context) {
     fun organizationName(): String? = prefs.getString(KEY_ORG_NAME, null)?.takeIf { it.isNotBlank() }
     fun userPhone(): String? = prefs.getString(KEY_PHONE, null)?.takeIf { it.isNotBlank() }
 
+    /** Cuándo se creó la cuenta (ISO), si el API ya lo dijo: alimenta «Miembro desde» del Perfil. */
+    fun userCreatedAt(): String? = prefs.getString(KEY_CREADA, null)?.takeIf { it.isNotBlank() }
+
     /** Interfaz abierta ahora: la del rol, o la que la cuenta eligió en su perfil. */
     fun perfilActivo(): Perfil {
         val role = userRole()
@@ -315,6 +318,7 @@ class SessionStore(context: Context) {
             .putString(KEY_ORG_ID, user.optString("organizationId").takeUnless { user.isNull("organizationId") })
             .putString(KEY_ORG_NAME, user.optString("organizationName").takeUnless { user.isNull("organizationName") })
             .putString(KEY_PHONE, user.optString("phone").takeUnless { user.isNull("phone") })
+            .also { ed -> if (!user.isNull("createdAt") && user.optString("createdAt").isNotBlank()) ed.putString(KEY_CREADA, user.optString("createdAt")) }
             .apply()
     }
 
@@ -331,6 +335,7 @@ class SessionStore(context: Context) {
         const val KEY_ORG_ID = "organizationId"
         const val KEY_ORG_NAME = "organizationName"
         const val KEY_PHONE = "userPhone"
+        const val KEY_CREADA = "userCreatedAt"
         const val KEY_PERFIL = "perfilElegido"
         const val KEY_METODO = "metodoDeAcceso"
         const val KEY_BAJA = "cuentaEliminada"

@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -228,6 +229,50 @@ fun EliminarCuentaHoja(
     }
 }
 
+/**
+ * Primer paso de la baja (SISTEMA-V2): qué se pierde, dicho en tres renglones con su ícono. El botón dorado es «Conservar
+ * mi cuenta» (lo seguro es lo principal); «Eliminar mi cuenta» es solo contorno rojo y lleva al segundo paso, donde la
+ * persona confirma que es ella. El relleno rojo solo existe en el último botón.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EliminarCuentaAviso(onConservar: () -> Unit, onContinuar: () -> Unit) {
+    val piel = LocalPiel.current
+    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    HojaBT(onCerrar = onConservar, estado = estado) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(bottom = Esp.M, top = Esp.S)) {
+            Text(
+                "¿Eliminar tu cuenta?",
+                style = Tipo.Subtitulo.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                color = piel.tinta,
+            )
+            Spacer(Modifier.height(Esp.M))
+            ConsecuenciaDeBaja(Ph.Ticket, "Pierdes tus boletos y abonos")
+            ConsecuenciaDeBaja(Ph.Tag, "Tus ventas activas se cancelan")
+            ConsecuenciaDeBaja(Ph.WarningCircle, "No se puede deshacer")
+            Spacer(Modifier.height(Esp.L))
+            BotonBT("Conservar mi cuenta", onClick = onConservar)
+            Spacer(Modifier.height(Esp.S))
+            BotonBT("Eliminar mi cuenta", onClick = onContinuar, estilo = EstiloBoton.Secundario, peligro = true)
+        }
+    }
+}
+
+@Composable
+private fun ConsecuenciaDeBaja(icono: androidx.compose.ui.graphics.vector.ImageVector, texto: String) {
+    val piel = LocalPiel.current
+    Row(Modifier.fillMaxWidth().padding(vertical = Esp.S), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(40.dp).background(piel.peligro.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icono, contentDescription = null, tint = piel.peligro, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(Esp.M))
+        Text(texto, style = Tipo.Cuerpo, color = piel.tinta, modifier = Modifier.weight(1f))
+    }
+}
+
 @Composable
 private fun PasoDeCredencial(
     e: EstadoBaja,
@@ -239,10 +284,14 @@ private fun PasoDeCredencial(
     googleDisponible: Boolean,
 ) {
     val piel = LocalPiel.current
-    Text("Eliminar mi cuenta", style = Tipo.Subtitulo, color = piel.tinta)
+    Text(
+        "Confirma que eres tú",
+        style = Tipo.Subtitulo.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+        color = piel.tinta,
+    )
     Spacer(Modifier.height(Esp.S))
     Text(
-        "Pierdes el acceso a tus boletos, tu historial y tus datos. No se puede deshacer.",
+        "Es el último paso: al eliminar tu cuenta pierdes tus boletos, tu historial y tus datos.",
         style = Tipo.Cuerpo,
         color = piel.tintaSuave,
     )

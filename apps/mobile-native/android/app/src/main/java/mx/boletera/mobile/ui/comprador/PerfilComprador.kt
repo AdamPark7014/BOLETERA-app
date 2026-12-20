@@ -1,0 +1,371 @@
+package mx.boletera.mobile.ui.comprador
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.Marca
+import mx.boletera.mobile.ui.comun.AvatarBT
+import mx.boletera.mobile.ui.comun.ConfirmacionBT
+import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.comun.Legal
+import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirWhatsApp
+import mx.boletera.mobile.ui.comun.escribirCorreo
+import mx.boletera.mobile.ui.comun.inicialesDe
+import mx.boletera.mobile.ui.comun.negrita
+import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.formatoCelular
+
+/*
+ * Perfil del comprador (SISTEMA-V2): identidad primero. Un avatar con aro dorado, el nombre a 24 Bold, el correo y
+ * «Miembro desde»; luego tres accesos con su cifra (Boletos, Abonos, Reventa) y, debajo, lo demás en grupos chicos.
+ * «Cerrar sesión» es un texto al final y «Eliminar mi cuenta» un enlace discreto: ninguno compite con lo de todos los días.
+ * Es solo del comprador; los otros cuatro perfiles siguen con `PerfilEquipoScreen`.
+ */
+
+/** Los colores de los círculos de ícono de las filas: cada grupo tiene el suyo, ninguno es gris. */
+private object Acentos {
+    val Dorado = Color(0xFFA9792B)
+    val Azul = Color(0xFF3F6FB5)
+    val Verde = Color(0xFF2E8B67)
+    val Violeta = Color(0xFF7657B4)
+    val Coral = Color(0xFFC45F3E)
+    val Cian = Color(0xFF237C8C)
+}
+
+/** Seis colores sobrios para el avatar; el de cada persona sale de su nombre (`semillaDeAvatar`). */
+private val COLORES_DE_AVATAR = listOf(
+    Color(0xFFD4B27A), // oro
+    Color(0xFF8FB8DE), // azul humo
+    Color(0xFF9CCDB0), // salvia
+    Color(0xFFC9A9E0), // lila
+    Color(0xFFE0A58E), // terracota claro
+    Color(0xFF86C5CE), // cian apagado
+)
+
+/** Un acceso rápido del Perfil: ícono, cifra (si se conoce) y nombre. */
+private data class Acceso(val icono: ImageVector, val color: Color, val cifra: Int?, val nombre: String, val descripcion: String, val onClick: () -> Unit)
+
+@Composable
+fun PerfilCompradorScreen(
+    nombre: String?,
+    correo: String?,
+    creadaIso: String?,
+    celular: String?,
+    metodoDeAcceso: String?,
+    boletosProximos: Int,
+    abonos: Int?,
+    ventasActivas: Int,
+    hayPuntosDeVenta: Boolean,
+    onBoletos: () -> Unit,
+    onAbonos: () -> Unit,
+    onReventa: () -> Unit,
+    onPuntosDeVenta: () -> Unit,
+    onAjustes: () -> Unit,
+    onAcercaDe: () -> Unit,
+    onSalir: () -> Unit,
+    onEliminar: () -> Unit,
+) {
+    val piel = LocalPiel.current
+    val contexto = LocalContext.current
+    var verSalir by rememberSaveable { mutableStateOf(false) }
+    val lista = rememberLazyListState()
+    val pliegue = fraccionDePliegue(lista)
+    val colorAvatar = COLORES_DE_AVATAR[semillaDeAvatar(nombre, correo)]
+    val desde = remember(creadaIso) { miembroDesde(creadaIso) }
+    val margen = Adaptable.Margen
+
+    Column(Modifier.fillMaxSize().background(Marca.Fondo), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = Adaptable.AnchoForma).fillMaxSize()) {
+            BarraPlegable("Perfil", pliegue) {
+                IconButton(onClick = onAjustes) {
+                    Icon(Ph.Gear, contentDescription = "Ajustes", tint = Marca.DoradoSuave)
+                }
+            }
+            LazyColumn(state = lista, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Esp.XL)) {
+                item(key = "titulo") { TituloGrande("Perfil", pliegue) }
+                item(key = "identidad") {
+                    Identidad(nombre, correo, desde, colorAvatar, Modifier.padding(horizontal = margen).padding(top = Esp.M))
+                }
+                item(key = "accesos") {
+                    Column(Modifier.padding(horizontal = margen).padding(top = Esp.L)) {
+                        Etiqueta("Tus accesos")
+                        Accesos(
+                            listOf(
+                                Acceso(Ph.Ticket, Acentos.Dorado, boletosProximos, "Boletos", "Boletos próximos: $boletosProximos", onBoletos),
+                                Acceso(Ph.IdentificationCard, Acentos.Azul, abonos, "Abonos", "Abonos: ${abonos ?: "ver"}", onAbonos),
+                                Acceso(Ph.Tag, Acentos.Verde, ventasActivas, "Reventa", "Ventas activas: $ventasActivas", onReventa),
+                            ),
+                        )
+                    }
+                }
+                item(key = "cuenta") {
+                    val filas = buildList {
+                        add(DatosFila("Cómo entras", Ph.Key, valor = descripcionDeAcceso(metodoDeAcceso), chevron = false, colorIcono = Acentos.Violeta))
+                        celular?.let { add(DatosFila("Celular", Ph.DeviceMobile, valor = formatoCelular(it), chevron = false, colorIcono = Acentos.Cian)) }
+                        add(DatosFila("Ajustes", Ph.Gear, subtitulo = "Tema y notificaciones", chevron = true, colorIcono = Acentos.Dorado, onClick = onAjustes))
+                    }
+                    GrupoBT(titulo = "Mi cuenta", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))
+                }
+                item(key = "ayuda") {
+                    val filas = buildList {
+                        if (BuildConfig.SOPORTE_WHATSAPP.isNotBlank()) {
+                            add(
+                                DatosFila(
+                                    "Escribir por WhatsApp", Ph.ChatCircle, subtitulo = "Te respondemos en el día", colorIcono = Acentos.Verde,
+                                    onClick = {
+                                        abrirWhatsApp(
+                                            contexto, BuildConfig.SOPORTE_WHATSAPP,
+                                            "Hola, necesito ayuda con mi cuenta de Black Ticket${correo?.let { " ($it)" }.orEmpty()}.",
+                                        )
+                                    },
+                                ),
+                            )
+                        }
+                        add(
+                            DatosFila(
+                                "Escribir a soporte", Ph.EnvelopeSimple, subtitulo = "Te respondemos por correo", colorIcono = Acentos.Azul,
+                                onClick = {
+                                    escribirCorreo(
+                                        contexto, BuildConfig.SOPORTE_EMAIL, "Ayuda con Black Ticket",
+                                        "Hola, necesito ayuda con mi cuenta${correo?.let { " ($it)" }.orEmpty()}.\n\n",
+                                    )
+                                },
+                            ),
+                        )
+                        if (hayPuntosDeVenta) {
+                            add(DatosFila("Puntos de venta", Ph.MapPin, subtitulo = "Dónde comprar en persona", colorIcono = Acentos.Coral, onClick = onPuntosDeVenta))
+                        }
+                    }
+                    GrupoBT(titulo = "Ayuda", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))
+                }
+                item(key = "legal") {
+                    GrupoBT(
+                        titulo = "Legal",
+                        modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L),
+                        filas = listOf(
+                            DatosFila("Términos de uso", Ph.FileText, colorIcono = Acentos.Cian, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }),
+                            DatosFila("Aviso de privacidad", Ph.ShieldCheck, colorIcono = Acentos.Verde, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }),
+                            DatosFila("Acerca de Black Ticket", Ph.Info, colorIcono = Acentos.Dorado, onClick = onAcercaDe),
+                        ),
+                    )
+                }
+                item(key = "pie") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = margen).padding(top = Esp.L), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(Radio.Boton))
+                                .clickable(role = Role.Button, onClick = { verSalir = true })
+                                .padding(horizontal = Esp.M),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Ph.SignOut, contentDescription = null, tint = piel.tinta, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(Esp.S))
+                            Text("Cerrar sesión", style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
+                        }
+                        Spacer(Modifier.height(Esp.S))
+                        Text(
+                            "Eliminar mi cuenta",
+                            style = Tipo.Secundario,
+                            color = if (piel.oscura) Color(0xFFC98A8A) else Color(0xFFA65D5D),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(Radio.Boton))
+                                .clickable(role = Role.Button, onClick = onEliminar)
+                                .padding(horizontal = Esp.M, vertical = 14.dp),
+                        )
+                        Spacer(Modifier.height(Esp.S))
+                        Text(
+                            "Black Ticket · versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            style = Tipo.Etiqueta.copy(fontSize = 12.sp),
+                            color = piel.tintaSuave,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (verSalir) {
+        ConfirmacionBT(
+            titulo = "¿Cerrar sesión?",
+            mensaje = "Saldrás de tu cuenta en este teléfono. Para volver a entrar te mandamos un código a tu correo.",
+            textoAccion = "Cerrar sesión",
+            onConfirmar = { verSalir = false; onSalir() },
+            onCancelar = { verSalir = false },
+        )
+    }
+}
+
+@Composable
+private fun Etiqueta(texto: String) {
+    Text(
+        texto.uppercase(),
+        style = Tipo.Etiqueta,
+        color = LocalPiel.current.tintaSuave,
+        modifier = Modifier.padding(start = Esp.M, bottom = Esp.S),
+    )
+}
+
+/** Avatar de 72 con aro dorado, nombre a 24 Bold, correo y el chip «Miembro desde». Con letra muy grande se apila. */
+@Composable
+private fun Identidad(nombre: String?, correo: String?, desde: String?, color: Color, modifier: Modifier) {
+    val piel = LocalPiel.current
+    val apilado = LocalDensity.current.fontScale > 1.3f
+    val avatar: @Composable () -> Unit = {
+        Box(Modifier.size(84.dp).border(2.dp, Marca.Dorado, CircleShape).padding(5.dp)) {
+            AvatarBT(inicialesDe(nombre, correo), color, Modifier.fillMaxSize(), tamano = 72.dp, tamanoLetra = 26.sp)
+        }
+    }
+    val datos: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            Text(
+                nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
+                style = Tipo.Titulo.copy(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold),
+                color = piel.tinta,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            correo?.let {
+                Text(it, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Esp.Mini))
+            }
+            desde?.let {
+                Text(
+                    "Miembro desde $it",
+                    style = Tipo.Etiqueta.seminegrita(),
+                    color = Marca.DoradoSuave,
+                    modifier = Modifier
+                        .padding(top = Esp.S + Esp.Mini)
+                        .clip(RoundedCornerShape(Radio.Chip))
+                        .background(Marca.Dorado.copy(alpha = 0.14f))
+                        .border(BorderStroke(1.dp, Marca.Dorado.copy(alpha = 0.45f)), RoundedCornerShape(Radio.Chip))
+                        .padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.Mini + 2.dp),
+                )
+            }
+        }
+    }
+    if (apilado) {
+        Column(modifier) {
+            avatar()
+            Spacer(Modifier.height(Esp.S))
+            datos(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            avatar()
+            Spacer(Modifier.width(Esp.M))
+            datos(Modifier.weight(1f))
+        }
+    }
+}
+
+/** Tres mosaicos con su cifra: cada uno con su color; con letra muy grande pasan a filas de ancho completo. */
+@Composable
+private fun Accesos(accesos: List<Acceso>) {
+    val apilado = LocalDensity.current.fontScale > 1.3f
+    if (apilado) {
+        Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            accesos.forEach { Mosaico(it, Modifier.fillMaxWidth(), horizontal = true) }
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
+            accesos.forEach { Mosaico(it, Modifier.weight(1f), horizontal = false) }
+        }
+    }
+}
+
+@Composable
+private fun Mosaico(a: Acceso, modifier: Modifier, horizontal: Boolean) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(Radio.Tarjeta)
+    val circulo: @Composable () -> Unit = {
+        Box(Modifier.size(40.dp).background(a.color.copy(alpha = if (piel.oscura) 0.26f else 0.16f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(a.icono, contentDescription = null, tint = if (piel.oscura) Color.White.copy(alpha = 0.92f) else a.color, modifier = Modifier.size(22.dp))
+        }
+    }
+    val cifra: @Composable () -> Unit = {
+        Text(
+            a.cifra?.toString() ?: "",
+            style = Tipo.Grande.tnum().negrita(),
+            color = piel.tinta,
+            maxLines = 1,
+        )
+    }
+    Box(
+        modifier
+            .clip(forma)
+            .background(piel.superficie)
+            .border(1.dp, piel.borde, forma)
+            .clickable(role = Role.Button, onClick = a.onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "${a.nombre}. ${a.descripcion}" },
+    ) {
+        if (horizontal) {
+            Row(Modifier.padding(Esp.M), verticalAlignment = Alignment.CenterVertically) {
+                circulo()
+                Spacer(Modifier.width(Esp.M))
+                Text(a.nombre, style = Tipo.Cuerpo.seminegrita(), color = piel.tinta, modifier = Modifier.weight(1f))
+                if (a.cifra != null) cifra() else Icon(Ph.CaretRight, null, tint = piel.tintaSuave, modifier = Modifier.size(20.dp))
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().padding(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                circulo()
+                // Con la cifra desconocida (Abonos aún no se pide) el renglón de la cifra lleva una flecha, no un hueco.
+                if (a.cifra != null) cifra() else Box(Modifier.height(32.dp), contentAlignment = Alignment.CenterStart) { Icon(Ph.CaretRight, null, tint = piel.tintaSuave, modifier = Modifier.size(20.dp)) }
+                Text(a.nombre, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}

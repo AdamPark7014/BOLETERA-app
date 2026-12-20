@@ -84,3 +84,31 @@ class BoletosListaTest {
         assertEquals("4 boletos", textoCantidadBoletos(4))
     }
 }
+
+class PerfilCompradorTest {
+    @org.junit.Test
+    fun miembroDesdeUsaElMesDeMexico() {
+        org.junit.Assert.assertEquals("dic 2026", miembroDesde("2026-12-03T10:00:00Z"))
+        // 1 de enero 03:00 UTC sigue siendo 31 de diciembre en México.
+        org.junit.Assert.assertEquals("dic 2026", miembroDesde("2027-01-01T03:00:00Z"))
+        org.junit.Assert.assertNull(miembroDesde(null))
+        org.junit.Assert.assertNull(miembroDesde("no es fecha"))
+    }
+
+    @org.junit.Test
+    fun elAccesoSeDiceConPalabras() {
+        org.junit.Assert.assertEquals("Código por correo", descripcionDeAcceso("code"))
+        org.junit.Assert.assertEquals("Google", descripcionDeAcceso("google"))
+        org.junit.Assert.assertEquals("Contraseña", descripcionDeAcceso("password"))
+        org.junit.Assert.assertEquals("Correo", descripcionDeAcceso(null))
+    }
+
+    @org.junit.Test
+    fun elColorDelAvatarEsEstableYEstaEnRango() {
+        val a = semillaDeAvatar("Comprador Demo", "x@y.com")
+        org.junit.Assert.assertEquals(a, semillaDeAvatar("  comprador demo ", null))
+        org.junit.Assert.assertTrue(a in 0..5)
+        org.junit.Assert.assertEquals(0, semillaDeAvatar(null, null))
+        org.junit.Assert.assertEquals(semillaDeAvatar(null, "ana@x.com"), semillaDeAvatar("", "ANA@x.com"))
+    }
+}
