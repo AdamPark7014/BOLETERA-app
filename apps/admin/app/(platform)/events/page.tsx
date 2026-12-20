@@ -32,7 +32,7 @@ function EventsBody() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [nonce, setNonce] = useState(0);
-  const [when, setWhen] = useState<'proximos' | 'pasados'>('proximos');
+  const [when, setWhen] = useState<'proximos' | 'pasados' | 'borradores'>('proximos');
   const token = session.token;
   const canCreate = hasCapability(session.role, 'events.manage');
 
@@ -83,9 +83,15 @@ function EventsBody() {
     event.status === 'COMPLETED' || new Date(event.startsAt).getTime() < cut;
   const byDate = (a: EventRow, b: EventRow) =>
     new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
-  const upcoming = filtered.filter((event) => !isPast(event)).sort(byDate);
-  const past = filtered.filter(isPast).sort((a, b) => byDate(b, a));
-  const shown = when === 'proximos' ? upcoming : past;
+  // Los borradores van en su pestaña: en «Próximos» inflaban la cuenta (20 contra los 15 del Tablero, revisión r12).
+  const drafts = filtered.filter((event) => event.status === 'DRAFT').sort(byDate);
+  const upcoming = filtered
+    .filter((event) => event.status !== 'DRAFT' && !isPast(event))
+    .sort(byDate);
+  const past = filtered
+    .filter((event) => event.status !== 'DRAFT' && isPast(event))
+    .sort((a, b) => byDate(b, a));
+  const shown = when === 'proximos' ? upcoming : when === 'borradores' ? drafts : past;
 
   return (
     <section>
@@ -124,10 +130,13 @@ function EventsBody() {
             label="Qué eventos ver"
             value={when}
             options={[
-              { value: 'proximos', label: `Próximos · ${formatNumber(upcoming.length)}` },
-              { value: 'pasados', label: `Pasados · ${formatNumber(past.length)}` },
+              { value: 'proximos', label: `Próximos ${formatNumber(upcoming.length)}` },
+              { value: 'pasados', label: `Pasados ${formatNumber(past.length)}` },
+              ...(drafts.length > 0
+                ? [{ value: 'borradores', label: `Borradores ${formatNumber(drafts.length)}` }]
+                : []),
             ]}
-            onChange={setWhen}
+            onChange={(next) => setWhen(next as typeof when)}
           />
         </div>
       ) : null}
