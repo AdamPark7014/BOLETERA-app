@@ -125,7 +125,8 @@ export const SECTIONS: IndexSection[] = [
         caps: ['safety.view'],
         hidden: true,
       },
-      { id: 'escaner', label: 'Escáner', href: '/scanner', caps: ['access.scan'], hidden: true },
+      // Visible: solo se llegaba por el rayo de «Modo día del evento» (revisión r14).
+      { id: 'escaner', label: 'Escáner', href: '/scanner', caps: ['access.scan'] },
       {
         id: 'egress',
         label: 'Salida y aforo',
