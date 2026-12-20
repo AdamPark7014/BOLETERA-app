@@ -63,8 +63,9 @@ function setup() {
 }
 
 function codeFromMail(mail: { send: jest.Mock }): string {
-  const text = (mail.send.mock.calls.at(-1) as [{ subject: string }])[0].subject;
-  return text.match(/(\d{6})/)![1];
+  const msg = (mail.send.mock.calls.at(-1) as [{ subject: string; text: string }])[0];
+  expect(msg.subject).not.toMatch(/\d{6}/);
+  return msg.text.match(/(\d{6})/)![1];
 }
 
 describe('pase del teléfono', () => {

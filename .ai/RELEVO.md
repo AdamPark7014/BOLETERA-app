@@ -1,5 +1,7 @@
 # RELEVO
 
+> 19-12 19:30 · claude-code · `29d198c0` en producción: código de 6 dígitos para ver el QR con el enlace del correo; asunto sin código en main (sale en el siguiente despliegue); ver `BITACORA.md`.
+
 > 19-12 19:30 · claude-code · app iOS ronda 7 del capataz en main sin desplegar (HEAD iOS `4d39829`, build verde 50559958552): 286 IDs revisados con capturas (203 cerrado, 63 abierto, 0 GRAVE), franja de escenario reemplaza la píldora de MAPA-R6-09, ADM-R7-02 abierto MENOR; capturas en `C:\dev\datos\capataz\boletera-app\2026-12-20-r7-ios`; ver `BITACORA.md`.
 > 19-12 19:00 · claude-code · boletos: código de 6 dígitos al correo para ver el QR con el enlace y título debajo del arte (`a430b241` sin desplegar, espera sí de Adam); ver `BITACORA.md`.
 

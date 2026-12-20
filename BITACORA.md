@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 19:30 (México) · claude-code · código de acceso en producción (`29d198c0`)
+
+- **Adam:** «Si» a publicar. Respaldo `respaldos/blackticket-20261219-antes-codigo.dump`; se borró la imagen `dc617046` para
+  hacer espacio; queda `22ef1d1e` para volver atrás. Sin migraciones. Servidor con 4.5 GB libres.
+- **Probado en producción** con la cortesía de Adam (token nuevo emitido para la prueba; el enlace de su último correo vale
+  24 h): orden 200 sin códigos (`deviceVerified:false`), QR y PDF 403 `DEVICE_VERIFICATION_REQUIRED`, pase falso 403,
+  código enviado por Brevo a su correo, segundo envío 429, código malo 400 «quedan 4», sin enlace 403. Tienda, ficha y
+  orden 200.
+- **Pendiente para el siguiente despliegue:** el asunto del correo llevaba el código y el log de `MailService` lo imprimía;
+  ya no lo lleva (en main).
+
 ## 19-12-2026, 19:30 (México) · claude-code · app iOS ronda 7 del capataz: 10 perfiles, 286 IDs revisados contra capturas (sin desplegar)
 
 - **Pedido de Adam (vía el coordinador):** ronda 7 de arreglos del capataz en la app nativa iOS, meta 10/10 en todos los perfiles,

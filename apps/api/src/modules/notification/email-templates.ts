@@ -742,7 +742,8 @@ export function deviceCodeEmail(ctx: {
   minutes: number;
 }): EmailDocument {
   return {
-    subject: `Tu código para ver tus boletos: ${ctx.code}`,
+    // Sin el código en el asunto: el registro de envíos guarda el asunto.
+    subject: 'Tu código para ver tus boletos',
     preheader: `Vence en ${ctx.minutes} minutos. No lo compartas.`,
     heading: 'Confirma que eres tú',
     blocks: [
