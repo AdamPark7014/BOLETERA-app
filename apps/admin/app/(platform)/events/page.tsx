@@ -193,12 +193,15 @@ function EventsBody() {
                           <span className={styles.chipWarn}>Agotado</span>
                         ) : event.status === 'SCHEDULED' &&
                           when === 'proximos' &&
-                          paceById.get(event.id) === 'critical' ? (
+                          paceById.get(event.id) === 'critical' &&
+                          new Date(event.startsAt).getTime() - Date.now() < 14 * 86_400_000 ? (
+                          // Rojo solo si falta poco: con todo en rojo ya no se veía lo urgente (revisión r15).
                           <span className={styles.chipDanger}>Vende lento</span>
                         ) : event.status === 'SCHEDULED' &&
                           when === 'proximos' &&
-                          paceById.get(event.id) === 'attention' ? (
-                          <span className={styles.chipWarn}>Vende abajo del ritmo</span>
+                          paceById.get(event.id) &&
+                          paceById.get(event.id) !== 'ok' ? (
+                          <span className={styles.chipWarn}>Abajo del ritmo</span>
                         ) : event.status === 'SCHEDULED' && when === 'proximos' ? (
                           <span className={styles.chipOk}>En venta</span>
                         ) : (
