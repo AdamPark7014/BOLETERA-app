@@ -1122,6 +1122,7 @@ model User {
   cart                Cart?
   wishlist            Wishlist[]
   pushDevices         PushDevice[]
+  follows             Follow[]
   sessions            Session[]
   userPermissions     UserPermission[]
   promoterAccess      EventPromoterAccess[] @relation("PromoterAccessUser")
@@ -1528,6 +1529,22 @@ model Cart {
 /// Teléfono de un usuario para avisos push (Adam, 20-12-2026). La estructura queda
 /// lista; el envío con Firebase (Android) y APNs (iOS) se conecta cuando Adam dé las
 /// llaves. Un token pertenece a un solo usuario: al entrar con otra cuenta se reasigna.
+/// Seguir un artista, un recinto o un organizador (Adam, 20-12-2026): la app arma «de quienes sigues» con
+/// sus próximas fechas y, cuando haya push, avisa de una fecha nueva. `targetId` no lleva llave foránea
+/// porque apunta a tres tablas; al listar se ignora lo que ya no existe.
+model Follow {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// ARTIST, VENUE u ORGANIZER.
+  kind      String   @db.VarChar(16)
+  targetId  String   @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, kind, targetId])
+  @@index([kind, targetId])
+}
+
 model PushDevice {
   id         String    @id @default(cuid())
   userId     String

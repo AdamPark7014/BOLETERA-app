@@ -345,12 +345,17 @@ export class InventoryService {
         section: true,
         row: true,
         seatNumber: true,
+        // La app filtra «lugares accesibles» en el mapa con este dato.
+        seat: { select: { accessible: true } },
       },
       orderBy: { id: 'asc' },
       take: limit + 1, // el extra sólo sirve para saber si hay más
     });
     const hasMore = rows.length > limit;
-    const items = hasMore ? rows.slice(0, limit) : rows;
+    const items = (hasMore ? rows.slice(0, limit) : rows).map(({ seat, ...t }) => ({
+      ...t,
+      accessible: !!seat?.accessible,
+    }));
     return {
       eventId,
       items,
@@ -825,6 +830,108 @@ export class InventoryService {
     );
 
     return { holds, expiresAt };
+  }
+
+  /**
+   * «Mejor lugar» como PROPUESTA, sin apartar (Adam, 20-12-2026): la app enseña hasta 3 opciones en el mapa
+   * («Fila F, 12–13, vista 92») y el comprador aparta la que quiera con `holds` y sus `seatIds`. Con
+   * `accessible` solo propone butacas marcadas como accesibles. Solo lectura: no toca inventario.
+   */
+  async proposeBestSeats(dto: {
+    eventId: string;
+    offerId: string;
+    quantity: number;
+    accessible?: boolean;
+    contiguous?: boolean;
+    options?: number;
+  }) {
+    const quantity = Math.min(Math.max(Math.floor(Number(dto.quantity) || 1), 1), 12);
+    const howMany = Math.min(Math.max(Math.floor(Number(dto.options) || 3), 1), 3);
+    const offer = await this.prisma.offer.findFirst({
+      where: {
+        id: dto.offerId,
+        eventId: dto.eventId,
+        isAvailable: true,
+        event: { status: { not: 'DRAFT' } },
+      },
+      select: { id: true },
+    });
+    if (!offer) throw new NotFoundException('Offer not found');
+
+    const seated = await this.prisma.ticket.findMany({
+      where: { eventId: dto.eventId, offerId: dto.offerId, seatId: { not: null } },
+      select: {
+        id: true,
+        seatId: true,
+        section: true,
+        row: true,
+        seatNumber: true,
+        status: true,
+        seat: { select: { x: true, y: true, viewQuality: true, accessible: true } },
+      },
+    });
+    if (!seated.length) {
+      return { mode: 'GENERAL' as const, quantity, accessible: !!dto.accessible, options: [] };
+    }
+    const accessibleOf = new Map(seated.map((t) => [t.seatId!, !!t.seat?.accessible]));
+    const candidates = seated.map((t) => ({
+      ticketId: t.id,
+      seatId: t.seatId!,
+      section: t.section,
+      row: t.row,
+      seatNumber: t.seatNumber,
+      x: t.seat?.x ?? null,
+      y: t.seat?.y ?? null,
+      viewQuality: t.seat?.viewQuality ?? null,
+      available: t.status === TicketStatus.AVAILABLE && (!dto.accessible || !!t.seat?.accessible),
+    }));
+    const focal = stageFocalPoint(await this.stageOf(dto.eventId));
+    const taken = new Set<string>();
+    const options: Array<{
+      seatIds: string[];
+      seats: Array<{
+        seatId: string;
+        section: string | null;
+        row: string | null;
+        seatNumber: string | null;
+        label: string;
+        accessible: boolean;
+      }>;
+      viewScore: number;
+      together: boolean;
+      label: string;
+    }> = [];
+    for (let i = 0; i < howMany; i++) {
+      const pool = candidates.map((c) => (taken.has(c.seatId) ? { ...c, available: false } : c));
+      const pick = pickBestSeats(pool, quantity, focal, { contiguous: dto.contiguous });
+      if (!pick) break;
+      pick.seats.forEach((s) => taken.add(s.seatId));
+      const first = pick.seats[0];
+      const numbers = pick.seats.map((s) => s.seatNumber).filter(Boolean);
+      options.push({
+        seatIds: pick.seats.map((s) => s.seatId),
+        seats: pick.seats.map((s) => ({
+          seatId: s.seatId,
+          section: s.section,
+          row: s.row,
+          seatNumber: s.seatNumber,
+          label: [s.section, s.row, s.seatNumber].filter(Boolean).join(' · '),
+          accessible: accessibleOf.get(s.seatId) ?? false,
+        })),
+        viewScore: Math.round(Math.max(0, pick.score) * 100),
+        together: pick.contiguous,
+        label: [
+          first.section,
+          first.row ? `Fila ${first.row}` : null,
+          pick.contiguous && numbers.length > 1
+            ? `${numbers[0]}–${numbers[numbers.length - 1]}`
+            : numbers.join(', '),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      });
+    }
+    return { mode: 'RESERVED' as const, quantity, accessible: !!dto.accessible, options };
   }
 
   /**

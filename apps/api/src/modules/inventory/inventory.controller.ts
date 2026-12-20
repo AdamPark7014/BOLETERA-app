@@ -169,6 +169,32 @@ export class InventoryController {
   }
 
   /**
+   * Propuesta de «mejor lugar» sin apartar: hasta 3 opciones con su vista (0–100).
+   * `accessible=1` solo propone butacas accesibles. Para apartar: `holds` con `seatIds`.
+   */
+  @Get(':eventId/best-available')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Proponer los mejores lugares sin apartarlos' })
+  proposeBest(
+    @Param('eventId') eventId: string,
+    @Query('offerId') offerId: string,
+    @Query('quantity') quantity?: string,
+    @Query('accessible') accessible?: string,
+    @Query('contiguous') contiguous?: string,
+    @Query('options') options?: string
+  ) {
+    if (!offerId) throw new BadRequestException('offerId requerido');
+    return this.inventory.proposeBestSeats({
+      eventId,
+      offerId,
+      quantity: Number(quantity) || 1,
+      accessible: accessible === '1' || accessible === 'true',
+      contiguous: contiguous === '0' || contiguous === 'false' ? false : undefined,
+      options: Number(options) || 3,
+    });
+  }
+
+  /**
    * Snapshot AGREGADO (F1-08). Ya NO devuelve `tickets[]`: con 45.000 butacas
    * eso era una lista completa por visor. El detalle vive en `:eventId/seats`.
    */

@@ -875,6 +875,14 @@ exports.Prisma.CartScalarFieldEnum = {
   expiresAt: 'expiresAt'
 };
 
+exports.Prisma.FollowScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  kind: 'kind',
+  targetId: 'targetId',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.PushDeviceScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -1964,6 +1972,7 @@ exports.Prisma.ModelName = {
   EventAnalytics: 'EventAnalytics',
   PromoterPayout: 'PromoterPayout',
   Cart: 'Cart',
+  Follow: 'Follow',
   PushDevice: 'PushDevice',
   Wishlist: 'Wishlist',
   Review: 'Review',
