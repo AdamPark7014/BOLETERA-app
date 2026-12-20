@@ -7,6 +7,7 @@ import { Field, TicketButton } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
 import { saveSession } from '@/lib/auth';
 import own from './login.module.scss';
+import { CodeLogin } from './CodeLogin';
 import purchase from '@/components/purchase/purchase.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -21,6 +22,7 @@ function nextTarget(): string {
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [withCode, setWithCode] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,76 +95,99 @@ export default function LoginPage() {
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={purchase.column}>
         <h1 className={purchase.title}>{mode === 'login' ? 'Entrar' : 'Crear cuenta'}</h1>
-        <form onSubmit={submit} className={purchase.stack} noValidate>
-          {mode === 'register' ? (
-            <>
+        {withCode && mode === 'login' ? (
+          <CodeLogin
+            initialEmail={email}
+            onDone={() => router.push(nextTarget())}
+            onBack={() => setWithCode(false)}
+          />
+        ) : (
+          <>
+            <form onSubmit={submit} className={purchase.stack} noValidate>
+              {mode === 'register' ? (
+                <>
+                  <Field
+                    id="login-firstName"
+                    label="Nombre"
+                    value={firstName}
+                    autoComplete="given-name"
+                    onChange={(e) => setFirstName(e.target.value)}
+                    error={showErrors ? fieldErrors.firstName : undefined}
+                    required
+                  />
+                  <Field
+                    id="login-lastName"
+                    label="Apellido"
+                    value={lastName}
+                    autoComplete="family-name"
+                    onChange={(e) => setLastName(e.target.value)}
+                    error={showErrors ? fieldErrors.lastName : undefined}
+                    required
+                  />
+                </>
+              ) : null}
               <Field
-                id="login-firstName"
-                label="Nombre"
-                value={firstName}
-                autoComplete="given-name"
-                onChange={(e) => setFirstName(e.target.value)}
-                error={showErrors ? fieldErrors.firstName : undefined}
+                id="login-email"
+                label="Correo"
+                type="email"
+                value={email}
+                autoComplete="email"
+                placeholder="nombre@dominio.com"
+                onChange={(e) => setEmail(e.target.value)}
+                error={showErrors ? fieldErrors.email : undefined}
                 required
               />
               <Field
-                id="login-lastName"
-                label="Apellido"
-                value={lastName}
-                autoComplete="family-name"
-                onChange={(e) => setLastName(e.target.value)}
-                error={showErrors ? fieldErrors.lastName : undefined}
+                id="login-password"
+                label="Contraseña"
+                type={showPassword ? 'text' : 'password'}
+                trailing={
+                  <button
+                    type="button"
+                    className={own.reveal}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((v) => !v)}
+                  >
+                    {showPassword ? 'Ocultar' : 'Ver'}
+                  </button>
+                }
+                value={password}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                onChange={(e) => setPassword(e.target.value)}
+                error={showErrors ? fieldErrors.password : undefined}
                 required
+                minLength={8}
               />
-            </>
-          ) : null}
-          <Field
-            id="login-email"
-            label="Correo"
-            type="email"
-            value={email}
-            autoComplete="email"
-            placeholder="nombre@dominio.com"
-            onChange={(e) => setEmail(e.target.value)}
-            error={showErrors ? fieldErrors.email : undefined}
-            required
-          />
-          <Field
-            id="login-password"
-            label="Contraseña"
-            type={showPassword ? 'text' : 'password'}
-            trailing={
-              <button
-                type="button"
-                className={own.reveal}
-                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((v) => !v)}
-              >
-                {showPassword ? 'Ocultar' : 'Ver'}
-              </button>
-            }
-            value={password}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            onChange={(e) => setPassword(e.target.value)}
-            error={showErrors ? fieldErrors.password : undefined}
-            required
-            minLength={8}
-          />
-          {mode === 'login' ? (
-            <Link href="/login/forgot" className={own.forgot}>
-              Olvidé la contraseña
-            </Link>
-          ) : null}
-          {error ? (
-            <p className={purchase.error} role="alert">
-              <span>{error}</span>
-            </p>
-          ) : null}
-          <TicketButton type="submit" disabled={loading}>
-            {mode === 'login' ? 'Entrar' : 'Crear cuenta'}
-          </TicketButton>
-        </form>
+              {mode === 'login' ? (
+                <Link href="/login/forgot" className={own.forgot}>
+                  Olvidé la contraseña
+                </Link>
+              ) : null}
+              {error ? (
+                <p className={purchase.error} role="alert">
+                  <span>{error}</span>
+                </p>
+              ) : null}
+              <TicketButton type="submit" disabled={loading}>
+                {mode === 'login' ? 'Entrar' : 'Crear cuenta'}
+              </TicketButton>
+              {mode === 'login' ? (
+                <button
+                  type="button"
+                  className={own.textButton}
+                  onClick={() => {
+                    setShowErrors(false);
+                    setError('');
+                    setWithCode(true);
+                  }}
+                >
+                  Entrar con un código al correo
+                </button>
+              ) : null}
+            </form>
+          </>
+        )}
         <div className={purchase.actions}>
           <button
             type="button"

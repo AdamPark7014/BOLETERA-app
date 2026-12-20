@@ -119,3 +119,42 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Entrar con código al correo. */
+.lead {
+  margin: 0;
+  color: var(--text-secondary, #a1a1a6);
+  font-size: 15px;
+  line-height: 1.45;
+
+  strong {
+    color: var(--text, #f5f5f7);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.textButton {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--bt-pro-gold, #d6b27a);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    color: var(--text-secondary, #a1a1a6);
+    cursor: default;
+  }
+}
+
+.codeLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+}
