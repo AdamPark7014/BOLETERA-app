@@ -635,6 +635,7 @@ struct PuertaEscanerView: View {
             icono: "keyboard",
             rotulo: "Código",
             etiqueta: "Escribir el código del boleto a mano",
+            soloIcono: altoClase == .compact,
             identificador: "puerta.codigo.abrir"
         ) {
             modelo.mostrandoCodigo = true

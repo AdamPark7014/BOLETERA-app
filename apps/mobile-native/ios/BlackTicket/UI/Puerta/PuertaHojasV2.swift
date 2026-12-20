@@ -84,23 +84,38 @@ struct HojaPuertasPuertaView: View {
     @Environment(\.piel) var piel
     @Environment(\.dismiss) var cerrar
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
+    @Environment(\.verticalSizeClass) var altoClase
 
     private var detentes: Set<PresentationDetent> {
         Adaptable.esLetraGrande(tamanoDeLetra) ? Set<PresentationDetent>([.large]) : Set<PresentationDetent>([.medium, .large])
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Esp.m) {
-            Text("Elige tu puerta")
-                .font(Tipo.grande)
-                .foregroundStyle(piel.tinta)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text(PuertaTextosV2.explicacionDePuertas(reglas: modelo.reglasDePuerta))
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
+        let acostado: Bool = altoClase == .compact
+        VStack(alignment: .leading, spacing: acostado ? Esp.s : Esp.m) {
+            HStack(alignment: .firstTextBaseline, spacing: Esp.m) {
+                Text("Elige tu puerta")
+                    .font(Tipo.grande)
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if acostado {
+                    Spacer(minLength: 0)
+                    Button("Cerrar") { cerrar() }
+                        .font(Tipo.cuerpoSemi)
+                        .foregroundStyle(piel.acento)
+                        .frame(minWidth: Alto.toque, minHeight: Alto.toque)
+                        .accessibilityIdentifier("puerta.puertas.cerrar")
+                }
+            }
+            // Acostado no sobra altura: la explicación se quita y las puertas ocupan el lugar.
+            if !acostado {
+                Text(PuertaTextosV2.explicacionDePuertas(reglas: modelo.reglasDePuerta))
+                    .font(Tipo.cuerpo)
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             ScrollView {
                 VStack(spacing: Esp.s) {
                     ForEach(modelo.puertas) { (puerta: PuertaDeAcceso) in
@@ -115,10 +130,12 @@ struct HojaPuertasPuertaView: View {
                 }
                 .accessibilityIdentifier("puerta.puertas.quitar")
             }
-            BotonBT(titulo: "Cerrar", estilo: .secundario) { cerrar() }
-                .accessibilityIdentifier("puerta.puertas.cerrar")
+            if !acostado {
+                BotonBT(titulo: "Cerrar", estilo: .secundario) { cerrar() }
+                    .accessibilityIdentifier("puerta.puertas.cerrar")
+            }
         }
-        .padding(Esp.l)
+        .padding(acostado ? Esp.m : Esp.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(piel.fondo.ignoresSafeArea())
         .presentationDetents(detentes)
@@ -180,6 +197,7 @@ struct HojaCodigoManualPuertaView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
     @Environment(\.dismiss) var cerrar
+    @Environment(\.verticalSizeClass) var altoClase
     @State private var texto = ""
     @FocusState private var enfocado: Bool
 
@@ -187,58 +205,14 @@ struct HojaCodigoManualPuertaView: View {
     private var valido: Bool { CodigoManual.esValido(codigo) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Esp.m) {
-            Text("Código a mano")
-                .font(Tipo.grande)
-                .foregroundStyle(piel.tinta)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text("Escribe el código que viene en el boleto, por ejemplo BT-7K2M9.")
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
-            TextField("BT-7K2M9", text: $texto)
-                .font(Tipo.subtitulo)
-                .foregroundStyle(piel.tinta)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled(true)
-                .keyboardType(.asciiCapable)
-                .submitLabel(.go)
-                .focused($enfocado)
-                .onSubmit { enviar() }
-                .padding(.horizontal, Esp.m)
-                .frame(minHeight: Alto.campo)
-                .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radio.campo, style: .continuous)
-                        .stroke(enfocado ? piel.acento : piel.borde, lineWidth: enfocado ? 2 : 1)
-                )
-                .accessibilityLabel("Código del boleto")
-                .accessibilityIdentifier("puerta.codigo.campo")
-            if let problema = CodigoManual.problema(codigo) {
-                Text(problema)
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.peligro)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("puerta.codigo.problema")
+        Group {
+            if altoClase == .compact {
+                disposicionAcostada
+            } else {
+                disposicionVertical
             }
-            if !modelo.hayRed {
-                Text("Sin señal: un código escrito necesita señal. Con la cámara se valida con la lista del teléfono.")
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.aviso)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            BotonBT(titulo: modelo.modo == .entrada ? "Validar entrada" : "Registrar salida", icono: "checkmark.circle") {
-                enviar()
-            }
-            .disabled(!valido)
-            .accessibilityIdentifier("puerta.codigo.enviar")
-            BotonBT(titulo: "Cancelar", estilo: .secundario) { cerrar() }
-                .accessibilityIdentifier("puerta.codigo.cancelar")
         }
-        .padding(Esp.l)
+        .padding(altoClase == .compact ? Esp.m : Esp.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(piel.fondo.ignoresSafeArea())
         .presentationDetents([.large])
@@ -246,6 +220,100 @@ struct HojaCodigoManualPuertaView: View {
         .task {
             try? await Task.sleep(nanoseconds: 450_000_000)
             enfocado = true
+        }
+    }
+
+    /// Teléfono vertical: título, explicación, campo, y los dos botones abajo.
+    private var disposicionVertical: some View {
+        VStack(alignment: .leading, spacing: Esp.m) {
+            titulo
+            Text("Escribe el código que viene en el boleto, por ejemplo BT-7K2M9.")
+                .font(Tipo.cuerpo)
+                .foregroundStyle(piel.tintaSuave)
+                .fixedSize(horizontal: false, vertical: true)
+            campo
+            avisos
+            Spacer(minLength: 0)
+            botonValidar
+            BotonBT(titulo: "Cancelar", estilo: .secundario) { cerrar() }
+                .accessibilityIdentifier("puerta.codigo.cancelar")
+        }
+    }
+
+    /// Teléfono acostado: con el teclado puesto no sobra altura. «Cancelar» sube junto al título, y el campo y el botón van en
+    /// el mismo renglón: todo se ve sin desplazar.
+    private var disposicionAcostada: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Esp.m) {
+                titulo
+                Spacer(minLength: 0)
+                Button("Cancelar") { cerrar() }
+                    .font(Tipo.cuerpoSemi)
+                    .foregroundStyle(piel.acento)
+                    .frame(minWidth: Alto.toque, minHeight: Alto.toque)
+                    .accessibilityIdentifier("puerta.codigo.cancelar")
+            }
+            HStack(spacing: Esp.m) {
+                campo
+                botonValidar
+                    .frame(maxWidth: 280)
+            }
+            avisos
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var titulo: some View {
+        Text("Código a mano")
+            .font(Tipo.grande)
+            .foregroundStyle(piel.tinta)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var campo: some View {
+        TextField("BT-7K2M9", text: $texto)
+            .font(Tipo.subtitulo)
+            .foregroundStyle(piel.tinta)
+            .textInputAutocapitalization(.characters)
+            .autocorrectionDisabled(true)
+            .keyboardType(.asciiCapable)
+            .submitLabel(.go)
+            .focused($enfocado)
+            .onSubmit { enviar() }
+            .padding(.horizontal, Esp.m)
+            .frame(minHeight: Alto.campo)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radio.campo, style: .continuous)
+                    .stroke(enfocado ? piel.acento : piel.borde, lineWidth: enfocado ? 2 : 1)
+            )
+            .accessibilityLabel("Código del boleto")
+            .accessibilityIdentifier("puerta.codigo.campo")
+    }
+
+    private var botonValidar: some View {
+        BotonBT(titulo: modelo.modo == .entrada ? "Validar entrada" : "Registrar salida", icono: "checkmark.circle") {
+            enviar()
+        }
+        .disabled(!valido)
+        .accessibilityIdentifier("puerta.codigo.enviar")
+    }
+
+    @ViewBuilder private var avisos: some View {
+        if let problema = CodigoManual.problema(codigo) {
+            Text(problema)
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.peligro)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("puerta.codigo.problema")
+        }
+        if !modelo.hayRed {
+            Text("Sin señal: un código escrito necesita señal. Con la cámara se valida con la lista del teléfono.")
+                .font(Tipo.secundario)
+                .foregroundStyle(piel.aviso)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -450,6 +518,8 @@ struct BotonPildoraPuerta: View {
     /// Lo que lee VoiceOver.
     let etiqueta: String
     var activo = false
+    /// Teléfono acostado: sin rótulo, solo el ícono (la columna es angosta y no sobra altura).
+    var soloIcono = false
     let identificador: String
     let accion: () -> Void
     @Environment(\.piel) var piel
@@ -460,10 +530,12 @@ struct BotonPildoraPuerta: View {
                 Image(systemName: icono)
                     .font(.system(size: 20, weight: .semibold))
                     .accessibilityHidden(true)
-                Text(rotulo)
-                    .font(Tipo.cuerpoSemi)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                if !soloIcono {
+                    Text(rotulo)
+                        .font(Tipo.cuerpoSemi)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
             }
             .letraAcotada()
             .foregroundStyle(activo ? piel.sobreAcento : Color.white)
