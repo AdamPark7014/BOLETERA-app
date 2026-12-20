@@ -53,6 +53,12 @@ internal val AlturaBotonPrincipal: Dp = 72.dp
 /** Cifras con ancho fijo: los montos no «bailan» al cambiar. */
 private val NumerosTabulares = TextStyle(fontFeatureSettings = "tnum")
 
+/**
+ * Pega cada importe a su palabra con un espacio de no separación: «IVA $7.20» ya no se parte en «IVA» / «$7.20» (A6-TAQUILLA-12).
+ * Solo el desglose «$780.00 + cargo por servicio $120.00 + IVA $82.80» lo necesita; el texto del API no cambia.
+ */
+internal fun String.sinCifrasHuerfanas(): String = replace(" $", "\u00A0$").replace("+ ", "+\u00A0").replace("− ", "−\u00A0")
+
 /** Zona tocable con rol de botón y descripción para lector de pantalla. */
 internal fun Modifier.tocable(descripcion: String, habilitado: Boolean = true, onClick: () -> Unit): Modifier =
     this.clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick)
@@ -198,7 +204,7 @@ internal fun BotonGrande(
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f, fill = false).padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
         }
@@ -214,11 +220,12 @@ internal fun BotonContorno(
     habilitado: Boolean = true,
     color: Color = LocalPiel.current.tinta,
     icono: ImageVector? = null,
+    alto: Dp = AlturaBoton,
 ) {
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = AlturaBoton)
+            .heightIn(min = alto)
             .border(BorderStroke(2.dp, if (habilitado) color.copy(alpha = 0.6f) else color.copy(alpha = 0.25f)), RoundedCornerShape(18.dp))
             .clickable(enabled = habilitado, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -237,7 +244,8 @@ internal fun BotonContorno(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                // weight(fill = false): el texto se parte dentro del botón y el icono queda siempre dentro del borde (A6-TAQUILLA-21).
+                modifier = Modifier.weight(1f, fill = false).padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
     }
@@ -286,7 +294,13 @@ internal fun Contador(
     tamanoNumero: TextUnit = 44.sp,
     compacto: Boolean = false,
 ) {
-    val boton = if (compacto) 56.dp else AlturaBoton
+    // Quiosco (tableta): − y + de 72 dp, el doble de generoso que el mínimo de 56 (A6-TAQUILLA-08 y 20).
+    val tableta = mx.boletera.mobile.ui.comun.ventana().esTableta
+    val boton = when {
+        tableta && !compacto -> 72.dp
+        compacto -> 56.dp
+        else -> AlturaBoton
+    }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         BotonRedondo("−", "Quitar uno", onMenos, puedeBajar, color, boton)
         Monto(
@@ -373,9 +387,10 @@ internal fun Pastilla(texto: String, color: Color, modifier: Modifier = Modifier
 }
 
 @Composable
-internal fun EstadoCargando(modifier: Modifier = Modifier, texto: String = "Cargando…") {
+internal fun EstadoCargando(modifier: Modifier = Modifier, texto: String = "Cargando…", onReintentar: (() -> Unit)? = null) {
     val piel = LocalPiel.current
-    // Tras 8 s sin respuesta se dice con palabras propias (no cambia a un texto de «sin señal» que parece otra pantalla).
+    // Tras 8 s sin respuesta se dice con palabras propias (no cambia a un texto de «sin señal» que parece otra pantalla) y, desde
+    // los 8 s, se ofrece «Reintentar»: lento no es lo mismo que caído, pero nadie se queda mirando una rueda (A6-TAQUILLA-09).
     var tarda by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(8_000)
@@ -388,6 +403,10 @@ internal fun EstadoCargando(modifier: Modifier = Modifier, texto: String = "Carg
         if (tarda) {
             Spacer(Modifier.height(6.dp))
             Texto("Está tardando más de lo normal. Sigue intentando…", color = piel.aviso, alineacion = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+            if (onReintentar != null) {
+                Spacer(Modifier.height(16.dp))
+                BotonContorno("Reintentar", onReintentar, Modifier.padding(horizontal = 24.dp).widthIn(max = 360.dp))
+            }
         }
     }
 }
@@ -417,12 +436,14 @@ internal fun EstadoError(mensaje: String, sinSenal: Boolean, onReintentar: () ->
 @Composable
 internal fun EstadoVacio(icono: ImageVector, titulo: String, detalle: String, color: Color, modifier: Modifier = Modifier) {
     val piel = LocalPiel.current
+    // Acostado (menos de 480 dp de alto) el vacío no gasta 80 dp de aire: el título y el apoyo caben sin recortarse (A6-TAQUILLA-14).
+    val acostado = LocalConfiguration.current.screenHeightDp < 480
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
+        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = if (acostado) 12.dp else 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(16.dp))
+        Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(if (acostado) 40.dp else 56.dp))
+        Spacer(Modifier.height(if (acostado) 8.dp else 16.dp))
         Texto(titulo, tamano = 20.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Texto(detalle, color = piel.tintaSuave, alineacion = TextAlign.Center)
@@ -484,11 +505,18 @@ internal fun HojaInferior(
                 }
             }
             if (pie != null) {
-                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = if (apaisado) 8.dp else 16.dp), content = pie)
+                // El pie fijo no crece con la letra más allá de 1.5: a 2.0 se comía la hoja y el teclado y los campos quedaban
+                // detrás de él (A6-TAQUILLA-06). El contenido de arriba sí sigue la letra del sistema y se desplaza.
+                Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = if (apaisado) 8.dp else 16.dp)) {
+                    ConLetraAcotada(LETRA_TOPE_PIE) { Column(Modifier.fillMaxWidth(), content = pie) }
+                }
             }
         }
     }
 }
+
+/** Letra máxima del pie fijo de las hojas (botones y cifra viva): a 2.0 el pie sería la mitad de la hoja. */
+internal const val LETRA_TOPE_PIE = 1.5f
 
 /**
  * Pie fijo de una hoja con una acción: el error (si lo hay), la acción principal y «Cancelar». En vertical van una sobre
@@ -516,12 +544,14 @@ internal fun ColumnScope.PieDeAccion(
             )
         }
     } else {
+        // Con letra grande el pie se compacta (principal de 64 dp, «Cancelar» de 56): más hoja para el teclado y los campos.
+        val letraGrande = LocalDensity.current.fontScale > 1.15f
         BotonGrande(
             textoPrincipal, onPrincipal, habilitado = habilitado, cargando = cargando,
-            fondo = fondo, tinta = tinta, alto = AlturaBotonPrincipal,
+            fondo = fondo, tinta = tinta, alto = if (letraGrande) AlturaBoton else AlturaBotonPrincipal,
         )
-        Spacer(Modifier.height(8.dp))
-        BotonContorno("Cancelar", onCancelar, habilitado = !cargando)
+        Spacer(Modifier.height(if (letraGrande) 6.dp else 8.dp))
+        BotonContorno("Cancelar", onCancelar, habilitado = !cargando, alto = if (letraGrande) 56.dp else AlturaBoton)
     }
 }
 

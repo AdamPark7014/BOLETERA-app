@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +24,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -261,28 +264,25 @@ private fun Cabecera(
             MarcaBT()
             Spacer(Modifier.width(12.dp))
         }
-        // Con letra grande el título puede ir en dos renglones y el aviso «Sin señal» baja debajo de él: ya no lo empuja ni lo
-        // corta («Caja 1 · Turno …», TQ-A4-09/16/19). En el teléfono acostado (una fila de 56 dp) sigue a un lado.
+        // El aviso «Sin señal» va SIEMPRE dentro de la misma fila del título (A6-TAQUILLA-15): antes bajaba a una segunda fila y
+        // empujaba la cabecera. En teléfono angosto o con letra grande es un icono con su texto para el lector de pantalla;
+        // con ancho de sobra (tableta, teléfono acostado) lleva la palabra.
         val letraGrande = LocalDensity.current.fontScale > 1.15f
-        val avisoDebajo = !enLinea && !compacta
-        Column(Modifier.weight(1f)) {
-            Text(
-                titulo,
-                color = piel.tinta,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = Fuentes.Texto,
-                maxLines = if (letraGrande || avisoDebajo) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (avisoDebajo) {
-                Spacer(Modifier.height(2.dp))
-                Pastilla("Sin señal", piel.aviso, conPunto = true)
-            }
-        }
-        if (!enLinea && compacta) {
+        val anchoDp = LocalConfiguration.current.screenWidthDp
+        val soloIcono = !enLinea && anchoDp < 480 && (letraGrande || !compacta)
+        Text(
+            titulo,
+            color = piel.tinta,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = Fuentes.Texto,
+            maxLines = if (letraGrande || soloIcono) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (!enLinea) {
             Spacer(Modifier.width(8.dp))
-            Pastilla("Sin señal", piel.aviso, conPunto = true)
+            if (soloIcono) IndicadorSinSenal() else Pastilla("Sin señal", piel.aviso, conPunto = true)
         }
         if (!verPerfil) {
             Spacer(Modifier.width(12.dp))
@@ -296,6 +296,21 @@ private fun Cabecera(
                 AvatarBT(iniciales, colorDePerfil(Perfil.TAQUILLA), tamano = 48.dp, tamanoLetra = 18.sp)
             }
         }
+    }
+}
+
+/** «Sin señal» en un solo icono de 40 dp (ámbar sobre ámbar tenue): cabe en la fila del título de un teléfono angosto. */
+@Composable
+private fun IndicadorSinSenal() {
+    val piel = LocalPiel.current
+    Box(
+        Modifier
+            .size(40.dp)
+            .background(piel.aviso.copy(alpha = 0.16f), CircleShape)
+            .semantics(mergeDescendants = true) { contentDescription = "Sin señal" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = piel.aviso, modifier = Modifier.size(24.dp))
     }
 }
 

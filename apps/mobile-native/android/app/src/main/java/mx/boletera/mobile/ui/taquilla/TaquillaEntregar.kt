@@ -18,7 +18,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -50,8 +49,9 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                 value = vm.consulta,
                 onValueChange = { vm.consulta = it },
                 modifier = Modifier.weight(1f).heightIn(min = AlturaBoton),
-                // Con letra grande el texto de ayuda se acorta: en un renglón y sin cortarse (TQ-A4-17).
-                placeholder = { Texto(if (LocalDensity.current.fontScale > 1.15f) "Folio o correo" else "Folio, correo o nombre", color = piel.tintaSuave, maxLineas = 1) },
+                // Un solo marcador a cualquier escala (A6-TAQUILLA-22): corto para no cortarse con letra 2.0; qué se puede escribir
+                // (folio, correo o nombre) lo dice el estado vacío de abajo.
+                placeholder = { Texto("Buscar orden", color = piel.tintaSuave, maxLineas = 1) },
                 singleLine = true,
                 textStyle = TextStyle(color = piel.tinta, fontSize = 18.sp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
@@ -109,7 +109,8 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
 
         when (val r = vm.ordenes) {
             // Desplazable: con letra 2.0 o el teléfono acostado el mensaje no se corta por el borde de abajo (TQ-A4-17).
-            null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Con aire para la barra de gestos: el título ya no queda cortado por ella al acostar el teléfono (A6-TAQUILLA-14).
+            null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 EstadoVacio(
                     Icons.Outlined.Inventory2,
                     "Busca la orden del cliente",
@@ -118,13 +119,13 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     modifier = Modifier.padding(vertical = 0.dp),
                 )
             }
-            CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…")
+            CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…", onReintentar = vm::buscarOrdenes)
             is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::buscarOrdenes)
             is CargaPersonal.Listo -> {
                 val visibles = vm.ordenesVisibles(r.datos)
                 if (visibles.isEmpty()) {
                     // Desplazable: en horizontal (216 dp libres) el mensaje y el botón no se cortan (TQ-G6).
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                         EstadoVacio(
                             Icons.Outlined.Search,
                             if (r.datos.isEmpty()) "No encontramos esa orden" else "Ninguna es de esta función",
@@ -225,7 +226,7 @@ private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
         Spacer(Modifier.height(12.dp))
         orden.boletos.forEach { b ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Texto(if (b.lugar == "GA") "Entrada general" else b.lugar, modifier = Modifier.weight(1f))
+                Texto(lugarLegible(b.lugar), modifier = Modifier.weight(1f))
                 // El código técnico completo no le sirve a nadie en la ventanilla: los últimos cuatro bastan para distinguir.
                 Texto(codigoCorto(b.codigo), color = piel.tintaSuave)
             }

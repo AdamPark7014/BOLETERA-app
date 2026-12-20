@@ -62,7 +62,7 @@ internal fun VenderScreen(
         return
     }
     when (val f = vm.funciones) {
-        CargaPersonal.Cargando -> EstadoCargando(texto = "Cargando funciones…")
+        CargaPersonal.Cargando -> EstadoCargando(texto = "Conectando con la caja…", onReintentar = vm::cargarFunciones)
         is CargaPersonal.Falla -> EstadoError(f.error.mensaje, f.error.sinSenal, vm::cargarFunciones)
         is CargaPersonal.Listo -> {
             if (f.datos.isEmpty()) {
@@ -115,7 +115,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 ConLetraAcotada(LETRA_TOPE_ZONAS) {
-                    BannerTurnoLargo(vm, onIrACorte)
+                    BannerTurnoLargo(vm, onIrACorte, compacto = disp.apaisado || disp.letraGrande)
                     SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.apaisado || disp.letraGrande) { eligiendoFuncion = true }
                     Spacer(Modifier.height(if (disp.apaisado) 10.dp else 16.dp))
                     if (funcion.ofertas.isEmpty()) {
@@ -150,7 +150,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     ConLetraAcotada(LETRA_TOPE_ZONAS) {
-                        BannerTurnoLargo(vm, onIrACorte)
+                        BannerTurnoLargo(vm, onIrACorte, compacto = disp.letraGrande)
                         SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.letraGrande) { eligiendoFuncion = true }
                         Spacer(Modifier.height(12.dp))
                         // Con letra grande el rótulo «Zona» sobra: las tarjetas se explican solas y el espacio es de ellas.
@@ -185,7 +185,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
  * («Cerrar turno» lleva al Corte). Antes eran 90 px fijos de explicación que se comían la lista de zonas (TQ-G2).
  */
 @Composable
-private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit) {
+private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit, compacto: Boolean = false) {
     val piel = LocalPiel.current
     val inicio = vm.turno?.inicio ?: return
     val noEsDeHoy = !esDeHoyEnMexico(inicio)
@@ -199,19 +199,36 @@ private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit) {
                 .background(piel.aviso.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
                 .heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClickLabel = "Ir al corte", onClick = onIrACorte)
-                .padding(horizontal = 14.dp, vertical = 4.dp),
+                .padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val duracion = duracionDeTurnoLargo(inicio)
             Texto(
-                // La duración real («lleva 7 días»), no un «más de 12 h» fijo (TQ-A4-15).
-                if (largo) "${etiquetaDeTurno(inicio)} · lleva ${duracionDeTurnoLargo(inicio) ?: "más de $HORAS_TURNO_LARGO h"}" else etiquetaDeTurno(inicio),
+                when {
+                    // Una sola línea fija con letra grande o teléfono acostado: lo que importa (cuánto lleva) y la acción; la
+                    // fecha completa vive en el Corte (A6-TAQUILLA-07 y 12).
+                    compacto && largo -> "Turno abierto hace ${duracion ?: "más de $HORAS_TURNO_LARGO h"}"
+                    compacto -> "Turno de otro día"
+                    // La duración real («lleva 7 días»), no un «más de 12 h» fijo (TQ-A4-15).
+                    largo -> "${etiquetaDeTurno(inicio)} · lleva ${duracion ?: "más de $HORAS_TURNO_LARGO h"}"
+                    else -> etiquetaDeTurno(inicio)
+                },
                 color = piel.aviso,
                 peso = FontWeight.SemiBold,
-                maxLineas = 2,
+                maxLineas = if (compacto) 1 else 2,
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(8.dp))
-            Texto(if (largo) "Cerrar turno ›" else "Ver corte ›", color = piel.aviso, peso = FontWeight.Bold, maxLineas = 1)
+            // La acción con forma de botón (borde y área de 48 dp), no texto plano (A6-TAQUILLA-27).
+            Box(
+                Modifier
+                    .heightIn(min = 40.dp)
+                    .border(1.5.dp, piel.aviso, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Texto(if (largo) "Cerrar" else "Ver corte", color = piel.aviso, peso = FontWeight.Bold, maxLineas = 1)
+            }
         }
     }
 }
@@ -234,11 +251,12 @@ private fun SelectorDeFuncion(funcion: PosFuncion, puedeCambiar: Boolean, compac
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            // El nombre y el lugar completos: con la letra grande o el teléfono acostado pasan a dos renglones, no a «Arena Ciud…» (TQ-A4-10).
-            val letraGrande = LocalDensity.current.fontScale > 1.15f
-            Texto(funcion.titulo, tamano = if (compacta) 18.sp else 20.sp, peso = FontWeight.Bold, maxLineas = if (compacta && !letraGrande) 1 else 2)
+            // Compacta (letra grande o teléfono acostado): título y detalle de UNA línea cada uno, con elipsis; el nombre completo se ve
+            // al tocar (la hoja «¿Qué función vendes?»). Así la lista de zonas gana ≈ 100 dp (A6-TAQUILLA-07 y 12). Si solo hay una
+            // función no hay a dónde tocar: el título puede ir en dos renglones.
+            Texto(funcion.titulo, tamano = if (compacta) 18.sp else 20.sp, peso = FontWeight.Bold, maxLineas = if (compacta && puedeCambiar) 1 else 2)
             val detalle = listOfNotNull(fechaCorta(funcion.inicio).takeIf { it.isNotBlank() }, funcion.recinto).joinToString(" · ")
-            if (detalle.isNotBlank()) Texto(detalle, color = piel.tintaSuave, maxLineas = 2)
+            if (detalle.isNotBlank()) Texto(detalle, color = piel.tintaSuave, maxLineas = if (compacta) 1 else 2)
         }
         if (puedeCambiar) {
             Spacer(Modifier.width(8.dp))
@@ -518,7 +536,7 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: B
                 !enLinea -> Texto("Sin señal: no se puede cobrar hasta que vuelva.", color = piel.aviso, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
                 cot is Cotizacion.Lista -> {
                     Texto(
-                        if (cortesia) "Cortesía: sin cobro (valor ${dinero(cot.total)})" else cot.desglose(),
+                        if (cortesia) "Cortesía: sin cobro (valor ${dinero(cot.total)})" else cot.desglose().sinCifrasHuerfanas(),
                         color = piel.tintaSuave,
                         maxLineas = 2,
                         modifier = Modifier.padding(bottom = 6.dp),
@@ -541,7 +559,8 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: B
                     Spacer(Modifier.width(10.dp))
                 }
                 BotonGrande(
-                    texto = texto,
+                    // Sin señal el botón apagado no enseña un precio sin confirmar: dice por qué está apagado (A6-TAQUILLA-15).
+                    texto = if (!enLinea && cot !is Cotizacion.Falla && vm.zonaActual() != null) "Sin señal" else texto,
                     onClick = if (cot is Cotizacion.Falla) vm::cotizar else vm::abrirCobro,
                     habilitado = cot is Cotizacion.Falla || (total != null && enLinea),
                     alto = AlturaBotonPrincipal,
@@ -569,7 +588,11 @@ private fun BotonMas(activa: Boolean, onClick: () -> Unit) {
             .clickable(role = Role.Button, onClickLabel = "Más opciones: cortesía y código", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = if (activa) piel.acento else piel.tinta, modifier = Modifier.size(30.dp))
+        // Con su etiqueta: «Más» dice qué esconde el icono (Cortesía y Código) sin tener que descubrirlo (A6-TAQUILLA-19).
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Outlined.MoreHoriz, contentDescription = null, tint = if (activa) piel.acento else piel.tinta, modifier = Modifier.size(28.dp))
+            Texto("Más", color = if (activa) piel.acento else piel.tinta, peso = FontWeight.SemiBold, maxLineas = 1)
+        }
         if (activa) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(10.dp).background(piel.acento, CircleShape))
     }
 }

@@ -881,12 +881,28 @@ fun buscarZonas(ofertas: List<PosOferta>, consulta: String): List<PosOferta> {
 
 // ───────────────────────── Boletos de una orden ─────────────────────────
 
-/** «2 × Pista General, Platea 104-C-3»: iguales juntos. */
+private val LUGAR_CRUDO = Regex("^(.+)-([^-\\s]+)-([^-\\s]+)$")
+
+/**
+ * El lugar de un boleto como se dice en voz alta, igual que en Puerta: «General-GA-8» → «General · Fila GA · Asiento 8»,
+ * «Platea 104-C-3» → «Platea 104 · Fila C · Asiento 3». «GA» o vacío → «Entrada general». Un texto que ya viene legible
+ * («Sección A · Fila 3 · Asiento 12») no se toca (A6-TAQUILLA-25). «Fila» y «Asiento» llevan un espacio de no separación
+ * con su valor para que «Fila / GA» no se parta entre renglones.
+ */
+fun lugarLegible(crudo: String): String {
+    val t = crudo.trim()
+    if (t.isEmpty() || t.equals("GA", ignoreCase = true)) return "Entrada general"
+    val m = LUGAR_CRUDO.matchEntire(t) ?: return t
+    val (zona, fila, asiento) = m.destructured
+    return "${zona.trim()} · Fila\u00A0$fila · Asiento\u00A0$asiento"
+}
+
+/** «2 × Pista General, Platea 104 · Fila C · Asiento 3»: iguales juntos. */
 fun resumenDeBoletos(boletos: List<PosBoletoOrden>): String {
     if (boletos.isEmpty()) return "Sin boletos"
     val conteo = LinkedHashMap<String, Int>()
     for (b in boletos) {
-        val lugar = if (b.lugar == "GA") "Entrada general" else b.lugar
+        val lugar = lugarLegible(b.lugar)
         conteo[lugar] = (conteo[lugar] ?: 0) + 1
     }
     return conteo.entries.joinToString(", ") { (lugar, n) -> if (n > 1) "$n × $lugar" else lugar }

@@ -679,7 +679,7 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         BarraSuperior("Puerta", chipDe(vm, enLinea), iniciales, onPerfil = onPerfil)
         when (val f = vm.funciones) {
-            CargaPersonal.Cargando -> EstadoCargando(texto = "Cargando funciones…")
+            CargaPersonal.Cargando -> EstadoCargando(texto = "Cargando funciones…", onReintentar = vm::cargarFunciones)
             is CargaPersonal.Falla -> EstadoError(f.error.mensaje, f.error.sinSenal, vm::cargarFunciones)
             is CargaPersonal.Listo -> {
                 if (f.datos.isEmpty()) {

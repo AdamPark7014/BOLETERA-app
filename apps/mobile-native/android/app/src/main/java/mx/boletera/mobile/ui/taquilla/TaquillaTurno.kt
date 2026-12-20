@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.CampoBT
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.ReglasTeclado
 
@@ -141,7 +142,7 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
                     Spacer(Modifier.height(8.dp))
                     AtajosDeFondo(fondoTexto, alElegir)
                     Spacer(Modifier.height(10.dp))
-                    Column(Modifier.fillMaxWidth(), content = pie)
+                    ConLetraAcotada(LETRA_TOPE_PIE) { Column(Modifier.fillMaxWidth(), content = pie) }
                 }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                     if (ReglasTeclado.cabe(maxHeight.value)) {
@@ -164,9 +165,13 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
         Column(Modifier.fillMaxSize().imePadding()) {
             TecladoOCampo(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
+                // El encabezado se dibuja a letra 1.3 como mucho: con 2.0 comía tanto alto que el teclado ya no cabía y se caía al campo de
+                // texto de otro teclado (A6-TAQUILLA-24); a 1.3 el mismo teclado numérico sirve a todas las escalas.
                 encabezado = {
-                    Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
-                        Column(Modifier.widthIn(max = maxTeclado).fillMaxWidth().padding(horizontal = 20.dp)) { resumen() }
+                    ConLetraAcotada {
+                        Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+                            Column(Modifier.widthIn(max = maxTeclado).fillMaxWidth().padding(horizontal = 20.dp)) { resumen() }
+                        }
                     }
                 },
                 teclado = { alto ->
@@ -197,7 +202,9 @@ internal fun AbrirTurnoScreen(vm: TaquillaViewModel) {
                 },
             )
             Box(Modifier.fillMaxWidth().background(piel.superficie), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = maxTeclado).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), content = pie)
+                ConLetraAcotada(LETRA_TOPE_PIE) {
+                    Column(Modifier.widthIn(max = maxTeclado).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), content = pie)
+                }
             }
         }
     }
@@ -215,11 +222,12 @@ private fun ResumenDeFondo(fondoTexto: String) {
             Modifier
                 .fillMaxWidth()
                 .background(piel.superficie, RoundedCornerShape(20.dp))
-                .padding(vertical = 10.dp, horizontal = 16.dp),
+                .padding(top = 10.dp, bottom = 18.dp, start = 16.dp, end = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Texto("Fondo de caja inicial", color = piel.tintaSuave)
-            Monto(montoTecleado(fondoTexto), tamano = 44.sp, color = piel.acento, alineacion = TextAlign.Center)
+            // Con aire debajo: la cifra de 44 sp ya no toca el borde de la tarjeta al desplazar en horizontal (A6-TAQUILLA-13).
+            Monto(montoTecleado(fondoTexto), tamano = 44.sp, color = piel.acento, alineacion = TextAlign.Center, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
 }

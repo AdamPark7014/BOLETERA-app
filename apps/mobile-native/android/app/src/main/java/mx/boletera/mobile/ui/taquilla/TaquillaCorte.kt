@@ -39,7 +39,7 @@ internal fun CorteScreen(vm: TaquillaViewModel, enLinea: Boolean = true) {
         }
     }
     when (val r = vm.resumen) {
-        CargaPersonal.Cargando -> EstadoCargando(texto = "Calculando el corte…")
+        CargaPersonal.Cargando -> EstadoCargando(texto = "Calculando el corte…", onReintentar = vm::cargarResumen)
         is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::cargarResumen)
         is CargaPersonal.Listo -> ResumenDelTurno(vm, r.datos, enLinea)
     }
@@ -56,12 +56,15 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
     val largo = duracion != null
     // En tablet el corte no se estira de lado a lado: ancho máximo y centrado; en dos paneles (tableta o teléfono acostado)
     // las cifras y las acciones van a la izquierda y las últimas ventas a la derecha.
+    // En dos paneles (tableta o teléfono acostado) cada columna se desplaza por su cuenta bajo la cabecera fija: antes, al bajar la
+    // lista de ventas de la derecha, la izquierda se quedaba en blanco (A6-TAQUILLA-28).
+    val desplazamiento = rememberScrollState()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
         Modifier
             .widthIn(max = if (disp.dosPaneles) 1100.dp else 720.dp)
             .fillMaxHeight()
-            .verticalScroll(rememberScrollState())
+            .then(if (disp.dosPaneles) Modifier else Modifier.verticalScroll(desplazamiento))
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -136,9 +139,9 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
             }
         }
         if (disp.dosPaneles) {
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Column(Modifier.weight(1f), content = cifras)
-                Column(Modifier.weight(1f), content = ventas)
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), content = cifras)
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), content = ventas)
             }
         } else {
             cifras()
@@ -199,6 +202,20 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
         onCerrar = vm::cancelarCierre,
         // «Cerrar turno» y «Cancelar» siempre a la vista, también con el teléfono acostado o con el PIN pedido (TQ-A4-06, 13).
         pie = {
+            // Con letra grande el teclado queda debajo del desplazamiento: la cifra que se va tecleando (y si cuadra) viaja en el
+            // pie, junto a los botones, para verla mientras se teclea (A6-TAQUILLA-06).
+            if (disp.letraGrande && !disp.apaisado) {
+                CifraVivaEnPie(
+                    etiqueta = "Contado",
+                    valor = if (porBilletes) dinero(contado ?: 0.0) else montoTecleado(contadoTexto),
+                    detalle = when {
+                        contado == null -> null
+                        Math.abs(diferencia) < 0.005 -> "Cuadra" to piel.exito
+                        diferencia > 0 -> "Sobran ${dinero(diferencia)}" to piel.aviso
+                        else -> "Faltan ${dinero(-diferencia)}" to piel.peligro
+                    },
+                )
+            }
             PieDeAccion(
                 textoPrincipal = "Cerrar turno",
                 onPrincipal = { contado?.let { vm.cerrarTurno(it, if (pidePin) pin else "") } },
@@ -267,6 +284,19 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
     }
 }
 
+/** Una línea fija sobre los botones del pie: «Contado ........ $1,250.00» y, debajo, «Cuadra» / «Faltan $50.00». */
+@Composable
+private fun CifraVivaEnPie(etiqueta: String, valor: String, detalle: Pair<String, androidx.compose.ui.graphics.Color>?) {
+    val piel = LocalPiel.current
+    Row(Modifier.fillMaxWidth().padding(bottom = if (detalle == null) 8.dp else 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Texto(etiqueta, color = piel.tintaSuave, modifier = Modifier.weight(1f), maxLineas = 1)
+        Monto(valor, tamano = 30.sp, color = piel.acento)
+    }
+    if (detalle != null) {
+        Texto(detalle.first, color = detalle.second, peso = FontWeight.SemiBold, alineacion = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), maxLineas = 1)
+    }
+}
+
 @Composable
 private fun CampoPin(pin: String, onCambio: (String) -> Unit) {
     val piel = LocalPiel.current
@@ -302,6 +332,9 @@ private fun HojaDeRetiro(vm: TaquillaViewModel) {
     HojaInferior(
         onCerrar = vm::cancelarRetiro,
         pie = {
+            if (disp.letraGrande && !disp.apaisado) {
+                CifraVivaEnPie(etiqueta = "Retirar", valor = montoTecleado(montoTexto), detalle = null)
+            }
             PieDeAccion(
                 textoPrincipal = "Registrar retiro",
                 onPrincipal = { monto?.let { vm.retirar(it, nota, pin) } },

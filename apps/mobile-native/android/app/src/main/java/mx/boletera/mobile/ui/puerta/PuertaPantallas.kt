@@ -438,7 +438,7 @@ internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
 @Composable
 internal fun EnVivoScreen(vm: PuertaViewModel, enLinea: Boolean) {
     when (val r = vm.enVivo) {
-        CargaPersonal.Cargando -> EstadoCargando(texto = "Cargando el conteo…")
+        CargaPersonal.Cargando -> EstadoCargando(texto = "Cargando el conteo…", onReintentar = vm::refrescarEnVivo)
         is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::refrescarEnVivo)
         is CargaPersonal.Listo -> ConteoEnVivo(
             v = r.datos,
@@ -662,7 +662,7 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                 "Busca por nombre, correo o código del boleto, confirma su identificación y déjalo pasar.",
                 ambar,
             )
-            CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…")
+            CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…", onReintentar = vm::buscar)
             is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::buscar)
             is CargaPersonal.Listo -> {
                 if (r.datos.isEmpty()) {

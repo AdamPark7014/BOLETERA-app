@@ -202,9 +202,12 @@ private fun TarjetaDeZona(oferta: PosOferta, titulo: String, elegida: Boolean, m
     val piel = LocalPiel.current
     val agotada = oferta.agotada
     val forma = RoundedCornerShape(16.dp)
+    // Tableta (quiosco): tarjeta más alta y letra más grande, para que la lista de zonas llene el panel en lugar de un puñado
+    // de tarjetas chicas arriba y la mitad de la pantalla vacía (A6-TAQUILLA-08).
+    val tableta = mx.boletera.mobile.ui.comun.ventana().esTableta
     Column(
         modifier
-            .heightIn(min = 84.dp)
+            .heightIn(min = if (tableta) 124.dp else 84.dp)
             .background(if (elegida) piel.destacado else piel.superficie, forma)
             .border(if (elegida) 3.dp else 1.dp, if (elegida) piel.acento else piel.borde, forma)
             .semantics { selected = elegida }
@@ -216,7 +219,7 @@ private fun TarjetaDeZona(oferta: PosOferta, titulo: String, elegida: Boolean, m
             Texto(
                 titulo,
                 peso = FontWeight.Bold,
-                tamano = 18.sp,
+                tamano = if (tableta) 22.sp else 18.sp,
                 maxLineas = 2,
                 color = if (agotada) piel.tintaSuave else piel.tinta,
                 modifier = Modifier.weight(1f),
@@ -235,12 +238,12 @@ private fun TarjetaDeZona(oferta: PosOferta, titulo: String, elegida: Boolean, m
             // El texto crece con la letra: el umbral de «caben lado a lado» también (200 dp a 1.0; 300 a 1.5).
             if (maxWidth < 200.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
                 Column {
-                    Monto(precio, tamano = 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
+                    Monto(precio, tamano = if (tableta) 34.sp else 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
                     Texto(estado, color = colorEstado, maxLineas = 1)
                 }
             } else {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Monto(precio, tamano = 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
+                    Monto(precio, tamano = if (tableta) 34.sp else 26.sp, color = if (agotada) piel.tintaSuave else piel.acento)
                     Spacer(Modifier.weight(1f))
                     Texto(estado, color = colorEstado, maxLineas = 1)
                 }

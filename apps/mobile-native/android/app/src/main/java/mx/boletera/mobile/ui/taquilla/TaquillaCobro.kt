@@ -106,7 +106,7 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                 val izquierda: @Composable ColumnScope.() -> Unit = {
                     EncabezadoDeCobro(vm, compacto = disp.apaisado)
                     FilaMonto("Total", dinero(total), grande = true)
-                    Texto(cot.desglose(), color = piel.tintaSuave, maxLineas = 2)
+                    Texto(cot.desglose().sinCifrasHuerfanas(), color = piel.tintaSuave, maxLineas = 2)
                     EstadoDelTotal(vm)
                     FilaMonto(
                         "Recibido",
@@ -181,7 +181,7 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                 val izquierda: @Composable ColumnScope.() -> Unit = {
                     EncabezadoDeCobro(vm, compacto = disp.apaisado)
                     FilaMonto("Total a cobrar", if (confirmado) dinero(total) else "…", grande = true)
-                    if (confirmado) Texto(cot.desglose(), color = piel.tintaSuave, maxLineas = 2)
+                    if (confirmado) Texto(cot.desglose().sinCifrasHuerfanas(), color = piel.tintaSuave, maxLineas = 2)
                     EstadoDelTotal(vm)
                 }
                 val derecha: @Composable ColumnScope.() -> Unit = {
@@ -207,8 +207,11 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
 /** «Cobro» y el selector de método: lo primero de la hoja (en horizontal, sin el título para ganar alto). */
 @Composable
 private fun EncabezadoDeCobro(vm: TaquillaViewModel, compacto: Boolean) {
+    // El mismo título en vertical y acostado; acostado, más chico para no gastar alto (A6-TAQUILLA-17).
     if (!compacto) {
         Texto("Cobro", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+    } else {
+        Texto("Cobro", tamano = 20.sp, peso = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
     }
     SelectorDeMetodo(vm, conIconos = true)
     Spacer(Modifier.height(6.dp))
