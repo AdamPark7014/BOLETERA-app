@@ -153,6 +153,13 @@ main:focus-visible {
 }
 
 /* Barra inferior del teléfono: el contenido termina por encima de ella. */
+/* En la compra (elegir lugares) la barra del evento con «←» es la cabecera: la del sitio invitaba a salirse. */
+@media (max-width: 720px) {
+  body:has([data-bt-funnel]) [data-site-header] {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
   body:has([data-bt-tabbar]) {
     padding-bottom: calc(57px + env(safe-area-inset-bottom));

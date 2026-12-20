@@ -739,6 +739,15 @@ export function EventPurchaseClient({
   const cheapest = orderedOffers
     .filter((o) => o.isAvailable !== false && o.remainingQuantity !== 0)
     .reduce<Offer | null>((min, o) => (!min || offerPrice(o) < offerPrice(min) ? o : min), null);
+  // Sin zona elegida el botón fijo decía «Elige una zona» y la lista quedaba a casi dos pantallas: se entra con la
+  // más barata ya elegida (como DICE) y se cambia con un toque (revisor de procesos, 19-12).
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (autoPicked.current || zonePick || buyMode === 'map' || !cheapest || offers.length < 2)
+      return;
+    autoPicked.current = true;
+    setZonePick(cheapest.zone);
+  }, [zonePick, buyMode, cheapest, offers.length]);
   // Asientos que van en la compra (elegidos en el mapa o propuestos): cada uno con su ✕ para quitarlo.
   const chipSeatIds = proposal ? proposal.seatIds : buyMode === 'map' ? selected : [];
   const seatChips = chipSeatIds

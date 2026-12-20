@@ -104,6 +104,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
         className={styles.header}
         data-compact={compact || undefined}
         data-phone-search={pathname === '/' ? 'show' : 'hide'}
+        data-site-header=""
       >
         <div className={styles.inner}>
           <Link href="/" className={styles.logo} aria-label="Black Ticket, inicio">

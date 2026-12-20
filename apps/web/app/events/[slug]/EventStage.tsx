@@ -150,7 +150,7 @@ export function EventStage({
 
   if (stage === 'zona') {
     return (
-      <div className={styles.buy}>
+      <div className={styles.buy} data-bt-funnel="">
         <div className={styles.topbar}>
           <div className={styles.topInner}>
             <button
