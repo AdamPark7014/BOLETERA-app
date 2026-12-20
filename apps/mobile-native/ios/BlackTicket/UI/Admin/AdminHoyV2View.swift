@@ -119,6 +119,8 @@ struct AdminHoyV2View: View {
     let alBuscar: () -> Void
     /// Los eventos de la lista de Eventos: de ahí salen el cartel y la sede de «Eventos en riesgo» (el ritmo no los trae).
     var catalogo: [AdminEvento] = []
+    /// El rol lee las órdenes (Mercadotecnia y Auditoría no): sin eso no hay lupa que abra una pantalla que daría 403.
+    var puedeBuscarOrdenes = true
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
@@ -201,7 +203,7 @@ struct AdminHoyV2View: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             botonAlertas
-            botonBuscar
+            if puedeBuscarOrdenes { botonBuscar }
         }
     }
 

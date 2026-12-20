@@ -158,3 +158,20 @@ struct AdminEvBotonCrear: View {
         .accessibilityLabel("Crear evento")
     }
 }
+
+/// «Ver el calendario» de la barra de Eventos (solo ADMIN y SUPER_ADMIN, como Android): abre el mes con sus eventos.
+struct AdminEvBotonCalendario: View {
+    @Environment(\.piel) private var piel
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            IconoBT("ph_calendar_blank", tam: 22)
+                .foregroundStyle(piel.bt.goldText)
+                .frame(minWidth: BtTamano.tactilMinimo, minHeight: BtTamano.tactilMinimo)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel("Ver el calendario")
+    }
+}

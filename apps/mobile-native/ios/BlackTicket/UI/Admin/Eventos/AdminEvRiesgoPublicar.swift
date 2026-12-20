@@ -26,6 +26,9 @@ final class AdminEvRiesgoPublicarModelo {
     /// Lo que el servidor dijo que falta al rechazar «publicar».
     var bloqueos: [String] = []
     var publicado: AdminEvPublicado? = nil
+    /// Se llama cuando el cupo del evento ya quedó igualado al mapa: el evento cambió, así que quien presenta la hoja vuelve a leer
+    /// el evento y su resumen (la ficha mostraba el cupo de antes).
+    var alIgualarElCupo: (() -> Void)? = nil
     private var generacion: Int = 0
 
     init(evento: AdminEvEditable, servicio: AdminEventosServicio) {
@@ -68,6 +71,7 @@ final class AdminEvRiesgoPublicarModelo {
         do {
             try await servicio.igualarAforo(evento.id)
             avisoDelCupo = "Cupo igualado al mapa."
+            alIgualarElCupo?()
         } catch {
             if esCancelacion(error) { return }
             errorDelCupo = AdminEvRiesgoFallo.de(error)
@@ -187,13 +191,16 @@ struct AdminEvPublicarHoja: View {
         evento: AdminEvEditable,
         servicio: AdminEventosServicio,
         alArreglar: @escaping (AdminEvArreglo) -> Void,
-        alPublicar: @escaping (AdminEvPublicado) -> Void
+        alPublicar: @escaping (AdminEvPublicado) -> Void,
+        alIgualarElCupo: @escaping () -> Void = {}
     ) {
         self.evento = evento
         self.servicio = servicio
         self.alArreglar = alArreglar
         self.alPublicar = alPublicar
-        self._modelo = State(initialValue: AdminEvRiesgoPublicarModelo(evento: evento, servicio: servicio))
+        let modeloNuevo = AdminEvRiesgoPublicarModelo(evento: evento, servicio: servicio)
+        modeloNuevo.alIgualarElCupo = alIgualarElCupo
+        self._modelo = State(initialValue: modeloNuevo)
     }
 
     private var tituloDeLaHoja: String {

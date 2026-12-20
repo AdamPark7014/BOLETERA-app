@@ -71,24 +71,21 @@ struct AdminCicloID: Equatable {
 final class AdminHoyModelo {
     /// Cuánto vale una lectura guardada de «ayer a esta hora» (5 min): no se vuelve a pedir en cada refresco.
     private static let segundosDeCache: TimeInterval = 300
+    /// Si esa lectura falló no se insiste en cada refresco de 30 s: se espera este rato (los indicadores quedan sin comparación).
+    private static let segundosSinReintentar: TimeInterval = 120
 
     var periodo: AdminPeriodo = .hoy
     var resumen = AdminPantallaEstado<AdminResumen>()
     var ritmo = AdminPantallaEstado<[AdminRitmoEvento]>()
     private(set) var actualizadoEn: Date?
     private(set) var periodoMostrado: AdminPeriodo?
-    /// Hoy contra ayer y contra el mismo día de la semana pasada, los dos A ESTA HORA. Solo con el periodo «Hoy».
-    private(set) var ayer: AdminComparativo?
-    private(set) var semanaPasada: AdminComparativo?
     /// Las dos cifras del Perfil: lo vendido y las órdenes de HOY (aunque la pantalla enseñe otro periodo).
     private(set) var ventasHoy: Double?
     private(set) var ordenesHoy: Int?
     private var cacheCortes: [Int: AdminCorteGuardado] = [:]
-
-    /// Lo que dice la tarjeta negra debajo de la cifra cuando el periodo es «Hoy».
-    var lineasDeComparacion: [AdminLineaComparacion] {
-        AdminComparacion.lineas(ayer: ayer, semanaPasada: semanaPasada)
-    }
+    /// La lectura de un corte que ya va en camino (dos refrescos seguidos la comparten, no la piden dos veces) y cuándo falló.
+    private var cortesEnVuelo: [Int: Task<AdminResumen?, Never>] = [:]
+    private var fallosDeCorte: [Int: Date] = [:]
 
     /// Refresca cada 30 s mientras la pantalla se ve (`.task` lo cancela al salir).
     func mantener(api: ApiClient) async {
@@ -104,8 +101,6 @@ final class AdminHoyModelo {
         if periodoMostrado != pedido {
             // Las cifras de otro periodo no se dejan a la vista: engañan.
             resumen = AdminPantallaEstado<AdminResumen>()
-            ayer = nil
-            semanaPasada = nil
         }
         resumen.empezar()
         ritmo.empezar()
@@ -137,8 +132,6 @@ final class AdminHoyModelo {
                 resumen.exito(datos)
                 periodoMostrado = pedido
                 actualizadoEn = Date()
-                ayer = nil
-                semanaPasada = nil
             }
         } catch {
             if esCancelacion(error) { return }
@@ -147,26 +140,12 @@ final class AdminHoyModelo {
         }
     }
 
-    /// Lee ayer y el mismo día de la semana pasada, de las 00:00 a ESTA hora, y las junta con lo de hoy.
-    /// Si una lectura falla no se guarda y la tarjeta se queda sin esa línea.
+    /// Lee ayer, de las 00:00 a ESTA hora, y se la pone a los indicadores de hoy (la comparación «contra ayer a esta hora»).
+    /// Es una sola lectura (antes eran dos: la de la semana pasada ya no la enseña ninguna pantalla). Si falla no se guarda y los
+    /// indicadores quedan sin comparación.
     private func cargarComparativos(api: ApiClient, ahora: Date, hoy: AdminResumen, hora: Int) async {
-        async let deAyer: AdminResumen? = leerCorte(api: api, ahora: ahora, diasAtras: 1)
-        async let deSemana: AdminResumen? = leerCorte(api: api, ahora: ahora, diasAtras: 7)
-        let lecturaAyer = await deAyer
-        let lecturaSemana = await deSemana
+        let lecturaAyer = await leerCorte(api: api, ahora: ahora, diasAtras: 1)
         if periodo != .hoy { return }
-        if let lecturaAyer {
-            ayer = AdminComparacion.armar(nombre: "ayer", otro: lecturaAyer, hoy: hoy, hora: hora)
-        } else {
-            ayer = nil
-        }
-        if let lecturaSemana {
-            semanaPasada = AdminComparacion.armar(
-                nombre: AdminComparacion.nombreSemanaPasada(ahora: ahora), otro: lecturaSemana, hoy: hoy, hora: hora)
-        } else {
-            semanaPasada = nil
-        }
-        // Los indicadores de abajo también se comparan contra ayer a esta hora.
         resumen.exito(hoy.comparandoHoy(con: lecturaAyer, hora: hora))
     }
 
@@ -177,19 +156,31 @@ final class AdminHoyModelo {
         return (vigente && mismoDia) ? guardado.resumen : nil
     }
 
+    /// El corte de hace `diasAtras` días: de la caché si sigue vigente; si no, una sola lectura aunque lo pidan dos refrescos a la
+    /// vez, y sin volver a intentarlo en cada refresco cuando acaba de fallar.
     private func leerCorte(api: ApiClient, ahora: Date, diasAtras: Int) async -> AdminResumen? {
         if let guardado = lecturaGuardada(diasAtras: diasAtras, ahora: ahora) { return guardado }
-        do {
-            let datos = try await api.get(
-                AdminConsultas.rutaResumen,
-                consulta: AdminConsultas.corte(ahora: ahora, diasAtras: diasAtras),
-                como: AdminResumen.self)
-            cacheCortes[diasAtras] = AdminCorteGuardado(
-                resumen: datos, leidoEn: ahora, dia: Formato.diaDelCalendarioMx(ahora))
-            return datos
-        } catch {
-            return nil
+        if let fallo = fallosDeCorte[diasAtras], ahora.timeIntervalSince(fallo) < Self.segundosSinReintentar { return nil }
+        if let enVuelo = cortesEnVuelo[diasAtras] { return await enVuelo.value }
+        let lectura = Task { () -> AdminResumen? in
+            do {
+                let datos = try await api.get(
+                    AdminConsultas.rutaResumen,
+                    consulta: AdminConsultas.corte(ahora: ahora, diasAtras: diasAtras),
+                    como: AdminResumen.self)
+                self.cacheCortes[diasAtras] = AdminCorteGuardado(
+                    resumen: datos, leidoEn: ahora, dia: Formato.diaDelCalendarioMx(ahora))
+                self.fallosDeCorte[diasAtras] = nil
+                return datos
+            } catch {
+                if !esCancelacion(error) { self.fallosDeCorte[diasAtras] = ahora }
+                return nil
+            }
         }
+        cortesEnVuelo[diasAtras] = lectura
+        let resultado = await lectura.value
+        cortesEnVuelo[diasAtras] = nil
+        return resultado
     }
 
     private func cargarRitmo(api: ApiClient) async {
@@ -482,25 +473,11 @@ final class AdminOrdenDetalleModelo {
         }
     }
 
-    /// Registra la solicitud de reembolso completo. El dinero se devuelve después desde el portal de pagos.
-    func reembolsar(api: ApiClient, orden: AdminOrdenDetalle) async {
-        guard accionEnCurso == nil else { return }
-        accionEnCurso = .reembolsar
-        defer { accionEnCurso = nil }
-        do {
-            _ = try await api.post(
-                AdminConsultas.rutaReembolso(id: orden.id),
-                json: AdminConsultas.cuerpoReembolso(),
-                idempotencia: UUID().uuidString)
-            Haptica.exito()
-            cambios += 1
-            mensaje = MensajeHoja.exito("Solicitud de reembolso registrada.")
-            await cargar(api: api, id: orden.id)
-        } catch {
-            if esCancelacion(error) { return }
-            Haptica.error()
-            mensaje = MensajeHoja.error(AdminErrores.mensaje(error), titulo: "No se pudo pedir el reembolso")
-        }
+    /// El reembolso lo pide y confirma la hoja de Admin de negocio (importe, motivo, llave de idempotencia y respuesta perdida);
+    /// aquí solo se avisa a la lista de atrás y se vuelve a leer la orden, que ya trae el reembolso nuevo.
+    func despuesDeUnReembolso(api: ApiClient, id: String) async {
+        cambios += 1
+        await cargar(api: api, id: id)
     }
 
     /// M7 · Cancela una orden que no se cobró (pendiente). Libera sus boletos; no devuelve dinero.

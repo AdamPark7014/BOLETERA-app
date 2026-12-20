@@ -1,14 +1,17 @@
 import SwiftUI
 
-/// Los cuatro destinos de la barra inferior del admin.
+/// Los destinos de la barra inferior del admin. Cada rol ve solo los que el API le deja abrir (`NegPestana.deRol`).
 enum AdminDestino: String {
     case hoy
     case eventos
     case ordenes
+    case reportes
     case perfil
 }
 
-/// Interfaz del admin: Hoy, Eventos, Órdenes y Perfil. Lo que se lee aquí es del equipo; lo único que se puede
+/// Interfaz del admin: Hoy, Eventos, Órdenes, Reportes y Perfil, y de cada una solo lo que el rol puede abrir (igual que
+/// Android): ADMIN y SUPER_ADMIN las cinco; VENUE_MANAGER y FINANCE Hoy, Órdenes, Reportes y Perfil; MARKETING y AUDITOR Hoy,
+/// Reportes y Perfil. Una pestaña que daría 403 ni se dibuja. Lo que se lee aquí es del equipo; lo único que se puede
 /// hacer es, desde el detalle de una orden, reenviar los boletos y pedir un reembolso (según el rol).
 ///
 /// `RootView` la monta con la piel Admin ya aplicada (`.conPiel(.admin)`); aquí solo se lee `piel`.
@@ -38,22 +41,50 @@ struct AdminRaizView: View {
 
     init() {}
 
-    private static let items: [ItemPestana] = [
-        ItemPestana(id: AdminDestino.hoy.rawValue, titulo: "Hoy", icono: "chart.bar.xaxis", color: ColorModulo.oro),
-        ItemPestana(id: AdminDestino.eventos.rawValue, titulo: "Eventos", icono: "calendar", color: ColorModulo.morado),
-        ItemPestana(id: AdminDestino.ordenes.rawValue, titulo: "Órdenes", icono: "doc.text.fill", color: ColorModulo.azul),
-        ItemPestana(id: AdminDestino.perfil.rawValue, titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.coral),
+    /// Todas las pestañas que existen; la matriz por rol (`NegPestana.deRol`) elige cuáles y en qué orden.
+    static let todas: [String: ItemPestana] = [
+        AdminDestino.hoy.rawValue: ItemPestana(id: AdminDestino.hoy.rawValue, titulo: "Hoy", icono: "chart.bar.xaxis", color: ColorModulo.oro),
+        AdminDestino.eventos.rawValue: ItemPestana(id: AdminDestino.eventos.rawValue, titulo: "Eventos", icono: "calendar", color: ColorModulo.morado),
+        AdminDestino.ordenes.rawValue: ItemPestana(id: AdminDestino.ordenes.rawValue, titulo: "Órdenes", icono: "doc.text.fill", color: ColorModulo.azul),
+        AdminDestino.reportes.rawValue: AdminNegocioPestanas.itemReportes,
+        AdminDestino.perfil.rawValue: ItemPestana(id: AdminDestino.perfil.rawValue, titulo: "Perfil", icono: "person.crop.circle.fill", color: ColorModulo.coral),
     ]
+
+    private var rol: String? { sesion.usuario?.role }
+
+    /// Las pestañas de este rol, en su orden.
+    private var items: [ItemPestana] {
+        AdminNegocioPestanas.deRol(rol).compactMap { (p: NegPestana) -> ItemPestana? in Self.todas[p.rawValue] }
+    }
+
+    private func tiene(_ destino: AdminDestino) -> Bool {
+        items.contains { (i: ItemPestana) -> Bool in i.id == destino.rawValue }
+    }
+
+    /// La pestaña que se ve: la elegida si este rol la tiene; si no (otra cuenta entró, o es Hoy y el rol no la ve), la primera.
+    private var seleccionVigente: String {
+        if tiene(AdminDestino(rawValue: seleccion) ?? .hoy) { return seleccion }
+        return items.first?.id ?? AdminDestino.perfil.rawValue
+    }
+
+    /// Solo quien lee `admin/events` (o una sesión vieja sin rol) pide la lista: a los demás roles el API les daría 403.
+    private var leeLaListaDeEventos: Bool {
+        guard let r = rol, !r.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
+        return NegPermisos.puedeVerEventosAdmin(r)
+    }
 
     var body: some View {
         // Barra abajo con menos de 600 pt de ancho; riel a la izquierda desde 600 pt (iPad, teléfono acostado). El
         // marco entrega las medidas de la ventana: Eventos reparte lista y detalle en dos paneles solo si caben.
-        AdminMarcoAdaptable(items: Self.items, seleccion: $seleccion) { (medidas: MedidasBT) in
+        AdminMarcoAdaptable(
+            items: items,
+            seleccion: Binding<String>(get: { seleccionVigente }, set: { (nueva: String) in seleccion = nueva })
+        ) { (medidas: MedidasBT) in
             destinoActual(medidas)
         }
-        .task {
+        .task(id: leeLaListaDeEventos) {
             // La lista de eventos sirve a Eventos, al filtro de Órdenes y a la cifra del Perfil.
-            if eventos.lista.valor == nil {
+            if leeLaListaDeEventos, eventos.lista.valor == nil {
                 await eventos.cargar(api: api)
             }
         }
@@ -67,21 +98,28 @@ struct AdminRaizView: View {
         .pielV2()
     }
 
+    /// Una cifra lleva a su lista. Si el rol no tiene esa pestaña (Mercadotecnia y Auditoría no ven Órdenes ni Eventos) se queda
+    /// en Reportes, donde sí ve esas ventas: nada abre una pantalla que el API le negaría.
+    private func irA(_ destino: AdminDestino) {
+        seleccion = tiene(destino) ? destino.rawValue : (tiene(.reportes) ? AdminDestino.reportes.rawValue : seleccionVigente)
+    }
+
     private func irAEventos() {
-        seleccion = AdminDestino.eventos.rawValue
+        irA(.eventos)
     }
 
     /// Una cifra o un evento llevan a su lista: se pone la consulta completa y se cambia de pestaña.
     private func verOrdenes(_ consulta: AdminOrdenesConsulta) {
-        ordenes.aplicar(consulta)
-        seleccion = AdminDestino.ordenes.rawValue
+        if tiene(.ordenes) { ordenes.aplicar(consulta) }
+        irA(.ordenes)
     }
 
     /// «Buscar»: lista limpia, cursor en el buscador.
     private func buscar() {
+        guard tiene(.ordenes) else { return }
         ordenes.aplicar(AdminOrdenesConsulta())
         enfocarBusqueda = true
-        seleccion = AdminDestino.ordenes.rawValue
+        irA(.ordenes)
     }
 
     private var cifrasDelPerfil: [CifraPerfil] {
@@ -119,14 +157,15 @@ struct AdminRaizView: View {
     /// Un `NavigationStack` por destino (cada vista de pestaña trae el suyo; Perfil lo recibe aquí).
     @ViewBuilder
     private func destinoActual(_ medidas: MedidasBT) -> some View {
-        switch AdminDestino(rawValue: seleccion) ?? .hoy {
+        switch AdminDestino(rawValue: seleccionVigente) ?? .hoy {
         case .hoy:
             AdminHoyV2View(
                 modelo: hoy,
                 alVerEventos: { irAEventos() },
                 alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) },
                 alBuscar: { buscar() },
-                catalogo: eventos.lista.valor ?? [])
+                catalogo: eventos.lista.valor ?? [],
+                puedeBuscarOrdenes: tiene(.ordenes))
         case .eventos:
             AdminEventosView(
                 modelo: eventos,
@@ -134,12 +173,17 @@ struct AdminRaizView: View {
                 anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho),
                 alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) })
         case .ordenes:
-            AdminOrdenesView(
-                modelo: ordenes,
-                eventos: eventos,
-                enfocarBusqueda: $enfocarBusqueda,
-                dosPaneles: AdminTabletaR8.usaDosPaneles(destino: .ordenes, ancho: medidas.ancho, alto: medidas.alto),
-                anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho))
+            // «Órdenes» es lo de siempre; «Reembolsos» y «Compradores» se suman como secciones solo a quien el API deja entrar.
+            AdminNegocioOrdenesSecciones(rol: rol) {
+                AdminOrdenesView(
+                    modelo: ordenes,
+                    eventos: eventos,
+                    enfocarBusqueda: $enfocarBusqueda,
+                    dosPaneles: AdminTabletaR8.usaDosPaneles(destino: .ordenes, ancho: medidas.ancho, alto: medidas.alto),
+                    anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho))
+            }
+        case .reportes:
+            NegReportesView()
         case .perfil:
             NavigationStack {
                 PerfilEquipoView(cifras: cifrasDelPerfil, gruposExtra: gruposDelPerfil)

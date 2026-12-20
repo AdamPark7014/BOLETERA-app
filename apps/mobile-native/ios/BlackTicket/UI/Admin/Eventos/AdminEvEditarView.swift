@@ -93,8 +93,11 @@ private struct AdminEvEditarHojaActiva: View {
         case .arte:
             AdminEvArteHoja(eventoId: ev.id, titulo: ev.titulo, servicio: servicio, alTerminar: salidas.alArte)
         case .publicar:
+            // «Igualar el cupo al mapa» cambia el evento sin cerrar la hoja: avisa igual que un guardado, y así la ficha y la
+            // lista vuelven a leer el cupo.
             AdminEvPublicarHoja(
-                evento: ev, servicio: servicio, alArreglar: salidas.alArreglar, alPublicar: salidas.alPublicar)
+                evento: ev, servicio: servicio, alArreglar: salidas.alArreglar, alPublicar: salidas.alPublicar,
+                alIgualarElCupo: salidas.alGuardar)
         case .duplicar:
             AdminEvDuplicarHoja(evento: ev, servicio: servicio, alDuplicar: salidas.alDuplicar)
         case .cancelar:

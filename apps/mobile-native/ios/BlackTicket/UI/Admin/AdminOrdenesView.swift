@@ -786,7 +786,8 @@ struct AdminOrdenDetalleView: View {
     /// Va en un panel al lado de la lista (tableta): sin botón de cerrar ni filo de hoja.
     var incrustado = false
     @State private var modelo = AdminOrdenDetalleModelo()
-    @State private var confirmarReembolso = false
+    /// «Solicitar reembolso» abre la hoja de Admin de negocio: todo o una parte, con el importe escrito para confirmar.
+    @State private var ordenParaReembolsar: NegOrdenParaReembolso?
     @State private var confirmarCancelar = false
     @State private var folioCopiado = false
 
@@ -814,7 +815,10 @@ struct AdminOrdenDetalleView: View {
                             AdminOrdenReembolsoAccion(
                                 cargando: modelo.accionEnCurso == .reembolsar,
                                 deshabilitado: modelo.accionEnCurso != nil,
-                                solicitar: { confirmarReembolso = true })
+                                solicitar: {
+                                    ordenParaReembolsar = NegOrdenParaReembolso(
+                                        id: fila.id, folio: fila.folio, titulo: fila.evento ?? "Tu evento")
+                                })
                         }
                         if AdminCancelacionCalculo.puedeCancelar(rol: rol, estado: detalle.estado) {
                             AdminOrdenCancelarAccion(
@@ -849,18 +853,11 @@ struct AdminOrdenDetalleView: View {
         .refreshable { await modelo.cargar(api: api, id: fila.id) }
         .task { await modelo.cargar(api: api, id: fila.id) }
         .onChange(of: modelo.cambios) { _, _ in alCambiar() }
-        .hojaConfirmacion(
-            $confirmarReembolso,
-            titulo: "¿Pedir el reembolso de \(importeDelReembolso)?",
-            mensaje: "Se registra la solicitud de la orden \(fila.folio). El dinero se devuelve después desde el portal de pagos; aquí solo queda la solicitud y no se puede deshacer.",
-            textoAccion: "Sí, pedir reembolso",
-            peligro: true,
-            alConfirmar: {
-                if let detalle = modelo.pantalla.valor {
-                    Task { await modelo.reembolsar(api: api, orden: detalle) }
-                }
-            }
-        )
+        // La hoja dice por sí sola cómo terminó (hecho, ya estaba o respuesta perdida); aquí solo se vuelve a leer la orden y
+        // se avisa a la lista de atrás.
+        .hojaReembolsoNegocio($ordenParaReembolsar) { (_: String, ok: Bool) in
+            if ok { Task { await modelo.despuesDeUnReembolso(api: api, id: fila.id) } }
+        }
         .hojaConfirmacion(
             $confirmarCancelar,
             titulo: "¿Cancelar la orden \(fila.folio)?",
@@ -889,12 +886,6 @@ struct AdminOrdenDetalleView: View {
             escribir: { escribir(detalle) },
             llamar: { llamar(detalle) },
             reenviar: { Task { await modelo.reenviar(api: api, orden: detalle) } })
-    }
-
-    private var importeDelReembolso: String {
-        let detalle = modelo.pantalla.valor
-        let total = detalle?.total ?? fila.esperado
-        return AdminFormato.importe(total, moneda: detalle?.moneda ?? fila.moneda)
     }
 
     private func copiar(_ folio: String) {

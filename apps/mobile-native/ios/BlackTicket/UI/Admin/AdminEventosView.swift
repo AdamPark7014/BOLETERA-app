@@ -28,8 +28,11 @@ struct AdminEventosView: View {
     /// «Crear» de la barra (solo quien administra eventos) y, al terminar, el evento nuevo en su edición.
     @State private var creando = false
     @State private var edicionNueva: AdminEvEdicionPedida?
+    /// «Ver el calendario» de la barra (solo ADMIN y SUPER_ADMIN): el mes con sus eventos, a pantalla completa.
+    @State private var calendarioAbierto = false
 
     private var puedeCrear: Bool { AdminEvPermisos.puedeAdministrarEventos(rol: sesion.usuario?.role) }
+    private var puedeVerCalendario: Bool { NegPermisos.puedeVerCalendario(sesion.usuario?.role) }
 
     private func recargarLista() {
         Task { await modelo.cargar(api: api) }
@@ -57,6 +60,9 @@ struct AdminEventosView: View {
         }
         .adminEvPresentaCreacion($creando, edicion: $edicionNueva, alCambiar: { recargarLista() })
         .adminEvPresentaEdicion($edicionNueva, alCambiar: { recargarLista() })
+        .fullScreenCover(isPresented: $calendarioAbierto) {
+            AdminNegocioRaiz(destino: .calendario, alAtras: { calendarioAbierto = false })
+        }
     }
 
     private var idsVisibles: [String] {
@@ -86,8 +92,11 @@ struct AdminEventosView: View {
             .background(piel.fondo.ignoresSafeArea())
             .adminTituloBarra("Eventos")
             .toolbar {
-                if puedeCrear {
-                    ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if puedeVerCalendario {
+                        AdminEvBotonCalendario { calendarioAbierto = true }
+                    }
+                    if puedeCrear {
                         AdminEvBotonCrear { creando = true }
                     }
                 }
@@ -373,31 +382,6 @@ struct AdminEventoFila: View {
                     .fixedSize(horizontal: true, vertical: false)
             }
         }
-    }
-}
-
-/// Cuadrito con el día y el mes del evento (en la tarjeta destacada de la piel, sin colores fijos).
-struct AdminCuadroFecha: View {
-    @Environment(\.piel) private var piel
-    let iso: String?
-
-    var body: some View {
-        let partes = AdminFormato.diaYMes(iso)
-        VStack(spacing: 0) {
-            Text(partes?.mes ?? "—")
-                .font(Tipografia.texto(12, .bold))
-                .foregroundStyle(piel.doradoSobreDestacado)
-            Text(partes?.dia ?? "")
-                .font(Tipografia.cifra(22))
-                .foregroundStyle(piel.sobreDestacado)
-        }
-        .lineLimit(1)
-        .padding(.horizontal, Esp.mini)
-        .frame(minWidth: 52, minHeight: 56)
-        .background(piel.destacado, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        // El cuadrito es un adorno de la fecha: la letra grande no lo agranda más que a la barra.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityHidden(true)
     }
 }
 
