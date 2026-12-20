@@ -2182,3 +2182,61 @@ button.textLink {
     }
   }
 }
+
+/* «Políticas del evento» se lee como acordeón (revisor r4: «título sin contenido»): fila con chevron que gira al
+   abrir, con línea arriba y abajo. */
+.policyAccord {
+  border-block: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+
+  summary {
+    justify-content: space-between;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      margin-right: 4px;
+      border-right: 1.5px solid var(--text-secondary);
+      border-bottom: 1.5px solid var(--text-secondary);
+      transform: rotate(45deg);
+      transition: transform 0.2s ease;
+    }
+  }
+
+  &[open] summary::after {
+    transform: rotate(-135deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .policyAccord summary::after {
+    transition: none;
+  }
+}
+
+/* «Compartir» no queda solo a lo ancho: los tres botones del evento en una fila de tres en el teléfono. */
+@include bt.phone {
+  .hero {
+    margin-top: -24px;
+  }
+
+  .heroLinks.heroLinks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    > :nth-last-child(2):nth-child(odd) {
+      grid-column: auto;
+    }
+
+    > * {
+      padding: 0 6px;
+      font-size: 13px;
+      white-space: normal;
+      line-height: 1.2;
+    }
+  }
+}

@@ -178,18 +178,22 @@ function BuscarInner() {
           <section className={styles.section} aria-label="Alternativas">
             <h2 className={styles.h2}>
               {results.length === 0
-                ? 'No hay coincidencias exactas; esto hay cerca'
+                ? 'Sin resultados exactos. Quizá te interese'
                 : 'También te puede interesar'}
             </h2>
             <div className={styles.grid}>
-              {alternatives.map((event) => (
-                <EventCard key={event.id} event={event} />
-              ))}
+              {/* Seis bastan: sin resultados exactos no se enseña el catálogo entero. */}
+              {alternatives
+                .slice(0, results.length === 0 ? 6 : alternatives.length)
+                .map((event) => (
+                  <EventCard key={event.id} event={event} />
+                ))}
             </div>
           </section>
         ) : null}
 
-        <RecommendedForYou />
+        {/* «Recomendado» repetía las mismas sugerencias cuando no hubo resultados exactos (revisor r4). */}
+        {results.length === 0 && alternatives.length > 0 ? null : <RecommendedForYou />}
       </main>
     </>
   );

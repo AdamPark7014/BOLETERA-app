@@ -893,3 +893,27 @@
     color: #120e08;
   }
 }
+
+/* Tarjetas parejas (revisor r4: «precio a distinta altura, títulos de 7 líneas»): título en dos renglones como
+   máximo y el precio anclado abajo, así toda la fila termina a la misma altura. */
+.grid > li,
+.rail > li {
+  display: flex;
+}
+
+.cardBody {
+  flex: 1;
+}
+
+.cardTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.cardPrice {
+  margin-top: auto;
+  padding-top: 2px;
+}

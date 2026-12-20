@@ -283,8 +283,9 @@ export function EventStage({
                 )}&details=${encodeURIComponent(about || title)}&location=${encodeURIComponent([venueName, venueAddress, venueCity].filter(Boolean).join(', '))}`}
               target="_blank"
               rel="noreferrer"
+              aria-label="Agregar al calendario"
             >
-              Agregar al calendario
+              Calendario
             </a>
             {venueAddress || venueCity ? (
               <a
