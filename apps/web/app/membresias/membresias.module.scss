@@ -341,3 +341,12 @@
     align-self: center;
   }
 }
+
+/* Teléfono: la salida del estado vacío a lo ancho y de 48 px, como los demás botones dorados (revisión r15). */
+@media (max-width: 720px) {
+  .emptyAction.emptyAction {
+    align-self: stretch;
+    justify-content: center;
+    min-height: 48px;
+  }
+}
