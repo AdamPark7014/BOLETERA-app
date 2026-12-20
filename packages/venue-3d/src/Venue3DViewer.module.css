@@ -331,9 +331,23 @@
     margin-left: 0;
   }
 
-  /* Los filtros se acomodan en renglones: ninguno queda cortado ni escondido a la derecha. */
+  /* Cada barra en un solo renglón que se desliza de lado (revisión r9: en «Vista 3D» eran cuatro renglones de
+     botones antes de la escena). Termina con un desvanecido para que se note que hay más. */
   .levelBar {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+
+  .levelBar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* «17,599 asientos · rotación auto» es dato de técnico, no de quien compra. */
+  .topLeft > .meta {
+    display: none;
   }
 
   .levelBtn,

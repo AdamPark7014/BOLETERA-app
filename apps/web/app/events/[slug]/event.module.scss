@@ -2299,3 +2299,34 @@ button.textLink {
     }
   }
 }
+
+/* Paso de lugares en el teléfono (revisión r9: «cinco renglones de controles antes del mapa»): el selector
+   Plano / Vista 3D flota en la esquina inferior izquierda del recinto, como el de capas de un mapa, y el renglón
+   «1 Elige tus lugares» se va (la cabecera ya dice dónde estás y la barra de abajo, cuánto llevas). */
+@include bt.phone {
+  .steps {
+    display: none;
+  }
+
+  .mapCard .viewSwitch {
+    margin: 0 0 8px;
+  }
+
+  /* En «Vista 3D» la leyenda ocupa ese renglón: ahí el selector se queda arriba, en su lugar. */
+  .mapCard[data-view='plano'] .viewSwitch {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 6;
+    margin: 0;
+    padding: 3px;
+    gap: 2px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    background: rgba(10, 10, 12, 0.78);
+
+    button {
+      padding: 0 14px;
+    }
+  }
+}

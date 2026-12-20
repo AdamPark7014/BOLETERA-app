@@ -755,3 +755,48 @@
     mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
   }
 }
+
+/* «Elegir por lista» parecía texto muerto (revisión r9): en el teléfono es un botón de píldora a la derecha, en el
+   mismo renglón donde flota el selector Plano / Vista 3D de la ficha. */
+@media (max-width: 720px) {
+  .wrap[data-compact] .listPicker {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 0 12px 12px;
+
+    > :not(summary) {
+      align-self: stretch;
+    }
+
+    summary {
+      gap: 6px;
+      padding: 0 16px;
+      border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+      border-radius: 999px;
+      background: rgba(10, 10, 12, 0.78);
+      color: var(--text, #f5f5f7);
+      font-weight: 600;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::after {
+        content: '';
+        width: 7px;
+        height: 7px;
+        margin-top: -3px;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: rotate(45deg);
+      }
+    }
+
+    &[open] summary::after {
+      margin-top: 3px;
+      transform: rotate(-135deg);
+    }
+  }
+}

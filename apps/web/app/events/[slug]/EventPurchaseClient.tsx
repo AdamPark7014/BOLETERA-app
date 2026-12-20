@@ -1006,7 +1006,7 @@ export function EventPurchaseClient({
             </p>
           )}
 
-          <div className={styles.mapCard}>
+          <div className={styles.mapCard} data-view={view3d ? '3d' : 'plano'}>
             {!isGaOffer && hasSeatMap ? (
               <>
                 {/* El recinto se ve siempre, también en «Mejor lugar»: antes ese modo enseñaba un
