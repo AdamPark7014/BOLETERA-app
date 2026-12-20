@@ -148,6 +148,8 @@ struct EventoContenido: View {
     /// Avisa a la pantalla si la ficha se dibuja con el cartel a sangre (sistema v2): ella oculta la barra de navegación.
     var alHeroe: (Bool) -> Void = { _ in }
     @State private var espera: EsperaPeticion?
+    /// El mapa a pantalla completa (teléfono vertical): «Ver el mapa en pantalla completa» bajo el plano.
+    @State private var mapaCompleto = false
     @State private var medida: CGSize = .zero
     /// «Elegir boletos» de la barra de abajo: cada toque lleva al mapa (o a la lista de zonas).
     @State private var pulsoElegirBoletos = 0
@@ -247,6 +249,9 @@ struct EventoContenido: View {
         .refreshable { await modelo.cargar(api: sesion.comprador) }
         .sheet(item: $espera) { (peticion: EsperaPeticion) in
             EventoListaEsperaHoja(evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad)
+        }
+        .fullScreenCover(isPresented: $mapaCompleto) {
+            MapaPantallaCompleta(modelo: modelo, evento: evento)
         }
     }
 
@@ -554,6 +559,11 @@ struct EventoContenido: View {
             // la tarjeta seguía después de la leyenda (sin plegar) y «Elegir asientos» quedaba bajo la barra. Con letra normal la
             // disposición de una columna es igual a `.columnaBase` (banderas en `false`), así que iPhone vertical no cambia.
             MapaDeFicha(modelo: modelo, alto: altoMapa, disposicion: disposicion, pedirEspera: pedirEsperaDelMapa)
+            // Con teléfono vertical y letra normal, el mapa también se ve a pantalla completa, con la elección y la compra en una hoja
+            // de tres alturas. Debajo del plano: no le quita alto al plano de la primera pantalla.
+            if modelo.mapaUi.fase == .listo, disposicion.modo == .columna {
+                BotonMapaPantallaCompleta { mapaCompleto = true }
+            }
             EventoZonasView(
                 modelo: modelo,
                 evento: evento,

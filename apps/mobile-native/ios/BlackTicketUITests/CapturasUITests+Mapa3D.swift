@@ -9,7 +9,13 @@ import XCTest
 
 extension CapturasUITests {
 
+    /// El 3D de la ficha y, a continuación, el mapa a pantalla completa (otro archivo): los dos salen del mismo evento abierto.
     func flujoDelMapa3D() {
+        flujoDelMapa3DSolo()
+        flujoDelMapaCompleto()
+    }
+
+    private func flujoDelMapa3DSolo() {
         let tres = app.buttons.matching(NSPredicate(format: "label == %@", "3D")).firstMatch
         let plano = app.buttons.matching(NSPredicate(format: "label == %@", "Plano")).firstMatch
 
