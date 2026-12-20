@@ -667,3 +667,24 @@
 .emptyAction {
   @include bt.pill-primary;
 }
+
+/* Teléfono: un solo reloj. La tarjeta grande de «Apartado» y la píldora de los pasos decían lo mismo y se comían
+   casi 40 % de la primera pantalla (auditoría de procesos, 20-12-2026). Queda la píldora, con los pasos fijos arriba. */
+@include bt.phone {
+  .holdBarDesk {
+    display: none;
+  }
+
+  .steps {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--bg, #000);
+  }
+}
+
+/* Últimos dos minutos: la píldora del reloj se pone en rojo. */
+.clock[data-warn] {
+  border-color: rgba(255, 105, 97, 0.6);
+  color: #ff6961;
+}

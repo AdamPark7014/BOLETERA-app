@@ -642,6 +642,7 @@ function CheckoutForm() {
         onExpire={() => setHoldExpired(true)}
         onWarn={() => setHoldWarn(true)}
         warnSeconds={120}
+        className={styles.holdBarDesk}
       />
       <div className={styles.steps}>
         <div className={styles.stepsInner}>
@@ -663,7 +664,12 @@ function CheckoutForm() {
             <li aria-current="step">Pago</li>
             <li>Boletos</li>
           </ol>
-          <span className={styles.clock} role="timer" aria-label="Tiempo de apartado">
+          <span
+            className={styles.clock}
+            role="timer"
+            aria-label="Tiempo de apartado"
+            data-warn={!expired && remain <= 120 ? '' : undefined}
+          >
             {expired ? '00:00' : formatCountdown(remain)}
           </span>
         </div>
