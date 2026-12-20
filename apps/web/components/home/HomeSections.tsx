@@ -73,7 +73,10 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
           {place ? <span> · {place}</span> : null}
         </p>
         <div className={styles.heroActions}>
-          <Link href={`/events/${event.slug}`} className={styles.primary}>
+          <Link
+            href={stock.soldOut ? `/events/${event.slug}` : `/events/${event.slug}?comprar=1`}
+            className={styles.primary}
+          >
             {stock.soldOut ? 'Ver evento' : 'Comprar boletos'}
           </Link>
           {!stock.soldOut && price > 0 ? (
