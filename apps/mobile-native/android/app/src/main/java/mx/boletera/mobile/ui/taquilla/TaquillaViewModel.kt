@@ -11,8 +11,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mx.boletera.mobile.data.*
 import java.util.UUID
 
@@ -26,6 +28,8 @@ sealed interface Cotizacion {
         val subtotal: Double = total,
         val cargos: Double = 0.0,
         val impuestos: Double = 0.0,
+        /** Sin señal: el total sale de una cuenta del teléfono (no del servidor) y se confirma al enviar la venta. */
+        val estimado: Boolean = false,
     ) : Cotizacion {
         /** «$780.00 + cargo $120.00 + IVA $82.80»: de dónde sale el total. */
         fun desglose(): String = desgloseDeTotal(subtotal, cargos, impuestos, descuento)
@@ -184,6 +188,57 @@ class TaquillaViewModel(
     /** `clientSaleId` del cobro en curso: el mismo mientras la venta no cambie, para no cobrar doble. */
     private var intento: Pair<String, String>? = null
 
+    // ── Ola 2: comprador, lugares apartados, boleto en la mano, anular y vender sin señal ──
+
+    /** T2: nombre, correo y celular del comprador (opcionales). Son de UNA venta. */
+    var comprador by mutableStateOf(PosComprador())
+        private set
+    var hojaComprador by mutableStateOf(false)
+        private set
+
+    /** T8: los lugares apartados mientras la hoja de cobro está abierta. */
+    var apartado by mutableStateOf<EstadoApartado>(EstadoApartado.Ninguno)
+        private set
+    /** Reloj del contador de lugares apartados: avanza cada segundo mientras la hoja está abierta. */
+    var relojApartadoMs by mutableLongStateOf(System.currentTimeMillis())
+        private set
+    private var apartarJob: Job? = null
+
+    /** T5: ventas en efectivo que esperan señal para llegar al servidor (persisten aunque se cierre la app). */
+    private val cola = ColaOffline(AlmacenPrefsDeCola(contexto, userId))
+    var pendientes by mutableIntStateOf(cola.cantidad)
+        private set
+    /** Ventas guardadas que el servidor rechazó: hay que avisar a un supervisor, no se pierden. */
+    var rechazadas by mutableIntStateOf(cola.todas().count { it.error != null })
+        private set
+    var enviandoPendientes by mutableStateOf(false)
+        private set
+    private var enviarJob: Job? = null
+    /** Total por boleto de la última cotización normal de cada zona: sirve para estimar sin señal. */
+    private val porBoletoUltimo = mutableMapOf<String, Double>()
+
+    /** ¿El teléfono dice que no hay conexión? La pantalla lo avisa con [fijarConexion]. */
+    var sinConexion by mutableStateOf(false)
+        private set
+
+    /** T1/T4: los boletos de una orden para mandarlos por WhatsApp o correo (desde el éxito, el corte o «Entregar»). */
+    var envio by mutableStateOf<EnvioDeBoletos?>(null)
+        private set
+
+    /** T3: la venta que se quiere anular con el PIN del gerente. */
+    var anulacion by mutableStateOf<AnulacionPendiente?>(null)
+        private set
+    var anulando by mutableStateOf(false)
+        private set
+    var errorAnular by mutableStateOf<String?>(null)
+        private set
+    /** «Venta anulada…»: se enseña hasta que la persona lo cierra. */
+    var avisoAnulado by mutableStateOf<String?>(null)
+        private set
+    /** Una venta de «Últimas ventas» abierta para elegir qué hacer con ella (reenviar o anular). */
+    var ventaElegida by mutableStateOf<PosVentaReciente?>(null)
+        private set
+
     // ── Entregar ──
 
     var consulta by mutableStateOf("")
@@ -224,6 +279,8 @@ class TaquillaViewModel(
 
     init {
         if (turno != null) cargarFunciones()
+        // Ventas que quedaron guardadas sin señal (de antes de cerrar la app): se intentan enviar al entrar.
+        if (pendientes > 0) enviarPendientes()
     }
 
     // ───────────── Errores comunes ─────────────
@@ -386,6 +443,8 @@ class TaquillaViewModel(
         efectivoMixtoTexto = ""
         referenciaTarjeta = ""
         errorAutorizar = null
+        comprador = PosComprador()
+        hojaComprador = false
     }
 
     fun cambiarCantidad(delta: Int) {
@@ -559,11 +618,22 @@ class TaquillaViewModel(
                 val q = api.cotizar(f, z, n, seleccion, codigoPromo, forma)
                 cotizacion = cotizacionDe(q)
                 familiaCotizada = formaDeCotizacion(forma)
+                // Una venta normal (sin descuentos ni código) enseña cuánto cuesta un boleto de esta zona: sirve sin señal.
+                if (forma == MetodoPago.EFECTIVO && seleccion.isEmpty() && codigoPromo.isBlank() && cortesia == null) {
+                    VentaSinSenal.porBoleto(q.total, n)?.let { porBoletoUltimo[z] = it }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 val err = avisoDe(e, "No se pudo calcular el total.")
-                cotizacion = Cotizacion.Falla(err.mensaje)
+                // Sin señal y en efectivo se puede seguir vendiendo con un total estimado (T5).
+                val estimada = if (err.sinSenal) totalSinSenal(z, n) else null
+                if (estimada != null) {
+                    cotizacion = estimada
+                    familiaCotizada = "CASH"
+                } else {
+                    cotizacion = Cotizacion.Falla(err.mensaje)
+                }
             }
         }
     }
@@ -587,6 +657,7 @@ class TaquillaViewModel(
             motivoCortesia = c?.motivo.orEmpty(),
             pinGerente = c?.pin.orEmpty(),
             codigoPromo = if (c == null) codigoPromo else "",
+            comprador = comprador,
         )
     }
 
@@ -613,6 +684,8 @@ class TaquillaViewModel(
         // Tarjeta y mixto: la cifra que se teclea en la terminal del banco se confirma con el servidor antes de enseñarla
         // y, con la hoja abierta, se vuelve a confirmar sola cada 45 s (una confirmación vieja no vale).
         mantenerTotalConfirmado()
+        // T8: se apartan los lugares mientras se cobra.
+        apartarLugares()
     }
 
     /**
@@ -650,6 +723,8 @@ class TaquillaViewModel(
         claveVerificada = null
         momentoVerificadoMs = 0L
         verificando = false
+        // T8: los lugares apartados se devuelven al instante, no a los 5 minutos.
+        liberarLugares()
     }
 
     private fun claveActual(): String? = ventaActual()?.let { claveDeCotizacion(it) }
@@ -765,6 +840,30 @@ class TaquillaViewModel(
         val firma = venta.firma()
         val clientSaleId = intento?.takeIf { it.first == firma }?.second
             ?: UUID.randomUUID().toString().also { intento = firma to it }
+        // T5: el total salió de una cuenta del teléfono porque no hay señal: la venta va directo a la cola, sin esperar la red.
+        // Lo mismo si el teléfono ya dijo que no hay conexión y esta venta puede hacerse sin señal (no se espera a que la red falle).
+        if ((cotizacion as? Cotizacion.Lista)?.estimado == true || (sinConexion && VentaSinSenal.razonQueNoPuede(venta) == null)) {
+            guardarSinSenal(venta, total, clientSaleId, cambio)
+            return
+        }
+        // T8: no se cobra si otro aparato ya se quedó con esos lugares ni mientras se están apartando.
+        when (val a = apartado) {
+            is EstadoApartado.Ocupado -> {
+                errorCobro = a.mensaje
+                return
+            }
+            EstadoApartado.Apartando -> {
+                errorCobro = TaquillaApartados.APARTANDO
+                return
+            }
+            is EstadoApartado.Listo -> if (a.apartado.vencido(System.currentTimeMillis())) {
+                errorCobro = TaquillaApartados.VENCIDO
+                apartarLugares()
+                return
+            }
+            else -> Unit
+        }
+        val holdIds = apartado.activo?.holdIds.orEmpty()
         cobrando = true
         errorCobro = null
         val referencia = referenciaTarjeta.trim()
@@ -779,9 +878,13 @@ class TaquillaViewModel(
                     recibido = cambio?.recibido,
                     cambio = cambio?.cambio,
                     total = total,
+                    holdIds = holdIds,
                 )
                 intento = null
                 firmaCobradaEnTerminal = null
+                // Los lugares apartados los consumió la orden: no hay nada que liberar.
+                apartarJob?.cancel()
+                apartado = EstadoApartado.Ninguno
                 // Todo lo que se enseña sale de la ORDEN que creó el servidor: su total final, lo que pide en efectivo (`cashDue`)
                 // y un cambio que se calcula aquí (entregado − lo debido) y solo se contrasta con el del servidor.
                 val cierre = cierreDeVenta(
@@ -811,6 +914,7 @@ class TaquillaViewModel(
                     efectivoMixto = if (venta.metodo == MetodoPago.MIXTO) cierre.debidoEnEfectivo ?: venta.efectivoMixto else venta.efectivoMixto,
                     referencia = referencia.takeIf { it.isNotBlank() && venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia },
                     incidente = cierre.aviso != null && venta.metodo != MetodoPago.EFECTIVO,
+                    comprador = venta.comprador,
                 )
                 hojaCobro = false
                 Retroalimentacion.cobroListo(contexto)
@@ -819,6 +923,12 @@ class TaquillaViewModel(
                 throw e
             } catch (e: Throwable) {
                 val err = avisoDe(e, "No se pudo cobrar. Revisa la venta e inténtalo de nuevo.")
+                // Una venta en efectivo que no pudo llegar se guarda con su `clientSaleId` y se envía sola: el servidor no la
+                // cobra dos veces aunque la primera sí haya llegado (T5).
+                if (err.sinSenal && VentaSinSenal.razonQueNoPuede(venta) == null) {
+                    guardarSinSenal(venta, total, clientSaleId, cambio)
+                    return@launch
+                }
                 val api = e as? ApiException
                 errorCobro = when {
                     err.sinSenal -> "Sin señal. No sabemos si llegó el cobro: toca «Cobrar» otra vez, no se cobra doble."
@@ -828,6 +938,11 @@ class TaquillaViewModel(
                         if (yaCobroLaTerminal) firmaCobradaEnTerminal = firma
                         perderTurno(if (yaCobroLaTerminal) TurnoDeCaja.SIN_TURNO_TARJETA else TurnoDeCaja.SIN_TURNO)
                         null
+                    }
+                    // Los lugares apartados vencieron o ya no existen: se vuelven a apartar y se cobra otra vez (T8).
+                    TaquillaApartados.esApartadoVencido(e) -> {
+                        apartarLugares()
+                        TaquillaApartados.VENCIDO
                     }
                     // La tarjeta cobró de más: el servidor anuló la orden. Es un incidente; el siguiente intento es otra orden.
                     TotalConfirmado.esTarjetaCobroDeMas(err.mensaje) -> {
@@ -868,6 +983,7 @@ class TaquillaViewModel(
         mantenerJob?.cancel()
         verificando = false
         errorCobro = null
+        liberarLugares()
         avisoSinTurno = mensaje
         funciones = CargaPersonal.Cargando
         resumen = CargaPersonal.Cargando
@@ -881,11 +997,342 @@ class TaquillaViewModel(
     /** «Nueva venta»: vuelve a empezar conservando función y zona. */
     fun nuevaVenta() {
         exito = null
+        envio = null
         cantidad = 1
         tipos = emptyMap()
         limpiarExtrasDeVenta()
         recortarCantidad()
         cotizar()
+    }
+
+    // ───────────── Ola 2: comprador, lugares apartados, boleto en la mano, anular y vender sin señal ─────────────
+
+    // ── T2: comprador ──
+
+    fun abrirComprador() {
+        hojaComprador = true
+    }
+
+    fun cerrarComprador() {
+        hojaComprador = false
+    }
+
+    fun guardarComprador(nuevo: PosComprador) {
+        comprador = nuevo
+        hojaComprador = false
+    }
+
+    // ── T8: lugares apartados ──
+
+    /**
+     * Aparta los lugares de la venta al abrir la hoja de cobro y los renueva antes de que venzan (el servidor los guarda 5
+     * minutos y no tiene «extender»: se liberan y se vuelven a apartar). Sin señal no se aparta nada.
+     */
+    private fun apartarLugares() {
+        val t = terminal
+        val s = turno
+        val f = funcionId
+        val z = zonaId
+        if (t == null || s == null || f == null || z == null) return
+        if (!TaquillaApartados.aparta(t.id, s.sessionId, f, z)) return
+        if ((cotizacion as? Cotizacion.Lista)?.estimado == true) return
+        apartarJob?.cancel()
+        apartado = EstadoApartado.Apartando
+        val n = cantidad
+        apartarJob = viewModelScope.launch {
+            if (!pedirApartado(t.id, s.sessionId, f, z, n)) return@launch
+            while (hojaCobro) {
+                val ahora = System.currentTimeMillis()
+                relojApartadoMs = ahora
+                val a = apartado.activo ?: break
+                if (!cobrando && TaquillaApartados.debeRenovar(a, ahora)) {
+                    withContext(NonCancellable) { api.liberar(a.holdIds) }
+                    if (!pedirApartado(t.id, s.sessionId, f, z, n)) break
+                }
+                delay(1000)
+            }
+        }
+    }
+
+    /** Aparta. Devuelve false si no quedó apartado (otro aparato lo tomó, error o la hoja ya se cerró). */
+    private suspend fun pedirApartado(terminalId: String, sessionId: String, eventId: String, offerId: String, n: Int): Boolean {
+        try {
+            // Sin cancelar a medias: si la hoja se cierra con la petición en el aire, los lugares apartados se devuelven.
+            val a = withContext(NonCancellable) { api.apartar(terminalId, sessionId, eventId, offerId, n) }
+            if (!hojaCobro) {
+                withContext(NonCancellable) { api.liberar(a.holdIds) }
+                apartado = EstadoApartado.Ninguno
+                return false
+            }
+            apartado = EstadoApartado.Listo(a)
+            relojApartadoMs = System.currentTimeMillis()
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            avisoDe(e, TaquillaApartados.SIN_APARTAR)
+            apartado = if (TaquillaApartados.esOcupado(e)) EstadoApartado.Ocupado(TaquillaApartados.textoOcupado(n))
+            else EstadoApartado.SinApartar(TaquillaApartados.SIN_APARTAR)
+            return false
+        }
+    }
+
+    /** Devuelve los lugares apartados (cancelar el cobro o perder el turno). */
+    private fun liberarLugares() {
+        apartarJob?.cancel()
+        val ids = apartado.activo?.holdIds.orEmpty()
+        apartado = EstadoApartado.Ninguno
+        if (ids.isNotEmpty()) viewModelScope.launch { api.liberar(ids) }
+    }
+
+    /** Segundos que le quedan al apartado de la hoja, o null si no hay lugares apartados. */
+    fun segundosDeApartado(): Int? = apartado.activo?.segundosRestantes(relojApartadoMs)
+
+    // ── T5: vender sin señal ──
+
+    /**
+     * Total que se le dice al cliente sin señal: el de la cotización más reciente de esta zona o, si no hay, el precio de
+     * lista. Null si esta venta no se puede hacer sin señal (cortesía, código, tarjeta, boletos con descuento).
+     */
+    private fun totalSinSenal(zona: String, n: Int): Cotizacion.Lista? {
+        val venta = ventaActual() ?: return null
+        if (VentaSinSenal.razonQueNoPuede(venta) != null) return null
+        val oferta = funcionActual()?.ofertas?.firstOrNull { it.id == zona } ?: return null
+        val e = VentaSinSenal.estimar(null, porBoletoUltimo[zona], oferta.precio, n)
+        return Cotizacion.Lista(total = e.total, descuento = 0.0, estimado = true)
+    }
+
+    /** Guarda la venta en efectivo para enviarla cuando haya señal y le dice a la persona que ya puede entregar los boletos. */
+    private fun guardarSinSenal(venta: PosVenta, total: Double, clientSaleId: String, cambio: CambioEfectivo?) {
+        val t = terminal ?: return
+        val s = turno ?: return
+        val datos = cuerpoDeCobro(t.id, s.sessionId, userId, venta, clientSaleId, cambio?.recibido, cambio?.cambio, total)
+            .getJSONObject("checkoutData")
+        val zona = zonaActual()
+        val estimado = (cotizacion as? Cotizacion.Lista)?.estimado ?: true
+        cola.agregar(
+            VentaEnCola(
+                clientSaleId = clientSaleId,
+                terminalId = t.id,
+                sessionId = s.sessionId,
+                checkoutData = datos.toString(),
+                total = total,
+                estimado = estimado,
+                boletos = venta.cantidad,
+                resumen = "${venta.cantidad} × ${zona?.nombre.orEmpty()}".trim(),
+                creadaMs = System.currentTimeMillis(),
+                recibido = cambio?.recibido,
+                cambio = cambio?.cambio,
+            ),
+        )
+        refrescarCola()
+        intento = null
+        errorCobro = null
+        hojaCobro = false
+        verificarJob?.cancel()
+        mantenerJob?.cancel()
+        liberarLugares()
+        exito = ExitoVenta(
+            cobro = PosCobro(
+                orderId = "",
+                folio = "",
+                total = total,
+                boletos = venta.cantidad,
+                metodo = "CASH",
+                recibido = cambio?.recibido,
+                cambio = cambio?.cambio,
+            ),
+            metodo = MetodoPago.EFECTIVO,
+            recibido = cambio?.recibido,
+            cambio = cambio?.cambio,
+            aviso = null,
+            sinEnviar = true,
+            comprador = venta.comprador,
+        )
+        Retroalimentacion.cobroListo(contexto)
+        enviarPendientes()
+    }
+
+    private fun refrescarCola() {
+        pendientes = cola.cantidad
+        rechazadas = cola.todas().count { it.error != null }
+    }
+
+    /**
+     * Manda al servidor las ventas guardadas sin señal, de una en una (así se sabe cuál aceptó). Se repite cada 15 s mientras
+     * siga sin señal; las que el servidor rechazó se quedan marcadas hasta que alguien las revise. Seguro de repetir: el
+     * servidor no registra dos veces el mismo `clientSaleId`.
+     */
+    fun enviarPendientes(incluirRechazadas: Boolean = false) {
+        if (enviarJob?.isActive == true) return
+        if (cola.cantidad == 0) return
+        enviarJob = viewModelScope.launch {
+            var conSenal = enviarPasada(incluirRechazadas)
+            while (!conSenal && cola.todas().any { it.error == null }) {
+                delay(15_000)
+                conSenal = enviarPasada(false)
+            }
+            refrescarCola()
+        }
+    }
+
+    /** Una pasada por la cola. Devuelve false si se cortó por falta de señal o por un error del servidor (hay que reintentar). */
+    private suspend fun enviarPasada(incluirRechazadas: Boolean): Boolean {
+        val porEnviar = cola.todas().filter { incluirRechazadas || it.error == null }
+        if (porEnviar.isEmpty()) return true
+        var enviadas = 0
+        var primera = true
+        for (v in porEnviar) {
+            enviandoPendientes = true
+            try {
+                if (primera) {
+                    api.habilitarSinSenal(v.terminalId)
+                    primera = false
+                }
+                val r = api.enviarVentaGuardada(v.terminalId, v)
+                if (r.aceptada) {
+                    cola.quitar(v.clientSaleId)
+                    enviadas++
+                } else {
+                    cola.marcarRechazo(v.clientSaleId, motivoDeRechazoSync(r.errores))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val err = avisoDe(e, "El servidor no aceptó la venta.")
+                val api = e as? ApiException
+                when {
+                    err.sinSenal || (api != null && api.code >= 500) -> {
+                        cola.marcarIntento(v.clientSaleId)
+                        enviandoPendientes = false
+                        refrescarCola()
+                        return false
+                    }
+                    err.tipo == TipoErrorPersonal.SESION_VENCIDA -> {
+                        // La venta sigue guardada: al volver a entrar se envía.
+                        enviandoPendientes = false
+                        refrescarCola()
+                        return true
+                    }
+                    else -> cola.marcarRechazo(v.clientSaleId, err.mensaje)
+                }
+            } finally {
+                enviandoPendientes = false
+                refrescarCola()
+            }
+        }
+        if (enviadas > 0) {
+            // Lo vendido sin señal ya cuenta en el servidor: el inventario y el corte se ponen al día.
+            if (turno != null) {
+                cargarFunciones()
+                cargarResumen()
+            }
+        }
+        return true
+    }
+
+    /** La pantalla avisa si el teléfono tiene conexión. Al volver, se envía lo guardado y se recalcula un total estimado. */
+    fun fijarConexion(enLinea: Boolean) {
+        val volvio = sinConexion && enLinea
+        sinConexion = !enLinea
+        if (volvio) alVolverLaSenal()
+    }
+
+    /** ¿Se puede cobrar esta venta ahora aunque no haya señal? (efectivo con un total ya calculado, sin descuentos). */
+    fun puedeVenderSinSenal(): Boolean {
+        val venta = ventaActual() ?: return false
+        return cotizacion is Cotizacion.Lista && VentaSinSenal.razonQueNoPuede(venta) == null
+    }
+
+    /** La señal volvió: se intenta enviar lo guardado sin esperar los 15 s y un total estimado se pide otra vez al servidor. */
+    fun alVolverLaSenal() {
+        if (cola.cantidad > 0) enviarPendientes()
+        if ((cotizacion as? Cotizacion.Lista)?.estimado == true && !hojaCobro && exito == null) cotizar()
+    }
+
+    // ── T1 / T4: boleto en la mano ──
+
+    /** Abre la hoja para mandar los boletos de la orden por WhatsApp o correo; carga el recibo con sus códigos. */
+    fun pedirEnvio(orderId: String, folio: String, para: PosComprador) {
+        val t = terminal ?: return
+        if (orderId.isBlank()) return
+        envio = EnvioDeBoletos(orderId, folio, para, CargaPersonal.Cargando)
+        viewModelScope.launch {
+            val resultado: CargaPersonal<PosRecibo> = try {
+                CargaPersonal.Listo(api.recibo(orderId, t.id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                CargaPersonal.Falla(avisoDe(e, "No pudimos cargar los boletos. Inténtalo de nuevo."))
+            }
+            envio = envio?.takeIf { it.orderId == orderId }?.copy(recibo = resultado)
+        }
+    }
+
+    fun reintentarEnvio() {
+        val e = envio ?: return
+        pedirEnvio(e.orderId, e.folio, e.comprador)
+    }
+
+    fun cerrarEnvio() {
+        envio = null
+    }
+
+    // ── T3: anular con el PIN del gerente ──
+
+    /** Una venta de «Últimas ventas»: se abre para elegir reenviar o anular. */
+    fun elegirVenta(v: PosVentaReciente?) {
+        ventaElegida = v
+    }
+
+    fun pedirAnulacion(orderId: String, folio: String, total: Double, efectivo: Boolean) {
+        errorAnular = null
+        anulacion = AnulacionPendiente(orderId, folio, total, efectivo)
+    }
+
+    fun cancelarAnulacion() {
+        if (anulando) return
+        anulacion = null
+        errorAnular = null
+    }
+
+    fun confirmarAnulacion(motivo: String, pin: String) {
+        val a = anulacion ?: return
+        if (anulando || !puedeAnular(pin)) return
+        anulando = true
+        errorAnular = null
+        viewModelScope.launch {
+            try {
+                val estado = api.anular(a.orderId, turno?.sessionId, motivo, pin)
+                avisoAnulado = avisoDeAnulacion(estado, a.total, a.efectivo)
+                anulacion = null
+                ventaElegida = null
+                if (exito?.cobro?.orderId == a.orderId) {
+                    // La venta que se acaba de cobrar se anuló: se vuelve a una venta nueva.
+                    exito = null
+                    nuevaVenta()
+                }
+                Retroalimentacion.cobroListo(contexto)
+                cargarResumen()
+                cargarFunciones()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                // El PIN malo o bloqueado llega como 403 con su texto en español: se enseña tal cual.
+                errorAnular = if (e.code == 403 && e.message.contains("PIN", ignoreCase = true)) e.message
+                else avisoDe(e, "No se pudo anular la venta. Inténtalo de nuevo.").mensaje
+                Retroalimentacion.fallo(contexto)
+            } catch (e: Throwable) {
+                errorAnular = avisoDe(e, "No se pudo anular la venta. Inténtalo de nuevo.").mensaje
+                Retroalimentacion.fallo(contexto)
+            } finally {
+                anulando = false
+            }
+        }
+    }
+
+    fun descartarAvisoAnulado() {
+        avisoAnulado = null
     }
 
     // ───────────── Entregar ─────────────
@@ -904,6 +1351,16 @@ class TaquillaViewModel(
                 ordenes = CargaPersonal.Falla(avisoDe(e, "No se pudo buscar. Inténtalo de nuevo."))
             }
         }
+    }
+
+    /** T9: lo que leyó la cámara se busca como si se hubiera escrito. */
+    fun buscarPorLectura(lectura: String) {
+        val q = codigoParaBuscar(lectura)
+        if (q.length < 2) return
+        consulta = q
+        // Una lectura es de una orden concreta: se busca en todas las funciones, no solo en la del turno.
+        soloFuncionDelTurno = false
+        buscarOrdenes()
     }
 
     fun cambiarFiltroDeEntrega(soloLaDelTurno: Boolean) {
@@ -1019,6 +1476,8 @@ class TaquillaViewModel(
     }
 
     fun abrirCierre() {
+        // Con ventas sin enviar el efectivo del corte no cuadra con el servidor: primero se envían (T5).
+        if (pendientes > 0) return
         errorCierre = null
         pedirPin = false
         hojaCierre = true
@@ -1108,7 +1567,22 @@ data class ExitoVenta(
     val referencia: String? = null,
     /** La terminal del banco quedó con otra cifra que la orden (o el efectivo se ajustó): se lee ANTES que el total. */
     val incidente: Boolean = false,
+    /** T5: la venta se cobró sin señal y espera para enviarse (aún no hay orden en el servidor: ni folio ni recibo). */
+    val sinEnviar: Boolean = false,
+    /** T2: el comprador que se capturó en el cobro (para mandarle sus boletos sin volver a teclear). */
+    val comprador: PosComprador = PosComprador(),
 )
+
+/** T1/T4: los boletos de una orden y el recibo con sus códigos (cargando, listo o con falla). */
+data class EnvioDeBoletos(
+    val orderId: String,
+    val folio: String,
+    val comprador: PosComprador,
+    val recibo: CargaPersonal<PosRecibo>,
+)
+
+/** T3: la venta que se va a anular. `efectivo` dice si hay que devolver billetes. */
+data class AnulacionPendiente(val orderId: String, val folio: String, val total: Double, val efectivo: Boolean)
 
 /** Lo que se le dice a la persona cuando el servidor le devolvió un turno que ya estaba abierto. */
 /** `fondoPedido` es lo que tecleó la persona al abrir; si el turno ya tenía otro fondo, hay que decirle que el suyo no se aplicó. */

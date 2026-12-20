@@ -3,6 +3,28 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:00 (México) · claude-code · Taquilla Android ola 2: boleto en la mano, comprador, anular, sin señal, apartados (sin capturas, sin desplegar)
+
+Encargo del coordinador (hilo A-TAQUILLA, FALTANTES §2 T1–T9). Solo `ui/taquilla/*`, `data/Taquilla*.kt` y su prueba; la API no se tocó.
+- **T1** Tras cobrar: «Enviar boletos al cliente» → un PNG por boleto (QR del código del boleto, lugar, folio) por WhatsApp (al
+  número, si se capturó), correo u otra app. Lee el recibo `taquilla/receipt/:id`. Impresora Bluetooth: fuera (es de Adam).
+- **T2** Comprador opcional (nombre, celular, correo) en el cobro; el correo/celular solo se mandan si son válidos.
+- **T3** Anular venta con PIN de gerente (`taquilla/void`) desde el éxito y desde «Últimas ventas» del corte; avisa si hay que devolver efectivo.
+- **T4** «Reenviar boletos» en cada orden de Entregar (también las ya entregadas), mismo flujo que T1.
+- **T5** Sin señal solo en efectivo: la venta queda en una cola del teléfono (`boletera_taquilla_cola`) con su `clientSaleId`, se
+  envía una por una al volver la señal (idempotente, sin doble cobro), pastillas «N por enviar» en la cabecera y el corte, y
+  «Cerrar turno» queda apagado mientras haya pendientes. Total «estimado» cuando no hubo cotización.
+- **T8** Al abrir el cobro se apartan los lugares (`taquilla/holds`), cuenta «Lugares apartados · m:ss», se renuevan a <90 s, se
+  liberan al cancelar, y si otro aparato los toma el botón dice «Lugares ocupados».
+- **T9** Cámara en Entregar (QR/Code 128) con el botón de buscar; lectura → búsqueda de la orden. T7 (asiento exacto): **pendiente**
+  (depende del mapa de asientos de `ui/comprador`, de otro agente).
+- Pruebas: `./gradlew :app:testDebugUnitTest :app:assembleDebug` en un clon limpio de HEAD con mis archivos encima: 962 pruebas, 0
+  fallas (38 nuevas en `TaquillaOla2Test`); APK debug armado. `lint-movil`: sin colores sueltos nuevos míos.
+- **Sin capturas**: el emulador era de otro agente; guion en `C:\dev\datos\capataz\boletera-app\2026-12-20-ola2-taquilla-android\GUION-CAPTURAS.md`.
+  Hasta correrlo la nota del capataz no puede ser 10 y no sube a tiendas.
+- Pendiente de la API: `quickCheckout` no devuelve `accessToken`, así que el mensaje no lleva enlace público de la orden (solo imágenes).
+- Quedan sin hacer de la jerarquía v2: quitar el color por pestaña, «Abrir con $X» en turno y el pie fijo Efectivo/Tarjeta en Vender.
+
 ## 20-12-2026, 02:45 (México) · claude-code · api.blackticketapp.com sin el candado de pruebas
 
 Adam: «si» a quitar el candado solo de la API. Las apps chocaban con el portero, que se veía como «contraseña

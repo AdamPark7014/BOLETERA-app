@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -29,6 +30,7 @@ import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
+import mx.boletera.mobile.ui.comun.Ph
 
 /** Entregar: buscar una orden (folio, correo o nombre) y marcarla como entregada. */
 @Composable
@@ -36,6 +38,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
     val piel = LocalPiel.current
     val foco = LocalFocusManager.current
     val puedeBuscar = vm.consulta.trim().length >= 2
+    var escaneando by rememberSaveable { mutableStateOf(false) }
 
     // En tableta la búsqueda y la lista no se estiran de lado a lado: una columna centrada de 600 dp.
     ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
@@ -68,20 +71,21 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     unfocusedContainerColor = piel.superficie,
                 ),
             )
+            // Un solo botón en ese lugar: con algo escrito, buscar; con el campo vacío, escanear el boleto con la cámara (T9).
             Box(
                 Modifier
                     .size(AlturaBoton)
                     .background(if (puedeBuscar) ColorEntregar else piel.superficie, RoundedCornerShape(16.dp))
-                    .tocable("Buscar", puedeBuscar) {
+                    .tocable(if (puedeBuscar) "Buscar" else "Escanear boleto") {
                         foco.clearFocus()
-                        vm.buscarOrdenes()
+                        if (puedeBuscar) vm.buscarOrdenes() else escaneando = true
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.Search,
-                    contentDescription = "Buscar",
-                    tint = if (puedeBuscar) piel.sobreAcento else piel.tintaSuave,
+                    if (puedeBuscar) Icons.Outlined.Search else Ph.Camera,
+                    contentDescription = if (puedeBuscar) "Buscar" else "Escanear boleto",
+                    tint = if (puedeBuscar) piel.sobreAcento else ColorEntregar,
                     modifier = Modifier.size(30.dp),
                 )
             }
@@ -114,7 +118,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                 EstadoVacio(
                     Icons.Outlined.Inventory2,
                     "Busca la orden del cliente",
-                    "Escribe su folio, su correo o su nombre para entregarle sus boletos.",
+                    "Escribe su folio, su correo o su nombre, o toca la cámara para escanear su boleto.",
                     ColorEntregar,
                     modifier = Modifier.padding(vertical = 0.dp),
                 )
@@ -153,7 +157,14 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        items(visibles, key = { it.orderId }) { orden -> TarjetaDeOrden(orden) { vm.pedirEntrega(orden) } }
+                        items(visibles, key = { it.orderId }) { orden ->
+                            TarjetaDeOrden(
+                                orden,
+                                onEntregar = { vm.pedirEntrega(orden) },
+                                // T4: reenviar los boletos por WhatsApp o correo (no imprime: la impresora no está en este alcance).
+                                onEnviar = { vm.pedirEnvio(orden.orderId, orden.folio, compradorDeOrden(orden)) },
+                            )
+                        }
                         item { Spacer(Modifier.height(12.dp)) }
                     }
                 }
@@ -163,10 +174,19 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
     }
 
     vm.ordenPorEntregar?.let { orden -> HojaDeEntrega(vm, orden) }
+    if (escaneando) {
+        HojaEscanearOrden(
+            onLectura = { texto ->
+                escaneando = false
+                vm.buscarPorLectura(texto)
+            },
+            onCerrar = { escaneando = false },
+        )
+    }
 }
 
 @Composable
-private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit) {
+private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit, onEnviar: () -> Unit) {
     val piel = LocalPiel.current
     Column(
         Modifier
@@ -195,6 +215,11 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit) {
                 Texto("No hay nada que entregar. Avisa a tu supervisor o a soporte.", color = piel.tintaSuave)
             }
             else -> BotonGrande("Entregar boletos", onEntregar, fondo = ColorEntregar, tinta = piel.sobreAcento)
+        }
+        // T4: reenviar sus boletos (cliente que perdió el correo, o los quiere en su WhatsApp). También las ya entregadas.
+        if (orden.boletos.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            BotonContorno("Reenviar boletos", onEnviar, icono = Ph.Export, alto = 56.dp)
         }
     }
 }

@@ -341,6 +341,8 @@ data class PosVenta(
     val pinGerente: String = "",
     /** Código de descuento ya autorizado por el gerente. */
     val codigoPromo: String = "",
+    /** Nombre, correo y celular del comprador (opcionales). No entran en la firma: son la misma venta. */
+    val comprador: PosComprador = PosComprador(),
 ) {
     /** Dos ventas con la misma firma son la misma venta: reutilizan su `clientSaleId`. */
     fun firma(): String =
@@ -540,6 +542,7 @@ internal fun cuerpoDeCobro(
     recibido: Double?,
     cambio: Double?,
     total: Double? = null,
+    holdIds: List<String> = emptyList(),
 ): JSONObject {
     val datos = JSONObject()
         .put("eventId", venta.eventId)
@@ -572,6 +575,10 @@ internal fun cuerpoDeCobro(
     }
     val tipos = tiposDeCobroJson(venta.tipos)
     if (tipos.length() > 0) datos.put("buyerTypes", tipos)
+    // T8: los lugares que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.
+    if (holdIds.isNotEmpty()) datos.put("holdIds", JSONArray(holdIds))
+    // T2: el comprador, si lo dieron. Lo vacío no se manda.
+    agregarComprador(datos, venta.comprador)
     return JSONObject()
         .put("terminalId", terminalId)
         .put("sessionId", sessionId)
@@ -624,8 +631,9 @@ class TaquillaApi(private val api: ApiClient) {
         recibido: Double?,
         cambio: Double?,
         total: Double? = null,
+        holdIds: List<String> = emptyList(),
     ): PosCobro {
-        val cuerpo = cuerpoDeCobro(terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total)
+        val cuerpo = cuerpoDeCobro(terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total, holdIds)
         val cobro = parsePosCobro(api.post("taquilla/checkout", cuerpo))
         // Si el servidor no repite lo recibido, se conserva lo que se tecleó en pantalla. El cambio NO se rellena con el de
         // la pantalla: lo calcula el servidor con el total real de la orden y, si no lo manda, `cierreDeVenta` lo calcula.
@@ -671,6 +679,44 @@ class TaquillaApi(private val api: ApiClient) {
         val cuerpo = JSONObject().put("orderId", orderId).put("cashierId", cashierId)
         if (!terminalId.isNullOrBlank()) cuerpo.put("terminalId", terminalId)
         api.post("taquilla/willcall/fulfill", cuerpo)
+    }
+
+    // ── Ola 2: boleto en la mano, anular, apartar y vender sin señal ──
+
+    /** T1/T4: el recibo con el código de cada boleto, para compartirlo o reenviarlo. */
+    suspend fun recibo(orderId: String, terminalId: String): PosRecibo {
+        val raw = api.get("taquilla/receipt/${urlSegura(orderId)}?terminalId=${urlSegura(terminalId)}")
+        return parsePosRecibo(raw, orderId) ?: throw ApiException(0, "No pudimos leer el recibo.")
+    }
+
+    /** T3: anula la venta con el PIN del gerente. Devuelve el estado que dejó el servidor (REFUNDED, CANCELLED…). */
+    suspend fun anular(orderId: String, sessionId: String?, motivo: String, pin: String): String? {
+        val raw = api.post("taquilla/void", cuerpoDeAnulacion(orderId, sessionId, motivo, pin))
+        return runCatching { JSONObject(raw).optStringOrNull("status") }.getOrNull()
+    }
+
+    /** T8: aparta los lugares de la venta. 409 si otro aparato ya los tiene. */
+    suspend fun apartar(terminalId: String, sessionId: String, eventId: String, offerId: String, cantidad: Int): PosApartado {
+        val raw = api.post("taquilla/holds", TaquillaApartados.cuerpoApartar(terminalId, sessionId, eventId, offerId, cantidad))
+        return TaquillaApartados.apartadoDe(raw, System.currentTimeMillis())
+            ?: throw ApiException(0, "El servidor no apartó los lugares.")
+    }
+
+    /** Devuelve los lugares apartados. Un fallo no se enseña: el servidor los libera solo al vencer. */
+    suspend fun liberar(holdIds: List<String>) {
+        if (holdIds.isEmpty()) return
+        runCatching { api.post("taquilla/holds/release", TaquillaApartados.cuerpoLiberar(holdIds)) }
+    }
+
+    /** T5: marca la caja como «sin señal» antes de enviar lo guardado (el servidor la vuelve a poner en línea al sincronizar). */
+    suspend fun habilitarSinSenal(terminalId: String) {
+        runCatching { api.post("taquilla/offline/enable/${urlSegura(terminalId)}", JSONObject()) }
+    }
+
+    /** T5: manda UNA venta guardada. De una en una se sabe cuál aceptó el servidor y cuál no (el API solo cuenta). */
+    suspend fun enviarVentaGuardada(terminalId: String, venta: VentaEnCola): ResultadoEnvioCola {
+        val cuerpo = JSONObject().put("transactions", JSONArray().put(venta.transaccion()))
+        return parseResultadoEnvioCola(api.post("taquilla/offline/sync/${urlSegura(terminalId)}", cuerpo))
     }
 }
 

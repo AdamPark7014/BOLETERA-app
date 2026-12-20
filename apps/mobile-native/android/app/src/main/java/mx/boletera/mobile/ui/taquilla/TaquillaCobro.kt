@@ -36,6 +36,7 @@ import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
+import mx.boletera.mobile.ui.comun.Ph
 
 /** Lo que hace el botón fijo de abajo de la hoja de cobro, según el método. */
 private class AccionDeCobro(val texto: String, val habilitada: Boolean, val onClick: () -> Unit)
@@ -67,10 +68,17 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
     val faltaMixto = vm.faltaParaCobrar()
     val confirmado = vm.totalConfirmado
     val textoEspera = if (vm.verificando) TotalConfirmado.BOTON_CONFIRMANDO else TotalConfirmado.BOTON_SIN_CONFIRMAR
+    val sinSenalEstimado = cot.estimado
+    // T8: con los lugares ocupados por otro aparato, o mientras se apartan, el botón dice por qué no cobra.
+    val apartadoActual = vm.apartado
     val accion = when {
+        apartadoActual is EstadoApartado.Ocupado -> AccionDeCobro("Lugares ocupados", false) {}
+        apartadoActual == EstadoApartado.Apartando -> AccionDeCobro("Apartando lugares…", false) {}
         venta.cortesia -> AccionDeCobro("Registrar cortesía", true) { vm.confirmarCobro("") }
         !confirmado -> AccionDeCobro(textoEspera, false) {}
         // Un solo texto a cualquier tamaño de letra (A6-TAQUILLA-05): «Cobrar $450.00» cabe en un renglón también a 2.0.
+        venta.metodo == MetodoPago.EFECTIVO && sinSenalEstimado ->
+            AccionDeCobro("Cobrar ${dinero(total)} · sin señal", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
         venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro("Cobrar ${dinero(total)}", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
         venta.metodo == MetodoPago.MIXTO -> AccionDeCobro("Aprobada: registrar venta mixta", faltaMixto == null) { vm.confirmarCobro("", total) }
         else -> AccionDeCobro("Aprobada: registrar venta", true) { vm.confirmarCobro("", total) }
@@ -95,6 +103,8 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
+        // T8: lugares apartados con su cuenta regresiva (o por qué no se pudo apartar).
+        LineaDeApartado(vm)
         when {
             venta.cortesia -> {
                 Texto("Cortesía", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
@@ -201,7 +211,10 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                 DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
             }
         }
+        // T2: nombre, correo y celular del comprador (opcional): con ellos se le mandan sus boletos.
+        FilaDeComprador(vm)
     }
+    if (vm.hojaComprador) HojaComprador(vm)
 }
 
 /** «Cobro» y el selector de método: lo primero de la hoja (en horizontal, sin el título para ganar alto). */
@@ -246,7 +259,13 @@ internal fun DosColumnasSiApaisado(
 private fun EstadoDelTotal(vm: TaquillaViewModel) {
     val piel = LocalPiel.current
     val exige = exigeTotalConfirmado(vm.metodo, vm.cortesia != null)
+    val estimado = (vm.cotizacion as? Cotizacion.Lista)?.estimado == true
     when {
+        // Sin señal en efectivo se cobra con un total estimado: se dice, y se dice que el servidor lo confirma al enviar.
+        estimado -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Texto("Sin señal · reintentando…", color = piel.aviso, peso = FontWeight.SemiBold)
+            Texto(VentaSinSenal.TOTAL_ESTIMADO + " " + VentaSinSenal.SE_ENVIA_SOLA, color = piel.tintaSuave)
+        }
         vm.verificando -> Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(color = piel.acento, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
@@ -456,7 +475,17 @@ internal fun CampoDeAutorizacion(
  * tarjeta, el total cobrado. El folio y el resto del detalle van debajo, y «Nueva venta» queda fija abajo sin tapar nada.
  */
 @Composable
-internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntregar: (() -> Unit)? = null) {
+internal fun VentaCobradaScreen(
+    exito: ExitoVenta,
+    onNueva: () -> Unit,
+    onEntregar: (() -> Unit)? = null,
+    /** T1: mandar los boletos al cliente (WhatsApp, correo u otra app). Null si la venta aún no llega al servidor. */
+    onEnviar: (() -> Unit)? = null,
+    /** T3: anular esta venta con el PIN del gerente. Null si aún no hay orden. */
+    onAnular: (() -> Unit)? = null,
+    /** T5: ventas guardadas sin señal que esperan enviarse (con esta incluida). */
+    pendientes: Int = 0,
+) {
     val piel = LocalPiel.current
     val disp = rememberDisposicion()
     val cobro = exito.cobro
@@ -492,6 +521,10 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntreg
             color = if (hero.esCambio) piel.exito else piel.tinta,
             alineacion = TextAlign.Center,
         )
+        if (exito.sinEnviar) {
+            Spacer(Modifier.height(10.dp))
+            Pastilla(VentaSinSenal.textoPendientes(maxOf(1, pendientes)) + " · sin señal", piel.aviso, conPunto = true)
+        }
     }
     val detalle: @Composable ColumnScope.() -> Unit = {
         exito.aviso?.takeIf { !exito.incidente }?.let {
@@ -517,9 +550,19 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntreg
             }
             exito.referencia?.let { FilaMonto("Referencia", it) }
             Spacer(Modifier.height(6.dp))
-            Texto("Folio", color = piel.tintaSuave)
-            // Monoespaciado y en una línea: la O y el 0 se distinguen y el folio nuevo (ORD-XXXX-XXXX-XXXX) no se parte.
-            Folio(cobro.folio, Modifier.fillMaxWidth().padding(top = 2.dp), tamano = cifra(26f), peso = FontWeight.Bold)
+            if (exito.sinEnviar) {
+                // Todavía no hay orden en el servidor: ni folio ni recibo. Se dice qué sigue, sin alarmar.
+                Texto("Venta guardada en este teléfono", peso = FontWeight.SemiBold)
+                Texto(
+                    "Entrega los boletos como siempre. " + VentaSinSenal.SE_ENVIA_SOLA +
+                        " El total final lo fija el servidor al recibirla.",
+                    color = piel.tintaSuave,
+                )
+            } else {
+                Texto("Folio", color = piel.tintaSuave)
+                // Monoespaciado y en una línea: la O y el 0 se distinguen y el folio nuevo (ORD-XXXX-XXXX-XXXX) no se parte.
+                Folio(cobro.folio, Modifier.fillMaxWidth().padding(top = 2.dp), tamano = cifra(26f), peso = FontWeight.Bold)
+            }
         }
     }
 
@@ -534,7 +577,7 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntreg
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center, content = detalle)
                 Spacer(Modifier.height(10.dp))
-                AccionesDeExito(onNueva, onEntregar)
+                AccionesDeExito(onNueva, onEntregar, onEnviar, onAnular)
             }
         }
     } else {
@@ -551,7 +594,7 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntreg
                     Spacer(Modifier.height(24.dp))
                 }
                 Column(Modifier.fillMaxWidth().background(piel.superficie).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                    AccionesDeExito(onNueva, onEntregar)
+                    AccionesDeExito(onNueva, onEntregar, onEnviar, onAnular)
                 }
             }
         }
@@ -559,14 +602,22 @@ internal fun VentaCobradaScreen(exito: ExitoVenta, onNueva: () -> Unit, onEntreg
 }
 
 /**
- * Lo que sigue después de cobrar: «Nueva venta» (lo más común) y, aparte, «Entregar boletos» de esta misma orden, sin
- * volver a buscar el folio (TQ-A4-21).
+ * Lo que sigue después de cobrar: «Nueva venta» (lo más común) y, aparte, mandar los boletos al cliente (T1), «Entregar» de esta
+ * misma orden sin volver a buscar el folio (TQ-A4-21) y «Anular» (T3, con el PIN del gerente). Lo menos común, más chico.
  */
 @Composable
-private fun AccionesDeExito(onNueva: () -> Unit, onEntregar: (() -> Unit)?) {
+private fun AccionesDeExito(onNueva: () -> Unit, onEntregar: (() -> Unit)?, onEnviar: (() -> Unit)?, onAnular: (() -> Unit)?) {
+    val piel = LocalPiel.current
     BotonGrande("Nueva venta", onClick = onNueva, alto = AlturaBotonPrincipal)
-    if (onEntregar != null) {
+    if (onEnviar != null) {
         Spacer(Modifier.height(8.dp))
-        BotonContorno("Entregar boletos de esta orden", onEntregar, color = ColorEntregar)
+        BotonContorno("Enviar boletos al cliente", onEnviar, color = piel.acento, icono = Ph.Export)
+    }
+    if (onEntregar != null || onAnular != null) {
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onEntregar != null) BotonContorno("Entregar boletos", onEntregar, Modifier.weight(1f), color = piel.tinta, alto = 56.dp)
+            if (onAnular != null) BotonContorno("Anular venta", onAnular, Modifier.weight(1f), color = piel.peligro, alto = 56.dp)
+        }
     }
 }

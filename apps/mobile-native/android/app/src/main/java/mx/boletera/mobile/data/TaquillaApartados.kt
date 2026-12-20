@@ -1,0 +1,98 @@
+package mx.boletera.mobile.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+// T8: apartar los lugares al abrir el cobro. Mientras el cajero cobra, ningún otro aparato (ni la web) vende esos boletos.
+// El servidor guarda el apartado 5 minutos; aquí se cuenta el tiempo, se renueva antes de que venza y se libera al cancelar.
+// Mismo contrato que iOS (`TaquillaApartados`): `POST taquilla/holds`, `POST taquilla/holds/release` y `holdIds` en la orden.
+
+/** Lo que apartó el servidor y hasta cuándo (reloj del teléfono, en ms). */
+data class PosApartado(val holdIds: List<String>, val venceMs: Long) {
+    fun segundosRestantes(ahoraMs: Long): Int = ((venceMs - ahoraMs) / 1000L).toInt().coerceAtLeast(0)
+    fun vencido(ahoraMs: Long): Boolean = venceMs <= ahoraMs
+}
+
+/** En qué va el apartado de la venta que se está cobrando. */
+sealed interface EstadoApartado {
+    /** Todavía no se apartó (hoja cerrada o venta de cortesía/tarjeta sin asientos que cuidar). */
+    data object Ninguno : EstadoApartado
+    data object Apartando : EstadoApartado
+    data class Listo(val apartado: PosApartado) : EstadoApartado
+
+    /** Otro aparato ya tomó esos lugares: no se puede cobrar. */
+    data class Ocupado(val mensaje: String) : EstadoApartado
+
+    /** No se pudo apartar (sin señal, error del servidor): el cobro sigue, pero otro aparato podría vender esos lugares. */
+    data class SinApartar(val mensaje: String) : EstadoApartado
+
+    /** Lo apartado, o null si no hay lugares apartados ahora. */
+    val activo: PosApartado? get() = (this as? Listo)?.apartado
+}
+
+object TaquillaApartados {
+    /** Con menos de 90 s de vida el apartado se renueva (el servidor no tiene «extender»: se libera y se aparta de nuevo). */
+    const val RENOVAR_FALTANDO_S = 90
+
+    /** Lo que dura un apartado si el servidor no lo dice (300 s en el API). */
+    const val SEGUNDOS_POR_OMISION = 300
+
+    /** Del último minuto en adelante el contador se pone ámbar: el color solo acompaña, el texto lo dice igual. */
+    const val ULTIMO_MINUTO_S = 60
+
+    const val APARTANDO = "Apartando tus lugares…"
+    const val SIN_APARTAR = "No pudimos apartar los lugares. Puedes cobrar, pero otro aparato podría vender esos boletos."
+    const val VENCIDO = "Los lugares apartados vencieron y se volvieron a apartar. Toca «Cobrar» otra vez."
+
+    fun textoOcupado(cantidad: Int): String =
+        if (cantidad == 1) "Otro aparato ya tomó ese lugar. Elige otro o cambia la zona."
+        else "Otro aparato ya tomó esos lugares. Baja la cantidad o cambia la zona."
+
+    /** Cuerpo de `POST taquilla/holds` por zona y cantidad. */
+    internal fun cuerpoApartar(terminalId: String, sessionId: String, eventId: String, offerId: String, cantidad: Int): JSONObject =
+        JSONObject()
+            .put("terminalId", terminalId)
+            .put("sessionId", sessionId)
+            .put("eventId", eventId)
+            .put("offerId", offerId)
+            .put("quantity", cantidad)
+
+    internal fun cuerpoLiberar(ids: List<String>): JSONObject = JSONObject().put("holdIds", JSONArray(ids))
+
+    /** El apartado a partir de la respuesta (`{holdIds, expiresAt, ttlSeconds}`); null si el servidor no devolvió ningún id. */
+    internal fun apartadoDe(raw: String, ahoraMs: Long): PosApartado? {
+        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        val arr = o.optJSONArray("holdIds") ?: return null
+        val ids = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+        if (ids.isEmpty()) return null
+        val ttl = o.optInt("ttlSeconds", 0).let { if (it > 0) it else SEGUNDOS_POR_OMISION }
+        return PosApartado(ids, ahoraMs + ttl * 1000L)
+    }
+
+    /** ¿Toca renovar? Faltan menos de [RENOVAR_FALTANDO_S] s (o ya venció). */
+    fun debeRenovar(apartado: PosApartado, ahoraMs: Long): Boolean = apartado.segundosRestantes(ahoraMs) <= RENOVAR_FALTANDO_S
+
+    /** «Lugares apartados · 4:32». Los segundos van siempre con dos dígitos para que el reloj no baile. */
+    fun etiqueta(segundos: Int): String {
+        val s = segundos.coerceAtLeast(0)
+        return "Lugares apartados · ${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+    }
+
+    fun enUltimoMinuto(segundos: Int): Boolean = segundos <= ULTIMO_MINUTO_S
+
+    /** 409 del servidor: «Seat … held by another user», «Only N of M tickets available…». */
+    fun esOcupado(e: Throwable): Boolean = (e as? ApiException)?.code == 409
+
+    /** 400 al cobrar con apartados que ya no existen («Some holds expired or missing», «Invalid or expired holds»). */
+    fun esApartadoVencido(e: Throwable): Boolean {
+        val api = e as? ApiException ?: return false
+        return api.code == 400 && api.message.contains("hold", ignoreCase = true)
+    }
+
+    /**
+     * ¿Esta venta aparta lugares? Solo una venta con zona y cantidad. La cortesía también aparta (el boleto existe igual); lo
+     * que no aparta es una venta ya cobrada sin señal, que se manda con su propio `clientSaleId`.
+     */
+    fun aparta(terminalId: String?, sessionId: String?, eventId: String?, offerId: String?): Boolean =
+        !terminalId.isNullOrBlank() && !sessionId.isNullOrBlank() && !eventId.isNullOrBlank() && !offerId.isNullOrBlank()
+}

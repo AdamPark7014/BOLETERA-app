@@ -54,10 +54,18 @@ internal fun VenderScreen(
 ) {
     val exito = vm.exito
     if (exito != null) {
+        val orden = exito.cobro.orderId.takeIf { it.isNotBlank() && !exito.sinEnviar }
         VentaCobradaScreen(
             exito,
             onNueva = vm::nuevaVenta,
-            onEntregar = exito.cobro.folio.takeIf { it.isNotBlank() }?.let { folio -> { onEntregarOrden(folio) } },
+            onEntregar = exito.cobro.folio.takeIf { it.isNotBlank() && !exito.sinEnviar }?.let { folio -> { onEntregarOrden(folio) } },
+            // T1: los boletos al cliente, con los datos que se capturaron en el cobro.
+            onEnviar = orden?.let { id -> { vm.pedirEnvio(id, exito.cobro.folio, exito.comprador) } },
+            // T3: anular con el PIN del gerente, sin salir de la pantalla.
+            onAnular = orden?.let { id ->
+                { vm.pedirAnulacion(id, exito.cobro.folio, exito.cobro.total, exito.metodo == MetodoPago.EFECTIVO && !exito.cortesia) }
+            },
+            pendientes = vm.pendientes,
         )
         return
     }
@@ -516,6 +524,10 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: B
     val cot = vm.cotizacion
     val total = vm.totalVenta()
     val cortesia = vm.cortesia != null
+    // Sin señal y en efectivo se sigue vendiendo con un total estimado (T5): la barra lo dice y el botón cobra.
+    val estimado = (cot as? Cotizacion.Lista)?.estimado == true
+    // También sin señal pero con el total ya calculado (efectivo, sin descuentos): se cobra y la venta queda guardada.
+    val sinSenalOk = !enLinea && !estimado && vm.puedeVenderSinSenal()
     val texto = textoDeCobrar(
         hayZona = vm.zonaActual() != null,
         avisoDeTipos = vm.avisoDeTipos() != null,
@@ -533,10 +545,20 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: B
         ) {
             when {
                 cot is Cotizacion.Falla -> Texto(cot.mensaje, color = piel.aviso, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
-                !enLinea -> Texto("Sin señal: no se puede cobrar hasta que vuelva.", color = piel.aviso, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
+                !enLinea && !estimado && !sinSenalOk -> Texto(
+                    "Sin señal · reintentando… ${VentaSinSenal.SOLO_EFECTIVO}",
+                    color = piel.aviso,
+                    maxLineas = 2,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
                 cot is Cotizacion.Lista -> {
                     Texto(
-                        if (cortesia) "Cortesía: sin cobro (valor ${dinero(cot.total)})" else cot.desglose().sinCifrasHuerfanas(),
+                        when {
+                            estimado -> "Sin señal · total estimado. " + VentaSinSenal.SE_ENVIA_SOLA
+                            sinSenalOk -> "Sin señal · " + VentaSinSenal.SE_ENVIA_SOLA
+                            cortesia -> "Cortesía: sin cobro (valor ${dinero(cot.total)})"
+                            else -> cot.desglose().sinCifrasHuerfanas()
+                        },
                         color = piel.tintaSuave,
                         maxLineas = 2,
                         modifier = Modifier.padding(bottom = 6.dp),
@@ -559,9 +581,13 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, conCantidad: B
             val botonCobrar: @Composable (Modifier) -> Unit = { m ->
                 BotonGrande(
                     // Sin señal el botón apagado no enseña un precio sin confirmar: dice por qué está apagado (A6-TAQUILLA-15).
-                    texto = if (!enLinea && cot !is Cotizacion.Falla && vm.zonaActual() != null) "Sin señal" else texto,
+                    texto = when {
+                        !enLinea && !estimado && !sinSenalOk && cot !is Cotizacion.Falla && vm.zonaActual() != null -> VentaSinSenal.PIE_REINTENTANDO
+                        (estimado || sinSenalOk) && total != null -> "Cobrar ${dinero(total)} · sin señal"
+                        else -> texto
+                    },
                     onClick = if (cot is Cotizacion.Falla) vm::cotizar else vm::abrirCobro,
-                    habilitado = cot is Cotizacion.Falla || (total != null && enLinea),
+                    habilitado = cot is Cotizacion.Falla || (total != null && (enLinea || estimado || sinSenalOk)),
                     alto = AlturaBotonPrincipal,
                     modifier = m,
                 )

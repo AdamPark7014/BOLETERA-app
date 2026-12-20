@@ -108,6 +108,8 @@ fun TaquillaApp(
         }
     }
     BackHandler(enabled = verPerfil) { verPerfil = false }
+    // T5: la ViewModel sabe si hay conexión; al volver, envía lo guardado sin señal.
+    LaunchedEffect(enLinea) { vm.fijarConexion(enLinea) }
 
     val hayTurno = vm.turno != null
     val cobroTerminado = vm.exito != null
@@ -129,14 +131,20 @@ fun TaquillaApp(
     Scaffold(
         containerColor = piel.fondo,
         topBar = {
-            Cabecera(
-                titulo = if (verPerfil) "Perfil" else tituloDeCaja(vm.terminal?.nombre, session.userName(), hayTurno),
-                enLinea = enLinea,
-                iniciales = iniciales(session.userName() ?: session.userEmail()),
-                verPerfil = verPerfil,
-                compacta = disp.apaisado,
-                onPerfil = { verPerfil = !verPerfil },
-            )
+            Column {
+                Cabecera(
+                    titulo = if (verPerfil) "Perfil" else tituloDeCaja(vm.terminal?.nombre, session.userName(), hayTurno),
+                    enLinea = enLinea,
+                    iniciales = iniciales(session.userName() ?: session.userEmail()),
+                    verPerfil = verPerfil,
+                    compacta = disp.apaisado,
+                    pendientes = vm.pendientes,
+                    rechazadas = vm.rechazadas,
+                    onPerfil = { verPerfil = !verPerfil },
+                )
+                // T3: «Venta anulada…» se queda hasta que la persona lo cierra (dice si hay que devolver dinero).
+                vm.avisoAnulado?.let { AvisoAnulado(it, vm::descartarAvisoAnulado) }
+            }
         },
         bottomBar = {
             if (mostrarNavegacion && !disp.usarRiel) {
@@ -193,6 +201,10 @@ fun TaquillaApp(
     if (hayTurno && !verPerfil) {
         vm.retomado?.let { HojaTurnoRetomado(vm, it) }
     }
+    // Ola 2: enviar boletos (T1/T4), anular (T3) y el detalle de una venta del corte, desde cualquier pestaña.
+    vm.envio?.let { HojaEnviarBoletos(vm, it) }
+    vm.anulacion?.let { HojaAnular(vm, it) }
+    vm.ventaElegida?.let { HojaVentaReciente(vm, it) }
 }
 
 /** Cifras del turno para el Perfil: desde cuándo, cuántas ventas y cuánto. */
@@ -240,6 +252,8 @@ private fun Cabecera(
     iniciales: String,
     verPerfil: Boolean,
     compacta: Boolean,
+    pendientes: Int,
+    rechazadas: Int,
     onPerfil: () -> Unit,
 ) {
     val piel = LocalPiel.current
@@ -283,6 +297,11 @@ private fun Cabecera(
         if (!enLinea) {
             Spacer(Modifier.width(8.dp))
             if (soloIcono) IndicadorSinSenal() else Pastilla("Sin señal", piel.aviso, conPunto = true)
+        }
+        // T5: lo vendido sin señal que aún no llega al servidor.
+        if (pendientes > 0 || rechazadas > 0) {
+            Spacer(Modifier.width(8.dp))
+            PastillasDeCola(pendientes, rechazadas)
         }
         if (!verPerfil) {
             Spacer(Modifier.width(12.dp))

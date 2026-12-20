@@ -1,6 +1,7 @@
 package mx.boletera.mobile.ui.taquilla
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.Ph
 
 /** Corte: lo que lleva el turno y el cierre con el efectivo contado. */
 @Composable
@@ -103,7 +106,8 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Texto("Efectivo que debe haber en caja", color = piel.tintaSuave, alineacion = TextAlign.Center)
-                Monto(dinero(r.efectivoEsperado), tamano = 52.sp, color = ColorCorte)
+                // v2: la cifra que importa va en la tinta normal y más grande (56 sp); el color de la pestaña no la tiñe.
+                Monto(dinero(r.efectivoEsperado), tamano = 56.sp, color = piel.tinta)
             }
             Spacer(Modifier.height(14.dp))
             // Las acciones del corte van arriba, sin desplazar (TQ-A4-12): «Cerrar turno» es lo principal.
@@ -111,10 +115,25 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
             BotonGrande(
                 "Cerrar turno",
                 onClick = vm::abrirCierre,
+                // Con ventas sin enviar el efectivo no cuadra con el servidor: primero se envían (T5).
+                habilitado = vm.pendientes == 0,
                 fondo = ColorCorte,
                 tinta = piel.sobreAcento,
                 alto = AlturaBotonPrincipal,
             )
+            if (vm.pendientes > 0) {
+                Spacer(Modifier.height(8.dp))
+                Texto(VentaSinSenal.textoNoCerrar(vm.pendientes), color = piel.aviso, peso = FontWeight.SemiBold)
+                if (vm.rechazadas > 0) {
+                    Texto(
+                        "${vm.rechazadas} ${if (vm.rechazadas == 1) "no la aceptó" else "no las aceptó"} el servidor: avisa a tu supervisor.",
+                        color = piel.peligro,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                BotonContorno("Enviar ahora", onClick = { vm.enviarPendientes(incluirRechazadas = true) }, habilitado = !vm.enviandoPendientes, color = piel.aviso, icono = Ph.ArrowsClockwise)
+            }
             Spacer(Modifier.height(10.dp))
             // «Retirar efectivo» saca dinero de la caja a media jornada (pide el PIN del gerente).
             BotonContorno("Retirar efectivo de la caja", onClick = vm::abrirRetiro, icono = Icons.Outlined.Savings, color = ColorCorte)
@@ -127,6 +146,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 FilaMonto("Total vendido", dinero(r.ventaTotal), color = ColorCorte, grande = true)
                 FilaMonto("Ventas", r.transacciones.toString())
                 if (r.cortesias > 0) FilaMonto("Cortesías", r.cortesias.toString())
+                if (vm.pendientes > 0) FilaMonto("Por enviar (sin señal)", vm.pendientes.toString(), color = piel.aviso)
             }
         }
         val ventas: @Composable ColumnScope.() -> Unit = {
@@ -166,14 +186,20 @@ private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
         etiquetaDeMetodoDeVenta(v, vm.mixtoDe(v.orderId)),
         vm.referenciaDe(v.orderId)?.let { "ref. $it" },
     ).joinToString(" · ")
+    // T3/T4: tocar una venta abre qué hacer con ella (reenviar sus boletos o anularla con el PIN del gerente).
+    val alTocar = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 56.dp)
+        .clickable(role = Role.Button, onClickLabel = "Ver la venta ${v.folio}") { vm.elegirVenta(v) }
+        .padding(vertical = 8.dp)
     if (LocalDensity.current.fontScale > 1.3f) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Column(alTocar) {
             Folio(v.folio, Modifier.fillMaxWidth())
             Texto(detalle, color = piel.tintaSuave)
             Monto(dinero(v.total), tamano = 22.sp)
         }
     } else {
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(alTocar, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Folio(v.folio, Modifier.fillMaxWidth())
                 Texto(detalle, color = piel.tintaSuave)
