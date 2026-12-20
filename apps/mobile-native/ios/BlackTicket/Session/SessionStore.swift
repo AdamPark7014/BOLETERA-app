@@ -394,6 +394,8 @@ final class SessionStore {
             almacen.borrar(Clave.ultimaCuenta)
             AlmacenCartera(almacen: almacen).borrarTodo()
             AlmacenCompra(almacen: almacen).borrarTodo()
+            // Los guardados con el corazón son de la cuenta: otra persona en este teléfono no debe ver los de la anterior.
+            GuardadosModelo.compartido.olvidar()
         }
     }
 

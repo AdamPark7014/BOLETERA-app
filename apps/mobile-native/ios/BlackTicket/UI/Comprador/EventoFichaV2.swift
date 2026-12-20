@@ -78,11 +78,14 @@ struct EventoHeroeV2: View {
 struct EventoBotonVidrio: View {
     let icono: String
     let etiqueta: String
+    /// El corazón de guardados se rellena y se enciende en oro al estar guardado.
+    var relleno = false
+    var tinta: Color? = nil
     var accion: (() -> Void)? = nil
 
     private var cara: some View {
-        IconoBT(icono, tam: 22, relleno: false)
-            .foregroundStyle(BtTemas.noche.text1)
+        IconoBT(icono, tam: 22, relleno: relleno)
+            .foregroundStyle(tinta ?? BtTemas.noche.text1)
             .frame(width: BtTamano.tactilMinimo - 4, height: BtTamano.tactilMinimo - 4)
             // Más oscuro que el vidrio común: con la franja del color de la pantalla (Marfil, crema) detrás, el vidrio fino se veía gris
             // claro con el ícono blanco casi perdido (captura de CI 20-12).
@@ -105,18 +108,27 @@ struct EventoBotonVidrio: View {
 
 /// Los botones de arriba de la ficha con el cartel a sangre: volver a la izquierda; asistente y compartir a la derecha.
 struct EventoBarraFlotante: View {
+    @Environment(SessionStore.self) private var sesion
     let evento: EventoCatalogo
     let conAsistente: Bool
     let alVolver: () -> Void
     let alAsistente: () -> Void
 
     var body: some View {
+        let guardado: Bool = GuardadosModelo.compartido.estaGuardado(evento.id)
         HStack(spacing: Esp.s) {
             EventoBotonVidrio(icono: "ph_caret_left", etiqueta: "Volver", accion: alVolver)
             Spacer(minLength: 0)
             if conAsistente {
                 EventoBotonVidrio(icono: "ph_sparkle", etiqueta: "Preguntar sobre este evento", accion: alAsistente)
             }
+            EventoBotonVidrio(
+                icono: "ph_heart",
+                etiqueta: guardado ? "Quitar de guardados" : "Guardar evento",
+                relleno: guardado,
+                tinta: guardado ? BtTemas.noche.gold : nil,
+                accion: { GuardadosModelo.compartido.alternar(evento.id, api: sesion.comprador) }
+            )
             ShareLink(
                 item: Configuracion.urlEvento(slug: evento.slug),
                 subject: Text(evento.title),

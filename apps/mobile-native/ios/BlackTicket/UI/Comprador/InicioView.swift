@@ -629,6 +629,7 @@ struct InicioContenido: View {
                                 CarteleraTarjetaCompacta(evento: evento, ancho: anchoTarjeta)
                             }
                             .buttonStyle(EstiloPresionado())
+                            .conCorazon(evento.id, titulo: evento.title, margen: 2)
                         }
                     }
                 }

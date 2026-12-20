@@ -79,6 +79,10 @@ struct CompradorRaizView: View {
         .task(id: nav.versionBoletos) { await nav.refrescarCuenta(api: sesion.comprador) }
         // La versión mínima: al abrir y al volver a la app (como mucho cada 30 min, ver `comprobarVersion`).
         .task { await nav.comprobarVersion(api: sesion.comprador) }
+        // Los guardados con el corazón: al abrir (y al entrar con otra cuenta) se ponen al día con la cuenta.
+        .task(id: sesion.usuario?.id) {
+            await GuardadosModelo.compartido.sincronizar(api: sesion.comprador, usuarioId: sesion.usuario?.id)
+        }
         .onChange(of: escena) { _, nueva in
             if nueva == .active { Task { await nav.comprobarVersion(api: sesion.comprador) } }
         }
@@ -127,6 +131,7 @@ struct PerfilCompradorView: View {
     @State private var verCompras = false
     @State private var verTransferencias = false
     @State private var verDatos = false
+    @State private var verGuardados = false
 
     private var ventasActivas: Int {
         CompradorLogica.ventasActivas(nav.ventas ?? [])
@@ -164,6 +169,12 @@ struct PerfilCompradorView: View {
                 accion: { verTransferencias = true }
             ),
             DatosFila(
+                titulo: "Guardados",
+                icono: "ph_heart",
+                subtitulo: subtituloDeGuardados,
+                accion: { verGuardados = true }
+            ),
+            DatosFila(
                 titulo: "Mis ventas en reventa",
                 icono: "tag.fill",
                 subtitulo: CompradorLogica.subtituloVentas(activas: ventasActivas),
@@ -184,11 +195,23 @@ struct PerfilCompradorView: View {
         ])
     }
 
+    private var subtituloDeGuardados: String {
+        let n: Int = GuardadosModelo.compartido.ids.count
+        if n == 0 { return "Los eventos que te interesan" }
+        return n == 1 ? "1 evento con corazón" : "\(n) eventos con corazón"
+    }
+
     /// Cierra lo que se empujó desde el Perfil y abre la pestaña de boletos.
     private func irABoletos() {
         verCompras = false
         verTransferencias = false
         nav.pestana = .boletos
+    }
+
+    /// Cierra «Guardados» y abre Buscar (el vacío invita a explorar).
+    private func irABuscar() {
+        verGuardados = false
+        nav.pestana = .buscar
     }
 
     var body: some View {
@@ -210,6 +233,9 @@ struct PerfilCompradorView: View {
                 }
                 .navigationDestination(isPresented: $verDatos) {
                     DatosYSeguridadView()
+                }
+                .navigationDestination(isPresented: $verGuardados) {
+                    GuardadosView(alExplorar: irABuscar)
                 }
         }
     }

@@ -693,6 +693,7 @@ struct CarteleraLista: View {
                 CarteleraTarjeta(evento: evento)
             }
             .buttonStyle(EstiloPresionado())
+            .conCorazon(evento.id, titulo: evento.title, en: .bottomTrailing, sobreImagen: false, margen: 6)
         }
     }
 }

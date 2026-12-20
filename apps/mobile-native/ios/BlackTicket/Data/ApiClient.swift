@@ -120,6 +120,10 @@ final class ApiClient: @unchecked Sendable {
         try await pedir("PATCH", ruta, consulta: [:], cuerpo: try codificar(json), auth: auth, idempotencia: nil)
     }
 
+    func put(_ ruta: String, json: [String: Any]? = nil, auth: Bool = true) async throws -> Data {
+        try await pedir("PUT", ruta, consulta: [:], cuerpo: try codificar(json), auth: auth, idempotencia: nil)
+    }
+
     func delete(
         _ ruta: String,
         json: [String: Any]? = nil,
