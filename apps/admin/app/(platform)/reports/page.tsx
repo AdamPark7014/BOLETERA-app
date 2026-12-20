@@ -25,6 +25,11 @@ type SalesRow = {
 };
 
 /** «<1%» en vez de «0%» cuando un canal sí vendió pero pesa poco. */
+/** Pesos sin centavos en los totales del reporte: en millones los centavos eran ruido (revisión r15). */
+function pesos(value: number): string {
+  return formatTicketAmount(Math.round(value)).replace(/\.00(?=\s|$)/, '');
+}
+
 function shareLabel(share: number): string {
   return share > 0 && share < 1 ? '<1%' : `${share.toFixed(0)}%`;
 }
@@ -248,13 +253,13 @@ function ReportesBody() {
         <div className={styles.kpis}>
           <Link href="/dashboard" className={styles.kpi}>
             <p className={styles.kpiLabel}>Venta de {PERIOD_WORD[period]}</p>
-            <p className={styles.kpiValue}>{formatTicketAmount(total)}</p>
+            <p className={styles.kpiValue}>{pesos(total)}</p>
           </Link>
           <Link href="/orders" className={styles.kpi}>
             <p className={styles.kpiLabel}>Órdenes</p>
             <p className={styles.kpiValue}>{formatCount(orders)}</p>
             <p className={styles.kpiNote}>
-              {orders > 0 ? `${formatTicketAmount(total / orders)} en promedio` : 'sin órdenes'}
+              {orders > 0 ? `${pesos(total / orders)} en promedio` : 'sin órdenes'}
             </p>
           </Link>
           <Link href="/channels" className={styles.kpi}>
@@ -324,7 +329,7 @@ function ReportesBody() {
                         </span>
                       </td>
                       <td className={styles.num}>
-                        <strong>{formatTicketAmount(row.total)}</strong>
+                        <strong>{pesos(row.total)}</strong>
                       </td>
                     </tr>
                   );
@@ -366,7 +371,7 @@ function ReportesBody() {
                             </span>
                           </td>
                           <td className={styles.num}>
-                            <strong>{formatTicketAmount(restTotal)}</strong>
+                            <strong>{pesos(restTotal)}</strong>
                           </td>
                         </tr>
                       );
@@ -397,13 +402,14 @@ function ReportesBody() {
           <p className={styles.quiet}>Ningún recinto tiene plano con rutas de salida todavía.</p>
         ) : null}
         {sinRutas.length > 0 ? (
+          // Black Ticket dibuja pasillos y escaleras junto con el plano: el aviso dice quién lo resuelve y no manda
+          // al organizador a una pantalla donde no puede hacerlo (revisión r15).
           <p className={styles.quiet}>
-            Falta dibujar pasillos y escaleras en{' '}
-            {sinRutas.length === 1 ? 'un recinto' : `${sinRutas.length} recintos`} para calcular su
-            salida: {sinRutas.map((v) => v.venueName).join(', ')}.{' '}
-            <Link href="/venues" className={styles.panelLink}>
-              Abrir recintos
-            </Link>
+            {sinRutas.length === 1
+              ? 'Un recinto aún no tiene'
+              : `${sinRutas.length} recintos aún no tienen`}{' '}
+            pasillos y escaleras en su plano: {sinRutas.map((v) => v.venueName).join(', ')}. Black
+            Ticket los dibuja con el plano; cuando estén, aquí verás su tiempo de salida.
           </p>
         ) : null}
         {conRutas.length > 0 ? (
