@@ -104,7 +104,8 @@ struct VeredictoPuertaView: View {
 
     // MARK: Cuerpo
 
-    /// El cuerpo, centrado si cabe y desplazable si no (letra grande, teléfono acostado): primero se prueba centrado.
+    /// El cuerpo, centrado si cabe y desplazable si no (letra grande, teléfono acostado): primero se prueba centrado. Con el
+    /// teléfono acostado, si todo no cabe en una columna, la palabra va a la izquierda y los datos a la derecha.
     private func cuerpo(_ a: AspectoVeredicto, _ col: BtVeredictoColor, ancho: CGFloat, alto: CGFloat) -> some View {
         let lineas: [String] = ReglasPalabra.lineas(a.palabra)
         var masAncha: CGFloat = 100
@@ -112,16 +113,50 @@ struct VeredictoPuertaView: View {
         let puntos: CGFloat = ReglasPalabra.puntos(
             anchoA100: masAncha, anchoDisponible: ancho, altoDisponible: alto, renglones: lineas.count
         )
-        return ViewThatFits(in: .vertical) {
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                contenido(a, col, lineas: lineas, puntos: puntos)
-                Spacer(minLength: 0)
+        let columna = VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            contenido(a, col, lineas: lineas, puntos: puntos)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        if altoClase == .compact {
+            return AnyView(
+                ViewThatFits(in: .vertical) {
+                    columna
+                    dosColumnas(a, col, lineas: lineas, masAncha: masAncha, ancho: ancho, alto: alto)
+                }
+            )
+        }
+        return AnyView(
+            ViewThatFits(in: .vertical) {
+                columna
+                ScrollView {
+                    contenido(a, col, lineas: lineas, puntos: puntos)
+                        .padding(.vertical, Esp.m)
+                        .frame(maxWidth: .infinity)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.visible)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        )
+    }
+
+    /// Teléfono acostado con muchos datos: la palabra grande a la izquierda y todo lo demás a la derecha (se desplaza si hace falta).
+    private func dosColumnas(
+        _ a: AspectoVeredicto, _ col: BtVeredictoColor, lineas: [String], masAncha: CGFloat, ancho: CGFloat, alto: CGFloat
+    ) -> some View {
+        let anchoPalabra: CGFloat = ancho * 0.46
+        // `alto * 1.6`: con la palabra sola en su columna el techo de altura de una sola columna sobra.
+        let puntos: CGFloat = ReglasPalabra.puntos(
+            anchoA100: masAncha, anchoDisponible: anchoPalabra - Esp.m, altoDisponible: alto * 1.6, renglones: lineas.count
+        )
+        return HStack(alignment: .center, spacing: 0) {
+            PalabraDeVeredictoV2(lineas: lineas, puntos: puntos, color: col.letra)
+                .frame(width: anchoPalabra)
+                .padding(.leading, Esp.m)
             ScrollView {
-                contenido(a, col, lineas: lineas, puntos: puntos)
-                    .padding(.vertical, Esp.m)
+                textosDeApoyo(a, col)
+                    .padding(.vertical, Esp.s)
                     .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -328,7 +363,7 @@ private struct FranjaDeVeredicto: View {
             .frame(maxWidth: .infinity, minHeight: 48)
             .padding(.horizontal, Esp.m)
             .padding(.vertical, Esp.s)
-            .background(BtVeredicto.franja.fondo.ignoresSafeArea(edges: .top))
+            .background(BtVeredicto.franja.fondo.ignoresSafeArea(edges: [.top, .horizontal]))
             .accessibilityIdentifier("puerta.veredicto.franja")
     }
 }
