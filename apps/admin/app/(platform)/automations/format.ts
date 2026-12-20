@@ -174,15 +174,26 @@ export function automationHealth(data: AutomationsOverview): AutomationHealth {
   const failingNow = jobs.filter((job) => job.status === 'error');
   const late = jobs.filter((job) => job.status === 'late');
   const withFailures = jobs.filter((job) => job.failures24h > 0);
-  const failures = withFailures.reduce((sum, job) => sum + job.failures24h, 0);
   const erroredWithoutCount = failingNow.filter((job) => job.failures24h === 0);
   const unsent = failedNotices(data.notifications);
   const rec = reconciliationCounts(data.reconciliation);
 
   const parts: string[] = [];
-  if (withFailures.length > 0) {
+  // Los que fallaron hoy pero ya corren bien se dicen aparte («se recuperaron»): contarlos como urgentes junto a los
+  // que siguen fallando confundía (revisión r14).
+  const stillFailing = withFailures.filter((job) => job.status !== 'ok');
+  const recovered = withFailures.filter((job) => job.status === 'ok');
+  if (stillFailing.length > 0) {
+    const n = stillFailing.reduce((sum, job) => sum + job.failures24h, 0);
     parts.push(
-      `${plural(withFailures.length, 'proceso con', 'procesos con')} ${plural(failures, 'falla', 'fallas')} en 24 h`
+      `${plural(stillFailing.length, 'proceso con', 'procesos con')} ${plural(n, 'falla', 'fallas')} en 24 h`
+    );
+  }
+  if (recovered.length > 0) {
+    parts.push(
+      recovered.length === 1
+        ? '1 proceso falló hoy y ya se recuperó'
+        : `${recovered.length} procesos fallaron hoy y ya se recuperaron`
     );
   }
   if (erroredWithoutCount.length > 0) {

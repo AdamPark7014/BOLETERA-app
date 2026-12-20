@@ -173,21 +173,33 @@ function Overview({ token }: { token: string }) {
             </div>
             <div className={styles.stripSide}>
               <span>Actualizado {relativeTime(data.generatedAt, now)}</span>
-              {/* Una salida directa a lo que más pesa (revisión r10: el único botón del aviso era «Actualizar»). */}
+              {/* Una salida por cada cosa que se puede resolver aquí (revisión r14: cuatro problemas y un solo botón).
+                  «Actualizar» cede su lugar cuando hay avisos que reintentar. */}
               {reconciliationCounts(data.reconciliation).errors +
                 reconciliationCounts(data.reconciliation).warns >
               0 ? (
                 <Link href="/dinero/conciliacion" className={frame.goldLink}>
                   Revisar conciliación
                 </Link>
-              ) : failedNotices(data.notifications) > 0 ? (
-                <a href="#notices-title" className={frame.goldLink}>
-                  Ver avisos sin entregar
-                </a>
               ) : null}
-              <TicketButton variant="secondary" onClick={reload} disabled={loading}>
-                {loading ? 'Actualizando…' : 'Actualizar'}
-              </TicketButton>
+              {failedNotices(data.notifications) > 0 ? (
+                <a
+                  href="#notices-title"
+                  className={
+                    reconciliationCounts(data.reconciliation).errors +
+                      reconciliationCounts(data.reconciliation).warns >
+                    0
+                      ? frame.ghostLink
+                      : frame.goldLink
+                  }
+                >
+                  Reintentar avisos
+                </a>
+              ) : (
+                <TicketButton variant="secondary" onClick={reload} disabled={loading}>
+                  {loading ? 'Actualizando…' : 'Actualizar'}
+                </TicketButton>
+              )}
             </div>
           </div>
 
