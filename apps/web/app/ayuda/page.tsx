@@ -56,8 +56,8 @@ export default function AyudaPage() {
         <h2 id="acceso">Entrar al evento</h2>
         <p>
           Presenta el código QR desde el celular o impreso desde el PDF. El personal del recinto lo
-          escanea en la entrada. Cada código sirve una sola vez; todavía no hay aplicación móvil
-          nativa.
+          escanea en la entrada. Cada código sirve una sola vez. Llega con el brillo de la pantalla
+          alto y, si hay mala señal, abre tus boletos antes de llegar.
         </p>
 
         <h2 id="cuenta">Mi cuenta y sesión</h2>
