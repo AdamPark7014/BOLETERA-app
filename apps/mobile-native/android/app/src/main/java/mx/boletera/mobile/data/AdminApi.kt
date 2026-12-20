@@ -177,10 +177,16 @@ data class OrdenAdmin(
     val boletos: Int,
     val total: Double,
     val reembolsos: Int,
+    /** El API marca los correos de relleno de taquilla (`syntheticEmail`): no hay a quién escribirle. */
+    val correoDeRelleno: Boolean = false,
 ) {
-    /** Lo que se enseña como título de la fila: nombre, o el correo si no hay nombre. */
+    /** ¿El correo no es de una persona? Lo dice el API; con un servidor viejo se deduce del dominio. */
+    val sinCorreoReal: Boolean
+        get() = correoDeRelleno || esCorreoInterno(correo)
+
+    /** Lo que se enseña como título de la fila: nombre, o el correo si no hay nombre; nunca el correo de relleno. */
     val titulo: String
-        get() = comprador?.takeIf { it.isNotBlank() } ?: correo ?: folio
+        get() = comprador?.takeIf { it.isNotBlank() } ?: correo?.takeIf { !sinCorreoReal } ?: folio
 }
 
 /** Lo que filtra la lista de órdenes. Todo es opcional; sin nada son «Últimas órdenes». */
@@ -272,6 +278,8 @@ class AdminApi(
     /** Solo en depuración: un estado a forzar en cada lectura (ver [EstadoSimulado]); en la tienda siempre es null. */
     private val simulado: () -> EstadoSimulado? = { null },
 ) {
+    /** Las llamadas de la ola 3 (operación de venta, cupones, equipo, estado de cuenta…): el mismo cliente, otra clase. */
+    val operaciones: AdminOperacionApi by lazy { AdminOperacionApi(api) }
 
     private var comparativosGuardados: Triple<Long, Corte?, Corte?>? = null
 
@@ -550,6 +558,7 @@ internal fun parsePaginaOrdenes(raw: String): PaginaOrdenes {
             boletos = o.optInt("ticketCount"),
             total = o.optString("expectedAmount").toDoubleOrNull() ?: o.optDouble("total", 0.0),
             reembolsos = o.optInt("refundCount"),
+            correoDeRelleno = o.optBoolean("syntheticEmail", false),
         )
     }
     return PaginaOrdenes(filas, siguiente, hayMas, aplicados)

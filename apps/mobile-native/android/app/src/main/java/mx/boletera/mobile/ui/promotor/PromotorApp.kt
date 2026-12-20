@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import mx.boletera.mobile.data.AdminOperacionApi
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.EventoLista
@@ -55,6 +56,7 @@ import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
 import mx.boletera.mobile.ui.CifraPerfil
+import mx.boletera.mobile.ui.GrupoPerfil
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
@@ -67,6 +69,8 @@ import mx.boletera.mobile.ui.admin.DestinoEquipo
 import mx.boletera.mobile.ui.admin.Esqueleto
 import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.EstadoError
+import mx.boletera.mobile.ui.admin.GestionDeEvento
+import mx.boletera.mobile.ui.admin.HojaEquipo
 import mx.boletera.mobile.ui.admin.MiniaturaEvento
 import mx.boletera.mobile.ui.admin.ANCHO_MAXIMO_CONTENIDO_DP
 import mx.boletera.mobile.ui.admin.PullTodo
@@ -74,6 +78,8 @@ import mx.boletera.mobile.ui.admin.RielEquipo
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberCarga
 import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.comun.EstiloBoton
@@ -128,6 +134,8 @@ private fun PromotorRaiz(
 ) {
     val piel = LocalPiel.current
     val promotor = remember(api) { PromotorApi(api) }
+    // Venta en vivo, cupones, meta, estado de cuenta, exportar y equipo: las llamadas de la ola 3, las mismas del Admin.
+    val operaciones = remember(api) { AdminOperacionApi(api) }
     val configuracion = LocalConfiguration.current
     // Tableta y teléfono acostado: riel a la izquierda (como el Admin) y contenido con tope de ancho, centrado (G1, G2).
     val conRiel = usaRielEquipo(configuracion.screenWidthDp, configuracion.screenHeightDp)
@@ -140,6 +148,7 @@ private fun PromotorRaiz(
     var pestana by rememberSaveable { mutableIntStateOf(PESTANA_VENTAS) }
     var elegido by rememberSaveable { mutableStateOf<String?>(null) }
     var contenidoDesplazado by remember { mutableStateOf(false) }
+    var verEquipo by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     // Se vuelve a preguntar cada minuto: si el equipo le da acceso o cambia un evento, se entera solo.
     val eventos = rememberCarga("eventos", REFRESCO_EVENTOS_MS, alSinSesion) { promotor.eventos() }
@@ -202,6 +211,12 @@ private fun PromotorRaiz(
                             RotulosPerfilPromotor.aforo(lista.size),
                         ),
                     ),
+                    gruposExtra = listOf(
+                        GrupoPerfil(
+                            "Mi organización",
+                            listOf(DatosFila("Equipo", Ph.UsersThree, "Personas, invitaciones y bajas", onClick = { verEquipo = true })),
+                        ),
+                    ),
                     // Sin señal las cifras no quedan mudas en «–»: se dice por qué y, si hubo un dato antes, de cuándo es (A6-PROMOTOR-04).
                     avisoDeCifras = when (estadoEventos) {
                         is EstadoCarga.Fallo -> ({
@@ -214,6 +229,16 @@ private fun PromotorRaiz(
                         else -> null
                     },
                 )
+                if (verEquipo) {
+                    HojaEquipo(
+                        ops = operaciones,
+                        organizacion = session.organizationId(),
+                        rolActor = session.userRole(),
+                        idActor = session.userId(),
+                        alSinSesion = alSinSesion,
+                        onCerrar = { verEquipo = false },
+                    )
+                }
                 }
             } else {
                 // El contenido no pasa de 720 dp y va centrado: en tableta ya no son botones y tarjetas de 1,450 px.
@@ -257,6 +282,7 @@ private fun PromotorRaiz(
                                     alSinSesion = alSinSesion,
                                     saludo = saludo,
                                     alDesplazar = { contenidoDesplazado = it },
+                                    gestion = GestionDeEvento(operaciones, session.userRole(), session.organizationId(), alSinSesion),
                                 )
                             }
                         }
@@ -408,6 +434,7 @@ private fun ConEvento(
     alSinSesion: () -> Unit,
     saludo: String? = null,
     alDesplazar: (Boolean) -> Unit = {},
+    gestion: GestionDeEvento? = null,
 ) {
     val piel = LocalPiel.current
     val actual = eventoActual(lista, elegido)
@@ -446,7 +473,7 @@ private fun ConEvento(
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (pestana == PESTANA_VENTAS) {
-                VentasPantalla(resumen, tipos, promotor, snackbar, encabezado = tarjetaDelEvento, scroll = scrollVentas)
+                VentasPantalla(resumen, tipos, promotor, snackbar, encabezado = tarjetaDelEvento, scroll = scrollVentas, gestion = gestion)
             } else {
                 EntradasPantalla(resumen, encabezado = tarjetaDelEvento, scroll = scrollEntradas)
             }

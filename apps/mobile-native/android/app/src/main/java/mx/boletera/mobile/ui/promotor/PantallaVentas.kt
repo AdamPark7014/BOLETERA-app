@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +38,10 @@ import mx.boletera.mobile.data.fraseDeRitmo
 import mx.boletera.mobile.data.ritmoPromotor
 import mx.boletera.mobile.data.zonasOrdenadas
 import mx.boletera.mobile.ui.LocalPiel
-import mx.boletera.mobile.ui.admin.Anillo
+import mx.boletera.mobile.ui.BtLetra
+import mx.boletera.mobile.ui.admin.AccionesDeEvento
+import mx.boletera.mobile.ui.admin.EstadoCarga
+import mx.boletera.mobile.ui.admin.GestionDeEvento
 import mx.boletera.mobile.ui.admin.BarraAvance
 import mx.boletera.mobile.ui.admin.Carga
 import mx.boletera.mobile.ui.admin.CargaVista
@@ -59,13 +63,16 @@ import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
 /** Cuántas zonas se ven sin abrir la lista completa. */
 private const val ZONAS_VISIBLES = 5
 
 /**
- * Ventas del evento: avance de venta, ritmo, cada zona (la que más deja primero), ventas por día y los
- * botones «Ventas en Excel» y «Compartir», cada uno de la mitad del ancho. Se refresca solo cada 30 s y al jalar.
+ * Ventas del evento: lo vendido en pesos en grande con su avance, las ventas por día, el ritmo, cada zona (la que más
+ * deja primero), los tipos de comprador y «Gestionar» (venta en vivo, cupones, estado de cuenta, exportar). Los botones
+ * «Ventas en CSV» y «Compartir evento» quedan fijos abajo, a la vista aunque se desplace; con la letra grande o el
+ * teléfono acostado no hay alto para fijarlos y van al final de lo que se desplaza. Se refresca solo cada 30 s y al jalar.
  */
 @Composable
 internal fun VentasPantalla(
@@ -77,97 +84,120 @@ internal fun VentasPantalla(
     encabezado: @Composable () -> Unit = {},
     /** El desplazamiento sube a quien lo creó: la barra fija del evento solo aparece cuando la tarjeta ya salió (PR-A4-01). */
     scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
+    /** Venta en vivo, cupones, meta, estado de cuenta y exportar; null = sin esa sección. */
+    gestion: GestionDeEvento? = null,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
-    PullTodo(
-        refrescando = resumen.refrescando,
-        // Al jalar se vuelve a pedir también lo de tipos de comprador (si aún no cargó, se queda como está).
-        alJalar = {
-            scope.launch { resumen.cargar(conIndicador = true) }
-            scope.launch { tipos.cargar() }
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(piel.fondo)
-                .verticalScroll(scroll)
-                .padding(horizontal = Esp.Margen)
-                // Aire bajo «Hola, …» (PR-A4-03): la tarjeta ya no queda pegada al saludo.
-                .padding(top = Esp.S, bottom = Esp.L),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
+    val configuracion = LocalConfiguration.current
+    val fija = botonesFijos(configuracion.screenHeightDp, LocalDensity.current.fontScale)
+    val cargado = (resumen.estado as? EstadoCarga.Listo)?.dato
+    Column(Modifier.fillMaxSize()) {
+        PullTodo(
+            refrescando = resumen.refrescando,
+            // Al jalar se vuelve a pedir también lo de tipos de comprador (si aún no cargó, se queda como está).
+            alJalar = {
+                scope.launch { resumen.cargar(conIndicador = true) }
+                scope.launch { tipos.cargar() }
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            encabezado()
-            CargaVista(
-                carga = resumen,
-                alReintentar = { scope.launch { resumen.cargar(conIndicador = true) } },
-                esqueleto = {
-                    Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
-                        Esqueleto(Modifier.fillMaxWidth().height(232.dp), RoundedCornerShape(Radio.Tarjeta), oscuro = true)
-                        Esqueleto(Modifier.fillMaxWidth().height(56.dp), RoundedCornerShape(Radio.Boton))
-                        Esqueleto(Modifier.fillMaxWidth().height(152.dp), RoundedCornerShape(Radio.Tarjeta))
-                    }
-                },
-            ) { r -> ContenidoVentas(r, tipos, promotor, snackbar) }
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(piel.fondo)
+                    .verticalScroll(scroll)
+                    .padding(horizontal = Esp.Margen)
+                    // Aire bajo «Hola, …» (PR-A4-03): la tarjeta ya no queda pegada al saludo.
+                    .padding(top = Esp.S, bottom = Esp.L),
+                verticalArrangement = Arrangement.spacedBy(Esp.M),
+            ) {
+                encabezado()
+                CargaVista(
+                    carga = resumen,
+                    alReintentar = { scope.launch { resumen.cargar(conIndicador = true) } },
+                    esqueleto = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+                            Esqueleto(Modifier.fillMaxWidth().height(184.dp), RoundedCornerShape(Radio.Tarjeta), oscuro = true)
+                            Esqueleto(Modifier.fillMaxWidth().height(152.dp), RoundedCornerShape(Radio.Tarjeta))
+                            Esqueleto(Modifier.fillMaxWidth().height(112.dp), RoundedCornerShape(Radio.Tarjeta))
+                        }
+                    },
+                ) { r -> ContenidoVentas(r, tipos, promotor, snackbar, gestion, accionesAlFinal = !fija) }
+            }
+        }
+        if (fija && cargado != null) {
+            // Fijos: un filete y el fondo de la piel para que lo que pasa por debajo no se mezcle con los botones.
+            Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
+            Column(Modifier.fillMaxWidth().background(piel.fondo).padding(horizontal = Esp.Margen, vertical = Esp.S)) {
+                AccionesDeVentas(cargado, promotor, snackbar)
+            }
         }
     }
 }
 
+/** ¿Hay alto y letra normal para dejar los botones fijos abajo? Teléfono acostado o letra 1.3 o más: van al final de la lista. */
+internal fun botonesFijos(altoDp: Int, fontScale: Float): Boolean = altoDp >= 600 && fontScale < MedidasEquipo.LETRA_TOPE
+
 @Composable
-private fun ContenidoVentas(r: ResumenEvento, tipos: Carga<VentasPorTipo>, promotor: PromotorApi, snackbar: SnackbarHostState) {
+private fun ContenidoVentas(
+    r: ResumenEvento,
+    tipos: Carga<VentasPorTipo>,
+    promotor: PromotorApi,
+    snackbar: SnackbarHostState,
+    gestion: GestionDeEvento?,
+    accionesAlFinal: Boolean,
+) {
     val piel = LocalPiel.current
     val t = r.totales
     val apagado = piel.sobreDestacado.copy(alpha = 0.78f)
     Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
-        // Tarjeta verde oscuro: anillo de % vendido, vendidos y aforo, ingreso
+        // La tarjeta verde: lo vendido en pesos (sin centavos) y debajo cuántos boletos van del aforo, con su barra. El anillo
+        // se queda en Entradas, donde sí es lo principal (P1 del plan v2).
         Column(
             Modifier
                 .fillMaxWidth()
                 .background(piel.destacado, RoundedCornerShape(Radio.Tarjeta))
                 .padding(Esp.L),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Anillo(
-                    progreso = if (t.capacidad > 0) t.vendidos.toFloat() / t.capacidad else 0f,
-                    color = MentaPromotor,
-                    pista = Color.White.copy(alpha = 0.16f),
-                    modifier = Modifier.size(120.dp),
-                    grosor = 12.dp,
-                ) { Cifra(FormatoEquipo.pctSuave(t.vendidos, t.capacidad), 24.sp, Color.White) }
-                Spacer(Modifier.width(Esp.L - Esp.S))
-                Column(Modifier.weight(1f)) {
-                    Texto("Boletos vendidos", color = apagado, tam = 14.sp)
-                    Cifra(FormatoEquipo.entero(t.vendidos), 48.sp, Color.White)
-                    Texto(
-                        "de ${FormatoEquipo.entero(t.capacidad)} del aforo",
-                        color = piel.sobreDestacado,
-                        tam = 14.sp,
-                        tabular = true,
-                    )
-                    Texto(
-                        "Disponibles ${FormatoEquipo.entero(t.disponibles)}",
-                        color = apagado,
-                        tam = 14.sp,
-                        tabular = true,
-                    )
-                }
-            }
-            Spacer(Modifier.height(Esp.M))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.16f)))
-            Spacer(Modifier.height(Esp.M - 2.dp))
             val ingreso = textoIngresoDelHero(r)
-            Texto(ingreso.etiqueta, color = apagado, tam = 14.sp)
-            Cifra(ingreso.cifra, 28.sp, Color.White)
+            Texto(ingreso.etiqueta, color = MentaPromotor, tam = 14.sp, peso = FontWeight.SemiBold)
+            TextoQueSeEncoge(
+                if (t.ordenes == 0) ingreso.cifra else FormatoEquipo.pesos(t.ingresoBoletos, 0),
+                BtLetra.MoneyXL.estilo,
+                Color.White,
+                Modifier.padding(top = Esp.Mini),
+            )
             ingreso.segunda?.let {
                 Texto(it, color = apagado, tam = 14.sp, modifier = Modifier.padding(top = Esp.Mini))
             }
+            Spacer(Modifier.height(Esp.M))
+            BarraAvance(
+                if (t.capacidad > 0) t.vendidos.toFloat() / t.capacidad else 0f,
+                MentaPromotor,
+                pista = Color.White.copy(alpha = 0.16f),
+            )
+            Spacer(Modifier.height(Esp.S))
+            Texto(
+                "${FormatoEquipo.boletos(t.vendidos)} de ${FormatoEquipo.entero(t.capacidad)} · ${FormatoEquipo.pctSuave(t.vendidos, t.capacidad)}",
+                color = piel.sobreDestacado,
+                tam = 14.sp,
+                tabular = true,
+                maxLineas = 2,
+            )
+            Texto(
+                "Disponibles ${FormatoEquipo.entero(t.disponibles)}",
+                color = apagado,
+                tam = 14.sp,
+                tabular = true,
+            )
         }
 
-        RitmoDeVenta(r)
+        // Lo primero que se mira después del dinero: cómo ha ido día por día.
+        TituloSeccion("Ventas por día")
+        VentasPorDia(r, VerdePromotor)
 
-        AccionesDeVentas(r, promotor, snackbar)
+        RitmoDeVenta(r)
 
         // Por zona: la que más deja, primero.
         TituloSeccion("Por zona")
@@ -176,8 +206,12 @@ private fun ContenidoVentas(r: ResumenEvento, tipos: Carga<VentasPorTipo>, promo
         // Adulto, niño, INAPAM…: solo con dos tipos o más y con ventas (ver SeccionTiposDeComprador).
         SeccionTiposDeComprador(tipos, r.id)
 
-        TituloSeccion("Ventas por día")
-        VentasPorDia(r, VerdePromotor)
+        if (gestion != null) {
+            TituloSeccion("Gestionar")
+            AccionesDeEvento(gestion, r.id, r.titulo, t.vendidos, t.ingresoBoletos)
+        }
+
+        if (accionesAlFinal) AccionesDeVentas(r, promotor, snackbar)
     }
 }
 

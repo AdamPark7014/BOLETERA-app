@@ -1,7 +1,7 @@
 {
   "_nota": "Línea base del candado de colores sueltos (scripts/tokens/lint-movil.mjs): colores escritos a mano por archivo. SOLO puede bajar. Al migrar una pantalla a BtTokens, corre `pnpm lint:movil -- --sellar` para fijar el nuevo piso. No la edites a mano para subirla.",
   "totales": {
-    "kotlinColor": 172,
+    "kotlinColor": 171,
     "kotlinHex": 15,
     "swiftColor": 143,
     "swiftHex": 144
@@ -11,9 +11,6 @@
       "kotlinColor": 4
     },
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/admin/PantallaEventos.kt": {
-      "kotlinColor": 1
-    },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/admin/PantallaHoy.kt": {
       "kotlinColor": 1
     },
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/admin/PantallaOrdenes.kt": {

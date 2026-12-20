@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,11 +76,20 @@ internal fun EventosPantalla(
     onAbrir: (String) -> Unit,
     /** El evento abierto en el panel de al lado (tableta): su tarjeta lleva el borde marcado. */
     elegido: String? = null,
+    /** Llegaron desde «Por atender» de Hoy: se abre con el filtro «Atrasados» ya puesto (una sola vez). */
+    soloAtrasados: Boolean = false,
+    alMostrarAtrasados: () -> Unit = {},
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
     var texto by rememberSaveable { mutableStateOf("") }
     var vistaIdx by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(soloAtrasados) {
+        if (soloAtrasados) {
+            vistaIdx = VistaEventos.ATRASADOS.ordinal
+            alMostrarAtrasados()
+        }
+    }
     val vista = VistaEventos.entries[vistaIdx]
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {

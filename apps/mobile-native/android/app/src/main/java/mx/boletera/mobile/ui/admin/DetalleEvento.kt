@@ -42,7 +42,7 @@ import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 
-private enum class Seccion(val etiqueta: String) { RESUMEN("Resumen"), ZONAS("Zonas"), DIAS("Días"), DINERO("Dinero") }
+private enum class Seccion(val etiqueta: String) { RESUMEN("Resumen"), ZONAS("Zonas"), DIAS("Días"), DINERO("Dinero"), GESTIONAR("Gestionar") }
 
 /** Hasta dónde sube una sección para contar como «la que estás viendo»: casi pegada al borde de arriba. */
 private val UMBRAL_SECCION = 24.dp
@@ -89,6 +89,8 @@ internal fun EventoDetalle(
     onVerOrdenes: (ResumenEvento) -> Unit,
     onVerOrdenesDeZona: (ResumenEvento, ZonaResumen) -> Unit,
     mostrarVolver: Boolean = true,
+    /** Operación de venta, meta, cupones, lista de espera, estado de cuenta y exportar; sin esto la pestaña «Gestionar» no sale. */
+    gestion: GestionDeEvento? = null,
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
@@ -102,8 +104,8 @@ internal fun EventoDetalle(
     val cuando = listOf(FormatoEquipo.fechaEvento(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
         .filter { it.isNotBlank() }.joinToString(" · ")
     val sinOrdenes = dato != null && dato.totales.ordenes == 0
-    val secciones = remember(dato != null, sinOrdenes, puedeVerDinero, dato?.interno != null) {
-        if (dato == null) emptyList() else seccionesDelEvento(sinOrdenes, puedeVerDinero && dato.interno != null)
+    val secciones = remember(dato != null, sinOrdenes, puedeVerDinero, dato?.interno != null, gestion != null) {
+        if (dato == null) emptyList() else seccionesDelEvento(sinOrdenes, puedeVerDinero && dato.interno != null, gestion != null)
     }
     // Pestañas de verdad: cada una enseña SOLO su contenido (antes eran anclas del mismo desplazamiento y «Días» mostraba
     // también «Dinero del evento», ADM-A4-18).
@@ -193,6 +195,9 @@ internal fun EventoDetalle(
                                     Seccion.ZONAS -> SeccionZonas(r, onZona = { z -> onVerOrdenesDeZona(r, z) })
                                     Seccion.DIAS -> SeccionDias(r)
                                     Seccion.DINERO -> r.interno?.let { SeccionDinero(it, sinOrdenes) }
+                                    Seccion.GESTIONAR -> if (gestion != null) {
+                                        AccionesDeEvento(gestion, r.id, r.titulo, r.totales.vendidos, r.totales.ingresoBoletos)
+                                    }
                                 }
                             }
                         }
@@ -204,11 +209,12 @@ internal fun EventoDetalle(
 }
 
 /** Las secciones que se dibujan: sin órdenes no hay «Días» (no hay nada que contar) y «Dinero» es una sola frase. */
-private fun seccionesDelEvento(sinOrdenes: Boolean, conDinero: Boolean): List<Seccion> = buildList {
+private fun seccionesDelEvento(sinOrdenes: Boolean, conDinero: Boolean, conGestion: Boolean): List<Seccion> = buildList {
     add(Seccion.RESUMEN)
     add(Seccion.ZONAS)
     if (!sinOrdenes) add(Seccion.DIAS)
     if (conDinero) add(Seccion.DINERO)
+    if (conGestion) add(Seccion.GESTIONAR)
 }
 
 /** La tarjeta negra del evento: boletos vendidos del aforo, avance contra lo esperado y lo cobrado explicado. */

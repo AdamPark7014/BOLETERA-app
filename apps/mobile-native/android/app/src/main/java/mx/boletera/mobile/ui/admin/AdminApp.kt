@@ -42,10 +42,13 @@ import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
 import mx.boletera.mobile.ui.CifraPerfil
+import mx.boletera.mobile.ui.GrupoPerfil
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
+import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.Ph
 import java.io.File
 
 private const val REFRESCO_MS = 30_000L
@@ -176,7 +179,12 @@ private fun AdminRaiz(
 
     val verHoy = pestana == PESTANA_HOY && detalle == null
     // Hoy se refresca cada 30 s solo mientras se ve; lo demás carga al abrir y al volver a la app.
-    val hoy = rememberCarga("hoy", REFRESCO_MS, alSinSesion, activa = verHoy) { admin.hoy() }
+    // El tablero de Hoy (ventas por hora contra ayer, ticket promedio y «por atender») sale de `metrics/today`; con un
+    // servidor que todavía no lo tiene se arma con lo que ya leía Hoy y se ve igual, con menos detalle.
+    val tablero = rememberCarga("tablero", REFRESCO_MS, alSinSesion, activa = verHoy) {
+        admin.operaciones.tablero(respaldo = { admin.hoy() })
+    }
+    val alertas = rememberCarga("alertas", REFRESCO_MS * 2, alSinSesion, activa = verHoy) { admin.operaciones.alertas() }
     // El ritmo (semáforo) lo usan Hoy y Eventos; solo se refresca cada 30 s mientras se mira una de las dos.
     val ritmo = rememberCarga("ritmo", REFRESCO_MS, alSinSesion, activa = pestana == PESTANA_HOY || pestana == PESTANA_EVENTOS) { admin.ritmo() }
     val eventos = rememberCarga("eventos", 0L, alSinSesion) { admin.eventos() }
@@ -187,6 +195,9 @@ private fun AdminRaiz(
 
     // De dónde se llegó a Órdenes con un evento a medias («Ver N órdenes», una zona): «atrás» regresa a ese evento.
     var eventoDeOrigen by rememberSaveable { mutableStateOf<String?>(null) }
+    // «Ver los N atrasados» desde Hoy abre Eventos con ese filtro ya puesto.
+    var soloAtrasados by remember { mutableStateOf(false) }
+    var verEquipo by remember { mutableStateOf(false) }
     var pestanaDeOrigen by rememberSaveable { mutableIntStateOf(PESTANA_HOY) }
 
     // Atrás, de lo más general a lo más concreto (el último que se registra manda): fuera de Hoy vuelve a Hoy;
@@ -247,6 +258,7 @@ private fun AdminRaiz(
                 abrirOrdenes(FiltroOrdenes(eventoId = r.id, zonaId = zona.id), zona = zona.nombre)
             },
             mostrarVolver = mostrarVolver,
+            gestion = GestionDeEvento(admin.operaciones, session.userRole(), session.organizationId(), alSinSesion),
         )
     }
 
@@ -302,26 +314,31 @@ private fun AdminRaiz(
                     Centrado {
                         when (pestana) {
                             PESTANA_HOY -> HoyPantalla(
-                                hoy = hoy,
+                                tablero = tablero,
+                                alertas = (alertas.estado as? EstadoCarga.Listo)?.dato.orEmpty(),
                                 ritmo = ritmo,
                                 eventos = listaEventos,
                                 scroll = scrollHoy,
                                 nombre = session.userName(),
                                 organizacion = session.organizationName(),
-                                onAbrirEvento = { detalle = it },
-                                onVerEventos = { pestana = PESTANA_EVENTOS },
-                                onVerOrdenesDeHoy = {
-                                    abrirOrdenes(
-                                        FiltroOrdenes(estado = "COMPLETED", desdeMs = FormatoEquipo.inicioDelDiaMxMs(System.currentTimeMillis())),
-                                    )
-                                },
-                                onBuscar = ::buscar,
+                                salidas = SalidasDeHoy(
+                                    onAbrirEvento = { detalle = it },
+                                    onVerEventos = { pestana = PESTANA_EVENTOS },
+                                    onVerAtrasados = {
+                                        soloAtrasados = true
+                                        pestana = PESTANA_EVENTOS
+                                    },
+                                    onAbrirOrdenes = { filtro -> abrirOrdenes(filtro) },
+                                    onBuscar = ::buscar,
+                                ),
                             )
                             PESTANA_EVENTOS -> EventosPantalla(
                                 eventos = eventos,
                                 ritmo = listaRitmo,
                                 lista = scrollEventos,
                                 onAbrir = { detalle = it },
+                                soloAtrasados = soloAtrasados,
+                                alMostrarAtrasados = { soloAtrasados = false },
                             )
                             PESTANA_ORDENES -> OrdenesPantalla(
                                 lista = ordenes,
@@ -349,7 +366,23 @@ private fun AdminRaiz(
                                         CifraPerfil(if (listaRitmo.isEmpty() && ritmo.estado !is EstadoCarga.Listo) "–" else FormatoEquipo.entero(atrasados), "Atrasados"),
                                         CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(agotados), "Agotados"),
                                     ),
+                                    gruposExtra = listOf(
+                                        GrupoPerfil(
+                                            "Mi organización",
+                                            listOf(DatosFila("Equipo", Ph.UsersThree, "Personas, invitaciones y bajas", onClick = { verEquipo = true })),
+                                        ),
+                                    ),
                                 )
+                                if (verEquipo) {
+                                    HojaEquipo(
+                                        ops = admin.operaciones,
+                                        organizacion = session.organizationId(),
+                                        rolActor = session.userRole(),
+                                        idActor = session.userId(),
+                                        alSinSesion = alSinSesion,
+                                        onCerrar = { verEquipo = false },
+                                    )
+                                }
                             }
                         }
                     }

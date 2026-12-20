@@ -559,7 +559,7 @@ private fun FilaOrden(o: OrdenAdmin, onClick: () -> Unit) {
                 Modifier.size(40.dp).background(AzulOrdenes.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Cifra(inicialesDe(o.comprador, o.correo), 16.sp, colorDeTextoSobreTinte(AzulOrdenes, piel.oscura))
+                Cifra(inicialesDe(o.comprador, o.correo.takeIf { !o.sinCorreoReal }), 16.sp, colorDeTextoSobreTinte(AzulOrdenes, piel.oscura))
             }
             Spacer(Modifier.width(Esp.S + 4.dp))
         }
@@ -575,6 +575,8 @@ private fun FilaOrden(o: OrdenAdmin, onClick: () -> Unit) {
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                 Texto(o.folio, tam = 13.sp, color = piel.tintaSuave, maxLineas = 2, tabular = true, modifier = Modifier.weight(1f))
+                // Un correo de relleno de taquilla no es de nadie: se marca para que no se intente escribirle (ola 3, syntheticEmail).
+                if (o.sinCorreoReal) Etiquetita("Sin correo", piel.tintaSuave)
                 // Todas las órdenes dicen su estado, no solo las que no están completadas: se distinguen a simple vista.
                 Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
             }

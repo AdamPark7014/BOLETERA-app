@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Mail
@@ -39,6 +40,8 @@ import mx.boletera.mobile.data.esCorreoInterno
 import mx.boletera.mobile.data.OrdenAdmin
 import mx.boletera.mobile.data.OrdenDetalle
 import mx.boletera.mobile.data.clasificarError
+import mx.boletera.mobile.data.confirmacionDeCancelarOrden
+import mx.boletera.mobile.data.puedeCancelarOrden
 import mx.boletera.mobile.data.etiquetaCanal
 import mx.boletera.mobile.data.etiquetaEstadoBoleto
 import mx.boletera.mobile.data.etiquetaEstadoOrden
@@ -96,6 +99,7 @@ internal fun DetalleOrden(
     var errorAccion by remember(orden.id) { mutableStateOf<String?>(null) }
     var trabajando by remember(orden.id) { mutableStateOf(false) }
     var confirmarReembolso by remember(orden.id) { mutableStateOf(false) }
+    var confirmarCancelar by remember(orden.id) { mutableStateOf(false) }
 
     LaunchedEffect(orden.id, recarga) {
         if (estado !is EstadoDetalleOrden.Listo) estado = EstadoDetalleOrden.Cargando
@@ -177,10 +181,14 @@ internal fun DetalleOrden(
                 is EstadoDetalleOrden.Listo -> {
                     val d = e.orden
                     // El correo técnico de Taquilla («taquilla+…@pos.boletera.local») no es de nadie: ni se pinta ni se ofrece «Escribir» (A6-ADM-10).
-                    val correo = (d.correo ?: orden.correo)?.takeIf { it.isNotBlank() && !esCorreoInterno(it) }
+                    val correo = (d.correo ?: orden.correo)?.takeIf { it.isNotBlank() && !esCorreoInterno(it) && !orden.sinCorreoReal }
                     val telefono = d.telefono?.takeIf { it.isNotBlank() }
 
                     // Con quién se habla: el dato a la vista, y las acciones arriba (antes había que bajar tres pantallas).
+                    if (correo == null && orden.sinCorreoReal) {
+                        // Una venta de taquilla no pide correo: se dice, en vez de dejar un hueco o pintar el correo de relleno.
+                        Texto("Sin correo del comprador: es una venta de taquilla.", tam = 14.sp, color = piel.tintaSuave, maxLineas = 3)
+                    }
                     if (correo != null || telefono != null) {
                         Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
                             if (correo != null) {
@@ -249,6 +257,16 @@ internal fun DetalleOrden(
                             habilitado = !trabajando,
                         )
                     }
+                    if (puedeCancelarOrden(rol, d.estado)) {
+                        BotonBT(
+                            "Cancelar orden",
+                            { confirmarCancelar = true },
+                            estilo = EstiloBoton.Texto,
+                            icono = Icons.Outlined.Block,
+                            peligro = true,
+                            habilitado = !trabajando,
+                        )
+                    }
                     mensaje?.let { Texto(it, color = piel.exito, peso = FontWeight.SemiBold) }
                     errorAccion?.let { Texto(it, color = piel.peligro, peso = FontWeight.SemiBold) }
 
@@ -298,6 +316,22 @@ internal fun DetalleOrden(
                         }
                     }
 
+                    if (confirmarCancelar) {
+                        val c = confirmacionDeCancelarOrden(d.folio, d.estado)
+                        ConfirmacionBT(
+                            titulo = c.titulo,
+                            mensaje = c.mensaje,
+                            textoAccion = c.boton,
+                            peligro = c.peligro,
+                            onConfirmar = {
+                                confirmarCancelar = false
+                                alcance.launch {
+                                    accion({ admin.operaciones.cancelarOrden(d.id) }, "Orden cancelada.", recargar = true)
+                                }
+                            },
+                            onCancelar = { confirmarCancelar = false },
+                        )
+                    }
                     if (confirmarReembolso) {
                         ConfirmacionBT(
                             titulo = "¿Pedir el reembolso de ${FormatoEquipo.pesos(d.total)}?",

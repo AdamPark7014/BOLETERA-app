@@ -1,0 +1,89 @@
+package mx.boletera.mobile.ui.admin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import mx.boletera.mobile.data.AdminOperacionApi
+import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.comun.Ph
+
+/** Lo que hace falta para gestionar un evento desde la app: el API, quién es la persona y a dónde ir si la sesión venció. */
+internal data class GestionDeEvento(
+    val ops: AdminOperacionApi,
+    val rol: String?,
+    val organizacion: String?,
+    val alSinSesion: () -> Unit,
+)
+
+private enum class HojaDeEvento { VENTA, META, ESPERA, AVISOS, CUPONES, CUENTA, EXPORTAR }
+
+/**
+ * Lo que se puede hacer con un evento además de verlo, en tres grupos de filas de 56 dp: la venta en vivo, lo que
+ * se configura y los reportes. Cada fila abre UNA hoja con una sola decisión. El API decide qué roles pueden cada cosa.
+ */
+@Composable
+internal fun AccionesDeEvento(
+    gestion: GestionDeEvento,
+    eventoId: String,
+    eventoTitulo: String,
+    vendidos: Int,
+    ingreso: Double,
+    modifier: Modifier = Modifier,
+) {
+    var abierta by remember(eventoId) { mutableStateOf<HojaDeEvento?>(null) }
+    // Cuántos esperan que abra la venta: una lectura barata que se enseña en la fila; si falla (servidor viejo) la fila va sin número.
+    val avisos = rememberCarga("avisos-$eventoId", 60_000L, gestion.alSinSesion) { gestion.ops.avisosDeVenta(eventoId) }
+    val esperan = (avisos.estado as? EstadoCarga.Listo)?.dato?.esperan
+    val cerrar = { abierta = null }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+        GrupoBT(
+            titulo = "Venta en vivo",
+            filas = listOf(
+                DatosFila("Operación de venta", Ph.Lightning, "Pausar la fila o cerrar la venta", onClick = { abierta = HojaDeEvento.VENTA }),
+                DatosFila("Lista de espera", Ph.Hourglass, "Avisar a quien quiso boleto", onClick = { abierta = HojaDeEvento.ESPERA }),
+                DatosFila(
+                    "Avísame cuando abra", Ph.BellRinging, "Quienes esperan que abra la venta",
+                    valor = esperan?.takeIf { it > 0 }?.let { FormatoEquipo.entero(it) },
+                    onClick = { abierta = HojaDeEvento.AVISOS },
+                ),
+            ),
+        )
+        GrupoBT(
+            titulo = "Configurar",
+            filas = listOf(
+                DatosFila("Meta de ventas", Ph.ChartLineUp, "Cuántos boletos y cuánto ingreso", onClick = { abierta = HojaDeEvento.META }),
+                DatosFila("Cupones", Ph.Tag, "Crear, pausar y ver cuánto se usan", onClick = { abierta = HojaDeEvento.CUPONES }),
+            ),
+        )
+        GrupoBT(
+            titulo = "Reportes",
+            filas = listOf(
+                DatosFila("Estado de cuenta", Ph.Receipt, "Lo que le toca al promotor", onClick = { abierta = HojaDeEvento.CUENTA }),
+                DatosFila("Exportar", Ph.Export, "Ventas, estado de cuenta y analítica", onClick = { abierta = HojaDeEvento.EXPORTAR }),
+            ),
+        )
+    }
+
+    val ops = gestion.ops
+    val sinSesion = gestion.alSinSesion
+    when (abierta) {
+        HojaDeEvento.VENTA -> HojaOperacionDeVenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
+        HojaDeEvento.META -> HojaMetaDeVentas(ops, eventoId, eventoTitulo, vendidos, ingreso, sinSesion, cerrar)
+        HojaDeEvento.ESPERA -> HojaListaDeEspera(ops, eventoId, eventoTitulo, sinSesion, cerrar)
+        HojaDeEvento.AVISOS -> HojaAvisosDeVenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
+        HojaDeEvento.CUPONES -> HojaCupones(ops, gestion.organizacion, eventoId, eventoTitulo, sinSesion, cerrar)
+        HojaDeEvento.CUENTA -> HojaEstadoDeCuenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
+        HojaDeEvento.EXPORTAR -> HojaExportar(ops, eventoId, eventoTitulo, sinSesion, cerrar)
+        null -> Unit
+    }
+}

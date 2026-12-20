@@ -14,6 +14,35 @@ Encargo del coordinador (agente I-ADMIN/I-PROMOTOR iOS). Solo `UI/Admin`, `UI/Pr
 - Pruebas nuevas en `AdminOperacionV2Tests.swift` (~70 puras). `pnpm check-movil`: ningún color suelto nuevo en mis archivos (las fallas son de Android, `MapaZonas`, `BtSistema` y `Temas`, de otros). Los 35 íconos `ph_*` usados existen.
 - **Pendiente / honesto**: nada de esto ha compilado todavía (un run mío, 50603694141, salió cancelado por otra corrida; ver el cierre abajo si se actualizó). Sin capturas: los UITests de captura no son míos y no cubren Hoy v2 con datos, Operación, Cupones, Equipo ni Estado de cuenta. Hasta capturarlas el capataz no puede dar 10.
 
+## 20-12-2026, 03:10 (México) · claude-code · Admin y Promotor Android ola 3: Hoy v2, gestionar el evento, cupones, estado de cuenta, equipo (sin capturas, sin desplegar)
+
+Encargo del coordinador (hilo A-ADMIN/A-PROMOTOR, FALTANTES §4). Solo `ui/admin/*`, `ui/promotor/*`, `data/Admin*.kt` y su prueba; la API no se tocó.
+- **Hoy v2** (`PantallaHoy.kt`, `data/AdminOperacion*.kt`): tarjeta negra «Vendido hoy · N boletos · N órdenes» con la cifra de 56 sp sin centavos, cambio
+  contra ayer a la misma hora (con menos de 10 órdenes en pesos, no en %), curva acumulada de hoy contra ayer punteada con el punto «ahora», «Por atender»
+  (reembolsos, pagos sin emitir/trabados, disputas, eventos atrasados, alertas de inventario; «Todo al corriente» si no hay) y mosaico 2×2 (Boletos, Órdenes,
+  Ticket promedio, Ayer todo el día). Cada cifra abre su lista ya filtrada; «atrasados» abre Eventos con ese chip prendido. «Eventos en riesgo» (3 + «Ver los N»).
+  Con un API sin `metrics/today` cae al tablero de respaldo de antes (sin curva de ayer).
+- **Gestionar el evento** (pestaña nueva en el detalle del Admin y bloque al final de Ventas del Promotor): **M1** operación de venta (pausar/reanudar la fila,
+  cerrar/reabrir la venta, todo con confirmación) · **M6** meta de ventas · **M11** lista de espera (avisar con confirmación) · **ola 4** «N esperan que abra la
+  venta» con vista previa y aviso claro si el envío de correos está apagado · **M2** cupones (crear tipo preventa, pausar, reanudar, terminar, copiar el código
+  `CAMP-…`) · **M5** estado de cuenta compartible (CSV) · **M8** exportar ventas, estado de cuenta y analítica.
+- **M7** «Cancelar orden» con confirmación, solo en órdenes pendientes o con pago fallido (el API rechaza las cobradas). **syntheticEmail**: las ventas de taquilla
+  con correo de relleno ya no usan el correo como título ni lo muestran; llevan «Sin correo».
+- **M9** Perfil → «Mi organización» → Equipo (Admin y Promotor): activos, invitaciones pendientes (cancelar con confirmación), dados de baja, invitar con correo y
+  rol (sin contraseña: la invitación solo queda registrada y la persona recibe el rol al crear su cuenta con ese correo; el API no manda correo), dar de baja/alta con
+  las mismas reglas del API (no a ti, no a rango igual o mayor, no a un súper administrador).
+- **Promotor**: tarjeta verde con los pesos en 56 sp (el anillo se queda en Entradas), «Ventas por día» primero, botones de CSV/compartir fijos abajo si hay alto y letra normal.
+- Pruebas: clon limpio de HEAD con mis archivos encima, `./gradlew :app:testDebugUnitTest :app:assembleDebug`: **968 pruebas, 0 fallas** (44 nuevas en
+  `AdminOperacionTest`); APK debug armado. `tokens:movil:check` e `iconos:movil:check` en verde; `lint-movil`: cero colores sueltos míos (PantallaHoy.kt bajó de 1 a 0 y
+  se bajó su piso a mano en la línea base; **el lint ya falla por otros archivos** del comprador/iOS, no míos).
+- Contra el API local viejo (sin ola 3/4) con la cuenta del seed: confirmadas las formas reales de `onsale-ops`, `team`, `waitlist stats`, `statement`, `analytics.goal`,
+  `metrics/alerts` y `syntheticEmail`. **No probado en vivo**: `metrics/today`, `metrics/pending`, `sale-alerts` (404/500 en ese API; hay que reconstruirlo) ni ninguna escritura.
+  La cuenta PROMOTOR del seed recibe 403 en `admin/events`, `team` y `campaigns` contra ese API viejo (el código fuente sí los permite): repetir con el API publicado.
+- **Sin capturas**: el emulador era de otro agente; guion en `C:\dev\datos\capataz\boletera-app\2026-12-20-ola3-admin-android\GUION-CAPTURAS.md`. Sin ellas la nota
+  del capataz no es 10 y no sube a tiendas.
+- Pendiente: selector Hoy/7/30 días, barra apilada por canal y «Neto» en Hoy (`metrics/today` no trae canales ni neto), selector de organización y campana, entradas por
+  hora del Promotor, y iOS. Ojo del API: cancelar una orden no libera el inventario ni los asientos.
+
 ## 20-12-2026, 03:10 (México) · claude-code · taquilla: enlace de la compra para mandarlo al cliente (sin publicar)
 
 Pedido del hilo de la app (vía el coordinador): el cobro de taquilla no traía con qué armar `/orders/{publicId}?t=…`.
