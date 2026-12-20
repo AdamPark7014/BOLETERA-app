@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo en debug: el API y la web locales van por http (adb reverse a localhost, o 10.0.2.2 desde el emulador). El manifiesto de
+  release NO trae nada de esto: sin tráfico en claro y sin enlaces a localhost (revisado con `:app:bundleRelease`, 20-12-2026).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application android:usesCleartextTraffic="true">
+        <activity android:name=".MainActivity" tools:node="merge">
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" android:host="localhost" android:port="3000" android:pathPrefix="/espera/" />
+                <data android:scheme="http" android:host="10.0.2.2" android:port="3000" android:pathPrefix="/espera/" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

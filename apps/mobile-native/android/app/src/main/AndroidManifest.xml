@@ -15,8 +15,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Boletera"
-        android:usesCleartextTraffic="true">
+        android:theme="@style/Theme.Boletera">
 
         <activity
             android:name=".MainActivity"
@@ -42,8 +41,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:pathPrefix="/espera/" />
-                <data android:scheme="http" android:host="localhost" android:port="3000" android:pathPrefix="/espera/" />
-                <data android:scheme="http" android:host="10.0.2.2" android:port="3000" android:pathPrefix="/espera/" />
             </intent-filter>
         </activity>
         <!-- Comparte archivos generados (CSV de ventas) con una URI temporal; no abre carpetas de la app. -->
