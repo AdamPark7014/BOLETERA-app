@@ -1,0 +1,276 @@
+package mx.boletera.mobile.ui.visor3d
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/*
+ * Visor 3D del recinto: el puente entre la app y la página empaquetada (apps/mobile-native/visor3d).
+ *
+ * Esta parte no toca Android (solo `org.json`) para probarla en la JVM:
+ *  - qué le manda la app a la página (`DatosVisor3D` → JSON de «cargar», y los comandos sueltos como texto de JS);
+ *  - qué le contesta la página (`EventoVisor3D`, leído de un JSON de una línea).
+ * El vocabulario es el mismo que en iOS (`Visor3DPuente.swift`) y el de `window.btVisor`: ver INTEGRAR.md.
+ */
+
+enum class ModoVisor3D(val clave: String) { ORBIT("orbit"), SEAT("seat") }
+
+enum class CalidadVisor3D(val clave: String) {
+    ALTA("alta"),
+    MEDIA("media"),
+    BAJA("baja");
+
+    companion object {
+        fun deClave(clave: String?): CalidadVisor3D? = entries.firstOrNull { it.clave == clave }
+    }
+}
+
+enum class TemaVisor3D(val clave: String) { NOCHE("noche"), MARFIL("marfil") }
+
+/** Capa de color del recinto: la de cada zona, o por precio, calidad de vista u ocupación. */
+enum class CapaVisor3D(val clave: String) {
+    ZONAS("off"),
+    PRECIO("price"),
+    VISTA("view"),
+    OCUPACION("occupancy"),
+}
+
+enum class PaletaVisor3D(val clave: String) { ORO("oro"), CATEGORIAS("categorias") }
+
+/** Una zona a la venta (la oferta del API). `zona` es el `zone` de la oferta: se une con el `slug` de la sección. */
+class ZonaPrecio3D(
+    val id: String,
+    val zona: String,
+    val nombre: String? = null,
+    val precio: Double,
+    val disponibles: Int? = null,
+    /** #RRGGBB; sin color, el visor reparte la paleta por precio. */
+    val color: String? = null,
+)
+
+/**
+ * Lo que el visor necesita para dibujar un evento. `seatMapJson` es el `seatMap.snapshotData` del evento TAL CUAL llegó
+ * del API (texto): no se vuelve a armar, así un recinto de 17,600 asientos no se copia dos veces.
+ * `estadoAsientosJson` es el `statusBySeat` de `GET 3d/events/{id}/interactive` (`{"idAsiento":"sold",…}`).
+ */
+class DatosVisor3D(
+    val seatMapJson: String,
+    val estadoAsientosJson: String? = null,
+    val zonasPrecio: List<ZonaPrecio3D> = emptyList(),
+    val tema: TemaVisor3D = TemaVisor3D.NOCHE,
+    val moneda: String = "MXN",
+    val calidad: CalidadVisor3D = CalidadVisor3D.MEDIA,
+    val seleccion: List<String> = emptyList(),
+    val modo: ModoVisor3D = ModoVisor3D.ORBIT,
+    /** Con `modo = SEAT`: desde qué asiento se mira (si falta, el último de `seleccion`). */
+    val asientoId: String? = null,
+    val capa: CapaVisor3D = CapaVisor3D.ZONAS,
+    val paleta: PaletaVisor3D = PaletaVisor3D.ORO,
+    /** Zona a resaltar al abrir: id de oferta, `zone` o id de sección. */
+    val zonaResaltada: String? = null,
+    /**
+     * La respuesta COMPLETA de `GET 3d/events/{id}/interactive` (sirve cualquiera de sus dos formas). Si va, manda sobre
+     * `estadoAsientosJson`.
+     */
+    val interactiveJson: String? = null,
+) {
+    init {
+        require(seatMapJson.isNotBlank()) { "El mapa del recinto va vacío." }
+    }
+
+    companion object {
+        /**
+         * Arma los datos del visor con lo que la app ya tiene de la compra: la respuesta de `GET discovery/events/{slug}`
+         * (de ahí salen el mapa `seatMap.snapshotData`, las ofertas y la moneda) y, si hay, la de
+         * `GET 3d/events/{id}/interactive`. `null` si el evento no trae mapa de asientos (no hay nada que dibujar en 3D).
+         */
+        fun desdeEvento(
+            eventoJson: String,
+            interactiveJson: String? = null,
+            tema: TemaVisor3D = TemaVisor3D.NOCHE,
+            calidad: CalidadVisor3D = CalidadVisor3D.MEDIA,
+            seleccion: List<String> = emptyList(),
+            modo: ModoVisor3D = ModoVisor3D.ORBIT,
+            asientoId: String? = null,
+            capa: CapaVisor3D = CapaVisor3D.ZONAS,
+            zonaResaltada: String? = null,
+        ): DatosVisor3D? {
+            val evento = try { JSONObject(eventoJson) } catch (_: JSONException) { return null }
+            val mapa = evento.optJSONObject("seatMap")?.optJSONObject("snapshotData") ?: return null
+            val ofertas = evento.optJSONArray("offers") ?: JSONArray()
+            val zonas = (0 until ofertas.length()).mapNotNull { i ->
+                val o = ofertas.optJSONObject(i) ?: return@mapNotNull null
+                val id = o.optString("id")
+                if (id.isEmpty()) return@mapNotNull null
+                ZonaPrecio3D(
+                    id = id,
+                    zona = o.optString("zone"),
+                    nombre = o.optString("name").ifEmpty { null },
+                    precio = o.optDouble("basePrice", 0.0),
+                    disponibles = if (o.has("remainingQuantity") && !o.isNull("remainingQuantity")) o.optInt("remainingQuantity") else null,
+                )
+            }
+            return DatosVisor3D(
+                seatMapJson = mapa.toString(),
+                interactiveJson = interactiveJson?.takeIf { it.isNotBlank() },
+                zonasPrecio = zonas,
+                tema = tema,
+                moneda = evento.optString("currency").ifEmpty { "MXN" },
+                calidad = calidad,
+                seleccion = seleccion,
+                modo = modo,
+                asientoId = asientoId,
+                capa = capa,
+                zonaResaltada = zonaResaltada,
+            )
+        }
+    }
+
+    /** El JSON que lee `btVisor.cargarJson`. */
+    fun aJson(): String {
+        val sb = StringBuilder(seatMapJson.length + 1024)
+        sb.append("{\"seatMap\":").append(seatMapJson)
+        if (!interactiveJson.isNullOrBlank()) {
+            sb.append(",\"interactive\":").append(interactiveJson)
+        } else if (!estadoAsientosJson.isNullOrBlank()) {
+            sb.append(",\"interactive\":{\"statusBySeat\":").append(estadoAsientosJson).append('}')
+        }
+        sb.append(",\"tema\":").append(JSONObject.quote(tema.clave))
+        sb.append(",\"moneda\":").append(JSONObject.quote(moneda))
+        sb.append(",\"calidad\":").append(JSONObject.quote(calidad.clave))
+        sb.append(",\"modo\":").append(JSONObject.quote(modo.clave))
+        sb.append(",\"capa\":").append(JSONObject.quote(capa.clave))
+        sb.append(",\"paleta\":").append(JSONObject.quote(paleta.clave))
+        if (asientoId != null) sb.append(",\"asientoId\":").append(JSONObject.quote(asientoId))
+        if (zonaResaltada != null) sb.append(",\"zonaResaltada\":").append(JSONObject.quote(zonaResaltada))
+        sb.append(",\"seleccion\":").append(JSONArray(seleccion).toString())
+        val zonas = JSONArray()
+        for (z in zonasPrecio) {
+            zonas.put(
+                JSONObject().apply {
+                    put("id", z.id)
+                    put("zona", z.zona)
+                    if (z.nombre != null) put("nombre", z.nombre)
+                    put("precio", z.precio)
+                    if (z.disponibles != null) put("disponibles", z.disponibles)
+                    if (z.color != null) put("color", z.color)
+                },
+            )
+        }
+        sb.append(",\"zonasPrecio\":").append(zonas.toString())
+        return sb.append('}').toString()
+    }
+}
+
+/** Lo que la página le avisa a la app. */
+sealed interface EventoVisor3D {
+    /** La página ya cargó y entiende comandos. */
+    data class Puente(val version: String) : EventoVisor3D
+
+    /** La escena ya pintó sus primeros cuadros. */
+    data class Listo(val asientos: Int, val zonas: Int, val calidad: CalidadVisor3D, val ms: Int) : EventoVisor3D
+
+    /** Tocaron el piso de una pista general (de pie). */
+    data class ZonaTocada(val id: String, val nombre: String) : EventoVisor3D
+
+    data class AsientoTocado(
+        val id: String,
+        val etiqueta: String,
+        val fila: String,
+        /** Id de la oferta de su zona (o de la sección si no hay oferta). */
+        val zonaId: String,
+        val zona: String,
+        val precio: Double?,
+        /** Cómo queda el asiento tras el toque: elegido o no. */
+        val seleccionado: Boolean,
+    ) : EventoVisor3D
+
+    data class Modo(val modo: ModoVisor3D, val asientoId: String?) : EventoVisor3D
+
+    /** Cambió la calidad: la pidió la app o el visor la bajó solo porque el teléfono no daba los cuadros. */
+    data class Calidad(val calidad: CalidadVisor3D, val automatica: Boolean) : EventoVisor3D
+
+    data class Error(val codigo: String, val mensaje: String) : EventoVisor3D
+
+    /** Este teléfono no ofrece WebGL: la app debe caer al plano 2D. */
+    data class SinWebGL(val motivo: String) : EventoVisor3D
+}
+
+object PuenteVisor3D {
+    /** Nombre con el que la página ve a la app: `window.BtNativo` (ver `Visor3DWebView.kt`). */
+    const val NOMBRE_NATIVO = "BtNativo"
+
+    /** Errores tras los cuales el visor ya no sirve en este teléfono y conviene caer al plano. */
+    private val ERRORES_QUE_TIRAN_EL_3D = setOf("contexto-perdido", "tiempo", "render", "datos", "json", "proceso-perdido")
+
+    fun tiraElVisor(e: EventoVisor3D.Error): Boolean = e.codigo in ERRORES_QUE_TIRAN_EL_3D
+
+    /** Texto de JS entre comillas, a salvo de comillas, saltos de línea y separadores raros. */
+    fun literalJs(texto: String): String =
+        JSONObject.quote(texto).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+    private fun literalOpcional(texto: String?): String = if (texto == null) "null" else literalJs(texto)
+
+    /** El único comando que lleva datos grandes: la página los pide a la app (`BtNativo.datos()`), no van en el script. */
+    const val JS_CARGAR = "btVisor.cargarJson(BtNativo.datos())"
+
+    fun jsModo(modo: ModoVisor3D, asientoId: String?) = "btVisor.modo(${literalJs(modo.clave)},${literalOpcional(asientoId)})"
+    fun jsResaltarZona(id: String?) = "btVisor.resaltarZona(${literalOpcional(id)})"
+    fun jsCalidad(c: CalidadVisor3D) = "btVisor.calidad(${literalJs(c.clave)})"
+    fun jsTema(t: TemaVisor3D) = "btVisor.tema(${literalJs(t.clave)})"
+    fun jsCapa(c: CapaVisor3D) = "btVisor.capa(${literalJs(c.clave)})"
+    fun jsPaleta(p: PaletaVisor3D) = "btVisor.paleta(${literalJs(p.clave)})"
+    fun jsSeleccion(ids: List<String>) = "btVisor.seleccion(${JSONArray(ids)})"
+    const val JS_RECENTRAR = "btVisor.recentrar()"
+    const val JS_MIRAR_ATRAS = "btVisor.mirarAtras()"
+
+    /** Lee un evento de la página. Un texto que no es un evento conocido da `null` (se ignora, no se cae). */
+    fun leerEvento(texto: String?): EventoVisor3D? {
+        if (texto.isNullOrBlank()) return null
+        return try {
+            val o = JSONObject(texto)
+            when (o.optString("tipo")) {
+                "puente" -> EventoVisor3D.Puente(o.optString("version"))
+                "listo" -> EventoVisor3D.Listo(
+                    asientos = o.optInt("asientos"),
+                    zonas = o.optInt("zonas"),
+                    calidad = CalidadVisor3D.deClave(o.optString("calidad")) ?: CalidadVisor3D.MEDIA,
+                    ms = o.optInt("ms"),
+                )
+                "zonaTocada" -> {
+                    val id = o.optString("id")
+                    if (id.isEmpty()) null else EventoVisor3D.ZonaTocada(id, o.optString("nombre"))
+                }
+                "asientoTocado" -> {
+                    val id = o.optString("id")
+                    if (id.isEmpty()) {
+                        null
+                    } else {
+                        EventoVisor3D.AsientoTocado(
+                            id = id,
+                            etiqueta = o.optString("etiqueta"),
+                            fila = o.optString("fila"),
+                            zonaId = o.optString("zonaId"),
+                            zona = o.optString("zona"),
+                            precio = if (o.isNull("precio") || !o.has("precio")) null else o.optDouble("precio"),
+                            seleccionado = o.optBoolean("seleccionado"),
+                        )
+                    }
+                }
+                "modo" -> {
+                    val modo = ModoVisor3D.entries.firstOrNull { it.clave == o.optString("modo") }
+                    if (modo == null) null else EventoVisor3D.Modo(modo, if (o.isNull("asientoId")) null else o.optString("asientoId"))
+                }
+                "calidad" -> {
+                    val c = CalidadVisor3D.deClave(o.optString("calidad"))
+                    if (c == null) null else EventoVisor3D.Calidad(c, automatica = o.optString("motivo") == "automatica")
+                }
+                "error" -> EventoVisor3D.Error(o.optString("codigo", "desconocido"), o.optString("mensaje"))
+                "sinWebGL" -> EventoVisor3D.SinWebGL(o.optString("motivo"))
+                else -> null
+            }
+        } catch (_: JSONException) {
+            null
+        }
+    }
+}

@@ -16,5 +16,7 @@
                 <data android:scheme="http" android:host="10.0.2.2" android:port="3000" android:pathPrefix="/espera/" />
             </intent-filter>
         </activity>
+        <!-- Demostración del visor 3D (solo debug): adb shell am start -n mx.boletera.mobile.debug/mx.boletera.mobile.ui.visor3d.Visor3DDemoActivity -->
+        <activity android:name=".ui.visor3d.Visor3DDemoActivity" android:exported="true" />
     </application>
 </manifest>
