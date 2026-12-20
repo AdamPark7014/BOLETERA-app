@@ -59,6 +59,14 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+## 20-12-2026 01:45 (claude-code): teléfono a 10, ronda 8
+
+- Commits f95ba129…31eb43c5 en main, sin desplegar. Detalle en BITACORA.md.
+- Capturas: scripts en `C:\dev\datos\proyectos-claude\black-ticket\hiperpulida\movil` (`relogin.cjs` renueva la
+  sesión demo del panel; `warn.cjs` adelanta el reloj para ver el aviso de sesión; `r9/capturar.cjs` usa
+  `events/clasico-regio` porque `noche-indie-cdmx` ya pasó y ahora no se vende).
+- Siguiente: revisar r9 con revisores frescos, corregir y repetir; capataz automático con todos los anchos.
+
 ## 20-12-2026 01:10 (claude-code): teléfono a 10, ronda 7 y procesos
 
 - Ver BITACORA 20-12 01:10. Commits 7bf9df84…ac4c9ab0 en main, sin desplegar. API local en :4000 con `dist` nuevo.

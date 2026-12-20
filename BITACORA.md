@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 01:45 (México) · claude-code · teléfono a 10: ronda 8 (sin desplegar)
+
+Adam: «continua llevandola a 10 por favor». Revisores r8 (subagentes de solo lectura, capturas r7): tienda 5.7, panel
+5.5. Arreglado y subido a main (de f95ba129 a 31eb43c5), nada desplegado:
+
+- **Mapa táctil:** el primer toque en una zona acerca al tamaño de elegir butaca (dos toques en vez de tres). Al
+  elegir butaca la página ya no se cambiaba por «Cargando el evento» (el visor 3D suspendía hasta el `loading.tsx` de
+  la ruta; ahora espera en su recuadro). La barra de abajo baja de tres renglones a dos.
+- **Pago:** un solo reloj en el teléfono (la píldora de los pasos, fija y en rojo los últimos 2 min).
+- **API:** una función que empezó hace más de 6 h ya no se vende aunque no tenga ventana (`EVENT_PAST` en
+  `sale-window.service.ts`, con 2 pruebas; API 1019/1019). La ficha del evento dice «Ya pasó» y lleva a la cartelera.
+- **Tienda:** barra de pestañas opaca; abonos vacío con estado propio.
+- **Panel:** aviso de sesión por vencer y diálogo de reingreso en negro y dorado (antes crema y blanco); en el
+  teléfono el aviso es una tira de una línea arriba de la barra inferior. Escáner abre con la función de hoy. Equipo sin
+  compradores mezclados.
+- Pendiente: revisar recaptura r9 (`datos/proyectos-claude/black-ticket/hiperpulida/movil/r9`), datos demo con
+  «(demo)» y fotos repetidas (son datos, no código), y el capataz automático con todos los anchos antes de pedir el sí
+  para desplegar.
+
 ## 20-12-2026, 01:15 (México) · claude-code · publicado `fa0ba1c7`: las 7 funciones de la app y la migración `push_devices`
 
 Adam: «si» a publicar las 7 funciones, y luego: «continua reinicie mi pc… continua llevandola a 10».
