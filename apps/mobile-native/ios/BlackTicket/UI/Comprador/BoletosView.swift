@@ -312,7 +312,11 @@ struct BoletosTarjetaEvento: View {
                     }
                 }
                 CompradorFlujo {
-                    if !pasado, let dia = CompradorLogica.etiquetaDia(cartera.event.startsAt, ahora: Date()) {
+                    if cartera.event.cancelado {
+                        Insignia(texto: "Cancelado", color: piel.peligro)
+                    } else if cartera.event.reprogramado {
+                        Insignia(texto: "Nueva fecha", color: piel.aviso)
+                    } else if !pasado, let dia = CompradorLogica.etiquetaDia(cartera.event.startsAt, ahora: Date()) {
                         Insignia(texto: dia, color: BtAccion.marca)
                     }
                     Insignia(

@@ -125,7 +125,7 @@ final class EventoModelo {
     var puedeApartar: Bool {
         guard case .libre = fila else { return false }
         guard ofertaElegida != nil, !apartando, apartado == nil else { return false }
-        if let evento = estado.valor, CompraZonas.ventaAunNoAbre(evento) { return false }
+        if let evento = estado.valor, CompraZonas.ventaAunNoAbre(evento) || evento.cancelado { return false }
         return true
     }
 

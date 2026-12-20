@@ -126,7 +126,10 @@ struct EventoBarraAccion: View {
 
     @ViewBuilder
     private var accionApartar: some View {
-        if CompraZonas.ventaAunNoAbre(evento) {
+        if evento.cancelado {
+            BotonPrincipal(titulo: "Evento cancelado", icono: "xmark.circle.fill") {}
+                .disabled(true)
+        } else if CompraZonas.ventaAunNoAbre(evento) {
             // Aún no se vende: en lugar de un botón apagado, «Avísame cuando abra la venta» (me/sale-alerts).
             AvisoDeVentaAccion(
                 eventId: evento.id,

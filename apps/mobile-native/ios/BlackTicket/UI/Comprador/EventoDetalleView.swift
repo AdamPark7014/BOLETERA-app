@@ -386,6 +386,7 @@ struct EventoContenido: View {
                             modelo: modelo, conTarjeta: true, conLeyenda: true, tarjetaPrimero: true,
                             plegarLeyenda: disposicion.leyendaPlegada, pedirEspera: pedirEsperaDelMapa
                         )
+                        EventoAvisoDeCambio(evento: evento)
                         if let aviso = modelo.avisoRefresco {
                             BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
                         }
@@ -495,6 +496,7 @@ struct EventoContenido: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
+                        EventoAvisoDeCambio(evento: evento)
                         if let aviso = modelo.avisoRefresco {
                             BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
                         }
@@ -543,6 +545,7 @@ struct EventoContenido: View {
     private func cuerpoConMapa(altoMapa: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             if usaHeroe { EventoDatos(evento: evento, parte: .cuandoDonde) }
+            EventoAvisoDeCambio(evento: evento)
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
             }
@@ -570,6 +573,7 @@ struct EventoContenido: View {
 
     private func cuerpo(altoMapa: CGFloat?, conTarjetaDelMapa: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 18) {
+            EventoAvisoDeCambio(evento: evento)
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
             }
@@ -591,6 +595,17 @@ struct EventoContenido: View {
         .padding(.horizontal, Esp.margen)
         .padding(.top, Esp.s)
         .padding(.bottom, Esp.l)
+    }
+}
+
+/// Cancelado o con nueva fecha: arriba del cuerpo de la ficha, antes de elegir nada.
+struct EventoAvisoDeCambio: View {
+    let evento: EventoCatalogo
+
+    var body: some View {
+        if let aviso = AvisoDeEventoLogica.de(ficha: evento) {
+            AvisoDeEventoView(aviso: aviso)
+        }
     }
 }
 

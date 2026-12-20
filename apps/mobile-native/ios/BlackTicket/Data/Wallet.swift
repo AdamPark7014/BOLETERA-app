@@ -8,7 +8,9 @@ struct WalletTicket: Identifiable, Hashable, Decodable {
     let section: String?
     let row: String?
     let seatNumber: String?
-    let status: String
+    /// `var` solo para una cosa: el boleto vendido de un evento cancelado pasa a CANCELLED al leer la cartera
+    /// (`AvisoDeEventoLogica.sinBoletosDeEventoCancelado`).
+    var status: String
     /// Clave por boleto con la que se firma el QR rotativo. ES LA CREDENCIAL DE ENTRADA:
     /// solo en el Llavero, nunca en logs ni en UserDefaults.
     let signingKey: String
@@ -81,8 +83,24 @@ struct WalletEvent: Hashable, Decodable {
     let title: String
     let startsAt: String?
     let venue: String?
+    /// Estado del evento en el API (PUBLISHED, CANCELLED…); las copias guardadas antes no lo traen.
+    let status: String?
+    /// Aviso ya listo del API (6ca7af58): «CANCELLED», «RESCHEDULED» o nada.
+    let notice: String?
+    /// Lo que escribió el organizador al cancelar.
+    let cancellationReason: String?
+    /// La fecha anterior, si el evento se reprogramó.
+    let rescheduledFrom: String?
 
-    enum CodingKeys: String, CodingKey { case id, title, startsAt, venue }
+    enum CodingKeys: String, CodingKey { case id, title, startsAt, venue, status, notice, cancellationReason, rescheduledFrom }
+
+    /// El evento se canceló: el QR ya no sirve para entrar. Sale de `notice` y, en copias viejas, del estado.
+    var cancelado: Bool {
+        notice?.uppercased() == "CANCELLED" || status?.uppercased() == "CANCELLED"
+    }
+
+    /// Cambió de fecha y sigue en pie: el boleto vale para la nueva.
+    var reprogramado: Bool { !cancelado && notice?.uppercased() == "RESCHEDULED" }
 
     private struct Recinto: Decodable { let name: String? }
 
@@ -95,6 +113,10 @@ struct WalletEvent: Hashable, Decodable {
         self.title = titulo
         self.startsAt = c.texto(.startsAt)
         self.venue = c.texto(.venue) ?? c.objeto(.venue, de: Recinto.self)?.name
+        self.status = c.texto(.status)
+        self.notice = c.texto(.notice)
+        self.cancellationReason = c.texto(.cancellationReason)
+        self.rescheduledFrom = c.texto(.rescheduledFrom)
     }
 }
 
@@ -166,6 +188,7 @@ enum WalletParser {
         let dto = try JSONDecoder().decode(OrdenDTO.self, from: datos)
         var boletos = dto.tickets
         for i in boletos.indices { boletos[i].orderPublicId = dto.publicId }
+        boletos = AvisoDeEventoLogica.sinBoletosDeEventoCancelado(boletos, evento: dto.event)
         return Wallet(publicId: dto.publicId, event: dto.event, rotationSeconds: dto.rotationSeconds, tickets: boletos)
     }
 
@@ -177,7 +200,7 @@ enum WalletParser {
                 publicId: "mine:\($0.event.id)",
                 event: $0.event,
                 rotationSeconds: dto.rotationSeconds,
-                tickets: $0.tickets
+                tickets: AvisoDeEventoLogica.sinBoletosDeEventoCancelado($0.tickets, evento: $0.event)
             )
         }
     }

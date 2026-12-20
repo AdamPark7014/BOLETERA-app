@@ -202,6 +202,16 @@ struct EventoCatalogo: Identifiable, Hashable {
     var seriesDateCount: Int? = nil
     /// Fechas que junta su tarjeta en la cartelera (lo calcula `CarteleraFechas.unoPorEvento`); 1 = una sola.
     var fechasTotal: Int = 1
+    /// Estado del evento (PUBLISHED, CANCELLED…), el motivo si se canceló y la fecha anterior si se reprogramó (solo en la ficha).
+    var status: String? = nil
+    var cancellationReason: String? = nil
+    var rescheduledFrom: String? = nil
+
+    /// El evento se canceló: ya no se vende y el aviso lo dice.
+    var cancelado: Bool { status?.uppercased() == "CANCELLED" }
+
+    /// Cambió de fecha y sigue en pie.
+    var reprogramado: Bool { !cancelado && rescheduledFrom != nil }
 
     /// «Con: Artista A, Artista B»; `nil` si no hay.
     var conArtistas: String? {
@@ -213,6 +223,7 @@ extension EventoCatalogo: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, slug, title, startsAt, venue, image, bannerImage, minPriceAllIn, currency, offers
         case policies, supportWhatsapp, artists, buyerTypes, category, genre, salesStartAt, allowResale, series
+        case status, cancellationReason, rescheduledFrom
     }
 
     private struct Serie: Decodable {
@@ -297,6 +308,9 @@ extension EventoCatalogo: Decodable {
         let serie = c.objeto(.series, de: Serie.self)
         seriesId = serie?.id
         seriesDateCount = serie?.dateCount
+        status = c.texto(.status)
+        cancellationReason = c.texto(.cancellationReason)
+        rescheduledFrom = c.texto(.rescheduledFrom)
     }
 }
 

@@ -253,7 +253,11 @@ struct BoletoDetalleView: View {
 
     @ViewBuilder
     private func avisos(_ boleto: WalletTicket, _ cartera: Wallet) -> some View {
-        if CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt) {
+        // Cancelado o reprogramado (API `event.notice`): lo primero que se lee, antes del QR.
+        if let aviso = AvisoDeEventoLogica.de(cartera.event) {
+            AvisoDeEventoView(aviso: aviso)
+        }
+        if CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt) && !cartera.event.cancelado {
             BannerAviso(texto: "Este evento ya pasó.", tipo: .info)
         }
         if let oferta = ofertaVigente(de: boleto) {
