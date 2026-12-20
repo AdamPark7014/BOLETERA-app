@@ -82,6 +82,33 @@ Adam (20-12): «falta poder ver y CREAR los mapas del recinto desde la app, "cre
 - Pendiente: la fila «Recintos y mapas» en el Perfil del Admin (agente de Admin), las capturas y el Capataz, `POST admin/venues`, el visor 3D (`onVer3D`), y «Proteger de la IA» y
   «Nivel de precio» por zona que iOS sí trae.
 
+## 20-12-2026, 04:50 (México) · claude-code · mapas 3D y «vista desde tu asiento» DENTRO de las apps Android e iOS (agente M-3D)
+
+Adam (20-12): la app «no puede ver los mapas embebidos en la app o en 3D… aún no se ve tan premium». Meta: el mismo visor 3D de la web, empaquetado
+dentro de la app, sin red y sin dependencias nuevas.
+- **Visor empaquetado** (`apps/mobile-native/visor3d/`, commits `561865c8`): entrada mínima que monta `Venue3DViewer` a pantalla completa con el puente
+  `window.btVisor` (cargar, modo, resaltarZona, calidad, tema, capa, seleccion, recentrar) y avisos a la app. Se genera con `pnpm visor3d:movil`
+  (esbuild 0.28 que ya estaba en el monorepo; `:check` compara con lo versionado) a `android/.../assets/visor3d/` y `ios/Resources/Visor3D/`.
+  Peso: 1.7 MB crudo, **568 KB gzip / 479 KB brotli** (meta < 3 MB). La fuente de los rótulos va incrustada: cero peticiones fuera del bundle.
+- **Único cambio en `packages/venue-3d`**: prop opcional `quality` en `Venue3DViewer` (la app fija el nivel de detalle). Sin ella todo igual; la web no cambia.
+- **Android** (`ui/visor3d/`, `58ff40ad`, `54e618a1`): `Visor3D` Compose + `ControlVisor3D`; WebView sin red con servidor de assets propio (no se agregó
+  `androidx.webkit`, no estaba en la caché de Gradle), respaldo al plano, gestos contra el scroll, controles nativos v2. Pantalla demo solo debug
+  (`Visor3DDemoActivity`). 16 pruebas JVM del puente en verde; `assembleDebug` verde en un clon limpio de HEAD.
+- **iOS** (`UI/Visor3D/`, `faef03f2`): `Visor3D` SwiftUI + `ControlVisor3D`, WKWebView con `loadFileURL` y regla de contenido que bloquea http(s); mismo
+  vocabulario. `project.yml`: único cambio, `Resources/Visor3D` como carpeta de recurso (antes no se copiaba). XCTest `Visor3DPuenteTests`.
+- Decisiones: la escena 3D es nocturna en Noche y Marfil (lo que cambia con el tema son los controles nativos y el fondo de carga); la calidad arranca
+  en media y baja sola si da menos de 24 cuadros; el 3D siempre deja una salida al plano 2D.
+- Entrada para compra/ficha: `C:\dev\datos\capataz\boletera-app\2026-12-20-mapas-3d\INTEGRAR.md` (fragmentos de 8–10 líneas por plataforma). No toqué ficha, compra ni
+  `MainActivity`.
+- Verificación: node:test de los datos (6/6; recinto de 17,599 asientos preparado en ~146 ms), Playwright + Chrome a 390×844 con toques reales
+  (`asientoTocado`) en el Teatro Degollado demo (579), una obra (1,027) y la Arena Monterrey (17,599; `listo` en 0.7 s); capturas en
+  `...\2026-12-20-mapas-3d\pruebas\`. **Sin probar en teléfono ni emulador** (el 5554 estaba ocupado por otro agente) y sin Mac: los controles nativos y el WKWebView no se han visto
+  corriendo; WebKit de Playwright no está instalado para esta versión.
+- iOS en Actions (`ios-build.yml`, corrida 50614618301 sobre `52b5e073`, que incluye mis commits): compila y las 2,692 pruebas pasan, entre ellas
+  `Visor3DPuenteTests` (incluye comprobar que `Visor3D/index.html`, `visor3d.js` y `visor3d.css` llegan al bundle de la app). Sin avisos del compilador en `UI/Visor3D`.
+- Pendiente: probar en un teléfono Android y en un iPhone real (WebGL, rendimiento, gestos, controles nativos); que los agentes de compra peguen el
+  fragmento de `INTEGRAR.md`.
+
 ## 20-12-2026, 05:10 (México) · claude-code · iOS: ver, CREAR y editar los mapas de los recintos desde la app (agente M-RECINTOS)
 
 Adam (20-12): «falta poder ver y CREAR los mapas del recinto desde la app, "crearlos con IA y demás"».
