@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalDraftNotice } from '@/components/LegalDraftNotice';
 import { SiteHeader } from '@/components/SiteHeader';
+import { legal, pendientes, type ClaveLegal } from '@/lib/legal-datos';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from '../legal.module.scss';
 
@@ -14,35 +15,31 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /*
- * BORRADOR. El contenido sigue la estructura que la LFPDPPP y su Reglamento
- * piden para un aviso de privacidad integral (arts. 15, 16 y 17 LFPDPPP;
- * art. 30 del Reglamento): identidad y domicilio del responsable, datos
- * tratados, finalidades primarias y secundarias, medios para negarse a las
- * secundarias, transferencias, ejercicio de derechos ARCO, revocación del
- * consentimiento, limitación de uso y divulgación, uso de cookies y forma de
- * comunicar cambios.
- *
- * Los datos entre [corchetes] son marcadores que legal debe completar con la
- * razón social, el domicilio fiscal y el correo real del departamento de datos
- * personales antes de publicar.
+ * Aviso de privacidad integral conforme a la Ley Federal de Protección de Datos Personales en Posesión de los
+ * Particulares publicada el 20-03-2025 (abrogó la de 2010): identidad y domicilio del responsable, datos tratados,
+ * finalidades primarias y secundarias, cómo negarse a las secundarias, transferencias, derechos ARCO, revocación del
+ * consentimiento, cookies y cambios. La autoridad ya no es el INAI (extinto) sino la Secretaría Anticorrupción y Buen
+ * Gobierno. Los datos del operador salen de lib/legal-datos.ts.
  */
-export default function PrivacidadPage() {
+const CLAVES: ClaveLegal[] = [
+  'razonSocial',
+  'domicilio',
+  'correoPrivacidad',
+  'telefono',
+  'horario',
+  'proveedoresExtranjero',
+];
+export default async function PrivacidadPage() {
+  const tenant = await fetchTenantCurrent();
+  const marca = tenant.name;
   return (
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
         <h1>Aviso de privacidad</h1>
-        <p className={styles.updated}>Última actualización: agosto de 2026</p>
+        <p className={styles.updated}>Última actualización: diciembre de 2026</p>
 
-        <LegalDraftNotice className={styles.draftNotice}>
-          <strong>Borrador pendiente de revisión legal</strong>
-          <p>
-            Este texto es una propuesta interna redactada siguiendo la estructura que exige la
-            LFPDPPP. Todavía no ha sido revisado ni validado por el área legal, y los datos entre
-            corchetes están sin completar. No debe considerarse el aviso de privacidad definitivo de
-            Boletera.
-          </p>
-        </LegalDraftNotice>
+        <LegalDraftNotice className={styles.draftNotice} pendientes={pendientes(CLAVES)} />
 
         <nav className={styles.toc} aria-label="Contenido del aviso">
           <h2>En esta página</h2>
@@ -68,23 +65,27 @@ export default function PrivacidadPage() {
             <li>
               <a href="#cambios">Cambios</a>
             </li>
+            <li>
+              <a href="#eliminar">Eliminar tu cuenta</a>
+            </li>
           </ul>
         </nav>
 
         <h2 id="responsable">1. Identidad y domicilio del responsable</h2>
         <p>
-          [Razón social del operador de Boletera], con domicilio en [calle, número, colonia, código
-          postal, ciudad, estado, México], es responsable del tratamiento de tus datos personales.
+          {legal('razonSocial')}, que opera {marca}, con domicilio en {legal('domicilio')}, es
+          responsable del tratamiento de tus datos personales.
         </p>
         <div className={styles.dataBlock}>
           <p>
-            <strong>Correo del departamento de datos personales:</strong> [privacidad@dominio.mx]
+            <strong>Correo del departamento de datos personales:</strong>{' '}
+            {legal('correoPrivacidad')}
           </p>
           <p>
-            <strong>Teléfono de atención:</strong> [teléfono]
+            <strong>Teléfono de atención:</strong> {legal('telefono')}
           </p>
           <p>
-            <strong>Horario:</strong> [días y horario de atención]
+            <strong>Horario:</strong> {legal('horario')}
           </p>
         </div>
         <p>
@@ -104,9 +105,9 @@ export default function PrivacidadPage() {
             órdenes y boletos emitidos.
           </li>
           <li>
-            <strong>Datos de pago:</strong> los procesa Banorte. Boletera no almacena el número
-            completo de tarjeta ni el código de seguridad; solo conserva el identificador de la
-            transacción y los últimos dígitos para conciliación.
+            <strong>Datos de pago:</strong> los procesa {legal('procesadorPago')}. {marca} no
+            almacena el número completo de tarjeta ni el código de seguridad; solo conserva el
+            identificador de la transacción y los últimos dígitos para conciliación.
           </li>
           <li>
             <strong>Datos fiscales:</strong> RFC, razón social y régimen fiscal, únicamente si
@@ -141,14 +142,14 @@ export default function PrivacidadPage() {
         </ul>
         <p>
           Puedes negarte al tratamiento para las finalidades secundarias desde el momento en que
-          recibes este aviso, escribiendo a [privacidad@dominio.mx] con el asunto «Limitación de
+          recibes este aviso, escribiendo a {legal('correoPrivacidad')} con el asunto «Limitación de
           finalidades secundarias». Negarte no afecta tu compra ni el uso del servicio.
         </p>
 
         <h2 id="transferencias">4. Transferencias de datos</h2>
         <p>
           Compartimos datos personales, sin requerir tu consentimiento adicional en los supuestos
-          del artículo 37 de la LFPDPPP, con:
+          que prevé la ley, con:
         </p>
         <ul>
           <li>
@@ -156,8 +157,8 @@ export default function PrivacidadPage() {
             atención a asistentes y la gestión de incidencias.
           </li>
           <li>
-            <strong>Banorte</strong> y los proveedores de medios de pago, para procesar el cobro y
-            las devoluciones.
+            <strong>{legal('procesadorPago')}</strong> y los proveedores de medios de pago, para
+            procesar el cobro y las devoluciones.
           </li>
           <li>
             <strong>Proveedores de infraestructura, correo transaccional y facturación</strong> que
@@ -170,8 +171,7 @@ export default function PrivacidadPage() {
         </ul>
         <p>
           Cualquier transferencia distinta a las anteriores te será informada y requerirá tu
-          consentimiento. [Legal: confirmar si algún proveedor está fuera de México y, en su caso,
-          declararlo aquí.]
+          consentimiento. Proveedores fuera de México: {legal('proveedoresExtranjero')}.
         </p>
 
         <h2 id="arco">5. Derechos ARCO y revocación del consentimiento</h2>
@@ -185,7 +185,7 @@ export default function PrivacidadPage() {
         <h3>Cómo ejercerlos</h3>
         <ol>
           <li>
-            Envía tu solicitud a [privacidad@dominio.mx] indicando cuál de los derechos quieres
+            Envía tu solicitud a {legal('correoPrivacidad')} indicando cuál de los derechos quieres
             ejercer.
           </li>
           <li>
@@ -206,10 +206,9 @@ export default function PrivacidadPage() {
           obligaciones fiscales o para acreditar una compra ante el promotor.
         </p>
         <p>
-          Si consideras que tu derecho no fue atendido, puedes acudir al Instituto Nacional de
-          Transparencia, Acceso a la Información y Protección de Datos Personales (INAI). [Legal:
-          verificar la denominación y los canales vigentes del organismo garante al momento de
-          publicar.]
+          Si consideras que tu derecho no fue atendido, puedes acudir a la Secretaría Anticorrupción
+          y Buen Gobierno, autoridad en materia de protección de datos personales desde marzo de
+          2025.
         </p>
 
         <h2 id="cookies">6. Cookies y tecnologías similares</h2>
@@ -224,6 +223,13 @@ export default function PrivacidadPage() {
           Publicaremos cualquier modificación en esta misma página, actualizando la fecha del
           encabezado. Si el cambio afecta finalidades sustanciales, además te lo avisaremos por
           correo electrónico.
+        </p>
+
+        <h2 id="eliminar">8. Eliminar tu cuenta</h2>
+        <p>
+          Puedes eliminar tu cuenta y tus datos cuando quieras, desde la app o desde la web. Te
+          explicamos qué se borra y qué se conserva en{' '}
+          <Link href="/eliminar-cuenta">Eliminar mi cuenta</Link>.
         </p>
 
         <div className={styles.footerLinks}>

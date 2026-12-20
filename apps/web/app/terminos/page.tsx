@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalDraftNotice } from '@/components/LegalDraftNotice';
 import { SiteHeader } from '@/components/SiteHeader';
+import { hayDato, legal, pendientes, type ClaveLegal } from '@/lib/legal-datos';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from '../legal.module.scss';
 
@@ -14,33 +15,39 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /*
- * BORRADOR. La sección de reembolsos existe porque la Ley Federal de Protección
- * al Consumidor exige que las condiciones de cancelación, devolución y cambios
- * estén publicadas y sean accesibles antes de pagar; por eso se enlaza desde el
- * pie, desde la ficha del evento y desde Ayuda.
+ * La sección de reembolsos existe porque la Ley Federal de Protección al Consumidor exige que las condiciones de
+ * cancelación, devolución y cambios estén publicadas y sean accesibles antes de pagar; por eso se enlaza desde el pie,
+ * desde la ficha del evento y desde Ayuda. Los datos del operador salen de lib/legal-datos.ts.
  */
-export default function TerminosPage() {
+const CLAVES: ClaveLegal[] = [
+  'razonSocial',
+  'domicilio',
+  'correoSoporte',
+  'telefono',
+  'horario',
+  'diasReembolsoCancelacion',
+  'diasReembolsoReprogramacion',
+  'diasRespuesta',
+  'cargoServicioCancelacion',
+  'registroProfeco',
+];
+export default async function TerminosPage() {
+  const tenant = await fetchTenantCurrent();
+  const marca = tenant.name;
   return (
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
         <h1>Términos y condiciones</h1>
-        <p className={styles.updated}>Última actualización: agosto de 2026</p>
+        <p className={styles.updated}>Última actualización: diciembre de 2026</p>
 
-        <LegalDraftNotice className={styles.draftNotice}>
-          <strong>Borrador pendiente de revisión legal</strong>
-          <p>
-            Redactado internamente como base de trabajo. No ha sido revisado por el área legal y los
-            datos entre corchetes están sin completar, así que no debe considerarse el texto
-            contractual definitivo.
-          </p>
-        </LegalDraftNotice>
+        <LegalDraftNotice className={styles.draftNotice} pendientes={pendientes(CLAVES)} />
 
         <nav className={styles.toc} aria-label="Contenido de los términos">
           <h2>En esta página</h2>
           <ul>
             <li>
-              <a href="#servicio">Qué es Boletera</a>
+              <a href="#servicio">Qué es {marca}</a>
             </li>
             <li>
               <a href="#compras">Compras y precios</a>
@@ -63,13 +70,13 @@ export default function TerminosPage() {
           </ul>
         </nav>
 
-        <h2 id="servicio">1. Qué es Boletera</h2>
+        <h2 id="servicio">1. Qué es {marca}</h2>
         <p>
-          Boletera es una plataforma de boletaje para promotores en México. Vendemos boletos{' '}
-          <strong>por cuenta y orden del promotor</strong> de cada evento: él define el precio, el
-          aforo, las fechas y las condiciones de acceso, y es el responsable de que el espectáculo
-          se realice. Al usar el sitio web, el panel de administración o la taquilla aceptas estos
-          términos.
+          {marca} es una plataforma de boletaje para promotores en México, operada por{' '}
+          {legal('razonSocial')}. Vendemos boletos <strong>por cuenta y orden del promotor</strong>{' '}
+          de cada evento: él define el precio, el aforo, las fechas y las condiciones de acceso, y
+          es el responsable de que el espectáculo se realice. Al usar el sitio web, el panel de
+          administración o la taquilla aceptas estos términos.
         </p>
 
         <h2 id="compras">2. Compras y precios</h2>
@@ -79,8 +86,8 @@ export default function TerminosPage() {
             Los cargos por servicio se desglosan antes de pagar.
           </li>
           <li>
-            El pago se procesa a través de Banorte (tarjeta, SPEI u OXXO, según el flujo que
-            habilite el evento).
+            El pago se procesa a través de {legal('procesadorPago')}, con los medios que habilite
+            cada evento.
           </li>
           <li>
             Al elegir asientos se reservan temporalmente durante el tiempo indicado en la página del
@@ -101,14 +108,16 @@ export default function TerminosPage() {
         <p>
           Si el promotor cancela el evento, se reembolsa el{' '}
           <strong>100 % del precio del boleto</strong>. El reembolso se realiza por el mismo medio
-          de pago con el que compraste, sin que tengas que solicitarlo, dentro de los [X] días
-          hábiles siguientes al aviso de cancelación. El plazo real de abono depende de tu banco.
+          de pago con el que compraste, sin que tengas que solicitarlo, dentro de los{' '}
+          {legal('diasReembolsoCancelacion')} días hábiles siguientes al aviso de cancelación. El
+          plazo real de abono depende de tu banco.
         </p>
         <h3>Reprogramación o cambio de sede</h3>
         <p>
           Si cambia la fecha, el horario o el recinto, tu boleto sigue siendo válido para la nueva
-          función. Si no puedes asistir, tienes <strong>[X] días naturales desde el aviso</strong>{' '}
-          para pedir el reembolso del precio del boleto.
+          función. Si no puedes asistir, tienes{' '}
+          <strong>{legal('diasReembolsoReprogramacion')} días naturales desde el aviso</strong> para
+          pedir el reembolso del precio del boleto.
         </p>
         <h3>Cancelación por parte de la persona compradora</h3>
         <p>
@@ -123,22 +132,19 @@ export default function TerminosPage() {
           procede, se devuelve el importe completo.
         </p>
         <h3>Cargos por servicio</h3>
-        <p>
-          [Legal: definir si el cargo por servicio se reembolsa en cancelación del evento. Debe
-          quedar explícito antes de publicar.]
-        </p>
+        <p>Si el evento se cancela: {legal('cargoServicioCancelacion')}.</p>
         <h3>Cómo solicitar un reembolso</h3>
         <ol>
           <li>
             Entra a <Link href="/cuenta">Mi cuenta</Link> y localiza la orden.
           </li>
           <li>
-            Escribe a [soporte@dominio.mx] con el número de orden y el motivo, o contáctanos por los
-            medios de la sección de <a href="#contacto">contacto</a>.
+            Escribe a {legal('correoSoporte')} con el número de orden y el motivo, o contáctanos por
+            los medios de la sección de <a href="#contacto">contacto</a>.
           </li>
           <li>
-            Recibirás respuesta en un máximo de [X] días hábiles con la resolución y, si procede, la
-            fecha estimada del abono.
+            Recibirás respuesta en un máximo de {legal('diasRespuesta')} días hábiles con la
+            resolución y, si procede, la fecha estimada del abono.
           </li>
         </ol>
 
@@ -167,25 +173,28 @@ export default function TerminosPage() {
           Eres responsable de mantener la confidencialidad de tu contraseña. Por seguridad, la
           sesión caduca automáticamente tras un periodo de inactividad y al cambiar los datos de tu
           cuenta; en ese caso solo tienes que volver a entrar. Puedes restablecer tu contraseña
-          desde el <Link href="/login/forgot">enlace de recuperación</Link>.
+          desde el <Link href="/login/forgot">enlace de recuperación</Link>. Puedes eliminar tu
+          cuenta cuando quieras: <Link href="/eliminar-cuenta">así se hace</Link>.
         </p>
 
         <h2 id="contacto">7. Contacto y aclaraciones</h2>
         <div className={styles.dataBlock}>
           <p>
-            <strong>Atención a clientes:</strong> [soporte@dominio.mx]
+            <strong>Atención a clientes:</strong> {legal('correoSoporte')}
           </p>
           <p>
-            <strong>Teléfono:</strong> [teléfono] · [horario]
+            <strong>Teléfono:</strong> {legal('telefono')} · {legal('horario')}
           </p>
           <p>
-            <strong>Domicilio:</strong> [domicilio del operador]
+            <strong>Domicilio:</strong> {legal('domicilio')}
           </p>
         </div>
         <p>
           Si no quedas conforme con la respuesta, puedes acudir a la Procuraduría Federal del
-          Consumidor (PROFECO). [Legal: confirmar los datos de registro del contrato de adhesión, si
-          aplica.]
+          Consumidor (PROFECO).
+          {hayDato('registroProfeco')
+            ? ` Registro del contrato de adhesión: ${legal('registroProfeco')}.`
+            : ''}
         </p>
 
         <div className={styles.footerLinks}>

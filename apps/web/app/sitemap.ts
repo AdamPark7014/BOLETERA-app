@@ -27,6 +27,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/ayuda`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
     { url: `${origin}/terminos`, lastModified: now, changeFrequency: 'monthly', priority: 0.3 },
     { url: `${origin}/privacidad`, lastModified: now, changeFrequency: 'monthly', priority: 0.3 },
+    {
+      url: `${origin}/eliminar-cuenta`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.2,
+    },
   ];
 
   let events: EventHit[] = [];

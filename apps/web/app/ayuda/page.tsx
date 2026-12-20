@@ -99,6 +99,7 @@ export default function AyudaPage() {
           <Link href="/terminos">Términos y condiciones</Link>
           <Link href="/terminos#reembolsos">Reembolsos y cambios</Link>
           <Link href="/privacidad">Aviso de privacidad</Link>
+          <Link href="/eliminar-cuenta">Eliminar mi cuenta</Link>
         </div>
       </main>
     </>

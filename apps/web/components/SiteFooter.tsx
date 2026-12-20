@@ -33,6 +33,7 @@ export function SiteFooter() {
           <p className={styles.navTitle}>Legal</p>
           <Link href="/terminos">Términos</Link>
           <Link href="/privacidad">Privacidad</Link>
+          <Link href="/eliminar-cuenta">Eliminar mi cuenta</Link>
         </nav>
       </div>
       <p className={styles.copy}>© {new Date().getFullYear()} Black Ticket · Boletos oficiales</p>

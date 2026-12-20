@@ -108,6 +108,17 @@
     margin: 0;
     font: var(--body-sm);
   }
+
+  // Lista de datos que faltan (lib/legal-datos.ts): mismo tamaño que el párrafo.
+  ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font: var(--body-sm);
+  }
+
+  li {
+    margin: 2px 0;
+  }
 }
 
 // Índice de la página.
