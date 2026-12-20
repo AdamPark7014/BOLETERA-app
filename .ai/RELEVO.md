@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 03:40 · claude-code · API admin/promotor: neto y canales en metrics/today, cancelar libera apartados, invitaciones por correo (apagadas); el 403 del promotor es la regla del 12-12 y el seed ya le da eventos. Sin publicar.
 > 20-12 03:55 · claude-code · Taquilla Android ola 2b en main sin desplegar ni capturar: pestañas sin color por módulo, «Abrir con $X», zonas en filas con cantidad, pie Efectivo/Tarjeta, enlace de la compra (shareUrl) en el mensaje solo con correo real; 975 pruebas; ver `BITACORA.md`.
 > 20-12 03:20 · claude-code · iOS admin y promotor v2 en main (`6caa4f0e`): Hoy con ventas por hora, operación del evento (M1/M6/M11/avísame/M8), cupones, equipo, estado de cuenta, cancelar orden, correos de relleno; sin compilar ni capturar al escribir esto; ver `BITACORA.md` 03:20.
 > 20-12 03:10 · claude-code · Admin y Promotor Android ola 3 en main sin desplegar ni capturar (Hoy v2, gestionar el evento M1/M2/M5/M6/M8/M11 + avisos de venta, M7 cancelar orden, M9 equipo, syntheticEmail; 968 pruebas verdes en clon limpio); guion en `C:\dev\datos\capataz\boletera-app\2026-12-20-ola3-admin-android\GUION-CAPTURAS.md`; ver `BITACORA.md`.

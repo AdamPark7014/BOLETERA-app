@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:40 (México) · claude-code · API para el admin y el promotor de la app (sin publicar)
+
+Pedidos del hilo de la app (vía el coordinador), a partir del admin y el promotor de Android (0313da4a):
+- `GET metrics/today`: `today` trae `commission`, `refunds`, `net` (ventas − comisión − reembolsos de hoy, la misma
+  regla que el resumen ejecutivo) y `byChannel` `{ web, app, taquilla, other }` con `amount`, `tickets` y `orders`
+  (WEB=web, MOBILE=app, TAQUILLA=taquilla).
+- `POST admin/orders/:id/cancel`: solo PENDING o FAILED (lo cobrado va por reembolso). Ahora libera los apartados
+  guardados en la metadata del intento de pago con `inventory.releaseHold`, que no toca un apartado ya convertido.
+  Responde `{ id, publicId, status, holdsReleased }` y deja la auditoría `order.cancelled` con el motivo.
+- `POST auth/invitations`: manda la plantilla `team-invitation` solo con `TEAM_INVITE_EMAILS_ENABLED=true` (nuevo en
+  `.env.example`, apagado). La respuesta trae `emailed`. Apagado, la invitación se aplica cuando esa persona entra.
+- Promotor del seed local con 403: **no es un error**. Es la regla de Adam del 12-12: un PROMOTER solo entra a las rutas
+  marcadas `@PromoterPortal` (`promoter/*` y client-hub); admin/events, team, campaigns y metrics le responden 403
+  aunque su rol esté en la lista. La app del promotor debe usar `promoter/*`. Lo que sí estaba mal era el seed: no le
+  daba eventos (EventPromoterAccess) y por eso `promoter/events` salía vacío. Lo corregí en
+  `C:\dev\secrets\seeders\boletera\seed.ts` (fuera de Git; copia en `seed.ts.bak-20261220`): cada PROMOTER recibe
+  acceso a los eventos de su organización.
+- Pruebas: 118 suites, 1,056 pruebas en verde.
+
 ## 20-12-2026, 03:55 (México) · claude-code · Taquilla Android ola 2b: color único, abrir con $X, pie Efectivo/Tarjeta y enlace de la compra (sin capturas, sin desplegar)
 
 Pedido del coordinador sobre `ac4d387c` («lo visual que quedó sin hacer») y, después, el enlace del cobro (API `e6713086`). Solo
