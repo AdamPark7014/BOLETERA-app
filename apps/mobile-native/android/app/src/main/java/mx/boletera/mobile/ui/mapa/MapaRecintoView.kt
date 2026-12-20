@@ -46,6 +46,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -423,7 +424,8 @@ private fun ColumnScope.MapaLienzo(
     Column(
         (if (alto != null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().weight(1f))
             .then(
-                if (aSangre) Modifier
+                // A sangre no lleva marco, pero sí recorta: el lienzo no clipea solo y los asientos se saldrían sobre el encabezado.
+                if (aSangre) Modifier.clipToBounds()
                 else Modifier.clip(RoundedCornerShape(Radio.Tarjeta)).border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta)),
             ),
     ) {

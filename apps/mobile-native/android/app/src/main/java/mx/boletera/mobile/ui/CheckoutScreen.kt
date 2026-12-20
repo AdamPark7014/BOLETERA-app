@@ -427,6 +427,22 @@ fun CheckoutScreen(
         }
     }
     }
+    val pedidoCreado = lastOrder?.paymentAction
+    if (pedidoCreado != null) {
+        // El pedido ya existe: la pantalla pasa a la confirmación (referencia, banco y «Ir a mis boletos»); el formulario ya no se edita.
+        ConfirmacionDePedido(
+            eventTitle = eventTitle,
+            eventDetail = eventDetail,
+            seatSummary = seatSummary,
+            total = estimatedTotal,
+            accion = pedidoCreado,
+            onAbrirBanco = { openCustomTab(ctx, it) },
+            onCopiar = { copiar(ctx, it) },
+            onIrBoletos = onIrBoletos,
+            onVolver = onVolver,
+        )
+        return
+    }
     Box(Modifier.fillMaxSize().background(Marca.Fondo)) {
         // En tableta el formulario se centra con tope: un campo de 1000 dp no se lee; acostado va en dos columnas.
         ContenidoCentrado(maximo = if (dosColumnas) Adaptable.AnchoForma * 2 else Adaptable.AnchoForma) {
