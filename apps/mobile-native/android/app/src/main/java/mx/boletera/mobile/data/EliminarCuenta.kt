@@ -12,20 +12,23 @@ import java.io.IOException
  * Eliminar mi cuenta: `DELETE /auth/me` (apps/api/src/modules/auth/account-deletion.service.ts).
  *
  * El API anonimiza la cuenta (no borra órdenes ni boletos, que son contabilidad). Para que no baste con tener
- * el token, pide reconfirmar quién es: la contraseña, o —si la cuenta solo entra con Google— un ID token de
- * Google de menos de 5 minutos con un nonce nuevo.
+ * el token, pide reconfirmar quién es: la contraseña; si la cuenta NO tiene contraseña (la que se crea solo con
+ * nombre, correo y código), el código de 6 dígitos que llega a su correo (`POST auth/code/request` y luego
+ * `{ code }`); o —si la cuenta entra con Google— un ID token de Google de menos de 5 minutos con un nonce nuevo.
  *
  * Reglas que esta app respeta:
  *  - 403 NO cierra la sesión: es la contraseña o el token de Google equivocados. Se marca en el campo. (El API
  *    usa 403 a propósito: un 401 significa «sesión vencida» y la app saldría a Entrar.)
  *  - 409 FUTURE_TICKETS trae los boletos que se perderían: se enseñan y, si la persona acepta, se manda OTRA vez
  *    con `?confirmar=true`. Con Google, la segunda llamada necesita un token y un nonce NUEVOS (los de la
- *    primera ya se gastaron aunque la baja no se hiciera).
+ *    primera ya se gastaron aunque la baja no se hiciera); con código, un código NUEVO (es de un solo uso y el API
+ *    lo gasta antes de revisar los boletos).
+ *  - Un código malo es 400 (no 401 ni 403): se marca en el campo del código y no cierra la sesión.
  *  - 409 SOLE_ADMIN, ACTIVE_RESALE, PENDING_PAYOUT y TRY_AGAIN: se muestra su mensaje.
  *  - Con 200 sí se borra todo lo que hay en el teléfono (ver `LimpiezaLocal`).
  */
 
-enum class MetodoReauth { CONTRASENA, GOOGLE }
+enum class MetodoReauth { CONTRASENA, GOOGLE, CODIGO }
 
 /** Con qué se demuestra que la cuenta es de quien la pide borrar. Nada de esto se imprime. */
 sealed interface Reautenticacion {
@@ -36,6 +39,11 @@ sealed interface Reautenticacion {
     data class Google(val idToken: String, val nonce: String) : Reautenticacion {
         override fun toString() = "Google(•••)"
     }
+
+    /** Los 6 dígitos que llegaron al correo de la cuenta (cuenta sin contraseña). */
+    data class Codigo(val codigo: String) : Reautenticacion {
+        override fun toString() = "Codigo(•••)"
+    }
 }
 
 /** Cuerpo JSON de `DELETE /auth/me`. */
@@ -45,6 +53,7 @@ internal fun cuerpoDeBaja(r: Reautenticacion): JSONObject = when (r) {
         .put("provider", "google")
         .put("idToken", r.idToken)
         .put("nonce", r.nonce)
+    is Reautenticacion.Codigo -> JSONObject().put("code", r.codigo.filter { it.isDigit() })
 }
 
 /** `confirmar=true` acepta perder los boletos de eventos que aún no pasan. */
@@ -61,6 +70,7 @@ data class BoletoPorPerder(
 
 enum class MotivoBaja {
     CONTRASENA_INCORRECTA,
+    CODIGO_INCORRECTO,
     IDENTIDAD_INCORRECTA,
     FALTA_CREDENCIAL,
     ADMIN_UNICO,
@@ -187,6 +197,7 @@ internal fun interpretarBaja(e: Throwable, usada: Reautenticacion? = null): Resu
             val metodos = pedidos.mapNotNull {
                 when (it) {
                     "password" -> MetodoReauth.CONTRASENA
+                    "code" -> MetodoReauth.CODIGO
                     "google" -> MetodoReauth.GOOGLE
                     else -> null
                 }
@@ -200,10 +211,10 @@ internal fun interpretarBaja(e: Throwable, usada: Reautenticacion? = null): Resu
                 )
                 else -> ResultadoBaja.Rechazada(
                     MotivoBaja.FALTA_CREDENCIAL,
-                    if (MetodoReauth.CONTRASENA in metodos) {
-                        "Escribe tu contraseña para eliminar tu cuenta."
-                    } else {
-                        "Tu cuenta entra con Google. Confírmala con Google para eliminarla."
+                    when {
+                        MetodoReauth.CONTRASENA in metodos -> "Escribe tu contraseña para eliminar tu cuenta."
+                        MetodoReauth.CODIGO in metodos -> "Pide el código que llega a tu correo para eliminar tu cuenta."
+                        else -> "Tu cuenta entra con Google. Confírmala con Google para eliminarla."
                     },
                     metodos = metodos,
                 )
@@ -218,6 +229,10 @@ internal fun interpretarBaja(e: Throwable, usada: Reautenticacion? = null): Resu
             reintentable = true,
         )
         codigo == "REAUTH_FAILED" -> when (usada) {
+            is Reautenticacion.Codigo -> ResultadoBaja.Rechazada(
+                MotivoBaja.CODIGO_INCORRECTO,
+                delServidor ?: "No pudimos validar el código. Pide uno nuevo.",
+            )
             is Reautenticacion.Contrasena -> ResultadoBaja.Rechazada(MotivoBaja.CONTRASENA_INCORRECTA, "La contraseña no es correcta.")
             else -> ResultadoBaja.Rechazada(
                 MotivoBaja.IDENTIDAD_INCORRECTA,
@@ -226,6 +241,11 @@ internal fun interpretarBaja(e: Throwable, usada: Reautenticacion? = null): Resu
         }
         codigo == "INVALID_ID_TOKEN" || codigo == "EMAIL_NOT_VERIFIED" || codigo == "EMAIL_REQUIRED" ->
             ResultadoBaja.Rechazada(MotivoBaja.IDENTIDAD_INCORRECTA, ErroresSociales.deApi(e).mensaje)
+        // El código malo, vencido o gastado es un 400 con texto propio («El código no coincide. Te quedan 4 intentos.»).
+        e.code == 400 && usada is Reautenticacion.Codigo -> ResultadoBaja.Rechazada(
+            MotivoBaja.CODIGO_INCORRECTO,
+            delServidor ?: "El código no es correcto o ya venció. Pide uno nuevo.",
+        )
         e.code == 403 -> ResultadoBaja.Rechazada(MotivoBaja.SIN_PERMISO, delServidor ?: "No tienes permiso para esto.")
         e.code == 429 -> ResultadoBaja.Rechazada(
             MotivoBaja.DEMASIADOS_INTENTOS,
@@ -284,39 +304,79 @@ data class EstadoBaja(
     val sesionVencida: Boolean = false,
     val boletos: List<BoletoPorPerder> = emptyList(),
     val totalBoletos: Int = 0,
+    /** Los 6 dígitos que la persona escribe (solo con `CODIGO`). */
+    val codigo: String = "",
+    /** El código ya salió al correo y se puede escribir. Se apaga cuando el API lo gasta: hay que pedir otro. */
+    val codigoEnviado: Boolean = false,
+    val pidiendoCodigo: Boolean = false,
+    /** Error que se marca EN el campo del código. */
+    val errorCodigo: String? = null,
+    /** El correo de la cuenta, ya enmascarado, al que llega el código. */
+    val correoDelCodigo: String? = null,
 )
+
+/** Pide el código al correo de la cuenta (`POST auth/code/request {email}`); lanza lo mismo que el cliente HTTP. */
+fun interface ServicioCodigo {
+    suspend fun pedir(correo: String)
+}
 
 /**
  * Lo que pasa en la hoja de «Eliminar mi cuenta», sin pantallas ni red: se prueba en la JVM.
  * Un envío a la vez (el doble toque no manda dos bajas) y un reintento con Google si el nonce se gastó.
+ * `correo` y `servicioCodigo` habilitan «código por correo» (cuenta sin contraseña); sin ellos no se ofrece.
  */
 class FlujoBaja(
     private val servicio: ServicioBaja,
     metodoInicial: MetodoReauth,
     private val googleDisponible: Boolean,
+    private val correo: String? = null,
+    private val servicioCodigo: ServicioCodigo? = null,
 ) {
-    private val interno = MutableStateFlow(
-        EstadoBaja(
-            metodo = metodoInicial,
-            soloSoporte = metodoInicial == MetodoReauth.GOOGLE && !googleDisponible,
-            mensaje = if (metodoInicial == MetodoReauth.GOOGLE && !googleDisponible) MENSAJE_SIN_GOOGLE else null,
-        ),
-    )
+    private val codigoDisponible = !correo.isNullOrBlank() && servicioCodigo != null
+
+    /** Una cuenta que entró con Google en una versión sin Google, o con código sin poder pedirlo, no se queda sin salida. */
+    private val inicial: MetodoReauth = when {
+        metodoInicial == MetodoReauth.GOOGLE && !googleDisponible && codigoDisponible -> MetodoReauth.CODIGO
+        metodoInicial == MetodoReauth.CODIGO && !codigoDisponible -> MetodoReauth.CONTRASENA
+        else -> metodoInicial
+    }
+
+    private fun estadoDeInicio(metodo: MetodoReauth): EstadoBaja {
+        val sinGoogle = metodo == MetodoReauth.GOOGLE && !googleDisponible
+        return EstadoBaja(
+            metodo = metodo,
+            soloSoporte = sinGoogle,
+            mensaje = if (sinGoogle) MENSAJE_SIN_GOOGLE else null,
+            correoDelCodigo = correo?.takeIf { it.isNotBlank() }?.let(::correoEnmascarado),
+        )
+    }
+
+    private val interno = MutableStateFlow(estadoDeInicio(inicial))
     val estado: StateFlow<EstadoBaja> = interno.asStateFlow()
 
     fun escribirContrasena(texto: String) {
         interno.update { it.copy(contrasena = texto, errorContrasena = null, mensaje = null) }
     }
 
+    /** Solo dígitos y hasta 6: lo que se pega de un correo con espacios o guiones también sirve. */
+    fun escribirCodigo(texto: String) {
+        val digitos = texto.filter { it.isDigit() }.take(6)
+        interno.update { it.copy(codigo = digitos, errorCodigo = null, mensaje = null) }
+    }
+
     /**
      * La persona escoge con qué confirmar (una cuenta que tiene contraseña Y Google pide la contraseña aunque haya
-     * entrado con Google). Con Google no disponible en esta versión no se puede escoger Google.
+     * entrado con Google). Con Google no disponible en esta versión no se puede escoger Google; sin correo, tampoco código.
      */
     fun cambiarMetodo(nuevo: MetodoReauth) {
         if (nuevo == MetodoReauth.GOOGLE && !googleDisponible) return
+        if (nuevo == MetodoReauth.CODIGO && !codigoDisponible) return
         interno.update {
             if (it.enviando || it.paso == PasoBaja.ELIMINADA) it
-            else it.copy(metodo = nuevo, mensaje = null, errorContrasena = null, soloSoporte = false, contrasena = "")
+            else it.copy(
+                metodo = nuevo, mensaje = null, errorContrasena = null, errorCodigo = null, soloSoporte = false,
+                contrasena = "", codigo = "", codigoEnviado = false,
+            )
         }
     }
 
@@ -324,16 +384,43 @@ class FlujoBaja(
     fun reiniciar() {
         val actual = interno.value
         if (actual.enviando) return
-        interno.value = EstadoBaja(
-            metodo = actual.metodo,
-            soloSoporte = actual.metodo == MetodoReauth.GOOGLE && !googleDisponible,
-            mensaje = if (actual.metodo == MetodoReauth.GOOGLE && !googleDisponible) MENSAJE_SIN_GOOGLE else null,
-        )
+        interno.value = estadoDeInicio(actual.metodo)
     }
 
     /**
-     * El botón de la hoja. Con contraseña usa la escrita; con Google pide un token y un nonce nuevos con
-     * `obtenerGoogle` (cada vez: los de una llamada anterior ya se gastaron).
+     * «Mandarme el código»: lo manda al correo de la cuenta. También sirve de «Mandarme otro código» cuando el
+     * anterior venció o se gastó (el API gasta el código antes de revisar los boletos).
+     */
+    suspend fun pedirCodigo() {
+        val envio = servicioCodigo
+        val destino = correo
+        val e0 = interno.value
+        if (envio == null || destino.isNullOrBlank() || e0.pidiendoCodigo || e0.enviando || e0.paso == PasoBaja.ELIMINADA) return
+        interno.update { it.copy(pidiendoCodigo = true, errorCodigo = null, mensaje = null) }
+        try {
+            envio.pedir(destino)
+            interno.update { it.copy(codigoEnviado = true, codigo = "") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ApiException) {
+            interno.update { it.copy(mensaje = textoAlPedirCodigo(e)) }
+        } catch (e: IOException) {
+            interno.update { it.copy(mensaje = MENSAJE_BAJA_SIN_SENAL) }
+        } finally {
+            interno.update { it.copy(pidiendoCodigo = false) }
+        }
+    }
+
+    private fun textoAlPedirCodigo(e: ApiException): String = when {
+        e.code == 0 -> MENSAJE_BAJA_SIN_SENAL
+        e.code == 429 -> "Espera un momento antes de pedir otro código."
+        e.code in 500..599 -> "No pudimos mandar el código. Inténtalo en un momento."
+        else -> e.message
+    }
+
+    /**
+     * El botón de la hoja. Con contraseña usa la escrita; con código, el escrito; con Google pide un token y un nonce
+     * nuevos con `obtenerGoogle` (cada vez: los de una llamada anterior ya se gastaron).
      */
     suspend fun confirmar(obtenerGoogle: suspend () -> ResultadoGoogle) {
         val inicio = interno.value
@@ -342,7 +429,17 @@ class FlujoBaja(
             interno.update { it.copy(errorContrasena = "Escribe tu contraseña.") }
             return
         }
-        interno.update { it.copy(enviando = true, mensaje = null, errorContrasena = null) }
+        if (inicio.metodo == MetodoReauth.CODIGO) {
+            if (!inicio.codigoEnviado) {
+                interno.update { it.copy(errorCodigo = "Primero pide el código a tu correo.") }
+                return
+            }
+            if (inicio.codigo.length != 6) {
+                interno.update { it.copy(errorCodigo = "Escribe los 6 dígitos del código.") }
+                return
+            }
+        }
+        interno.update { it.copy(enviando = true, mensaje = null, errorContrasena = null, errorCodigo = null) }
         try {
             val confirmar = inicio.paso == PasoBaja.CONFIRMAR_BOLETOS
             var intento = 0
@@ -350,6 +447,7 @@ class FlujoBaja(
                 intento += 1
                 val reauth: Reautenticacion = when (interno.value.metodo) {
                     MetodoReauth.CONTRASENA -> Reautenticacion.Contrasena(interno.value.contrasena)
+                    MetodoReauth.CODIGO -> Reautenticacion.Codigo(interno.value.codigo)
                     MetodoReauth.GOOGLE -> when (val g = obtenerGoogle()) {
                         is ResultadoGoogle.Listo -> Reautenticacion.Google(g.idToken, g.nonce)
                         // Cerró el selector: no hay error que mostrar.
@@ -374,13 +472,20 @@ class FlujoBaja(
         when (r) {
             is ResultadoBaja.Eliminada -> interno.update { it.copy(paso = PasoBaja.ELIMINADA) }
             is ResultadoBaja.ConfirmarBoletos -> interno.update {
-                it.copy(paso = PasoBaja.CONFIRMAR_BOLETOS, boletos = r.boletos, totalBoletos = r.total)
+                // El código ya se gastó: para confirmar la pérdida de los boletos hace falta uno nuevo.
+                val gastado = it.metodo == MetodoReauth.CODIGO
+                it.copy(
+                    paso = PasoBaja.CONFIRMAR_BOLETOS, boletos = r.boletos, totalBoletos = r.total,
+                    codigo = if (gastado) "" else it.codigo, codigoEnviado = if (gastado) false else it.codigoEnviado,
+                )
             }
             is ResultadoBaja.Rechazada -> when (r.motivo) {
                 MotivoBaja.CONTRASENA_INCORRECTA -> interno.update {
                     // Si ya estaba en la lista de boletos, vuelve al campo para que se vea dónde falló.
                     it.copy(paso = PasoBaja.PEDIR_CREDENCIAL, errorContrasena = r.mensaje)
                 }
+                // El paso no cambia: si ya vio la lista de boletos, sigue en ella con su campo de código.
+                MotivoBaja.CODIGO_INCORRECTO -> interno.update { it.copy(errorCodigo = r.mensaje) }
                 MotivoBaja.SESION_VENCIDA -> interno.update { it.copy(sesionVencida = true, mensaje = r.mensaje) }
                 MotivoBaja.FALTA_CREDENCIAL -> cambiarDeMetodo(r)
                 else -> interno.update { it.copy(mensaje = r.mensaje, soloSoporte = r.soloSoporte) }
@@ -392,19 +497,31 @@ class FlujoBaja(
     private fun cambiarDeMetodo(r: ResultadoBaja.Rechazada) {
         val nuevo = when {
             MetodoReauth.CONTRASENA in r.metodos -> MetodoReauth.CONTRASENA
+            MetodoReauth.CODIGO in r.metodos && codigoDisponible -> MetodoReauth.CODIGO
             MetodoReauth.GOOGLE in r.metodos && googleDisponible -> MetodoReauth.GOOGLE
             else -> null
         }
         interno.update {
             if (nuevo == null) {
-                it.copy(mensaje = MENSAJE_SIN_GOOGLE, soloSoporte = true)
+                // Pidió el código pero esta sesión no sabe el correo: no es un tema de Google.
+                val soloCodigo = MetodoReauth.CODIGO in r.metodos && MetodoReauth.GOOGLE !in r.metodos
+                it.copy(mensaje = if (soloCodigo) MENSAJE_SIN_CORREO else MENSAJE_SIN_GOOGLE, soloSoporte = true)
             } else {
-                it.copy(metodo = nuevo, mensaje = r.mensaje, contrasena = "", paso = PasoBaja.PEDIR_CREDENCIAL)
+                it.copy(
+                    metodo = nuevo,
+                    // Con código la hoja ya explica qué hacer: sin cuadro rojo.
+                    mensaje = if (nuevo == MetodoReauth.CODIGO) null else r.mensaje,
+                    contrasena = "", codigo = "", codigoEnviado = false, errorCodigo = null,
+                    paso = PasoBaja.PEDIR_CREDENCIAL,
+                )
             }
         }
     }
 
     companion object {
+        const val MENSAJE_SIN_CORREO =
+            "No encontramos el correo de tu cuenta. Escribe a soporte para eliminarla."
+
         const val MENSAJE_SIN_GOOGLE =
             "Tu cuenta entra con Google, y confirmar con Google no está disponible en esta versión. " +
                 "Escribe a soporte para eliminar tu cuenta."

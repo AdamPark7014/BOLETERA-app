@@ -420,4 +420,266 @@ class EliminarCuentaTest {
         val perdidos = JSONObject("""{"ok":true,"deleted":true,"forfeitedTickets":3,"message":"Listo"}""").optInt("forfeitedTickets", 0)
         assertEquals(3, perdidos)
     }
+
+    // ── Cuenta sin contraseña: el código que llega al correo ──
+
+    @Test
+    fun conCodigoElCuerpoLlevaSoloLosSeisDigitos() {
+        val o = cuerpoDeBaja(Reautenticacion.Codigo("123 456"))
+        assertEquals("123456", o.getString("code"))
+        assertFalse(o.has("password"))
+        assertFalse(o.has("provider"))
+    }
+
+    @Test
+    fun elCodigoNoSaleEnToString() {
+        assertFalse(Reautenticacion.Codigo("654321").toString().contains("654321"))
+    }
+
+    @Test
+    fun sinContrasenaElApiPideElCodigoYSeTraduceAMetodoCodigo() {
+        val r = interpretarBaja(api(400, "REAUTH_REQUIRED", "Pide el código que llega a tu correo.", """"methods":["code"],""")) as ResultadoBaja.Rechazada
+        assertEquals(MotivoBaja.FALTA_CREDENCIAL, r.motivo)
+        assertEquals(listOf(MetodoReauth.CODIGO), r.metodos)
+        assertFalse(r.soloSoporte)
+    }
+
+    @Test
+    fun googleMasCodigoEnumeraLosDosMetodos() {
+        val r = interpretarBaja(api(400, "REAUTH_REQUIRED", null, """"methods":["google","code"],""")) as ResultadoBaja.Rechazada
+        assertEquals(listOf(MetodoReauth.GOOGLE, MetodoReauth.CODIGO), r.metodos)
+    }
+
+    @Test
+    fun unCodigoMaloEs400YNoCierraLaSesion() {
+        val r = interpretarBaja(
+            api(400, null, "El código no coincide. Te quedan 4 intentos."),
+            Reautenticacion.Codigo("111111"),
+        ) as ResultadoBaja.Rechazada
+        assertEquals(MotivoBaja.CODIGO_INCORRECTO, r.motivo)
+        assertEquals("El código no coincide. Te quedan 4 intentos.", r.mensaje)
+        assertFalse(r.soloSoporte)
+    }
+
+    @Test
+    fun unCodigoVencidoSinTextoDelServidorDiceQuePidaOtro() {
+        val r = interpretarBaja(ApiException(400, "", body = "{}"), Reautenticacion.Codigo("111111")) as ResultadoBaja.Rechazada
+        assertEquals(MotivoBaja.CODIGO_INCORRECTO, r.motivo)
+        assertTrue(r.mensaje.contains("Pide uno nuevo") || r.mensaje.contains("nuevo"))
+    }
+
+    @Test
+    fun unReauthFailedConCodigoSeMarcaEnElCampoDelCodigo() {
+        val r = interpretarBaja(api(403, "REAUTH_FAILED", "No pudimos validar el código."), Reautenticacion.Codigo("111111")) as ResultadoBaja.Rechazada
+        assertEquals(MotivoBaja.CODIGO_INCORRECTO, r.motivo)
+    }
+
+    /** Un servicio de mentira para pedir el código: anota los correos y puede fallar. */
+    private class Codigos(private val falla: Throwable? = null) : ServicioCodigo {
+        val correos = ArrayList<String>()
+        override suspend fun pedir(correo: String) {
+            correos += correo
+            falla?.let { throw it }
+        }
+    }
+
+    private fun flujoConCodigo(
+        s: ServicioBaja,
+        c: Codigos = Codigos(),
+        metodo: MetodoReauth = MetodoReauth.CODIGO,
+        google: Boolean = false,
+    ) = FlujoBaja(s, metodo, google, correo = "comprador@demo.boletera.com", servicioCodigo = c)
+
+    @Test
+    fun conCodigoPrimeroSePideAlCorreoDeLaCuentaYSeEnseñaEnmascarado() = runBlocking {
+        val c = Codigos()
+        val f = flujoConCodigo(Servicio(ResultadoBaja.Eliminada(0)), c)
+        assertEquals(MetodoReauth.CODIGO, f.estado.value.metodo)
+        assertEquals("co***@demo.boletera.com", f.estado.value.correoDelCodigo)
+        assertFalse(f.estado.value.codigoEnviado)
+
+        f.pedirCodigo()
+        assertEquals(listOf("comprador@demo.boletera.com"), c.correos)
+        assertTrue(f.estado.value.codigoEnviado)
+        assertFalse(f.estado.value.pidiendoCodigo)
+    }
+
+    @Test
+    fun sinPedirElCodigoNoSeLlamaAlServidorDeBaja() = runBlocking {
+        val s = Servicio(ResultadoBaja.Eliminada(0))
+        val f = flujoConCodigo(s)
+        f.confirmar(sinGoogle)
+        assertEquals(0, s.llamadas.size)
+        assertEquals("Primero pide el código a tu correo.", f.estado.value.errorCodigo)
+    }
+
+    @Test
+    fun conMenosDeSeisDigitosNoSeManda() = runBlocking {
+        val s = Servicio(ResultadoBaja.Eliminada(0))
+        val f = flujoConCodigo(s)
+        f.pedirCodigo()
+        f.escribirCodigo("12345")
+        f.confirmar(sinGoogle)
+        assertEquals(0, s.llamadas.size)
+        assertEquals("Escribe los 6 dígitos del código.", f.estado.value.errorCodigo)
+    }
+
+    @Test
+    fun elCampoDelCodigoSoloAceptaDigitosYSeisComoMaximo() {
+        val f = flujoConCodigo(Servicio(ResultadoBaja.Eliminada(0)))
+        f.escribirCodigo("12 34-56 78")
+        assertEquals("123456", f.estado.value.codigo)
+    }
+
+    @Test
+    fun conElCodigoEscritoSeEliminaLaCuentaYSeManda() = runBlocking {
+        val s = Servicio(ResultadoBaja.Eliminada(0))
+        val f = flujoConCodigo(s)
+        f.pedirCodigo()
+        f.escribirCodigo("123456")
+        f.confirmar(sinGoogle)
+        assertEquals(PasoBaja.ELIMINADA, f.estado.value.paso)
+        assertEquals(Reautenticacion.Codigo("123456"), s.llamadas.single().first)
+        assertFalse(s.llamadas.single().second)
+    }
+
+    @Test
+    fun unCodigoMaloSeMarcaEnElCampoYSeConservaLaSesion() = runBlocking {
+        val s = Servicio(ResultadoBaja.Rechazada(MotivoBaja.CODIGO_INCORRECTO, "El código no coincide. Te quedan 4 intentos."))
+        val f = flujoConCodigo(s)
+        f.pedirCodigo()
+        f.escribirCodigo("000000")
+        f.confirmar(sinGoogle)
+        val e = f.estado.value
+        assertEquals("El código no coincide. Te quedan 4 intentos.", e.errorCodigo)
+        assertFalse(e.sesionVencida)
+        assertEquals(PasoBaja.PEDIR_CREDENCIAL, e.paso)
+        assertTrue("el código sigue pedido: se puede corregir sin pedir otro", e.codigoEnviado)
+        f.escribirCodigo("123456")
+        assertNull(f.estado.value.errorCodigo)
+    }
+
+    @Test
+    fun conBoletosFuturosElCodigoYaSeGastoYSePideUnoNuevo() = runBlocking {
+        val s = Servicio(boletos(2), ResultadoBaja.Eliminada(2))
+        val c = Codigos()
+        val f = flujoConCodigo(s, c)
+        f.pedirCodigo()
+        f.escribirCodigo("123456")
+        f.confirmar(sinGoogle)
+
+        assertEquals(PasoBaja.CONFIRMAR_BOLETOS, f.estado.value.paso)
+        assertFalse("el API gastó el código al revisar", f.estado.value.codigoEnviado)
+        assertEquals("", f.estado.value.codigo)
+
+        // Sin un código nuevo no se manda la confirmación.
+        f.confirmar(sinGoogle)
+        assertEquals(1, s.llamadas.size)
+
+        f.pedirCodigo()
+        f.escribirCodigo("654321")
+        f.confirmar(sinGoogle)
+        assertEquals(2, c.correos.size)
+        assertEquals(PasoBaja.ELIMINADA, f.estado.value.paso)
+        assertEquals(Reautenticacion.Codigo("654321"), s.llamadas[1].first)
+        assertTrue(s.llamadas[1].second)
+    }
+
+    @Test
+    fun unCodigoMaloEnElPasoDeBoletosSeQuedaEnEsePaso() = runBlocking {
+        val s = Servicio(boletos(1), ResultadoBaja.Rechazada(MotivoBaja.CODIGO_INCORRECTO, "El código no coincide."))
+        val f = flujoConCodigo(s)
+        f.pedirCodigo(); f.escribirCodigo("123456"); f.confirmar(sinGoogle)
+        f.pedirCodigo(); f.escribirCodigo("000000"); f.confirmar(sinGoogle)
+        assertEquals(PasoBaja.CONFIRMAR_BOLETOS, f.estado.value.paso)
+        assertEquals("El código no coincide.", f.estado.value.errorCodigo)
+        assertEquals(1, f.estado.value.boletos.size)
+    }
+
+    @Test
+    fun siElApiPideContrasenaPasaAContrasenaSinGastarElCodigo() = runBlocking {
+        val s = Servicio(
+            ResultadoBaja.Rechazada(MotivoBaja.FALTA_CREDENCIAL, "Escribe tu contraseña para eliminar tu cuenta.", listOf(MetodoReauth.CONTRASENA)),
+        )
+        val f = flujoConCodigo(s)
+        f.pedirCodigo(); f.escribirCodigo("123456"); f.confirmar(sinGoogle)
+        assertEquals(MetodoReauth.CONTRASENA, f.estado.value.metodo)
+        assertEquals("Escribe tu contraseña para eliminar tu cuenta.", f.estado.value.mensaje)
+        assertFalse(f.estado.value.soloSoporte)
+    }
+
+    @Test
+    fun siLaCuentaEntrabaConContrasenaYElApiPideCodigoSeCambiaSinCuadroRojo() = runBlocking {
+        val s = Servicio(ResultadoBaja.Rechazada(MotivoBaja.FALTA_CREDENCIAL, "Pide el código…", listOf(MetodoReauth.CODIGO)))
+        val f = flujoConCodigo(s, metodo = MetodoReauth.CONTRASENA)
+        f.escribirContrasena("x")
+        f.confirmar(sinGoogle)
+        assertEquals(MetodoReauth.CODIGO, f.estado.value.metodo)
+        assertNull("la hoja ya explica qué hacer", f.estado.value.mensaje)
+        assertFalse(f.estado.value.codigoEnviado)
+    }
+
+    @Test
+    fun sinCorreoNiServicioNoSeOfreceElCodigo() = runBlocking {
+        val f = FlujoBaja(Servicio(ResultadoBaja.Eliminada(0)), MetodoReauth.CODIGO, googleDisponible = false)
+        assertEquals(MetodoReauth.CONTRASENA, f.estado.value.metodo)
+        f.cambiarMetodo(MetodoReauth.CODIGO)
+        assertEquals(MetodoReauth.CONTRASENA, f.estado.value.metodo)
+        f.pedirCodigo()
+        assertFalse(f.estado.value.codigoEnviado)
+    }
+
+    @Test
+    fun siLaSesionNoSabeElCorreoYElApiPideCodigoSoloQuedaSoporteConSuTexto() = runBlocking {
+        val s = Servicio(ResultadoBaja.Rechazada(MotivoBaja.FALTA_CREDENCIAL, "Pide el código…", listOf(MetodoReauth.CODIGO)))
+        val f = FlujoBaja(s, MetodoReauth.CONTRASENA, googleDisponible = false)
+        f.escribirContrasena("x")
+        f.confirmar(sinGoogle)
+        assertTrue(f.estado.value.soloSoporte)
+        assertEquals(FlujoBaja.MENSAJE_SIN_CORREO, f.estado.value.mensaje)
+    }
+
+    @Test
+    fun unaCuentaDeGoogleSinGoogleEnEstaVersionPuedeUsarElCodigoEnVezDeIrASoporte() {
+        val f = flujoConCodigo(Servicio(ResultadoBaja.Eliminada(0)), metodo = MetodoReauth.GOOGLE, google = false)
+        assertEquals(MetodoReauth.CODIGO, f.estado.value.metodo)
+        assertFalse(f.estado.value.soloSoporte)
+        assertNull(f.estado.value.mensaje)
+    }
+
+    @Test
+    fun siNoSePudoMandarElCodigoSeDiceYSePuedeReintentar() = runBlocking {
+        val sinRed = flujoConCodigo(Servicio(ResultadoBaja.Eliminada(0)), Codigos(IOException("sin red")))
+        sinRed.pedirCodigo()
+        assertEquals(MENSAJE_BAJA_SIN_SENAL, sinRed.estado.value.mensaje)
+        assertFalse(sinRed.estado.value.codigoEnviado)
+        assertFalse(sinRed.estado.value.pidiendoCodigo)
+
+        val muchos = flujoConCodigo(Servicio(ResultadoBaja.Eliminada(0)), Codigos(ApiException(429, "x")))
+        muchos.pedirCodigo()
+        assertEquals("Espera un momento antes de pedir otro código.", muchos.estado.value.mensaje)
+        assertFalse(muchos.estado.value.codigoEnviado)
+    }
+
+    @Test
+    fun enviarOtroCodigoLimpiaElEscritoYElError() = runBlocking {
+        val c = Codigos()
+        val f = flujoConCodigo(Servicio(ResultadoBaja.Rechazada(MotivoBaja.CODIGO_INCORRECTO, "No coincide.")), c)
+        f.pedirCodigo(); f.escribirCodigo("000000"); f.confirmar(sinGoogle)
+        assertEquals("No coincide.", f.estado.value.errorCodigo)
+        f.pedirCodigo()
+        assertEquals(2, c.correos.size)
+        assertEquals("", f.estado.value.codigo)
+        assertNull(f.estado.value.errorCodigo)
+        assertTrue(f.estado.value.codigoEnviado)
+    }
+
+    @Test
+    fun alReiniciarElCodigoDejaDeEstarPedido() = runBlocking {
+        val f = flujoConCodigo(Servicio(ResultadoBaja.Eliminada(0)))
+        f.pedirCodigo()
+        f.reiniciar()
+        assertFalse(f.estado.value.codigoEnviado)
+        assertEquals("co***@demo.boletera.com", f.estado.value.correoDelCodigo)
+    }
 }

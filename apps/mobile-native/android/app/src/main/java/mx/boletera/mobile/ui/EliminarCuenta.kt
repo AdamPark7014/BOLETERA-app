@@ -59,6 +59,7 @@ import mx.boletera.mobile.data.FlujoBaja
 import mx.boletera.mobile.data.LimpiezaLocal
 import mx.boletera.mobile.data.MetodoReauth
 import mx.boletera.mobile.data.PasoBaja
+import mx.boletera.mobile.data.ServicioCodigo
 import mx.boletera.mobile.data.ResultadoGoogle
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.fechaCorta
@@ -73,13 +74,15 @@ import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.FilaBT
 import mx.boletera.mobile.ui.comun.HojaBT
 import mx.boletera.mobile.ui.comun.Tipo
+import org.json.JSONObject
 import java.lang.ref.WeakReference
 import mx.boletera.mobile.ui.comun.Ph
 
 /*
  * «Eliminar mi cuenta» (DELETE /auth/me). Contrato y reglas en `data/EliminarCuenta.kt`; aquí solo la hoja.
  *
- *  - Pide la contraseña, o confirmar con Google si la cuenta no tiene contraseña.
+ *  - Pide la contraseña; si la cuenta no tiene (se creó con nombre, correo y código), el código que llega al correo
+ *    (`auth/code/request` y luego `{ code }`); o confirmar con Google si entró con Google.
  *  - Si hay boletos de eventos que aún no pasan, los enseña y pide confirmar otra vez.
  *  - Mientras se envía no se puede cerrar la hoja ni tocar dos veces: la baja no se interrumpe a medias.
  *  - La llamada vive en el ViewModel (no en la pantalla): girar el teléfono no la cancela.
@@ -96,8 +99,15 @@ class BajaCuentaViewModel(
 
     private val flujo = FlujoBaja(
         servicio = BajaApi(api),
-        metodoInicial = if (session.entroConGoogle()) MetodoReauth.GOOGLE else MetodoReauth.CONTRASENA,
+        metodoInicial = when {
+            session.entroConGoogle() -> MetodoReauth.GOOGLE
+            session.entroConCodigo() -> MetodoReauth.CODIGO
+            else -> MetodoReauth.CONTRASENA
+        },
         googleDisponible = googleDisponible,
+        correo = session.userEmail(),
+        // Sin sesión: el código se pide por el correo de la cuenta, igual que al entrar.
+        servicioCodigo = ServicioCodigo { correo -> api.post("auth/code/request", JSONObject().put("email", correo), auth = false) },
     )
     val estado: StateFlow<EstadoBaja> = flujo.estado
 
@@ -109,6 +119,7 @@ class BajaCuentaViewModel(
     private var trabajo: Job? = null
 
     fun escribirContrasena(texto: String) = flujo.escribirContrasena(texto)
+    fun escribirCodigo(texto: String) = flujo.escribirCodigo(texto)
     fun cambiarMetodo(m: MetodoReauth) = flujo.cambiarMetodo(m)
     fun reiniciar() {
         flujo.reiniciar()
@@ -135,6 +146,12 @@ class BajaCuentaViewModel(
                 _limpia.value = true
             }
         }
+    }
+
+    /** «Mandarme el código»: lo manda al correo de la cuenta. Un trámite a la vez (el doble toque no manda dos). */
+    fun pedirCodigo() {
+        if (trabajo?.isActive == true) return
+        trabajo = viewModelScope.launch { flujo.pedirCodigo() }
     }
 
     class Factory(private val contexto: Context) : ViewModelProvider.Factory {
@@ -214,10 +231,18 @@ fun EliminarCuentaHoja(
                 .padding(bottom = Esp.M),
         ) {
             when (e.paso) {
-                PasoBaja.CONFIRMAR_BOLETOS -> PasoDeBoletos(e, ::confirmar, ::cerrar)
+                PasoBaja.CONFIRMAR_BOLETOS -> PasoDeBoletos(
+                    e = e,
+                    onConfirmar = ::confirmar,
+                    onCancelar = ::cerrar,
+                    onCodigo = vm::escribirCodigo,
+                    onPedirCodigo = vm::pedirCodigo,
+                )
                 else -> PasoDeCredencial(
                     e = e,
                     onContrasena = vm::escribirContrasena,
+                    onCodigo = vm::escribirCodigo,
+                    onPedirCodigo = vm::pedirCodigo,
                     onConfirmar = ::confirmar,
                     onCancelar = ::cerrar,
                     onSoporte = onSoporte,
@@ -277,6 +302,8 @@ private fun ConsecuenciaDeBaja(icono: androidx.compose.ui.graphics.vector.ImageV
 private fun PasoDeCredencial(
     e: EstadoBaja,
     onContrasena: (String) -> Unit,
+    onCodigo: (String) -> Unit,
+    onPedirCodigo: () -> Unit,
     onConfirmar: () -> Unit,
     onCancelar: () -> Unit,
     onSoporte: () -> Unit,
@@ -312,6 +339,7 @@ private fun PasoDeCredencial(
                 habilitado = !e.enviando,
             )
         }
+        e.metodo == MetodoReauth.CODIGO -> BloqueDeCodigo(e, onCodigo, onPedirCodigo, onConfirmar)
         else -> Text(
             "Tu cuenta entra con Google. Te pediremos confirmar con tu cuenta de Google.",
             style = Tipo.Cuerpo,
@@ -323,6 +351,9 @@ private fun PasoDeCredencial(
     Spacer(Modifier.height(Esp.L))
     if (e.soloSoporte) {
         BotonBT("Escribir a soporte", onClick = onSoporte)
+    } else if (e.metodo == MetodoReauth.CODIGO && !e.codigoEnviado) {
+        // Primero se pide el código: lo seguro es lo principal (dorado); lo que borra sale hasta tenerlo.
+        BotonBT("Mandarme el código", onClick = onPedirCodigo, cargando = e.pidiendoCodigo)
     } else {
         BotonBT(
             texto = if (e.metodo == MetodoReauth.GOOGLE) "Confirmar con Google y eliminar" else "Eliminar mi cuenta",
@@ -331,14 +362,16 @@ private fun PasoDeCredencial(
             cargando = e.enviando,
         )
     }
-    // Una cuenta con contraseña Y Google pide la contraseña aunque se haya entrado con Google: se puede escoger.
-    if (!e.enviando) {
-        if (e.metodo == MetodoReauth.GOOGLE) {
+    // Otra forma de confirmar: la contraseña, el código al correo o Google (solo las que esta cuenta y esta versión tienen).
+    if (!e.enviando && !e.pidiendoCodigo) {
+        val otras = buildList {
+            if (e.metodo != MetodoReauth.CONTRASENA) add(MetodoReauth.CONTRASENA to "Usar mi contraseña")
+            if (e.metodo != MetodoReauth.CODIGO && e.correoDelCodigo != null) add(MetodoReauth.CODIGO to "Confirmar con un código al correo")
+            if (e.metodo != MetodoReauth.GOOGLE && googleDisponible) add(MetodoReauth.GOOGLE to "Confirmar con Google")
+        }
+        otras.forEach { (metodo, texto) ->
             Spacer(Modifier.height(Esp.S))
-            BotonBT("Usar mi contraseña", onClick = { onCambiarMetodo(MetodoReauth.CONTRASENA) }, estilo = EstiloBoton.Texto)
-        } else if (googleDisponible && !e.soloSoporte) {
-            Spacer(Modifier.height(Esp.S))
-            BotonBT("Confirmar con Google", onClick = { onCambiarMetodo(MetodoReauth.GOOGLE) }, estilo = EstiloBoton.Texto)
+            BotonBT(texto, onClick = { onCambiarMetodo(metodo) }, estilo = EstiloBoton.Texto)
         }
     }
     Spacer(Modifier.height(Esp.S))
@@ -350,6 +383,8 @@ private fun ColumnScope.PasoDeBoletos(
     e: EstadoBaja,
     onConfirmar: () -> Unit,
     onCancelar: () -> Unit,
+    onCodigo: (String) -> Unit,
+    onPedirCodigo: () -> Unit,
 ) {
     val piel = LocalPiel.current
     val total = e.totalBoletos
@@ -385,16 +420,76 @@ private fun ColumnScope.PasoDeBoletos(
         Spacer(Modifier.height(Esp.S))
         Text(if (faltan == 1) "Y 1 boleto más." else "Y $faltan boletos más.", style = Tipo.Secundario, color = piel.tintaSuave)
     }
+    // Con código, el anterior ya se gastó al revisar los boletos: se pide y se escribe uno nuevo antes de confirmar.
+    if (e.metodo == MetodoReauth.CODIGO) {
+        Spacer(Modifier.height(Esp.M))
+        BloqueDeCodigo(e, onCodigo, onPedirCodigo, onConfirmar)
+    }
     Mensaje(e.mensaje, e.errorContrasena)
     Spacer(Modifier.height(Esp.L))
-    BotonBT(
-        texto = if (e.metodo == MetodoReauth.GOOGLE) "Confirmar con Google y eliminar" else "Eliminar y perder mis boletos",
-        onClick = onConfirmar,
-        peligro = true,
-        cargando = e.enviando,
-    )
+    if (e.metodo == MetodoReauth.CODIGO && !e.codigoEnviado) {
+        BotonBT("Mandarme un código nuevo", onClick = onPedirCodigo, cargando = e.pidiendoCodigo)
+    } else {
+        BotonBT(
+            texto = if (e.metodo == MetodoReauth.GOOGLE) "Confirmar con Google y eliminar" else "Eliminar y perder mis boletos",
+            onClick = onConfirmar,
+            peligro = true,
+            cargando = e.enviando,
+        )
+    }
     Spacer(Modifier.height(Esp.S))
     BotonBT("Conservar mi cuenta", onClick = onCancelar, estilo = EstiloBoton.Texto, habilitado = !e.enviando)
+}
+
+/**
+ * Cuenta sin contraseña: el código de 6 dígitos que llega al correo. Antes de pedirlo solo se explica; después aparece el
+ * campo, que acepta solo dígitos, y «Mandarme otro código» (el código sirve una vez y vence).
+ */
+@Composable
+private fun BloqueDeCodigo(
+    e: EstadoBaja,
+    onCodigo: (String) -> Unit,
+    onPedirCodigo: () -> Unit,
+    onConfirmar: () -> Unit,
+) {
+    val piel = LocalPiel.current
+    val destino = e.correoDelCodigo
+    if (!e.codigoEnviado) {
+        Text(
+            if (destino != null) "Te mandamos un código de 6 dígitos a $destino para confirmar que eres tú."
+            else "Te mandamos un código de 6 dígitos a tu correo para confirmar que eres tú.",
+            style = Tipo.Cuerpo,
+            color = piel.tinta,
+        )
+        e.errorCodigo?.let {
+            Spacer(Modifier.height(Esp.S))
+            Text(it, style = Tipo.Secundario, color = piel.peligro)
+        }
+        return
+    }
+    Text(
+        if (destino != null) "Escribe el código que enviamos a $destino." else "Escribe el código que enviamos a tu correo.",
+        style = Tipo.Cuerpo,
+        color = piel.tinta,
+    )
+    Spacer(Modifier.height(Esp.S))
+    CampoBT(
+        valor = e.codigo,
+        onCambio = onCodigo,
+        etiqueta = "Código de 6 dígitos",
+        error = e.errorCodigo,
+        teclado = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+        acciones = KeyboardActions(onDone = { onConfirmar() }),
+        habilitado = !e.enviando,
+    )
+    Spacer(Modifier.height(Esp.Mini))
+    BotonBT(
+        "Mandarme otro código",
+        onClick = onPedirCodigo,
+        estilo = EstiloBoton.Texto,
+        cargando = e.pidiendoCodigo,
+        habilitado = !e.enviando,
+    )
 }
 
 /** «sáb 14 mar · 20:00 · Sección A · Fila 3 · Asiento 12». */
