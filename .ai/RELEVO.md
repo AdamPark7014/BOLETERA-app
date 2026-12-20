@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 05:00 · claude-code · ca77faee recintos: POST admin/venues, layout ?view=light|summary, dryRun en plantilla/sugerencia. En main SIN publicar (junto con 3e837193).
 > 20-12 04:40 · claude-code · 3e837193 (tienda desde api.*, TAQUILLA_ADMIN, baja con código) en main SIN publicar; espera el sí de Adam. API_TENANT_HOSTS ya está en el .env del servidor.
 > 20-12 05:40 · claude-code · Android recintos y mapas (M-RECINTOS): lista, crear recinto, mapa con plantilla/IA/plano, chat con propuesta, flujo y bloqueo de lugares en `ui/recintos/` (1,120 pruebas verdes en clon limpio, sin capturas); falta la fila en el Perfil del Admin y `POST admin/venues`; ver `BITACORA.md` y `C:\dev\datos\capataz\boletera-app\2026-12-20-mapas-3d\INTEGRAR-RECINTOS-ANDROID.md`.
 > 20-12 03:55 · claude-code · PRODUCCIÓN: 66a52857 publicado con el OK de Adam (olas 2–4, taquilla, admin; migraciones follows y sale_alerts). Respaldo antes-olas-2a4. Correos apagados.

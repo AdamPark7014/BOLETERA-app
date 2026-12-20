@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 05:00 (México) · claude-code · recintos y mapas desde la app (en main, SIN publicar)
+
+Commit ca77faee:
+- `POST admin/venues`: alta de recinto con el contrato de `PATCH admin/venues/:id`. Obligatorios: nombre, dirección,
+  ciudad, estado y aforo. País y zona horaria van a México por omisión. Auditoría `VENUE_CREATED`; si falla un dato
+  opcional, borra el recinto recién creado. El panel web todavía no tiene botón para crearlo; eso queda del lado de la web.
+- `venues/:id/layout` con `?view=light` (sin las filas `layout.sections`, que duplicaban el mapa) o `?view=summary` (sin
+  butacas: por zona el aforo, la caja para la miniatura y la forma, más los totales). Vale en GET, PUT, from-template y
+  suggest. Sin `view` responde igual que antes, porque el editor web lo usa.
+- `from-template` y `suggest` con `dryRun` (en el cuerpo o en la query): devuelven `{ dryRun, venue, mapData, summary }`
+  sin guardar. Para quedarse con la propuesta se manda a `PUT layout`.
+- Pruebas: 120 suites, 1,067 pruebas en verde. Publicar espera el sí de Adam, junto con 3e837193.
+
 ## 20-12-2026, 04:40 (México) · claude-code · urgentes de la app: tienda desde el host del API, TAQUILLA_ADMIN y baja con código (en main, SIN publicar)
 
 Commit 3e837193:
