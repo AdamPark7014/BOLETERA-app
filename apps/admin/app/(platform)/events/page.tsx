@@ -170,6 +170,9 @@ function EventsBody() {
                     </span>
                     <span className={own.foot}>
                       <span className={own.chips}>
+                        {dayWord(event.startsAt) ? (
+                          <span className={styles.chipWarn}>{dayWord(event.startsAt)}</span>
+                        ) : null}
                         <span className={statusChip(event.status)}>
                           {statusLabel(event.status)}
                         </span>
@@ -177,7 +180,7 @@ function EventsBody() {
                       </span>
                       {cap > 0 ? (
                         <span className={own.count}>
-                          {formatNumber(sold)} de {formatNumber(cap)}
+                          {formatNumber(sold)} de {formatNumber(cap)} vendidos
                         </span>
                       ) : openCap ? (
                         <span className={own.count}>{formatNumber(sold)} vendidos</span>
@@ -206,8 +209,20 @@ function EventsBody() {
   );
 }
 
+/** «Hoy» o «Mañana» para lo que está encima; si no, nada (revisión r9: el evento de hoy no se distinguía). */
+function dayWord(startsAt: string): string | null {
+  const day = new Date(startsAt);
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (day.toDateString() === today.toDateString()) return 'Hoy';
+  if (day.toDateString() === tomorrow.toDateString()) return 'Mañana';
+  return null;
+}
+
 function statusChip(status: string): string {
-  if (status === 'LIVE' || status === 'SCHEDULED') return styles.chipOk;
+  // Verde solo para lo que está vendiendo o en curso; «Programado» es neutro (antes todos salían en verde y el color
+  // no decía nada).
+  if (status === 'LIVE') return styles.chipOk;
   if (status === 'CANCELLED') return styles.chipDanger;
   if (status === 'DRAFT' || status === 'RESCHEDULED') return styles.chipWarn;
   return styles.chip;
