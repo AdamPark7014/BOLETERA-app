@@ -343,6 +343,16 @@ function ArtistasBody() {
                       onChange={setField}
                       onSubmit={() => void submit()}
                       onCancel={closeForm}
+                      onDelete={
+                        canManage
+                          ? () => {
+                              closeForm();
+                              setConfirmId(artist.id);
+                              setDeleteError(null);
+                              setNotice(null);
+                            }
+                          : undefined
+                      }
                     />
                   </div>
                 </li>
@@ -358,7 +368,7 @@ function ArtistasBody() {
                   </div>
                   <p className={own.meta}>{artistEventsLine(artist)}</p>
                   {artist.bio ? <p className={own.bio}>{artist.bio}</p> : null}
-                  <p className={own.meta}>
+                  <p className={`${own.meta} ${own.slugLine}`}>
                     Página pública: <span className={own.mono}>/artistas/{artist.slug}</span>
                   </p>
                   <ArtistLinks artist={artist} />
@@ -367,6 +377,7 @@ function ArtistasBody() {
                   <div className={own.actions}>
                     <TicketButton
                       variant="secondary"
+                      className={own.editButton}
                       aria-label={`Editar a ${artist.name}`}
                       onClick={() => openEdit(artist)}
                     >
@@ -374,6 +385,7 @@ function ArtistasBody() {
                     </TicketButton>
                     <TicketButton
                       variant="ghost"
+                      className={own.deleteButton}
                       aria-label={`Borrar a ${artist.name}`}
                       onClick={() => {
                         setConfirmId(artist.id);
@@ -486,6 +498,7 @@ function ArtistForm({
   onChange,
   onSubmit,
   onCancel,
+  onDelete,
 }: {
   title: string;
   submitLabel: string;
@@ -496,6 +509,8 @@ function ArtistForm({
   onChange: (key: ArtistDraftKey, value: string) => void;
   onSubmit: () => void;
   onCancel: () => void;
+  /** Borrar desde la ficha: en el teléfono es el único lugar (la acción destructiva no va junto a «Editar»). */
+  onDelete?: () => void;
 }) {
   // La vista previa se actualiza al salir del campo, no con cada letra que se teclea.
   const [previewUrl, setPreviewUrl] = useState(() => draft.image.trim());
@@ -602,6 +617,16 @@ function ArtistForm({
         <TicketButton variant="ghost" disabled={saving} onClick={onCancel}>
           Cancelar
         </TicketButton>
+        {onDelete ? (
+          <TicketButton
+            variant="ghost"
+            className={own.formDelete}
+            disabled={saving}
+            onClick={onDelete}
+          >
+            Borrar artista
+          </TicketButton>
+        ) : null}
       </div>
     </form>
   );
