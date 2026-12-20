@@ -66,6 +66,8 @@ final class EventoModelo {
     /// La tarjeta de la zona tocada y si el mapa está acercado: lo comparten el plano y la ficha (la tarjeta puede ir fuera del
     /// plano, MAPA-R6-01). Una clase aparte: la cámara y la tarjeta no vuelven a armar toda la ficha.
     let mapaPanel = EstadoDelMapa()
+    /// El visor 3D de la ficha (Plano · 3D): se arma solo cuando la persona lo abre. Ver `Mapa3DFicha.swift`.
+    let vista3D = Vista3DDeFicha()
 
     @ObservationIgnored private var cargandoEvento = false
     @ObservationIgnored private var pedidosDeEnfoque = 0
@@ -143,6 +145,7 @@ final class EventoModelo {
             let (ficha, datosDelMapa) = try await api.eventoConMapa(slug: slug)
             // El mapa se prepara antes de enseñar la ficha: así nunca se ve un esqueleto de un evento sin mapa.
             prepararMapa(evento: ficha, datos: datosDelMapa)
+            vista3D.recordar(evento: datosDelMapa, eventId: ficha.id)
             estado = .listo(ficha)
             avisoRefresco = nil
             acomodarSeleccion(ficha)

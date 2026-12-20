@@ -1,0 +1,350 @@
+import Observation
+import SwiftUI
+
+// El visor 3D dentro de la ficha del evento y de la elección de lugares (Plano · 3D). Sigue `INTEGRAR.md` de M-3D:
+// el visor es un componente aparte (`UI/Visor3D`) y aquí solo se conecta a la compra.
+//
+// Reglas de la integración:
+//  - La app manda. Un asiento tocado en el 3D pasa por las MISMAS reglas que el plano 2D (`SeleccionAsientos`: máximo por
+//    compra, una sola zona, asiento libre). Si la compra lo rechaza, el 3D se corrige con `control.fijarSeleccion`.
+//  - El visor no recalcula precios ni disponibilidad: la compra cotiza y aparta con `basePrice`/`allInPrice` del API.
+//  - Si el evento no tiene mapa 3D (o el visor no lo puede armar), el selector «Plano · 3D» no se ofrece: nada de errores.
+//  - El plano 2D y el 3D comparten lo elegido: `modelo.asientosElegidos` es la única fuente.
+
+/// El estado del 3D de UNA ficha: si está abierto, los datos armados, el control del visor y los avisos. Vive dentro de
+/// `EventoModelo` (`modelo.vista3D`); el modelo conecta los toques del 3D con la selección de asientos.
+@MainActor
+@Observable
+final class Vista3DDeFicha {
+    /// El visor está a la vista (en lugar del plano).
+    private(set) var activa = false
+    /// Mientras se piden los estados de asiento y se arma la escena.
+    private(set) var cargando = false
+    /// Lo que se le da al visor. `nil` hasta que se arma.
+    private(set) var datos: DatosVisor3D?
+    /// El evento no tiene mapa 3D (o no se pudo armar): no se vuelve a ofrecer.
+    private(set) var noDisponible = false
+    /// Un visor nuevo por cada vez que se abre: el estado del puente de una página anterior no sirve para la nueva.
+    private(set) var control = ControlVisor3D()
+    /// «Máximo 6 asientos por compra.»: se dice bajo el visor unos segundos.
+    private(set) var aviso: String?
+
+    @ObservationIgnored private var eventoCrudo: Data?
+    @ObservationIgnored private var eventId: String?
+    @ObservationIgnored private var tarea: Task<Void, Never>?
+    @ObservationIgnored private var tareaAviso: Task<Void, Never>?
+
+    /// El evento trae mapa y el 3D no falló: el selector se ofrece.
+    var ofrece: Bool { eventoCrudo != nil && !noDisponible }
+
+    /// Guarda la respuesta cruda de `GET discovery/events/:slug` (de ahí salen el mapa, las ofertas y la moneda).
+    func recordar(evento datos: Data?, eventId: String) {
+        if self.eventId != eventId {
+            cerrar()
+            noDisponible = false
+        }
+        self.eventId = eventId
+        eventoCrudo = datos
+    }
+
+    /// Abre el 3D. `desdeAsiento`: entra directo a la vista desde ese asiento («Desde tu asiento»).
+    func abrir(api: ApiComprador, seleccion: [String], oscuro: Bool, desdeAsiento: String? = nil) {
+        guard ofrece, let crudo = eventoCrudo, let id = eventId else { return }
+        if activa && (cargando || datos != nil) {
+            if let desdeAsiento, datos != nil { control.verDesdeAsiento(desdeAsiento) }
+            return
+        }
+        tarea?.cancel()
+        activa = true
+        cargando = true
+        datos = nil
+        control = ControlVisor3D()
+        tarea = Task { [weak self] in
+            // Los asientos vendidos y apartados: si no llegan, el 3D abre igual (el apartado rechaza lo que ya no esté libre).
+            let interactivo: String? = try? await api.estadoInteractivo3D(eventId: id)
+            let armado: DatosVisor3D? = await Task.detached(priority: .userInitiated) { () -> DatosVisor3D? in
+                guard let texto = String(data: crudo, encoding: .utf8) else { return nil }
+                // «Desde tu asiento» abre ya mirando desde esa butaca; si no, el recinto entero.
+                return DatosVisor3D.desdeEvento(
+                    texto, interactiveJson: interactivo, tema: oscuro ? .noche : .marfil, seleccion: seleccion,
+                    modo: desdeAsiento == nil ? .orbit : .seat, asientoId: desdeAsiento
+                )
+            }.value
+            guard let self, !Task.isCancelled, self.activa else { return }
+            self.cargando = false
+            if let armado {
+                self.datos = armado
+            } else {
+                // Sin mapa 3D: el visor se oculta para siempre en esta ficha, sin errores.
+                self.noDisponible = true
+                self.activa = false
+            }
+        }
+    }
+
+    /// Este teléfono no puede dibujar el 3D (sin WebGL): se vuelve al plano y no se ofrece otra vez en esta ficha, sin avisos de error.
+    func retirar() {
+        cerrar()
+        noDisponible = true
+    }
+
+    /// Vuelve al plano 2D.
+    func cerrar() {
+        tarea?.cancel()
+        tareaAviso?.cancel()
+        activa = false
+        cargando = false
+        datos = nil
+        aviso = nil
+    }
+
+    func decir(_ texto: String) {
+        aviso = texto
+        tareaAviso?.cancel()
+        tareaAviso = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.aviso = nil
+        }
+    }
+}
+
+// MARK: Toques del 3D → compra
+
+extension EventoModelo {
+
+    /// El selector «Plano · 3D» se ofrece: el evento trae mapa y el mapa 2D ya se leyó.
+    var puedeVer3D: Bool { vista3D.ofrece && mapaUi.fase == .listo }
+
+    /// Lo que avisa el visor: un asiento o la pista tocada.
+    func atender3D(_ evento: EventoVisor3D) {
+        switch evento {
+        case let .asientoTocado(id, _, _, _, _, _, seleccionado):
+            tocarAsiento3D(id: id, quedoElegido: seleccionado)
+        case let .zonaTocada(id, _):
+            tocarZona3D(id: id)
+        case .sinWebGL:
+            vista3D.retirar()
+        default:
+            break
+        }
+    }
+
+    /// Dónde está un asiento en las zonas del mapa (por su id del API).
+    private func ubicarAsiento(_ id: String) -> (zona: Int, indice: Int)? {
+        guard let zonas = zonasMapa else { return nil }
+        for (i, z) in zonas.zonas.enumerated() {
+            guard let a = z.seccion.asientos, let j = a.ids.firstIndex(of: id) else { continue }
+            return (i, j)
+        }
+        return nil
+    }
+
+    private func tocarAsiento3D(id: String, quedoElegido: Bool) {
+        defer { vista3D.control.fijarSeleccion(asientosElegidos.map { (a: AsientoElegido) -> String in a.id }) }
+        guard let zonas = zonasMapa, let sitio = ubicarAsiento(id) else { return }
+        let zona: ZonaMapa = zonas.zonas[sitio.zona]
+        guard let a = zona.seccion.asientos, let oferta = zona.oferta, zona.elegible else {
+            vista3D.decir("Esa zona no está a la venta.")
+            return
+        }
+        let yaElegido: Bool = asientosElegidos.contains { (e: AsientoElegido) -> Bool in e.id == id }
+        // El visor ya marcó (o desmarcó) el asiento: solo se actúa si la compra no lo tenía igual.
+        if quedoElegido == yaElegido { return }
+        if quedoElegido {
+            // Un asiento que ya no está libre no se elige (si los estados del 2D ya se leyeron, mandan ellos).
+            if mapaUi.faseAsientos == .lista, mapaUi.estados?.estado(seccion: sitio.zona, indice: sitio.indice) != .disponible {
+                vista3D.decir("Ese asiento ya no está libre.")
+                return
+            }
+        }
+        let nuevo = AsientoElegido(
+            id: id, ofertaId: oferta.id, zona: zona.nombre, fila: a.filas[sitio.indice], numero: a.numeros[sitio.indice],
+            palco: a.palcos[sitio.indice], x: a.xs[sitio.indice], y: a.ys[sitio.indice]
+        )
+        switch SeleccionAsientos.alternar(asientosElegidos, nuevo: nuevo, maximo: maximoAsientosDe(oferta)) {
+        case .cambio(let lista, _):
+            Haptica.toque(.light)
+            elegirAsientos(lista, zona: zona)
+        case .lleno(let maximo):
+            Haptica.aviso()
+            vista3D.decir("Máximo \(maximo) asientos por compra.")
+        }
+    }
+
+    /// Una pista general (de pie) no tiene asientos: tocar su piso elige la zona y la lista abre su cantidad.
+    private func tocarZona3D(id: String) {
+        guard let zonas = zonasMapa else { return }
+        let encontrada: ZonaMapa? = zonas.zonas.first { (z: ZonaMapa) -> Bool in
+            z.oferta?.id == id || z.seccion.id == id || z.seccion.slug == id
+        }
+        guard let zona = encontrada else { return }
+        if zona.elegible {
+            Haptica.toque(.light)
+            elegirDelMapa(zona)
+        } else if zona.agotada {
+            soltarPorAgotada(zona)
+            vista3D.decir("Esa zona está agotada.")
+        }
+    }
+
+    /// El tope de asientos de una zona (el mismo que usa el plano).
+    private func maximoAsientosDe(_ oferta: Oferta) -> Int {
+        CompraZonas.maximoCantidad(oferta)
+    }
+
+    /// Abre el 3D (plano → 3D). `desdeAsiento` entra directo a esa butaca.
+    func abrir3D(api: ApiComprador, oscuro: Bool, desdeAsiento: String? = nil) {
+        vista3D.abrir(
+            api: api,
+            seleccion: asientosElegidos.map { (a: AsientoElegido) -> String in a.id },
+            oscuro: oscuro,
+            desdeAsiento: desdeAsiento
+        )
+    }
+}
+
+// MARK: Pantalla
+
+/// La fila de arriba del mapa: «Plano · 3D» y, con asientos elegidos, «Desde tu asiento». Va FUERA del plano (nada se encima a los
+/// asientos ni al escenario, MAPA-R3-05) y se queda en el mismo sitio en el plano y en el 3D: el cambio no mueve nada. Dentro del
+/// scroll de la ficha el visor esconde sus controles hasta «Explorar en 3D», así que el camino de vuelta al plano vive aquí y
+/// el visor no lleva el suyo (`alVerPlano: nil`). Si las dos piezas no caben en el ancho (letra grande), queda solo el segmentado.
+struct FilaVistaMapa: View {
+    let en3D: Bool
+    let conAsiento: Bool
+    let alPlano: () -> Void
+    let alVer3D: () -> Void
+    let alDesdeAsiento: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Esp.s) {
+                SegmentadoVistaMapa(en3D: en3D, alPlano: alPlano, alVer3D: alVer3D)
+                Spacer(minLength: Esp.s)
+                if conAsiento { ChipDesdeTuAsiento(accion: alDesdeAsiento) }
+            }
+            HStack(spacing: 0) {
+                SegmentadoVistaMapa(en3D: en3D, alPlano: alPlano, alVer3D: alVer3D)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+/// «Desde tu asiento»: abre el 3D ya mirando el escenario desde la butaca elegida.
+struct ChipDesdeTuAsiento: View {
+    @Environment(\.piel) private var piel
+    let accion: () -> Void
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        Button(action: accion) {
+            HStack(spacing: Esp.mini + 2) {
+                IconoBT("ph_eye", tam: 18)
+                Text("Desde tu asiento")
+                    .font(BtFuente.calloutSemibold)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .foregroundStyle(colores.goldText)
+            .padding(.horizontal, Esp.m)
+            .frame(minHeight: 44)
+            .background(colores.goldWash, in: Capsule())
+            .overlay(Capsule().strokeBorder(colores.goldDeep, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ver el recinto desde tu asiento")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// «Plano · 3D»: el mismo aspecto que el segmentado del visor.
+struct SegmentadoVistaMapa: View {
+    @Environment(\.piel) private var piel
+    let en3D: Bool
+    let alPlano: () -> Void
+    let alVer3D: () -> Void
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        HStack(spacing: 2) {
+            segmento("Plano", activo: !en3D, colores: colores, accion: alPlano)
+            segmento("3D", activo: en3D, colores: colores, accion: alVer3D)
+        }
+        .padding(3)
+        .background(colores.glass, in: Capsule())
+        .overlay(Capsule().strokeBorder(colores.line, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Vista del recinto")
+    }
+
+    private func segmento(_ titulo: String, activo: Bool, colores: BtColores, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Text(titulo)
+                .font(BtFuente.calloutSemibold)
+                .foregroundStyle(activo ? colores.goldText : colores.text2)
+                .padding(.horizontal, Esp.m)
+                .frame(minWidth: 56, minHeight: 44)
+                .background(activo ? colores.goldWash : Color.clear, in: Capsule())
+                .overlay(Capsule().strokeBorder(activo ? colores.goldDeep : Color.clear, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(activo)
+        .accessibilityAddTraits(activo ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// El visor 3D de la ficha, ya conectado a la compra: lo tocado se elige igual que en el plano y lo elegido en el plano se ve
+/// elegido aquí. `alto` fija el alto (una columna, dentro del scroll: el scroll no pelea hasta «Explorar en 3D»); sin él, el
+/// visor llena el espacio (dos paneles, gestos siempre).
+@MainActor
+struct Mapa3DDeFicha: View {
+    @Environment(\.piel) private var piel
+    let modelo: EventoModelo
+    var alto: CGFloat? = nil
+
+    @State private var visible = true
+
+    var body: some View {
+        let vista: Vista3DDeFicha = modelo.vista3D
+        Group {
+            Group {
+                if let datos = vista.datos {
+                    Visor3D(
+                        datos: datos,
+                        control: vista.control,
+                        alEvento: { (e: EventoVisor3D) in modelo.atender3D(e) },
+                        puedeVerDesdeAsiento: !modelo.asientosElegidos.isEmpty,
+                        gestos: alto == nil ? .siempre : .tocarParaExplorar,
+                        pausado: !visible
+                    )
+                } else {
+                    EsqueletoMapa()
+                        .accessibilityLabel("Abriendo el recinto en 3D")
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: alto)
+            .frame(maxHeight: alto == nil ? CGFloat.infinity : nil)
+            .clipShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            // El aviso va ENCIMA del visor (unos segundos) para no empujar la ficha.
+            .overlay(alignment: .bottom) {
+                if let aviso = vista.aviso {
+                    BannerAviso(texto: aviso, tipo: .aviso)
+                        .background(piel.superficie, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(Esp.s)
+                        .transition(.opacity)
+                }
+            }
+        }
+        // Lo elegido en el plano o en el carrito se refleja en el 3D sin reiniciar la escena.
+        .onChange(of: modelo.asientosElegidos) { _, lista in
+            vista.control.fijarSeleccion(lista.map { (a: AsientoElegido) -> String in a.id })
+        }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
+    }
+}

@@ -46,6 +46,13 @@ struct ApiComprador {
         return try parsePaginaAsientos(datos)
     }
 
+    /// Los estados de asiento que usa el visor 3D, TAL CUAL llegan del API (`GET 3d/events/{id}/interactive`): el visor los
+    /// lee en su página, la app no los vuelve a armar. Si falla, el 3D abre igual sin asientos vendidos marcados.
+    func estadoInteractivo3D(eventId: String) async throws -> String {
+        let datos = try await api.get("3d/events/\(Self.segmento(eventId))/interactive", auth: false)
+        return String(decoding: datos, as: UTF8.self)
+    }
+
     /// `GET discovery/artists/{slug}`.
     func artista(slug: String) async throws -> PerfilArtista {
         try await api.get("discovery/artists/\(Self.segmento(slug))", auth: false, como: PerfilArtista.self)

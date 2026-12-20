@@ -1390,6 +1390,8 @@ final class CapturasUITests: XCTestCase {
             omitir("mapa-asientos-elegidos: ningún toque cayó en un asiento (¿la cámara quedó en otro lugar?)")
             volcar("sin-asientos-elegidos")
         }
+        // M-3D: el mismo evento en 3D («Plano · 3D», «Desde tu asiento»), con los asientos que se acaban de elegir.
+        flujoDelMapa3D()
     }
 
     /// Borde de arriba del pie fijo de compra de la ficha (el total con «Ver desglose» y «Comprar») y de la barra de

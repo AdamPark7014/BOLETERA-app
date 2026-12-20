@@ -5,6 +5,9 @@ import SwiftUI
 @MainActor
 struct MapaDeFicha: View {
     @Environment(SessionStore.self) private var sesion
+    @Environment(\.piel) private var piel
+    /// Lo que mide la fila «Plano · 3D» (con la letra grande crece): al plano se le quita para que el bloque no cambie de alto.
+    @ScaledMetric(relativeTo: .subheadline) private var altoFilaVista: CGFloat = 58
     let modelo: EventoModelo
     var alto: CGFloat? = nil
     /// Qué va dentro de la sección del mapa (controles al lado o debajo, leyenda, tarjeta) y qué pone la ficha en otro sitio.
@@ -20,6 +23,37 @@ struct MapaDeFicha: View {
     static let idDelMapa: String = "mapa-del-recinto"
 
     var body: some View {
+        // «Plano · 3D» (M-3D): solo si el evento trae mapa y el 3D no falló. Sin mapa 3D la fila no existe y esto es el plano de siempre.
+        let conVista3D: Bool = modelo.puedeVer3D
+        let en3D: Bool = conVista3D && modelo.vista3D.activa
+        // Con la fila arriba, el mapa (plano o 3D) cede su alto: el bloque entero mide lo mismo que sin ella.
+        let altoDelMapa: CGFloat? = conVista3D ? alto.map { (a: CGFloat) -> CGFloat in max(a - altoFilaVista, 120) } : alto
+        VStack(spacing: 0) {
+            if conVista3D {
+                FilaVistaMapa(
+                    en3D: en3D,
+                    conAsiento: !modelo.asientosElegidos.isEmpty,
+                    alPlano: { modelo.vista3D.cerrar() },
+                    alVer3D: { modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura) },
+                    alDesdeAsiento: {
+                        modelo.abrir3D(
+                            api: sesion.comprador, oscuro: piel.oscura, desdeAsiento: modelo.asientosElegidos.last?.id
+                        )
+                    }
+                )
+                .frame(minHeight: altoFilaVista - Esp.s, alignment: .top)
+                .padding(.bottom, Esp.s)
+            }
+            if en3D {
+                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa)
+            } else {
+                plano(alto: altoDelMapa)
+            }
+        }
+        .id(Self.idDelMapa)
+    }
+
+    private func plano(alto: CGFloat?) -> some View {
         MapaSeccion(
             ui: modelo.mapaUi,
             zonas: modelo.zonasMapa,
@@ -41,7 +75,6 @@ struct MapaDeFicha: View {
             alTocarAgotada: { (zona: ZonaMapa) in modelo.soltarPorAgotada(zona) },
             alAvisarme: pedirEspera == nil ? nil : { (oferta: Oferta) in pedirEspera?(oferta) }
         )
-        .id(Self.idDelMapa)
     }
 }
 
