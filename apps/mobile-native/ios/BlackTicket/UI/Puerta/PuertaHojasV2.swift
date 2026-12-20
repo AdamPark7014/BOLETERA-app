@@ -9,6 +9,16 @@ import UIKit
 /// La Puerta v2 se ve en Noche (la marca) y, si quien la usa lo elige, en Marfil: las mismas pieles del comprador. Sin elegir,
 /// Noche: el portero trabaja de noche. `RootView` pone la piel azul de siempre; esta capa la cambia solo para la puerta
 /// (la raíz de la app no se toca).
+extension View {
+    /// Lo que va sobre vidrio oscuro encima de la cámara (barra de la función, selector de modo) se lee siempre con la piel Noche:
+    /// con Marfil la tinta es oscura y quedaba negra sobre el vidrio negro.
+    func pielSobreCamara() -> some View {
+        self
+            .environment(\.piel, Pieles.de(.comprador, oscuro: true))
+            .environment(\.colorScheme, ColorScheme.dark)
+    }
+}
+
 struct PielDePuertaModificador: ViewModifier {
     @Environment(\.colorScheme) private var esquemaDelSistema
 

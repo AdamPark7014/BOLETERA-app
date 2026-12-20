@@ -340,12 +340,12 @@ struct PuertaEscanerView: View {
             Group {
                 if Adaptable.esLetraGrande(tamanoDeLetra) {
                     VStack(spacing: Esp.s) {
-                        BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
+                        BarraFuncionPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
                         contadorDentro(expandido: true)
                     }
                 } else {
                     HStack(spacing: Esp.s + 2) {
-                        BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
+                        BarraFuncionPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
                         contadorDentro(expandido: false)
                     }
                 }
@@ -398,7 +398,7 @@ struct PuertaEscanerView: View {
                 .minimumScaleFactor(0.6)
             Text("dentro")
                 .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tinta)
+                .foregroundStyle(Pieles.de(.comprador, oscuro: true).tinta)
             if expandido { Spacer(minLength: 0) }
         }
         .padding(.horizontal, 14)
@@ -519,11 +519,11 @@ struct PuertaEscanerView: View {
             ayudasDeEscaneo
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Esp.s) {
-                    SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+                    SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
                     botonesRapidos
                 }
                 VStack(spacing: Esp.s) {
-                    SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+                    SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
                     HStack(spacing: Esp.m) { botonesRapidos }
                 }
             }
@@ -564,7 +564,7 @@ struct PuertaEscanerView: View {
     @ViewBuilder private var selectorSinCamara: some View {
         #if DEBUG
         if demoDisponible {
-            SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+            SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
                 .padding(.horizontal, Esp.margen)
                 .padding(.vertical, Esp.s)
         }
@@ -578,13 +578,13 @@ struct PuertaEscanerView: View {
     private var columnaApaisada: some View {
         ScrollView {
             VStack(spacing: Esp.s) {
-                BarraFuncionPuerta(modelo: modelo, sobreCamara: true)
+                BarraFuncionPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
                 contadorDentro(expandido: true)
                 senalDelEquipo
                 BarraDeshacerPuertaView(modelo: modelo)
                 ayudasDeEscaneo
                 // El selector ya dice el modo, en su color: la banda grande sobra en esta columna (PU3-11).
-                SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+                SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
                 HStack(spacing: Esp.m - 4) { botonesRapidos }
             }
             // PU3-12: nada pegado al borde de arriba ni de abajo (mínimo 16 pt) con el teléfono acostado.
@@ -603,7 +603,7 @@ struct PuertaEscanerView: View {
         VStack(spacing: Esp.s) {
             BarraDeshacerPuertaView(modelo: modelo)
             ayudasDeEscaneo
-            SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+            SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
             HStack(spacing: Esp.m) { botonesRapidos }
         }
     }
