@@ -1,4 +1,5 @@
 import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
+import { isRealBuyerEmail } from '../../common/buyer-email';
 import {
   Injectable,
   Logger,
@@ -599,6 +600,8 @@ export class AdminService {
           channel: o.channel,
           buyerEmail: o.buyerEmail,
           buyerName: o.buyerName,
+          /** Correo de relleno de taquilla (`…@pos.boletera.local`): no hay a quién escribirle. */
+          syntheticEmail: !isRealBuyerEmail(o.buyerEmail),
           createdAt: o.createdAt,
           completedAt: o.completedAt,
           refundedAt: o.refundedAt,

@@ -23,6 +23,7 @@ import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { EventAnalyticsService } from './event-analytics.service';
 import { MetricsService } from './metrics.service';
+import { TodayBoardService } from './today-board.service';
 
 type ScopedRequest = {
   user: { sub: string; role: string; organizationId?: string | null };
@@ -45,7 +46,8 @@ type MetricsQuery = {
 export class MetricsController {
   constructor(
     private metrics: MetricsService,
-    private readonly liveAnalytics: EventAnalyticsService
+    private readonly liveAnalytics: EventAnalyticsService,
+    private readonly todayBoard: TodayBoardService
   ) {}
 
   private scope(req: ScopedRequest, query: MetricsQuery) {
@@ -54,6 +56,20 @@ export class MetricsController {
       req.user.organizationId,
       query.organizationId
     );
+  }
+
+  /** Tablero «Hoy» de la app: hoy contra ayer por hora (hora de México) y «Por atender». */
+  @Get('today')
+  @ApiOperation({ summary: 'Today vs yesterday by hour and pending counters' })
+  today(@Request() req: ScopedRequest, @Query() query: MetricsQuery) {
+    return this.todayBoard.board(this.scope(req, query), query.eventId);
+  }
+
+  /** Solo los contadores de «Por atender» (para el globo del menú). */
+  @Get('pending')
+  @ApiOperation({ summary: 'Pending work counters' })
+  pending(@Request() req: ScopedRequest, @Query() query: MetricsQuery) {
+    return this.todayBoard.pending(this.scope(req, query), query.eventId);
   }
 
   @Get('executive')

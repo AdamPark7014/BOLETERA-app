@@ -30,15 +30,8 @@ export const ANNOUNCEMENT_MAX_RECIPIENTS = 20_000;
 export const COURTESY_MAX_RECIPIENTS = 50;
 export const COURTESY_MAX_QUANTITY = 10;
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-/** Correos de mentira de la taquilla (venta sin correo): nunca reciben avisos. */
-export function isRealBuyerEmail(email: string | null | undefined): boolean {
-  const e = String(email ?? '')
-    .trim()
-    .toLowerCase();
-  return EMAIL_RE.test(e) && !e.endsWith('.local') && !e.endsWith('@pos.boletera.local');
-}
+export { isRealBuyerEmail } from '../../common/buyer-email';
+import { isRealBuyerEmail } from '../../common/buyer-email';
 
 export function maskRecipient(email: string): string {
   const [user, domain] = email.split('@');
