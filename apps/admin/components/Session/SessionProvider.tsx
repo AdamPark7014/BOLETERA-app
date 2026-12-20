@@ -353,8 +353,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 /** "quedan 7 min" / "queda menos de 1 min" */
 function formatLeft(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 1) return 'menos de 1 minuto';
-  return `${minutes} minuto${minutes === 1 ? '' : 's'}`;
+  if (minutes < 1) return 'menos de 1 min';
+  return `${minutes} min`;
 }
 
 /**
@@ -378,11 +378,13 @@ function ExpiryWarning({
         <path d="M12 7v5l3 2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
       </svg>
       <p className={styles.warningText}>
-        Tu sesión termina en <strong>{formatLeft(secondsLeft)}</strong>. Renuévala ahora para no
-        perder lo que estés haciendo.
+        Tu sesión termina en <strong>{formatLeft(secondsLeft)}</strong>
+        <span className={styles.warningLong}>
+          . Renuévala ahora para no perder lo que estés haciendo.
+        </span>
       </p>
       <button type="button" className={styles.warningPrimary} onClick={onRenew}>
-        Renovar sesión
+        Renovar
       </button>
       <button
         type="button"
