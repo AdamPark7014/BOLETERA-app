@@ -279,6 +279,8 @@ data class PosVentaReciente(
     val cortesia: Boolean,
     /** Partes del pago (`paymentParts` del API): método y monto. Vacío si el API no las manda. */
     val partes: List<Pair<String, Double>> = emptyList(),
+    /** Correo real del comprador (`buyerEmail`); null si la venta se hizo sin correo o el API es anterior. */
+    val correo: String? = null,
 )
 
 data class PosResumen(
@@ -470,6 +472,7 @@ internal fun parsePosResumen(raw: String): PosResumen {
                 boletos = v.optInt("quantity", 0),
                 creada = v.optStringOrNull("createdAt"),
                 cortesia = v.optBoolean("isComp", false),
+                correo = correoReal(v.optStringOrNull("buyerEmail")),
                 partes = v.optJSONArray("paymentParts")?.let { arr ->
                     (0 until arr.length()).mapNotNull { j ->
                         val p = arr.optJSONObject(j) ?: return@mapNotNull null
@@ -701,6 +704,15 @@ class TaquillaApi(private val api: ApiClient) {
         } catch (_: Exception) {
             null
         }
+
+    /**
+     * Pone o corrige el correo del comprador de una venta ya cobrada (`PATCH taquilla/orders/:id/buyer`): ahí le llega el código de 6
+     * dígitos del enlace. Falla con `ApiException` si el correo no vale o la venta no es de taquilla ni está cobrada.
+     */
+    suspend fun guardarComprador(orderId: String, correo: String, nombre: String? = null, celular: String? = null): PosCompradorGuardado {
+        val raw = api.patch("taquilla/orders/${urlSegura(orderId)}/buyer", cuerpoDeComprador(correo, nombre, celular))
+        return parseCompradorGuardado(raw) ?: throw ApiException(0, "No pudimos guardar el correo.")
+    }
 
     /** T3: anula la venta con el PIN del gerente. Devuelve el estado que dejó el servidor (REFUNDED, CANCELLED…). */
     suspend fun anular(orderId: String, sessionId: String?, motivo: String, pin: String): String? {

@@ -225,6 +225,14 @@ class TaquillaViewModel(
     var envio by mutableStateOf<EnvioDeBoletos?>(null)
         private set
 
+    /** Se está guardando el correo del cliente en la venta (y creando su enlace) desde la hoja de enviar. */
+    var guardandoCorreoEnvio by mutableStateOf(false)
+        private set
+
+    /** Por qué no se pudo guardar el correo o crear el enlace, en palabras de ventanilla; null si no hay falla. */
+    var errorCorreoEnvio by mutableStateOf<String?>(null)
+        private set
+
     /** T3: la venta que se quiere anular con el PIN del gerente. */
     var anulacion by mutableStateOf<AnulacionPendiente?>(null)
         private set
@@ -1276,6 +1284,7 @@ class TaquillaViewModel(
         val t = terminal ?: return
         if (orderId.isBlank()) return
         envio = EnvioDeBoletos(orderId, folio, para, CargaPersonal.Cargando, enlaceValido(enlace))
+        errorCorreoEnvio = null
         viewModelScope.launch {
             var enlaceDeLaCompra = enlaceValido(enlace)
             val resultado: CargaPersonal<PosRecibo> = try {
@@ -1303,6 +1312,70 @@ class TaquillaViewModel(
 
     fun cerrarEnvio() {
         envio = null
+        errorCorreoEnvio = null
+    }
+
+    /**
+     * Sin correo real en la venta no va el enlace (el código de 6 dígitos del QR llega a ese correo): pone el correo en la venta
+     * (`PATCH taquilla/orders/:id/buyer`) y pide el enlace (`share-link`). Con el correo ya puesto y sin enlace solo lo vuelve a pedir.
+     * Cada paso falla aparte y con su propio aviso: guardar el correo no se pierde si el enlace tarda.
+     */
+    fun guardarCorreoDelEnvio(correo: String) {
+        val e = envio ?: return
+        if (guardandoCorreoEnvio) return
+        val limpio = correo.trim()
+        val faltaCorreo = !tieneCorreoReal(e.comprador.correo)
+        if (faltaCorreo && !correoValido(limpio)) {
+            errorCorreoEnvio = "Revisa el correo: falta algo."
+            return
+        }
+        val orderId = e.orderId
+        guardandoCorreoEnvio = true
+        errorCorreoEnvio = null
+        viewModelScope.launch {
+            try {
+                var comprador = e.comprador
+                if (faltaCorreo) {
+                    val guardado = api.guardarComprador(orderId, limpio)
+                    comprador = comprador.copy(correo = guardado.correo ?: limpio.lowercase())
+                    // Lo que se ve en pantalla sigue a la venta: el éxito, «Últimas ventas» y la hoja misma.
+                    ponerCorreoEnLaVenta(orderId, comprador.correo)
+                    envio = envio?.takeIf { it.orderId == orderId }?.copy(comprador = comprador)
+                }
+                val enlace = api.enlaceDeOrden(orderId)
+                envio = envio?.takeIf { it.orderId == orderId }?.copy(comprador = comprador, enlace = enlace)
+                if (enlace == null) {
+                    errorCorreoEnvio = "Guardamos el correo, pero no pudimos crear el enlace. Inténtalo de nuevo."
+                } else {
+                    ponerEnlaceEnElExito(orderId, comprador, enlace)
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                errorCorreoEnvio = avisoDe(t, "No pudimos guardar el correo. Inténtalo de nuevo.").mensaje
+            } finally {
+                guardandoCorreoEnvio = false
+            }
+        }
+    }
+
+    /** La persona está corrigiendo el correo: el aviso de la vez pasada ya no aplica. */
+    fun olvidarErrorCorreoEnvio() {
+        if (errorCorreoEnvio != null) errorCorreoEnvio = null
+    }
+
+    /** El correo ya está en la venta: «Últimas ventas» lo enseña sin esperar a recargar el corte. */
+    private fun ponerCorreoEnLaVenta(orderId: String, correo: String) {
+        val r = (resumen as? CargaPersonal.Listo)?.datos ?: return
+        resumen = CargaPersonal.Listo(
+            r.copy(recientes = r.recientes.map { if (it.orderId == orderId) it.copy(correo = correo) else it }),
+        )
+    }
+
+    /** Si la hoja se abrió desde el éxito de la venta, el éxito recuerda el correo y el enlace (al reabrirla ya están). */
+    private fun ponerEnlaceEnElExito(orderId: String, comprador: PosComprador, enlace: String) {
+        val x = exito?.takeIf { it.cobro.orderId == orderId } ?: return
+        exito = x.copy(comprador = x.comprador.copy(correo = comprador.correo), cobro = x.cobro.copy(enlace = enlace))
     }
 
     // ── T3: anular con el PIN del gerente ──

@@ -131,8 +131,52 @@ fun notaDelEnlace(correoDeLaOrden: String, hayEnlace: Boolean): String {
     return when {
         hayEnlace -> "El mensaje lleva el enlace de la compra. Para abrir el QR en el enlace, el cliente recibe un código de 6 dígitos en ${correoDeLaOrden.trim()}."
         correoReal -> "No pudimos crear el enlace de la compra. Se mandan las imágenes de los boletos; el QR sirve en la entrada."
-        else -> "Sin correo en la venta no va el enlace: el código de 6 dígitos para abrirlo no le llegaría. Se mandan las imágenes de los boletos; el QR sirve en la entrada."
+        else -> "Sin correo en la venta no va el enlace: el código de 6 dígitos para abrirlo no le llegaría. Escribe su correo abajo y guárdalo para incluirlo; si no, se mandan solo las imágenes de los boletos (el QR sirve en la entrada)."
     }
+}
+
+/** Correo REAL del cliente: el vacío y el de relleno de la taquilla (`taquilla+…@pos.boletera.local`) no cuentan. */
+fun correoReal(texto: String?): String? =
+    texto?.trim()?.takeIf { it.isNotBlank() && !it.endsWith("@pos.boletera.local", ignoreCase = true) }
+
+/** ¿La orden ya tiene el correo real del cliente (donde le llega el código de 6 dígitos del enlace)? */
+fun tieneCorreoReal(correoDeLaOrden: String?): Boolean = correoReal(correoDeLaOrden)?.let(::correoValido) == true
+
+/** Texto del botón que pone el correo en la venta y crea el enlace. */
+const val TEXTO_GUARDAR_CORREO = "Guardar el correo y crear el enlace"
+
+/** Texto del botón cuando la venta ya tiene correo pero el enlace no se pudo crear. */
+const val TEXTO_CREAR_ENLACE = "Crear el enlace otra vez"
+
+/** Lo que devuelve `PATCH taquilla/orders/:id/buyer`: la orden con el comprador como quedó guardado. */
+data class PosCompradorGuardado(
+    val orderId: String,
+    val folio: String,
+    /** Correo guardado (null si el servidor no lo devolvió o es el de relleno). */
+    val correo: String?,
+    val nombre: String?,
+    val celular: String?,
+)
+
+/** Cuerpo del `PATCH taquilla/orders/:id/buyer`: solo el correo, y el nombre o el celular si los hay. */
+internal fun cuerpoDeComprador(correo: String, nombre: String? = null, celular: String? = null): JSONObject {
+    val cuerpo = JSONObject().put("email", correo.trim().lowercase())
+    nombre?.trim()?.takeIf { it.isNotBlank() }?.let { cuerpo.put("name", it) }
+    celular?.filter(Char::isDigit)?.takeIf { it.isNotBlank() }?.let { cuerpo.put("phone", it) }
+    return cuerpo
+}
+
+/** Lee la respuesta del PATCH del comprador. Null si no es la respuesta esperada (sin orden). */
+internal fun parseCompradorGuardado(raw: String): PosCompradorGuardado? {
+    val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+    val id = o.optStringOrNull("orderId") ?: return null
+    return PosCompradorGuardado(
+        orderId = id,
+        folio = o.optStringOrNull("publicId").orEmpty(),
+        correo = correoReal(o.optStringOrNull("buyerEmail")),
+        nombre = o.optStringOrNull("buyerName"),
+        celular = o.optStringOrNull("buyerPhone"),
+    )
 }
 
 /** Lo que se le dice al capturar el correo en el cobro. */
@@ -180,7 +224,7 @@ fun folioCorto(folio: String): String = folio.removePrefix("RCP-")
  */
 fun compradorDeOrden(orden: PosOrden): PosComprador {
     val nombre = orden.comprador.trim().takeIf { it.isNotBlank() && !it.equals("Sin nombre", true) && !it.equals("Taquilla", true) }
-    val correo = orden.correo?.trim()?.takeIf { it.isNotBlank() && !it.endsWith("@pos.boletera.local", ignoreCase = true) }
+    val correo = correoReal(orden.correo)
     return PosComprador(nombre.orEmpty(), correo.orEmpty(), "")
 }
 

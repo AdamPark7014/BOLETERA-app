@@ -445,4 +445,93 @@ class TaquillaOla2Test {
         assertTrue(notaDelEnlace("", false).contains("Sin correo"))
         assertTrue(notaDelEnlace("ana@correo.com", false).contains("No pudimos crear el enlace"))
     }
+
+    // ── Correo de la venta: `buyerEmail` del corte y PATCH taquilla/orders/:id/buyer ──
+
+    @Test
+    fun nota_sinCorreoDiceQueSeEscribeAbajoYSeGuarda() {
+        val nota = notaDelEnlace("", false)
+        assertTrue(nota.contains("Escribe su correo abajo"))
+        assertTrue(nota.contains("QR sirve en la entrada"))
+    }
+
+    @Test
+    fun correoReal_descartaVacioYElDeRellenoDeLaTaquilla() {
+        assertEquals("ana@correo.com", correoReal("  ana@correo.com "))
+        assertNull(correoReal(null))
+        assertNull(correoReal("   "))
+        assertNull(correoReal("taquilla+t1@pos.boletera.local"))
+        assertNull(correoReal("TAQUILLA+T1@POS.BOLETERA.LOCAL"))
+        assertTrue(tieneCorreoReal("ana@correo.com"))
+        assertFalse(tieneCorreoReal("taquilla+t1@pos.boletera.local"))
+        assertFalse(tieneCorreoReal("no-es-correo"))
+        assertFalse(tieneCorreoReal(null))
+    }
+
+    @Test
+    fun resumen_leeElCorreoDeCadaVentaYNullSinCorreo() {
+        val raw = JSONObject()
+            .put(
+                "recentSales",
+                JSONArray()
+                    .put(JSONObject().put("orderId", "o1").put("publicId", "ORD-1").put("total", 450.0).put("buyerEmail", "ana@correo.com"))
+                    .put(JSONObject().put("orderId", "o2").put("publicId", "ORD-2").put("total", 100.0).put("buyerEmail", JSONObject.NULL))
+                    .put(JSONObject().put("orderId", "o3").put("publicId", "ORD-3").put("total", 80.0).put("buyerEmail", "taquilla+t1@pos.boletera.local"))
+                    .put(JSONObject().put("orderId", "o4").put("publicId", "ORD-4").put("total", 60.0)),
+            )
+            .toString()
+        val ventas = parsePosResumen(raw).recientes
+        assertEquals("ana@correo.com", ventas[0].correo)
+        assertNull(ventas[1].correo)
+        assertNull(ventas[2].correo)
+        assertNull(ventas[3].correo)
+    }
+
+    @Test
+    fun cuerpoDeComprador_mandaElCorreoEnMinusculasYLoOpcionalSoloSiHay() {
+        val solo = cuerpoDeComprador("  Ana@Correo.COM ")
+        assertEquals("ana@correo.com", solo.getString("email"))
+        assertFalse(solo.has("name"))
+        assertFalse(solo.has("phone"))
+        val todo = cuerpoDeComprador("ana@correo.com", " Ana Ruiz ", "55 1234 5678")
+        assertEquals("Ana Ruiz", todo.getString("name"))
+        assertEquals("5512345678", todo.getString("phone"))
+        assertFalse(cuerpoDeComprador("ana@correo.com", "  ", "").let { it.has("name") || it.has("phone") })
+    }
+
+    @Test
+    fun compradorGuardado_leeLaRespuestaDelPatch() {
+        val raw = JSONObject()
+            .put("orderId", "o1").put("publicId", "ORD-9K2").put("buyerEmail", "ana@correo.com")
+            .put("buyerName", "Ana Ruiz").put("buyerPhone", "+525512345678")
+            .toString()
+        val g = parseCompradorGuardado(raw)!!
+        assertEquals("o1", g.orderId)
+        assertEquals("ORD-9K2", g.folio)
+        assertEquals("ana@correo.com", g.correo)
+        assertEquals("Ana Ruiz", g.nombre)
+        assertEquals("+525512345678", g.celular)
+    }
+
+    @Test
+    fun compradorGuardado_conRellenoOSinOrdenNoSirve() {
+        val relleno = JSONObject().put("orderId", "o1").put("buyerEmail", "taquilla+t1@pos.boletera.local").toString()
+        assertNull(parseCompradorGuardado(relleno)!!.correo)
+        assertNull(parseCompradorGuardado("""{"buyerEmail":"ana@correo.com"}"""))
+        assertNull(parseCompradorGuardado("no es json"))
+    }
+
+    @Test
+    fun flujo_conElCorreoGuardadoElMensajeYaLlevaElEnlace() {
+        val recibo = PosRecibo("o1", "RCP-ORD-9K2", "Final Regional", 1, 450.0, "CASH", listOf(PosBoletoRecibo("TKT-1", "Cielo · 305")))
+        // Antes de guardar el correo: la venta no tiene correo real, el enlace no va.
+        assertNull(enlaceParaMensaje(ENLACE, ""))
+        assertFalse(textoDeBoletos(recibo, PosComprador(), enlaceParaMensaje(ENLACE, ""), "").contains("Tu compra"))
+        // Después del PATCH la venta tiene el correo y el enlace nuevo va con la línea del código de 6 dígitos.
+        val guardado = parseCompradorGuardado(JSONObject().put("orderId", "o1").put("buyerEmail", "ana@correo.com").toString())!!
+        val enlace = enlaceParaMensaje(ENLACE, guardado.correo.orEmpty())
+        val texto = textoDeBoletos(recibo, PosComprador(correo = guardado.correo.orEmpty()), enlace, guardado.correo.orEmpty())
+        assertTrue(texto.contains("Tu compra: $ENLACE"))
+        assertTrue(texto.contains("código de 6 dígitos a ana@correo.com"))
+    }
 }

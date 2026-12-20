@@ -140,7 +140,9 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
     val quien = PosComprador(envio.comprador.nombre, correo, celular)
     // El enlace de la compra solo va si la ORDEN tiene el correo real del cliente (ahí le llega el código de 6 dígitos para el QR).
     val correoDeLaOrden = envio.comprador.correoLimpio()
+    val tieneCorreo = tieneCorreoReal(correoDeLaOrden)
     val enlace = enlaceParaMensaje(envio.enlace, correoDeLaOrden)
+    val guardando = vm.guardandoCorreoEnvio
     HojaInferior(
         onCerrar = vm::cerrarEnvio,
         pie = { BotonContorno("Cerrar", vm::cerrarEnvio) },
@@ -165,6 +167,35 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
                     Spacer(Modifier.height(6.dp))
                     // Una línea que dice qué lleva el mensaje y por qué (el código de 6 dígitos va al correo de la venta).
                     Texto(notaDelEnlace(correoDeLaOrden, enlace != null), color = piel.tintaSuave)
+                    if (!tieneCorreo) {
+                        // Falta el correo del cliente: se escribe y se guarda en la venta ANTES de mandar, y el mensaje ya lleva el enlace.
+                        Spacer(Modifier.height(12.dp))
+                        CampoDeHoja(
+                            correo,
+                            { correo = it.take(120); fallo = null; vm.olvidarErrorCorreoEnvio() },
+                            "Correo del cliente",
+                            KeyboardType.Email,
+                            error = quien.errorCorreo,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        BotonContorno(
+                            if (guardando) "Guardando…" else TEXTO_GUARDAR_CORREO,
+                            onClick = { vm.guardarCorreoDelEnvio(correo) },
+                            habilitado = correoValido(correo) && !guardando,
+                            icono = Ph.EnvelopeSimple,
+                        )
+                        vm.errorCorreoEnvio?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 6.dp)) }
+                    } else if (enlace == null) {
+                        // La venta ya tiene correo pero el enlace no se pudo crear: se pide otra vez sin tocar la venta.
+                        Spacer(Modifier.height(8.dp))
+                        BotonContorno(
+                            if (guardando) "Creando el enlace…" else TEXTO_CREAR_ENLACE,
+                            onClick = { vm.guardarCorreoDelEnvio(correoDeLaOrden) },
+                            habilitado = !guardando,
+                            icono = Ph.ArrowsClockwise,
+                        )
+                        vm.errorCorreoEnvio?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 6.dp)) }
+                    }
                     Spacer(Modifier.height(12.dp))
                     CampoDeHoja(celular, { celular = it.take(20); fallo = null }, "Celular (WhatsApp)", KeyboardType.Phone, error = quien.errorCelular)
                     Spacer(Modifier.height(8.dp))
@@ -179,8 +210,10 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
                         alto = AlturaBotonPrincipal,
                     )
                     Spacer(Modifier.height(14.dp))
-                    CampoDeHoja(correo, { correo = it.take(120); fallo = null }, "Correo", KeyboardType.Email, error = quien.errorCorreo)
-                    Spacer(Modifier.height(8.dp))
+                    if (tieneCorreo) {
+                        CampoDeHoja(correo, { correo = it.take(120); fallo = null }, "Correo", KeyboardType.Email, error = quien.errorCorreo)
+                        Spacer(Modifier.height(8.dp))
+                    }
                     BotonContorno(
                         "Enviar por correo",
                         onClick = {
@@ -303,12 +336,14 @@ internal fun HojaVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
         FilaMonto("Pago", metodo)
         FilaMonto("Boletos", v.boletos.toString())
         Texto(v.funcion, color = piel.tintaSuave, maxLineas = 2, modifier = Modifier.padding(top = 4.dp))
+        Texto(v.correo?.let { "Correo: $it" } ?: "Sin correo en la venta", color = piel.tintaSuave, maxLineas = 1)
         Spacer(Modifier.height(16.dp))
         BotonGrande(
             "Reenviar boletos",
             onClick = {
                 vm.elegirVenta(null)
-                vm.pedirEnvio(v.orderId, v.folio, PosComprador())
+                // El correo real de la venta (`buyerEmail`) prellena la hoja y decide si el mensaje lleva el enlace.
+                vm.pedirEnvio(v.orderId, v.folio, PosComprador(correo = v.correo.orEmpty()))
             },
             icono = Ph.Export,
             alto = AlturaBotonPrincipal,

@@ -1,5 +1,6 @@
 # RELEVO
 
+> 20-12 03:40 · claude-code · Taquilla Android: hoja «Enviar boletos» con campo de correo cuando falta (PATCH buyer → share-link → mensaje con enlace), `buyerEmail` en Últimas ventas; 982 pruebas JVM, 33–38 del guion probados por HTTP contra :4000. Sin emulador ni capturas. Sin publicar.
 > 20-12 03:50 · claude-code · taquilla: `recentSales[].buyerEmail` y `PATCH taquilla/orders/:id/buyer`; la API local :4000 corre el código nuevo y la base demo tiene todas las migraciones. Sin publicar.
 > 20-12 03:40 · claude-code · API admin/promotor: neto y canales en metrics/today, cancelar libera apartados, invitaciones por correo (apagadas); el 403 del promotor es la regla del 12-12 y el seed ya le da eventos. Sin publicar.
 > 20-12 03:55 · claude-code · Taquilla Android ola 2b en main sin desplegar ni capturar: pestañas sin color por módulo, «Abrir con $X», zonas en filas con cantidad, pie Efectivo/Tarjeta, enlace de la compra (shareUrl) en el mensaje solo con correo real; 975 pruebas; ver `BITACORA.md`.

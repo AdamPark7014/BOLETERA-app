@@ -3,6 +3,24 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:40 (México) · claude-code · Taquilla Android: el correo que falta se escribe en la hoja de enviar, se guarda en la venta y el mensaje lleva el enlace (sin publicar)
+
+- Pedido del coordinador: usar `PATCH taquilla/orders/:id/buyer` (API `55bf558e`) y `recentSales[].buyerEmail`. Flujo en la hoja «Enviar boletos»:
+  si la venta no tiene correo real, sale el campo «Correo del cliente» y el botón «Guardar el correo y crear el enlace»; la app hace
+  PATCH buyer → `share-link` y desde ese momento el WhatsApp/correo lleva «Tu compra: https://…» y el aviso del código de 6 dígitos.
+  Si la venta ya tiene correo pero el enlace no se pudo crear, sale «Crear el enlace otra vez» (solo pide el enlace, no toca la venta).
+- «Últimas ventas» usa `buyerEmail`: la hoja de la venta dice «Correo: …» o «Sin correo en la venta», y «Reenviar boletos» ya
+  abre con el correo real (antes abría vacío). Al guardar el correo, el corte y la pantalla de éxito lo recuerdan sin recargar.
+- Errores en palabras de ventanilla (correo inválido, sin señal, venta no cobrada); si se guardó el correo y falla el enlace, lo dice aparte.
+- Archivos: `data/TaquillaEntrega.kt` (`correoReal`, `tieneCorreoReal`, `cuerpoDeComprador`, `parseCompradorGuardado`), `data/TaquillaApi.kt`
+  (`PosVentaReciente.correo`, `TaquillaApi.guardarComprador`), `ui/taquilla/TaquillaViewModel.kt` (`guardarCorreoDelEnvio`), `ui/taquilla/TaquillaOla2Ui.kt`.
+  Pruebas JVM: 982 en total (7 nuevas), 0 fallas; `assembleDebug` bien; `lint-movil` sin cifras nuevas de taquilla.
+- Contra la API local :4000 (sin resembrar; 2 ventas de prueba en efectivo en el turno retomado de la cuenta demo de taquilla):
+  guion 33 (cobro con correo → `shareUrl`), 34 (cobro sin correo; `buyerEmail` real / null en el corte), 35 (`share-link` de
+  una venta con correo), y los nuevos 36–38 (PATCH con correo inválido o de relleno → 400 «Escribe un correo válido.»; PATCH bueno guarda
+  en minúsculas; `share-link` después; el corte ya trae el correo; el recibo sigue dando boletos). Todo en verde por HTTP.
+- No verificado a ojo: sin emulador (es de otro agente) no hay capturas; el capataz no puede dar 10 sin ellas. T7 (lugar exacto) sigue pendiente.
+
 ## 20-12-2026, 03:50 (México) · claude-code · taquilla: correo del comprador y API local al día (sin publicar)
 
 - Corte (`session/summary`): cada fila de `recentSales` trae `buyerEmail`. Es null si la venta se hizo sin correo.
