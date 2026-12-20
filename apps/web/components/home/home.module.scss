@@ -831,7 +831,9 @@
     align-items: stretch;
     gap: 8px;
 
-    .primary {
+    .primary.primary {
+      align-self: stretch;
+      width: 100%;
       min-height: 52px;
       justify-content: center;
     }

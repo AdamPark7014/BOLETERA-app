@@ -70,7 +70,13 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
         </h1>
         <p className={styles.heroLine}>
           {longWhen(event.startsAt)}
-          {place ? <span> · {place}</span> : null}
+          {/* El recinto no se parte («Arena / Monterrey» dejaba una palabra huérfana, revisión r16). */}
+          {place ? (
+            <span style={place.length <= 28 ? { whiteSpace: 'nowrap' } : undefined}>
+              {' '}
+              · {place}
+            </span>
+          ) : null}
         </p>
         <div className={styles.heroActions}>
           <Link
@@ -80,7 +86,7 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
             {stock.soldOut ? 'Ver evento' : 'Comprar boletos'}
           </Link>
           {!stock.soldOut && price > 0 ? (
-            <span className={styles.heroFrom}>desde {priceLabel(price)}</span>
+            <span className={styles.heroFrom}>desde {priceLabel(price)} con cargos e IVA</span>
           ) : null}
         </div>
       </div>
