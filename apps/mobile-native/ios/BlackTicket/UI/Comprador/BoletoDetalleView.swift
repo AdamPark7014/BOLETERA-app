@@ -224,8 +224,19 @@ struct BoletoDetalleView: View {
                 .tag(boleto.id)
             }
         }
-        .tabViewStyle(.page(indexDisplayMode: total > 1 ? .always : .never))
+        .tabViewStyle(.page(indexDisplayMode: (total > 1 && !piel.v2) ? .always : .never))
         .indexViewStyle(.page(backgroundDisplayMode: .always))
+        // v2: los puntos son propios (dorados, de la marca). El control del sistema los pintaba con la apariencia del TELÉFONO:
+        // con el teléfono en oscuro y la app en Marfil el punto activo salía blanco sobre una píldora clara y no se veía.
+        .overlay(alignment: .bottom) {
+            if piel.v2 && total > 1 {
+                PuntosDePaginaBT(
+                    total: total, actual: lista.firstIndex(where: { (b: WalletTicket) -> Bool in b.id == seleccion }) ?? 0
+                )
+                .padding(.bottom, Esp.s)
+                .accessibilityHidden(true)
+            }
+        }
         .onPreferenceChange(AlturaPaginaClave.self) { (nueva: CGFloat) in
             if nueva > 0 && abs(nueva - alturaMedida) > 0.5 { alturaMedida = nueva }
         }

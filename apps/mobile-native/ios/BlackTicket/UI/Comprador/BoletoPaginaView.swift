@@ -68,7 +68,8 @@ struct BoletoPaginaView: View {
         .background(piel.bt.surface2)
         .clipShape(RoundedRectangle(cornerRadius: BtRadio.lg, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: BtRadio.lg, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
-        .shadow(color: piel.bt.oscuro ? Color.clear : Color.black.opacity(0.08), radius: 16, x: 0, y: 6)
+        // Sin sombra: la página del carrusel recorta lo que sobra de su marco y la sombra quedaba como un cuadro gris detrás de la
+        // tarjeta en Marfil (captura de CI 20-12). El borde fino de arriba basta para separarla del fondo.
         .padding(.horizontal, 2)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(titulo). \(boleto.ubicacion)")

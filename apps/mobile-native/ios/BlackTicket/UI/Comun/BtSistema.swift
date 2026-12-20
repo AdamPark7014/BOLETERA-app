@@ -462,6 +462,27 @@ struct BtPildora: View {
     }
 }
 
+/// Los puntos de un carrusel: el activo es una pastilla dorada, los demás puntos tenues. Se ven igual en Noche y en Marfil
+/// (el control del sistema sigue la apariencia del teléfono, no la de la app).
+struct PuntosDePaginaBT: View {
+    @Environment(\.piel) private var piel
+    let total: Int
+    let actual: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<max(total, 0), id: \.self) { (i: Int) in
+                Capsule()
+                    .fill(i == actual ? piel.bt.goldText : piel.bt.text3.opacity(0.45))
+                    .frame(width: i == actual ? 18 : 8, height: 8)
+            }
+        }
+        .padding(.horizontal, Esp.s)
+        .padding(.vertical, 6)
+        .background(piel.bt.surface3, in: Capsule())
+    }
+}
+
 // MARK: Cartel de reserva (sin imagen)
 
 extension BtMonograma {
