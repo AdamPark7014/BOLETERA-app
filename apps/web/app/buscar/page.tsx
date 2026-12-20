@@ -137,7 +137,11 @@ function BuscarInner() {
 
         {chips.length > 0 ? (
           <div className={styles.chips} aria-label="Cómo se entendió">
-            <span className={styles.understood}>{understood}</span>
+            {/* «Rock» salía tres veces (caja, frase y etiqueta): la frase solo va si dice algo más que las etiquetas. */}
+            {understood &&
+            understood.trim().toLowerCase() !== chips.join(' ').trim().toLowerCase() ? (
+              <span className={styles.understood}>{understood}</span>
+            ) : null}
             <ul>
               {chips.map((chip) => (
                 <li key={chip}>

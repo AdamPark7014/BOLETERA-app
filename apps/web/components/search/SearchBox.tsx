@@ -290,6 +290,32 @@ export function SearchBox({
           placeholder={shortPlaceholder ? 'Buscar' : '¿Qué quieres ver?'}
           autoComplete="off"
         />
+        {q ? (
+          <button
+            type="button"
+            className={styles.clear}
+            aria-label="Borrar la búsqueda"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setQ('');
+              setOpen(false);
+              inputRef.current?.focus();
+            }}
+          >
+            <svg
+              aria-hidden="true"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        ) : null}
         {open && items.length > 0 ? (
           <ul id={listId} role="listbox" className={styles.list}>
             {items.map((it, i) => (

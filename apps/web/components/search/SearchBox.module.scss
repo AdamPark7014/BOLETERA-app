@@ -174,3 +174,34 @@
     transition: none;
   }
 }
+
+/* Borrar lo escrito con un toque (revisión r9: no había forma de limpiar la búsqueda en el teléfono). */
+.combo input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.clear {
+  flex: none;
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+
+  svg {
+    box-sizing: content-box;
+    padding: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  &:active svg {
+    background: rgba(255, 255, 255, 0.24);
+  }
+}
