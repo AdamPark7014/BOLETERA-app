@@ -91,12 +91,14 @@ export default async function ArtistsPage() {
                   </div>
                   <div className={hub.body}>
                     <strong>{a.name}</strong>
+                    {/* Dos renglones fijos en vez de uno que se partía a media fecha (revisión r14). */}
                     <span>
                       {a.upcomingCount} {a.upcomingCount === 1 ? 'fecha' : 'fechas'}
-                      {/* Espacio duro antes del «·»: al partir la línea el punto se queda arriba, no huérfano abajo. */}
-                      {a.nextDate ? `\u00a0· próxima ${shortWhen(a.nextDate)}` : ''}
                       {a.cities.length ? `\u00a0· ${a.cities.join(', ')}` : ''}
                     </span>
+                    {a.nextDate ? (
+                      <span style={{ whiteSpace: 'nowrap' }}>Próxima: {shortWhen(a.nextDate)}</span>
+                    ) : null}
                     {a.upcomingCount > 0 ? <em className={hub.tileCta}>Ver boletos</em> : null}
                   </div>
                 </Link>

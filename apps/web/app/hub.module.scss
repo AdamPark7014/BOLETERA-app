@@ -176,8 +176,19 @@
   }
 }
 
+/* Con flecha a la derecha, como una fila de iOS que abre algo (revisión r14: «sin chevron no se ve que se abre»). */
 .venueTile {
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr) 12px;
+
+  &::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border-top: 2px solid var(--text-secondary);
+    border-right: 2px solid var(--text-secondary);
+    transform: rotate(45deg);
+  }
 }
 
 .cityTile {
