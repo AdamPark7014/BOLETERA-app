@@ -24,6 +24,7 @@ export type SaleWindowReason =
   | 'CODE_INVALID'
   | 'CHANNEL_NOT_ALLOWED'
   | 'EVENT_NOT_ON_SALE'
+  | 'EVENT_PAST'
   | 'EVENT_NOT_FOUND'
   | 'DISCLOSURE_NOT_PUBLISHED';
 
@@ -142,6 +143,9 @@ type ResolvedWindow = {
 };
 
 /** Estados en los que un evento no admite venta, pase lo que pase con las fases. */
+/** Horas después del inicio en que todavía se vende (taquilla de la misma noche). */
+const EVENT_PAST_GRACE_MS = 6 * 3_600_000;
+
 const NON_SELLABLE_EVENT_STATUS: EventStatus[] = [
   EventStatus.DRAFT,
   EventStatus.CANCELLED,
@@ -293,6 +297,13 @@ export class SaleWindowService {
   private decide(event: EventWindowRow, query: SaleWindowQuery, at: Date): SaleWindowDecision {
     if (NON_SELLABLE_EVENT_STATUS.includes(event.status)) {
       return this.deny('EVENT_NOT_ON_SALE', 'El evento no está a la venta.', { nextOpensAt: null });
+    }
+
+    // Una función que ya pasó no se vende, tenga o no ventana configurada: sin ventana la venta quedaba abierta para
+    // siempre y la tienda dejaba apartar lugares de una función de la semana anterior (auditoría 20-12-2026). Se
+    // deja un margen para la taquilla del mismo día.
+    if (at.getTime() >= event.startsAt.getTime() + EVENT_PAST_GRACE_MS) {
+      return this.deny('EVENT_PAST', 'Esta función ya pasó.', { nextOpensAt: null });
     }
 
     const phases = event.salePhases;

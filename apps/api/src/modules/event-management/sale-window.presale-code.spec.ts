@@ -57,3 +57,38 @@ describe('SaleWindowService · código de preventa', () => {
     expect(d.phase?.id).toBe('ph1');
   });
 });
+
+describe('SaleWindowService · función pasada', () => {
+  function build(startsAt: Date) {
+    const event = {
+      id: 'ev2',
+      status: EventStatus.SCHEDULED,
+      startsAt,
+      totalCapacity: 100,
+      salesStartAt: null,
+      salesEndAt: null,
+      salePhases: [],
+    };
+    const prisma = { event: { findUnique: jest.fn().mockResolvedValue(event) } };
+    const profeco = { check: jest.fn().mockResolvedValue({ compliant: true }) };
+    return new SaleWindowService(
+      prisma as never,
+      { reserve: jest.fn(), release: jest.fn() } as never,
+      {} as never,
+      profeco as never
+    );
+  }
+
+  it('no vende una función que empezó hace más de 6 horas, aunque no tenga ventana', async () => {
+    const at = new Date('2026-12-20T18:00:00Z');
+    const d = await build(new Date('2026-12-14T02:00:00Z')).checkSaleWindow('ev2', { at });
+    expect(d.allowed).toBe(false);
+    expect(d.reason).toBe('EVENT_PAST');
+  });
+
+  it('sí vende en la taquilla de la misma noche (dentro de las 6 horas)', async () => {
+    const at = new Date('2026-12-20T04:00:00Z');
+    const d = await build(new Date('2026-12-20T02:00:00Z')).checkSaleWindow('ev2', { at });
+    expect(d.allowed).toBe(true);
+  });
+});
