@@ -3,6 +3,26 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 06:10 (México) · claude-code · reembolsos sin devolver de más (en main, SIN publicar)
+
+Fallas de dinero que encontró el hilo de la app. Commits 5fa3e6e8 y acf116ae; el segundo atiende la revisión en frío.
+- `createRefund` (admin/orders/:id/refund y payments/:orderId/refunds):
+  - Reserva el importe como Refund PENDING bajo `SELECT … FOR UPDATE` de la orden ANTES de llamar a Banorte.
+  - Con `Idempotency-Key` repite el primer reembolso (auditoría `REFUND_RESERVED`). Sin llave, el mismo importe de la
+    misma persona en menos de 60 s también repite el primero; esto cubre al panel web, que no manda la llave.
+  - Sin importe devuelve solo lo que queda; rechaza importes de más, negativos o con más de 2 decimales.
+- `applyRefundInventory` calcula «completo» bajo el candado con los reembolsos COMPLETED y nunca baja de REFUNDED. Solo
+  quien deja la orden completa manda el aviso de «completo»; el último parcial ya libera los boletos.
+- `completeManualRefund`: cierre atómico (updateMany PENDING→COMPLETED). El segundo recibe `alreadyCompleted` sin
+  repetir el aviso ni el inventario.
+- `recordSettledRefund`: validación y alta bajo el mismo candado.
+- AdminController con `OrgAccessGuard`: SUPER_ADMIN elige empresa con `?organizationId=`; sin ella, todo sigue como
+  antes. Lo mismo en `events/calendar`. FINANCE ve la lista y el detalle de órdenes, sin códigos de boleto ni
+  `payment.metadata`.
+- Pendiente: Android `solicitarReembolso` (AdminApi.kt) y el panel web no mandan Idempotency-Key, avisado al hilo de la
+  app. Con una reserva PENDING abierta, la orden no se marca completa hasta cerrarla.
+- Pruebas: 121 suites, 1,076 pruebas en verde.
+
 ## 20-12-2026, 05:45 (México) · claude-code · Android Admin M-ADMIN-2: reportes, reembolsos, liquidaciones, conciliación, compradores y calendario, cada uno solo para los roles que el API acepta (en main, SIN publicar; sin capturas)
 
 Commit «android admin M-ADMIN-2» (agente A-ADMIN; solo `data/Admin*`, `ui/admin/*` y, por una línea compartida, `data/ApiClient.kt`):
