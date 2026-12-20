@@ -835,3 +835,34 @@
     font-size: 15px;
   }
 }
+
+/* Mientras baja el póster, la tarjeta no es un rectángulo negro (revisor 19-12): fondo de la casa con un brillo
+   que corre, quieto si el usuario pidió menos movimiento. */
+.cardMedia {
+  background:
+    linear-gradient(110deg, transparent 30%, rgba(214, 178, 122, 0.08) 50%, transparent 70%) 0 0 /
+      250% 100%,
+    radial-gradient(120% 80% at 50% 0%, rgba(214, 178, 122, 0.14), transparent 60%),
+    #0b0907;
+  /* Unas vueltas bastan: después la imagen ya cubre el fondo y no se gasta batería. */
+  animation: bt-card-shimmer 1.6s linear 6;
+}
+
+.cardMedia:has(svg) {
+  animation: none;
+}
+
+@keyframes bt-card-shimmer {
+  to {
+    background-position:
+      -150% 0,
+      0 0,
+      0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardMedia {
+    animation: none;
+  }
+}

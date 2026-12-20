@@ -115,9 +115,10 @@ export function EventGrid({
         />
       ) : (
         <ul className={styles.grid}>
-          {list.map((event) => (
+          {list.map((event, index) => (
             <li key={event.id}>
-              <EventCard event={event} />
+              {/* Las primeras seis bajan de inmediato: en el teléfono son las que se ven al abrir. */}
+              <EventCard event={event} eager={index < 6} />
             </li>
           ))}
         </ul>
