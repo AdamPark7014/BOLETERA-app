@@ -84,6 +84,9 @@ struct EventoBotonVidrio: View {
         IconoBT(icono, tam: 22, relleno: false)
             .foregroundStyle(BtTemas.noche.text1)
             .frame(width: BtTamano.tactilMinimo - 4, height: BtTamano.tactilMinimo - 4)
+            // Más oscuro que el vidrio común: con la franja del color de la pantalla (Marfil, crema) detrás, el vidrio fino se veía gris
+            // claro con el ícono blanco casi perdido (captura de CI 20-12).
+            .background(Color.black.opacity(0.32), in: Capsule())
             .btVidrio()
             .frame(width: BtTamano.tactilMinimo, height: BtTamano.tactilMinimo)
             .contentShape(Rectangle())
