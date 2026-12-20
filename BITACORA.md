@@ -82,6 +82,16 @@ Pedidos del coordinador sobre mis archivos (`ui/admin`, `ui/promotor`, `data/Adm
 - **Pendiente / notado, no tocado:** (1) eliminar la cuenta de alguien que se creó solo con código: el API pide `password` (`account-deletion.service.ts`), la app no tiene aún ese camino; (2) el código no se guarda si la app se cierra mientras se espera el correo (en Android sí); (3) la pantalla del código no tiene captura de CI (necesita correo real); (4) otras pantallas con `esNoAutorizado` quedan igual: el candado ya no les llega como 401.
 - **Verificación:** ios-build 50605037032 sobre `965cb1c4` se canceló porque otro agente mandó su compilación a la misma cola (la de `52f6b7ae` ya la incluía, también cancelada); el código de esa entrada se compila por primera vez en la corrida de `ab1ef0eb` (que la trae completa). Sin Mac: las pruebas nuevas no se corrieron aquí.
 
+## 20-12-2026, 07:00 (México) · claude-code · ronda 12 del teléfono (sin desplegar)
+
+- Revisores frescos r12 (`hiperpulida/movil/r12`): tienda 6/10, panel 6/10. Lo que queda es de estructura:
+  navegación de tres niveles en el panel, inicio con carruseles, compra en un solo camino, entrar con Apple/Google.
+- En main: Guardar fijo en Equipo y flecha de selector de máscara (382cad3e); pestaña Explorar marcada en las
+  pantallas de cartelera (ec9ab02f); alertas del Tablero con botón (d91e4986); borradores en su pestaña y «Próximos»
+  igual al Tablero (db85fe9c).
+- Pendiente de Adam: quién hace la verificación de identidad y lavado (Organización), llaves para entrar con
+  Apple/Google, y su sí para desplegar.
+
 ## 20-12-2026, 05:30 (México) · claude-code · ronda 11 del teléfono (sin desplegar)
 
 - Revisores frescos r11 (`hiperpulida/movil/r11`): tienda 6/10, panel 6/10. API local reconstruida y reiniciada
