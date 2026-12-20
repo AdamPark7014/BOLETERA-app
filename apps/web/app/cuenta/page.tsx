@@ -200,6 +200,19 @@ export default function CuentaPage() {
   const [tab, setTab] = useState<CuentaTab>('proximos');
   const [membership, setMembership] = useState<MembershipState>({ kind: 'loading' });
 
+  // La barra inferior abre «Boletos» o «Cuenta» (?tab=datos) en esta misma página.
+  useEffect(() => {
+    const valid = (v: string | null): v is CuentaTab => CUENTA_TABS.some((t) => t.id === v);
+    const initial = new URLSearchParams(window.location.search).get('tab');
+    if (valid(initial)) setTab(initial);
+    const on = (e: Event) => {
+      const next = (e as CustomEvent<string>).detail;
+      if (valid(next)) setTab(next);
+    };
+    window.addEventListener('bt:cuenta-tab', on);
+    return () => window.removeEventListener('bt:cuenta-tab', on);
+  }, []);
+
   function showToast(type: 'ok' | 'err', text: string) {
     setToast({ type, text });
     setTimeout(() => setToast(null), 6000);

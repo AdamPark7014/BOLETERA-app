@@ -787,7 +787,10 @@
 /* Respuesta al tocar (capataz 19-12): categorías y «Ver planes» se hunden un poco al presionarlos. */
 .catCard,
 .secondary {
-  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    transform 0.12s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .catCard:active,
@@ -803,5 +806,32 @@
   .catCard:active,
   .secondary:active {
     transform: none;
+  }
+}
+
+/* Teléfono como app (capataz 19-12): portada de 440 px para que asome lo siguiente, sin la etiqueta de la marca
+   (ya está arriba), «desde» sobre un botón a lo ancho. */
+@include bt.phone {
+  .hero {
+    min-height: 440px;
+  }
+
+  .heroBrand {
+    display: none;
+  }
+
+  .heroActions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+
+    .primary {
+      min-height: 52px;
+      justify-content: center;
+    }
+  }
+
+  .heroFrom {
+    font-size: 15px;
   }
 }

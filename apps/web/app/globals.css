@@ -152,6 +152,13 @@ main:focus-visible {
   }
 }
 
+/* Barra inferior del teléfono: el contenido termina por encima de ella. */
+@media (max-width: 720px) {
+  body:has([data-bt-tabbar]) {
+    padding-bottom: calc(57px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 720px) {
   :root {
     --bt-h1: 32px;

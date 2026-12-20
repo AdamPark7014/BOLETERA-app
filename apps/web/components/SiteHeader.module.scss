@@ -400,3 +400,69 @@
     display: none;
   }
 }
+
+/* Teléfono como app (capataz 19-12): cabecera de un renglón (56 px); el buscador solo en Inicio, en las demás una
+   lupa. La navegación principal vive en la barra inferior (TabBar). */
+.searchLink {
+  display: none;
+}
+
+/* El hueco del buscador: en escritorio deja pasar al hijo como si no existiera. */
+.searchSlot {
+  display: contents;
+}
+
+@include bt.phone {
+  .searchSlot {
+    display: block;
+    grid-area: search;
+    min-width: 0;
+  }
+
+  .header[data-phone-search='hide'] .searchSlot {
+    display: none;
+  }
+
+  .header[data-phone-search='hide'] .inner {
+    padding-block: 6px;
+  }
+
+  .searchLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    color: var(--text);
+
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+    }
+
+    &:active {
+      background: rgba(255, 255, 255, 0.12);
+    }
+  }
+
+  .actions {
+    gap: 4px;
+  }
+
+  .logo {
+    min-height: 44px;
+  }
+}
+
+/* «Entrar» como texto en el teléfono: la píldora competía con el logo y la cuenta ya está en la barra inferior. */
+@include bt.phone {
+  .enter {
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    font-size: 15px;
+  }
+}

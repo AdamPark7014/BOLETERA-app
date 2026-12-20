@@ -296,8 +296,9 @@
   --bt-pro-gold-deep: #b08a52;
   --bt-pro-gold-press: #c09757;
   --bt-pro-control-line: #6c6c74; /* 3:1 sobre negro: WCAG 1.4.11 */
-  --bt-pro-gold-fill: linear-gradient(180deg, #ecd09c 0%, #d2ab6f 55%, #c09757 100%);
-  --bt-pro-gold-fill-hover: linear-gradient(180deg, #f1d8a8 0%, #d9b479 55%, #c79f60 100%);
+  /* Dorado plano (capataz 19-12, revisor de teléfono: el degradado con brillo no se repetía en ningún otro botón). */
+  --bt-pro-gold-fill: #d6b27a;
+  --bt-pro-gold-fill-hover: #dfbd88;
   --bt-pro-bar-fill: linear-gradient(180deg, #ffffff 0%, #d9d9de 100%);
 }
 :root,

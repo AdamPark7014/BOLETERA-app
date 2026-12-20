@@ -7,6 +7,7 @@ import { BrandLogo } from '@boletera/ui';
 import { getStoredUser, type AuthUser } from '@/lib/auth';
 import styles from './SiteHeader.module.scss';
 import { SearchBox } from '@/components/search/SearchBox';
+import { TabBar } from '@/components/TabBar';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -74,6 +75,10 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
 
   useEffect(() => {
     setMenuOpen(false);
+    // Tras un redireccionamiento (p. ej. /cuenta → /login) el foco caía en «Saltar al contenido» y el aviso tapaba el
+    // logo en el teléfono: solo debe verse si la persona llega con el teclado.
+    const active = document.activeElement as HTMLElement | null;
+    if (active?.classList.contains(styles.skip)) active.blur();
   }, [pathname]);
 
   useEffect(() => {
@@ -95,21 +100,35 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
       <a className={styles.skip} href="#contenido">
         Saltar al contenido
       </a>
-      <header className={styles.header} data-compact={compact || undefined}>
+      <header
+        className={styles.header}
+        data-compact={compact || undefined}
+        data-phone-search={pathname === '/' ? 'show' : 'hide'}
+      >
         <div className={styles.inner}>
           <Link href="/" className={styles.logo} aria-label="Black Ticket, inicio">
             <BrandLogo size={30} />
           </Link>
 
           {!compact ? (
-            <Suspense fallback={<div className={styles.search} aria-hidden="true" />}>
-              <SearchPill />
-            </Suspense>
+            <div className={styles.searchSlot}>
+              <Suspense fallback={<div className={styles.search} aria-hidden="true" />}>
+                <SearchPill />
+              </Suspense>
+            </div>
           ) : (
             <span className={styles.spacer} />
           )}
 
           <div className={styles.actions}>
+            {!compact && pathname !== '/' && !pathname.startsWith('/buscar') ? (
+              <Link href="/buscar" className={styles.searchLink} aria-label="Buscar eventos">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="m16 16 4.5 4.5" />
+                </svg>
+              </Link>
+            ) : null}
             <Link href="/cuenta" className={styles.tickets}>
               Mis boletos
             </Link>
@@ -208,6 +227,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
           </nav>
         </div>
       ) : null}
+      {!compact ? <TabBar /> : null}
     </>
   );
 }
