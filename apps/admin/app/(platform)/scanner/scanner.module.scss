@@ -778,3 +778,53 @@ $border: var(--bl-gray-300);
 .idleTitle {
   font-weight: 700;
 }
+
+/* Ganchos de orden para el teléfono (sin estilo propio en escritorio). */
+.doorBlock,
+.cameraBlock {
+  min-width: 0;
+}
+
+/* Teléfono como herramienta de puerta (capataz 19-12, revisor: «la función obligatoria quedaba al fondo y la cámara
+   al final»): primero la función, luego la cámara y el veredicto, después el código a mano y los contadores. */
+@media (max-width: 640px) {
+  .gateGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .gateSide,
+  .gateMain {
+    display: contents;
+  }
+
+  .doorBlock {
+    order: -3;
+  }
+
+  .cameraBlock {
+    order: -2;
+  }
+
+  .resultIdle,
+  .resultOk,
+  .resultBad,
+  .resultWarn {
+    order: -1;
+  }
+
+  .resultIdle {
+    min-height: 160px;
+  }
+
+  .resultOk,
+  .resultBad,
+  .resultWarn {
+    min-height: 280px;
+  }
+
+  .camera :global(button) {
+    min-height: 56px;
+  }
+}

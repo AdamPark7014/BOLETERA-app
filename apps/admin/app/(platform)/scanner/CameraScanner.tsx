@@ -18,6 +18,8 @@ export function CameraScanner({ onScan, disabled }: Props) {
     if (!active || disabled) return;
     let stream: MediaStream | null = null;
     let raf = 0;
+    let pause = 0;
+    let last = { code: '', at: 0 };
 
     async function start() {
       try {
@@ -45,9 +47,15 @@ export function CameraScanner({ onScan, disabled }: Props) {
             }
             try {
               const codes = await detector.detect(videoRef.current);
-              if (codes[0]?.rawValue) {
-                onScan(codes[0].rawValue);
-                setActive(false);
+              const value = codes[0]?.rawValue;
+              // Lectura continua, como los escáneres de puerta (capataz 19-12): la cámara sigue encendida, el
+              // mismo código no se repite en 3 s y entre lecturas hay una pausa de 1.5 s para ver el veredicto.
+              if (value && (value !== last.code || Date.now() - last.at > 3000)) {
+                last = { code: value, at: Date.now() };
+                onScan(value);
+                pause = window.setTimeout(() => {
+                  raf = requestAnimationFrame(tick);
+                }, 1500);
                 return;
               }
             } catch {
@@ -66,6 +74,7 @@ export function CameraScanner({ onScan, disabled }: Props) {
     void start();
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(pause);
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, [active, disabled, onScan]);

@@ -645,3 +645,10 @@
     display: none;
   }
 }
+
+/* Teléfono: «Sin base previa» bajo cada cifra no informa nada (revisor 19-12). */
+@media (max-width: 640px) {
+  .noBase {
+    display: none;
+  }
+}

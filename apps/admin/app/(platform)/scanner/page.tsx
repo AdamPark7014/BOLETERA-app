@@ -154,6 +154,13 @@ function ScannerBody() {
   const [events, setEvents] = useState<GateEvent[]>([]);
   const [syncReport, setSyncReport] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // En el teléfono el teclado tapaba media pantalla tras cada escaneo: el campo solo toma el foco con lector o ratón.
+  function focusInput() {
+    if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+  }
+  useEffect(() => {
+    focusInput();
+  }, []);
   const [lastRaw, setLastRaw] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [supervisorOpen, setSupervisorOpen] = useState(false);
@@ -335,7 +342,7 @@ function ScannerBody() {
         feedback(false);
         setCode('');
         setLoading(false);
-        inputRef.current?.focus();
+        focusInput();
         return;
       }
 
@@ -358,7 +365,7 @@ function ScannerBody() {
         feedback(false);
         setCode('');
         setLoading(false);
-        inputRef.current?.focus();
+        focusInput();
         return;
       }
 
@@ -422,7 +429,7 @@ function ScannerBody() {
         feedback(false);
       } finally {
         setLoading(false);
-        inputRef.current?.focus();
+        focusInput();
       }
     },
     [zoneId, eventId]
@@ -459,7 +466,7 @@ function ScannerBody() {
     setDetailsOpen(false);
     setSupervisorOpen(false);
     setCode('');
-    inputRef.current?.focus();
+    focusInput();
   };
 
   return (
@@ -494,7 +501,6 @@ function ScannerBody() {
                 id="code"
                 ref={inputRef}
                 value={code}
-                autoFocus
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="Escanea el QR o escribe el código"
@@ -693,7 +699,7 @@ function ScannerBody() {
             )}
           </div>
 
-          <div className={styles.sideBlock}>
+          <div className={`${styles.sideBlock} ${styles.doorBlock}`}>
             <h2 className={styles.label}>Puerta</h2>
             <SheetSelect
               label="Función"
@@ -716,7 +722,7 @@ function ScannerBody() {
             />
           </div>
 
-          <div className={styles.sideBlock}>
+          <div className={`${styles.sideBlock} ${styles.cameraBlock}`}>
             <CameraScanner onScan={runScan} disabled={loading} />
             {queued > 0 && online ? (
               <TicketButton variant="secondary" onClick={() => void flushQueue()}>
