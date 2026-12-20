@@ -451,26 +451,43 @@ struct CarteleraDestacado: View {
             .accessibilityHint("Abre el evento")
     }
 
+    /// El bloque de texto del cartel. Con letra de accesibilidad crece y, anclado abajo, subía bajo el chip de ciudad y la lupa
+    /// (en 375 pt tapaban «HOY 05:25» y la primera línea del título). Por eso arriba se reserva la barra de estado y el
+    /// renglón de chips (`superior` + 60 pt) y el bloque prueba tres versiones, de la completa a la compacta, y se queda con
+    /// la primera que cabe en lo que queda. En letra normal siempre cabe la completa.
     private func textosV2(agotado: Bool, n: BtColores) -> some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
+        ViewThatFits(in: .vertical) {
+            bloqueV2(agotado: agotado, n: n, nivel: 0)
+            bloqueV2(agotado: agotado, n: n, nivel: 1)
+            bloqueV2(agotado: agotado, n: n, nivel: 2)
+        }
+        .padding(.horizontal, BtEspacio.margen)
+        .padding(.bottom, 30)
+        .padding(.top, 60 + superior)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// `nivel` 0: completo. 1: el lugar en un solo renglón. 2: sin el lugar y con el título en dos renglones como mucho.
+    private func bloqueV2(agotado: Bool, n: BtColores, nivel: Int) -> some View {
+        VStack(alignment: .leading, spacing: nivel == 0 ? Esp.s : Esp.mini) {
             Text(agotado ? "AGOTADO" : (etiqueta.map { (e: String) -> String in e.uppercased() } ?? sobreTitulo))
                 .btRol(BtLetra.overline)
                 .foregroundStyle(agotado ? n.danger : n.gold)
-                .lineLimit(2)
+                .lineLimit(nivel == 0 ? 2 : 1)
             Text(evento.title)
                 .btRol(BtLetra.hero)
                 .foregroundStyle(n.text1)
-                .lineLimit(grande ? 5 : 3)
-                .minimumScaleFactor(grande ? 0.7 : 0.75)
+                .lineLimit(nivel == 2 ? 2 : (grande ? 5 : 3))
+                .minimumScaleFactor(nivel == 2 ? 0.55 : (grande ? 0.7 : 0.75))
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             let lugar: String = CarteleraLogica.lugar(evento)
-            if !lugar.isEmpty {
-                // Con letra grande el lugar baja de renglón: «Ciudad de M…» cortado era COMP-06.
+            if !lugar.isEmpty && nivel < 2 {
+                // Con letra grande el lugar baja de renglón: «Ciudad de M…» cortado era COMP-06. Si aun así no cabe, un renglón.
                 Text(lugar)
                     .btRol(BtLetra.callout)
                     .foregroundStyle(n.text2)
-                    .lineLimit(grande ? nil : 1)
+                    .lineLimit(grande && nivel == 0 ? nil : 1)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !agotado {
@@ -489,10 +506,6 @@ struct CarteleraDestacado: View {
                 .padding(.top, Esp.mini)
             }
         }
-        .padding(.horizontal, BtEspacio.margen)
-        .padding(.bottom, 30)
-        .padding(.top, 60)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
