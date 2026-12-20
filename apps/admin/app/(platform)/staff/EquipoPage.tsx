@@ -150,6 +150,7 @@ function EquipoBody() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [, setLoadingPeople] = useState(false);
   const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [customersHidden, setCustomersHidden] = useState(0);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -173,7 +174,10 @@ function EquipoBody() {
     adminApi<unknown>(`/organization/${orgId}/team`, token)
       .then((payload) => {
         if (!alive) return;
-        const next = readPeople(payload);
+        // Los compradores no son equipo: mezclarlos alargaba la lista y confundía (revisión r8, 20-12-2026).
+        const all = readPeople(payload);
+        const next = all.filter((person) => person.role !== 'CUSTOMER');
+        setCustomersHidden(all.length - next.length);
         setPeople(next);
         setDrafts(Object.fromEntries(next.map((person) => [person.id, person.role])));
       })
@@ -232,7 +236,13 @@ function EquipoBody() {
         <h1 className={frame.sectionTitle}>Equipo</h1>
         {/* El renglón existe desde el inicio para que la página no brinque al llegar el conteo. */}
         <p className={frame.quiet} aria-live="polite">
-          {people ? `${people.length} ${people.length === 1 ? 'persona' : 'personas'}` : '\u00a0'}
+          {people
+            ? `${people.length} ${people.length === 1 ? 'persona' : 'personas'}${
+                customersHidden > 0
+                  ? ` · sin contar ${customersHidden} ${customersHidden === 1 ? 'cliente' : 'clientes'}`
+                  : ''
+              }`
+            : '\u00a0'}
         </p>
       </header>
       <div className={frame.stack}>
