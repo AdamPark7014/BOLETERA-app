@@ -219,7 +219,9 @@ final class CapturasUITests: XCTestCase {
     static let prohibidos = [
         "confirmar", "eliminar", "entregar boletos", "entregar boleto", "cerrar turno", "cerrar caja", "pagar", "comprar",
         "transferir", "revender", "publicar", "reembols", "admitir", "registrar cobro", "cobro confirmado",
-        "registrar retiro", "dejar pasar", "registrar salida", "crear cuenta", "enviar", "borrar", "cancelar compra"
+        "registrar retiro", "dejar pasar", "registrar salida", "crear cuenta", "enviar", "borrar", "cancelar compra",
+        // M-EVENTOS: cancelar un evento devuelve el dinero; duplicar crea otro evento; «Armar el arte» llama a la IA.
+        "cancelar el evento", "cancelar y devolver", "crear la copia", "armar el arte", "rehacer el arte"
     ]
 
     /// Botones que por sí solos nunca se tocan (coincidencia exacta de la etiqueta): «Avisarme» es el que APUNTA a una
@@ -632,7 +634,12 @@ final class CapturasUITests: XCTestCase {
             omitir("ordenes: no se encontró la pestaña Órdenes")
         }
 
+        // M-EVENTOS: crear (IA de prueba y paso a paso), editar por secciones, publicar, duplicar y cancelar (solo se miran).
+        capturarEventosDelAdmin()
+
         perfilYCierreDeSesion()
+        // «Recintos y mapas» (Perfil › Administración): la lista y el detalle de un recinto.
+        capturarRecintosDelPerfil()
     }
 
     /// R7 (run 50491299821, iPhone horizontal: «orden-detalle: al tocar la orden no se abrió su detalle»): con el teclado abierto en
@@ -687,6 +694,8 @@ final class CapturasUITests: XCTestCase {
             omitir("entradas: la barra no trae Entradas")
         }
         perfilYCierreDeSesion()
+        // El Promotor no ve «Recintos y mapas», «Equipo» ni lo de crear y editar eventos.
+        comprobarQueElPromotorNoAdministra()
     }
 
     /// «Por tipo de comprador» (Ventas del promotor): la sección y, con un renglón abierto, su detalle por zona.
@@ -2247,6 +2256,11 @@ final class CapturasUITests: XCTestCase {
         // Fase 1 (sistema v2): `claro` u `oscuro` fuerza la apariencia de la app (Marfil o Noche); vacío = la que trae por omisión.
         if let apariencia = CapturasUITests.entorno["BT_APARIENCIA_APP"], ["claro", "oscuro", "auto"].contains(apariencia) {
             argumentos += ["-apariencia", apariencia]
+        }
+        if perfil == "admin" {
+            // Crear evento con IA (M-EVENTOS): «Armar borrador» contesta con un borrador de prueba, sin llamar a la IA real
+            // (`AdminEvDemoParaCapturas`, solo DEBUG). Con él se crea un BORRADOR en la base desechable del runner.
+            argumentos += ["-BT_DEMO_IA", "1"]
         }
         if perfil == "puerta" {
             // El campo de demostración de Puerta (`#if DEBUG`) arranca visible.
