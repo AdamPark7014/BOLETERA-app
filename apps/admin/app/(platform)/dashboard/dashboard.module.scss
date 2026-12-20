@@ -671,3 +671,29 @@
     line-height: 1;
   }
 }
+
+/* Teléfono (revisor r6: «Crear evento huérfano bajo el periodo»): la acción principal va a la derecha del título,
+   como el botón de una barra de navegación de iOS. */
+@media (max-width: 640px) {
+  .head {
+    position: relative;
+  }
+
+  .head .toolbar {
+    width: 100%;
+
+    > :first-child {
+      flex: 1;
+    }
+  }
+
+  .head .toolbar > a[href='/events/new'] {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 16px;
+  }
+}

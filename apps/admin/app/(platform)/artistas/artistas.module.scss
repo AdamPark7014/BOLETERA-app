@@ -314,3 +314,37 @@
     border-bottom: 1px solid var(--line);
   }
 }
+
+/* Teléfono: «Nuevo artista» a la derecha del título, en el mismo lugar que «Crear evento» del tablero. */
+@media (max-width: 640px) {
+  .head {
+    position: relative;
+
+    > :last-child:not(:first-child) {
+      position: absolute;
+      top: 0;
+      right: 0;
+      min-height: 40px;
+      padding-inline: 16px;
+    }
+
+    /* El párrafo de explicación cede el renglón al botón: en el teléfono basta con el título. */
+    p {
+      display: none;
+    }
+  }
+}
+
+.genreInline {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .nameRow .genre {
+    display: none;
+  }
+
+  .genreInline {
+    display: inline;
+  }
+}

@@ -244,7 +244,7 @@ function ArtistasBody() {
 
   return (
     <section className={styles.page}>
-      <header className={styles.pageHead}>
+      <header className={`${styles.pageHead} ${own.head}`}>
         <div className={styles.sectionHead}>
           <h1 className={styles.sectionTitle}>Artistas</h1>
           <p className={styles.quiet}>
@@ -366,7 +366,13 @@ function ArtistasBody() {
                     <p className={own.name}>{artist.name}</p>
                     {artist.genre ? <span className={own.genre}>{artist.genre}</span> : null}
                   </div>
-                  <p className={own.meta}>{artistEventsLine(artist)}</p>
+                  <p className={own.meta}>
+                    {/* Teléfono: el género va en esta línea para que todas las filas midan igual. */}
+                    {artist.genre ? (
+                      <span className={own.genreInline}>{artist.genre}&nbsp;· </span>
+                    ) : null}
+                    {artistEventsLine(artist)}
+                  </p>
                   {artist.bio ? <p className={own.bio}>{artist.bio}</p> : null}
                   <p className={`${own.meta} ${own.slugLine}`}>
                     Página pública: <span className={own.mono}>/artistas/{artist.slug}</span>
