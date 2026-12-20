@@ -462,10 +462,15 @@ export function OrganizacionBody() {
           {actionError}
         </p>
       ) : null}
-      {canSave ? (
-        <div className={styles.saveBar}>
+      {/* Solo aparece al cambiar algo (o para confirmar que se guardó) y, en teléfono y tablet, se queda fija sobre
+          las pestañas: antes estaba al fondo, 3,000 px debajo de los campos (revisión r13). */}
+      {canSave && (dirty || notice) ? (
+        <div
+          className={`${styles.saveBar} ${perfil.orgSave}`}
+          data-dirty={dirty ? 'true' : undefined}
+        >
           <p className={styles.quiet} aria-live="polite">
-            {dirty ? 'Sin guardar' : (notice ?? 'Cambia un dato para guardar')}
+            {dirty ? 'Sin guardar' : notice}
           </p>
           <TicketButton disabled={!dirty || saving} onClick={() => void save()}>
             Guardar cambios

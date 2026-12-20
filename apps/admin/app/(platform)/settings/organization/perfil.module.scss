@@ -144,3 +144,16 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Guardar fijo sobre la barra de pestañas mientras haya cambios (mismo trato que Equipo). */
+@media (max-width: 900px) {
+  .orgSave.orgSave[data-dirty='true'] {
+    position: sticky;
+    /* Fondo sólido: lo de abajo se transparentaba al pasar por detrás. */
+    background: #000;
+    padding-inline: 16px;
+    margin-inline: -16px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 30;
+  }
+}

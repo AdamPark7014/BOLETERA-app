@@ -610,6 +610,10 @@ td.roleCell {
 @media (max-width: 900px) {
   .teamSave.teamSave[data-dirty='true'] {
     position: sticky;
+    /* Fondo sólido: lo de abajo se transparentaba al pasar por detrás. */
+    background: #000;
+    padding-inline: 16px;
+    margin-inline: -16px;
     bottom: calc(64px + env(safe-area-inset-bottom));
     z-index: 30;
     padding: 12px 0;
