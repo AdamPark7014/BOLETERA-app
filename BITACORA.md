@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 03:20 (México) · claude-code · iOS admin y promotor v2: Hoy, operación del evento, cupones, equipo, estado de cuenta (`96e362db`, `6caa4f0e`; SIN compilar ni capturar)
+
+Encargo del coordinador (agente I-ADMIN/I-PROMOTOR iOS). Solo `UI/Admin`, `UI/Promotor`, `Data/Admin*`, `Data/Promotor*` y su prueba; sin Mac: se compila en Actions.
+- **Hoy v2** (`AdminHoyV2View`): ventas por hora contra ayer (Swift Charts), boleto promedio, «por atender» con cada cifra llevando a su lista filtrada, alertas, eventos en riesgo; cambia a la raíz del admin en lugar de `AdminHoyView` (que queda en el repo sin usar).
+- **M1** pausar fila y cerrar/reabrir venta, con confirmación. **M6** meta de ventas. **M11** lista de espera (cifras + avisar, con confirmación). **Avísame** («N esperan que abra la venta», vista previa, aviso claro si `sendingEnabled=false`; dato de la API `c328fdcf`). **M8** exportar CSV con `ShareLink`. Todo en «Operación del evento» (hoja desde el detalle del evento y desde Ventas del promotor).
+- **M2** cupones (lista, nuevo, códigos listos). **M9** equipo (alta con contraseña provisional que se ve una vez, baja y reactivar con confirmación) desde Perfil → Administración, solo para quien puede.
+- **M5** estado de cuenta del promotor, compartible. **M7** cancelar orden PENDIENTE con confirmación (la pagada se reembolsa). Correos de relleno (`@pos.boletera.local`): se muestran como «Venta en taquilla · sin correo» y sin Escribir/Reenviar.
+- Piel v2 (Noche/Marfil) con `.pielV2()` dentro de `AdminRaizView` y `PromotorRaizView`, sin tocar `RootView` ni `UI/Comun`. El promotor sigue forzado a claro por `RootView`: modo oscuro del promotor depende del dueño de Temas/RootView.
+- Pruebas nuevas en `AdminOperacionV2Tests.swift` (~70 puras). `pnpm check-movil`: ningún color suelto nuevo en mis archivos (las fallas son de Android, `MapaZonas`, `BtSistema` y `Temas`, de otros). Los 35 íconos `ph_*` usados existen.
+- **Pendiente / honesto**: nada de esto ha compilado todavía (un run mío, 50603694141, salió cancelado por otra corrida; ver el cierre abajo si se actualizó). Sin capturas: los UITests de captura no son míos y no cubren Hoy v2 con datos, Operación, Cupones, Equipo ni Estado de cuenta. Hasta capturarlas el capataz no puede dar 10.
+
 ## 20-12-2026, 03:10 (México) · claude-code · taquilla: enlace de la compra para mandarlo al cliente (sin publicar)
 
 Pedido del hilo de la app (vía el coordinador): el cobro de taquilla no traía con qué armar `/orders/{publicId}?t=…`.
