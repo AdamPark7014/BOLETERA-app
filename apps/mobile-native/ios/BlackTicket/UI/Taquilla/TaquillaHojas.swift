@@ -12,8 +12,8 @@ struct TaquillaFuncionesHoja: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("ELEGIR FUNCIÓN")
-                    .font(Tipografia.titulo(32))
+                Text("Elegir función")
+                    .btRol(BtLetra.title)
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(TaquillaFunciones.ordenarParaElegir(funciones)) { funcion in

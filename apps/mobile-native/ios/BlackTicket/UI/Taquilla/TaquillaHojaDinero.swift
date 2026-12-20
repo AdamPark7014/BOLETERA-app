@@ -281,18 +281,26 @@ struct TaquillaTituloHoja: View {
     var deshabilitado = false
     /// El identificador del botón de cancelar (el capturador y las pruebas de interfaz lo buscan por aquí).
     var identificadorCancelar = "taquilla.hoja.cancelar"
+    /// El identificador del título (el capturador comprueba por aquí qué hoja se abrió, sin depender de su texto).
+    var identificadorTitulo = "taquilla.hoja.titulo"
     let cancelar: () -> Void
+
+    /// v2: el título va en minúsculas y mayúscula inicial («Cerrar caja»), con el rol `title` (o `headline` en la hoja compacta).
+    private var rol: BtRolLetra {
+        return tamano >= 28 ? BtLetra.title : BtLetra.headline
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Text(titulo)
-                .font(Tipografia.titulo(tamano))
+                .btRol(rol)
                 .foregroundStyle(piel.tinta)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(identificadorTitulo)
             TaquillaBotonCancelar(titulo: textoCancelar, accion: cancelar)
                 .disabled(deshabilitado)
                 .accessibilityIdentifier(identificadorCancelar)

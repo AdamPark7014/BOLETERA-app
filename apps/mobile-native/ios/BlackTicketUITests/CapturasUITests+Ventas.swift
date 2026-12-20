@@ -169,6 +169,8 @@ extension CapturasUITests {
             omitir("\(captura): la pantalla de éxito salió sin lo que esta venta debía mostrar (no se guardó con este nombre)")
             volcar("exito-incompleto-\(captura)")
         }
+        // Ola 2: la primera venta (efectivo exacto) también deja ver «Dar el boleto» y «Anular venta» (solo se abren y se cierran).
+        if captura == "cobro-exito" { hojasDelExito() }
         _ = tocar(nuevaVenta)
         pausa(1.5)
     }
@@ -308,7 +310,9 @@ extension CapturasUITests {
 
     /// Escribe una referencia de aprobación INVENTADA en la hoja de tarjeta o mixto (si el campo existe).
     func llenarReferenciaDeTarjeta() {
-        let referencia = porId("taquilla.cobro.tarjeta.referencia")
+        // El identificador se propaga del contenedor del campo (`CampoBT`) a su título, al campo y a su ayuda: `porId` traería el
+        // primero (el título, que nunca tiene el teclado). Se pide el CAMPO de texto, no cualquier elemento con ese identificador.
+        let referencia = app.textFields.matching(identifier: "taquilla.cobro.tarjeta.referencia").firstMatch
         guard referencia.waitForExistence(timeout: 4) else {
             omitir("cobro-tarjeta-llena (aviso): la hoja no trae el campo de referencia")
             return

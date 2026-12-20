@@ -211,6 +211,8 @@ extension CapturasUITests {
         guard iniciar(rol: "taquilla") else { return }
         abrirCajaOSeguirTurno()
         estadosDeRed(perfilDeLaApp: "taquilla", pantallas: [(nil, "vender"), ("Corte", "corte"), ("Entregar", "entregar")])
+        // Ola 2 (T5): venta guardada sin señal y el Corte con ventas sin enviar (antes de la sesión vencida, que saca de la cuenta).
+        ventaGuardadaSinSenal()
         estadoDeSesionVencida(perfilDeLaApp: "taquilla", pestanaDeRespaldo: "Corte")
     }
 
@@ -232,10 +234,10 @@ extension CapturasUITests {
     /// no se fotografía la hoja ni «Retomaste el turno…»: esos nombres son de la prueba principal y no se deben pisar.
     func abrirCajaOSeguirTurno() {
         let soloEstados: Bool = sufijoResumen == "-estados"
-        if buscar([app.staticTexts["ABRIR CAJA"], app.staticTexts["Abrir caja"]], timeout: 20) != nil {
+        if buscar([porId("taquilla.abrir-caja.titulo"), app.staticTexts["Abrir caja"], app.staticTexts["ABRIR CAJA"]], timeout: 20) != nil {
             if !soloEstados { capturar("abrir-caja") }
-            _ = tocarTexto("$0", exacto: true)
         }
+        // Ola 2: la hoja abre en un toque con el fondo de siempre («Abrir con $500»); `cajaAbiertaOAbrir` pulsa ese botón.
         cajaAbiertaOAbrir(capturarRetomar: !soloEstados)
     }
 }

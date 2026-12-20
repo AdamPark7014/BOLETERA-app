@@ -441,11 +441,12 @@ struct TaquillaAbrirCajaView: View {
         let colores: BtColores = piel.bt
         return VStack(alignment: .leading, spacing: compacto ? Esp.s : Esp.m) {
             TaquillaTituloHoja(
-                titulo: "ABRIR CAJA",
+                titulo: "Abrir caja",
                 tamano: compacto ? 24 : 28,
                 textoCancelar: "Ahora no",
                 deshabilitado: caja.abriendo,
-                identificadorCancelar: "taquilla.abrir-caja.ahora-no"
+                identificadorCancelar: "taquilla.abrir-caja.ahora-no",
+                identificadorTitulo: "taquilla.abrir-caja.titulo"
             ) {
                 cerrar()
             }
@@ -541,11 +542,12 @@ struct TaquillaAbrirCajaView: View {
         VStack(alignment: .leading, spacing: compacto ? Esp.s : Esp.m - 4) {
             VStack(alignment: .leading, spacing: 4) {
                 TaquillaTituloHoja(
-                    titulo: "ABRIR CAJA",
+                    titulo: "Abrir caja",
                     tamano: compacto ? 24 : 28,
                     textoCancelar: "Ahora no",
                     deshabilitado: caja.abriendo,
-                    identificadorCancelar: "taquilla.abrir-caja.ahora-no"
+                    identificadorCancelar: "taquilla.abrir-caja.ahora-no",
+                    identificadorTitulo: "taquilla.abrir-caja.titulo"
                 ) {
                     cerrar()
                 }

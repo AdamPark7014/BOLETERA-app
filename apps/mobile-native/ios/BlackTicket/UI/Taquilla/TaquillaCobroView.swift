@@ -741,7 +741,7 @@ struct TaquillaAutorizarHoja: View {
     @State private var codigo = ""
 
     private var titulo: String {
-        return tipo == .cortesia ? "DAR UNA CORTESÍA" : "CÓDIGO DE DESCUENTO"
+        return tipo == .cortesia ? "Dar una cortesía" : "Código de descuento"
     }
 
     private var explicacion: String {
@@ -763,7 +763,7 @@ struct TaquillaAutorizarHoja: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(titulo)
-                    .font(Tipografia.titulo(30))
+                    .btRol(BtLetra.title)
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
                 Text(explicacion)

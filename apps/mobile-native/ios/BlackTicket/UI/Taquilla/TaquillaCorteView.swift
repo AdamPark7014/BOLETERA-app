@@ -817,9 +817,10 @@ struct TaquillaCierreHoja: View {
         let colores: BtColores = piel.bt
         return VStack(alignment: .leading, spacing: BtEspacio.s2) {
             TaquillaTituloHoja(
-                titulo: "CERRAR CAJA",
+                titulo: "Cerrar caja",
                 tamano: compacto ? 28 : 34,
-                deshabilitado: modelo.cerrando
+                deshabilitado: modelo.cerrando,
+                identificadorTitulo: "taquilla.cerrar-caja.titulo"
             ) {
                 cerrar()
             }
@@ -1097,9 +1098,10 @@ struct TaquillaRetiroHoja: View {
     private func encabezado(compacto: Bool) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s2) {
             TaquillaTituloHoja(
-                titulo: "RETIRAR EFECTIVO",
+                titulo: "Retirar efectivo",
                 tamano: compacto ? 28 : 34,
-                deshabilitado: modelo.retirando
+                deshabilitado: modelo.retirando,
+                identificadorTitulo: "taquilla.retirar.titulo"
             ) {
                 cerrar()
             }

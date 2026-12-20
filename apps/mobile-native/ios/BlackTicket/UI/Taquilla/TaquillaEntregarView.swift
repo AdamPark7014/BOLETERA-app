@@ -755,10 +755,11 @@ struct TaquillaEntregaHoja: View {
         let c: BtColores = piel.bt
         ScrollView {
             VStack(alignment: .leading, spacing: BtEspacio.s4) {
-                Text("ENTREGAR BOLETOS")
+                Text("Entregar boletos")
                     .btRol(BtLetra.title)
                     .foregroundStyle(c.text1)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("taquilla.entregar.confirmar-titulo")
                 VStack(alignment: .leading, spacing: BtEspacio.s2) {
                     Text(orden.comprador)
                         .btRol(BtLetra.subhead)

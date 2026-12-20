@@ -1,0 +1,208 @@
+import UIKit
+import XCTest
+
+/// OLA 2 · Capturas de la taquilla que salieron con «Dar el boleto», «Anular venta», la venta sin señal y el escáner de Entregar.
+///
+/// Reglas (las mismas del capturador): solo se ABREN hojas para fotografiarlas y se cierran. NUNCA se pulsa «Anular venta» dentro de la
+/// hoja (`taquilla.anular.confirmar`), ni «Mandar por WhatsApp o correo» (abriría la hoja de compartir del sistema), ni «Enviar ahora».
+/// La venta sin señal corre con `-BT_SIMULAR_RED sin-senal`: ninguna petición llega al servidor, así que no hay venta real; lo que se
+/// guarda queda en la cola del teléfono del runner (base desechable).
+extension CapturasUITests {
+
+    // MARK: - Pantalla de éxito: Dar el boleto y Anular
+
+    /// Desde la pantalla de éxito de una venta: abre «Dar el boleto» (y su QR) y «Anular venta» solo para fotografiarlas y las cierra.
+    func hojasDelExito() {
+        // Dar el boleto.
+        if tocarIdOTexto("taquilla.exito.dar-boleto", "Dar el boleto", exacto: true) {
+            if buscar([porId("taquilla.dar-boleto.compartir")], timeout: 10) != nil {
+                // El recibo y el enlace de la compra llegan del servidor un instante después de abrir la hoja.
+                let limite = Date().addingTimeInterval(8)
+                while !porId("taquilla.dar-boleto.compartir").isEnabled && Date() < limite { pausa(0.4) }
+                pausa(1.2)
+                capturar("dar-boleto-hoja", nota: "estado del correo, «Mandar por WhatsApp o correo» y el recibo")
+                let qr = porId("taquilla.dar-boleto.qr")
+                if qr.waitForExistence(timeout: 3), qr.isEnabled, tocar(qr) {
+                    pausa(1.2)
+                    if !capturarAlFinal("dar-boleto-qr", maximo: 3, nota: "QR del enlace de la compra", avisar: false) {
+                        capturarSiCambio("dar-boleto-qr", motivo: "el QR no cambió la pantalla")
+                    }
+                } else {
+                    omitir("dar-boleto-qr: «Mostrar el QR» no estaba disponible (sin enlace de la compra)")
+                    volcar("sin-dar-boleto-qr")
+                }
+            } else {
+                omitir("dar-boleto-hoja: no se abrió la hoja «Dar el boleto»")
+                volcar("sin-dar-boleto")
+            }
+            cerrarDarBoleto()
+        } else {
+            omitir("dar-boleto-hoja: la pantalla de éxito no trae «Dar el boleto»")
+        }
+
+        // Anular venta: la hoja se abre y se cierra con «No anular».
+        if tocarIdOTexto("taquilla.exito.anular", "Anular venta", exacto: true) {
+            if buscar([porId("taquilla.anular.confirmar")], timeout: 8) != nil {
+                pausa(1)
+                capturar("anular-hoja", nota: "folio, total, motivos y PIN de gerente; solo se abre y se cierra")
+                capturarAlFinal("anular-hoja-abajo", maximo: 3, avisar: false)
+                cancelarHoja("No anular")
+            } else {
+                omitir("anular-hoja: no se abrió la hoja «Anular venta»")
+                volcar("sin-anular")
+                cerrarHojasAbiertas()
+            }
+        } else {
+            omitir("anular-hoja: la pantalla de éxito no trae «Anular venta»")
+        }
+    }
+
+    /// Cierra «Dar el boleto» con su botón «Cerrar» (si salió de la vista por el desplazamiento, arrastrando la hoja).
+    func cerrarDarBoleto() {
+        let cerrar = porId("taquilla.dar-boleto.cerrar")
+        if cerrar.exists && cerrar.tocable {
+            tocarVisible(cerrar)
+        } else {
+            cerrarHoja()
+        }
+        pausa(1)
+        if porId("taquilla.dar-boleto.compartir").exists {
+            cerrarHoja()
+            pausa(1)
+        }
+    }
+
+    // MARK: - Entregar: escáner
+
+    /// En el simulador no hay cámara: la hoja del escáner lo explica en pantalla («Aquí no se puede escanear»). Solo se mira.
+    func capturarEscanerDeEntregar() {
+        guard tocarIdOTexto("taquilla.entregar.escanear", "Escanear código", exacto: false) else {
+            omitir("entregar-escaner: no se encontró el botón de escanear de Entregar")
+            return
+        }
+        despejarAlertas()
+        if buscar([porId("taquilla.entregar.escaner")], timeout: 8) != nil {
+            pausa(1.5)
+            capturar("entregar-escaner", nota: "en el simulador no hay cámara: la app lo explica y deja escribir el folio")
+            let cerrar = porId("taquilla.entregar.escaner.cerrar")
+            if cerrar.exists && cerrar.tocable {
+                tocarVisible(cerrar)
+            } else {
+                cerrarHoja()
+            }
+            pausa(1)
+        } else {
+            omitir("entregar-escaner: no apareció la hoja del escáner")
+            volcar("sin-escaner-entregar")
+            cerrarHojasAbiertas()
+        }
+    }
+
+    // MARK: - Corte: menú de la venta
+
+    /// El menú de tres puntos de la primera venta del turno («Reenviar boleto» / «Anular venta»). Se abre, se fotografía y se cierra
+    /// tocando fuera; ninguna de sus opciones se pulsa.
+    func capturarMenuDeVentaDelCorte() {
+        let menu = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "taquilla.corte.venta.acciones.")).firstMatch
+        guard menu.waitForExistence(timeout: 4) else {
+            omitir("corte-venta-menu: el Corte no trae ventas con menú")
+            return
+        }
+        _ = desplazarHasta(menu, maximo: 6)
+        guard menu.tocable, tocar(menu) else {
+            omitir("corte-venta-menu: el menú de la venta no se pudo tocar")
+            return
+        }
+        pausa(1)
+        let opcion = botonPorEtiqueta("Reenviar boleto", exacto: false)
+        if opcion.waitForExistence(timeout: 4) {
+            capturar("corte-venta-menu", nota: "«Reenviar boleto» y «Anular venta» (solo se mira)")
+        } else {
+            omitir("corte-venta-menu: no se abrió el menú de la venta")
+            volcar("sin-menu-venta")
+        }
+        // Se cierra tocando una esquina de la pantalla, fuera del menú.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.12)).tap()
+        pausa(1)
+        if botonPorEtiqueta("Reenviar boleto", exacto: false).exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
+            pausa(1)
+        }
+    }
+
+    // MARK: - Venta sin señal
+
+    /// T5: con la red caída a propósito se vende en efectivo una zona de las funciones guardadas, la venta queda GUARDADA en el teléfono
+    /// («Venta guardada») y el Corte la cuenta como «sin enviar». Nada llega al servidor.
+    func ventaGuardadaSinSenal() {
+        guard reabrirConRed("taquilla", red: "sin-senal", cuenta: "taquilla") else {
+            omitir("venta-sin-senal: no se pudo volver a entrar con el gancho de red sin-senal")
+            return
+        }
+        pausa(3)
+        despejarArranqueConSesion()
+        // Sin señal y sin caja abierta en el teléfono, la hoja «Abrir caja» no deja abrir: se fotografía ese estado y se sigue.
+        let abrir = porId("taquilla.abrir-caja.abrir")
+        if abrir.waitForExistence(timeout: 4) {
+            capturar("abrir-caja-sin-senal", nota: "con -BT_SIMULAR_RED sin-senal: el botón de abrir queda apagado")
+            omitir("venta-sin-senal: el teléfono no recordó el turno y la hoja «Abrir caja» no deja abrir sin señal; no se vende")
+            volcar("sin-turno-sin-senal")
+            return
+        }
+        guard irAPestana("Vender") else {
+            omitir("venta-sin-senal: no se encontró la pestaña Vender")
+            return
+        }
+        pausa(2)
+        guard tocarTextoConDesplazamiento("Quedan", intentos: 3) else {
+            omitir("venta-sin-senal: sin señal no salieron las zonas guardadas de la última vez")
+            volcar("sin-zonas-sin-senal")
+            capturar("vender-sin-senal", nota: "sin señal y sin zonas guardadas: la pantalla tal como quedó")
+            return
+        }
+        pausa(1.5)
+        capturar("vender-sin-senal", nota: "píldora «Sin señal», zonas guardadas y aviso de cortesías y códigos")
+        guard abrirHojaDeCobro(metodo: "Efectivo") else {
+            omitir("cobro-sin-senal-hoja: no se abrió la hoja de cobro sin señal")
+            volcar("sin-hoja-sin-senal")
+            return
+        }
+        capturar("cobro-sin-senal-hoja", nota: "total estimado y aviso «Sin señal: la venta se guarda en este teléfono»")
+        guard let confirmar = confirmarDeLaHoja(prefijo: "Confirmar cobro", captura: "venta-guardada") else {
+            cancelarHojaDeCobro()
+            return
+        }
+        guard pulsarDeVenta(confirmar) else {
+            omitir("venta-guardada: el botón «\(confirmar.label)» no se pudo pulsar")
+            cancelarHojaDeCobro()
+            return
+        }
+        let guardada = porId("taquilla.exito.guardada")
+        let nuevaVenta = botonPorEtiqueta("Nueva venta")
+        if buscar([guardada], timeout: 30) != nil {
+            pausa(1)
+            capturar("venta-guardada", nota: "«Venta guardada»: se envía sola cuando vuelve la señal")
+        } else if nuevaVenta.exists {
+            omitir("venta-guardada: salió la pantalla de éxito pero sin «Venta guardada» (¿llegó al servidor?)")
+            volcar("exito-sin-guardada")
+        } else {
+            omitir("venta-guardada: tras confirmar no apareció la pantalla de éxito")
+            volcar("sin-exito-sin-senal")
+        }
+        if nuevaVenta.exists { _ = tocar(nuevaVenta) }
+        pausa(1.5)
+        cerrarHojasAbiertas()
+        // El Corte con la venta sin enviar.
+        if irAPestana("Corte") {
+            pausa(2)
+            if buscar([porId("taquilla.corte.sin-enviar")], timeout: 10) != nil {
+                capturar("corte-sin-enviar", nota: "ventas sin enviar con «Enviar ahora»; «Cerrar caja» apagado")
+                capturarAlFinal("corte-sin-enviar-abajo", maximo: 5, avisar: false)
+            } else {
+                omitir("corte-sin-enviar: el Corte no mostró la tarjeta de ventas sin enviar")
+                volcar("sin-corte-sin-enviar")
+            }
+        }
+    }
+}

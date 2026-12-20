@@ -733,19 +733,27 @@ final class CapturasUITests: XCTestCase {
     func testTaquilla() throws {
         guard iniciar(rol: "taquilla") else { return }
 
-        // Primera vez en el teléfono: la hoja «Abrir caja». Se ve, se prueba el atajo de $500 y se abre con $0
+        // Primera vez en el teléfono: la hoja «Abrir caja». Desde la ola 2 abre en UN toque con el fondo de siempre
+        // («Abrir con $500», id `taquilla.abrir-caja.abrir`) y «Otro monto» (id `taquilla.abrir-caja.otro-monto`) muestra el
+        // teclado y los atajos $0 · $500 · $1,000. Se ve la hoja, se prueba «Otro monto» con el atajo de $500 y se abre con $0
         // (base desechable del runner) porque sin turno Vender no muestra funciones ni zonas.
-        if buscar([app.staticTexts["ABRIR CAJA"], app.staticTexts["Abrir caja"]], timeout: 20) != nil {
+        if buscar([porId("taquilla.abrir-caja.titulo"), app.staticTexts["Abrir caja"], app.staticTexts["ABRIR CAJA"]], timeout: 20) != nil {
             capturar("abrir-caja")
-            if tocarTexto("$500", exacto: false) {
+            if tocarIdOTexto("taquilla.abrir-caja.otro-monto", "Otro monto", exacto: true) {
                 pausa(0.8)
-                capturar("abrir-caja-500")
-                _ = tocarTexto("$0", exacto: true)
+                capturar("abrir-caja-otro-monto", nota: "«Otro monto»: el teclado y los atajos del fondo")
+                if tocarTexto("$500", exacto: true, espera: 3) {
+                    pausa(0.8)
+                    capturar("abrir-caja-500")
+                }
+                _ = tocarTexto("$0", exacto: true, espera: 3)
+            } else {
+                omitir("abrir-caja-otro-monto: la hoja no trae «Otro monto» (se abre con el fondo de siempre)")
             }
-            if tocarIdOTexto("taquilla.abrir-caja.abrir", "Abrir caja", exacto: true) {
+            if tocarIdOTexto("taquilla.abrir-caja.abrir", "Abrir caja", exacto: false) {
                 pausa(4)
             } else {
-                omitir("abrir-caja: no se encontró el botón «Abrir caja»")
+                omitir("abrir-caja: no se encontró el botón de abrir la caja (`taquilla.abrir-caja.abrir`)")
                 volcar("sin-boton-abrir-caja")
             }
         } else {
@@ -822,6 +830,7 @@ final class CapturasUITests: XCTestCase {
         cerrarHojasAbiertas()
         if irAPestana("Entregar") {
             capturar("entregar")
+            capturarEscanerDeEntregar()
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
                 pausa(1.2)
@@ -857,14 +866,15 @@ final class CapturasUITests: XCTestCase {
                 }
             }
             subirAlInicio()
+            capturarMenuDeVentaDelCorte()
             // Retirar efectivo y Cerrar caja: SOLO se abre la hoja y se cancela.
-            if abrirHojaProtegida(boton: "Retirar efectivo de la caja", titulo: "RETIRAR EFECTIVO") {
+            if abrirHojaProtegida(boton: "Retirar efectivo de la caja", tituloId: "taquilla.retirar.titulo") {
                 capturar("corte-retirar-hoja")
                 cancelarHoja("Cancelar")
             } else {
                 omitir("corte-retirar-hoja: no se abrió la hoja «Retirar efectivo»")
             }
-            if abrirHojaProtegida(boton: "Cerrar caja", titulo: "CERRAR CAJA") {
+            if abrirHojaProtegida(boton: "Cerrar caja", tituloId: "taquilla.cerrar-caja.titulo") {
                 capturar("corte-cerrar-caja-hoja")
                 cancelarHoja("Cancelar")
             } else {
@@ -1838,7 +1848,7 @@ final class CapturasUITests: XCTestCase {
         capturar("entregar-resultados")
         capturarAlFinal("entregar-resultados-abajo", maximo: 6)
         subirAlInicio(4)
-        if abrirHojaProtegida(boton: "Entregar boletos", titulo: "ENTREGAR BOLETOS") {
+        if abrirHojaProtegida(boton: "Entregar boletos", tituloId: "taquilla.entregar.confirmar-titulo") {
             capturar("entregar-confirmar-hoja")
             cancelarHoja("Cancelar")
         } else {
@@ -1848,10 +1858,12 @@ final class CapturasUITests: XCTestCase {
 
     /// Pulsa un botón que ABRE una hoja de confirmación (el botón de la pantalla, no el de la hoja) y espera su título.
     /// Se niega si la hoja ya está abierta: en ese caso el botón con ese nombre sería el que CONFIRMA.
-    func abrirHojaProtegida(boton: String, titulo: String) -> Bool {
-        let encabezado = app.staticTexts.matching(NSPredicate(format: "label == %@", titulo)).firstMatch
+    /// `tituloId`: el identificador del título de esa hoja (los títulos ya no van en mayúsculas y el texto «Cerrar caja» también es el
+    /// del botón de la pantalla: por eso la hoja se reconoce por su identificador y no por su texto).
+    func abrirHojaProtegida(boton: String, tituloId: String) -> Bool {
+        let encabezado = porId(tituloId)
         if encabezado.exists {
-            omitir("hoja «\(titulo)» ya abierta antes de pulsar «\(boton)»: no se toca")
+            omitir("hoja «\(tituloId)» ya abierta antes de pulsar «\(boton)»: no se toca")
             return false
         }
         let candidato = botonPorEtiqueta(boton)
