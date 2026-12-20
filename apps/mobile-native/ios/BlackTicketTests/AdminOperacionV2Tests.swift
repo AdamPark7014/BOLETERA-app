@@ -718,6 +718,9 @@ final class AdminHoyV2VistaTests: XCTestCase {
         XCTAssertEqual(web.titulo, "ana@correo.com")
         let nadie = try leer(AdminOrdenFila.self, "{\"id\":\"o3\",\"publicId\":\"BT-3\",\"status\":\"PENDING\",\"channel\":\"WEB\"}")
         XCTAssertEqual(nadie.titulo, "BT-3")
+        // Una venta de taquilla que nunca tuvo correo ni nombre se queda con su folio (no hay correo inventado que esconder).
+        let sinCorreo = try leer(AdminOrdenFila.self, "{\"id\":\"o4\",\"publicId\":\"BT-4\",\"status\":\"COMPLETED\",\"channel\":\"TAQUILLA\",\"buyerEmail\":null}")
+        XCTAssertEqual(sinCorreo.titulo, "BT-4")
     }
 
     func testCancelarEsUnaAccionMasDeLaOrden() {
