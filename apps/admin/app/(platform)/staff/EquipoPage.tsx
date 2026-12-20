@@ -151,7 +151,7 @@ function EquipoBody() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [, setLoadingPeople] = useState(false);
   const [peopleError, setPeopleError] = useState<string | null>(null);
-  const [customersHidden, setCustomersHidden] = useState(0);
+  const [, setCustomersHidden] = useState(0);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -269,12 +269,9 @@ function EquipoBody() {
         ) : null}
         {/* El renglón existe desde el inicio para que la página no brinque al llegar el conteo. */}
         <p className={frame.quiet} aria-live="polite">
+          {/* Sin «1 comprador no se muestra»: era jerga (revisión r15); los compradores no entran al panel. */}
           {people
-            ? `${people.length} ${people.length === 1 ? 'persona' : 'personas'}${
-                customersHidden > 0
-                  ? ` · ${customersHidden} ${customersHidden === 1 ? 'comprador no se muestra' : 'compradores no se muestran'}`
-                  : ''
-              }`
+            ? `${people.length} ${people.length === 1 ? 'persona' : 'personas'} con acceso al panel`
             : '\u00a0'}
         </p>
       </header>
@@ -440,6 +437,7 @@ function EquipoBody() {
         <div
           className={`${frame.saveBar} ${styles.teamSave}`}
           data-dirty={changed.length > 0 ? 'true' : 'false'}
+          data-idle={changed.length === 0 && !notice ? 'true' : undefined}
         >
           <p className={frame.quiet} aria-live="polite">
             {changed.length > 0

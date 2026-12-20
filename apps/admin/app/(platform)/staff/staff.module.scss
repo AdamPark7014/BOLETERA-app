@@ -619,3 +619,11 @@ td.roleCell {
     padding: 12px 0;
   }
 }
+
+/* Sin cambios la barra no se ve en el teléfono: aparece fija al cambiar un rol, como en Organización (revisión r15:
+   «Guardar cambios» desactivado al fondo de 3,900 px). */
+@media (max-width: 900px) {
+  .teamSave.teamSave[data-idle='true'] {
+    display: none;
+  }
+}
