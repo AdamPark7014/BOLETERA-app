@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 04:40 (México) · claude-code · urgentes de la app: tienda desde el host del API, TAQUILLA_ADMIN y baja con código (en main, SIN publicar)
+
+Commit 3e837193:
+- `tenant.service`: `apiHostAlias()` lee `API_TENANT_HOSTS` (pares `host=tienda`). Con
+  `api.blackticketapp.com=boletos.blackticketapp.com`, la cartelera deja de responder 404 «Tenant not found» cuando la
+  app no manda X-Tenant-Host. La variable ya está en el `.env` del servidor y en `C:\dev\secrets\boletera\servidor\.env`;
+  toma efecto al publicar.
+- TAQUILLA_ADMIN entra a taquilla: clase, GATE_ROLES, corte, eventos y ajustes. Tiene el mismo rango que el supervisor.
+- Baja de cuenta sin contraseña con el código del correo: `DELETE auth/me` o el nuevo `POST auth/me/delete` con `{ code }`
+  (Apple 5.1.1(v)). Si llega sin datos, responde 400 `REAUTH_REQUIRED` con `methods: ['code']`.
+- Respaldo: `respaldos/blackticket-20261220-antes-urgentes-app.dump` (19 MB).
+- **Sin publicar.** Auto mode bloqueó `desplegar.sh` porque el OK de Adam era del lote anterior. Su sí ya está pedido en
+  el hilo.
+- Pruebas: 119 suites, 1,062 pruebas en verde.
+
 ## 20-12-2026, 05:40 (México) · claude-code · Android: ver, CREAR y editar los mapas de los recintos desde la app (agente M-RECINTOS)
 
 Adam (20-12): «falta poder ver y CREAR los mapas del recinto desde la app, "crearlos con IA y demás"». Misma función y mismos textos que iOS.
