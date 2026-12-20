@@ -151,7 +151,8 @@ extension CapturasUITests {
                     if exigeDeshacer {
                         // Se comprueba con la hoja abierta: «Deshacer entrada» vive en la fila del pase.
                         let enHistorial = app.descendants(matching: .any).matching(
-                            NSPredicate(format: "identifier BEGINSWITH %@", "puerta.historial.deshacer."))
+                            NSPredicate(format: "identifier BEGINSWITH %@ OR label BEGINSWITH %@",
+                                        "puerta.historial.deshacer.", "Deshacer la entrada"))
                         if !enHistorial.firstMatch.exists {
                             omitir("\(nombre): la fila del pase no ofreció «Deshacer entrada»")
                         }
@@ -170,6 +171,19 @@ extension CapturasUITests {
 
     /// La Puerta en Marfil: se relanza con `-apariencia claro` (solo vale para esa apertura: no cambia lo guardado en el simulador),
     /// se repiten los pasos nuevos y se vuelve a la apertura normal (Noche). Solo teléfono vertical, con letra normal o máxima.
+    /// Tras relanzar la app el simulador no siempre conserva la sesión: si pide entrar se vuelve a entrar con la cuenta de la prueba
+    /// (igual que `reabrirConRed`) y, si la app no recordó la función, se elige la de hoy. Devuelve si llegó al escáner.
+    func esperarEscanerTrasReabrir() -> Bool {
+        if porId("auth-entrar-correo").waitForExistence(timeout: 8) {
+            if !entrar(rol: "scanner") { return false }
+            pausa(2.5)
+            despejarAlertas()
+        }
+        if esperarEscaner(timeout: 25) { return true }
+        if tocarTexto("Función de hoy") { return esperarEscaner(timeout: 25) }
+        return false
+    }
+
     func puertaV2EnMarfil() {
         if esIpad || horizontal || (letraGrande && !letraMaxima) { return }
         app.terminate()
@@ -188,7 +202,7 @@ extension CapturasUITests {
         }
         pausa(2)
         despejarAlertas()
-        if esperarEscaner(timeout: 40) {
+        if esperarEscanerTrasReabrir() {
             pausa(1.5)
             capturar("escanear-marfil")
             puertaV2Capturas(sufijo: "-marfil")
@@ -201,7 +215,7 @@ extension CapturasUITests {
         // De vuelta a la apertura normal (Noche), con la misma sesión.
         app.terminate()
         lanzar("scanner", conservarSesion: true)
-        if !esperarEscaner(timeout: 40) {
+        if !esperarEscanerTrasReabrir() {
             omitir("marfil: tras volver a Noche no apareció el escáner")
             volcar("sin-escaner-tras-marfil")
         }
