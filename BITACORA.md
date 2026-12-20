@@ -3,6 +3,33 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 19-12-2026, 18:40 (México) · claude-code · app Android ronda 7 del capataz: taquilla, puerta, promotor, comprador, admin y mapa (sin desplegar)
+
+- **Pedido:** corregir lo que dejó la revisión de la ronda 6 (`C:\dev\datos\capataz\boletera-app\2026-12-19-r6\REVISION-promotor-taquilla-puerta.md` y
+  `REVISION-comun-comprador-admin.md`), primero el dinero de Taquilla y el veredicto de Puerta. Solo la app Android; iOS no se tocó.
+- **Commits (main, sin subir al servidor ni a tiendas):** `d7438b12` taquilla, un solo total, cambio contra la orden, cashDue, sin turno y
+  mixto seguro (A6-TAQUILLA-01..04); `ea5acdcb` puerta, «Confirma quién es» completable a 2.0 y acostado, «ya entró» con hora y puerta
+  (A6-PUERTA-01..14); `b853f62f` taquilla GRAVE/MEDIO (cobro y cierre alcanzables a 2.0, «Sin señal» en un solo lugar, lugares legibles,
+  «Reintentar»); `71c04a5d` promotor (saludo dentro del desplazamiento, anillo de Entradas con tope, «<1 %», perfil apilado a 2.0, sin
+  cifras mudas sin señal, CSV, «Cambiar de perfil»); `049f7522` comprador/común/admin (Buscar con falla y vacío, Impuestos en la orden,
+  reembolso en efectivo sin «portal de pagos», «Sí, eliminar mi cuenta»); `7827f844` mapa (cada asiento a la vista es un nodo para el lector
+  de pantalla; acostado en teléfono el mapa ocupa 60 %); `210a1760` taquilla, «Cobrar $3,490.00» a todo el ancho con letra grande.
+- **Pruebas:** 754 en verde (línea base de la ronda 6: 695). Nuevas: `TaquillaRonda7Test`, `TaquillaRonda7UiTest`, `PuertaRonda7Test`,
+  `TaquillaPromotorRonda7bTest`, `ComunAdminRonda7Test`, `MapaRonda7Test`. Cambio deliberado en `ReglasPuertaTest`: «SIN VERIFICAR» y la
+  píldora acostado ocupa 2 renglones (no se debilitó ninguna prueba).
+- **Visto en emulador (debug, localhost por `adb reverse`):** «Confirma quién es» a 1.0, 2.0 y acostado; Perfil a 2.0 (correo, rol y «Baja
+  de esta cuenta» sin cortarse); Taquilla a 2.0: banner de turno de una línea, barra de cobro y hoja de cobro con cambio y botón fijos.
+  Emulador devuelto a letra 1.0 y rotación 0 y apagado.
+- **Para el hilo de seguridad/API (no se disimula en la app):** `POST taquilla/checkout` debería validar `expectedTotal` (o dejar orden
+  pendiente con tarjeta); `pricing/calculate-cart` no repite `channel`; A6-PROMOTOR-01 y A6-ADM-01 ($18,620 del héroe contra $11,700 por
+  día/zona; faltan $6,920 y 1 orden «sin zona»); A6-ADM-03 (búsqueda de órdenes con acentos: otro hilo la corrigió en el API, entrada de las 18:30; falta verla en la UI);
+  no hay endpoint de caja para reimprimir, reenviar ni anular (A6-TAQUILLA-18); zona horaria de la sede (A6-TAQUILLA-26, A6-PUERTA-17);
+  el `dist` local del API estaba viejo (ignoraba el canal, de ahí los $502.20 de la revisión).
+- **Pendiente:** vista desde el asiento (A6-MAPA-01) espera la decisión de Adam; formularios de Común acostado y a 2.0 (A6-COMUN-01..05),
+  tabletas del comprador y del admin, y los LEVE no listados arriba. Tabla por ID en el reporte del hilo. Falta el sí de Adam para desplegar
+  y el capataz de la ronda 8 (no se manda a tiendas con menos de 10).
+- Capataz: sin calificar en esta sesión; revisión a ojo parcial (emulador, teléfono vertical y acostado, letra 2.0).
+
 ## 19-12-2026, 18:30 (México) · claude-code · limitador por comprador y cuentas del panel (sin desplegar)
 
 - **`4ef67f89`:** la tienda (SSR) reenvía la IP real (`x-bt-client-ip` + `x-bt-ssr-key`) y el limitador del API cuenta por

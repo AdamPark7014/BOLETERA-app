@@ -1,5 +1,7 @@
 # RELEVO
 
+> 19-12 18:40 · claude-code · app Android ronda 7 del capataz en main sin desplegar (taquilla: dinero y 2.0/acostado; puerta; promotor; comprador/admin; mapa con asientos para lector): 754 pruebas verdes; falta vista desde el asiento (decide Adam), formularios de Común y tabletas; ver `BITACORA.md`.
+
 > 19-12 16:30 · claude-code · capataz 11 tamaños: tienda a 1640 px en 2K, un solo dorado, panel sin zoom y órdenes de 12 en 12 (`3c17399d` sin desplegar); tienda se audita compilada en 3041; ver `BITACORA.md`.
 
 > 19-12 15:30 · claude-code · correos, PDF y QR web con la marca Black Ticket en main sin desplegar (ya no dicen «BOLETERA»); temas por evento y apps pendientes; ver `BITACORA.md`.
