@@ -2240,3 +2240,34 @@ button.textLink {
     }
   }
 }
+
+/* Hoja de compra en el teléfono más baja (revisor r5: «tapa el 40 % del mapa»): el resumen en un renglón (el total
+   ya dice el precio), el código de preventa como enlace dorado discreto y menos aire entre renglones. */
+@include bt.phone {
+  .summary.summary {
+    row-gap: 2px;
+    padding-top: 8px;
+
+    .summaryLine {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: 13px;
+    }
+
+    > .codeToggle {
+      min-height: 40px;
+      color: var(--bt-pro-gold, #d6b27a);
+      font-size: 13px;
+      text-decoration: none;
+    }
+  }
+}
+
+/* Un solo estilo de segmentado (revisor r5): «Elegir en el mapa / Mejor lugar» marca la opción elegida en blanco,
+   igual que «Plano / Vista 3D» y los niveles; antes era gris sobre gris. */
+.segment button[aria-pressed='true'] {
+  background: var(--bt-pro-text, #f5f5f7);
+  color: var(--bt-pro-on-light, #0a0a0c);
+}
