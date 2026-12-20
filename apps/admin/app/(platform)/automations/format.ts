@@ -221,15 +221,16 @@ export function automationHealth(data: AutomationsOverview): AutomationHealth {
   return {
     tone: danger ? 'danger' : 'warn',
     // Frase con «y» en vez de «·»: al partir la línea en el teléfono el punto quedaba huérfano al inicio.
-    title: joinSpanish(
-      parts.length > 3 ? [...parts.slice(0, 3), `${parts.length - 3} más`] : parts
-    ),
-    detail: details.join(' '),
+    // Titular de una línea (revisión r12: «4 procesos con 5 fallas…, 1 aviso…, 2 chequeos… y 1 más» ocupaba 3
+    // renglones); el desglose baja al detalle.
+    title: parts.length === 1 ? (parts[0] ?? '') : `${parts.length} cosas necesitan tu atención`,
+    detail:
+      parts.length === 1
+        ? details.join(' ')
+        : parts.map((part) => `• ${capitalize(part)}`).join('\n'),
   };
 }
 
-/** «a», «a y b», «a, b y c». */
-function joinSpanish(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
+function capitalize(text: string): string {
+  return text ? text[0]!.toUpperCase() + text.slice(1) : text;
 }

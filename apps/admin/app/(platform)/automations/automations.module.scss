@@ -795,3 +795,8 @@
   font-size: 20px;
   line-height: 1;
 }
+
+/* El detalle del aviso es una lista de renglones («• 4 procesos con fallas…»), uno por cosa pendiente. */
+.stripDetail {
+  white-space: pre-line;
+}
