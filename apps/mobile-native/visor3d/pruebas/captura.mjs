@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
- * Prueba el bundle en un navegador de escritorio con el Chrome instalado (Playwright) y saca capturas a 390×844.
+ * Prueba el bundle en un navegador de escritorio con el Chrome instalado (Playwright) y saca capturas (390×844 o `--vista`).
  *
- *   node pruebas/captura.mjs <carpeta de capturas> [--fixture ruta.json] [--navegador chrome|webkit]
+ *   node pruebas/captura.mjs <carpeta de capturas> [--fixture ruta.json] [--navegador chrome|webkit] [--vista 411x757] [--solo-orbit] [--gpu]
  *
  * El fixture es `{ evento, interactive }` (respuestas de `discovery/events/:slug` y `3d/events/:id/interactive`)
  * o `{ seatMap, interactive, zonasPrecio }` ya armado. Comprueba además que NO se pida nada fuera del bundle.
@@ -24,6 +24,11 @@ const motor = opcion('--navegador') ?? 'chrome';
 const prefijo = opcion('--prefijo') ?? 'visor';
 const calidad = opcion('--calidad') ?? 'media';
 const conGpu = args.includes('--gpu');
+// `--vista 411x757` imita el área del visor dentro de la app (por omisión, 390×844).
+const [anchoVista, altoVista] = (opcion('--vista') ?? '390x844').split('x').map(Number);
+const vista = { width: anchoVista, height: altoVista };
+// `--solo-orbit` saca solo la vista general (para afinar el encuadre).
+const soloOrbit = args.includes('--solo-orbit');
 mkdirSync(salida, { recursive: true });
 
 function datosDe(f) {
@@ -62,7 +67,7 @@ const navegador = await lanzador.launch(
       }
 );
 const contexto = await navegador.newContext({
-  viewport: { width: 390, height: 844 },
+  viewport: vista,
   deviceScaleFactor: 2,
   isMobile: true,
   hasTouch: true,
@@ -112,6 +117,11 @@ await esperar('listo');
 const listo = (await pagina.evaluate(() => window.__btEventos)).find((e) => e.tipo === 'listo');
 console.log('listo', JSON.stringify(listo), 'tiempo total', Date.now() - t0, 'ms');
 await foto('noche-orbit');
+if (soloOrbit) {
+  await navegador.close();
+  srv.cerrar();
+  process.exit(0);
+}
 
 // Una butaca para la vista desde el asiento: la primera disponible.
 const asiento = await pagina.evaluate((d) => {

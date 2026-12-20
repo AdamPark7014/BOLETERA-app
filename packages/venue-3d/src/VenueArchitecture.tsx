@@ -75,6 +75,29 @@ function acousticPanelTexture(): THREE.CanvasTexture | null {
   return _panelTex;
 }
 
+let _floorFadeTex: THREE.CanvasTexture | null = null;
+/**
+ * Máscara radial del piso: opaco alrededor del recinto y transparente hacia la orilla. Sin ella el piso (un rectángulo
+ * de 4×) termina en un borde recto que, con la cámara lejos (teléfono), se ve como una franja negra cortada.
+ */
+function floorFadeTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  if (_floorFadeTex) return _floorFadeTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.34, '#ffffff');
+  grad.addColorStop(0.97, '#000000');
+  grad.addColorStop(1, '#000000');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  _floorFadeTex = new THREE.CanvasTexture(c);
+  return _floorFadeTex;
+}
+
 let _ribbonTex: THREE.CanvasTexture | null = null;
 /** Cinta LED perimetral con la marca, como las de las arenas. */
 function ribbonTexture(): THREE.CanvasTexture | null {
@@ -233,6 +256,7 @@ export function VenueArchitecture({
     if (t) t.repeat.set(-Math.max(2, Math.round((b.rx + b.rz) / 2.2)), 1);
     return t;
   }, [b]);
+  const floorFade = useMemo(() => floorFadeTexture(), []);
   const ribbonY = b.top + 0.55;
   const ribbonH = Math.max(0.16, (b.rx + b.rz) * 0.012);
   const exitSigns = useMemo(() => {
@@ -284,7 +308,13 @@ export function VenueArchitecture({
             metalness={0.25}
           />
         ) : (
-          <meshStandardMaterial color="#18171b" roughness={0.5} metalness={0.2} />
+          <meshStandardMaterial
+            color="#18171b"
+            roughness={0.5}
+            metalness={0.2}
+            transparent
+            alphaMap={floorFade ?? undefined}
+          />
         )}
       </mesh>
 

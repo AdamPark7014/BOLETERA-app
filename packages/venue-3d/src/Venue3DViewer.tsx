@@ -167,6 +167,12 @@ export interface Venue3DViewerProps {
    * según el equipo, como siempre.
    */
   quality?: RenderQuality;
+  /**
+   * Encuadre inicial de teléfono en vertical (la app móvil lo enciende): la cámara sube y se acerca lo justo para que
+   * el recinto llene el ancho del cuadro, y la sala queda un poco más abajo para que los controles de arriba y la
+   * hoja de abajo no la tapen. Sin él (web) el encuadre es el de siempre.
+   */
+  phoneFraming?: boolean;
 }
 
 function resolveHeatDefault(heatDefault?: boolean | Venue3DHeatMode): Venue3DHeatMode {
@@ -565,10 +571,12 @@ function overviewFrame(
   b: VenueBounds,
   aspect: number,
   seats: ReadonlyArray<{ pz: number }>,
-  stageZ: number
+  stageZ: number,
+  phone = false
 ) {
   const audienceZ = seats.length ? seats.reduce((sum, seat) => sum + seat.pz, 0) / seats.length : 0;
   const side = stageZ - audienceZ > b.rz * 0.25 ? -1 : 1;
+  if (phone && aspect < 0.9) return phoneOverviewFrame(b, aspect, side);
   // En un cuadro angosto (teléfono) se aleja lo justo para que no se corten las alas del recinto.
   const narrow = Math.min(2.2, Math.max(1, 1.5 / Math.max(0.4, aspect)));
   const reach = Math.max(b.rx * 1.02, b.rz * 1.15, 4) * narrow;
@@ -579,6 +587,34 @@ function overviewFrame(
     b.cz + side * reach * 1.25,
   ];
   return { target, eye, distance: Math.hypot(eye[1] - target[1], eye[2] - target[2]) };
+}
+
+/**
+ * Teléfono en vertical (cuadro más alto que ancho). El ancho manda: se calcula la distancia exacta para que la
+ * elipse del recinto ocupe el ancho (en vez del factor `narrow` de arriba, que dejaba la sala chica y mucho negro
+ * debajo), la cámara sube a ~58° para que la sala se vea más honda y el punto de mira se corre hacia el fondo para
+ * dejar la sala un poco por debajo del centro: arriba van los controles de la app y abajo su hoja.
+ */
+const PHONE_FOV_V = (40 * Math.PI) / 180;
+const PHONE_ELEVATION = (58 * Math.PI) / 180;
+// Un poco menos de 1: el muro decorativo se recorta en los lados y las butacas llenan el ancho.
+const PHONE_FILL = 0.9;
+const PHONE_LIFT = 0.07;
+
+function phoneOverviewFrame(b: VenueBounds, aspect: number, side: number) {
+  const tanV = Math.tan(PHONE_FOV_V / 2);
+  const tanH = tanV * Math.max(0.3, aspect);
+  const distance = Math.max((b.rx * PHONE_FILL) / tanH, b.top * 3, 6);
+  const baseY = b.top * 0.25;
+  // Bajar la imagen un `PHONE_LIFT` de la altura: el punto de mira se corre hacia el fondo, sobre el piso.
+  const shift = (PHONE_LIFT * 2 * distance * tanV) / Math.sin(PHONE_ELEVATION);
+  const target: [number, number, number] = [b.cx, baseY, b.cz - side * shift];
+  const eye: [number, number, number] = [
+    b.cx,
+    baseY + Math.max(MIN_CAM_Y, distance * Math.sin(PHONE_ELEVATION)),
+    target[2] + side * distance * Math.cos(PHONE_ELEVATION),
+  ];
+  return { target, eye, distance };
 }
 
 function ConstrainedOrbit({
@@ -740,7 +776,10 @@ function Scene({
   stageKind,
   onPickGaZone,
   turnToken = 0,
+  phoneFraming = false,
 }: {
+  /** Encuadre inicial de teléfono en vertical (ver `phoneOverviewFrame`). */
+  phoneFraming?: boolean;
   /** Cambia → la vista desde el asiento voltea 180°. */
   turnToken?: number;
   onPickGaZone?: (zone: GaZone3D) => void;
@@ -821,9 +860,10 @@ function Scene({
         ),
         canvasAspect,
         venueSeats,
-        stagePose?.z ?? stageZ
+        stagePose?.z ?? stageZ,
+        phoneFraming
       ),
-    [venueSeats, stagePose, stageZ, canvasAspect]
+    [venueSeats, stagePose, stageZ, canvasAspect, phoneFraming]
   );
 
   return (
@@ -994,6 +1034,7 @@ export function Venue3DViewer({
   gaZones,
   onPickGaZone,
   quality: qualityProp,
+  phoneFraming = false,
 }: Venue3DViewerProps) {
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
@@ -1565,6 +1606,7 @@ export function Venue3DViewer({
             stageKind={stage?.kind}
             onPickGaZone={onPickGaZone}
             turnToken={turnToken}
+            phoneFraming={phoneFraming}
           />
         </Canvas>
 

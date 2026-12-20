@@ -336,6 +336,7 @@ function Visor() {
         key={`${e.generacion}-${e.modo}`}
         mode={e.modo}
         chrome={false}
+        phoneFraming
         height={altoPx}
         currency={e.moneda}
         quality={NIVEL[e.calidad]}
