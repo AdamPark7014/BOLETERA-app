@@ -45,10 +45,15 @@ async function HomeContent({ q, city }: HomeSearch) {
   if (city) params.set('city', city);
   const filtered = Boolean(q || city);
 
-  const [all, found] = await Promise.all([
+  const tenant = await fetchTenantCurrent();
+  const [all, found, plans] = await Promise.all([
     load<CardEvent[]>('/discovery/events?limit=40', []),
     filtered ? load<CardEvent[]>(`/discovery/events?${params}`, []) : Promise.resolve(null),
+    load<{ plans?: unknown[] }>(`/memberships/public/${encodeURIComponent(tenant.slug)}/plans`, {}),
   ]);
+  // La banda de membresía solo se enseña si hay planes a la venta (revisor r6: «Ver planes» llevaba a «no hay
+  // planes»). Si la consulta falla se deja, como antes.
+  const showMembership = !plans.ok || (plans.value.plans?.length ?? 0) > 0;
 
   const list = found ? found.value : all.value;
   const failed = found ? !found.ok : !all.ok;
@@ -68,7 +73,7 @@ async function HomeContent({ q, city }: HomeSearch) {
             title={title}
             emptyText="Sin resultados. Prueba con otro artista o ciudad."
           />
-          <MembershipBand />
+          {showMembership ? <MembershipBand /> : null}
         </div>
       </>
     );
@@ -79,7 +84,7 @@ async function HomeContent({ q, city }: HomeSearch) {
       <HomeHero event={featured} />
       <div className={styles.wrap}>
         <HomeRails events={list} failed={failed} featuredId={featured?.id} />
-        <MembershipBand />
+        {showMembership ? <MembershipBand /> : null}
       </div>
     </>
   );

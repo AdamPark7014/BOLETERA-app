@@ -923,3 +923,45 @@
   margin-top: auto;
   padding-top: 2px;
 }
+
+/* Teselas de «Explorar» con ícono de color propio (nada de íconos grises, regla de Adam 04-12). */
+.catCard {
+  position: relative;
+}
+
+.catIcon {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--cat, #d6b27a);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.catCard[data-cat='MUSIC'] {
+  --cat: #e8876a;
+}
+.catCard[data-cat='SPORTS'] {
+  --cat: #74c994;
+}
+.catCard[data-cat='THEATER'] {
+  --cat: #b39be3;
+}
+.catCard[data-cat='COMEDY'] {
+  --cat: #e6c86e;
+}
+.catCard[data-cat='FESTIVAL'] {
+  --cat: #e08cc0;
+}
+.catCard[data-cat='CINEMA'],
+.catCard[data-cat='CONFERENCE'] {
+  --cat: #7fa8ee;
+}
+.catCard[data-cat='FAMILY'],
+.catCard[data-cat='WORKSHOP'] {
+  --cat: #5cbfb3;
+}

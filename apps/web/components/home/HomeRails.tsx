@@ -8,6 +8,22 @@ import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from './EventCard';
 import styles from './home.module.scss';
 
+/** Ícono de línea por categoría para las teselas de «Explorar» (revisor r6: «teselas solo de texto»). */
+const CAT_ICON: Record<string, string> = {
+  MUSIC: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm10-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  SPORTS: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18M3.5 9h17M3.5 15h17',
+  THEATER: 'M4 4h16v6a8 8 0 0 1-16 0V4Zm4 5h.01M16 9h.01M9 14c1.5 1 4.5 1 6 0',
+  COMEDY: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM8 14c2 2.5 6 2.5 8 0M9 9h.01M15 9h.01',
+  FESTIVAL: 'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z',
+  CONFERENCE: 'M12 3v10m-4-4a4 4 0 0 0 8 0M12 17v4m-4 0h8',
+  WORKSHOP: 'M14 6l4 4-9 9H5v-4l9-9Zm2-2 4 4',
+  FAMILY:
+    'M8 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM5 21v-8a3 3 0 0 1 6 0v8m2 0v-8a3 3 0 0 1 6 0v8',
+  STANDUP: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm0 11v7',
+  CINEMA: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
+  OTHER: 'M4 7h16v10H4zM9 7v10',
+};
+
 function withinWeek(events: CardEvent[], now: Date): CardEvent[] {
   const end = now.getTime() + 7 * 86_400_000;
   return events.filter((e) => {
@@ -144,7 +160,10 @@ export function HomeRails({
           <ul className={styles.catGrid}>
             {categories.map((cat) => (
               <li key={cat.key}>
-                <Link href={`/categoria/${cat.key}`} className={styles.catCard}>
+                <Link href={`/categoria/${cat.key}`} className={styles.catCard} data-cat={cat.key}>
+                  <svg className={styles.catIcon} viewBox="0 0 24 24" aria-hidden="true">
+                    <path d={CAT_ICON[cat.key] ?? CAT_ICON.OTHER} />
+                  </svg>
                   <span className={styles.catName}>{cat.label}</span>
                   <span className={styles.catCount}>
                     {cat.count} {cat.count === 1 ? 'evento' : 'eventos'}
