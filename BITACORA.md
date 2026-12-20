@@ -51,6 +51,19 @@ Pedidos del coordinador sobre mis archivos (`ui/admin`, `ui/promotor`, `data/Adm
 - **Pendiente / notado, no tocado:** (1) eliminar la cuenta de alguien que se creó solo con código: el API pide `password` (`account-deletion.service.ts`), la app no tiene aún ese camino; (2) el código no se guarda si la app se cierra mientras se espera el correo (en Android sí); (3) la pantalla del código no tiene captura de CI (necesita correo real); (4) otras pantallas con `esNoAutorizado` quedan igual: el candado ya no les llega como 401.
 - **Verificación:** ios-build 50605037032 sobre `965cb1c4` se canceló porque otro agente mandó su compilación a la misma cola (la de `52f6b7ae` ya la incluía, también cancelada); el código de esa entrada se compila por primera vez en la corrida de `ab1ef0eb` (que la trae completa). Sin Mac: las pruebas nuevas no se corrieron aquí.
 
+## 20-12-2026, 05:30 (México) · claude-code · ronda 11 del teléfono (sin desplegar)
+
+- Revisores frescos r11 (`hiperpulida/movil/r11`): tienda 6/10, panel 6/10. API local reconstruida y reiniciada
+  (ya corre `bucketAt` y EVENT_PAST).
+- En main: tarjetas con la ciudad en su renglón sin «·» colgado y Categoría/Buscar sin relleno arriba (6592c29c);
+  Eventos del panel con estado y contador separados y borradores sin «0 vendidos» (b99d9dc6); la campana suma las
+  alertas críticas de venta del Tablero y «Ver las N alertas» cuenta todas (669f2244); leyenda de zonas con color y
+  precio arriba del mapa en la compra, «Mejores lugares» (83200de1); Escáner con la zona plegada como opcional
+  (cb51abae); Reportes con renglón «Otros N canales» para que la tabla cuadre con el total (e2c4f8c1); Órdenes dice
+  que su suma es de las últimas N (66292e83); selectores del panel con flecha (a5e0411f).
+- Pendiente: cabecera de tres niveles del panel, Organización (verificación sin acción: decisión de Adam quién la
+  hace), Equipo con guardar fijo, inicio de la tienda con carruseles. Nada se despliega sin su sí.
+
 ## 20-12-2026, 03:40 (México) · claude-code · Taquilla Android: el correo que falta se escribe en la hoja de enviar, se guarda en la venta y el mensaje lleva el enlace (sin publicar)
 
 - Pedido del coordinador: usar `PATCH taquilla/orders/:id/buyer` (API `55bf558e`) y `recentSales[].buyerEmail`. Flujo en la hoja «Enviar boletos»:
