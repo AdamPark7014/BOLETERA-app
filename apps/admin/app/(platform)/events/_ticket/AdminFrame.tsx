@@ -203,6 +203,18 @@ export function AdminFrame({ children }: { children: ReactNode }) {
     const on = row?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!row || !on) return;
     row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
+    // Cada orilla se desvanece solo si hay más chips de ese lado (revisión r14: chip cortado en seco a la izquierda).
+    const edges = () => {
+      row.dataset.more = [
+        row.scrollLeft > 2 ? 'start' : '',
+        row.scrollLeft + row.clientWidth < row.scrollWidth - 2 ? 'end' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+    };
+    edges();
+    row.addEventListener('scroll', edges, { passive: true });
+    return () => row.removeEventListener('scroll', edges);
   }, [pathname, sectionParam, role]);
 
   async function salir() {

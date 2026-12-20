@@ -58,7 +58,7 @@ function Body() {
       <header className={s.head}>
         <div>
           <p className={s.eyebrow}>Salas</p>
-          <h1 className={s.title}>Lo tuyo</h1>
+          <h1 className={s.title}>Mis pendientes</h1>
           {items ? (
             <p className={s.sub}>
               {items.length === 0

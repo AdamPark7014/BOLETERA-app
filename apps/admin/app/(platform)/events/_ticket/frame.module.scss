@@ -4016,8 +4016,22 @@ button.kpi:focus-visible {
 /* Teléfono, ronda 4 (revisor r3): las pestañas de arriba se desvanecen en la orilla en lugar de cortarse en seco. */
 @media (max-width: 640px) {
   .root.root {
-    .subTabs {
-      mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    .subTabs[data-more~='end'] {
+      mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    }
+
+    .subTabs[data-more~='start'] {
+      mask-image: linear-gradient(to right, transparent, #000 40px);
+    }
+
+    .subTabs[data-more~='start'][data-more~='end'] {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 40px,
+        #000 calc(100% - 40px),
+        transparent
+      );
     }
   }
 }

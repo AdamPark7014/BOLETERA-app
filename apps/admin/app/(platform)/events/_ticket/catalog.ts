@@ -51,7 +51,7 @@ export const SECTIONS: IndexSection[] = [
     icon: 'home',
     items: [
       { id: 'tablero', label: 'Tablero', href: '/dashboard', caps: ['dashboard.view'] },
-      { id: 'lo-tuyo', label: 'Lo tuyo', href: '/lo-tuyo', caps: ['dashboard.view'] },
+      { id: 'lo-tuyo', label: 'Mis pendientes', href: '/lo-tuyo', caps: ['dashboard.view'] },
       { id: 'analitica', label: 'Analítica', href: '/analytics', caps: ['analytics.view'] },
       {
         id: 'ia',
