@@ -157,7 +157,17 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
       ) : null}
 
       {passes.length === 0 ? (
-        <p className={purchase.lead}>Por ahora no hay abonos a la venta.</p>
+        <div className={styles.emptyPlans}>
+          <p className={styles.emptyTitle}>Por ahora no hay abonos a la venta</p>
+          <ul className={styles.emptyPerks}>
+            <li>Un solo pago por toda la temporada</li>
+            <li>El mismo lugar en cada función</li>
+            <li>Tus boletos de la temporada en tu cuenta</li>
+          </ul>
+          <Link href="/" className={styles.emptyAction}>
+            Ver la cartelera
+          </Link>
+        </div>
       ) : (
         <ul className={styles.plans} aria-label="Abonos">
           {passes.map((p) => (
