@@ -121,3 +121,30 @@
     }
   }
 }
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--bt-pro-gold, #d6b27a);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Cómo llegar, Llamar y Ver recinto: el mismo botón con borde que en la ficha del evento (revisor r4). */
+.links.links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+
+  a {
+    justify-content: center;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    font-size: 14px;
+    text-decoration: none;
+    text-align: center;
+  }
+}

@@ -126,6 +126,12 @@ export default async function PointsOfSalePage() {
                             </li>
                           ))}
                         </ul>
+                        {/* La cifra de arriba y la lista cuadran: el resto se ve en el recinto. */}
+                        {p.upcomingCount > Math.min(2, p.nextEvents.length) ? (
+                          <Link href={`/venues/${p.slug}`} className={styles.more}>
+                            Ver los {p.upcomingCount} eventos
+                          </Link>
+                        ) : null}
                       </div>
                     ) : null}
                     <div className={styles.links}>
