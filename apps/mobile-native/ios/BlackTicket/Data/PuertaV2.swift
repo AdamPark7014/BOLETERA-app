@@ -270,7 +270,7 @@ enum OrientacionDeVisor: Equatable {
     case invertida
 }
 
-enum ReglasCamara {
+enum ReglasCamaraPuerta {
     /// El zoom más grande que se ofrece: más allá el QR se desenfoca y tiembla.
     static let zoomMaximoOfrecido: CGFloat = 6
     /// Los saltos del botón de zoom.

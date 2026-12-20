@@ -287,54 +287,54 @@ final class PuertaV2DeshacerTests: XCTestCase {
 final class PuertaV2CamaraTests: XCTestCase {
     func testElToqueSeConvierteAlPuntoDeEnfoqueSegunLaOrientacion() {
         // Vertical: el sensor está girado 90°: arriba-izquierda de la pantalla es (0, 1) del sensor.
-        let arribaIzquierda = ReglasCamara.puntoDeEnfoque(x: 0, y: 0, ancho: 400, alto: 800, orientacion: .vertical)
+        let arribaIzquierda = ReglasCamaraPuerta.puntoDeEnfoque(x: 0, y: 0, ancho: 400, alto: 800, orientacion: .vertical)
         XCTAssertEqual(arribaIzquierda.x, 0, accuracy: 0.001)
         XCTAssertEqual(arribaIzquierda.y, 1, accuracy: 0.001)
-        let centro = ReglasCamara.puntoDeEnfoque(x: 200, y: 400, ancho: 400, alto: 800, orientacion: .vertical)
+        let centro = ReglasCamaraPuerta.puntoDeEnfoque(x: 200, y: 400, ancho: 400, alto: 800, orientacion: .vertical)
         XCTAssertEqual(centro.x, 0.5, accuracy: 0.001)
         XCTAssertEqual(centro.y, 0.5, accuracy: 0.001)
-        let derecha = ReglasCamara.puntoDeEnfoque(x: 100, y: 50, ancho: 400, alto: 200, orientacion: .horizontalDerecha)
+        let derecha = ReglasCamaraPuerta.puntoDeEnfoque(x: 100, y: 50, ancho: 400, alto: 200, orientacion: .horizontalDerecha)
         XCTAssertEqual(derecha.x, 0.25, accuracy: 0.001)
         XCTAssertEqual(derecha.y, 0.25, accuracy: 0.001)
-        let izquierda = ReglasCamara.puntoDeEnfoque(x: 100, y: 50, ancho: 400, alto: 200, orientacion: .horizontalIzquierda)
+        let izquierda = ReglasCamaraPuerta.puntoDeEnfoque(x: 100, y: 50, ancho: 400, alto: 200, orientacion: .horizontalIzquierda)
         XCTAssertEqual(izquierda.x, 0.75, accuracy: 0.001)
         XCTAssertEqual(izquierda.y, 0.75, accuracy: 0.001)
     }
 
     func testUnToqueFueraDelVisorSeAcotaAlBorde() {
-        let punto = ReglasCamara.puntoDeEnfoque(x: -50, y: 9_999, ancho: 400, alto: 800, orientacion: .horizontalDerecha)
+        let punto = ReglasCamaraPuerta.puntoDeEnfoque(x: -50, y: 9_999, ancho: 400, alto: 800, orientacion: .horizontalDerecha)
         XCTAssertEqual(punto.x, 0, accuracy: 0.001)
         XCTAssertEqual(punto.y, 1, accuracy: 0.001)
     }
 
     func testElZoomNuncaPasaDeLoQueLaCamaraAdmiteNiDeLoQueSeOfrece() {
-        XCTAssertEqual(ReglasCamara.limitarZoom(0.4, minimo: 1, maximo: 8), 1)
-        XCTAssertEqual(ReglasCamara.limitarZoom(3, minimo: 1, maximo: 8), 3)
-        XCTAssertEqual(ReglasCamara.limitarZoom(20, minimo: 1, maximo: 8), ReglasCamara.zoomMaximoOfrecido)
-        XCTAssertEqual(ReglasCamara.limitarZoom(5, minimo: 1, maximo: 2), 2)
+        XCTAssertEqual(ReglasCamaraPuerta.limitarZoom(0.4, minimo: 1, maximo: 8), 1)
+        XCTAssertEqual(ReglasCamaraPuerta.limitarZoom(3, minimo: 1, maximo: 8), 3)
+        XCTAssertEqual(ReglasCamaraPuerta.limitarZoom(20, minimo: 1, maximo: 8), ReglasCamaraPuerta.zoomMaximoOfrecido)
+        XCTAssertEqual(ReglasCamaraPuerta.limitarZoom(5, minimo: 1, maximo: 2), 2)
     }
 
     func testElBotonDeZoomDaSaltos() {
-        XCTAssertEqual(ReglasCamara.siguienteZoom(actual: 1, maximo: 8), 2)
-        XCTAssertEqual(ReglasCamara.siguienteZoom(actual: 2, maximo: 8), 3)
-        XCTAssertEqual(ReglasCamara.siguienteZoom(actual: 3, maximo: 8), 1)
-        XCTAssertEqual(ReglasCamara.siguienteZoom(actual: 1, maximo: 2), 2)
-        XCTAssertEqual(ReglasCamara.siguienteZoom(actual: 2, maximo: 2), 1)
-        XCTAssertEqual(ReglasCamara.siguienteZoom(actual: 1, maximo: 1), 1, "una cámara sin zoom se queda en 1×")
+        XCTAssertEqual(ReglasCamaraPuerta.siguienteZoom(actual: 1, maximo: 8), 2)
+        XCTAssertEqual(ReglasCamaraPuerta.siguienteZoom(actual: 2, maximo: 8), 3)
+        XCTAssertEqual(ReglasCamaraPuerta.siguienteZoom(actual: 3, maximo: 8), 1)
+        XCTAssertEqual(ReglasCamaraPuerta.siguienteZoom(actual: 1, maximo: 2), 2)
+        XCTAssertEqual(ReglasCamaraPuerta.siguienteZoom(actual: 2, maximo: 2), 1)
+        XCTAssertEqual(ReglasCamaraPuerta.siguienteZoom(actual: 1, maximo: 1), 1, "una cámara sin zoom se queda en 1×")
     }
 
     func testElPellizcoMultiplicaElZoomConElQueEmpezo() {
-        XCTAssertEqual(ReglasCamara.zoomPorPellizco(base: 2, escala: 1.5, minimo: 1, maximo: 8), 3, accuracy: 0.001)
-        XCTAssertEqual(ReglasCamara.zoomPorPellizco(base: 2, escala: 0.1, minimo: 1, maximo: 8), 1, accuracy: 0.001)
+        XCTAssertEqual(ReglasCamaraPuerta.zoomPorPellizco(base: 2, escala: 1.5, minimo: 1, maximo: 8), 3, accuracy: 0.001)
+        XCTAssertEqual(ReglasCamaraPuerta.zoomPorPellizco(base: 2, escala: 0.1, minimo: 1, maximo: 8), 1, accuracy: 0.001)
         XCTAssertEqual(
-            ReglasCamara.zoomPorPellizco(base: 4, escala: 5, minimo: 1, maximo: 8), ReglasCamara.zoomMaximoOfrecido, accuracy: 0.001
+            ReglasCamaraPuerta.zoomPorPellizco(base: 4, escala: 5, minimo: 1, maximo: 8), ReglasCamaraPuerta.zoomMaximoOfrecido, accuracy: 0.001
         )
     }
 
     func testLaEtiquetaDelZoom() {
-        XCTAssertEqual(ReglasCamara.etiquetaDeZoom(1), "1×")
-        XCTAssertEqual(ReglasCamara.etiquetaDeZoom(2), "2×")
-        XCTAssertEqual(ReglasCamara.etiquetaDeZoom(2.5), "2.5×")
+        XCTAssertEqual(ReglasCamaraPuerta.etiquetaDeZoom(1), "1×")
+        XCTAssertEqual(ReglasCamaraPuerta.etiquetaDeZoom(2), "2×")
+        XCTAssertEqual(ReglasCamaraPuerta.etiquetaDeZoom(2.5), "2.5×")
     }
 }
 

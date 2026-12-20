@@ -75,14 +75,14 @@ enum ControlCamaraPuerta {
     /// El zoom más grande que esta cámara ofrece (1 si no hay cámara).
     static var zoomMaximo: CGFloat {
         guard let d = dispositivo else { return 1 }
-        return ReglasCamara.limitarZoom(d.maxAvailableVideoZoomFactor, minimo: 1, maximo: ReglasCamara.zoomMaximoOfrecido)
+        return ReglasCamaraPuerta.limitarZoom(d.maxAvailableVideoZoomFactor, minimo: 1, maximo: ReglasCamaraPuerta.zoomMaximoOfrecido)
     }
 
     /// Pone el zoom pedido (dentro de lo que la cámara admite) y devuelve el que quedó.
     @discardableResult
     static func ponerZoom(_ pedido: CGFloat) -> CGFloat {
         guard let d = dispositivo else { return 1 }
-        let zoom = ReglasCamara.limitarZoom(pedido, minimo: d.minAvailableVideoZoomFactor, maximo: d.maxAvailableVideoZoomFactor)
+        let zoom = ReglasCamaraPuerta.limitarZoom(pedido, minimo: d.minAvailableVideoZoomFactor, maximo: d.maxAvailableVideoZoomFactor)
         do {
             try d.lockForConfiguration()
             defer { d.unlockForConfiguration() }

@@ -276,7 +276,7 @@ struct PuertaEscanerView: View {
                             let base: CGFloat = zoomDeInicio ?? zoom
                             if zoomDeInicio == nil { zoomDeInicio = zoom }
                             zoom = ControlCamaraPuerta.ponerZoom(
-                                ReglasCamara.zoomPorPellizco(
+                                ReglasCamaraPuerta.zoomPorPellizco(
                                     base: base, escala: CGFloat(valor.magnification), minimo: 1,
                                     maximo: ControlCamaraPuerta.zoomMaximo
                                 )
@@ -292,7 +292,7 @@ struct PuertaEscanerView: View {
     }
 
     private func enfocar(en lugar: CGPoint, tamano: CGSize) {
-        let punto: CGPoint = ReglasCamara.puntoDeEnfoque(
+        let punto: CGPoint = ReglasCamaraPuerta.puntoDeEnfoque(
             x: lugar.x, y: lugar.y, ancho: tamano.width, alto: tamano.height, orientacion: ControlCamaraPuerta.orientacion
         )
         ControlCamaraPuerta.enfocar(en: punto)
@@ -621,13 +621,13 @@ struct PuertaEscanerView: View {
         if !sinCamara {
             BotonPildoraPuerta(
                 icono: "plus.magnifyingglass",
-                rotulo: ReglasCamara.etiquetaDeZoom(zoom),
-                etiqueta: "Zoom de la cámara, ahora \(ReglasCamara.etiquetaDeZoom(zoom)). Toca para acercar",
+                rotulo: ReglasCamaraPuerta.etiquetaDeZoom(zoom),
+                etiqueta: "Zoom de la cámara, ahora \(ReglasCamaraPuerta.etiquetaDeZoom(zoom)). Toca para acercar",
                 activo: zoom > 1.05,
                 identificador: "puerta.zoom"
             ) {
                 zoom = ControlCamaraPuerta.ponerZoom(
-                    ReglasCamara.siguienteZoom(actual: zoom, maximo: ControlCamaraPuerta.zoomMaximo)
+                    ReglasCamaraPuerta.siguienteZoom(actual: zoom, maximo: ControlCamaraPuerta.zoomMaximo)
                 )
             }
         }
