@@ -754,7 +754,13 @@ export class AdminService {
   async requestRefund(
     orgId: string,
     orderId: string,
-    data: { reason?: string; amount?: number; notes?: string; requestedBy: string }
+    data: {
+      reason?: string;
+      amount?: number;
+      notes?: string;
+      requestedBy: string;
+      idempotencyKey?: string;
+    }
   ) {
     const order = await this.getOrder(orgId, orderId);
     return this.payments.createRefund({
@@ -763,6 +769,8 @@ export class AdminService {
       amount: data.amount,
       notes: data.notes,
       requestedBy: data.requestedBy,
+      organizationId: orgId,
+      idempotencyKey: data.idempotencyKey,
     });
   }
 

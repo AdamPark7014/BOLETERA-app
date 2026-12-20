@@ -1,3 +1,4 @@
+import { OrgAccessGuard } from '../auth/org-access.guard';
 import {
   Controller,
   Post,
@@ -9,6 +10,7 @@ import {
   Body,
   UseGuards,
   Query,
+  Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import {
@@ -339,13 +341,16 @@ export class EventManagementController {
 
   @Get('calendar/:month/:year')
   @Roles('PROMOTER', 'ADMIN')
+  @UseGuards(OrgAccessGuard)
   @ApiOperation({ summary: 'Get event calendar for month' })
   async getEventCalendar(
+    @Request() req: { scopedOrganizationId?: string | null },
     @CurrentUser('organizationId') orgId: string,
     @Param('month') month: number,
     @Param('year') year: number
   ) {
-    return await this.eventService.getEventCalendar(orgId, month, year);
+    // SUPER_ADMIN elige con ?organizationId= (20-12-2026); los demás, la suya.
+    return await this.eventService.getEventCalendar(req.scopedOrganizationId ?? orgId, month, year);
   }
 
   // ==================== BULK OPERATIONS ====================

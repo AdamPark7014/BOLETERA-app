@@ -314,13 +314,15 @@ export class PaymentController {
     @Param('orderId') orderId: string,
     @Body() dto: { reason: string; amount?: number; notes?: string },
     @Request() req: ScopedRequest,
-    @CurrentUser() user: { email?: string; sub?: string; id?: string }
+    @CurrentUser() user: { email?: string; sub?: string; id?: string },
+    @Headers('idempotency-key') idempotencyKey?: string
   ) {
     return await this.paymentService.createRefund({
       orderId,
       ...dto,
       organizationId: requireScope(req),
       requestedBy: user?.email || user?.sub || 'staff',
+      idempotencyKey,
     });
   }
 

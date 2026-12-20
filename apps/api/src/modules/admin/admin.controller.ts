@@ -10,7 +10,9 @@ import {
   Request,
   Res,
   UseGuards,
+  Headers,
 } from '@nestjs/common';
+import { OrgAccessGuard } from '../auth/org-access.guard';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PermissionKey } from '@boletera/shared';
 import { OrderStatus, SalesChannel } from '@prisma/client';
@@ -24,12 +26,23 @@ import { ResaleSellerPayoutService } from '../resale/resale-seller-payout.servic
 import { AdminService, type VenueWrite } from './admin.service';
 import { maskClabe } from '../orders/clabe';
 
+/**
+ * Organización de la petición (20-12-2026): la que resolvió OrgAccessGuard. SUPER_ADMIN puede
+ * elegir con `?organizationId=`; los demás siempre caen en la suya (el guard rechaza otra).
+ */
+function scopeOf(req: {
+  user?: { organizationId?: string | null };
+  scopedOrganizationId?: string | null;
+}): string {
+  return (req.scopedOrganizationId ?? req.user?.organizationId ?? '') as string;
+}
+
 /** Roles que liquidan reembolsos SPEI y necesitan la CLABE completa. */
 const CLABE_FULL_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'FINANCE']);
 
 @ApiTags('Admin')
 @Controller('admin')
-@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard, OrgAccessGuard)
 @ApiBearerAuth()
 export class AdminController {
   constructor(
@@ -41,13 +54,13 @@ export class AdminController {
   @Get('dashboard')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   dashboard(@Request() req: { user: { organizationId?: string } }) {
-    return this.admin.dashboard(req.user.organizationId!);
+    return this.admin.dashboard(scopeOf(req));
   }
 
   @Get('platform/overview')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   platformOverview(@Request() req: { user: { organizationId?: string } }) {
-    return this.admin.platformOverview(req.user.organizationId!);
+    return this.admin.platformOverview(scopeOf(req));
   }
 
   /**
@@ -55,7 +68,7 @@ export class AdminController {
    * lo mismo que antes: las 50 más recientes. `status` y `channel` deben ser valores del enum.
    */
   @Get('orders')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER', 'FINANCE')
   orders(
     @Request() req: { user: { organizationId?: string } },
     @Query('search') search?: string,
@@ -75,7 +88,7 @@ export class AdminController {
       throw new BadRequestException('channel inválido');
     }
     const parsedLimit = limit ? Number.parseInt(limit, 10) : undefined;
-    return this.admin.listOrders(req.user.organizationId!, {
+    return this.admin.listOrders(scopeOf(req), {
       search,
       status: status as OrderStatus | undefined,
       channel: channel as SalesChannel | undefined,
@@ -89,12 +102,12 @@ export class AdminController {
   }
 
   @Get('orders/:id')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER', 'FINANCE')
   async orderDetail(
     @Request() req: { user: { organizationId?: string; role?: string } },
     @Param('id') id: string
   ) {
-    const order = await this.admin.getOrder(req.user.organizationId!, id);
+    const order = await this.admin.getOrder(scopeOf(req), id);
     // La CLABE completa solo para quien paga el reembolso; el resto ve los últimos 4.
     if (CLABE_FULL_ROLES.has(req.user.role ?? '')) return order;
     return {
@@ -112,18 +125,20 @@ export class AdminController {
   refundOrder(
     @Request() req: { user: { organizationId?: string; email?: string; sub?: string } },
     @Param('id') id: string,
-    @Body() body: { reason?: string; amount?: number; notes?: string }
+    @Body() body: { reason?: string; amount?: number; notes?: string },
+    @Headers('idempotency-key') idempotencyKey?: string
   ) {
-    return this.admin.requestRefund(req.user.organizationId!, id, {
+    return this.admin.requestRefund(scopeOf(req), id, {
       ...body,
       requestedBy: req.user.email || req.user.sub || 'staff',
+      idempotencyKey,
     });
   }
 
   @Post('orders/:id/resend-email')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   resendEmail(@Request() req: { user: { organizationId?: string } }, @Param('id') id: string) {
-    return this.admin.resendOrderEmail(req.user.organizationId!, id);
+    return this.admin.resendOrderEmail(scopeOf(req), id);
   }
 
   @Post('orders/:id/cancel')
@@ -134,7 +149,7 @@ export class AdminController {
     @Body() body: { reason?: string }
   ) {
     return this.admin.cancelOrderForOrg(
-      req.user.organizationId!,
+      scopeOf(req),
       id,
       String(body?.reason || 'Admin cancel').slice(0, 300),
       req.user.sub
@@ -144,7 +159,7 @@ export class AdminController {
   @Get('payouts')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
   payouts(@Request() req: { user: { organizationId?: string } }) {
-    return this.admin.listPayouts(req.user.organizationId!);
+    return this.admin.listPayouts(scopeOf(req));
   }
 
   @Post('payouts/:payoutId/process')
@@ -154,7 +169,7 @@ export class AdminController {
     @Param('payoutId') payoutId: string,
     @Body() body: { referenceId?: string }
   ) {
-    return this.admin.markPayoutProcessing(req.user.organizationId!, payoutId, body.referenceId);
+    return this.admin.markPayoutProcessing(scopeOf(req), payoutId, body.referenceId);
   }
 
   @Post('payouts/:payoutId/complete')
@@ -164,19 +179,19 @@ export class AdminController {
     @Param('payoutId') payoutId: string,
     @Body() body: { referenceId: string }
   ) {
-    return this.admin.markPayoutCompleted(req.user.organizationId!, payoutId, body.referenceId);
+    return this.admin.markPayoutCompleted(scopeOf(req), payoutId, body.referenceId);
   }
 
   @Get('events')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   events(@Request() req: { user: { organizationId?: string } }) {
-    return this.admin.listEvents(req.user.organizationId!);
+    return this.admin.listEvents(scopeOf(req));
   }
 
   @Get('venues')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   venues(@Request() req: { user: { organizationId?: string } }) {
-    return this.admin.listVenues(req.user.organizationId!);
+    return this.admin.listVenues(scopeOf(req));
   }
 
   @Post('venues')
@@ -185,7 +200,7 @@ export class AdminController {
     @Request() req: { user: { organizationId?: string; sub?: string } },
     @Body() body: VenueWrite
   ) {
-    return this.admin.createVenue(req.user.organizationId!, body ?? {}, req.user.sub);
+    return this.admin.createVenue(scopeOf(req), body ?? {}, req.user.sub);
   }
 
   @Patch('venues/:id')
@@ -195,13 +210,13 @@ export class AdminController {
     @Param('id') id: string,
     @Body() body: VenueWrite
   ) {
-    return this.admin.updateVenue(req.user.organizationId!, id, body, req.user.sub);
+    return this.admin.updateVenue(scopeOf(req), id, body, req.user.sub);
   }
 
   @Get('branding')
   @Roles('ADMIN', 'SUPER_ADMIN')
   getBranding(@Request() req: { user: { organizationId?: string } }) {
-    return this.admin.getTheme(req.user.organizationId!);
+    return this.admin.getTheme(scopeOf(req));
   }
 
   @Post('branding')
@@ -210,13 +225,13 @@ export class AdminController {
     @Request() req: { user: { organizationId?: string } },
     @Body() body: { primaryColor?: string; logoUrl?: string; subdomain?: string }
   ) {
-    return this.admin.updateTheme(req.user.organizationId!, body);
+    return this.admin.updateTheme(scopeOf(req), body);
   }
 
   @Get('site-content')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
   getSiteContent(@Request() req: { user: { organizationId?: string } }) {
-    return this.admin.getSiteContent(req.user.organizationId!);
+    return this.admin.getSiteContent(scopeOf(req));
   }
 
   @Post('site-content')
@@ -225,7 +240,7 @@ export class AdminController {
     @Request() req: { user: { organizationId?: string } },
     @Body() body: { siteContent: unknown }
   ) {
-    return this.admin.updateSiteContent(req.user.organizationId!, body.siteContent);
+    return this.admin.updateSiteContent(scopeOf(req), body.siteContent);
   }
 
   @Get('reports/sales')
@@ -235,7 +250,7 @@ export class AdminController {
     @Query('from') from?: string,
     @Query('to') to?: string
   ) {
-    return this.admin.salesReport(req.user.organizationId!, from, to);
+    return this.admin.salesReport(scopeOf(req), from, to);
   }
 
   @Post('venues/suggest-layout')
@@ -249,7 +264,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Operational health checks scoped to organization' })
   reconciliationHealth(@Request() req: { user: { organizationId?: string } }) {
     return this.reconciliation.runHealthChecks({
-      organizationId: req.user.organizationId,
+      organizationId: scopeOf(req),
     });
   }
 
@@ -262,7 +277,7 @@ export class AdminController {
     @Query('from') from?: string,
     @Query('to') to?: string
   ) {
-    return this.resaleSellerPayouts.list(req.user.organizationId!, { status, from, to });
+    return this.resaleSellerPayouts.list(scopeOf(req), { status, from, to });
   }
 
   @Post('resale/seller-payouts/:id/paid')
@@ -274,7 +289,7 @@ export class AdminController {
     @Body() body: { reference: string; paidAt?: string }
   ) {
     return this.resaleSellerPayouts.markPaid(
-      req.user.organizationId!,
+      scopeOf(req),
       id,
       { id: req.user.sub || req.user.id || 'unknown', role: req.user.role },
       body ?? { reference: '' }
@@ -291,7 +306,7 @@ export class AdminController {
     @Query('to') to?: string,
     @Res({ passthrough: true }) res?: { setHeader: (k: string, v: string) => void }
   ) {
-    const csv = await this.resaleSellerPayouts.exportCsv(req.user.organizationId!, {
+    const csv = await this.resaleSellerPayouts.exportCsv(scopeOf(req), {
       status,
       from,
       to,

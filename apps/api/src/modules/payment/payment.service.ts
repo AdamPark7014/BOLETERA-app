@@ -1306,6 +1306,19 @@ export class PaymentService {
     return result;
   }
 
+  /**
+   * Reembolso por el gateway (panel y app).
+   *
+   * Auditoría de dinero 20-12-2026 (hilo de la app):
+   * - Antes no tenía candado: dos clics devolvían dos veces. Ahora el importe se RESERVA primero
+   *   (fila `Refund` PENDING) bajo `SELECT … FOR UPDATE` de la orden, así que el segundo clic ve
+   *   lo ya comprometido; con la misma `Idempotency-Key` devuelve el primer reembolso.
+   * - Sin importe devolvía todo lo cobrado aunque ya hubiera parciales; ahora devuelve lo que
+   *   queda y no acepta más de lo que queda.
+   * - «Completo» suma lo ya devuelto: el último parcial que cubre el cobro libera los boletos y
+   *   el aviso ya no dice «parcial».
+   * La llamada a Banorte va FUERA de la transacción (red), sobre la reserva ya guardada.
+   */
   async createRefund(data: {
     orderId: string;
     reason: string;
@@ -1314,46 +1327,151 @@ export class PaymentService {
     requestedBy?: string;
     /** When set (non-SUPER_ADMIN scope), order must belong to this org. */
     organizationId?: string | null;
+    /** Cabecera `Idempotency-Key`: el mismo envío repetido devuelve el primer reembolso. */
+    idempotencyKey?: string | null;
   }) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: data.orderId },
-      include: { payment: true },
-    });
-    if (!order?.payment) throw new BadRequestException('No payment found');
-    if (data.organizationId && order.organizationId !== data.organizationId) {
-      throw new ForbiddenException('Organization access denied');
-    }
-    if (order.status !== OrderStatus.COMPLETED && order.status !== OrderStatus.PARTIALLY_REFUNDED) {
-      throw new BadRequestException('Only completed orders can be refunded');
-    }
-
-    /*
-     * Se devuelve lo COBRADO, no lo facturado. Desde F1-05 `Payment.amount` es
-     * el importe liquidado por el banco y puede diferir de `Order.totalAmount`
-     * (cobro parcial detectado en modo observación); devolver el total en ese
-     * caso regalaría la diferencia.
-     */
-    const chargedAmount = Number(order.payment.amount);
-    const refundAmount = data.amount ?? chargedAmount;
-    const result = await this.banorte.refund(order.payment.externalId, refundAmount);
     const requestedBy = data.requestedBy ?? 'admin';
+    const idempotencyKey = data.idempotencyKey?.trim().slice(0, 200) || null;
+    if (data.amount !== undefined && data.amount !== null) {
+      if (typeof data.amount !== 'number' || !Number.isFinite(data.amount) || data.amount <= 0) {
+        throw new BadRequestException('El importe del reembolso debe ser positivo');
+      }
+    }
 
-    const refund = await this.prisma.refund.create({
-      data: {
-        orderId: data.orderId,
-        amount: refundAmount,
-        reason: 'CUSTOMER_REQUEST',
-        status: result.success ? 'COMPLETED' : 'PENDING',
-        requestedBy,
-        processedAt: result.success ? new Date() : undefined,
-        notes:
-          data.notes ||
-          result.error ||
-          (result.success
-            ? 'Refund completed via Banorte'
-            : 'Pending manual Banorte portal refund — call POST /payments/refunds/:id/complete when done'),
-      },
+    const reserved = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${data.orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({
+        where: { id: data.orderId },
+        include: {
+          payment: true,
+          refunds: { select: { id: true, amount: true, status: true } },
+        },
+      });
+      if (!order?.payment) throw new BadRequestException('No payment found');
+      if (data.organizationId && order.organizationId !== data.organizationId) {
+        throw new ForbiddenException('Organization access denied');
+      }
+
+      if (idempotencyKey) {
+        const seen = await tx.auditEvent.findFirst({
+          where: {
+            action: 'REFUND_RESERVED',
+            entityType: 'Refund',
+            organizationId: order.organizationId,
+            metadata: { path: ['idempotencyKey'], equals: idempotencyKey },
+          },
+          select: { entityId: true },
+        });
+        if (seen?.entityId) {
+          const previous = await tx.refund.findUnique({ where: { id: seen.entityId } });
+          if (previous && previous.orderId === order.id) return { replay: previous } as const;
+          throw new BadRequestException('Esa Idempotency-Key ya se usó en otra orden');
+        }
+      }
+
+      if (
+        order.status !== OrderStatus.COMPLETED &&
+        order.status !== OrderStatus.PARTIALLY_REFUNDED
+      ) {
+        throw new BadRequestException('Only completed orders can be refunded');
+      }
+
+      /*
+       * Se devuelve lo COBRADO, no lo facturado. Desde F1-05 `Payment.amount` es
+       * el importe liquidado por el banco y puede diferir de `Order.totalAmount`.
+       */
+      const charged = new Decimal(order.payment.amount);
+      const { committed, remaining } = this.refundableAmount(charged, order.refunds);
+      if (remaining.lessThanOrEqualTo(SETTLEMENT_TOLERANCE)) {
+        throw new BadRequestException(
+          `La orden ${order.publicId} ya tiene comprometido todo lo cobrado (${committed} de ${charged})`
+        );
+      }
+      const amount =
+        data.amount !== undefined && data.amount !== null ? new Decimal(data.amount) : remaining;
+      if (amount.minus(remaining).greaterThan(SETTLEMENT_TOLERANCE)) {
+        throw new BadRequestException(
+          `El reembolso (${amount}) excede lo pendiente de devolver (${remaining}) sobre un cobro de ${charged}`
+        );
+      }
+      const refund = await tx.refund.create({
+        data: {
+          orderId: order.id,
+          amount,
+          reason: 'CUSTOMER_REQUEST',
+          status: RefundStatus.PENDING,
+          requestedBy,
+          notes: data.notes || 'Reservado: procesando con Banorte',
+        },
+      });
+      await tx.auditEvent.create({
+        data: {
+          action: 'REFUND_RESERVED',
+          entityType: 'Refund',
+          entityId: refund.id,
+          organizationId: order.organizationId,
+          metadata: {
+            orderId: order.id,
+            amount: amount.toString(),
+            chargedAmount: charged.toString(),
+            previouslyCommitted: committed.toString(),
+            requestedBy,
+            ...(idempotencyKey ? { idempotencyKey } : {}),
+          },
+        },
+      });
+      return { refund, order, charged } as const;
     });
+
+    if ('replay' in reserved) {
+      const previous = reserved.replay;
+      return {
+        refund: previous,
+        banorte: null,
+        replayed: true,
+        nextStep:
+          previous.status === RefundStatus.PENDING
+            ? `Process refund in Banorte portal, then POST /api/v1/payments/refunds/${previous.id}/complete`
+            : null,
+      };
+    }
+
+    const { order, charged } = reserved;
+    const refundAmount = Number(reserved.refund.amount);
+    const result = await this.banorte.refund(order.payment!.externalId, refundAmount);
+
+    let refund = reserved.refund;
+    if (result.success) {
+      const claimed = await this.prisma.refund.updateMany({
+        where: { id: refund.id, status: RefundStatus.PENDING },
+        data: {
+          status: RefundStatus.COMPLETED,
+          processedAt: new Date(),
+          processedBy: requestedBy,
+          notes: data.notes || 'Refund completed via Banorte',
+        },
+      });
+      refund = (await this.prisma.refund.findUnique({ where: { id: refund.id } })) ?? refund;
+      if (claimed.count === 1) {
+        // «Completo» = lo ya DEVUELTO (otros COMPLETED) + este cubre lo cobrado.
+        const full = await this.isFullyRefunded(order.id, charged);
+        await this.applyRefundInventory(order.id, full);
+        await this.notifyRefund(order.id, order.buyerEmail, refundAmount, {
+          reason: data.reason,
+          partial: !full,
+        });
+      }
+    } else {
+      refund = await this.prisma.refund.update({
+        where: { id: refund.id },
+        data: {
+          notes:
+            data.notes ||
+            result.error ||
+            'Pending manual Banorte portal refund — call POST /payments/refunds/:id/complete when done',
+        },
+      });
+    }
 
     await this.prisma.auditEvent.create({
       data: {
@@ -1371,18 +1489,6 @@ export class PaymentService {
       },
     });
 
-    if (result.success) {
-      // "Completa" es respecto de lo cobrado: es lo que libera el inventario.
-      const fullRefund = refundAmount >= chargedAmount;
-      await this.applyRefundInventory(order.id, fullRefund);
-      // Avisar al comprador NO era opcional y no lo hacía nadie: se le
-      // devolvía el dinero y se le anulaban los boletos en silencio.
-      await this.notifyRefund(order.id, order.buyerEmail, refundAmount, {
-        reason: data.reason,
-        partial: !fullRefund,
-      });
-    }
-
     return {
       refund,
       banorte: result,
@@ -1392,6 +1498,17 @@ export class PaymentService {
           refund.id +
           '/complete',
     };
+  }
+
+  /** Lo devuelto de verdad (COMPLETED) ya cubre lo cobrado. */
+  private async isFullyRefunded(orderId: string, charged: Decimal): Promise<boolean> {
+    const done = await this.prisma.refund.aggregate({
+      _sum: { amount: true },
+      where: { orderId, status: RefundStatus.COMPLETED },
+    });
+    return new Decimal(done._sum.amount ?? 0).greaterThanOrEqualTo(
+      charged.minus(SETTLEMENT_TOLERANCE)
+    );
   }
 
   /** After staff completes Banorte portal refund, finalize order + inventory. */
@@ -1416,28 +1533,21 @@ export class PaymentService {
     if (refund.status === 'COMPLETED') {
       return { refund, alreadyCompleted: true };
     }
+    if (refund.status !== 'PENDING') {
+      throw new BadRequestException(
+        `El reembolso está en estado ${refund.status}; no se puede cerrar`
+      );
+    }
 
-    /*
-     * "Completo" se mide contra lo COBRADO (`Payment.amount`), no contra
-     * `Order.totalAmount`: desde F1-05 pueden diferir y comparar con el total
-     * facturado dejaba sin liberar el inventario de una devolución que sí era
-     * total. Y se suman los reembolsos ya comprometidos de la misma orden: dos
-     * parciales que juntos cubren el cobro también liberan butacas.
-     */
     const charged = refund.order.payment
       ? new Decimal(refund.order.payment.amount)
       : new Decimal(refund.order.totalAmount);
-    const { committed } = this.refundableAmount(
-      charged,
-      refund.order.refunds.filter((r) => r.id !== refundId)
-    );
-    const full = committed
-      .plus(refund.amount)
-      .greaterThanOrEqualTo(charged.minus(SETTLEMENT_TOLERANCE));
-    const updated = await this.prisma.refund.update({
-      where: { id: refundId },
+    // Cierre atómico: si dos personas lo cierran a la vez, solo una pasa (20-12-2026). La otra
+    // recibe alreadyCompleted y no repite el aviso ni el inventario.
+    const claimed = await this.prisma.refund.updateMany({
+      where: { id: refundId, status: RefundStatus.PENDING },
       data: {
-        status: 'COMPLETED',
+        status: RefundStatus.COMPLETED,
         processedBy,
         processedAt: new Date(),
         notes: [refund.notes, banorteReference ? `Banorte ref: ${banorteReference}` : null]
@@ -1445,6 +1555,16 @@ export class PaymentService {
           .join(' | '),
       },
     });
+    const updated = await this.prisma.refund.findUnique({ where: { id: refundId } });
+    if (claimed.count === 0) {
+      return { refund: updated ?? refund, alreadyCompleted: true };
+    }
+
+    /*
+     * "Completo" se mide contra lo COBRADO y con lo ya DEVUELTO (COMPLETED, este incluido):
+     * dos parciales que juntos cubren el cobro también liberan butacas.
+     */
+    const full = await this.isFullyRefunded(refund.orderId, charged);
 
     await this.applyRefundInventory(refund.orderId, full);
 
@@ -1463,7 +1583,7 @@ export class PaymentService {
       },
     });
 
-    return { refund: updated, inventoryReleased: true };
+    return { refund: updated, inventoryReleased: full };
   }
 
   /**
@@ -1600,64 +1720,67 @@ export class PaymentService {
     /** Si viene, la orden debe pertenecer a esa organización (aislamiento multi-tenant). */
     organizationId?: string;
   }) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: data.orderId },
-      include: { payment: true, refunds: { select: { amount: true, status: true } } },
+    // Candado por orden (20-12-2026): dos asientos simultáneos no pasan los dos la validación.
+    const locked = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${data.orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({
+        where: { id: data.orderId },
+        include: { payment: true, refunds: { select: { amount: true, status: true } } },
+      });
+      if (!order) throw new NotFoundException('Order not found');
+      // Mismo 404 que "no existe": no se confirma la existencia de órdenes ajenas.
+      if (data.organizationId && order.organizationId !== data.organizationId) {
+        throw new NotFoundException('Order not found');
+      }
+      if (!order.payment) {
+        throw new BadRequestException('La orden no tiene cobro asentado: no hay nada que devolver');
+      }
+      if (
+        order.status !== OrderStatus.COMPLETED &&
+        order.status !== OrderStatus.PARTIALLY_REFUNDED &&
+        order.status !== OrderStatus.PENDING_REFUND
+      ) {
+        throw new BadRequestException(
+          `La orden ${order.publicId} está en estado ${order.status}; solo se reembolsa lo cobrado`
+        );
+      }
+
+      const charged = new Decimal(order.payment.amount);
+      const { committed, remaining } = this.refundableAmount(charged, order.refunds);
+      if (remaining.lessThanOrEqualTo(SETTLEMENT_TOLERANCE)) {
+        throw new BadRequestException(
+          `La orden ${order.publicId} ya tiene comprometido todo lo cobrado (${committed} de ${charged})`
+        );
+      }
+
+      const refundAmount = data.amount !== undefined ? new Decimal(data.amount) : remaining;
+      if (refundAmount.lessThanOrEqualTo(0)) {
+        throw new BadRequestException('El importe del reembolso debe ser positivo');
+      }
+      if (refundAmount.minus(remaining).greaterThan(SETTLEMENT_TOLERANCE)) {
+        throw new BadRequestException(
+          `El reembolso (${refundAmount}) excede lo pendiente de devolver (${remaining}) ` +
+            `sobre un cobro liquidado de ${charged}`
+        );
+      }
+
+      const refund = await tx.refund.create({
+        data: {
+          orderId: order.id,
+          amount: refundAmount,
+          reason: data.reason ?? 'CUSTOMER_REQUEST',
+          status: RefundStatus.COMPLETED,
+          requestedBy: data.requestedBy,
+          processedBy: data.requestedBy,
+          processedAt: new Date(),
+          notes: data.notes ?? 'Reembolso liquidado fuera del gateway y asentado por staff',
+        },
+      });
+      return { order, charged, committed, refundAmount, refund };
     });
-    if (!order) throw new NotFoundException('Order not found');
-    // Mismo 404 que "no existe": no se confirma la existencia de órdenes ajenas.
-    if (data.organizationId && order.organizationId !== data.organizationId) {
-      throw new NotFoundException('Order not found');
-    }
-    if (!order.payment) {
-      throw new BadRequestException('La orden no tiene cobro asentado: no hay nada que devolver');
-    }
-    if (
-      order.status !== OrderStatus.COMPLETED &&
-      order.status !== OrderStatus.PARTIALLY_REFUNDED &&
-      order.status !== OrderStatus.PENDING_REFUND
-    ) {
-      throw new BadRequestException(
-        `La orden ${order.publicId} está en estado ${order.status}; solo se reembolsa lo cobrado`
-      );
-    }
-
-    const charged = new Decimal(order.payment.amount);
-    const { committed, remaining } = this.refundableAmount(charged, order.refunds);
-    if (remaining.lessThanOrEqualTo(SETTLEMENT_TOLERANCE)) {
-      throw new BadRequestException(
-        `La orden ${order.publicId} ya tiene comprometido todo lo cobrado (${committed} de ${charged})`
-      );
-    }
-
-    const refundAmount = data.amount !== undefined ? new Decimal(data.amount) : remaining;
-    if (refundAmount.lessThanOrEqualTo(0)) {
-      throw new BadRequestException('El importe del reembolso debe ser positivo');
-    }
-    if (refundAmount.minus(remaining).greaterThan(SETTLEMENT_TOLERANCE)) {
-      throw new BadRequestException(
-        `El reembolso (${refundAmount}) excede lo pendiente de devolver (${remaining}) ` +
-          `sobre un cobro liquidado de ${charged}`
-      );
-    }
-
-    // "Completo" es respecto de lo COBRADO, y es lo único que libera butacas.
-    const fullRefund = committed
-      .plus(refundAmount)
-      .greaterThanOrEqualTo(charged.minus(SETTLEMENT_TOLERANCE));
-
-    const refund = await this.prisma.refund.create({
-      data: {
-        orderId: order.id,
-        amount: refundAmount,
-        reason: data.reason ?? 'CUSTOMER_REQUEST',
-        status: RefundStatus.COMPLETED,
-        requestedBy: data.requestedBy,
-        processedBy: data.requestedBy,
-        processedAt: new Date(),
-        notes: data.notes ?? 'Reembolso liquidado fuera del gateway y asentado por staff',
-      },
-    });
+    const { order, charged, committed, refundAmount, refund } = locked;
+    // "Completo" = lo DEVUELTO (COMPLETED, este incluido) cubre lo cobrado: libera butacas.
+    const fullRefund = await this.isFullyRefunded(order.id, charged);
 
     await this.applyRefundInventory(order.id, fullRefund);
 
