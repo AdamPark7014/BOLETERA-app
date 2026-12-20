@@ -374,11 +374,11 @@ function OrdersList({
       {/* En el teléfono las tres cifras caben en una línea y la lista sube (revisor r4: «0 órdenes al abrir»). */}
       {/* La suma es de las órdenes cargadas, no de todo el historial: se dice (revisión r11: el total no decía de
           qué periodo era y no cuadraba con Tablero ni Reportes). */}
+      {/* Sin dinero: la suma de las órdenes cargadas no era el total de nada (revisión r14); el total con periodo
+          vive en Reportes y aquí se enlaza. */}
       <p className={styles.phoneSummary}>
-        Últimas {formatCount(orders.length)} órdenes: {formatCount(completedCount)} completadas,{' '}
-        {totals.length > 0
-          ? `${totals.map(([cur, amount]) => formatMoney(amount, cur).replace(/\.\d{2}(?=\s|$)/, '')).join(' y ')} cobrados`
-          : 'sin cobros'}
+        {formatCount(completedCount)} de {formatCount(orders.length)} completadas ·{' '}
+        <Link href="/reports">Ver ventas ›</Link>
       </p>
       <div
         className={`${styles.kpis} ${styles.kpisDesk}`}
