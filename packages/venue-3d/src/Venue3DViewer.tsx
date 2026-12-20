@@ -162,6 +162,11 @@ export interface Venue3DViewerProps {
   gaZones?: GaZone3D[];
   /** Tocar el piso de una zona de pie (pista general) la elige para comprar por cantidad. */
   onPickGaZone?: (zone: GaZone3D) => void;
+  /**
+   * Nivel de detalle fijo (la app móvil lo elige y lo baja si el teléfono no da los cuadros). Sin él se detecta
+   * según el equipo, como siempre.
+   */
+  quality?: RenderQuality;
 }
 
 function resolveHeatDefault(heatDefault?: boolean | Venue3DHeatMode): Venue3DHeatMode {
@@ -988,15 +993,16 @@ export function Venue3DViewer({
   onHeatModeChange,
   gaZones,
   onPickGaZone,
+  quality: qualityProp,
 }: Venue3DViewerProps) {
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [quality, setQuality] = useState<RenderQuality>('medium');
   const [animate, setAnimate] = useState(true);
   useEffect(() => {
-    setQuality(detectQuality(!chrome || height < 360));
+    setQuality(qualityProp ?? detectQuality(!chrome || height < 360));
     setAnimate(!prefersReducedMotion());
-  }, [chrome, height]);
+  }, [chrome, height, qualityProp]);
   const [view, setView] = useState<Venue3DView>('libre');
   // Desde qué asiento se mira (no siempre el último elegido) y los anteriores, para poder regresar a ellos.
   const [viewSeatId, setViewSeatId] = useState<string | null>(null);

@@ -47,6 +47,8 @@
     "tokens:movil:check": "node scripts/tokens/gen-mobile-tokens.mjs --check",
     "iconos:movil": "node scripts/tokens/gen-iconos-movil.mjs",
     "iconos:movil:check": "node scripts/tokens/gen-iconos-movil.mjs --check",
+    "visor3d:movil": "node apps/mobile-native/visor3d/build.mjs",
+    "visor3d:movil:check": "node apps/mobile-native/visor3d/build.mjs --check",
     "lint:movil": "node scripts/tokens/lint-movil.mjs",
     "check-movil": "pnpm run tokens:movil:check && pnpm run iconos:movil:check && pnpm run lint:movil",
     "load:all-in-pricing": "node e2e/load/all-in-pricing.mjs",

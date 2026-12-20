@@ -16,3 +16,9 @@ apps/mobile-native/android/.kotlin/
 .cursor/
 # Generado por scripts/tokens/gen-iconos-movil.mjs (tablas que Prettier realinearía).
 apps/mobile-native/ICONOS.md
+# Visor 3D de las apps: bundle generado por `pnpm visor3d:movil` y datos de demostración generados.
+apps/mobile-native/android/app/src/main/assets/visor3d/
+apps/mobile-native/android/app/src/debug/assets/visor3d-demo/
+apps/mobile-native/ios/Resources/Visor3D/
+apps/mobile-native/visor3d/demo/
+apps/mobile-native/visor3d/.salida/

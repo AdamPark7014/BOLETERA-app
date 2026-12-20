@@ -1,0 +1,52 @@
+/*
+ * Marco de la página del visor móvil. Los colores del fondo son los de SISTEMA-V2 (canvas Noche y Marfil): la
+ * escena 3D es siempre nocturna (luces de sala sobre negro), así que el tema solo cambia lo que rodea a la escena
+ * (fondo de carga, esquinas redondeadas que recorta la app).
+ */
+:root {
+  --fondo: #050506;
+  /* El visor de la web pinta su caja con estos tokens: aquí van sin borde y sin esquinas. */
+  --ink: #0a0a0d;
+  --line: transparent;
+  --r-m: 0;
+  color-scheme: dark;
+}
+:root[data-tema='marfil'] {
+  --fondo: #f7f6f3;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#raiz {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--fondo);
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+canvas {
+  touch-action: none;
+  outline: none;
+}
+
+/*
+ * Los controles son de la app: ninguna barra de la web debe asomar. Con el «chrome» apagado el visor ya esconde sus
+ * barras de arriba y de abajo; quedan la barra «Vista desde el asiento» y la etiqueta «N elegidos». Las clases del
+ * visor salen minificadas (módulos CSS), por eso se apuntan por estructura y por rol, no por nombre.
+ */
+[data-chrome='off'] > [role='toolbar'],
+[data-chrome='off'] > div > span {
+  display: none !important;
+}
