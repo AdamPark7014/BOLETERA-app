@@ -534,7 +534,7 @@ function ScannerBody() {
                 <p className={styles.idleText}>
                   {eventId
                     ? 'Usa el lector, la cámara o escribe el código y pulsa Enter.'
-                    : 'Sólo entran boletos de la función elegida.'}
+                    : 'Solo entran boletos de la función elegida.'}
                 </p>
               </>
             ) : (
@@ -732,7 +732,7 @@ function ScannerBody() {
             {!online ? (
               <p className={styles.quiet}>
                 Sin red los escaneos no se validan: se guardan y se revisan al volver la conexión.
-                Sólo se detectan repetidos de esta misma puerta.
+                Solo se detectan repetidos de esta misma puerta.
               </p>
             ) : null}
           </div>

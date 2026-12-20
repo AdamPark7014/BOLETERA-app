@@ -834,7 +834,7 @@ $border: var(--bl-gray-300);
   }
 
   /* La cámara es la acción principal de la puerta: dorado, a lo ancho, 56 px. */
-  .camera :global(button) {
+  .camera.camera :global(button) {
     width: 100%;
     min-height: 56px;
     border: 0;
@@ -846,5 +846,44 @@ $border: var(--bl-gray-300);
   .nextBtn {
     width: 100%;
     min-height: 52px;
+  }
+
+  /* Revisor r3: el título y la espera usan la letra del panel; la letra de cartel queda solo para el veredicto
+     (VÁLIDO / NO ENTRA), que se lee a un brazo de distancia. */
+  /* El código a mano: campo a lo ancho y «Validar» debajo, del mismo ancho (antes una burbuja de 80 px). */
+  .scanRow {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .scanRow .validate {
+    width: 100%;
+    min-height: 52px;
+    border-radius: 14px;
+  }
+
+  .gateTitle,
+  .idleTitle {
+    font-family: inherit;
+    font-stretch: normal;
+    font-weight: 700;
+    text-transform: none;
+    line-height: 1.15;
+  }
+
+  .gateTitle {
+    font-size: 28px;
+  }
+
+  .idleTitle {
+    font-size: 20px;
+  }
+
+  /* Sin función elegida la cámara se ve apagada pero legible, no gris sobre gris. */
+  .camera.camera :global(button):disabled {
+    border: 0;
+    background: rgba(214, 178, 122, 0.35);
+    color: rgba(18, 14, 8, 0.85);
+    opacity: 1;
   }
 }
