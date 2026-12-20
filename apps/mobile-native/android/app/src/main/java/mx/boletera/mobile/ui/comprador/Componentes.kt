@@ -273,7 +273,7 @@ fun PrecioDesde(e: EventoCard, modifier: Modifier = Modifier) {
 fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
     val escala = escalaDeLetra()
     val grande = letraGrande()
-    val a = ancho ?: Adaptable.anchoTarjeta(escala, anchoDePantallaDp())
+    val a = ancho ?: Adaptable.anchoCartel(anchoDePantallaDp())
     val tinta = remember(e.id, e.categoria) { tintaDeEvento(e.categoria, e.id) }
     Column(
         Modifier
@@ -286,6 +286,7 @@ fun TarjetaCarrusel(e: EventoCard, onClick: () -> Unit, ancho: Dp? = null) {
                 e.imagen, tinta,
                 Modifier.fillMaxWidth().height(a * 4f / 3f).clip(RoundedCornerShape(BtRadio.Md)),
                 anchoPx = 480,
+                titulo = e.titulo,
             )
             InsigniaFecha(e.inicio, Modifier.align(Alignment.TopStart).padding(Esp.S))
         }
@@ -364,7 +365,7 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
 
 @Composable
 fun CarruselEventos(eventos: List<EventoCard>, onAbrir: (EventoCard) -> Unit, contentPadding: PaddingValues = PaddingValues(horizontal = MedidasComprador.MargenH)) {
-    LazyRow(contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
+    LazyRow(contentPadding = contentPadding, horizontalArrangement = Arrangement.spacedBy(Esp.M - Esp.Mini)) {
         items(eventos, key = { it.id }) { e -> TarjetaCarrusel(e, onClick = { onAbrir(e) }) }
     }
 }
@@ -446,7 +447,7 @@ fun CajaEsqueleto(modifier: Modifier = Modifier, radio: Dp = 12.dp) {
 /** Un carril de tres tarjetas que todavía no llegan. */
 @Composable
 fun EsqueletoCarril(titulo: Boolean = true) {
-    val a = Adaptable.anchoTarjeta(escalaDeLetra(), anchoDePantallaDp())
+    val a = Adaptable.anchoCartel(anchoDePantallaDp())
     Column(Modifier.semantics { contentDescription = "Cargando eventos" }) {
         if (titulo) {
             CajaEsqueleto(Modifier.padding(start = MedidasComprador.MargenH, top = Esp.M, bottom = Esp.S + Esp.Mini).width(140.dp).height(20.dp), radio = 6.dp)
@@ -454,7 +455,7 @@ fun EsqueletoCarril(titulo: Boolean = true) {
         Row(Modifier.padding(horizontal = MedidasComprador.MargenH), horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
             repeat(3) {
                 Column(Modifier.width(a)) {
-                    CajaEsqueleto(Modifier.fillMaxWidth().height(a * 0.65f), radio = 14.dp)
+                    CajaEsqueleto(Modifier.fillMaxWidth().height(a * 4f / 3f), radio = 16.dp)
                     CajaEsqueleto(Modifier.padding(top = Esp.S).width(120.dp).height(14.dp), radio = 5.dp)
                     CajaEsqueleto(Modifier.padding(top = Esp.S).width(80.dp).height(12.dp), radio = 5.dp)
                 }

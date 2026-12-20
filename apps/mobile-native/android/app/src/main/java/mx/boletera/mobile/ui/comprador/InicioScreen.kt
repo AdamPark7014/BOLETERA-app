@@ -1,62 +1,86 @@
 package mx.boletera.mobile.ui.comprador
 
-import android.widget.Toast
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.conPunto
-import mx.boletera.mobile.ui.Fuentes
+import mx.boletera.mobile.ui.BtLetra
+import mx.boletera.mobile.ui.BtRadio
+import mx.boletera.mobile.ui.BtTemas
+import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
-import mx.boletera.mobile.ui.comun.EleccionBT
+import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.comun.EleccionBT
 import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.OpcionHoja
+import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.negrita
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
-import mx.boletera.mobile.ui.comun.Ph
-
-private val FondoCampo = MedidasComprador.FondoTarjeta
-private val BordeCampo = MedidasComprador.BordeTarjeta
 
 /**
- * Inicio del comprador (maqueta «3 · Comprador: Inicio»): saludo con el nombre y la ciudad, búsqueda con
- * micrófono, «Tu boleto de hoy» cuando toca, el carrusel de destacados, filtros y carriles que no se
- * repiten. Con el teléfono horizontal: el carrusel a la izquierda y los carriles a la derecha.
+ * Inicio del comprador, v2 (SISTEMA-V2 §5.1): UN héroe a sangre con el cartel, el sobretítulo de la fecha en oro, el nombre
+ * del evento, «desde $…» en blanco y UN botón dorado «Ver boletos»; debajo los chips y los carriles de carteles 3:4.
+ * Ya no hay saludo, eslogan, avatar ni buscador duplicado (la lupa de cristal abre Buscar, y Perfil vive en la barra).
+ * Con el teléfono horizontal: el héroe a la izquierda y los carriles a la derecha.
+ *
+ * `nombre`, `correo`, `onDictado` y `onPerfil` se conservan en la firma por compatibilidad con quien llama; ya no se pintan.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun InicioScreen(
     nombre: String?,
@@ -83,17 +107,9 @@ fun InicioScreen(
     /** El error fue falta de señal (y no un error del servidor): el título lo dice. */
     sinSenal: Boolean = false,
 ) {
-    val ctx = LocalContext.current
     // null = Todos; «semana»; o una categoría (MUSIC…). Un solo chip activo a la vez.
     var seleccion by rememberSaveable { mutableStateOf<String?>(null) }
     var verCiudades by remember { mutableStateOf(false) }
-
-    val dictar = rememberDictado(
-        onTexto = onDictado,
-        noDisponible = {
-            Toast.makeText(ctx, "Este teléfono no tiene dictado por voz. Escribe lo que buscas.", Toast.LENGTH_LONG).show()
-        },
-    )
 
     val enCiudad = remember(eventos, ciudad) { filtrar(eventos, FiltroInicio(ciudad = ciudad), ahora) }
     val categorias = remember(enCiudad) { Categorias.presentes(enCiudad) }
@@ -110,9 +126,7 @@ fun InicioScreen(
     val filtrados = remember(eventos, filtro, ahora) { filtrar(eventos, filtro, ahora) }
     val delGuardado = remember(enCiudad, guardados) { enCiudad.filter { it.id in guardados } }
 
-    val cabecera: @Composable () -> Unit = { Cabecera(nombre, ciudad, onCiudad = { verCiudades = true }, onPerfil = onPerfil, iniciales = iniciales(nombre, correo)) }
-
-    // Lo que va debajo del carrusel: filtros, carriles y estados. Igual en vertical y en horizontal.
+    // Lo que va debajo del héroe: chips, carriles y estados. Igual en vertical y en horizontal.
     val cuerpo: LazyListScope.(Int) -> Unit = { columnas ->
         when {
             cargando && eventos.isEmpty() -> {
@@ -184,54 +198,58 @@ fun InicioScreen(
         }
     }
 
-    val grande = letraGrande()
     val escala = escalaDeLetra()
     BoxWithConstraints(Modifier.fillMaxSize().background(Marca.Fondo)) {
         // El ancho decide el diseño, no solo la orientación: la tableta vertical también reparte en columnas.
         val anchoUtil = minOf(maxWidth, Adaptable.AnchoContenido)
         val dosPaneles = Adaptable.dosPaneles(maxWidth.value, maxHeight.value)
+        val arriba = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
         ContenidoCentrado {
             if (dosPaneles) {
                 Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.weight(0.46f).fillMaxHeight()) {
-                        cabecera()
-                        BarraBusqueda(onBuscar = onBuscar, onMicrofono = dictar)
+                    Box(Modifier.weight(0.46f).fillMaxHeight()) {
                         if (cargando && eventos.isEmpty()) {
-                            CajaEsqueleto(Modifier.padding(Adaptable.Margen).weight(1f).fillMaxWidth(), radio = 20.dp)
+                            CajaEsqueleto(Modifier.fillMaxSize(), radio = 0.dp)
                         } else if (destacados.isNotEmpty()) {
-                            HeroPager(
-                                destacados, ahora, onAbrirEvento, compacto = true,
-                                anchoPagina = null,
-                                modifier = Modifier.weight(1f).fillMaxWidth().padding(top = Esp.Mini, bottom = Esp.S + Esp.Mini),
+                            Heroe(
+                                destacados, ahora, ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar,
+                                onAbrir = onAbrirEvento, modifier = Modifier.fillMaxSize(),
                             )
+                        } else {
+                            ControlesDeCristal(ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar)
                         }
                     }
                     val columnas = Adaptable.columnasLista((anchoUtil * 0.54f).value)
-                    LazyColumn(Modifier.weight(0.54f).fillMaxHeight(), contentPadding = PaddingValues(bottom = Esp.L)) {
+                    LazyColumn(
+                        Modifier.weight(0.54f).fillMaxHeight(),
+                        contentPadding = PaddingValues(top = arriba, bottom = Esp.L),
+                    ) {
                         if (boletosHoy.isNotEmpty()) item { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
                         cuerpo(columnas)
                     }
                 }
             } else {
                 val columnas = Adaptable.columnasLista(anchoUtil.value)
-                // El héroe nunca pasa del 55 % del alto (capataz r3, B-03): con letra 2.0 llenaba la pantalla y dejaba precio y
-                // «Comprar» bajo el pliegue. Su letra tiene el mismo tope de 1.3 que la barra; el detalle completo está en la ficha.
-                val altoHeroe = minOf(Adaptable.altoHeroe(minOf(escala, 1.3f)), maxHeight * 0.55f).coerceAtLeast(300.dp)
+                // El héroe nunca pasa del 55 % del alto: con letra 2.0 llenaba la pantalla y dejaba el precio y el botón
+                // bajo el pliegue. Su letra tiene el mismo tope de 1.3 que la barra; el detalle completo está en la ficha.
+                val altoHeroe = minOf(
+                    380.dp + arriba + 120.dp * (minOf(escala, 1.3f) - 1f),
+                    maxHeight * 0.58f,
+                ).coerceAtLeast(300.dp + arriba)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Esp.L)) {
-                    item { cabecera() }
-                    item { BarraBusqueda(onBuscar = onBuscar, onMicrofono = dictar) }
-                    if (boletosHoy.isNotEmpty()) item { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
                     if (cargando && eventos.isEmpty()) {
-                        item { CajaEsqueleto(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S).fillMaxWidth().height(altoHeroe - 12.dp), radio = 20.dp) }
+                        item { CajaEsqueleto(Modifier.fillMaxWidth().height(altoHeroe), radio = 0.dp) }
                     } else if (destacados.isNotEmpty()) {
                         item {
-                            HeroPager(
-                                destacados, ahora, onAbrirEvento, compacto = false,
-                                anchoPagina = if (anchoUtil.value >= Adaptable.CORTE_MEDIA) Adaptable.anchoPaginaHeroe(anchoUtil.value) else null,
-                                modifier = Modifier.fillMaxWidth().height(altoHeroe).padding(top = Esp.Mini),
+                            Heroe(
+                                destacados, ahora, ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar,
+                                onAbrir = onAbrirEvento, modifier = Modifier.fillMaxWidth().height(altoHeroe),
                             )
                         }
+                    } else {
+                        item { Box(Modifier.fillMaxWidth().height(Esp.XXL + arriba)) { ControlesDeCristal(ciudad, { verCiudades = true }, onBuscar) } }
                     }
+                    if (boletosHoy.isNotEmpty()) item { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
                     cuerpo(columnas)
                 }
             }
@@ -256,85 +274,185 @@ fun InicioScreen(
 
 private const val SEMANA = "semana"
 
+/* ── Héroe a sangre ── */
+
+/**
+ * La ciudad (píldora de cristal) y la lupa (círculo de cristal) que flotan sobre el cartel. Son lo único que queda arriba:
+ * 48 dp de zona táctil, letra acotada a 1.3.
+ */
 @Composable
-private fun Cabecera(
-    nombre: String?,
-    ciudad: String?,
-    onCiudad: () -> Unit,
-    onPerfil: () -> Unit,
-    iniciales: String,
-) = ConLetraAcotada {
+private fun ControlesDeCristal(ciudad: String?, onCiudad: () -> Unit, onBuscar: () -> Unit, modifier: Modifier = Modifier) = ConLetraAcotada {
+    val cristal = Color.Black.copy(alpha = 0.42f)
+    val filo = Color.White.copy(alpha = 0.14f)
     Row(
-        // El avatar mide 48 dp con el círculo de 44 dp al centro: el círculo cae justo en el margen del buscador.
-        Modifier.fillMaxWidth().padding(start = Adaptable.Margen, end = Adaptable.Margen - 2.dp, top = Esp.S + Esp.Mini),
+        modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Adaptable.Margen, vertical = Esp.S),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(saludo(nombre), color = Marca.TintaSuave, style = Tipo.Secundario, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(
-                Modifier
-                    .padding(top = 2.dp)
-                    .heightIn(min = Alto.Toque)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Elegir ciudad", onClick = onCiudad),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Ph.MapPin, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(Esp.Mini))
-                Text(
-                    ciudad ?: "Todas las ciudades",
-                    color = Marca.Tinta,
-                    style = Tipo.Cuerpo.seminegrita(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Icon(Ph.CaretDown, contentDescription = null, tint = Marca.DoradoSuave)
-            }
+        Row(
+            Modifier
+                .heightIn(min = Alto.Toque)
+                .clip(RoundedCornerShape(BtRadio.Pill))
+                .background(cristal)
+                .border(1.dp, filo, RoundedCornerShape(BtRadio.Pill))
+                .clickable(role = Role.Button, onClickLabel = "Elegir ciudad", onClick = onCiudad)
+                .padding(horizontal = Esp.M, vertical = Esp.S),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Ph.MapPin, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(Esp.Mini + 2.dp))
+            Text(
+                ciudad ?: "Todas las ciudades",
+                color = Color.White,
+                style = Tipo.Secundario.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 200.dp),
+            )
+            Spacer(Modifier.width(Esp.Mini))
+            Icon(Ph.CaretDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
         }
         Box(
             Modifier
-                .size(48.dp)
-                .clickable(role = Role.Button, onClickLabel = "Abrir mi perfil", onClick = onPerfil),
+                .size(Alto.Toque)
+                .clip(CircleShape)
+                .background(cristal)
+                .border(1.dp, filo, CircleShape)
+                .clickable(role = Role.Button, onClickLabel = "Buscar eventos", onClick = onBuscar),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.size(44.dp).background(Marca.DoradoSuave, CircleShape),
-                contentAlignment = Alignment.Center,
+            Icon(Ph.MagnifyingGlass, contentDescription = "Buscar eventos", tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/**
+ * El héroe: de 3 a 5 destacados que se pasan con el dedo (segmentos de 20×3 abajo a la izquierda). Cada página es el cartel a
+ * sangre con un velo que baja a negro profundo: en Noche se funde con el fondo; en Marfil termina en esquinas de 28.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Heroe(
+    destacados: List<EventoCard>,
+    ahora: Long,
+    ciudad: String?,
+    onCiudad: () -> Unit,
+    onBuscar: () -> Unit,
+    onAbrir: (EventoCard) -> Unit,
+    modifier: Modifier,
+) {
+    val bt = LocalBt.current
+    val estado = rememberPagerState(pageCount = { destacados.size })
+    val forma = if (bt.oscuro) RoundedCornerShape(0.dp) else RoundedCornerShape(bottomStart = BtRadio.Xl, bottomEnd = BtRadio.Xl)
+    Box(modifier.clip(forma)) {
+        HorizontalPager(state = estado, modifier = Modifier.fillMaxSize()) { i ->
+            PaginaHero(destacados[i], ahora, difuminarAlFondo = bt.oscuro) { onAbrir(destacados[i]) }
+        }
+        ControlesDeCristal(ciudad, onCiudad, onBuscar, Modifier.align(Alignment.TopCenter))
+        if (destacados.size > 1) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = Adaptable.Margen, bottom = Esp.S + Esp.Mini)
+                    .semantics { contentDescription = "Destacado ${estado.currentPage + 1} de ${destacados.size}" },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(iniciales, color = Marca.Negro, style = Tipo.Cuerpo.negrita(), maxLines = 1)
+                repeat(destacados.size) { i ->
+                    Box(
+                        Modifier
+                            .width(20.dp)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = if (i == estado.currentPage) 1f else 0.30f)),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BarraBusqueda(onBuscar: () -> Unit, onMicrofono: () -> Unit) = ConLetraAcotada {
-    Row(
+private fun PaginaHero(evento: EventoCard, ahora: Long, difuminarAlFondo: Boolean, onClick: () -> Unit) {
+    // El héroe va sobre un cartel: su letra es la de Noche en los dos temas.
+    val n = BtTemas.Noche
+    val tinta = remember(evento.id, evento.categoria) { tintaDeEvento(evento.categoria, evento.id) }
+    val urgencia = etiquetaUrgencia(evento, ahora)
+    val resumen = "${evento.titulo}. ${lineaDestacado(evento)}"
+    val fondo = n.canvas
+    Box(
         Modifier
-            .padding(horizontal = Adaptable.Margen, vertical = Esp.S)
-            .fillMaxWidth()
-            .heightIn(min = MedidasComprador.AltoCampo)
-            .clip(RoundedCornerShape(MedidasComprador.RadioBoton))
-            .background(FondoCampo)
-            .border(1.dp, BordeCampo, RoundedCornerShape(MedidasComprador.RadioBoton))
-            .clickable(role = Role.Button, onClickLabel = "Buscar eventos", onClick = onBuscar)
-            .padding(start = Esp.M),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxSize()
+            .clickable(role = Role.Button, onClickLabel = "Ver el evento", onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = resumen },
     ) {
-        Icon(Ph.MagnifyingGlass, contentDescription = null, tint = Marca.TintaSuave, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(Esp.S + Esp.Mini))
-        Text(
-            "Artista, evento o ciudad",
-            color = Marca.TintaSuave,
-            style = Tipo.Cuerpo,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+        CartelEvento(evento.imagen, tinta, Modifier.fillMaxSize(), anchoPx = 1000, titulo = evento.titulo)
+        // Velo de SISTEMA-V2: oscuro arriba (para la ciudad y la lupa) y casi negro desde la mitad (para el título y el precio).
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0f to fondo.copy(alpha = 0.62f),
+                        0.20f to fondo.copy(alpha = 0f),
+                        0.36f to fondo.copy(alpha = 0.18f),
+                        0.46f to fondo.copy(alpha = 0.58f),
+                        0.58f to fondo.copy(alpha = 0.88f),
+                        0.72f to fondo.copy(alpha = 0.96f),
+                        1f to fondo.copy(alpha = if (difuminarAlFondo) 1f else 0.94f),
+                    ),
+                ),
+            ),
         )
-        IconButton(onClick = onMicrofono, modifier = Modifier.size(MedidasComprador.AltoCampo)) {
-            Icon(Ph.Microphone, contentDescription = "Buscar con la voz", tint = Marca.DoradoSuave)
+        ConLetraAcotada {
+            val grande = letraGrande()
+            Column(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = Adaptable.Margen, end = Adaptable.Margen, bottom = Esp.XL),
+                verticalArrangement = Arrangement.spacedBy(Esp.S),
+            ) {
+                val cuando = buildAnnotatedString {
+                    // «MAÑANA · DOM 20 DIC · 8:00 p. m.»: la urgencia en ámbar, la fecha en oro y la hora tal cual (no en mayúsculas).
+                    val hora = horaDe(evento.inicio)
+                    val palabra = urgencia?.substringBefore(' ')?.takeIf { it == "Hoy" || it == "Mañana" }
+                    val aviso = if (palabra != null) palabra else urgencia
+                    if (aviso != null) {
+                        withStyle(SpanStyle(color = n.warn)) { append(aviso.uppercase()) }
+                        append(" · ")
+                    }
+                    append(diaLargo(evento.inicio).uppercase())
+                    if (hora.isNotEmpty()) append(" · $hora")
+                }
+                Text(cuando, color = n.gold, style = BtLetra.Overline.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    evento.titulo.uppercase(),
+                    color = n.text1,
+                    style = BtLetra.Hero.estilo,
+                    maxLines = if (grande) 4 else 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                lugarDeTarjeta(evento)?.let {
+                    Text(it, color = n.text2, style = BtLetra.Callout.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                val precioBloque: @Composable (Modifier) -> Unit = { m ->
+                    Column(m) {
+                        if (evento.agotado) {
+                            Text("Agotado", color = n.warn, style = BtLetra.BodyStrong.estilo)
+                        } else evento.precioDesde?.let {
+                            Text("desde", color = n.text2, style = BtLetra.Caption.estilo)
+                            Text(precio(it), color = n.text1, style = BtLetra.Subhead.estilo.copy(fontFamily = BtLetra.Figure.estilo.fontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontFeatureSettings = "tnum"), maxLines = 2)
+                        }
+                    }
+                }
+                val textoBoton = if (evento.agotado) "Ver evento" else "Ver boletos"
+                if (grande) {
+                    precioBloque(Modifier.fillMaxWidth())
+                    BotonBT(textoBoton, onClick, Modifier.padding(top = Esp.Mini))
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(top = Esp.Mini), verticalAlignment = Alignment.Bottom) {
+                        precioBloque(Modifier.weight(1f))
+                        BotonBT(textoBoton, onClick, anchoCompleto = false, modifier = Modifier.widthIn(min = 148.dp))
+                    }
+                }
+            }
         }
     }
 }
@@ -353,8 +471,8 @@ private fun TarjetaBoletoHoy(boletos: List<BoletoDeEvento>, onAbrir: (BoletoDeEv
     ).joinToString(" · ")
     val texto: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("TU BOLETO DE HOY", color = Marca.DoradoSuave, style = Tipo.Etiqueta.negrita().copy(letterSpacing = 1.sp))
-            Text(ev.title, color = Marca.Tinta, style = Tipo.Cuerpo.seminegrita(), maxLines = if (grande) 3 else 1, overflow = TextOverflow.Ellipsis)
+            Text("TU BOLETO DE HOY", color = Marca.DoradoSuave, style = BtLetra.Overline.estilo)
+            Text(ev.title, color = Marca.Tinta, style = BtLetra.BodyStrong.estilo, maxLines = if (grande) 3 else 1, overflow = TextOverflow.Ellipsis)
             Text(detalle, color = Marca.TintaSuave, style = Tipo.Secundario.tnum(), maxLines = if (grande) 4 else 2, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -362,24 +480,25 @@ private fun TarjetaBoletoHoy(boletos: List<BoletoDeEvento>, onAbrir: (BoletoDeEv
         Row(
             m
                 .heightIn(min = Alto.Toque)
-                .clip(RoundedCornerShape(MedidasComprador.RadioBoton))
-                .background(Marca.DoradoSuave)
+                .clip(RoundedCornerShape(BtRadio.Pill))
+                .background(LocalBt.current.surface4)
                 .padding(horizontal = Esp.M),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Icon(Ph.QrCode, contentDescription = null, tint = Marca.Negro, modifier = Modifier.size(20.dp))
+            // Tonal, no dorado: el único botón dorado de Inicio es «Ver boletos» del héroe.
+            Icon(Ph.QrCode, contentDescription = null, tint = Marca.Tinta, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(Esp.S))
-            Text("Mostrar QR", color = Marca.Negro, style = Tipo.Secundario.negrita(), maxLines = 1)
+            Text("Mostrar QR", color = Marca.Tinta, style = Tipo.Secundario.seminegrita(), maxLines = 1)
         }
     }
     Box(
         Modifier
             .padding(horizontal = Adaptable.Margen, vertical = Esp.S)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Marca.Dorado.copy(alpha = 0.14f))
-            .border(1.dp, Marca.Dorado, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(BtRadio.Md))
+            .background(LocalBt.current.goldWash)
+            .border(1.dp, Marca.Dorado, RoundedCornerShape(BtRadio.Md))
             .clickable(role = Role.Button, onClickLabel = "Mostrar el código QR", onClick = { onAbrir(primero) })
             .padding(start = Esp.M, top = Esp.S + Esp.Mini, bottom = Esp.S + Esp.Mini, end = Esp.S + Esp.Mini)
             .semantics(mergeDescendants = true) { contentDescription = "Tu boleto de hoy. ${ev.title}. $detalle" },
@@ -400,141 +519,6 @@ private fun TarjetaBoletoHoy(boletos: List<BoletoDeEvento>, onAbrir: (BoletoDeEv
     }
 }
 
-/**
- * Carrusel de 3 a 5 destacados con puntos de página. En tableta cada página mide ~560 dp y se asoma la
- * siguiente (`anchoPagina`); en teléfono, la página llena la fila.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun HeroPager(
-    destacados: List<EventoCard>,
-    ahora: Long,
-    onAbrir: (EventoCard) -> Unit,
-    compacto: Boolean,
-    anchoPagina: androidx.compose.ui.unit.Dp?,
-    modifier: Modifier,
-) {
-    val estado = rememberPagerState(pageCount = { destacados.size })
-    Column(modifier) {
-        HorizontalPager(
-            state = estado,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = Adaptable.Margen),
-            pageSpacing = Esp.S + Esp.Mini,
-            pageSize = if (anchoPagina != null) PageSize.Fixed(anchoPagina) else PageSize.Fill,
-        ) { i -> ConLetraAcotada { PaginaHero(destacados[i], ahora, compacto) { onAbrir(destacados[i]) } } }
-        if (destacados.size > 1) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = Esp.S + 2.dp)
-                    .semantics { contentDescription = "Destacado ${estado.currentPage + 1} de ${destacados.size}" },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(destacados.size) { i ->
-                    val actual = i == estado.currentPage
-                    Box(
-                        Modifier
-                            .padding(horizontal = 3.dp)
-                            .height(6.dp)
-                            .width(if (actual) 18.dp else 6.dp)
-                            .clip(CircleShape)
-                            .background(if (actual) Marca.DoradoSuave else Marca.Borde),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PaginaHero(evento: EventoCard, ahora: Long, compacto: Boolean, onClick: () -> Unit) {
-    val tinta = remember(evento.id, evento.categoria) { tintaDeEvento(evento.categoria, evento.id) }
-    val urgencia = etiquetaUrgencia(evento, ahora)
-    val resumen = "${evento.titulo}. ${lineaDestacado(evento)}"
-    val grande = letraGrande()
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(role = Role.Button, onClickLabel = "Ver el evento", onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = resumen },
-    ) {
-        CartelEvento(evento.imagen, tinta, Modifier.fillMaxSize(), anchoPx = 1000)
-        // Scrim fuerte: oscurece arriba (para la etiqueta) y abajo (para el título y el botón).
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to Color.Black.copy(alpha = 0.45f),
-                        0.22f to Color.Transparent,
-                        0.34f to Color.Transparent,
-                        0.72f to Color.Black.copy(alpha = 0.86f),
-                        1f to Color.Black.copy(alpha = 0.97f),
-                    ),
-                ),
-            ),
-        )
-        if (urgencia != null) {
-            Insignia(
-                urgencia.uppercase(),
-                fondo = Marca.Aviso,
-                tinta = Marca.Negro,
-                modifier = Modifier.align(Alignment.TopStart).padding(Esp.S + Esp.Mini),
-            )
-        }
-        Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = Esp.M, end = Esp.M, bottom = Esp.M),
-            verticalArrangement = Arrangement.spacedBy(Esp.S),
-        ) {
-            Text(
-                evento.titulo,
-                color = Marca.Tinta,
-                style = Tipo.Titulo,
-                maxLines = if (grande) 3 else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                // Con letra grande, un dato por renglón: sin «·» colgando al final (COMP-A4-12).
-                listOfNotNull(diaLargo(evento.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(evento)).joinToString(if (grande) "\n" else " · "),
-                color = Color(0xFFE6DFD2),
-                style = Tipo.Secundario.tnum(),
-                maxLines = if (grande) 3 else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val precioBloque: @Composable (Modifier) -> Unit = { m ->
-                Column(m) {
-                    if (evento.agotado) {
-                        Text("Agotado", color = Marca.Aviso, style = Tipo.Cuerpo.negrita())
-                    } else evento.precioDesde?.let {
-                        Text("desde", color = Color(0xFFE6DFD2), style = Tipo.Etiqueta)
-                        Text(precio(it), color = Marca.Tinta, style = Tipo.Subtitulo.tnum().negrita(), maxLines = 2)
-                    }
-                }
-            }
-            val boton: @Composable (Modifier) -> Unit = { m ->
-                BotonPrimario(
-                    texto = if (evento.agotado) "Ver" else "Comprar",
-                    onClick = onClick,
-                    modifier = m,
-                    anchoCompleto = false,
-                )
-            }
-            if (grande) {
-                // Precio arriba y botón de ancho completo debajo: ninguno de los dos se aprieta ni se corta.
-                precioBloque(Modifier.fillMaxWidth())
-                BotonPrimario(texto = if (evento.agotado) "Ver" else "Comprar", onClick = onClick)
-            } else {
-                Row(Modifier.fillMaxWidth().padding(top = Esp.Mini), verticalAlignment = Alignment.CenterVertically) {
-                    precioBloque(Modifier.weight(1f))
-                    boton(Modifier.widthIn(min = 120.dp))
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun Filtros(seleccion: String?, categorias: List<String>, onElegir: (String) -> Unit) {
     LazyRow(
@@ -542,7 +526,7 @@ private fun Filtros(seleccion: String?, categorias: List<String>, onElegir: (Str
         horizontalArrangement = Arrangement.spacedBy(Esp.S),
         modifier = Modifier.padding(top = Esp.S),
     ) {
-        item { ChipBT("Todos", seleccion == null, { seleccion?.let(onElegir) }) }
+        item { ChipBT("Todo", seleccion == null, { seleccion?.let(onElegir) }) }
         item { ChipBT("Esta semana", seleccion == SEMANA, { onElegir(SEMANA) }) }
         items(categorias, key = { it }) { clave ->
             ChipBT(Categorias.etiqueta(clave), seleccion.equals(clave, ignoreCase = true), { onElegir(clave) })
@@ -550,22 +534,31 @@ private fun Filtros(seleccion: String?, categorias: List<String>, onElegir: (Str
     }
 }
 
+/** Título de sección (`headline`, condensada en minúsculas) y «Ver todo ›» en gris: el oro se queda para la acción. */
 @Composable
 private fun EncabezadoSeccion(titulo: String, onVerTodo: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().padding(start = Adaptable.Margen, end = Esp.S, top = Esp.S + Esp.Mini),
+        Modifier.fillMaxWidth().padding(start = Adaptable.Margen, end = Esp.S, top = Esp.L),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             titulo,
             color = Marca.Tinta,
-            style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold),
-            modifier = Modifier.weight(1f).semantics { heading() }.padding(vertical = Esp.S + Esp.Mini),
+            style = BtLetra.Headline.estilo,
+            modifier = Modifier.weight(1f).semantics { heading() }.padding(vertical = Esp.S),
         )
         if (onVerTodo != null) {
-            TextButton(onClick = onVerTodo, modifier = Modifier.heightIn(min = Alto.Toque)) {
-                Text("Ver todo", color = Marca.DoradoSuave, style = Tipo.Secundario, maxLines = 1)
+            Row(
+                Modifier
+                    .heightIn(min = Alto.Toque)
+                    .clip(RoundedCornerShape(BtRadio.Pill))
+                    .clickable(role = Role.Button, onClickLabel = "Ver todo: $titulo", onClick = onVerTodo)
+                    .padding(horizontal = Esp.S + Esp.Mini),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Ver todo", color = Marca.TintaSuave, style = Tipo.Secundario, maxLines = 1)
+                Icon(Ph.CaretRight, contentDescription = null, tint = Marca.TintaSuave, modifier = Modifier.size(16.dp))
             }
         }
     }

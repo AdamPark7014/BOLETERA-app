@@ -58,6 +58,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import mx.boletera.mobile.R
 import mx.boletera.mobile.ui.BtColores
+import mx.boletera.mobile.ui.BtLetra
 import mx.boletera.mobile.ui.BtRadio
 import mx.boletera.mobile.ui.BtTamano
 import mx.boletera.mobile.ui.LocalBt
@@ -76,8 +77,9 @@ import mx.boletera.mobile.ui.comun.Ph
 data class VisualEvento(val imagen: String?, val tinta: Pair<Color, Color>)
 
 /**
- * Cartel a pantalla del contenedor. Debajo va siempre la tinta del evento (degradado), así que
- * mientras la imagen baja, si no hay imagen o si falla, la tarjeta se ve completa y nunca vacía.
+ * Cartel a pantalla del contenedor. Debajo va siempre la tinta del evento (degradado), así que mientras la imagen baja o
+ * si falla, la tarjeta se ve completa. Si el evento NO tiene cartel (o no baja) y se pasa `titulo`, el degradado lleva el
+ * nombre en letra condensada y un filete dorado: nunca un rectángulo de color vacío (SISTEMA-V2 §5.1).
  */
 @Composable
 fun CartelEvento(
@@ -86,21 +88,42 @@ fun CartelEvento(
     modifier: Modifier = Modifier,
     anchoPx: Int = 800,
     descripcion: String? = null,
+    titulo: String? = null,
 ) {
     val final = remember(url, anchoPx) { urlImagen(url, BuildConfig.WEB_BASE_URL, anchoPx) }
+    var fallo by remember(final) { mutableStateOf(false) }
     Box(
         modifier
             .background(Brush.linearGradient(listOf(tinta.first, tinta.second)))
             .then(if (descripcion != null) Modifier.semantics { contentDescription = descripcion } else Modifier),
     ) {
-        if (final != null) {
+        if (final != null && !fallo) {
             AsyncImage(
                 model = final,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+                onError = { fallo = true },
             )
+        } else if (titulo != null) {
+            TituloDeCartel(titulo)
         }
+    }
+}
+
+/** El cartel tipográfico de un evento sin imagen: filete dorado a 8 dp y el nombre en condensada, centrado. */
+@Composable
+private fun TituloDeCartel(titulo: String) {
+    Box(Modifier.fillMaxSize().padding(8.dp).border(1.dp, Marca.Dorado.copy(alpha = 0.38f), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
+        Text(
+            titulo.uppercase(),
+            modifier = Modifier.padding(horizontal = 14.dp),
+            color = Color.White.copy(alpha = 0.92f),
+            style = BtLetra.Headline.estilo,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 5,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

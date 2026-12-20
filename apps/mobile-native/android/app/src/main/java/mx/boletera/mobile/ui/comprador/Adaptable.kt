@@ -148,6 +148,13 @@ object Adaptable {
     }
 
     /** Alto del héroe de Inicio: crece con la letra porque el título, la fecha y el precio también. */
+    /**
+     * Ancho del cartel 3:4 de un carril (SISTEMA-V2 §5.1): en teléfono, el que deja ver dos y asomar el tercero (≈ 147 dp
+     * en 411 dp); en tableta, 176. La letra grande no lo agranda: el texto baja a otros renglones, el cartel no crece.
+     */
+    fun anchoCartel(anchoPantallaDp: Float = 0f): Dp =
+        if (anchoPantallaDp >= CORTE_MEDIA) 176.dp else ((anchoPantallaDp - 44f) / 2.5f).coerceIn(120f, 168f).dp
+
     fun altoHeroe(fontScale: Float): Dp = (330f + 220f * (fontScale.coerceIn(1f, 2f) - 1f)).dp
 
     /** Ancho de cada página del héroe: toda la fila en teléfono; en tableta, páginas de ~560 dp con la siguiente asomada. */

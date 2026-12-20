@@ -66,6 +66,7 @@ import mx.boletera.mobile.ui.comprador.busquedaInteligente
 import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.eventoYaPaso
 import mx.boletera.mobile.ui.comprador.itemsBarra
+import mx.boletera.mobile.ui.comprador.boletosEnHoras
 import mx.boletera.mobile.ui.comprador.boletosProximos
 import mx.boletera.mobile.ui.comprador.tintaDeEvento
 import mx.boletera.mobile.ui.admin.AdminApp
@@ -81,6 +82,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Spacer
@@ -230,7 +234,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val showBar = tabs.any { route == it.route } && !(tecladoAbierto && route == Tab.Buscar.route)
     // «Ahora» se relee cuando cambia la pantalla o la cartera: basta para la insignia y los filtros.
     val ahora = remember(route, cartera.carteras, catalogo.events) { System.currentTimeMillis() }
-    val proximos = remember(cartera.carteras, ahora) { boletosProximos(cartera.carteras, ahora) }
+    // La barra solo enseña un punto en Boletos cuando hay un evento en las próximas 24 h (SISTEMA-V2 §3.4).
+    val proximos = remember(cartera.carteras, ahora) { boletosEnHoras(cartera.carteras, ahora, 24) }
     val barra = remember(proximos) { itemsBarra(proximos) }
     // Cartel y tinta de cada evento, a partir de la cartelera ya descargada (la cartera no trae imagen).
     val visual: (String) -> VisualEvento = remember(catalogo.events) {
@@ -253,8 +258,27 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
         deepLinkEspera(initialIntent?.data)?.let { nav.navigate("espera/$it") }
     }
 
+    // La app abre en Boletos si hay un evento en menos de 48 h (una sola vez por arranque, y solo si la persona sigue en
+    // Inicio y no entró por un enlace): lo que necesita en la puerta es el QR, no la cartelera (SISTEMA-V2 §3.4).
+    var abrioEnBoletos by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(cartera.carteras, cartera.cargando, initialIntent?.data) {
+        if (!abrioEnBoletos && cartera.carteras.isNotEmpty() && !cartera.cargando && initialIntent?.data == null) {
+            abrioEnBoletos = true
+            val hay = boletosEnHoras(cartera.carteras, System.currentTimeMillis(), 48) > 0
+            if (hay && nav.currentBackStackEntry?.destination?.route == Tab.Inicio.route) irATab(Tab.Boletos.route)
+        }
+    }
+
+    // Inicio, la ficha del evento y el boleto son «a sangre»: el cartel llega hasta arriba, bajo la barra de estado; cada una
+    // pone sus controles con `statusBarsPadding`. El resto de las pantallas deja el margen de la barra de estado al Scaffold.
+    val asangre = route == Tab.Inicio.route || route.startsWith("evento/") || route.startsWith("boleto/")
     Scaffold(
         containerColor = Marca.Fondo,
+        contentWindowInsets = if (asangre) {
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        } else {
+            ScaffoldDefaults.contentWindowInsets
+        },
         bottomBar = {
             // En vertical, barra abajo; con el teléfono horizontal pasa a un riel a la izquierda (más alto útil).
             if (showBar && !horizontal) BarraComprador(items = barra, rutaActual = route, onIr = ::irATab)
