@@ -1,11 +1,21 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { BrandLogo } from '@boletera/ui';
 import styles from './SiteFooter.module.scss';
 
 /** Pie ordenado: marca, ayuda, legales y descubrimiento. */
+/**
+ * En el teléfono el pie solo va en Inicio, Ayuda y Cuenta (revisión r10: «pie de página web en todas las
+ * pantallas»). Ayuda enlaza términos, privacidad y «Eliminar mi cuenta», así que siguen a la mano.
+ */
+const PHONE_FOOTER_ROUTES = new Set(['/', '/ayuda', '/cuenta', '/login']);
+
 export function SiteFooter() {
+  const pathname = usePathname() ?? '/';
   return (
-    <footer className={styles.footer}>
+    <footer className={styles.footer} data-phone={PHONE_FOOTER_ROUTES.has(pathname) ? 'si' : 'no'}>
       <h2 className="sr-only">Pie de página</h2>
       <div className={styles.inner}>
         <div className={styles.brand}>

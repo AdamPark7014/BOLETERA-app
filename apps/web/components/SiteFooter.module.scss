@@ -185,3 +185,9 @@
     font-size: 12px;
   }
 }
+
+@include bt.phone {
+  .footer.footer[data-phone='no'] {
+    display: none;
+  }
+}
