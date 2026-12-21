@@ -15,7 +15,22 @@ import type {
   SettlementsMetrics,
   WaitlistMetrics,
 } from '@boletera/shared';
-import { EventStatus, OrderStatus, Prisma } from '@prisma/client';
+import { EventStatus, Prisma } from '@prisma/client';
+import {
+  COUNTED_REFUNDS,
+  SETTLEMENT_CHANNELS,
+  SETTLEMENT_ORDERS,
+  SETTLEMENT_REFUND_SELECT,
+  SOLD_ORDERS,
+  orderCommission,
+  orderTicketRevenue,
+  refundTicketPart,
+  settlementFigures,
+  settlementRefundWhere,
+  soldAtOf,
+  soldAtWhere,
+  sumOrderRefunds,
+} from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   METRICS_TIMEZONE,
@@ -37,25 +52,16 @@ type RangeParams = {
   eventId?: string;
 };
 
-const COMPLETED: OrderStatus = 'COMPLETED';
-
 /** Un evento empezado hace más de esto ya no tiene «ritmo de venta»: coincide con «Pasados» de la lista de eventos. */
 const PACE_GRACE_MS = 6 * 60 * 60 * 1000;
 
 /**
- * Momento con el que una orden cae en la gráfica. Se usa el cobro (`completedAt`) si cae dentro del periodo; si no,
- * su creación, que es lo que filtra la consulta. Antes una orden creada en el periodo pero cobrada días antes caía
- * fuera del eje: con «7 d» la gráfica pintaba 12 días y las cifras de arriba no cuadraban con ella (revisión r10).
+ * Momento con el que una orden cae en la gráfica: la fecha de venta única (`soldAtOf`): el pago (`completedAt`) y, solo
+ * si la orden no tiene pago registrado, su creación. Es la misma fecha con la que se filtra el periodo, así que las
+ * cifras de arriba y la gráfica cuentan lo mismo (antes se filtraba por creación y se pintaba por pago).
  */
-export function bucketAt(
-  order: { completedAt: Date | null; createdAt: Date },
-  range: { from: Date; to: Date }
-): Date {
-  const paid = order.completedAt;
-  if (paid && paid.getTime() >= range.from.getTime() && paid.getTime() <= range.to.getTime()) {
-    return paid;
-  }
-  return order.createdAt;
+export function bucketAt(order: { completedAt: Date | null; createdAt: Date }): Date {
+  return soldAtOf(order);
 }
 
 @Injectable()
@@ -70,21 +76,17 @@ export class MetricsService {
     return {
       organizationId: orgId,
       ...(eventId ? { eventId } : {}),
-      createdAt: { gte: range.from, lte: range.to },
+      ...soldAtWhere({ gte: range.from, lte: range.to }),
     };
   }
 
-  private async orgCommissionRate(orgId: string): Promise<number> {
-    const org = await this.prisma.organization.findUnique({
-      where: { id: orgId },
-      select: { commissionRate: true },
-    });
-    return Number(org?.commissionRate ?? 0);
-  }
-
-  private async completedOrders(orgId: string, from: Date, to: Date, eventId?: string) {
+  /**
+   * Órdenes que cuentan como venta en el periodo (COMPLETED y PARTIALLY_REFUNDED), cada una con sus reembolsos ya
+   * procesados: lo único que se resta del neto (regla única, `common/sales.ts`).
+   */
+  private async soldOrders(orgId: string, from: Date, to: Date, eventId?: string) {
     return this.prisma.order.findMany({
-      where: { ...this.orderWhere(orgId, { from, to }, eventId), status: COMPLETED },
+      where: { ...this.orderWhere(orgId, { from, to }, eventId), status: SOLD_ORDERS },
       select: {
         totalAmount: true,
         channel: true,
@@ -92,36 +94,16 @@ export class MetricsService {
         completedAt: true,
         createdAt: true,
         items: { select: { quantity: true } },
+        refunds: COUNTED_REFUNDS,
       },
     });
-  }
-
-  /** Reembolsos ya procesados en el periodo: lo mismo que resta Liquidaciones del neto. */
-  private async refundedAmount(orgId: string, from: Date, to: Date, eventId?: string) {
-    const total = await this.prisma.refund.aggregate({
-      _sum: { amount: true },
-      where: {
-        status: 'COMPLETED',
-        processedAt: { gte: from, lte: to },
-        order: { organizationId: orgId, ...(eventId ? { eventId } : {}) },
-      },
-    });
-    return Number(total._sum.amount ?? 0);
   }
 
   async executive(params: RangeParams): Promise<ExecutiveSummaryMetrics> {
     const range = parseMetricsRange(params.from, params.to);
-    const [current, previous, commissionRate, refundsCur, refundsPrev] = await Promise.all([
-      this.completedOrders(params.organizationId, range.from, range.to, params.eventId),
-      this.completedOrders(
-        params.organizationId,
-        range.comparisonFrom,
-        range.comparisonTo,
-        params.eventId
-      ),
-      this.orgCommissionRate(params.organizationId),
-      this.refundedAmount(params.organizationId, range.from, range.to, params.eventId),
-      this.refundedAmount(
+    const [current, previous] = await Promise.all([
+      this.soldOrders(params.organizationId, range.from, range.to, params.eventId),
+      this.soldOrders(
         params.organizationId,
         range.comparisonFrom,
         range.comparisonTo,
@@ -131,20 +113,20 @@ export class MetricsService {
 
     const cur = sumOrderRevenue(current);
     const prev = sumOrderRevenue(previous);
-    // Neto = bruto − comisión de la plataforma − reembolsos. Antes era bruto × (1 − tasa de la organización) y, con
-    // tasa 0, «netos» salía idéntico a «brutos» aunque cada orden guardara su comisión.
-    const netCur = netOfSales(cur.revenue, sumOrderCommission(current, commissionRate), refundsCur);
+    // Neto = bruto − comisión de la plataforma − reembolsos de ESAS órdenes. Antes restaba todos los reembolsos
+    // procesados en el periodo, también los de órdenes que ya no estaban en el bruto (se restaban dos veces).
+    const netCur = netOfSales(cur.revenue, sumOrderCommission(current), sumOrderRefunds(current));
     const netPrev = netOfSales(
       prev.revenue,
-      sumOrderCommission(previous, commissionRate),
-      refundsPrev
+      sumOrderCommission(previous),
+      sumOrderRefunds(previous)
     );
 
     const [completedCur, completedPrev, failedCur, failedPrev] = await Promise.all([
       this.prisma.order.count({
         where: {
           ...this.orderWhere(params.organizationId, range, params.eventId),
-          status: COMPLETED,
+          status: SOLD_ORDERS,
         },
       }),
       this.prisma.order.count({
@@ -157,7 +139,7 @@ export class MetricsService {
             },
             params.eventId
           ),
-          status: COMPLETED,
+          status: SOLD_ORDERS,
         },
       }),
       this.prisma.order.count({
@@ -198,7 +180,7 @@ export class MetricsService {
 
     const revenueSeries = aggregateTimeSeries(
       current.map((o) => ({
-        at: bucketAt(o, range),
+        at: bucketAt(o),
         value: Number(o.totalAmount),
       })),
       range.daysInPeriod <= 2 ? 'hour' : range.daysInPeriod <= 31 ? 'day' : 'week',
@@ -283,7 +265,7 @@ export class MetricsService {
       include: {
         offers: { select: { totalQuantity: true, soldQuantity: true } },
         orders: {
-          where: { status: COMPLETED },
+          where: { status: SOLD_ORDERS },
           select: { totalAmount: true, items: { select: { quantity: true } } },
         },
       },
@@ -453,23 +435,23 @@ export class MetricsService {
           where: base,
           _count: true,
         }),
-        this.prisma.order.count({ where: { ...base, status: COMPLETED } }),
-        this.prisma.order.count({ where: { ...prevBase, status: COMPLETED } }),
+        this.prisma.order.count({ where: { ...base, status: SOLD_ORDERS } }),
+        this.prisma.order.count({ where: { ...prevBase, status: SOLD_ORDERS } }),
         this.prisma.refund.count({
           where: {
             requestedAt: { gte: range.from, lte: range.to },
             order: { organizationId: params.organizationId },
           },
         }),
-        this.completedOrders(params.organizationId, range.from, range.to, params.eventId),
-        this.completedOrders(
+        this.soldOrders(params.organizationId, range.from, range.to, params.eventId),
+        this.soldOrders(
           params.organizationId,
           range.comparisonFrom,
           range.comparisonTo,
           params.eventId
         ),
         this.prisma.order.findMany({
-          where: { ...base, status: COMPLETED, paymentId: { not: null } },
+          where: { ...base, status: SOLD_ORDERS, paymentId: { not: null } },
           select: { payment: { select: { method: true } } },
         }),
       ]);
@@ -716,7 +698,7 @@ export class MetricsService {
       },
       include: {
         orders: {
-          where: { status: COMPLETED, createdAt: { gte: range.from, lte: range.to } },
+          where: { status: SOLD_ORDERS, ...soldAtWhere({ gte: range.from, lte: range.to }) },
           select: { totalAmount: true, discountAmount: true },
         },
       },
@@ -838,18 +820,39 @@ export class MetricsService {
   async settlements(params: RangeParams): Promise<SettlementsMetrics> {
     // ENCARGO08_SETTLEMENTS: órdenes + comisión de reventa + membresías.
     const range = parseMetricsRange(params.from, params.to);
-    const [orders, refunds, payouts, resaleSales, memberships] = await Promise.all([
-      this.completedOrders(params.organizationId, range.from, range.to, params.eventId),
-      this.prisma.refund.findMany({
+    const period = { gte: range.from, lte: range.to };
+    const [orders, refundRows, payouts, resaleSales, memberships] = await Promise.all([
+      // La MISMA cuenta de la liquidación que se paga (`settlementFigures`, flujo de caja): órdenes cobradas en el
+      // periodo aunque hoy estén reembolsadas, sobre el boleto, con la comisión guardada en cada orden.
+      this.prisma.order.findMany({
         where: {
-          status: 'COMPLETED',
-          processedAt: { gte: range.from, lte: range.to },
+          ...this.orderWhere(params.organizationId, range, params.eventId),
+          status: SETTLEMENT_ORDERS,
+          // La reventa no es dinero del promotor: ya se le pagó al vendedor, y su cargo entra una sola vez abajo,
+          // desde `resaleCheckout` (antes también viajaba en la comisión de esta orden y se sumaba dos veces).
+          channel: SETTLEMENT_CHANNELS,
+        },
+        select: {
+          totalAmount: true,
+          discountAmount: true,
+          fees: true,
+          commissionAmount: true,
+          items: { select: { subtotal: true } },
+          event: { select: { id: true, title: true } },
+        },
+      }),
+      // ... y los reembolsos procesados en el periodo, de cualquier orden que sí pudo liquidarse.
+      this.prisma.refund.findMany({
+        where: settlementRefundWhere(params.organizationId, period, params.eventId),
+        select: {
+          amount: true,
           order: {
-            organizationId: params.organizationId,
-            ...(params.eventId ? { eventId: params.eventId } : {}),
+            select: {
+              ...SETTLEMENT_REFUND_SELECT.order.select,
+              event: { select: { id: true, title: true } },
+            },
           },
         },
-        select: { amount: true, order: { select: { eventId: true } } },
       }),
       this.prisma.promoterPayout.findMany({
         where: {
@@ -882,15 +885,12 @@ export class MetricsService {
       }),
     ]);
 
-    const grossRevenue = sumOrderRevenue(orders).revenue;
+    const figures = settlementFigures(orders, refundRows);
     const resaleFeeIncome = resaleSales.reduce((sum, r) => sum + Number(r.fee), 0);
     const membershipRevenue = memberships.reduce((sum, m) => sum + Number(m.amount), 0);
-    const refundTotal = refunds.reduce((sum, r) => sum + Number(r.amount), 0);
-    const commissionRate = await this.orgCommissionRate(params.organizationId);
-    const commission = grossRevenue * commissionRate;
-    // Neto al organizador: ventas + membresías − reembolsos − comisión plataforma + (la comisión de reventa es ingreso de plataforma, no del organizador).
-    const netPayable =
-      Math.round((grossRevenue + membershipRevenue - refundTotal - commission) * 100) / 100;
+    // Neto al organizador: la cuenta de la liquidación + membresías (la comisión de reventa es ingreso de plataforma,
+    // no del organizador).
+    const netPayable = Math.round((figures.net + membershipRevenue) * 100) / 100;
     const platformResaleIncome = Math.round(resaleFeeIncome * 100) / 100;
 
     type EventBucket = {
@@ -902,50 +902,27 @@ export class MetricsService {
       resaleFees: number;
     };
     const eventMap = new Map<string, EventBucket>();
-    const orderRows = await this.prisma.order.findMany({
-      where: {
-        ...this.orderWhere(params.organizationId, range, params.eventId),
-        status: COMPLETED,
-      },
-      select: {
-        totalAmount: true,
-        fees: true,
-        commissionAmount: true,
-        event: { select: { id: true, title: true } },
-      },
-    });
-    for (const order of orderRows) {
-      const cur = eventMap.get(order.event.id) ?? {
-        label: order.event.title,
-        sold: 0,
-        fees: 0,
-        commissions: 0,
-        refunds: 0,
-        resaleFees: 0,
-      };
-      cur.sold += Number(order.totalAmount);
+    const bucketOf = (id: string, label: string) => {
+      let cur = eventMap.get(id);
+      if (!cur) {
+        cur = { label, sold: 0, fees: 0, commissions: 0, refunds: 0, resaleFees: 0 };
+        eventMap.set(id, cur);
+      }
+      return cur;
+    };
+    for (const order of orders) {
+      const cur = bucketOf(order.event.id, order.event.title);
+      cur.sold += orderTicketRevenue(order);
       cur.fees += Number(order.fees);
-      cur.commissions += Number(order.commissionAmount);
-      eventMap.set(order.event.id, cur);
+      cur.commissions += orderCommission(order);
     }
-    for (const r of refunds) {
-      const eventId = r.order?.eventId;
-      if (!eventId) continue;
-      const cur = eventMap.get(eventId);
-      if (cur) cur.refunds += Number(r.amount);
+    for (const refund of refundRows) {
+      const order = refund.order;
+      bucketOf(order.event.id, order.event.title).refunds += refundTicketPart(order, refund.amount);
     }
     for (const sale of resaleSales) {
       const eventId = sale.listing.ticket.eventId;
-      const cur = eventMap.get(eventId) ?? {
-        label: eventId,
-        sold: 0,
-        fees: 0,
-        commissions: 0,
-        refunds: 0,
-        resaleFees: 0,
-      };
-      cur.resaleFees += Number(sale.fee);
-      eventMap.set(eventId, cur);
+      bucketOf(eventId, eventId).resaleFees += Number(sale.fee);
     }
 
     return {
@@ -953,12 +930,15 @@ export class MetricsService {
       dateRange: range.dateRange,
       summary: {
         // Membresías entran al bruto liquidable; la comisión de reventa es ingreso de plataforma.
-        grossRevenue: Math.round((grossRevenue + membershipRevenue) * 100) / 100,
-        refunds: refundTotal,
-        commission: Math.round((commission + platformResaleIncome) * 100) / 100,
+        grossRevenue: Math.round((figures.gross + membershipRevenue) * 100) / 100,
+        refunds: figures.refunds,
+        commission: Math.round((figures.commission + platformResaleIncome) * 100) / 100,
         netPayable,
-        pendingPayouts: payouts.filter((p) => p.status === 'PENDING').length,
-        completedPayouts: payouts.filter((p) => p.status === 'COMPLETED').length,
+        // Solo cuentan liquidaciones con saldo a favor: un saldo en contra no se paga, se arrastra a la siguiente.
+        pendingPayouts: payouts.filter((p) => p.status === 'PENDING' && Number(p.netAmount) > 0)
+          .length,
+        completedPayouts: payouts.filter((p) => p.status === 'COMPLETED' && Number(p.netAmount) > 0)
+          .length,
       },
       payouts: payouts.map((p) => ({
         id: p.id,
@@ -1052,7 +1032,7 @@ export class MetricsService {
     const orders = await this.prisma.order.findMany({
       where: {
         ...this.orderWhere(params.organizationId, range, params.eventId),
-        ...(params.metric === 'orders' ? {} : { status: COMPLETED }),
+        ...(params.metric === 'orders' ? {} : { status: SOLD_ORDERS }),
       },
       select: {
         totalAmount: true,
@@ -1065,17 +1045,17 @@ export class MetricsService {
     const entries =
       params.metric === 'revenue'
         ? orders.map((o) => ({
-            at: bucketAt(o, range),
+            at: bucketAt(o),
             value: Number(o.totalAmount),
           }))
         : params.metric === 'tickets'
           ? orders.flatMap((o) =>
               Array.from({ length: o.items.reduce((s, i) => s + i.quantity, 0) }, () => ({
-                at: bucketAt(o, range),
+                at: bucketAt(o),
                 value: 1,
               }))
             )
-          : orders.map((o) => ({ at: o.createdAt, value: 1 }));
+          : orders.map((o) => ({ at: bucketAt(o), value: 1 }));
 
     const unit = params.metric === 'revenue' ? 'mxn' : 'count';
     const label =

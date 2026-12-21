@@ -1,6 +1,25 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
+import {
+  mexicoDayStart,
+  mexicoMonthBounds,
+  mexicoMonthStart,
+  mexicoWeekStart,
+} from '../../common/mexico-time';
+import {
+  COUNTED_REFUNDS,
+  SETTLEMENT_CHANNELS,
+  SETTLEMENT_ORDERS,
+  SETTLEMENT_REFUND_SELECT,
+  SOLD_ORDERS,
+  orderTicketRevenue,
+  salesFigures,
+  settlementFigures,
+  settlementRefundWhere,
+  soldAtWhere,
+} from '../../common/sales';
 
 @Injectable()
 export class AnalyticsService {
@@ -21,7 +40,7 @@ export class AnalyticsService {
     const [completedOrders, failedOrders, totalTickets, soldTickets, refundedTickets, fraudFlags] =
       await Promise.all([
         this.prisma.order.count({
-          where: { eventId, status: 'COMPLETED' },
+          where: { eventId, status: SOLD_ORDERS },
         }),
         this.prisma.order.count({
           where: { eventId, status: 'FAILED' },
@@ -40,8 +59,7 @@ export class AnalyticsService {
         }),
       ]);
 
-    const totalRevenue = await this.getEventRevenue(eventId);
-    const commission = totalRevenue * event.organization.commissionRate;
+    const revenue = await this.getEventRevenue(eventId);
 
     return {
       eventId: event.id,
@@ -59,9 +77,10 @@ export class AnalyticsService {
         fraudFlags,
       },
       revenue: {
-        gross: totalRevenue,
-        commission,
-        net: totalRevenue - commission,
+        gross: revenue.gross,
+        commission: revenue.commission,
+        refunds: revenue.refunds,
+        net: revenue.net,
         currency: event.currency,
       },
       offers: event.offers.map((o) => ({
@@ -88,17 +107,13 @@ export class AnalyticsService {
     const startDate = this.getPeriodStartDate(now, period);
 
     const orders = await this.prisma.order.findMany({
-      where: {
-        organizationId,
-        createdAt: { gte: startDate },
-        status: 'COMPLETED',
-      },
-      include: { items: true },
+      where: { organizationId, ...soldAtWhere({ gte: startDate }), status: SOLD_ORDERS },
+      include: { items: true, refunds: COUNTED_REFUNDS },
     });
 
-    const totalRevenue = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
-    const commission = totalRevenue * org.commissionRate;
-    const netRevenue = totalRevenue - commission;
+    // Neto = bruto − comisión (la guardada en cada orden, también si es 0) − reembolsos de estas órdenes. Antes era
+    // bruto × tasa de la organización y con tasa 0 «Neto al promotor» salía igual al bruto.
+    const { gross: totalRevenue, commission, refunds, net: netRevenue } = salesFigures(orders);
 
     const topEvents = await this.getTopEvents(organizationId, startDate);
 
@@ -115,6 +130,7 @@ export class AnalyticsService {
         ),
         totalRevenue,
         commission,
+        refunds,
         netRevenue,
         currency: org.currency,
       },
@@ -124,35 +140,163 @@ export class AnalyticsService {
 
   // ==================== SETTLEMENT REPORT ====================
 
+  /**
+   * Liquidación mensual: dinero que se paga al promotor, por la regla de flujo de caja de `common/sales.ts` (lo cobrado
+   * en el mes, aunque hoy esté reembolsado, menos los reembolsos procesados en el mes, de cualquier orden; sobre el
+   * boleto y sin reventa). El mes es el calendario de México y debe haber terminado. Dos llamadas no generan dos pagos:
+   * corre en una transacción serializable y, si ya hay una liquidación vigente que se traslapa, responde 409.
+   */
   async generateSettlementReport(organizationId: string, month: number, year: number) {
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      throw new BadRequestException('El mes debe ser un número del 1 al 12');
+    }
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+      throw new BadRequestException('El año no es válido');
+    }
+    const { start: startDate, end: endDate } = mexicoMonthBounds(year, month);
+    if (endDate.getTime() >= Date.now()) {
+      throw new BadRequestException(
+        'Ese mes todavía no termina: la liquidación se genera cuando ya cerró'
+      );
+    }
+
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
     });
 
     if (!org) throw new BadRequestException('Organization not found');
 
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0);
+    let result;
+    try {
+      result = await this.prisma.$transaction(
+        async (tx) => {
+          const clash = await tx.promoterPayout.findFirst({
+            where: {
+              organizationId,
+              // Una liquidación cancelada o fallida (el dinero no salió) no bloquea el mes.
+              status: { notIn: ['CANCELLED', 'FAILED'] },
+              periodStart: { lte: endDate },
+              periodEnd: { gte: startDate },
+            },
+            select: { id: true },
+          });
+          if (clash) {
+            throw new ConflictException(
+              'Ya existe una liquidación vigente de esta organización que se traslapa con ese periodo; no se genera otra.'
+            );
+          }
 
-    const orders = await this.prisma.order.findMany({
-      where: {
-        organizationId,
-        status: 'COMPLETED',
-        completedAt: { gte: startDate, lte: endDate },
-      },
-      include: { event: true, items: true },
-    });
+          const period = { gte: startDate, lte: endDate };
+          const orders = await tx.order.findMany({
+            where: {
+              organizationId,
+              status: SETTLEMENT_ORDERS,
+              channel: SETTLEMENT_CHANNELS,
+              ...soldAtWhere(period),
+            },
+            include: { event: true, items: true },
+          });
+          const refunds = await tx.refund.findMany({
+            where: settlementRefundWhere(organizationId, period),
+            select: SETTLEMENT_REFUND_SELECT,
+          });
 
-    const refunds = await this.prisma.refund.findMany({
-      where: {
-        status: 'COMPLETED',
-        processedAt: { gte: startDate, lte: endDate },
-        order: { organizationId },
-      },
-    });
+          const figures = settlementFigures(orders, refunds);
 
-    const grossRevenue = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
-    const refundAmount = refunds.reduce((sum, r) => sum + Number(r.amount), 0);
+          // Saldos en contra de periodos anteriores (reembolsos mayores que las ventas): no se pagan ni se pierden, se
+          // restan aquí. `PromoterPayout` no tiene notas ni metadatos: el saldo absorbido queda COMPLETED (sigue
+          // ocupando su periodo, a diferencia de CANCELLED o FAILED) y su `referenceId` apunta a esta liquidación.
+          const carried = await tx.promoterPayout.findMany({
+            where: {
+              organizationId,
+              status: 'PENDING',
+              netAmount: { lt: 0 },
+              periodEnd: { lt: startDate },
+            },
+            select: { id: true, netAmount: true, periodStart: true, periodEnd: true },
+            orderBy: { periodEnd: 'asc' },
+          });
+          const carriedBalance =
+            Math.round(carried.reduce((sum, c) => sum + Number(c.netAmount), 0) * 100) / 100;
+          const payableNet = Math.round((figures.net + carriedBalance) * 100) / 100;
+
+          const eventBreakdown = orders.reduce(
+            (acc, order) => {
+              const eventKey = order.event.id;
+              if (!acc[eventKey]) {
+                acc[eventKey] = {
+                  eventId: order.event.id,
+                  eventTitle: order.event.title,
+                  orders: 0,
+                  ticketsSold: 0,
+                  revenue: 0,
+                };
+              }
+              acc[eventKey].orders += 1;
+              acc[eventKey].ticketsSold += order.items.reduce((s, i) => s + i.quantity, 0);
+              acc[eventKey].revenue += orderTicketRevenue(order);
+              return acc;
+            },
+            {} as Record<string, any>
+          );
+
+          const payout = await tx.promoterPayout.create({
+            data: {
+              organizationId,
+              periodStart: startDate,
+              periodEnd: endDate,
+              grossRevenue: new Decimal(figures.gross),
+              commission: new Decimal(figures.commission),
+              netAmount: new Decimal(payableNet),
+              status: 'PENDING',
+              ...(carried.length
+                ? {
+                    lines: {
+                      create: carried.map((c) => ({
+                        concept: 'CARRYOVER',
+                        label: `Saldo en contra de la liquidación ${c.id}`,
+                        amount: new Decimal(c.netAmount.toString()),
+                      })),
+                    },
+                  }
+                : {}),
+            },
+          });
+          if (carried.length) {
+            const applied = await tx.promoterPayout.updateMany({
+              where: { id: { in: carried.map((c) => c.id) }, status: 'PENDING' },
+              data: {
+                status: 'COMPLETED',
+                referenceId: `ARRASTRADO:${payout.id}`,
+                processedAt: new Date(),
+              },
+            });
+            // Un saldo se aplica una sola vez: si otro proceso ya lo absorbió, esta liquidación no se guarda.
+            if (applied.count !== carried.length) {
+              throw new ConflictException(
+                'Un saldo en contra de esta organización ya fue aplicado en otra liquidación. Intenta de nuevo.'
+              );
+            }
+          }
+          return { figures, eventBreakdown, payout, carriedBalance, payableNet };
+        },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          // Lee todo un mes de órdenes: con el tope de 5 s de Prisma se caía a mitad de camino.
+          timeout: 60_000,
+        }
+      );
+    } catch (error) {
+      // Dos liquidaciones simultáneas del mismo periodo: la base deja pasar una y rechaza la otra.
+      if ((error as { code?: string })?.code === 'P2034') {
+        throw new ConflictException(
+          'Se está generando otra liquidación de esta organización para ese periodo. Intenta de nuevo en un momento.'
+        );
+      }
+      throw error;
+    }
+
+    const { figures, eventBreakdown, payout, carriedBalance, payableNet } = result;
     const chargebacks = await this.prisma.refund.count({
       where: {
         order: { organizationId },
@@ -161,43 +305,7 @@ export class AnalyticsService {
       },
     });
 
-    const commissionAmount = (grossRevenue - refundAmount) * org.commissionRate;
-    const netAmount = grossRevenue - refundAmount - commissionAmount;
-
-    // Group by event
-    const eventBreakdown = orders.reduce(
-      (acc, order) => {
-        const eventKey = order.event.id;
-        if (!acc[eventKey]) {
-          acc[eventKey] = {
-            eventId: order.event.id,
-            eventTitle: order.event.title,
-            orders: 0,
-            ticketsSold: 0,
-            revenue: 0,
-          };
-        }
-        acc[eventKey].orders += 1;
-        acc[eventKey].ticketsSold += order.items.reduce((s, i) => s + i.quantity, 0);
-        acc[eventKey].revenue += Number(order.totalAmount);
-        return acc;
-      },
-      {} as Record<string, any>
-    );
-
-    const payout = await this.prisma.promoterPayout.create({
-      data: {
-        organizationId,
-        periodStart: startDate,
-        periodEnd: endDate,
-        grossRevenue: new Decimal(grossRevenue),
-        commission: new Decimal(commissionAmount),
-        netAmount: new Decimal(netAmount),
-        status: 'PENDING',
-      },
-    });
-
-    this.logger.log(`Settlement report generated for ${org.name}: ${netAmount.toFixed(2)}`);
+    this.logger.log(`Settlement report generated for ${org.name}: ${payableNet.toFixed(2)}`);
 
     return {
       payoutId: payout.id,
@@ -205,11 +313,14 @@ export class AnalyticsService {
       organizationName: org.name,
       period: `${month}/${year}`,
       summary: {
-        grossRevenue,
-        refunds: refundAmount,
+        grossRevenue: figures.gross,
+        refunds: figures.refunds,
         chargebacks,
-        commission: commissionAmount,
-        netAmount,
+        commission: figures.commission,
+        // Lo del periodo, el saldo en contra que se arrastró de periodos anteriores y lo que queda por pagar.
+        periodNet: figures.net,
+        carriedBalance,
+        netAmount: payableNet,
         currency: org.currency,
       },
       eventBreakdown: Object.values(eventBreakdown),
@@ -233,7 +344,7 @@ export class AnalyticsService {
 
     const customerGroups = await this.prisma.order.groupBy({
       by: ['userId'],
-      where: { organizationId, status: 'COMPLETED' },
+      where: { organizationId, status: SOLD_ORDERS },
     });
     const totalCustomers = customerGroups.length;
 
@@ -243,7 +354,7 @@ export class AnalyticsService {
         orders: {
           some: {
             organizationId,
-            status: 'COMPLETED',
+            status: SOLD_ORDERS,
           },
         },
       },
@@ -254,7 +365,7 @@ export class AnalyticsService {
         orders: {
           some: {
             organizationId,
-            status: 'COMPLETED',
+            status: SOLD_ORDERS,
           },
         },
       },
@@ -264,7 +375,7 @@ export class AnalyticsService {
         orders: {
           where: {
             organizationId,
-            status: 'COMPLETED',
+            status: SOLD_ORDERS,
           },
           select: { totalAmount: true },
         },
@@ -336,21 +447,18 @@ export class AnalyticsService {
 
   // ==================== HELPER METHODS ====================
 
-  private async getEventRevenue(eventId: string): Promise<number> {
+  private async getEventRevenue(eventId: string) {
     const orders = await this.prisma.order.findMany({
-      where: { eventId, status: 'COMPLETED' },
+      where: { eventId, status: SOLD_ORDERS },
+      include: { refunds: COUNTED_REFUNDS },
     });
 
-    return orders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
+    return salesFigures(orders);
   }
 
   private async getTopEvents(organizationId: string, startDate: Date) {
     const orders = await this.prisma.order.findMany({
-      where: {
-        organizationId,
-        createdAt: { gte: startDate },
-        status: 'COMPLETED',
-      },
+      where: { organizationId, ...soldAtWhere({ gte: startDate }), status: SOLD_ORDERS },
       include: { event: true },
     });
 
@@ -377,21 +485,16 @@ export class AnalyticsService {
       .slice(0, 5);
   }
 
+  /** Inicio del periodo en hora de México: hoy a las 00:00, el domingo de esta semana o el día 1 del mes. */
   private getPeriodStartDate(now: Date, period?: string): Date {
-    const start = new Date(now);
     switch (period) {
       case 'DAY':
-        start.setHours(0, 0, 0, 0);
-        return start;
+        return mexicoDayStart(now);
       case 'WEEK':
-        start.setDate(start.getDate() - start.getDay());
-        start.setHours(0, 0, 0, 0);
-        return start;
+        return mexicoWeekStart(now);
       case 'MONTH':
       default:
-        start.setDate(1);
-        start.setHours(0, 0, 0, 0);
-        return start;
+        return mexicoMonthStart(now);
     }
   }
 }

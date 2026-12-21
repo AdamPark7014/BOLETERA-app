@@ -81,6 +81,17 @@ describe('AdminService.markPayoutProcessing', () => {
     expect(rows[0].processedAt).toBeInstanceOf(Date);
   });
 
+  it('un saldo en contra o en cero no se paga: 409 y se queda PENDING para arrastrarse a la siguiente liquidación', async () => {
+    for (const net of ['-300.00', '0']) {
+      const { service, rows, prisma } = build([payout('PENDING', { netAmount: net })]);
+      await expect(service.markPayoutProcessing('org1', 'p1', 'REF-1')).rejects.toBeInstanceOf(
+        ConflictException
+      );
+      expect(rows[0].status).toBe('PENDING');
+      expect(prisma.promoterPayout.updateMany).not.toHaveBeenCalled();
+    }
+  });
+
   it('conserva la referencia previa cuando no se manda otra', async () => {
     const { service } = build([payout('PENDING', { referenceId: 'PREVIA' })]);
 

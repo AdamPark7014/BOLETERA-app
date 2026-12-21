@@ -1,18 +1,21 @@
 import { Injectable } from '@nestjs/common';
+import { mexicoDayStart } from '../../common/mexico-time';
+import {
+  COUNTED_REFUNDS,
+  SOLD_ORDERS,
+  orderCommission,
+  soldAtOf,
+  soldAtWhere,
+  sumOrderRefunds,
+} from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
 
-/** México no tiene horario de verano desde 2022: el día va de 06:00 a 06:00 UTC. */
-const MX_OFFSET_MS = 6 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 /** Un pago que sigue «pendiente» después de esto ya no es un cliente pagando: es algo que revisar. */
 const STUCK_PAYMENT_MS = 30 * 60 * 1000;
 
-export function mexicoDayStart(now: Date): Date {
-  const local = new Date(now.getTime() - MX_OFFSET_MS);
-  return new Date(
-    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + MX_OFFSET_MS
-  );
-}
+// El día de México vive en `common/mexico-time.ts`; se re-exporta para quien ya lo importaba de aquí.
+export { mexicoDayStart };
 
 type Sale = {
   at: Date;
@@ -20,6 +23,8 @@ type Sale = {
   tickets: number;
   channel?: string;
   commission?: number;
+  /** Reembolsos ya procesados de ESTA orden, sin importar el día en que se procesaron. */
+  refunds?: number;
 };
 
 /** Grupos que enseña la app: web, app, taquilla y lo demás (cortesías, API, corporativo…). */
@@ -65,8 +70,8 @@ export function hourlyCurve(sales: Sale[], dayStart: Date) {
 /**
  * Tablero «Hoy» de la app de administración (Adam, 20-12-2026; SISTEMA-V2 §8):
  * hoy contra ayer hora por hora (ayer cortado a la misma hora, para comparar parejo),
- * y los contadores de «Por atender». Ventas = órdenes COMPLETED por `completedAt`,
- * igual que el resumen ejecutivo.
+ * y los contadores de «Por atender». Ventas = órdenes COMPLETED o PARTIALLY_REFUNDED por `completedAt` y los
+ * reembolsos que se restan son los de esas mismas órdenes: la regla única del resumen ejecutivo (`common/sales.ts`).
  */
 @Injectable()
 export class TodayBoardService {
@@ -78,40 +83,34 @@ export class TodayBoardService {
     const sameTimeYesterday = new Date(now.getTime() - 24 * HOUR_MS);
     const scope = { organizationId, ...(eventId ? { eventId } : {}) };
 
-    const [orders, pending, org, refundsToday] = await Promise.all([
+    const [orders, pending] = await Promise.all([
       this.prisma.order.findMany({
-        where: { ...scope, status: 'COMPLETED', completedAt: { gte: yesterdayStart, lte: now } },
+        where: {
+          ...scope,
+          status: SOLD_ORDERS,
+          ...soldAtWhere({ gte: yesterdayStart, lte: now }),
+        },
         select: {
           totalAmount: true,
           commissionAmount: true,
           channel: true,
           completedAt: true,
+          createdAt: true,
           items: { select: { quantity: true } },
+          refunds: COUNTED_REFUNDS,
         },
       }),
       this.pending(organizationId, eventId, now),
-      this.prisma.organization.findUnique({
-        where: { id: organizationId },
-        select: { commissionRate: true },
-      }),
-      this.prisma.refund.aggregate({
-        _sum: { amount: true },
-        where: { status: 'COMPLETED', processedAt: { gte: todayStart, lte: now }, order: scope },
-      }),
     ]);
-    const rate = Number(org?.commissionRate ?? 0);
-    const sales: Sale[] = orders.map((o) => {
-      const amount = Number(o.totalAmount);
-      const stored = Number(o.commissionAmount ?? 0);
-      return {
-        at: o.completedAt!,
-        amount,
-        tickets: o.items.reduce((s, i) => s + i.quantity, 0),
-        channel: o.channel,
-        // Misma regla que el resumen ejecutivo (sumOrderCommission): la guardada o la tasa.
-        commission: stored > 0 ? stored : amount * rate,
-      };
-    });
+    const sales: Sale[] = orders.map((o) => ({
+      at: soldAtOf(o),
+      amount: Number(o.totalAmount),
+      tickets: o.items.reduce((s, i) => s + i.quantity, 0),
+      channel: o.channel,
+      // Misma regla que el resumen ejecutivo: la comisión guardada en la orden y los reembolsos de esta orden.
+      commission: orderCommission(o),
+      refunds: sumOrderRefunds([o]),
+    }));
     const today = sales.filter((s) => s.at >= todayStart);
     const yesterday = sales.filter((s) => s.at < todayStart);
     const ytdSoFar = yesterday.filter((s) => s.at <= sameTimeYesterday);
@@ -120,7 +119,7 @@ export class TodayBoardService {
 
     const todayAmount = Math.round(sum(today, 'amount') * 100) / 100;
     const todayCommission = today.reduce((a, x) => a + (x.commission ?? 0), 0);
-    const todayRefunds = Number(refundsToday._sum.amount ?? 0);
+    const todayRefunds = today.reduce((a, x) => a + (x.refunds ?? 0), 0);
     const ytdAmount = Math.round(sum(ytdSoFar, 'amount') * 100) / 100;
     return {
       at: now.toISOString(),
@@ -131,7 +130,7 @@ export class TodayBoardService {
         tickets: sum(today, 'tickets'),
         orders: today.length,
         avgOrder: today.length ? Math.round((todayAmount / today.length) * 100) / 100 : 0,
-        /** Neto = ventas − comisión de la plataforma − reembolsos hechos hoy (igual que el ejecutivo). */
+        /** Neto = ventas de hoy − comisión de la plataforma − reembolsos de esas mismas ventas (igual que el ejecutivo). */
         commission: Math.round(todayCommission * 100) / 100,
         refunds: Math.round(todayRefunds * 100) / 100,
         net: Math.round((todayAmount - todayCommission - todayRefunds) * 100) / 100,

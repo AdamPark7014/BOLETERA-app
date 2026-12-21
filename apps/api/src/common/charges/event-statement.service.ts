@@ -1,5 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../modules/prisma/prisma.service';
+import { CSV_BOM, csvCell } from '../csv';
+import { salesChannelLabel } from '../sales';
 import { CONCEPT_LABELS } from './charge-defaults';
 import { round2 } from './compute-charges';
 import { promoterCommission, type FrozenChargeLine } from './freeze-lines';
@@ -299,26 +301,30 @@ function addFee(
   fees.set(concept, f);
 }
 
-/** CSV del estado de cuenta (Excel en español lo abre con el BOM). */
+/**
+ * CSV del estado de cuenta (Excel en español lo abre con el BOM). Los textos (evento, zona, canal, concepto) pasan por
+ * `csvCell`: una celda que empieza con = + - @ se abriría como fórmula. Los importes van como siempre, con dos
+ * decimales, sin tocar (un negativo es un número, no un texto a neutralizar).
+ */
 export function statementCsv(s: EventStatement): string {
-  const esc = (v: unknown) => {
-    const t = String(v ?? '');
-    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-  };
+  const text = csvCell;
+  const money = (n: number) => n.toFixed(2);
   const out: string[] = [];
-  out.push(['Estado de cuenta', s.eventTitle].map(esc).join(','));
+  out.push(['Estado de cuenta', s.eventTitle].map(text).join(','));
   out.push('');
   out.push(['Zona', 'Canal', 'Boletos', 'Importe'].join(','));
   for (const z of s.zones)
-    out.push([z.zone, z.channel, z.tickets, z.amount.toFixed(2)].map(esc).join(','));
+    out.push(
+      [text(z.zone), text(salesChannelLabel(z.channel)), z.tickets, money(z.amount)].join(',')
+    );
   out.push('');
   out.push(['Concepto', 'Cantidad', 'Importe', 'IVA', 'Informativo'].join(','));
   for (const r of s.rows) {
     out.push(
-      [r.label, r.count ?? '', r.amount.toFixed(2), (r.vat ?? 0).toFixed(2), r.info ? 'sí' : '']
-        .map(esc)
-        .join(',')
+      [text(r.label), r.count ?? '', money(r.amount), money(r.vat ?? 0), r.info ? 'sí' : ''].join(
+        ','
+      )
     );
   }
-  return '﻿' + out.join('\n') + '\n';
+  return CSV_BOM + out.join('\n') + '\n';
 }

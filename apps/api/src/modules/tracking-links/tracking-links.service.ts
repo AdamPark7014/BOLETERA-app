@@ -1,13 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { RedisService } from '../../common/redis.service';
+import { SOLD_ORDERS, soldAtWhere } from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
 import { readAnalyticsMeta } from '../metrics/event-analytics.service';
 import type { AnalyticsTrackingLink } from '../metrics/event-analytics.types';
 import { parseMetricsRange } from '../metrics/metrics.helpers';
 
 const CLICK_TTL_SEC = 90 * 24 * 60 * 60;
-const COMPLETED: OrderStatus = 'COMPLETED';
 
 export type TrackingLinkWithClicks = AnalyticsTrackingLink & { clicks: number };
 
@@ -196,8 +196,8 @@ export class TrackingLinksService {
       where: {
         eventId,
         organizationId,
-        status: COMPLETED,
-        createdAt: { gte: range.from, lte: range.to },
+        status: SOLD_ORDERS,
+        ...soldAtWhere({ gte: range.from, lte: range.to }),
       },
       select: {
         totalAmount: true,

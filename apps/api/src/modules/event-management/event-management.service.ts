@@ -5,6 +5,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { SOLD_ORDERS } from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   EventSeriesKind,
@@ -279,6 +280,7 @@ export class EventManagementService {
       capacity: first.capacity ?? 5000,
       basePrice: first.basePrice ?? 100,
     };
+    const zone = template?.zoneName?.trim();
     const timezone = rule?.timezone ?? 'America/Mexico_City';
 
     const { series, occurrences } = await this.prisma.$transaction(
@@ -292,7 +294,7 @@ export class EventManagementService {
             slug: this.slugify(data.seriesName),
             description: data.description?.trim() || null,
             kind: EventSeriesKind.SERIES,
-            // Las fechas nacen SCHEDULED, así que la serie ya está activa.
+            // Activa = visible en el panel. Las fechas nacen en borrador y se publican una por una.
             status: EventSeriesStatus.ACTIVE,
             timezone,
             recurrence: rule
@@ -305,7 +307,8 @@ export class EventManagementService {
         const occurrences = [];
         for (let i = 0; i < data.occurrences.length; i++) {
           const occ = data.occurrences[i];
-          const basePrice = occ.basePrice ?? 100;
+          const basePrice = occ.basePrice ?? savedTemplate.basePrice;
+          const capacity = occ.capacity ?? savedTemplate.capacity;
           const event = await tx.event.create({
             data: {
               title: occ.title || data.seriesName,
@@ -315,19 +318,37 @@ export class EventManagementService {
               venueId: data.venueId,
               startsAt: dates[i],
               timezone,
-              status: EventStatus.SCHEDULED,
-              totalCapacity: occ.capacity ?? 5000,
+              // Borrador, como `createEvent`: antes salían a la venta en la tienda sin zonas ni revisión.
+              status: EventStatus.DRAFT,
+              totalCapacity: capacity,
+              currency: 'MXN',
               minPrice: new Decimal(basePrice),
-              maxPrice: new Decimal(basePrice * 2.5),
+              maxPrice: new Decimal(basePrice),
               seriesId: series.id,
               seriesOrder: i + 1,
               metadata: {
                 eventKind: 'series',
                 seriesName: data.seriesName,
                 seriesOrder: i + 1,
+                basePrice,
               },
             },
           });
+          if (zone) {
+            await tx.offer.create({
+              data: {
+                eventId: event.id,
+                name: zone,
+                zone,
+                basePrice: new Decimal(basePrice),
+                currency: 'MXN',
+                totalQuantity: capacity,
+                remainingQuantity: capacity,
+                startDate: dates[i],
+                endDate: dates[i],
+              },
+            });
+          }
           occurrences.push(event);
         }
         return { series, occurrences };
@@ -393,10 +414,10 @@ export class EventManagementService {
           venueId: data.venueId,
           startsAt: new Date(currentDate),
           timezone: 'America/Mexico_City',
-          status: EventStatus.SCHEDULED,
+          status: EventStatus.DRAFT,
           totalCapacity: data.capacity,
           minPrice: new Decimal(data.basePrice),
-          maxPrice: new Decimal(data.basePrice * 2),
+          maxPrice: new Decimal(data.basePrice),
           seriesId: series.id,
           seriesOrder: created + 1,
           metadata: {
@@ -975,7 +996,7 @@ export class EventManagementService {
 
     const channelOrders = await this.prisma.order.groupBy({
       by: ['channel'],
-      where: { eventId, status: 'COMPLETED' },
+      where: { eventId, status: SOLD_ORDERS },
       _sum: { totalAmount: true },
       _count: true,
     });

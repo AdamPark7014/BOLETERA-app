@@ -9,6 +9,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../../common/audit.service';
+import { mexicoBound, mexicoDayStart } from '../../common/mexico-time';
+import { SOLD_ORDERS, soldAtWhere } from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { NotificationService } from '../notification/notification.service';
@@ -118,20 +120,21 @@ export class AdminService {
   // ==================== ADMIN DASHBOARD ====================
 
   async dashboard(orgId: string) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // «Hoy» es el día de México (el servidor corre en UTC) y la venta cae el día de su pago (`common/sales.ts`).
+    const today = mexicoDayStart(new Date());
+    const soldToday = soldAtWhere({ gte: today });
 
     const [ordersToday, activeEvents, activeHolds, dailyRevenue, fraudFlags, totalUsers] =
       await Promise.all([
         this.prisma.order.count({
-          where: { organizationId: orgId, createdAt: { gte: today }, status: 'COMPLETED' },
+          where: { organizationId: orgId, ...soldToday, status: SOLD_ORDERS },
         }),
         this.prisma.event.count({ where: { organizationId: orgId, status: 'SCHEDULED' } }),
         this.prisma.ticket.count({
           where: { event: { organizationId: orgId }, status: 'HELD' },
         }),
         this.prisma.order.aggregate({
-          where: { organizationId: orgId, status: 'COMPLETED', createdAt: { gte: today } },
+          where: { organizationId: orgId, status: SOLD_ORDERS, ...soldToday },
           _sum: { totalAmount: true },
         }),
         this.prisma.fraudFlag.count({
@@ -142,7 +145,7 @@ export class AdminService {
 
     const channelBreakdown = await this.prisma.order.groupBy({
       by: ['channel'],
-      where: { organizationId: orgId, status: 'COMPLETED', createdAt: { gte: today } },
+      where: { organizationId: orgId, status: SOLD_ORDERS, ...soldToday },
       _sum: { totalAmount: true },
       _count: true,
     });
@@ -912,7 +915,7 @@ export class AdminService {
     const [byChannel, payouts] = await Promise.all([
       this.prisma.order.groupBy({
         by: ['channel', 'currency'],
-        where: { organizationId: orgId, status: 'COMPLETED' },
+        where: { organizationId: orgId, status: SOLD_ORDERS },
         _sum: { totalAmount: true, commissionAmount: true },
         _count: true,
       }),
@@ -957,6 +960,12 @@ export class AdminService {
       where: { id: payoutId, organizationId: orgId },
     });
     if (!payout) throw new NotFoundException('Payout not found');
+    // Un saldo en contra (o en cero) no se paga ni se pierde: la siguiente liquidación lo arrastra y lo resta.
+    if (Number(payout.netAmount) <= 0) {
+      throw new ConflictException(
+        'Esta liquidación no tiene saldo a favor: no se paga. Su saldo en contra se descuenta en la siguiente liquidación.'
+      );
+    }
 
     const moved = await this.prisma.promoterPayout.updateMany({
       where: { id: payoutId, organizationId: orgId, status: 'PENDING' },
@@ -1043,14 +1052,17 @@ export class AdminService {
   // ==================== SALES REPORTS ====================
 
   async salesReport(orgId: string, from?: string, to?: string) {
-    const start = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const end = to ? new Date(to) : new Date();
+    // «AAAA-MM-DD» son días completos de México; sin fechas, los últimos 30 días hasta ahora.
+    const start = from
+      ? mexicoBound(from, 'start')
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const end = to ? mexicoBound(to, 'end') : new Date();
     return await this.prisma.order.groupBy({
       by: ['channel'],
       where: {
         organizationId: orgId,
-        status: 'COMPLETED',
-        createdAt: { gte: start, lte: end },
+        status: SOLD_ORDERS,
+        ...soldAtWhere({ gte: start, lte: end }),
       },
       _sum: { totalAmount: true },
       _count: true,

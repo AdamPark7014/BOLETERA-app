@@ -148,26 +148,8 @@ export function sumOrderRevenue(
   return { revenue, tickets };
 }
 
-/** Suma de comisión de la plataforma de las órdenes: la guardada en cada orden; sin ella, la tasa de la organización. */
-export function sumOrderCommission(
-  orders: { totalAmount: unknown; commissionAmount?: unknown }[],
-  fallbackRate: number
-): number {
-  let commission = 0;
-  for (const order of orders) {
-    const stored = Number(order.commissionAmount ?? 0);
-    commission += stored > 0 ? stored : Number(order.totalAmount) * fallbackRate;
-  }
-  return commission;
-}
-
-/**
- * Neto del organizador: ventas completadas − comisión − reembolsos ya procesados. Es la misma cuenta que el neto por
- * evento de Liquidaciones (`settlements.byEvent`), así que el tablero y Dinero no se contradicen.
- */
-export function netOfSales(gross: number, commission: number, refunds: number): number {
-  return Math.round((gross - commission - refunds) * 100) / 100;
-}
+// La comisión y el neto viven en `common/sales.ts`: una sola cuenta para todas las pantallas de cifras de venta.
+export { netOfSales, sumOrderCommission } from '../../common/sales';
 
 // ---------------------------------------------------------------------------
 // Ritmo de venta

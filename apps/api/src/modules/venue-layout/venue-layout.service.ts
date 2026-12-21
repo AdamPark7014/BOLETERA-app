@@ -17,10 +17,8 @@ import {
   generateFromPlan,
   suggestTemplateFromPrompt,
   buildEgressReport,
-  exportEgressReportToCsv,
   egressReportFilename,
   summarizeEgressReport,
-  exportEgressOverviewCsv,
   normalizeSeatMap,
   resolveGeometry,
   validateGeometry,
@@ -33,6 +31,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ChannelManagementService } from '../channel-management/channel-management.service';
 import { AuditService } from '../../common/audit.service';
 import { buildEgressPdfBuffer, egressPdfFilename } from './egress-pdf';
+import { egressOverviewCsv, egressReportCsv } from './egress-csv';
 import { VenueAiInterpreter, type PlanImage, type VenueBrief } from './venue-ai';
 import { planMapEdit, sanitizeTurns, sanitizeZones } from './map-edit.claude';
 
@@ -1019,7 +1018,7 @@ export class VenueLayoutService {
     if (opts?.format === 'csv') {
       return {
         format: 'csv',
-        csv: exportEgressReportToCsv(report),
+        csv: egressReportCsv(report),
         filename: egressReportFilename(venueName),
         report,
       };
@@ -1220,7 +1219,7 @@ export class VenueLayoutService {
     const overview = await this.getEgressOverview(organizationId);
     const day = new Date().toISOString().slice(0, 10);
     return {
-      csv: exportEgressOverviewCsv(overview.venues),
+      csv: egressOverviewCsv(overview.venues),
       filename: `egress-overview-${day}.csv`,
     };
   }

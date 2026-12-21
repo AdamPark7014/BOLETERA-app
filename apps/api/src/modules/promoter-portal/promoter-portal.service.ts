@@ -6,11 +6,20 @@ import {
   Optional,
   NotFoundException,
 } from '@nestjs/common';
-import { OrderStatus, Prisma, SalesChannel, TicketStatus } from '@prisma/client';
+import { Prisma, RefundStatus, SalesChannel, TicketStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
+import { toCsv, readInBatches, csvTruncationNotice, CSV_EXPORT_LIMIT } from '../../common/csv';
+import {
+  COUNTED_REFUNDS,
+  SOLD_ORDERS,
+  SOLD_ORDER_STATUS_SQL,
+  orderStatusLabel,
+  refundTicketPart,
+  soldAtOf,
+} from '../../common/sales';
 import { EventStatementService, statementCsv } from '../../common/charges/event-statement.service';
 
 /** Quien pide: lo que deja JwtStrategy en `req.user`. */
@@ -18,8 +27,15 @@ export type PortalActor = { sub: string; role: string; organizationId?: string |
 
 const SOLD: TicketStatus[] = [TicketStatus.SOLD, TicketStatus.USED, TicketStatus.TRANSFERRED];
 const TZ = 'America/Mexico_City';
-/** Dinero de boletos: órdenes completadas y pagadas. Las cortesías cuentan como boletos, no como venta. */
-const PAID = { status: OrderStatus.COMPLETED, channel: { not: SalesChannel.COURTESY } } as const;
+/**
+ * Dinero de boletos: órdenes vendidas (COMPLETED o PARTIALLY_REFUNDED, regla única de `common/sales.ts`). Las
+ * cortesías cuentan como boletos, no como venta.
+ */
+// La reventa tampoco es venta del promotor: ese dinero ya se le pagó al vendedor. Las cortesías no son cobro.
+const PAID = {
+  status: SOLD_ORDERS,
+  channel: { notIn: [SalesChannel.COURTESY, SalesChannel.RESALE] as SalesChannel[] },
+} as const;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function money(v: Prisma.Decimal | number | null | undefined): number {
@@ -132,7 +148,7 @@ export class PromoterPortalService {
 
   async summary(actor: PortalActor, eventId: string) {
     const event = await this.eventFor(actor, eventId);
-    const [offers, ticketGroups, itemGroups, orderAgg, daily, checkedIn, lastHour] =
+    const [offers, ticketGroups, itemGroups, orderAgg, daily, checkedIn, lastHour, refundRows] =
       await Promise.all([
         this.prisma.offer.findMany({
           where: { eventId },
@@ -178,13 +194,30 @@ export class PromoterPortalService {
                  COALESCE(SUM(i.quantity), 0) AS tickets,
                  COALESCE(SUM(i.subtotal), 0) AS revenue
           FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
-          WHERE o."eventId" = ${eventId} AND o.status = 'COMPLETED'
-            AND o.channel <> 'COURTESY'
+          WHERE o."eventId" = ${eventId} AND o.status IN (${SOLD_ORDER_STATUS_SQL})
+            AND o.channel NOT IN ('COURTESY', 'RESALE')
           GROUP BY 1 ORDER BY 1`,
         this.prisma.ticket.count({ where: { eventId, checkedInAt: { not: null } } }),
         this.prisma.ticket.count({
           where: { eventId, checkedInAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
         }),
+        // Reembolsos ya procesados de ESAS mismas órdenes (solo el equipo de la boletera ve el neto). Con la orden:
+        // de cada uno el promotor solo devuelve la parte de boleto, no el cargo por servicio ni el IVA del comprador.
+        this.isPromoter(actor)
+          ? Promise.resolve(null)
+          : this.prisma.refund.findMany({
+              where: { status: RefundStatus.COMPLETED, order: { ...PAID, eventId } },
+              select: {
+                amount: true,
+                order: {
+                  select: {
+                    totalAmount: true,
+                    discountAmount: true,
+                    items: { select: { subtotal: true } },
+                  },
+                },
+              },
+            }),
       ]);
 
     // Puerta por día (hora de México): cuántos entraron y cuántos salieron. Un evento de varias fechas se lee
@@ -274,6 +307,10 @@ export class PromoterPortalService {
         })),
     };
     if (this.isPromoter(actor)) return result;
+    const refunds = money((refundRows ?? []).reduce((n, r) => n + Number(r.amount), 0));
+    const refundedTickets = money(
+      (refundRows ?? []).reduce((n, r) => n + refundTicketPart(r.order, r.amount), 0)
+    );
     return {
       ...result,
       // Solo el equipo de la boletera: lo que pagó el público, el cargo por servicio y nuestra comisión.
@@ -287,7 +324,13 @@ export class PromoterPortalService {
         ourMargin: money(
           Number(orderAgg._sum.fees ?? 0) + Number(orderAgg._sum.commissionAmount ?? 0)
         ),
-        promoterNet: money(ticketRevenue - Number(orderAgg._sum.commissionAmount ?? 0)),
+        refunds,
+        // La parte de boleto de esos reembolsos: lo único que sale del promotor.
+        refundedTickets,
+        // Neto = boletos − comisión − parte de boleto de los reembolsos de estas mismas órdenes.
+        promoterNet: money(
+          ticketRevenue - Number(orderAgg._sum.commissionAmount ?? 0) - refundedTickets
+        ),
       },
     };
   }
@@ -377,8 +420,8 @@ export class PromoterPortalService {
                COALESCE(SUM(i.subtotal), 0) AS revenue,
                COUNT(DISTINCT o.id) AS orders
         FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
-        WHERE o."eventId" = ${eventId} AND o.status = 'COMPLETED' AND o."completedAt" IS NOT NULL
-          AND o.channel <> 'COURTESY'
+        WHERE o."eventId" = ${eventId} AND o.status IN (${SOLD_ORDER_STATUS_SQL}) AND o."completedAt" IS NOT NULL
+          AND o.channel NOT IN ('COURTESY', 'RESALE')
         GROUP BY 1, 2, 3, 4`,
     ]);
     return {
@@ -403,51 +446,71 @@ export class PromoterPortalService {
     };
   }
 
-  /** Ventas por orden, sin cargo por servicio ni comisión (es lo que el promotor puede bajar). */
+  /**
+   * Ventas por orden, sin cargo por servicio ni comisión (es lo que el promotor puede bajar). Mismo formato que los
+   * demás CSV (`common/csv.ts`): BOM, encabezados en español, hora de México, fórmulas neutralizadas. «Estado» dice si
+   * la orden tiene reembolso y «Reembolsado (boletos)» la parte de boleto de lo devuelto (en la primera partida de la
+   * orden). Se lee por lotes; si hay más del tope, el archivo termina con un aviso en vez de cortarse sin decirlo.
+   */
   async salesCsv(actor: PortalActor, eventId: string): Promise<string> {
     await this.eventFor(actor, eventId);
-    const orders = await this.prisma.order.findMany({
-      where: { eventId, status: OrderStatus.COMPLETED },
-      orderBy: { completedAt: 'asc' },
-      take: 50_000,
-      select: {
-        publicId: true,
-        completedAt: true,
-        channel: true,
-        items: {
-          select: { quantity: true, subtotal: true, offer: { select: { name: true, zone: true } } },
-        },
-      },
-    });
-    const esc = (v: string | number) => {
-      let s = String(v);
-      // Una celda que empieza con = + - @ se abriría como fórmula en Excel: se neutraliza con un apóstrofo.
-      if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const lines = ['Orden,Fecha (hora de México),Zona,Boletos,Importe de boletos'];
-    const fmt = new Intl.DateTimeFormat('es-MX', {
-      timeZone: TZ,
-      dateStyle: 'short',
-      timeStyle: 'short',
-    });
+    const { rows: orders, truncated } = await readInBatches(
+      (take, cursor) =>
+        this.prisma.order.findMany({
+          where: { eventId, status: SOLD_ORDERS },
+          orderBy: [{ completedAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+          take,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          select: {
+            id: true,
+            publicId: true,
+            status: true,
+            completedAt: true,
+            createdAt: true,
+            channel: true,
+            totalAmount: true,
+            discountAmount: true,
+            refunds: COUNTED_REFUNDS,
+            items: {
+              select: {
+                quantity: true,
+                subtotal: true,
+                offer: { select: { name: true, zone: true } },
+              },
+            },
+          },
+        }),
+      CSV_EXPORT_LIMIT
+    );
+    const lines: unknown[][] = [];
     for (const o of orders) {
-      for (const it of o.items) {
-        lines.push(
-          [
-            o.publicId,
-            o.completedAt ? fmt.format(o.completedAt) : '',
-            (it.offer?.name || it.offer?.zone || '') +
-              (o.channel === SalesChannel.COURTESY ? ' (cortesía)' : ''),
-            it.quantity,
-            (o.channel === SalesChannel.COURTESY ? 0 : money(it.subtotal)).toFixed(2),
-          ]
-            .map(esc)
-            .join(',')
-        );
-      }
+      const courtesy = o.channel === SalesChannel.COURTESY;
+      const refunded = money(o.refunds.reduce((n, r) => n + refundTicketPart(o, r.amount), 0));
+      o.items.forEach((it, index) => {
+        lines.push([
+          o.publicId,
+          soldAtOf(o),
+          orderStatusLabel(o.status),
+          (it.offer?.name || it.offer?.zone || '') + (courtesy ? ' (cortesía)' : ''),
+          it.quantity,
+          courtesy ? 0 : money(it.subtotal),
+          index === 0 && !courtesy ? refunded : 0,
+        ]);
+      });
     }
-    return lines.join('\n') + '\n';
+    const csv = toCsv(
+      [
+        'Orden',
+        'Fecha y hora (México)',
+        'Estado',
+        'Zona',
+        'Boletos',
+        'Importe de boletos',
+        'Reembolsado (boletos)',
+      ],
+      lines
+    );
+    return truncated ? csv + csvTruncationNotice(CSV_EXPORT_LIMIT) : csv;
   }
 
   // ------------------------------------------------------------------ alta de promotores (admin)

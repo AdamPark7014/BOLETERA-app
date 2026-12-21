@@ -28,33 +28,36 @@ describe('Tablero Hoy', () => {
 
   it('compara con ayer a la misma hora y cuenta lo pendiente', async () => {
     const now = new Date('2026-12-20T18:00:00Z'); // 12:00 en México
-    const order = (iso: string, amount: number, channel = 'WEB') => ({
+    const order = (iso: string, amount: number, refunded = 0, channel = 'WEB') => ({
       completedAt: new Date(iso),
       totalAmount: amount,
       commissionAmount: 0,
       channel,
       items: [{ quantity: 1 }],
+      refunds: refunded ? [{ amount: refunded }] : [],
     });
     const prisma = {
       order: {
         findMany: jest.fn().mockResolvedValue([
-          order('2026-12-20T07:00:00Z', 300), // hoy
-          order('2026-12-19T08:00:00Z', 200), // ayer antes de la misma hora
+          order('2026-12-20T07:00:00Z', 300, 20), // hoy, con 20 devueltos (reembolso parcial)
+          order('2026-12-19T08:00:00Z', 200, 80), // ayer antes de la misma hora
           order('2026-12-19T23:00:00Z', 999), // ayer después: no entra a la comparación
         ]),
         count: jest.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(1),
       },
       refund: {
         count: jest.fn().mockResolvedValue(3),
-        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 20 } }),
+        // Un reembolso de otra orden procesado hoy: ya no se resta de las ventas de hoy.
+        aggregate: jest.fn().mockResolvedValue({ _sum: { amount: 5000 } }),
       },
-      organization: { findUnique: jest.fn().mockResolvedValue({ commissionRate: 0.1 }) },
       payment: { count: jest.fn().mockResolvedValue(0) },
     };
     const b = await new TodayBoardService(prisma as never).board('org1', undefined, now);
     expect(b.today.amount).toBe(300);
-    // 300 − 10 % de comisión − 20 de reembolsos
-    expect(b.today.net).toBe(250);
+    // 300 − 0 de comisión guardada (manda lo guardado, no la tasa de hoy) − 20 devueltos de ESA orden (no los 80 de
+    // ayer ni los 5,000 de otra orden)
+    expect(b.today.refunds).toBe(20);
+    expect(b.today.net).toBe(280);
     expect(b.today.byChannel.web).toEqual({ amount: 300, tickets: 1, orders: 1 });
     expect(b.today.byChannel.taquilla.orders).toBe(0);
     expect(b.yesterday.amountSoFar).toBe(200);
@@ -69,5 +72,19 @@ describe('Tablero Hoy', () => {
       total: 6,
     });
     expect(prisma.order.findMany.mock.calls[0][0].where.organizationId).toBe('org1');
+    // Cuentan las COMPLETED y las PARTIALLY_REFUNDED, con los reembolsos ya procesados de cada una.
+    expect(prisma.order.findMany.mock.calls[0][0].where.status).toEqual({
+      in: ['COMPLETED', 'PARTIALLY_REFUNDED'],
+    });
+    expect(prisma.order.findMany.mock.calls[0][0].select.refunds).toEqual({
+      where: { status: 'COMPLETED' },
+      select: { amount: true },
+    });
+    expect(prisma.refund.aggregate).not.toHaveBeenCalled();
+    // Una sola fecha de venta: el pago; la creación solo si la orden no tiene pago registrado.
+    const where = prisma.order.findMany.mock.calls[0][0].where;
+    expect(where.completedAt).toBeUndefined();
+    expect(where.OR).toHaveLength(2);
+    expect(where.OR[1].completedAt).toBeNull();
   });
 });

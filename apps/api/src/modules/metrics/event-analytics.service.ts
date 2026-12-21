@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { OrderStatus, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { RedisService } from '../../common/redis.service';
+import { isSoldOrderStatus, salesChannelLabel, soldAtOf, soldAtWhere } from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
 import { METRICS_TIMEZONE, parseMetricsRange } from './metrics.helpers';
 import type {
@@ -13,7 +14,6 @@ import type {
 } from './event-analytics.types';
 
 const VISIT_TTL_SEC = 90 * 24 * 60 * 60;
-const COMPLETED: OrderStatus = 'COMPLETED';
 
 export function readAnalyticsMeta(metadata: unknown): AnalyticsMeta {
   const root = (metadata ?? {}) as Record<string, unknown>;
@@ -84,24 +84,8 @@ export function aggregateBuckets(
     .map(([bucket, v]) => ({ bucket, revenue: v.revenue, tickets: v.tickets }));
 }
 
-export function channelLabel(channel: string): string {
-  const map: Record<string, string> = {
-    WEB: 'Web',
-    TAQUILLA: 'Taquilla',
-    RESALE: 'Reventa',
-    AFFILIATE: 'Enlace',
-    MOBILE: 'App',
-    API: 'API',
-    ADMIN: 'Admin',
-    PROMOTER: 'Promotor',
-    COURTESY: 'Cortesía',
-    CORPORATE: 'Corporativo',
-    PHONE: 'Teléfono',
-    INVITATION: 'Invitación',
-    VIP: 'VIP',
-  };
-  return map[channel] ?? channel;
-}
+/** Canal con su nombre; el mapa vive en `common/sales.ts` para que lo usen también los CSV. */
+export const channelLabel = salesChannelLabel;
 
 export function paymentLabel(method: string): string {
   const map: Record<string, string> = {
@@ -178,7 +162,7 @@ export class EventAnalyticsService {
         where: {
           eventId: event.id,
           organizationId: params.organizationId,
-          createdAt: { gte: range.from, lte: range.to },
+          ...soldAtWhere({ gte: range.from, lte: range.to }),
         },
         select: {
           status: true,
@@ -204,9 +188,10 @@ export class EventAnalyticsService {
       this.getVisitCount(event.id),
     ]);
 
-    const paid = orders.filter((o) => o.status === COMPLETED);
+    // Venta = COMPLETED o PARTIALLY_REFUNDED (regla única, `common/sales.ts`).
+    const paid = orders.filter((o) => isSoldOrderStatus(o.status));
     const seriesEntries = paid.map((o) => ({
-      at: o.completedAt ?? o.createdAt,
+      at: soldAtOf(o),
       revenue: Number(o.totalAmount),
       tickets: o.items.reduce((s, i) => s + i.quantity, 0),
     }));

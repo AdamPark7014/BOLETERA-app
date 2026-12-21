@@ -98,15 +98,12 @@ describe('calendarDaysUntil', () => {
 });
 
 describe('neto del organizador', () => {
-  it('usa la comisión guardada en cada orden y la tasa de la organización solo si falta', () => {
-    const commission = sumOrderCommission(
-      [
-        { totalAmount: '1000', commissionAmount: '120' },
-        { totalAmount: '500', commissionAmount: '0' },
-      ],
-      0.1
-    );
-    expect(commission).toBe(120 + 50);
+  it('usa la comisión guardada en cada orden, también cuando es 0', () => {
+    const commission = sumOrderCommission([
+      { totalAmount: '1000', commissionAmount: '120' },
+      { totalAmount: '500', commissionAmount: '0' },
+    ]);
+    expect(commission).toBe(120);
   });
 
   it('neto = bruto − comisión − reembolsos', () => {
@@ -115,24 +112,19 @@ describe('neto del organizador', () => {
 });
 
 describe('bucketAt (orden en la gráfica)', () => {
-  const range = { from: new Date('2026-12-13T00:00:00Z'), to: new Date('2026-12-20T00:00:00Z') };
-
-  it('usa el cobro si cae dentro del periodo', () => {
+  // Una sola fecha de venta: el pago; la creación solo si la orden no tiene pago registrado.
+  it('usa el cobro', () => {
     const paid = new Date('2026-12-15T10:00:00Z');
-    expect(
-      bucketAt({ completedAt: paid, createdAt: new Date('2026-12-15T09:00:00Z') }, range)
-    ).toBe(paid);
+    expect(bucketAt({ completedAt: paid, createdAt: new Date('2026-12-15T09:00:00Z') })).toBe(paid);
   });
 
-  it('usa la creación si el cobro quedó fuera del periodo', () => {
-    const created = new Date('2026-12-14T10:00:00Z');
-    expect(
-      bucketAt({ completedAt: new Date('2026-12-09T10:00:00Z'), createdAt: created }, range)
-    ).toBe(created);
+  it('usa el cobro aunque la orden se haya creado días antes', () => {
+    const paid = new Date('2026-12-15T10:00:00Z');
+    expect(bucketAt({ completedAt: paid, createdAt: new Date('2026-12-09T10:00:00Z') })).toBe(paid);
   });
 
   it('usa la creación si no hay cobro', () => {
     const created = new Date('2026-12-16T10:00:00Z');
-    expect(bucketAt({ completedAt: null, createdAt: created }, range)).toBe(created);
+    expect(bucketAt({ completedAt: null, createdAt: created })).toBe(created);
   });
 });

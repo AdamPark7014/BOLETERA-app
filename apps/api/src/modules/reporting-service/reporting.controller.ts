@@ -6,6 +6,7 @@ import { OrgAccessGuard } from '../auth/org-access.guard';
 import { EventOrgAccessGuard } from '../auth/event-org-access.guard';
 import { AllowStreamTicket, StreamAuthGuard } from '../auth/stream-auth.guard';
 import { ReportingService } from './reporting.service';
+import { mexicoBound } from '../../common/mexico-time';
 
 /** Petición autenticada con el tenant ya resuelto por el guard de organización. */
 type ScopedRequest = {
@@ -124,8 +125,10 @@ export class ReportingController {
 
   @Get('export/sales/:organizationId')
   @UseGuards(OrgAccessGuard)
-  @Header('Content-Type', 'text/csv')
-  @ApiOperation({ summary: 'Export completed sales as CSV' })
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @ApiOperation({
+    summary: 'Export sales as CSV for Excel (completed and partially refunded orders)',
+  })
   async exportSales(
     @Request() req: ScopedRequest,
     @Param('organizationId') orgId: string,
@@ -134,8 +137,9 @@ export class ReportingController {
   ) {
     const result = await this.reportingService.exportSalesCsv(
       req.scopedOrganizationId ?? orgId,
-      from ? new Date(from) : undefined,
-      to ? new Date(to) : undefined
+      // «AAAA-MM-DD» son días completos de México; el último día del rango entra completo.
+      from ? mexicoBound(from, 'start') : undefined,
+      to ? mexicoBound(to, 'end') : undefined
     );
     return result.csv;
   }

@@ -1,35 +1,24 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
-import { SalesChannel } from '@prisma/client';
+import { Prisma, SalesChannel } from '@prisma/client';
 import { Observable, from, map, mergeMap, timer } from 'rxjs';
+import { CSV_EXPORT_LIMIT, csvTruncationNotice, readInBatches, toCsv } from '../../common/csv';
+import {
+  addMexicoDays,
+  mexicoDayStart,
+  mexicoMonthBoundsOf,
+  mexicoWeekStart,
+} from '../../common/mexico-time';
+import {
+  COUNTED_REFUNDS,
+  SOLD_ORDERS,
+  orderStatusLabel,
+  salesChannelLabel,
+  salesFigures,
+  soldAtOf,
+  soldAtWhere,
+  sumOrderRefunds,
+} from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
-
-/** Caracteres con los que Excel y Sheets interpretan la celda como fórmula. */
-const FORMULA_PREFIXES = ['=', '+', '-', '@', '\t', '\r'];
-
-/**
- * Convierte un valor en una celda CSV segura.
- *
- * Dos problemas distintos, ambos reales en un export que abre un operador:
- *
- * 1. **Escape de CSV**: comas, comillas y saltos de línea dentro de un título de
- *    evento o un nombre parten la fila y descuadran todas las columnas
- *    siguientes.
- * 2. **Inyección de fórmulas**: un nombre de comprador que empiece por `=` o `@`
- *    lo ejecuta la hoja de cálculo al abrirla. Como el nombre lo escribe el
- *    propio comprador en el checkout, es entrada no confiable. Se antepone un
- *    apóstrofo para que la hoja lo trate como texto.
- */
-function csvCell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  let text = String(value);
-  if (FORMULA_PREFIXES.some((prefix) => text.startsWith(prefix))) {
-    text = `'${text}`;
-  }
-  if (/[",\n\r]/.test(text)) {
-    return `"${text.replace(/"/g, '""')}"`;
-  }
-  return text;
-}
 
 @Injectable()
 export class ReportingService {
@@ -41,7 +30,11 @@ export class ReportingService {
 
   async getRealtimeDashboard(organizationId: string, eventId?: string) {
     const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    // Días de México (el servidor corre en UTC) y una sola fecha de venta: el pago (`common/sales.ts`).
+    const today = mexicoDayStart(now);
+    const tomorrow = addMexicoDays(today, 1);
+    // Esta semana = los últimos 7 días de México contando hoy; la anterior, los 7 de antes: ventanas iguales.
+    const weekStart = addMexicoDays(today, -6);
 
     // F2-10: `?eventId=` es libre y el guard sólo valida `:organizationId`.
     // Los agregados de pedidos ya filtraban por organización, pero el título del
@@ -64,21 +57,20 @@ export class ReportingService {
       where: {
         organizationId,
         ...(eventId && { eventId }),
-        status: 'COMPLETED',
-        createdAt: { gte: today },
+        status: SOLD_ORDERS,
+        ...soldAtWhere({ gte: today, lt: tomorrow }),
       },
     });
 
     const todayRevenue = todaySales.reduce((sum, o) => sum + Number(o.totalAmount), 0);
 
     // This week's sales
-    const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
     const weekSales = await this.prisma.order.findMany({
       where: {
         organizationId,
         ...(eventId && { eventId }),
-        status: 'COMPLETED',
-        createdAt: { gte: weekAgo },
+        status: SOLD_ORDERS,
+        ...soldAtWhere({ gte: weekStart, lt: tomorrow }),
       },
     });
 
@@ -90,8 +82,8 @@ export class ReportingService {
       where: {
         organizationId,
         ...(eventId && { eventId }),
-        status: 'COMPLETED',
-        createdAt: { gte: weekAgo },
+        status: SOLD_ORDERS,
+        ...soldAtWhere({ gte: weekStart, lt: tomorrow }),
       },
       _sum: { totalAmount: true },
       _count: true,
@@ -117,7 +109,11 @@ export class ReportingService {
     // Key metrics
     const avgOrderValue = todaySales.length > 0 ? todayRevenue / todaySales.length : 0;
 
-    const previousWeekRevenue = await this.getPreviousWeekRevenue(organizationId, eventId);
+    const previousWeekRevenue = await this.getPreviousWeekRevenue(
+      organizationId,
+      weekStart,
+      eventId
+    );
     const growthPct =
       previousWeekRevenue > 0
         ? (((weekRevenue - previousWeekRevenue) / previousWeekRevenue) * 100).toFixed(1)
@@ -152,50 +148,41 @@ export class ReportingService {
     const now = new Date();
     let dateFilter: { gte: Date; lt: Date };
 
+    // Día, semana (de domingo a domingo) y mes calendario, en hora de México.
     if (period === 'DAILY') {
-      dateFilter = {
-        gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()),
-        lt: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1),
-      };
+      const start = mexicoDayStart(now);
+      dateFilter = { gte: start, lt: addMexicoDays(start, 1) };
     } else if (period === 'WEEKLY') {
-      const dayOfWeek = now.getDay();
-      const startOfWeek = new Date(now);
-      startOfWeek.setDate(now.getDate() - dayOfWeek);
-      dateFilter = {
-        gte: startOfWeek,
-        lt: new Date(startOfWeek.getTime() + 7 * 24 * 60 * 60 * 1000),
-      };
+      const start = mexicoWeekStart(now);
+      dateFilter = { gte: start, lt: addMexicoDays(start, 7) };
     } else {
-      dateFilter = {
-        gte: new Date(now.getFullYear(), now.getMonth(), 1),
-        lt: new Date(now.getFullYear(), now.getMonth() + 1, 1),
-      };
+      const { start, nextStart } = mexicoMonthBoundsOf(now);
+      dateFilter = { gte: start, lt: nextStart };
     }
 
     // Get all completed orders
     const orders = await this.prisma.order.findMany({
       where: {
         organizationId,
-        status: 'COMPLETED',
-        createdAt: dateFilter,
+        status: SOLD_ORDERS,
+        ...soldAtWhere(dateFilter),
       },
       include: {
         event: true,
         items: true,
         payment: true,
+        refunds: COUNTED_REFUNDS,
       },
     });
 
-    const grossRevenue = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
-
-    // Commission & fees
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-    });
-
-    const commissionRate = organization?.commissionRate ?? 0;
-    const commissionAmount = grossRevenue * commissionRate;
-    const netRevenue = grossRevenue - commissionAmount;
+    // Regla única de ventas (`common/sales.ts`): neto = bruto − comisión (la guardada en cada orden, también si es 0)
+    // − reembolsos de estas mismas órdenes.
+    const {
+      gross: grossRevenue,
+      commission: commissionAmount,
+      refunds: refundedAmount,
+      net: netRevenue,
+    } = salesFigures(orders);
 
     // Payment breakdown
     const paymentMethods: Record<string, { count: number; amount: number }> = {};
@@ -217,6 +204,7 @@ export class ReportingService {
       summary: {
         grossRevenue: parseFloat(grossRevenue.toFixed(2)),
         commission: parseFloat(commissionAmount.toFixed(2)),
+        refunds: parseFloat(refundedAmount.toFixed(2)),
         netRevenue: parseFloat(netRevenue.toFixed(2)),
         totalOrders: orders.length,
         avgOrderValue:
@@ -342,7 +330,7 @@ export class ReportingService {
             organizationId,
             channel,
             ...(eventId && { eventId }),
-            status: 'COMPLETED',
+            status: SOLD_ORDERS,
           },
         });
 
@@ -379,7 +367,7 @@ export class ReportingService {
     // Repeat customers
     const customerOrders = await this.prisma.order.groupBy({
       by: ['userId'],
-      where: { organizationId, status: 'COMPLETED' },
+      where: { organizationId, status: SOLD_ORDERS },
       _count: { _all: true },
       _sum: { totalAmount: true },
     });
@@ -413,17 +401,14 @@ export class ReportingService {
     const now = new Date();
 
     for (let i = 0; i < horizon; i++) {
-      const date = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-      date.setHours(0, 0, 0, 0);
+      // Día de México; su inicio cae a las 06:00 UTC del mismo día, así que la fecha ISO es la de México.
+      const date = addMexicoDays(mexicoDayStart(now), i);
 
       const actualOrders = await this.prisma.order.findMany({
         where: {
           organizationId,
-          status: 'COMPLETED',
-          createdAt: {
-            gte: date,
-            lt: new Date(date.getTime() + 24 * 60 * 60 * 1000),
-          },
+          status: SOLD_ORDERS,
+          ...soldAtWhere({ gte: date, lt: addMexicoDays(date, 1) }),
         },
       });
 
@@ -456,54 +441,78 @@ export class ReportingService {
     );
   }
 
-  async exportSalesCsv(organizationId: string, from?: Date, to?: Date) {
-    const orders = await this.prisma.order.findMany({
-      where: {
-        organizationId,
-        status: 'COMPLETED',
-        ...(from || to
-          ? {
-              createdAt: {
-                ...(from && { gte: from }),
-                ...(to && { lte: to }),
-              },
-            }
-          : {}),
-      },
-      include: { event: { select: { title: true } } },
-      orderBy: { createdAt: 'desc' },
-      take: 5000,
-    });
-
-    const header = 'publicId,event,channel,total,currency,createdAt,buyerEmail';
-    const rows = orders.map((o) =>
-      [
-        csvCell(o.publicId),
-        csvCell(o.event.title),
-        csvCell(o.channel),
-        csvCell(o.totalAmount),
-        csvCell(o.currency),
-        csvCell(o.createdAt.toISOString()),
-        csvCell(o.buyerEmail),
-      ].join(',')
-    );
-    return {
-      filename: `ventas-${organizationId}-${Date.now()}.csv`,
-      csv: [header, ...rows].join('\n'),
+  /**
+   * Ventas en CSV para Excel en México: BOM UTF-8, encabezados en español, hora de México, canal y estado con su
+   * nombre y montos numéricos sin símbolo (`common/csv.ts`). Cuenta las mismas órdenes que las pantallas de cifras
+   * (COMPLETED y PARTIALLY_REFUNDED) por la misma fecha de venta; «Reembolsado» es lo ya devuelto de cada una.
+   * Lee por lotes hasta `limit` filas (antes cortaba en 5,000 sin avisar); si hay más, el archivo termina con un aviso.
+   */
+  async exportSalesCsv(
+    organizationId: string,
+    from?: Date,
+    to?: Date,
+    limit: number = CSV_EXPORT_LIMIT
+  ) {
+    const where = {
+      organizationId,
+      status: SOLD_ORDERS,
+      ...(from || to ? soldAtWhere({ ...(from && { gte: from }), ...(to && { lte: to }) }) : {}),
     };
+    const { rows: orders, truncated } = await readInBatches(
+      (take, cursor) => this.fetchSalesBatch(where, take, cursor),
+      limit
+    );
+
+    let csv = toCsv(
+      [
+        'Orden',
+        'Evento',
+        'Canal',
+        'Estado',
+        'Total',
+        'Reembolsado',
+        'Moneda',
+        'Fecha y hora (México)',
+        'Correo del comprador',
+      ],
+      orders.map((o) => [
+        o.publicId,
+        o.event.title,
+        salesChannelLabel(o.channel),
+        orderStatusLabel(o.status),
+        Number(o.totalAmount),
+        Math.round(sumOrderRefunds([o]) * 100) / 100,
+        o.currency,
+        soldAtOf(o),
+        o.buyerEmail,
+      ])
+    );
+    if (truncated) csv += csvTruncationNotice(limit);
+    return { filename: `ventas-${organizationId}-${Date.now()}.csv`, csv };
   }
 
-  private async getPreviousWeekRevenue(organizationId: string, eventId?: string): Promise<number> {
-    const now = new Date();
-    const weekAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+  private fetchSalesBatch(where: Prisma.OrderWhereInput, take: number, cursor?: string) {
+    return this.prisma.order.findMany({
+      where,
+      include: { event: { select: { title: true } }, refunds: COUNTED_REFUNDS },
+      orderBy: [{ completedAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+      take,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+  }
 
+  /** La semana anterior: los 7 días de México justo antes de `weekStart`, del mismo tamaño que «esta semana». */
+  private async getPreviousWeekRevenue(
+    organizationId: string,
+    weekStart: Date,
+    eventId?: string
+  ): Promise<number> {
     const previousWeekOrders = await this.prisma.order.findMany({
       where: {
         organizationId,
         ...(eventId && { eventId }),
-        status: 'COMPLETED',
-        createdAt: { gte: twoWeeksAgo, lt: weekAgo },
+        status: SOLD_ORDERS,
+        ...soldAtWhere({ gte: addMexicoDays(weekStart, -7), lt: weekStart }),
       },
     });
 

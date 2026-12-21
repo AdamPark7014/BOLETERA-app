@@ -4,6 +4,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { AdminController } from '../admin/admin.controller';
 import { EventPromotersController, PromoterPortalController } from './promoter-portal.controller';
 import { PromoterPortalService, generatePassword } from './promoter-portal.service';
+import { SOLD_ORDER_STATUS_SQL } from '../../common/sales';
 
 /**
  * Regla de Adam (12-12-2026): el admin crea al promotor desde el evento y el promotor solo ve ESE evento,
@@ -95,6 +96,15 @@ describe('Promotor por evento · servicio', () => {
           },
         }),
       },
+      // Un reembolso de $580 sobre una orden de $1,160 con boletos por $1,000 (el resto, cargo e IVA del comprador).
+      refund: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            amount: 580,
+            order: { totalAmount: 1160, discountAmount: 0, items: [{ subtotal: 1000 }] },
+          },
+        ]),
+      },
       $queryRaw: jest.fn().mockResolvedValue([]),
       user: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn() },
     } as Record<string, any>;
@@ -128,7 +138,9 @@ describe('Promotor por evento · servicio', () => {
       ['Niño', 1, 25],
     ]);
     expect(res.types[1].zones).toEqual([{ zone: 'Platea', tickets: 1, revenue: 500 }]);
-    expect(m.orderItem.groupBy.mock.calls[0][0].where.order.channel).toEqual({ not: 'COURTESY' });
+    expect(m.orderItem.groupBy.mock.calls[0][0].where.order.channel).toEqual({
+      notIn: ['COURTESY', 'RESALE'],
+    });
 
     const sinAcceso = new PromoterPortalService(prismaMock(null) as never, audit as never);
     await expect(
@@ -246,6 +258,145 @@ describe('Promotor por evento · servicio', () => {
     });
   });
 
+  /**
+   * Regla única de ventas (20-12-2026): venta = COMPLETED o PARTIALLY_REFUNDED, sin cortesías; el neto resta la
+   * comisión y los reembolsos de ESAS órdenes. Una orden con reembolso parcial ya no desaparece del portal.
+   */
+  const SOLD = { in: ['COMPLETED', 'PARTIALLY_REFUNDED'] };
+
+  it('el resumen cuenta las órdenes con reembolso parcial en partidas, totales y días', async () => {
+    const m = prismaMock(null);
+    const svc = new PromoterPortalService(m as never, audit as never);
+    await svc.summary({ sub: 'a1', role: 'ADMIN', organizationId: 'org1' }, 'ev1');
+    expect(m.orderItem.groupBy.mock.calls[0][0].where.order.status).toEqual(SOLD);
+    expect(m.order.aggregate.mock.calls[0][0].where.status).toEqual(SOLD);
+    // La serie por día es SQL crudo: lleva la misma lista de estados.
+    const daily = m.$queryRaw.mock.calls[0];
+    expect(daily.slice(1)).toContain(SOLD_ORDER_STATUS_SQL);
+    expect(daily[0].join('?')).toContain('o.status IN (');
+  });
+
+  it('el equipo ve el neto del promotor = boletos − comisión − la parte de boleto de los reembolsos de esas órdenes', async () => {
+    const m = prismaMock(null);
+    const svc = new PromoterPortalService(m as never, audit as never);
+    const r = await svc.summary({ sub: 'a1', role: 'ADMIN', organizationId: 'org1' }, 'ev1');
+    expect(m.refund.findMany.mock.calls[0][0].where).toEqual({
+      status: 'COMPLETED',
+      order: { status: SOLD, channel: { notIn: ['COURTESY', 'RESALE'] }, eventId: 'ev1' },
+    });
+    // Se devolvieron $580 al público, de los cuales $500 eran boleto: el cargo y el IVA nunca fueron del promotor.
+    expect(r).toMatchObject({
+      internal: {
+        ticketRevenue: 4000,
+        commission: 300,
+        refunds: 580,
+        refundedTickets: 500,
+        promoterNet: 3200,
+      },
+    });
+  });
+
+  it('el promotor no recibe reembolsos ni comisión: ni siquiera se consultan', async () => {
+    const m = prismaMock({ revokedAt: null });
+    const svc = new PromoterPortalService(m as never, audit as never);
+    const r = await svc.summary({ sub: 'u1', role: 'PROMOTER', organizationId: 'org1' }, 'ev1');
+    expect(m.refund.findMany).not.toHaveBeenCalled();
+    expect('internal' in r).toBe(false);
+  });
+
+  it('tipos de comprador, matriz y CSV de ventas cuentan las mismas órdenes', async () => {
+    const m = prismaMock({ revokedAt: null });
+    m.order.findMany = jest.fn().mockResolvedValue([]);
+    const svc = new PromoterPortalService(m as never, audit as never);
+    const actor = { sub: 'u1', role: 'PROMOTER', organizationId: 'org1' };
+    await svc.buyerTypes(actor, 'ev1');
+    expect(m.orderItem.groupBy.mock.calls[0][0].where.order.status).toEqual(SOLD);
+    await svc.salesMatrix(actor, 'ev1');
+    expect(m.$queryRaw.mock.calls[0].slice(1)).toContain(SOLD_ORDER_STATUS_SQL);
+    await svc.salesCsv(actor, 'ev1');
+    expect(m.order.findMany.mock.calls[0][0].where.status).toEqual(SOLD);
+  });
+
+  describe('CSV de ventas del promotor', () => {
+    const at = new Date('2026-12-21T02:30:15Z'); // 20:30 del 20 de diciembre en México
+    const row = (over: Record<string, unknown> = {}) => ({
+      id: 'o1',
+      publicId: 'ORD-1',
+      status: 'PARTIALLY_REFUNDED',
+      channel: 'WEB',
+      completedAt: at,
+      createdAt: at,
+      totalAmount: 1160,
+      discountAmount: 0,
+      items: [{ quantity: 2, subtotal: 1000, offer: { name: 'Platea', zone: 'PLATEA' } }],
+      refunds: [{ amount: 580 }],
+      ...over,
+    });
+    const run = async (rows: unknown[]) => {
+      const m = prismaMock({ revokedAt: null });
+      m.order.findMany = jest.fn().mockResolvedValue(rows);
+      const svc = new PromoterPortalService(m as never, audit as never);
+      const csv = await svc.salesCsv(
+        { sub: 'u1', role: 'PROMOTER', organizationId: 'org1' },
+        'ev1'
+      );
+      return { m, csv };
+    };
+
+    it('abre bien en Excel y trae estado y lo reembolsado de boletos', async () => {
+      const { csv } = await run([row()]);
+      expect(csv.charCodeAt(0)).toBe(0xfeff);
+      const [header, line] = csv.slice(1).split('\r\n');
+      expect(header).toBe(
+        'Orden,Fecha y hora (México),Estado,Zona,Boletos,Importe de boletos,Reembolsado (boletos)'
+      );
+      expect(line).toBe('ORD-1,2026-12-20 20:30:15,Reembolso parcial,Platea,2,1000,500');
+      expect(csv.endsWith('\r\n')).toBe(true);
+    });
+
+    it('neutraliza fórmulas, marca cortesías y no repite el reembolso en cada partida', async () => {
+      const { csv } = await run([
+        row({
+          channel: 'COURTESY',
+          totalAmount: 0,
+          refunds: [],
+          items: [
+            { quantity: 1, subtotal: 500, offer: { name: '=Platea', zone: 'P' } },
+            { quantity: 1, subtotal: 500, offer: { name: 'VIP', zone: 'V' } },
+          ],
+        }),
+        row({
+          id: 'o2',
+          publicId: 'ORD-2',
+          items: [
+            { quantity: 1, subtotal: 500, offer: { name: 'A', zone: 'A' } },
+            { quantity: 1, subtotal: 500, offer: { name: 'B', zone: 'B' } },
+          ],
+        }),
+      ]);
+      const lines = csv.slice(1).trimEnd().split('\r\n');
+      expect(lines[1]).toBe(
+        "ORD-1,2026-12-20 20:30:15,Reembolso parcial,'=Platea (cortesía),1,0,0"
+      );
+      expect(lines[3]).toBe('ORD-2,2026-12-20 20:30:15,Reembolso parcial,A,1,500,500');
+      expect(lines[4]).toBe('ORD-2,2026-12-20 20:30:15,Reembolso parcial,B,1,500,0');
+    });
+
+    it('lee por lotes con orden estable, no con un tope fijo que corta sin avisar', async () => {
+      const { m } = await run([row()]);
+      const args = m.order.findMany.mock.calls[0][0];
+      expect(args.take).toBeLessThanOrEqual(1000);
+      expect(args.orderBy).toEqual([
+        { completedAt: { sort: 'asc', nulls: 'last' } },
+        { id: 'asc' },
+      ]);
+      expect(args.select.refunds).toEqual({
+        where: { status: 'COMPLETED' },
+        select: { amount: true },
+      });
+    });
+  });
+
   it('un admin de otra organización no ve el evento', async () => {
     const svc = new PromoterPortalService(prismaMock(null) as never, audit as never);
     await expect(
@@ -306,15 +457,32 @@ describe('Promotor por evento · servicio', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('la reventa tampoco es venta del promotor: ese dinero ya se pagó al vendedor (consultas y SQL)', async () => {
+    const prisma = prismaMock({ revokedAt: null });
+    const svc = new PromoterPortalService(prisma as never, audit as never);
+    const actor = { sub: 'u1', role: 'PROMOTER', organizationId: 'org1' };
+    await svc.summary(actor, 'ev1');
+    await svc.salesMatrix(actor, 'ev1');
+    // Las lecturas de ventas por SQL (serie por día y matriz); la de la puerta no toca órdenes.
+    const sales = prisma.$queryRaw.mock.calls
+      .map((call: unknown[][]) => call[0].join('?'))
+      .filter((sql: string) => sql.includes('"Order" o'));
+    expect(sales).toHaveLength(2);
+    for (const sql of sales) expect(sql).toContain("o.channel NOT IN ('COURTESY', 'RESALE')");
+    expect(prisma.order.aggregate.mock.calls[0][0].where.channel).toEqual({
+      notIn: ['COURTESY', 'RESALE'],
+    });
+  });
+
   it('una cortesía no cuenta como venta en el dinero', async () => {
     const prisma = prismaMock({ revokedAt: null });
     const svc = new PromoterPortalService(prisma as never, audit as never);
     await svc.summary({ sub: 'u1', role: 'PROMOTER', organizationId: 'org1' }, 'ev1');
     expect(prisma.order.aggregate.mock.calls[0][0].where).toMatchObject({
-      channel: { not: 'COURTESY' },
+      channel: { notIn: ['COURTESY', 'RESALE'] },
     });
     expect(prisma.orderItem.groupBy.mock.calls[0][0].where.order).toMatchObject({
-      channel: { not: 'COURTESY' },
+      channel: { notIn: ['COURTESY', 'RESALE'] },
     });
   });
 
