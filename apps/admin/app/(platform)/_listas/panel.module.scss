@@ -656,3 +656,240 @@
     font-weight: 400;
   }
 }
+
+// ------------------------------------------------------------------ diálogo (invitar, confirmar)
+
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, #0b0b0f 56%, transparent);
+}
+
+.dialogo {
+  position: fixed;
+  z-index: 61;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-r-xl, 24px);
+  background: var(--v4-card);
+  box-shadow: var(--v4-shadow-3, 0 24px 64px rgba(11, 11, 15, 0.28));
+  outline: none;
+
+  @include tel {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 92dvh;
+    transform: none;
+    border-radius: 24px 24px 0 0;
+  }
+}
+
+.dialogoCabeza {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 24px 8px;
+
+  h2 {
+    margin: 0;
+    @include display(24px, 700, -0.04em);
+  }
+
+  p {
+    margin: 8px 0 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--v4-tx-3);
+  }
+
+  @include tel {
+    padding: 20px 16px 8px;
+  }
+}
+
+.dialogoCuerpo {
+  display: grid;
+  gap: 16px;
+  padding: 16px 24px;
+  overflow-y: auto;
+
+  @include tel {
+    padding: 16px;
+  }
+}
+
+.dialogoPie {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 24px 24px;
+  border-top: 1px solid var(--v4-line);
+
+  @include tel {
+    padding: 16px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+
+    > * {
+      flex: 1 1 auto;
+    }
+  }
+}
+
+.dosCampos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// ------------------------------------------------------------------ plegable («Qué puede hacer cada rol»)
+
+.plegable {
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 64px;
+    padding: 0 24px;
+    list-style: none;
+    cursor: pointer;
+    @include display(16px, 700, -0.03em);
+    @include foco;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    svg {
+      flex: none;
+      transition: transform 0.15s ease;
+    }
+
+    @include tel {
+      padding: 0 16px;
+    }
+  }
+
+  &[open] summary svg {
+    transform: rotate(180deg);
+  }
+
+  &[open] summary {
+    border-bottom: 1px solid var(--v4-line);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    summary svg {
+      transition: none;
+    }
+  }
+}
+
+// Barra de guardar al pie de una tarjeta de edición («Cambia un rol para guardar»).
+.guardaBarra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--v4-line);
+  background: var(--v4-sunk);
+  font-size: 14px;
+  color: var(--v4-tx-3);
+
+  p {
+    margin: 0;
+  }
+
+  @include tel {
+    padding: 16px;
+  }
+}
+
+// Selector dentro de una fila de tabla.
+.selector {
+  min-height: 40px;
+  width: 100%;
+  max-width: 280px;
+  padding: 0 12px;
+  border: 1px solid var(--v4-line-2);
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  font: 600 14px/1 var(--v4-f-text);
+  @include foco;
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+}
+
+.fijo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--v4-tx-3);
+}
+
+// Contador − valor + (cupo, usos por persona).
+.paso {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  overflow: hidden;
+  border: 1px solid var(--v4-line-2);
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: none;
+    color: var(--v4-tx-2);
+    cursor: pointer;
+    @include foco;
+
+    &:hover:not(:disabled) {
+      background: var(--v4-sunk);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    @media (pointer: coarse) {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  output {
+    min-width: 56px;
+    padding: 0 8px;
+    text-align: center;
+    font: 700 16px/1 var(--v4-f-text);
+    font-variant-numeric: tabular-nums;
+  }
+}

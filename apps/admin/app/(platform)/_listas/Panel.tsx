@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { V4Avatar, V4Card, V4Icon, V4Skeleton } from '@boletera/ui';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { V4Avatar, V4Button, V4Card, V4Icon, V4Skeleton } from '@boletera/ui';
 import styles from './panel.module.scss';
+import { useHoja } from './useHoja';
 
 export { styles as panel };
 
@@ -16,8 +17,11 @@ export function Tarjeta({
   etiqueta,
   className,
   id,
+  desplegable,
 }: {
   id?: string;
+  /** Convierte la tarjeta en un plegable cerrado: el texto es lo que se ve en la cabecera. */
+  desplegable?: string;
   titulo?: ReactNode;
   nota?: ReactNode;
   accion?: ReactNode;
@@ -32,14 +36,23 @@ export function Tarjeta({
       className={`${styles.tarjeta ?? ''} ${plana ? (styles.tarjetaPlana ?? '') : ''} ${className ?? ''}`}
       aria-label={etiqueta ?? (typeof titulo === 'string' ? titulo : undefined)}
     >
-      {titulo || nota || accion ? (
+      {desplegable ? (
+        <details className={styles.plegable}>
+          <summary>
+            {desplegable}
+            <V4Icon name="caret-down" size={18} />
+          </summary>
+          {children}
+        </details>
+      ) : null}
+      {!desplegable && (titulo || nota || accion) ? (
         <header className={styles.cabeza}>
           {titulo ? <h2 className={styles.titulo}>{titulo}</h2> : <span />}
           {nota ? <p className={styles.nota}>{nota}</p> : null}
           {accion}
         </header>
       ) : null}
-      {children}
+      {desplegable ? null : children}
     </V4Card>
   );
 }
@@ -215,4 +228,111 @@ export function useRetraso<T>(valor: T, ms = 300): T {
     return () => clearTimeout(t);
   }, [valor, ms]);
   return v;
+}
+
+/**
+ * Diálogo modal del panel: en escritorio centrado, en el teléfono una hoja que sube desde abajo. El foco entra y se
+ * queda dentro, Esc cierra, y al cerrar el foco vuelve a lo que lo abrió. `ocupado` impide cerrarlo a medias.
+ */
+export function Dialogo({
+  abierto,
+  titulo,
+  descripcion,
+  onCerrar,
+  ocupado,
+  pie,
+  children,
+}: {
+  abierto: boolean;
+  titulo: string;
+  descripcion?: ReactNode;
+  onCerrar: () => void;
+  ocupado?: boolean;
+  pie?: ReactNode;
+  children?: ReactNode;
+}) {
+  const raiz = useRef<HTMLDivElement>(null);
+  const cerrar = useRef(onCerrar);
+  cerrar.current = () => {
+    if (!ocupado) onCerrar();
+  };
+  useHoja(abierto, () => cerrar.current(), raiz);
+  const tituloId = useId();
+  if (!abierto) return null;
+  return (
+    <>
+      <div className={styles.velo} aria-hidden="true" onClick={() => cerrar.current()} />
+      <div
+        ref={raiz}
+        className={styles.dialogo}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={tituloId}
+        tabIndex={-1}
+      >
+        <div className={styles.dialogoCabeza}>
+          <div>
+            <h2 id={tituloId}>{titulo}</h2>
+            {descripcion ? <p>{descripcion}</p> : null}
+          </div>
+          <V4Button
+            variant="ghost"
+            iconOnly
+            aria-label="Cerrar"
+            disabled={ocupado}
+            onClick={() => cerrar.current()}
+          >
+            <V4Icon name="x" size={18} />
+          </V4Button>
+        </div>
+        <div className={styles.dialogoCuerpo}>{children}</div>
+        {pie ? <div className={styles.dialogoPie}>{pie}</div> : null}
+      </div>
+    </>
+  );
+}
+
+/** Contador con − y + (cupo, usos, plazos). El valor se ve entre los dos botones; los topes bloquean el botón. */
+export function Contador({
+  etiqueta,
+  valor,
+  min,
+  max,
+  sufijo,
+  onCambio,
+}: {
+  etiqueta: string;
+  /** `null` = sin valor (se ve «—»): el primer toque de + parte del mínimo. */
+  valor: number | null;
+  min: number;
+  max: number | null;
+  sufijo?: string;
+  onCambio: (n: number) => void;
+}) {
+  return (
+    <div className={styles.paso} role="group" aria-label={etiqueta}>
+      <button
+        type="button"
+        aria-label={`Bajar ${etiqueta}`}
+        disabled={valor == null || valor <= min}
+        onClick={() => onCambio(Math.max(min, (valor ?? min) - 1))}
+      >
+        <V4Icon name="minus" size={16} />
+      </button>
+      <output aria-live="polite">
+        {valor == null ? '—' : valor}
+        {valor != null && sufijo ? ` ${sufijo}` : ''}
+      </output>
+      <button
+        type="button"
+        aria-label={`Subir ${etiqueta}`}
+        disabled={max != null && valor != null && valor >= max}
+        onClick={() =>
+          onCambio(valor == null ? min : max == null ? valor + 1 : Math.min(max, valor + 1))
+        }
+      >
+        <V4Icon name="plus" size={16} />
+      </button>
+    </div>
+  );
 }

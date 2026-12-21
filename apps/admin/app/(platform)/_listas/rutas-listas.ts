@@ -6,4 +6,6 @@ export const RUTAS_V5_LISTAS: readonly string[] = [
   '/compradores',
   '/payouts',
   '/dinero/reembolsos',
+  '/staff',
+  '/campaigns',
 ];
