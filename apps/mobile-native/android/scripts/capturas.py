@@ -145,6 +145,16 @@ def sonda_3d(p: Pantalla, nombre: str) -> None:
             p.guardar(f"{nombre}-webview", f.read())
 
 
+def salir_de_pagina_completa(p: Pantalla) -> None:
+    """Cobrar y Elegir lugar exacto son páginas completas que tapan la barra de pestañas: si quedó una abierta, se vuelve a Vender."""
+    for _ in range(3):
+        p.volcar()
+        if not p.buscar(["Volver a la venta"], campo="desc"):
+            return
+        p.tocar_si_hay("Volver a la venta", campo="desc")
+        time.sleep(1.2)
+
+
 def pestana(p: Pantalla, nombre: str, marcadores=None, t: float = 25) -> bool:
     n = p.tocar(nombre, t=15, **BARRA)
     if n is None:
@@ -715,7 +725,7 @@ def promotor(p: Pantalla) -> None:
             p.captura("sala", ["Sala con Black Ticket", "¿De qué evento es la conversación?", "Abiertas"], t=40, extra_espera=1.5)
             p.volcar()
             if p.hay("¿De qué evento es la conversación?"):
-                ev = p.buscar(["Función de hoy", "Concierto de Prueba", "Noche Indie"], ymin=0.2, clic=True)
+                ev = p.buscar(["Función de hoy", "Concierto de Prueba", "Noche Indie"], ymin=0.3)
                 if ev:
                     p.tocar_nodo(ev[0])
                     p.captura("sala-conversaciones", ["Abiertas", "Resueltas", "Nueva conversación", "Todavía no hay"], t=40, extra_espera=1)
@@ -861,6 +871,7 @@ def taquilla(p: Pantalla) -> None:
                     p.tocar_si_hay("Nueva venta")
                     time.sleep(2)
 
+    salir_de_pagina_completa(p)
     with Paso(p, "entregar", rec):
         pestana(p, "Entregar", ["Buscar orden", "Busca la orden del cliente", "Por entregar", "No hay nada por entregar"], t=25)
         p.esperar_que_no("Buscando lo que falta por entregar", t=25)
@@ -903,6 +914,7 @@ def taquilla(p: Pantalla) -> None:
             p.atras()
             time.sleep(1)
 
+    salir_de_pagina_completa(p)
     with Paso(p, "lugar-exacto", rec):
         # «Elegir lugar exacto» solo sale en una función con asientos numerados: en la siembra, «Gala en el Foro».
         pestana(p, "Vender", ["Elige una zona", "Quedan", "Disponible", "No hay funciones a la venta"], t=25)
@@ -914,7 +926,12 @@ def taquilla(p: Pantalla) -> None:
         else:
             p.tocar_nodo(sel[0])
             p.captura("vender-elegir-funcion", ["Gala en el Foro", "Función de hoy", "En curso", "Hoy"], t=15)
-            if not p.tocar_si_hay("Gala en el Foro"):
+            hallada = p.tocar_si_hay("Gala en el Foro")
+            if not hallada:
+                p.bajar(0.4)
+                p.volcar()
+                hallada = p.tocar_si_hay("Gala en el Foro")
+            if not hallada:
                 p.omitir("lugar-exacto", "la lista de funciones de la taquilla no trae «Gala en el Foro»", p.pantallazo())
                 p.atras()
             else:
@@ -970,6 +987,7 @@ def taquilla(p: Pantalla) -> None:
                         p.tocar_si_hay("Volver a la venta", campo="desc")
                         time.sleep(1)
 
+    salir_de_pagina_completa(p)
     with Paso(p, "corte", rec):
         pestana(p, "Corte", ["Efectivo que debe haber en caja", "Calculando el corte"], t=40)
         time.sleep(2)
