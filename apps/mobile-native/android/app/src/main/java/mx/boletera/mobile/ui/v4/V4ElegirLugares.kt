@@ -776,9 +776,11 @@ private fun ColumnScope.V4HojaConZona(
     val precioGrande = if (eligeAsientos) z.total / cantidad else z.total
     val precioNota = if (eligeAsientos) "c/u · cargos e IVA" else "${FormatoEquipo.boletos(cantidad)} · cargos e IVA"
 
-    // Los tres enlaces bajo «Elegir asientos». Con letra grande o con el teléfono acostado (poca altura) van DENTRO de la parte que se
-    // desplaza: fijos abajo se comían la hoja, el nombre, el precio y el contador de boletos quedaban sin sitio o cortados tras el botón.
-    val enlacesDentro = grande || LocalConfiguration.current.screenHeightDp < 500
+    // Los tres enlaces bajo «Elegir asientos». Con letra grande o con la pantalla acostada (teléfono o tableta: la hoja es un panel de
+    // poca altura al lado del plano) van DENTRO de la parte que se desplaza: fijos abajo se comían la hoja, el nombre, el precio y el
+    // contador de boletos quedaban sin sitio o cortados tras el botón.
+    val pantalla = LocalConfiguration.current
+    val enlacesDentro = grande || pantalla.screenHeightDp < 500 || pantalla.screenWidthDp > pantalla.screenHeightDp
     val enlacesDeLugar: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
