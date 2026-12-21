@@ -67,12 +67,22 @@ extension CapturasUITests {
             guard elemento.exists else { break }
             if let medida = brilloDeLaRegion(elemento.frame) {
                 ultima = String(format: "brillo %.2f, variación %.3f", medida.media, medida.variacion)
-                if medida.variacion > 0.015 { return "lienzo dibujado (\(ultima))" }
+                if medida.variacion > 0.015 { return "lienzo dibujado (\(ultima))\(diagnosticoDel3D())" }
             }
             Thread.sleep(forTimeInterval: 2)
         }
-        omitir("\(nombre): el lienzo 3D sigue negro o liso tras \(Int(maximo)) s (\(ultima)); la captura NO muestra el 3D dibujado")
-        return "LIENZO NEGRO O LISO (\(ultima))"
+        let diagnostico = diagnosticoDel3D()
+        omitir("\(nombre): el lienzo 3D sigue negro o liso tras \(Int(maximo)) s (\(ultima)); la captura NO muestra el 3D dibujado\(diagnostico)")
+        return "LIENZO NEGRO O LISO (\(ultima))\(diagnostico)"
+    }
+
+    /// El texto de diagnóstico del visor 3D (WebGL, tamaño del lienzo, llamadas de dibujo, píxeles con luz, archivos que no cargaron, brillo
+    /// de la vista web). Existe solo en compilaciones DEBUG, en un elemento invisible `visor3d.diagnostico` (c0f7ca38). Sin él, cadena vacía.
+    func diagnosticoDel3D() -> String {
+        let elemento = porId("visor3d.diagnostico")
+        guard elemento.waitForExistence(timeout: 2), let valor = elemento.value as? String, !valor.isEmpty else { return "" }
+        let linea = valor.replacingOccurrences(of: "\n", with: " | ")
+        return " · diagnóstico 3D: \(linea)"
     }
 
     /// Sube la ficha hasta que el centro del lienzo 3D quede entre el encabezado y el pie de compra. Al pasar de «Plano» a «3D» la ficha
