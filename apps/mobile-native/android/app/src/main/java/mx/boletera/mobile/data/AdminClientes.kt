@@ -22,6 +22,12 @@ data class Comprador(
     /** Lo que gastó: las órdenes que sí cobraron (completadas o con reembolso parcial). */
     val gastado: Double get() = ordenes.filter { cobro(it.estado) }.sumOf { it.total }
 
+    /**
+     * Cuántas de las órdenes que suman en [gastado] tienen un reembolso parcial: su total es lo cobrado, no lo que se quedó, y la
+     * lista de órdenes no trae cuánto se devolvió. La pantalla lo dice en lugar de dar la cifra como neta.
+     */
+    val ordenesConReembolsoParcial: Int get() = ordenes.count { it.estado == "PARTIALLY_REFUNDED" }
+
     /** Boletos en órdenes que cobraron. */
     val boletos: Int get() = ordenes.filter { cobro(it.estado) }.sumOf { it.boletos }
 

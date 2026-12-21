@@ -62,6 +62,8 @@ class AdminClientesTest {
         assertEquals(400.0, ana.gastado, 0.001)
         assertEquals(4, ana.boletos)
         assertEquals(5, ana.ordenes.size)
+        // La orden con reembolso parcial suma completa: la pantalla lo avisa en vez de dar la cifra como neta.
+        assertEquals(1, ana.ordenesConReembolsoParcial)
     }
 
     @Test

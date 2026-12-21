@@ -231,7 +231,14 @@ private fun HojaDeComprador(
 
     HojaDeGestion(titulo = c.titulo, subtitulo = c.correo, onCerrar = onCerrar) {
         DosColumnas(
-            izquierda = { m -> CifraDeReporte("Ha gastado", FormatoEquipo.pesos(c.gastado), m) },
+            izquierda = { m ->
+                CifraDeReporte(
+                    "Ha gastado",
+                    FormatoEquipo.pesos(c.gastado),
+                    m,
+                    nota = c.ordenesConReembolsoParcial.takeIf { it > 0 }?.let { "Sin descontar el reembolso parcial de ${cuantos(it, "orden", "órdenes")}" },
+                )
+            },
             derecha = { m -> CifraDeReporte("Boletos", FormatoEquipo.entero(c.boletos), m, nota = cuantos(c.ordenes.size, "orden", "órdenes")) },
         )
         if (c.sePuedeEscribir) {

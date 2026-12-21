@@ -457,6 +457,10 @@ class AdminOperacionTest {
         assertFalse(l[1].activo)
         assertNull(l[1].ultimoAcceso)
         assertEquals("Puerta", etiquetaRolDeEquipo("SCANNER"))
+        // Los roles que el API ya conoce no salen en inglés crudo en la lista del equipo.
+        assertEquals("Soporte", etiquetaRolDeEquipo("SUPPORT"))
+        assertEquals("Administrador de taquilla", etiquetaRolDeEquipo("TAQUILLA_ADMIN"))
+        assertEquals("Afiliado", etiquetaRolDeEquipo("affiliate"))
     }
 
     @Test
