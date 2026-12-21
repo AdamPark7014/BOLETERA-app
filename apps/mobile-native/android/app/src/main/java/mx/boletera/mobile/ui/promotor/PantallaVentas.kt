@@ -65,6 +65,17 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
+import mx.boletera.mobile.ui.admin.Anillo
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 
 /** Cuántas zonas se ven sin abrir la lista completa. */
 private const val ZONAS_VISIBLES = 5
@@ -156,46 +167,9 @@ private fun ContenidoVentas(
     val t = r.totales
     val apagado = piel.sobreDestacado.copy(alpha = 0.78f)
     Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
-        // La tarjeta verde: lo vendido en pesos (sin centavos) y debajo cuántos boletos van del aforo, con su barra. El anillo
-        // se queda en Entradas, donde sí es lo principal (P1 del plan v2).
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(piel.destacado, RoundedCornerShape(Radio.Tarjeta))
-                .padding(Esp.L),
-        ) {
-            val ingreso = textoIngresoDelHero(r)
-            Texto(ingreso.etiqueta, color = MentaPromotor, tam = 14.sp, peso = FontWeight.SemiBold)
-            TextoQueSeEncoge(
-                if (t.ordenes == 0) ingreso.cifra else FormatoEquipo.pesos(t.ingresoBoletos, 0),
-                BtLetra.MoneyXL.estilo,
-                Color.White,
-                Modifier.padding(top = Esp.Mini),
-            )
-            ingreso.segunda?.let {
-                Texto(it, color = apagado, tam = 14.sp, modifier = Modifier.padding(top = Esp.Mini))
-            }
-            Spacer(Modifier.height(Esp.M))
-            BarraAvance(
-                if (t.capacidad > 0) t.vendidos.toFloat() / t.capacidad else 0f,
-                MentaPromotor,
-                pista = Color.White.copy(alpha = 0.16f),
-            )
-            Spacer(Modifier.height(Esp.S))
-            Texto(
-                "${FormatoEquipo.boletos(t.vendidos)} de ${FormatoEquipo.entero(t.capacidad)} · ${FormatoEquipo.pctSuave(t.vendidos, t.capacidad)}",
-                color = piel.sobreDestacado,
-                tam = 14.sp,
-                tabular = true,
-                maxLineas = 2,
-            )
-            Texto(
-                "Disponibles ${FormatoEquipo.entero(t.disponibles)}",
-                color = apagado,
-                tam = 14.sp,
-                tabular = true,
-            )
-        }
+        // La tarjeta del diseño v4: el anillo de lo vendido, «Boletos vendidos 535 de 738» y «Disponibles»; debajo, lo cobrado en pesos
+        // (sin centavos). El anillo se repite en Entradas, donde sí es lo principal, pero con las personas que ya entraron.
+        TarjetaDeVendido(r)
 
         // Lo primero que se mira después del dinero: cómo ha ido día por día.
         TituloSeccion("Ventas por día")
@@ -220,6 +194,78 @@ private fun ContenidoVentas(
         }
 
         if (accionesAlFinal) AccionesDeVentas(r, promotor, snackbar)
+    }
+}
+
+/** El resumen de arriba de Ventas (diseño v4): anillo con el % vendido, boletos vendidos de la capacidad, disponibles y lo cobrado. */
+@Composable
+private fun TarjetaDeVendido(r: ResumenEvento) {
+    val c = LocalV4.current
+    val t = r.totales
+    val ingreso = textoIngresoDelHero(r)
+    val avance = if (t.capacidad > 0) (t.vendidos.toFloat() / t.capacidad).coerceIn(0f, 1f) else 0f
+    // Con letra grande el anillo y las cifras no caben lado a lado: el anillo pasa arriba.
+    val apilado = LocalDensity.current.fontScale >= 1.3f
+    val anillo: @Composable () -> Unit = {
+        Anillo(avance, VerdePromotor, c.bg2, Modifier.size(if (apilado) 132.dp else 120.dp), grosor = 12.dp) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    FormatoEquipo.pctSuave(t.vendidos, t.capacidad).replace(' ', '\u00A0'),
+                    color = c.tx,
+                    style = V4Letra.FigM.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                )
+                Text("vendido", color = c.tx2, style = V4Letra.Label)
+            }
+        }
+    }
+    val cifras: @Composable ColumnScope.() -> Unit = {
+        Text("Boletos vendidos", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            ConLetraAcotada {
+                Text(FormatoEquipo.entero(t.vendidos), color = c.tx, style = V4Letra.FigL.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "de ${FormatoEquipo.entero(t.capacidad)}",
+                color = c.tx2,
+                style = V4Letra.Body.copy(fontSize = 16.sp, fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+        V4Linea(Modifier.padding(vertical = 8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Disponibles", color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp), modifier = Modifier.weight(1f))
+            Text(FormatoEquipo.entero(t.disponibles), color = c.tx, style = V4Letra.FigM.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+        }
+    }
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(Esp.L)) {
+        if (apilado) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { anillo() }
+            Spacer(Modifier.height(Esp.M))
+            Column(content = cifras)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                anillo()
+                Spacer(Modifier.width(Esp.L))
+                Column(Modifier.weight(1f), content = cifras)
+            }
+        }
+        Spacer(Modifier.height(Esp.M))
+        V4Linea()
+        Spacer(Modifier.height(Esp.M))
+        // Lo cobrado: «Ingreso de boletos» (o «Cobrado por órdenes» si el API no separa el cargo por servicio).
+        Text(ingreso.etiqueta, color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
+        TextoQueSeEncoge(
+            if (t.ordenes == 0) ingreso.cifra else FormatoEquipo.pesos(t.ingresoBoletos, 0),
+            BtLetra.MoneyXL.estilo,
+            c.tx,
+            Modifier.padding(top = Esp.Mini),
+        )
+        ingreso.segunda?.let {
+            Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), modifier = Modifier.padding(top = Esp.Mini))
+        }
     }
 }
 
@@ -337,11 +383,11 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
     val apilados = LocalDensity.current.fontScale >= MedidasEquipo.LETRA_TOPE
 
     val botonExcel: @Composable (Modifier) -> Unit = { modificador ->
-        BotonBT(
+        V4Boton(
             // «CSV» y no «Excel»: es lo que se descarga (Excel lo abre igual); el nombre sale del título del evento (A6-PROMOTOR-11).
             "Ventas en CSV",
             {
-                if (bajando) return@BotonBT
+                if (bajando) return@V4Boton
                 bajando = true
                 scope.launch {
                     try {
@@ -372,13 +418,14 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
                 }
             },
             modificador,
-            icono = Icons.Outlined.Download,
+            estilo = V4EstiloBoton.Suave,
+            icono = V4GlEquipo.DownloadSimpleBold,
             cargando = bajando,
             anchoCompleto = false,
         )
     }
     val botonCompartir: @Composable (Modifier) -> Unit = { modificador ->
-        BotonBT(
+        V4Boton(
             // Comparte la ficha del evento (título, fecha, lugar y enlace), no el reporte de ventas: se dice (A6-PROMOTOR-12).
             "Compartir evento",
             {
@@ -389,20 +436,20 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
                 compartirTexto(contexto, r.titulo, texto)
             },
             modificador,
-            estilo = EstiloBoton.Secundario,
-            icono = Icons.Outlined.Share,
+            estilo = V4EstiloBoton.Primario,
+            icono = V4GlEquipo.ShareNetworkBold,
             anchoCompleto = false,
         )
     }
     if (apilados) {
         Column(verticalArrangement = Arrangement.spacedBy(Esp.S), modifier = Modifier.fillMaxWidth()) {
-            botonExcel(Modifier.fillMaxWidth())
             botonCompartir(Modifier.fillMaxWidth())
+            botonExcel(Modifier.fillMaxWidth())
         }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + 4.dp), modifier = Modifier.fillMaxWidth()) {
+            botonCompartir(Modifier.weight(1.2f))
             botonExcel(Modifier.weight(1f))
-            botonCompartir(Modifier.weight(1f))
         }
     }
 }

@@ -87,6 +87,18 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.escribirCorreo
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4BarraInferior
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4EquipoTema
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.V4Pestana
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import androidx.compose.ui.text.style.TextOverflow
 
 private const val REFRESCO_MS = 30_000L
 
@@ -96,11 +108,15 @@ private const val REFRESCO_EVENTOS_MS = 60_000L
 /** A quién le escribe un promotor sin acceso o con dudas. */
 internal const val CORREO_DE_SOPORTE = "soporte@boletera.com"
 
-/** El verde del perfil: pestañas, botones, barras y anillos. Un solo verde en toda la interfaz. */
-internal val VerdePromotor = Color(0xFF1E7A55)
+/**
+ * El color de los datos del perfil (barras, anillos, fichas): el azul de información del sistema v4, que cambia solo entre Marfil y
+ * Noche. Conserva el nombre de antes («VerdePromotor») para no tocar cada pantalla; ya no es verde.
+ */
+internal val VerdePromotor: Color
+    @Composable get() = LocalV4.current.info
 
-/** El verde claro que se lee sobre la tarjeta verde oscuro (anillo y cifras). */
-internal val MentaPromotor = Color(0xFF6FE0A8)
+/** El champaña que se lee sobre la tarjeta oscura (anillo y cifras): el de la marca, en lugar del verde menta de antes. */
+internal val MentaPromotor: Color = V4Oro.C300
 
 private const val PESTANA_VENTAS = 0
 private const val PESTANA_ENTRADAS = 1
@@ -121,7 +137,8 @@ fun PromotorApp(
     onSalir: () -> Unit,
 ) {
     TemaDePerfil(Perfil.PROMOTOR) {
-        PromotorRaiz(api, session, onCambiarPerfil, onSalir)
+        // Diseño v4: Marfil por omisión (o Noche si la persona lo eligió en Perfil › Apariencia) y la `Piel` de siempre con esos colores.
+        V4EquipoTema { PromotorRaiz(api, session, onCambiarPerfil, onSalir) }
     }
 }
 
@@ -167,6 +184,12 @@ private fun PromotorRaiz(
         DestinoEquipo("Entradas", Icons.Outlined.Groups, VerdePromotor, iconoInactivo = piel.tintaSuave),
         DestinoEquipo("Perfil", Icons.Outlined.Person, VerdePromotor, iconoInactivo = piel.tintaSuave),
     )
+    // La barra flotante del diseño v4 (la misma del comprador): Ventas · Entradas · Perfil.
+    val pestanasV4 = listOf(
+        V4Pestana(PESTANA_VENTAS.toString(), "Ventas", V4GlEquipo.ChartLineUpRegular, V4GlEquipo.ChartLineUpFill),
+        V4Pestana(PESTANA_ENTRADAS.toString(), "Entradas", V4GlEquipo.DoorRegular, V4GlEquipo.DoorBold),
+        V4Pestana(PESTANA_PERFIL.toString(), "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill),
+    )
 
     val primerNombre = session.userName()?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
     val saludo = if (primerNombre != null) "Hola, $primerNombre" else null
@@ -184,7 +207,13 @@ private fun PromotorRaiz(
             }
         },
         bottomBar = {
-            if (!conRiel) BarraEquipo(visibles.map { destinos[it] }, visibles.indexOf(pestanaActual)) { pestana = visibles[it] }
+            if (!conRiel) {
+                V4BarraInferior(
+                    pestanas = pestanasV4,
+                    actual = pestanaActual.toString(),
+                    onIr = { ruta -> ruta.toIntOrNull()?.takeIf { it in visibles }?.let { pestana = it } },
+                )
+            }
         },
     ) { pad ->
         Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
@@ -244,10 +273,10 @@ private fun PromotorRaiz(
                 Column(Modifier.fillMaxSize()) {
                     // Con eventos a la vista el saludo viaja dentro de lo que se desplaza: la banda fija es solo el título y deja de
                     // comerse una línea permanente de alto (A6-PROMOTOR-02). En los estados de una sola pantalla se queda en la banda.
-                    val saludoEnLaBanda = if (lista.isEmpty() || estadoEventos !is EstadoCarga.Listo) saludo else null
-                    TopBarBT(
-                        titulo = if (pestanaActual == PESTANA_ENTRADAS) "Entradas" else "Ventas",
-                        subtitulo = saludoEnLaBanda,
+                    // Diseño v4: en Ventas el título es el saludo («Hola, Rodrigo») y debajo el rol y la organización; en Entradas, su nombre.
+                    CabeceraDelPromotor(
+                        titulo = if (pestanaActual == PESTANA_ENTRADAS) "Entradas" else (saludo ?: "Ventas"),
+                        subtitulo = listOfNotNull("Promotor", session.organizationName()?.trim()?.takeIf { it.isNotBlank() }).joinToString(" · "),
                     )
                     // Filete y sombra tenue bajo la banda cuando el contenido ya se desplazó: lo que pasa por debajo no se corta sin separador.
                     SeparadorDeBanda(visible = contenidoDesplazado)
@@ -278,7 +307,7 @@ private fun PromotorRaiz(
                                     promotor = promotor,
                                     snackbar = snackbar,
                                     alSinSesion = alSinSesion,
-                                    saludo = saludo,
+                                    saludo = null,
                                     alDesplazar = { contenidoDesplazado = it },
                                     gestion = GestionDeEvento(operaciones, session.userRole(), session.organizationId(), alSinSesion, completo = false),
                                 )
@@ -373,11 +402,12 @@ private fun SinEventos(eventos: Carga<List<EventoLista>>, error: String?, nombre
 /** Un boleto con muescas en verde: ilustración del estado vacío (dibujada, sin imágenes). */
 @Composable
 private fun IlustracionBoleto(modifier: Modifier = Modifier) {
+    val verde = LocalV4.current.ink
     Canvas(modifier.clearAndSetSemantics { }) {
         val ancho = size.width
         val alto = size.height
         // Halo suave detrás.
-        drawCircle(VerdePromotor.copy(alpha = 0.10f), radius = alto * 0.62f, center = Offset(ancho / 2f, alto / 2f))
+        drawCircle(verde.copy(alpha = 0.10f), radius = alto * 0.62f, center = Offset(ancho / 2f, alto / 2f))
         val cuerpo = Rect(ancho * 0.06f, alto * 0.14f, ancho * 0.94f, alto * 0.86f)
         val radioEsquina = alto * 0.12f
         val radioMuesca = alto * 0.11f
@@ -385,7 +415,7 @@ private fun IlustracionBoleto(modifier: Modifier = Modifier) {
         val muescaIzq = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(cuerpo.left, cuerpo.center.y), radioMuesca)) }
         val muescaDer = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(cuerpo.right, cuerpo.center.y), radioMuesca)) }
         val boleto = Path.combine(PathOperation.Difference, Path.combine(PathOperation.Difference, base, muescaIzq), muescaDer)
-        drawPath(boleto, VerdePromotor)
+        drawPath(boleto, verde)
         // Línea de corte punteada.
         val xCorte = cuerpo.left + cuerpo.width * 0.70f
         drawLine(
@@ -574,41 +604,51 @@ private fun BarraDeEvento(evento: EventoLista, puedeCambiar: Boolean, onClick: (
 }
 
 /**
- * El evento que estás viendo, con su arte, su fecha y «1 de 3 eventos». Toda la tarjeta se toca para
- * cambiar de evento (con un solo evento no hay a dónde cambiar y no se toca).
+ * El evento que estás viendo (diseño v4): una cápsula con su arte, el nombre, la fecha y la flecha de cambio. Toda la tarjeta se toca
+ * para cambiar de evento (con un solo evento no hay a dónde cambiar y no se toca).
  */
 @Composable
 private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen: Boolean = true, onClick: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val puedeCambiar = total > 1
-    val forma = RoundedCornerShape(Radio.Tarjeta)
     val ahora = System.currentTimeMillis()
     val cuando = listOf(FormatoEquipo.fechaEvento(evento.empieza), FormatoEquipo.cuandoEmpieza(evento.empieza, ahora))
         .filter { it.isNotBlank() }.joinToString(" · ")
-    Row(
-        Modifier
-            .then(if (margen) Modifier.padding(horizontal = Esp.Margen, vertical = Esp.S) else Modifier)
-            .fillMaxWidth()
-            .clip(forma)
-            .background(piel.superficie, forma)
-            .border(1.dp, piel.borde, forma)
-            .then(if (puedeCambiar) Modifier.clickable(role = Role.Button, onClickLabel = "Cambiar de evento", onClick = onClick) else Modifier)
-            .heightIn(min = 72.dp)
-            .padding(Esp.S + 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    V4Tarjeta(
+        Modifier.then(if (margen) Modifier.padding(horizontal = Esp.Margen, vertical = Esp.S) else Modifier).fillMaxWidth(),
+        radio = V4Dim.RXl,
+        onClick = if (puedeCambiar) onClick else null,
+        etiquetaDeToque = if (puedeCambiar) "Cambiar de evento" else null,
+        relleno = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        PosterDeEvento(evento.imagen, evento.titulo, evento.empieza, ancho = 54.dp, color = VerdePromotor, conFecha = false)
-        Spacer(Modifier.width(Esp.M))
-        Column(Modifier.weight(1f)) {
-            Texto(evento.titulo, peso = FontWeight.Bold, maxLineas = 2)
-            if (cuando.isNotBlank()) Texto(cuando, color = piel.tintaSuave, tam = 14.sp, maxLineas = 1)
+        Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            PosterDeEvento(evento.imagen, evento.titulo, evento.empieza, ancho = 54.dp, color = VerdePromotor, conFecha = false)
+            Spacer(Modifier.width(Esp.M))
+            Column(Modifier.weight(1f)) {
+                Text(evento.titulo, color = c.tx, style = V4Letra.Strong.copy(fontSize = 17.sp, lineHeight = 23.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (cuando.isNotBlank()) Text(cuando, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (puedeCambiar) {
+                    Text("$indice de $total eventos", color = c.info, style = V4Letra.LabelStrong.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                }
+            }
             if (puedeCambiar) {
-                Texto("$indice de $total eventos", color = VerdePromotor, tam = 14.sp, peso = FontWeight.SemiBold, tabular = true)
+                Spacer(Modifier.width(Esp.S))
+                V4Icono(V4Gl.CaretDown, c.tx2, tam = 22.dp)
             }
         }
-        if (puedeCambiar) {
-            Spacer(Modifier.width(Esp.S))
-            Icon(Icons.Outlined.UnfoldMore, contentDescription = null, tint = VerdePromotor)
+    }
+}
+
+/** Título grande en Archivo y su subtítulo («Promotor · Escenario Puebla»), sobre el fondo de la pantalla; no se desplaza. */
+@Composable
+private fun CabeceraDelPromotor(titulo: String, subtitulo: String) {
+    val c = LocalV4.current
+    Column(Modifier.fillMaxWidth().background(c.bg).padding(horizontal = Esp.Margen).padding(top = 12.dp, bottom = 6.dp)) {
+        mx.boletera.mobile.ui.comun.ConLetraAcotada {
+            Text(titulo, color = c.tx, style = V4Letra.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (subtitulo.isNotBlank()) {
+            Text(subtitulo, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

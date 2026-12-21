@@ -92,10 +92,11 @@ object Pieles {
     fun tieneVariantes(perfil: Perfil): Boolean = perfil != Perfil.PUERTA
 
     /**
-     * Perfiles que arrancan en Marfil si la persona no eligió apariencia: la Taquilla (rediseño del 20-12-2026) y el Admin
-     * (diseño v4 del 21-12-2026: sus pantallas v4 ya son Marfil por omisión y el resto no debe verse en otro tema).
+     * Perfiles que arrancan en Marfil si la persona no eligió apariencia: la Taquilla (rediseño del 20-12-2026), el Admin
+     * (diseño v4 del 21-12-2026: sus pantallas v4 ya son Marfil por omisión y el resto no debe verse en otro tema) y el Promotor
+     * (diseño v4 del 21-12-2026; su fila «Apariencia» del Perfil dice «Clara» mientras no se elija otra cosa).
      */
-    fun claroPorOmision(perfil: Perfil): Boolean = perfil == Perfil.TAQUILLA || perfil == Perfil.ADMIN
+    fun claroPorOmision(perfil: Perfil): Boolean = perfil == Perfil.TAQUILLA || perfil == Perfil.ADMIN || perfil == Perfil.PROMOTOR
 }
 
 val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }
