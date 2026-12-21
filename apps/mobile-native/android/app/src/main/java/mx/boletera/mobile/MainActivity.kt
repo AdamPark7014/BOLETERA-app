@@ -83,6 +83,7 @@ import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.FiltroInicio
 import mx.boletera.mobile.ui.v4.V4Acceso
 import mx.boletera.mobile.ui.v4.V4BarraDelShell
+import mx.boletera.mobile.ui.v4.V4BoletosScreen
 import mx.boletera.mobile.ui.v4.V4BuscarScreen
 import mx.boletera.mobile.ui.v4.V4InicioLogica
 import mx.boletera.mobile.ui.v4.V4InicioScreen
@@ -181,7 +182,7 @@ private sealed class Tab(val route: String) {
 }
 
 /** Pestañas del comprador que ya se ven con el diseño v4 (barra inferior incluida). Crece conforme se aprueba cada pantalla. */
-private val PESTANAS_V4 = setOf(Tab.Inicio.route, Tab.Buscar.route)
+private val PESTANAS_V4 = setOf(Tab.Inicio.route, Tab.Buscar.route, Tab.Boletos.route)
 
 /** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
 private const val RUTA_EVENTO = "evento/{slug}?oferta={oferta}&cantidad={cantidad}"
@@ -362,7 +363,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val estadoDeVersion by vm.version.collectAsState()
     val versionCerrada by vm.avisoVersionCerrado.collectAsState()
     val avisoVersion = (estadoDeVersion as? EstadoDeVersion.Disponible)?.takeIf { (it.version ?: "?") != versionCerrada }
-    val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route.startsWith("evento/") || route.startsWith("boleto/")
+    val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route == Tab.Boletos.route || route.startsWith("evento/") || route.startsWith("boleto/")
     Scaffold(
         containerColor = Marca.Fondo,
         contentWindowInsets = if (asangre) {
@@ -498,7 +499,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val dosPaneles = ventana().dosPaneles
                 var elegido by rememberSaveable { mutableStateOf<String?>(null) }
                 val cartelera: @Composable () -> Unit = {
-                    WalletScreen(
+                    V4BoletosScreen(
                         estado = cartera,
                         visual = visual,
                         ahora = ahora,
@@ -510,8 +511,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         onOlvidar = vm::olvidar,
                         onReenviar = vm::reenviar,
                         onVerCartelera = { irATab(Tab.Inicio.route) },
-                        proximosEventos = remember(catalogo.events) { catalogo.events.take(8).map { it.aCard() } },
-                        onAbrirEvento = { nav.navigate("evento/${Uri.encode(it.slug)}") },
+                        onReventa = { nav.navigate("reventa") },
                     )
                 }
                 if (dosPaneles) {

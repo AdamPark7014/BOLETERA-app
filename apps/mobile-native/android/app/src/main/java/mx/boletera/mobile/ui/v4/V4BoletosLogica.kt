@@ -1,0 +1,70 @@
+package mx.boletera.mobile.ui.v4
+
+import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.WalletEvent
+import mx.boletera.mobile.ui.comprador.GrupoBoletos
+import mx.boletera.mobile.ui.comprador.eventoYaPaso
+import mx.boletera.mobile.ui.comprador.resumenDeGrupo
+
+/*
+ * Lógica pura de Boletos v4 (maqueta 12): qué chip lleva cada evento y qué lee el lector de pantalla. De dónde salen los boletos, cómo
+ * se agrupan y se ordenan (`agruparBoletos`) y qué pasa al tocar un evento son los de siempre; esto solo decide lo que se escribe.
+ */
+
+/** Cómo se pinta el chip de la tarjeta: la cuenta de días (azul, con punto), un aviso (ámbar) o algo malo (rojo). */
+enum class V4TonoChipDeEvento { Dias, Aviso, Malo }
+
+/** El chip que acompaña a un evento de la lista: lo que cambió (cancelado, nueva fecha) manda sobre la cuenta de días. */
+data class V4ChipDeEvento(val texto: String, val tono: V4TonoChipDeEvento)
+
+object V4BoletosLogica {
+    /** Más allá de esto la fecha ya dice todo y «En 400 días» solo estorba (igual que en el iPhone). */
+    const val MAXIMO_DE_DIAS = 60
+
+    const val SUBTITULO_CON_BOLETOS = "Próximos primero · el QR funciona sin señal"
+
+    /**
+     * El subtítulo que se escribe bajo «Boletos». Sin boletos (pantalla vacía, o error sin copia local) no se escribe: sobre «Sin
+     * señal» la frase «el QR funciona sin señal» prometía algo que esa persona no tiene. null = nada.
+     */
+    fun subtitulo(sinBoletos: Boolean): String? = if (sinBoletos) null else SUBTITULO_CON_BOLETOS
+
+    /** «Hoy», «Mañana», «En 7 días»; null si el evento ya pasó, no trae fecha o falta mucho. Días de calendario de México. */
+    fun etiquetaDeDias(inicio: String?, ahora: Long): String? {
+        val dias = FormatoEquipo.diasDeCalendarioHasta(inicio, ahora) ?: return null
+        if (eventoYaPaso(inicio, ahora)) return null
+        if (dias < 0 || dias > MAXIMO_DE_DIAS) return null
+        return when (dias) {
+            0 -> "Hoy"
+            1 -> "Mañana"
+            else -> "En $dias días"
+        }
+    }
+
+    /**
+     * El chip de la tarjeta. Un evento cancelado o con nueva fecha lo dice aunque ya haya pasado; la cuenta de días solo en los
+     * próximos.
+     */
+    fun chip(evento: WalletEvent, pasado: Boolean, ahora: Long): V4ChipDeEvento? {
+        if (evento.cancelado) return V4ChipDeEvento("Cancelado", V4TonoChipDeEvento.Malo)
+        if (evento.reprogramado) return V4ChipDeEvento("Nueva fecha", V4TonoChipDeEvento.Aviso)
+        if (pasado) return null
+        val texto = etiquetaDeDias(evento.startsAt, ahora) ?: return null
+        return V4ChipDeEvento(texto, V4TonoChipDeEvento.Dias)
+    }
+
+    /** El texto del cuándo de la tarjeta: «sáb 27 feb · 21:00» (hora de México, 24 h); vacío si el evento no trae fecha. */
+    fun cuando(inicio: String?): String = V4EventoLogica.diaYHora24(inicio)
+
+    /** Lo que lee TalkBack de una tarjeta: título, cuándo, dónde, el chip y cuántos boletos (y de qué zona). */
+    fun etiquetaAccesible(grupo: GrupoBoletos, chip: V4ChipDeEvento?, estadoDePasado: String?): String {
+        val e = grupo.evento
+        val partes = mutableListOf(e.title)
+        cuando(e.startsAt).takeIf { it.isNotEmpty() }?.let { partes += it }
+        e.venue?.takeIf { it.isNotBlank() }?.let { partes += it }
+        chip?.let { partes += it.texto }
+        estadoDePasado?.let { partes += it }
+        partes += resumenDeGrupo(grupo)
+        return partes.joinToString(", ")
+    }
+}

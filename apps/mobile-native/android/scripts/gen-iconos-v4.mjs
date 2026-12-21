@@ -93,6 +93,8 @@ const GLIFOS = [
   ['paper-plane-tilt', 'fill'], ['calendar-plus', 'fill'], ['qr-code', 'fill'], ['arrow-clockwise', 'bold'],
   // Buscar (recientes, populares, filtros)
   ['clock-counter-clockwise', 'regular'], ['arrow-up-left', 'regular'], ['fire', 'fill'], ['sliders-horizontal', 'fill'],
+  // Boletos (Reventa y «¿Compraste sin cuenta?»)
+  ['tag', 'regular'], ['receipt', 'regular'],
 ];
 
 const args = process.argv.slice(2);

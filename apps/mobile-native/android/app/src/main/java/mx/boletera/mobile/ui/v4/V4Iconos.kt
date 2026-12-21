@@ -119,6 +119,8 @@ object V4Gl {
     val QrCode: Int get() = R.drawable.v4_gl_qr_code_bold
     val QrCodeFill: Int get() = R.drawable.v4_gl_qr_code_fill
     val SlidersHorizontalFill: Int get() = R.drawable.v4_gl_sliders_horizontal_fill
+    val Tag: Int get() = R.drawable.v4_gl_tag_regular
+    val Receipt: Int get() = R.drawable.v4_gl_receipt_regular
     val SparkleFill: Int get() = R.drawable.v4_gl_sparkle_fill
     val TicketFill: Int get() = R.drawable.v4_gl_ticket_fill
     val Ticket: Int get() = R.drawable.v4_gl_ticket_regular

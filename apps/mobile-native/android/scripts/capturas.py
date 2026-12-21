@@ -38,7 +38,7 @@ CUENTAS = {
 # Lo primero que se ve ya dentro de cada app (sirve para saber que el inicio de sesión funcionó).
 HOME = {
     # Si hay un boleto de un evento en menos de 48 h, la app abre en «Boletos» y no en «Inicio».
-    "comprador": ["Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos"],
+    "comprador": ["Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos", "Todavía no hay boletos aquí", "Próximos primero"],
     "admin": ["Por atender", "Vendido hoy", "Todo al corriente"],
     "promotor": ["Ingreso de boletos", "Cobrado por órdenes", "Ventas por día", "Aún no tienes eventos"],
     "taquilla": ["Fondo de caja", "Abrir turno", "Abrir con $", "Retomaste", "Conectando con el servidor"],
@@ -196,11 +196,12 @@ def elegir_tema(p: Pantalla, nombre: str) -> bool:
     volver_al_inicio(p, "comprador")
     pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
     p.volcar()
-    n = p.buscar("Ajustes", ymin=0.3)
+    # El engrane «Ajustes» vive en la barra de arriba (y también la fila «Apariencia» lleva a la misma pantalla).
+    n = p.buscar("Ajustes") or p.buscar("Apariencia", ymin=0.3)
     if not n:
         p.bajar(0.5)
         p.volcar()
-        n = p.buscar("Ajustes", ymin=0.3)
+        n = p.buscar("Ajustes") or p.buscar("Apariencia", ymin=0.3)
     if not n:
         return False
     p.tocar_nodo(n[0])
@@ -330,7 +331,11 @@ def comprador(p: Pantalla) -> None:
         # zonas
         if p.tocar("Ver todas las zonas", t=8):
             p.captura("plano-zonas", ["Platea", "Pista general"], t=10)
-            p.tocar_si_hay("Platea")
+            # El nombre sale dos veces: en el encabezado del nivel (no se toca) y en la fila de la zona; se toca la de abajo.
+            p.volcar()
+            filas = sorted(p.buscar("Platea", exacto=True, campo="text"), key=lambda n: n.cy)
+            if filas:
+                p.tocar_nodo(filas[-1])
             time.sleep(1.5)
             p.captura("plano-zona-elegida", ["Elegir asientos", "Comprar ·", "Mejor lugar"], t=12)
         else:
@@ -429,15 +434,19 @@ def comprador(p: Pantalla) -> None:
 
     with Paso(p, "boletos", rec):
         volver_al_inicio(p, "comprador")
-        pestana(p, "Boletos", ["Próximos", "Aún no tienes boletos"], t=30)
+        pestana(p, "Boletos", ["Próximos", "Todavía no hay boletos aquí", "Aún no tienes boletos"], t=30)
         time.sleep(2)
-        p.captura("boletos", ["Próximos", "Mostrar QR", "Aún no tienes boletos"], t=15)
-        if p.tocar("Pasados", t=6, exacto=True):
-            time.sleep(1.5)
-            p.captura("boletos-pasados", ["Pasados", "Aún no", "Sin boletos"], t=8)
-            p.tocar_si_hay("Próximos", exacto=True)
-            time.sleep(1.2)
-        if p.tocar(["Mostrar QR"], t=8):
+        p.captura("boletos", ["Próximos", "Todavía no hay boletos aquí", "Aún no tienes boletos"], t=15)
+        # «Pasados» ya no es una pestaña: es la segunda sección de la misma lista.
+        p.bajar(0.7)
+        p.volcar()
+        if p.hay(["Pasados"]):
+            p.captura("boletos-pasados", ["Pasados", "¿Compraste sin cuenta?"], t=8)
+        else:
+            p.omitir("boletos-pasados", "la cuenta de prueba no tiene eventos pasados", p.pantallazo())
+        p.al_inicio()
+        # Tocar la tarjeta del primer evento abre su boleto (la descripción termina en «N boletos» o «N boletos · zona»).
+        if p.tocar([re.compile(r"\d+ boletos?( · .*)?$")], t=8, ymin=0.15, ymax=0.85):
             p.captura("boleto-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
             p.atras()
 
@@ -639,11 +648,11 @@ def compra(p: Pantalla) -> None:
             p.bajar(0.5)
             p.tocar_si_hay("Ir a mis boletos")
         time.sleep(2)
-        pestana(p, "Boletos", ["Próximos", "Mostrar QR"], t=30)
+        pestana(p, "Boletos", ["Próximos"], t=30)
         p.tocar_si_hay("Próximos", exacto=True)
         time.sleep(2)
-        p.captura("compra-boletos", ["Próximos", "Mostrar QR"], t=20)
-        if p.tocar("Mostrar QR", t=8):
+        p.captura("compra-boletos", ["Próximos"], t=20)
+        if p.tocar([re.compile(r"\d+ boletos?( · .*)?$")], t=8, ymin=0.15, ymax=0.85):
             p.captura("compra-boleto-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
             p.atras()
         pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
