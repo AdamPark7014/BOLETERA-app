@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 12:18 (México) · claude-code (visor 3D) · Robustez y presupuesto del paquete a0f38669 (el que se publica)
+
+- **Qué se probó:** exactamente el bundle versionado en `a0f38669`, extraído de git a una carpeta aparte (no `.salida-dev`, que ya trae la Ronda 11 sin commit): `visor3d.js` de iOS y de Android son el mismo blob `52eea4f1` (sha256 `4dedc8eb…fbed28`, 2,066,390 bytes en git con LF; el árbol de trabajo lo tiene con CRLF). Un solo Chrome con SwiftShader, 1.9 GB libres al arrancar.
+- **Robustez (`node pruebas/robustez.mjs <bundle> --realista`):** 15 de 15 casos en verde con `realista` y 15 de 15 sin él (caída al dibujo de siempre). `contexto-perdido --realista` 4 de 4 corridas en verde (1 en la completa y 3 repetidas): el visor avisa `error contexto-perdido` a los 3.97-4.36 s y la app cae al plano. `realista-baja`: baja solo de calidad y, si no da cuadros, cae al nivel ligero y sigue dibujando.
+- **Presupuesto (`presupuesto.mjs --realista --fija --ambiente 0.55 --alejada`, triángulos y llamadas de dibujo por cuadro; los cuadros por segundo de SwiftShader NO son los de un teléfono):** arena de partido (17,599 lugares): media 189,976 triángulos y 44 llamadas, baja 189,903 y 41, desde el asiento 127,126 y 44; alta (solo escritorio) 379,807 y 83. Pista de concierto (16,300): media 120,978 y 41, baja 106,573 y 37, asiento 92,536 y 43; alta 170,191 y 56. Contra la referencia anterior a la Ronda 9 (arena 238,456 / 238,433 / 118,870; pista 193,642 / 129,439 / 94,200): ninguno pasa del peor caso anterior (238,456 en la arena); lo único que sube sobre aquellos números es el asiento de la arena, +7 % (127,126 contra 118,870), sin ser el peor caso. Contra la Ronda 9 (fd4d96e2, misma corrida: arena 149,108 / 149,145 / 127,032; pista 118,416 / 105,549 / 92,456) la arena de partido en vista de portada sube 27 %: no es el piso nuevo (unas 150 cajas, ~2 mil triángulos) sino el encuadre a 0.62 del anillo (antes 0.46), que deja más butacas dentro del cuadro; el asiento no cambia.
+- **Sin medir:** fluidez en un teléfono real (calor, memoria, FPS). El mecanismo de escape está probado (baja de calidad y cae a ligero solo), pero no se mide aquí.
+- **Pendiente:** la Ronda 11 (piso del partido con túneles y gradas bajas, el arreglo de `huecoDeCancha`) sigue sin commit hasta verla en navegador; no está en esta versión.
+- **Referencias: ninguna aplica** (hecho en casa). **Capataz: sin corrida formal** (revisión a ojo y pruebas del visor).
+
+
 ## 21-12-2026, 12:20 (México) · claude-code (Android operación) · Zona horaria de la función en taquilla, puerta y promotor (API, taquilla web y Android)
 
 - **Pedido de la coordinación (main):** agregar `timezone` (la del evento, luego la del recinto, con el ayudante de `packages/shared/src/event-time.ts`) a `taquilla/events`, a la lista de funciones de la puerta y a `promoter/events`; usarlo en taquilla web y en Android (taquilla, puerta y promotor): hora del recinto y «hora de Cancún» solo fuera de Ciudad de México, incluidos «Hoy», «En curso» y el recibo. Avisado el agente del iPhone (ab40e664f472b4abf) con los nombres exactos.
