@@ -2617,6 +2617,51 @@
     width: min(640px, 80vw);
   }
 
+  // El precio y los lugares van siempre debajo de los botones, alineados con ellos (la sangría de 12 px solo sirve cuando el
+  // precio va a su lado, en pantalla ancha).
+  .price {
+    flex: 1 0 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 4px 0 0;
+  }
+
+  .price .avail {
+    order: 2;
+  }
+
+  // Buscador: «Dónde» y «Cuándo» nunca más angostos que su texto («Todas las ciudades»), y los chips de categoría en una sola
+  // fila: caben o se deslizan, nunca queda uno solo en un segundo renglón.
+  .sbar {
+    grid-template-columns:
+      minmax(160px, 1.2fr) repeat(var(--cols, 2), minmax(192px, 1fr))
+      auto;
+  }
+
+  .sg {
+    padding-inline: 20px;
+  }
+
+  .cats {
+    flex-wrap: nowrap;
+    gap: 8px;
+    justify-content: safe center;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .cat {
+    flex: 0 0 auto;
+    gap: 8px;
+    padding: 0 16px 0 8px;
+  }
+
   .bIn {
     grid-template-columns: 1fr;
   }
