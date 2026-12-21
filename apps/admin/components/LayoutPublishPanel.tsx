@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, TicketButton } from '@boletera/ui';
+import { Modal, V4Button } from '@boletera/ui';
 import type { LayoutPublishStatusValue } from '@boletera/shared';
 import {
   archiveVenueLayout,
@@ -28,6 +28,8 @@ type Props = {
   validationErrorCount?: number;
   onWorkflowChange?: (workflow: VenueLayoutWorkflow) => void;
   onMapReload?: () => void;
+  /** El encabezado de la página ya muestra versión y estado: aquí solo las acciones. */
+  hideStatus?: boolean;
 };
 
 export function LayoutPublishPanel({
@@ -37,6 +39,7 @@ export function LayoutPublishPanel({
   validationErrorCount = 0,
   onWorkflowChange,
   onMapReload,
+  hideStatus = false,
 }: Props) {
   const [workflow, setWorkflow] = useState<VenueLayoutWorkflow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -83,12 +86,16 @@ export function LayoutPublishPanel({
   }
 
   if (loading && !workflow) {
-    return <p style={{ fontSize: '0.875rem', opacity: 0.7 }}>Cargando estado del mapa…</p>;
+    return (
+      <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--v4-tx-3, inherit)' }}>
+        Cargando estado del plano…
+      </p>
+    );
   }
 
   if (!workflow) {
     return error ? (
-      <p style={{ fontSize: '0.875rem', color: 'var(--bl-danger, #b91c1c)' }}>{error}</p>
+      <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--v4-bad, #b91c1c)' }}>{error}</p>
     ) : null;
   }
 
@@ -101,34 +108,36 @@ export function LayoutPublishPanel({
         flexWrap: 'wrap',
         gap: '0.5rem',
         alignItems: 'center',
-        marginBottom: '0.75rem',
+        marginBottom: hideStatus ? 0 : '0.75rem',
       }}
     >
-      <span style={{ fontSize: '0.875rem', lineHeight: '20px' }}>
-        {STATUS_LABEL[status]} · v{workflow.version}
-        {workflow.salesLocked && (
-          <>
-            {' · '}
-            <strong>Ventas activas</strong> ({workflow.soldTicketCount.toLocaleString('es-MX')}{' '}
-            boletos)
-          </>
-        )}
-      </span>
+      {hideStatus ? null : (
+        <span style={{ fontSize: '0.875rem', lineHeight: '20px' }}>
+          {STATUS_LABEL[status]} · v{workflow.version}
+          {workflow.salesLocked && (
+            <>
+              {' · '}
+              <strong>Ventas activas</strong> ({workflow.soldTicketCount.toLocaleString('es-MX')}{' '}
+              boletos)
+            </>
+          )}
+        </span>
+      )}
 
       {status === 'DRAFT' && (
-        <TicketButton
+        <V4Button
           type="button"
           variant="secondary"
           disabled={busy === 'review'}
           onClick={() => void runAction('review', () => submitVenueLayoutReview(token, venueId))}
         >
           Enviar a revisión
-        </TicketButton>
+        </V4Button>
       )}
 
       {status === 'IN_REVIEW' && (
         <>
-          <TicketButton
+          <V4Button
             type="button"
             variant="secondary"
             disabled={busy === 'publish' || !validationOk}
@@ -148,39 +157,39 @@ export function LayoutPublishPanel({
             }}
           >
             Publicar mapa
-          </TicketButton>
-          <TicketButton
+          </V4Button>
+          <V4Button
             type="button"
             variant="ghost"
             disabled={busy === 'draft'}
             onClick={() => void runAction('draft', () => revertVenueLayoutDraft(token, venueId))}
           >
             Volver a borrador
-          </TicketButton>
+          </V4Button>
         </>
       )}
 
       {status === 'PUBLISHED' && !workflow.salesLocked && (
-        <TicketButton
+        <V4Button
           type="button"
           variant="ghost"
           disabled={busy === 'archive'}
           onClick={() => void runAction('archive', () => archiveVenueLayout(token, venueId))}
         >
           Archivar
-        </TicketButton>
+        </V4Button>
       )}
 
-      <TicketButton type="button" variant="ghost" onClick={() => setHistoryOpen(true)}>
+      <V4Button type="button" variant="ghost" onClick={() => setHistoryOpen(true)}>
         Historial ({workflow.snapshots.length})
-      </TicketButton>
+      </V4Button>
 
       {error && (
         <span
           style={{
             fontSize: '0.875rem',
             lineHeight: '20px',
-            color: 'var(--danger)',
+            color: 'var(--v4-bad, var(--danger))',
             width: '100%',
           }}
         >
@@ -194,9 +203,9 @@ export function LayoutPublishPanel({
         title="Historial de versiones"
         description="Snapshots inmutables creados al publicar o antes de un rollback."
         footer={
-          <TicketButton type="button" variant="ghost" onClick={() => setHistoryOpen(false)}>
+          <V4Button type="button" variant="ghost" onClick={() => setHistoryOpen(false)}>
             Cerrar
-          </TicketButton>
+          </V4Button>
         }
       >
         {workflow.snapshots.length === 0 ? (
@@ -223,7 +232,7 @@ export function LayoutPublishPanel({
                     {new Date(snap.createdAt).toLocaleString('es-MX')}
                   </div>
                 </div>
-                <TicketButton
+                <V4Button
                   type="button"
                   variant="secondary"
                   disabled={workflow.salesLocked || busy === snap.id}
@@ -241,7 +250,7 @@ export function LayoutPublishPanel({
                   }
                 >
                   Restaurar
-                </TicketButton>
+                </V4Button>
               </li>
             ))}
           </ul>

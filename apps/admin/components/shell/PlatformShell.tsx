@@ -29,6 +29,8 @@ function isTicketSurface(pathname: string): boolean {
   if (pathname === '/campaigns' || pathname === '/venues' || pathname === '/maps') return true;
   const venueMap = pathname.split('/').filter(Boolean);
   if (venueMap.length === 3 && venueMap[0] === 'venues' && venueMap[2] === 'map') return true;
+  // Ficha del recinto (`/venues/[id]`): pantalla v5 con su propio marco.
+  if (venueMap.length === 2 && venueMap[0] === 'venues') return true;
   if (pathname === '/partners' || pathname === '/season' || pathname === '/waitlist') return true;
   if (pathname === '/platform') return true;
   if (

@@ -8,7 +8,7 @@ import {
   type MapEditOp,
   type MapZoneSummary,
 } from '@boletera/venue-engine';
-import { TicketButton } from '@boletera/ui';
+import { V4Button } from '@boletera/ui';
 import { PlanMapPreview } from './venue-builder/panels/PlanMapPreview';
 import styles from './MapEditChat.module.scss';
 
@@ -229,12 +229,12 @@ export function MapEditChat({ map, onAsk, onReadPlan, onApply }: Props) {
             ))}
           </ul>
           <div className={styles.actions}>
-            <TicketButton variant="secondary" onClick={discard} disabled={Boolean(busy)}>
+            <V4Button onClick={discard} disabled={Boolean(busy)}>
               Descartar
-            </TicketButton>
-            <TicketButton onClick={apply} disabled={Boolean(busy)}>
+            </V4Button>
+            <V4Button variant="primary" onClick={apply} disabled={Boolean(busy)}>
               Aplicar al mapa
-            </TicketButton>
+            </V4Button>
           </div>
         </div>
       ) : null}
@@ -301,18 +301,14 @@ export function MapEditChat({ map, onAsk, onReadPlan, onApply }: Props) {
                 aria-hidden="true"
                 onChange={(event) => pick(event.target.files?.[0])}
               />
-              <TicketButton
-                variant="secondary"
-                disabled={Boolean(busy)}
-                onClick={() => fileRef.current?.click()}
-              >
+              <V4Button disabled={Boolean(busy)} onClick={() => fileRef.current?.click()}>
                 Adjuntar plano
-              </TicketButton>
+              </V4Button>
             </>
           ) : null}
-          <TicketButton type="submit" disabled={!canSend}>
+          <V4Button type="submit" variant="primary" disabled={!canSend}>
             Enviar
-          </TicketButton>
+          </V4Button>
         </div>
       </form>
     </section>

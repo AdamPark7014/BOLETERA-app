@@ -23,7 +23,7 @@
     font-size: var(--bl-text-xs);
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: rgba(250, 250, 250, 0.55);
+    color: var(--v4-tx-3, rgba(250, 250, 250, 0.55));
   }
 
   > button {
@@ -94,7 +94,7 @@
   em {
     font-style: normal;
     font-size: var(--bl-text-2xs);
-    color: rgba(250, 250, 250, 0.45);
+    color: var(--v4-tx-3, rgba(250, 250, 250, 0.45));
   }
 }
 
@@ -168,7 +168,7 @@
   margin: var(--bl-space-0);
   font-size: var(--bl-text-2xs);
   line-height: 1.4;
-  color: rgba(250, 250, 250, 0.4);
+  color: var(--v4-tx-3, rgba(250, 250, 250, 0.4));
 }
 
 .egressHint {
@@ -188,7 +188,7 @@
   padding: var(--bl-space-1-5) var(--bl-space-2);
   font-size: var(--bl-text-2xs);
   font-weight: 600;
-  color: rgba(250, 250, 250, 0.72);
+  color: var(--v4-tx-2, rgba(250, 250, 250, 0.72));
   background: rgba(244, 114, 182, 0.06);
   border: 1px solid rgba(244, 114, 182, 0.18);
 
@@ -251,7 +251,7 @@
   flex-direction: column;
   gap: 0.2rem;
   font-size: var(--bl-text-2xs);
-  color: rgba(250, 250, 250, 0.55);
+  color: var(--v4-tx-3, rgba(250, 250, 250, 0.55));
   text-transform: uppercase;
   letter-spacing: 0.04em;
 
@@ -288,7 +288,7 @@
     font-size: var(--bl-text-2xs);
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: rgba(250, 250, 250, 0.55);
+    color: var(--v4-tx-3, rgba(250, 250, 250, 0.55));
   }
 }
 
@@ -563,7 +563,7 @@
   bottom: 0.5rem;
   margin: var(--bl-space-0);
   font-size: var(--bl-text-2xs);
-  color: rgba(250, 250, 250, 0.45);
+  color: var(--v4-tx-3, rgba(250, 250, 250, 0.45));
   pointer-events: none;
 }
 
@@ -572,7 +572,7 @@
   align-items: center;
   gap: var(--bl-space-1-5);
   font-size: var(--bl-text-xs);
-  color: rgba(250, 250, 250, 0.7);
+  color: var(--v4-tx-2, rgba(250, 250, 250, 0.7));
 
   input {
     width: 2rem;
@@ -1149,9 +1149,9 @@
   flex-direction: column;
   gap: var(--bl-space-2);
   padding: var(--bl-space-2-5);
-  border: 1px solid rgba(250, 250, 250, 0.12);
+  border: 1px solid var(--v4-line-2, rgba(250, 250, 250, 0.12));
   border-radius: 12px;
-  background: rgba(250, 250, 250, 0.03);
+  background: var(--v4-sunk, rgba(250, 250, 250, 0.03));
 
   h2 {
     margin: 0;
@@ -1482,5 +1482,758 @@
   .secList {
     max-height: none;
     overflow: visible;
+  }
+}
+
+/* =====================================================================
+   Piel v5 del plano (panel de Black Ticket).
+   Misma lógica y mismos controles: aquí solo cambian colores, tamaños y
+   el orden visual. Lienzo azul noche en claro y en oscuro; paneles con
+   los tokens --v4-*; herramientas flotando sobre el lienzo (≥ 721 px).
+   ===================================================================== */
+.designer {
+  --lienzo: #0b1220;
+  --lienzo-alto: clamp(540px, 76vh, 820px);
+  --tabs-alto: 0px;
+  --rail-fg: rgb(255 255 255 / 78%);
+  --rail-fg-fuerte: #fff;
+  --rail-hover: rgb(255 255 255 / 12%);
+  --rail-on: rgb(188 161 127 / 30%);
+  --rail-on-fg: #f1e3cd;
+
+  /* tokens heredados del panel anterior, remapeados al sistema v4 */
+  --card: var(--v4-card);
+  --panel: var(--v4-card-2);
+  --elevated: var(--v4-sunk, var(--v4-card-2));
+  --text: var(--v4-tx);
+  --text-secondary: var(--v4-tx-3);
+  --line-strong: var(--v4-line-2);
+  --focus: var(--v4-gold);
+  --gold: var(--v4-gold);
+  --gold-wash: var(--v4-gold-soft);
+  --gold-soft: var(--v4-gold-text);
+  --bl-gray-900: var(--v4-card);
+  --bl-gray-800: var(--v4-line);
+  --bl-gray-700: var(--v4-line-2);
+  --bl-gray-300: var(--v4-tx-3);
+  --bl-text-inverse: var(--v4-tx);
+  --bl-text-disabled: var(--v4-tx-3);
+  --bl-text-tertiary: var(--v4-tx-3);
+  --bl-accent: var(--v4-gold);
+  --bl-accent-text: var(--v4-gold-text);
+  --bl-success-text: var(--v4-ok);
+  --bl-warning-text: var(--v4-warn, #9a5b00);
+  --bl-danger-text: var(--v4-bad);
+  --bl-danger: var(--v4-bad);
+  --bl-danger-border: var(--v4-bad);
+
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-areas:
+    'estado estado'
+    'main side';
+  gap: 16px;
+  align-items: start;
+  min-height: 0;
+  font-family: var(--v4-f-text);
+  color: var(--v4-tx);
+}
+
+.designer:has(.levelTabs) {
+  --tabs-alto: 56px;
+}
+
+/* ---- columna del lienzo: pestañas, plano y, debajo, lo demás ---- */
+.designer .statusSlot {
+  grid-area: estado;
+  min-width: 0;
+}
+
+.designer .main {
+  grid-area: main;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.designer .main > * {
+  order: 6;
+}
+
+.designer .main > .levelTabs {
+  order: 1;
+  margin-bottom: -16px;
+}
+
+.designer .main > .viewport {
+  order: 2;
+}
+
+.designer .main > .notice {
+  order: 3;
+}
+
+.designer .main > .toolbar {
+  order: 4;
+}
+
+.designer .main > .createGroup {
+  order: 5;
+}
+
+.levelTabs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 56px;
+  padding: 8px 16px;
+  overflow-x: auto;
+  border-radius: 24px 24px 0 0;
+  background: var(--lienzo);
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 8%);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.levelTab,
+.levelTabOn {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 72%);
+  font: 500 14px/40px var(--v4-f-text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+
+  small {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.65;
+  }
+
+  &:hover {
+    background: rgb(255 255 255 / 8%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: -2px;
+  }
+}
+
+.levelTabOn {
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+  font-weight: 600;
+}
+
+.designer .viewport {
+  display: flex;
+  flex-direction: column;
+  height: var(--lienzo-alto);
+  min-height: 0;
+  border: 0;
+  border-radius: 24px;
+  background:
+    radial-gradient(90% 70% at 50% 0%, rgb(70 110 190 / 22%), transparent 65%), var(--lienzo);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 8%);
+}
+
+.designer:has(.levelTabs) .viewport {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.designer .hint {
+  padding: 10px 16px;
+  background: rgb(255 255 255 / 5%);
+  color: rgb(255 255 255 / 72%);
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%);
+}
+
+.designer .stageHandle {
+  stroke: #fff;
+}
+
+.notice {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--v4-warn-bg, rgb(234 179 8 / 14%));
+  color: var(--v4-tx);
+  font: 500 14px/1.4 var(--v4-f-text);
+
+  &[data-tone='locked'] {
+    background: var(--v4-bad-bg);
+  }
+}
+
+/* ---- herramientas flotando sobre el lienzo ---- */
+.designer .rail {
+  grid-area: main;
+  position: static;
+  z-index: 3;
+  align-self: start;
+  justify-self: start;
+  gap: 8px;
+  width: 56px;
+  max-height: calc(var(--lienzo-alto) - 72px);
+  margin: calc(var(--tabs-alto) + 16px) 0 0 16px;
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: 16px;
+  background: rgb(8 14 28 / 90%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 12%);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.designer .railGroup {
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom-color: rgb(255 255 255 / 10%);
+}
+
+.designer .railBtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--rail-fg);
+
+  &:hover:not(:disabled) {
+    background: var(--rail-hover);
+    color: var(--rail-fg-fuerte);
+  }
+}
+
+.designer .railBtnOn {
+  background: var(--rail-on);
+  color: var(--rail-on-fg);
+}
+
+/* El zoom va a la esquina del lienzo, no en la columna de herramientas. */
+.designer .main > .railZoom {
+  order: 1;
+  position: absolute;
+  top: calc(var(--tabs-alto) + var(--lienzo-alto) - 64px);
+  left: calc(100% - 16px);
+  z-index: 3;
+  flex-direction: row;
+  gap: 2px;
+  padding: 4px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(8 14 28 / 82%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 12%);
+  backdrop-filter: blur(10px);
+  transform: translateX(-100%);
+}
+
+/* ---- panel de la sección, a la derecha ---- */
+.designer .sidebar {
+  grid-area: side;
+  position: sticky;
+  top: 88px;
+  gap: 12px;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  box-shadow: 0 0 0 1px var(--v4-line);
+  scrollbar-color: var(--v4-line-2) transparent;
+
+  h2 {
+    margin: 0;
+    color: var(--v4-tx);
+    font: 700 16px/1.3 var(--v4-f-text);
+  }
+
+  > button {
+    min-height: 44px;
+    border: 1px solid var(--v4-line-2);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--v4-tx);
+    font: 600 14px/1 var(--v4-f-text);
+
+    &:hover:not(:disabled) {
+      border-color: var(--v4-tx-3);
+      background: var(--v4-sunk, transparent);
+    }
+  }
+
+  input:not([type='checkbox'], [type='color'], [type='range']),
+  select,
+  textarea {
+    border: 1px solid var(--v4-line-2);
+    border-radius: 12px;
+    background: var(--v4-card);
+    color: var(--v4-tx);
+  }
+
+  .stageTools button {
+    border: 1px solid var(--v4-line-2);
+    background: transparent;
+    color: var(--v4-tx);
+  }
+}
+
+.designer .secList {
+  scrollbar-color: var(--v4-line-2) transparent;
+
+  li.secItem,
+  li.secActive {
+    background: var(--v4-sunk, var(--v4-card-2));
+
+    input {
+      border-color: transparent;
+      background: transparent;
+      color: var(--v4-tx);
+      font: 600 14px/1.2 var(--v4-f-text);
+
+      &:focus-visible {
+        border-color: var(--v4-gold);
+        background: var(--v4-card);
+      }
+    }
+
+    em {
+      color: var(--v4-tx-3);
+      font: 500 12px/1 var(--v4-f-text);
+      font-style: normal;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  li.secActive {
+    background: var(--v4-gold-soft);
+    box-shadow: inset 0 0 0 1px var(--v4-gold);
+  }
+}
+
+.designer .iconBtn {
+  color: var(--v4-tx-3);
+
+  &:hover {
+    color: var(--v4-bad);
+  }
+}
+
+/* ---- barra de herramientas de edición, debajo del plano ---- */
+.designer .toolbar {
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--v4-card);
+  box-shadow: 0 0 0 1px var(--v4-line);
+}
+
+.designer .toolGroup {
+  border-right-color: var(--v4-line);
+
+  &:empty {
+    display: none;
+  }
+
+  button {
+    min-height: 40px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--v4-sunk, var(--v4-card-2));
+    color: var(--v4-tx);
+    font: 500 14px/1 var(--v4-f-text);
+
+    &:hover:not(:disabled) {
+      background: var(--v4-line-2);
+    }
+  }
+
+  select {
+    min-height: 40px;
+    border: 1px solid var(--v4-line-2);
+    border-radius: 12px;
+    background: var(--v4-card);
+    color: var(--v4-tx);
+  }
+}
+
+.designer .toolbar .primary,
+.designer .primary {
+  background: var(--v4-gold-soft) !important;
+  color: var(--v4-gold-text) !important;
+}
+
+/* ---- «Crear mapa» y lo que cuelga de él ---- */
+.designer .createGroup {
+  border: 0;
+  border-radius: 16px;
+  background: var(--v4-card);
+  box-shadow: 0 0 0 1px var(--v4-line);
+
+  > summary {
+    min-height: 56px;
+    color: var(--v4-tx);
+  }
+
+  > summary::after {
+    content: '+';
+    margin-left: auto;
+    color: var(--v4-tx-3);
+    font-size: 20px;
+    font-weight: 400;
+  }
+
+  &[open] > summary::after {
+    content: '−';
+  }
+}
+
+.designer .templateGrid button {
+  border: 1px solid var(--v4-line-2);
+  background: var(--v4-card-2);
+  color: var(--v4-tx);
+  border-radius: 12px;
+
+  &:hover:not(:disabled) {
+    border-color: var(--v4-tx-3);
+  }
+}
+
+.designer .createTitle {
+  color: var(--v4-tx-3);
+}
+
+.designer .accessBox,
+.designer .validationPanel {
+  background: var(--v4-card-2);
+  color: var(--v4-tx);
+}
+
+.designer .advancedGroup > summary {
+  background: var(--v4-sunk, var(--v4-card-2));
+  color: var(--v4-tx);
+
+  &:hover {
+    background: var(--v4-line-2);
+  }
+}
+
+/* ---- validación, accesibilidad y avisos del plano ---- */
+.designer .validationPanel,
+.designer .accessBox {
+  margin-top: 0;
+  padding: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--v4-card-2);
+  color: var(--v4-tx);
+  font-size: 14px;
+}
+
+.designer .validationHeader {
+  flex-wrap: wrap;
+}
+
+.designer .validationHeader h2,
+.designer .accessBox h2 {
+  font: 700 16px/1.3 var(--v4-f-text);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--v4-tx);
+}
+
+.designer .validationAlert {
+  border: 0 !important;
+  border-radius: 12px;
+  background: var(--v4-bad-bg) !important;
+
+  p {
+    color: var(--v4-bad);
+    font-size: 14px;
+  }
+}
+
+.designer .validationSummary li {
+  color: var(--v4-tx-2);
+  font-size: 12px;
+}
+
+.designer .validationBanner {
+  border: 0;
+  border-radius: 12px;
+  background: var(--v4-warn-bg, rgb(234 179 8 / 14%));
+  color: var(--v4-tx);
+  font-size: 14px;
+}
+
+.designer .accessBox p {
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+  color: var(--v4-tx-2);
+}
+
+.designer .issueTag {
+  min-width: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--v4-warn-bg, rgb(234 179 8 / 14%));
+  color: var(--v4-warn, #9a5b00);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+
+.designer li[data-severity='error'] .issueTag {
+  background: var(--v4-bad-bg);
+  color: var(--v4-bad);
+}
+
+.designer .issueTag[data-ok] {
+  background: var(--v4-ok-bg);
+  color: var(--v4-ok);
+}
+
+.designer .accessBox .issueTag {
+  flex: none;
+  margin-right: 4px;
+}
+
+.designer .issueLink,
+.designer .issueText {
+  color: var(--v4-tx);
+  font-size: 14px;
+}
+
+.designer .issueLink:hover {
+  color: var(--v4-gold-text);
+}
+
+.designer .issueHint {
+  color: var(--v4-tx-3);
+  font-size: 12px;
+}
+
+.designer .colorPick {
+  color: var(--v4-tx-2);
+  font-size: 14px;
+}
+
+/* ---- tableta: el panel pasa debajo del lienzo ---- */
+@media (max-width: 1200px) {
+  .designer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'estado'
+      'main'
+      'side';
+  }
+
+  .designer .rail {
+    grid-area: main;
+    position: static;
+    flex-flow: column nowrap;
+  }
+
+  .designer .railGroup {
+    flex-flow: column nowrap;
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgb(255 255 255 / 10%);
+  }
+
+  .designer .sidebar {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* ---- teléfono: primero el plano; las herramientas, en un renglón debajo ---- */
+@media (max-width: 720px) {
+  .designer {
+    --lienzo-alto: clamp(340px, 58vh, 560px);
+    --rail-fg: var(--v4-tx-2);
+    --rail-fg-fuerte: var(--v4-tx);
+    --rail-hover: var(--v4-sunk, var(--v4-card-2));
+    --rail-on: var(--v4-gold-soft);
+    --rail-on-fg: var(--v4-gold-text);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+  }
+
+  /* El plano, sus herramientas y el estado van en este orden; lo demás, debajo. Sin áreas con nombre:
+     con `grid-template-areas: none` un `grid-area: main` abriría columnas implícitas. */
+  .designer > *,
+  .designer .main > *,
+  .designer .statusSlot,
+  .designer .main,
+  .designer .sidebar {
+    grid-area: auto;
+    min-width: 0;
+  }
+
+  .designer .main {
+    display: contents;
+  }
+
+  .designer .main > .levelTabs {
+    order: 1;
+  }
+
+  .designer .main > .viewport {
+    order: 2;
+  }
+
+  .designer .main > .railZoom {
+    order: 3;
+  }
+
+  .designer > .rail {
+    order: 4;
+  }
+
+  .designer > .statusSlot {
+    order: 5;
+  }
+
+  .designer .main > .notice {
+    order: 6;
+  }
+
+  .designer .main > .toolbar {
+    order: 7;
+  }
+
+  .designer .main > .createGroup {
+    order: 8;
+  }
+
+  .designer .main > * {
+    order: 9;
+  }
+
+  .designer > .sidebar {
+    order: 10;
+  }
+
+  .designer .rail {
+    grid-area: auto;
+    flex-flow: row wrap;
+    gap: 4px 12px;
+    width: auto;
+    max-height: none;
+    margin: 0;
+    padding: 8px;
+    overflow: visible;
+    justify-self: stretch;
+    border-radius: 16px;
+    background: var(--v4-card);
+    box-shadow: 0 0 0 1px var(--v4-line);
+    backdrop-filter: none;
+  }
+
+  .designer .railGroup {
+    flex-flow: row wrap;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+  }
+
+  .designer .railBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .designer .main > .railZoom {
+    order: 3;
+    position: static;
+    align-self: flex-start;
+    padding: 4px;
+    background: var(--v4-card);
+    box-shadow: 0 0 0 1px var(--v4-line);
+    transform: none;
+  }
+
+  .designer .sidebar {
+    padding: 20px 16px;
+    border-radius: 16px;
+  }
+
+  .designer .viewport,
+  .levelTabs {
+    border-radius: 16px;
+  }
+
+  .levelTabs {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding: 8px 12px;
+  }
+
+  .designer:has(.levelTabs) .viewport {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+}
+
+/* Teléfono de lado: el lienzo cabe en pantalla y las herramientas van en un renglón sobre él. */
+@media (min-width: 721px) and (max-height: 560px) {
+  .designer {
+    --lienzo-alto: clamp(300px, 80vh, 460px);
+  }
+
+  .designer .rail {
+    flex-flow: row nowrap;
+    width: auto;
+    max-width: calc(100% - 32px);
+    max-height: none;
+    margin-top: calc(var(--tabs-alto) + 12px);
+    overflow: auto hidden;
+  }
+
+  .designer .railGroup {
+    flex-flow: row nowrap;
+    padding: 0 8px 0 0;
+    border-right: 1px solid rgb(255 255 255 / 10%);
+    border-bottom: 0;
+
+    &:last-child {
+      padding-right: 0;
+      border-right: 0;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .designer .railBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .designer .rail {
+    width: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .levelTab,
+  .levelTabOn,
+  .designer .railBtn {
+    transition: none;
   }
 }

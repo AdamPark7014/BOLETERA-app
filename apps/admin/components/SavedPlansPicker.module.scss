@@ -25,7 +25,7 @@
   height: 100%;
   min-height: 88px;
   padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--v4-line-2, rgba(255, 255, 255, 0.14));
   border-radius: 8px;
   background: var(--bl-gray-900);
   color: var(--bl-text-inverse);
@@ -33,7 +33,7 @@
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.5);
+    border-color: var(--v4-tx-3, rgba(255, 255, 255, 0.5));
   }
 
   &:focus-visible {
@@ -59,7 +59,7 @@
   place-items: center;
   width: 88px;
   height: 72px;
-  border: 1px dashed rgba(255, 255, 255, 0.3);
+  border: 1px dashed var(--v4-line-2, rgba(255, 255, 255, 0.3));
   border-radius: 6px;
   font-size: 12px;
 }

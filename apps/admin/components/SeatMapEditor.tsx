@@ -211,6 +211,8 @@ type Props = {
   readOnly?: boolean;
   /** La vista pone la única primaria. El botón interno de guardado no se pinta. */
   hideSaveButton?: boolean;
+  /** Tarjeta de estado de la página: el editor la acomoda arriba (escritorio) o debajo del plano (teléfono). */
+  statusSlot?: import('react').ReactNode;
   onBindSave?: (save: () => Promise<boolean>) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onSavingChange?: (saving: boolean) => void;
@@ -515,6 +517,7 @@ export function SeatMapEditor({
   destructiveLocked = false,
   readOnly = false,
   hideSaveButton = false,
+  statusSlot,
   onBindSave,
   onDirtyChange,
   onSavingChange,
@@ -774,14 +777,30 @@ export function SeatMapEditor({
   function fitAll() {
     const vw = viewportSize.width;
     const vh = viewportSize.height;
+    // En pantallas anchas las herramientas flotan sobre el borde izquierdo: el plano se encuadra a su derecha.
+    const inset = vw > 600 ? 72 : 0;
+    const aw = vw - inset;
     const next = Math.max(
       0.03,
-      Math.min(6, Math.min(vw / bounds.width, vh / bounds.height) * 0.94)
+      Math.min(6, Math.min(aw / bounds.width, vh / bounds.height) * 0.94)
     );
     setScale(next);
-    setTx(vw / 2 - (bounds.minX + bounds.width / 2) * next);
+    setTx(inset + aw / 2 - (bounds.minX + bounds.width / 2) * next);
     setTy(vh / 2 - (bounds.minY + bounds.height / 2) * next);
   }
+
+  // La rueda hace zoom en el plano y no desplaza la página. React registra `onWheel` como pasivo (el
+  // `preventDefault` no surtía efecto y el plano y la página se movían a la vez), así que va nativo.
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setScale((s) => Math.min(6, Math.max(0.03, s * (e.deltaY > 0 ? 0.92 : 1.08))));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   // Al abrir un plano se ve completo: un recinto real mide miles de unidades y a escala 1 solo
   // se veía un pedazo de la pista.
@@ -1046,6 +1065,20 @@ export function SeatMapEditor({
     if (levelFilter === 'ALL') return map.sections;
     return map.sections.filter((s) => (s.levelId ?? '') === levelFilter);
   }, [map.sections, levelFilter]);
+
+  /** Butacas por nivel para las pestañas del lienzo: una pasada por secciones, no por butacas. */
+  const levelSeatCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const section of map.sections) {
+      const key = section.levelId ?? '';
+      counts.set(key, (counts.get(key) ?? 0) + section.seats.length);
+    }
+    return counts;
+  }, [map.sections]);
+  const levelsWithSeats = useMemo(
+    () => (map.venue?.levels ?? []).filter((lv) => (levelSeatCounts.get(lv.id) ?? 0) > 0),
+    [map.venue?.levels, levelSeatCounts]
+  );
 
   /*
    * `visibleSeatIds` desapareció: lo consumía el bucle SVG de butacas para
@@ -2780,6 +2813,7 @@ export function SeatMapEditor({
 
   return (
     <div className={styles.designer}>
+      {statusSlot ? <div className={styles.statusSlot}>{statusSlot}</div> : null}
       <aside className={styles.sidebar} aria-label="Propiedades del plano">
         <h2>Secciones</h2>
         <ul className={styles.secList}>
@@ -3043,7 +3077,12 @@ export function SeatMapEditor({
           </div>
         )}
 
-        <div className={styles.validationPanel} role="region" aria-labelledby="validation-heading">
+        <div
+          id="plano-validacion"
+          className={styles.validationPanel}
+          role="region"
+          aria-labelledby="validation-heading"
+        >
           <div className={styles.validationHeader}>
             <h2 id="validation-heading">Validación</h2>
             <div className={styles.validationBadges}>
@@ -4208,7 +4247,10 @@ export function SeatMapEditor({
             onClick={redo}
           />
         </div>
-        <div className={styles.railGroup} role="group" aria-label="Zoom">
+      </div>
+
+      <div className={styles.main}>
+        <div className={`${styles.railGroup} ${styles.railZoom}`} role="group" aria-label="Zoom">
           <RailButton
             icon="zoomIn"
             label="Acercar"
@@ -4221,20 +4263,33 @@ export function SeatMapEditor({
           />
           <RailButton icon="fit" label="Centrar la vista" onClick={fitAll} />
         </div>
-      </div>
-
-      <div className={styles.main}>
+        {levelsWithSeats.length > 1 ? (
+          <div className={styles.levelTabs} role="tablist" aria-label="Nivel del plano">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={levelFilter === 'ALL'}
+              className={levelFilter === 'ALL' ? styles.levelTabOn : styles.levelTab}
+              onClick={() => setLevelFilter('ALL')}
+            >
+              Todos <small>{seatCount.toLocaleString('es-MX')}</small>
+            </button>
+            {levelsWithSeats.map((lv) => (
+              <button
+                key={lv.id}
+                type="button"
+                role="tab"
+                aria-selected={levelFilter === lv.id}
+                className={levelFilter === lv.id ? styles.levelTabOn : styles.levelTab}
+                onClick={() => setLevelFilter(lv.id)}
+              >
+                {lv.name} <small>{(levelSeatCounts.get(lv.id) ?? 0).toLocaleString('es-MX')}</small>
+              </button>
+            ))}
+          </div>
+        ) : null}
         {(destructiveLocked || readOnly) && (
-          <div
-            style={{
-              padding: '0.5rem 0.75rem',
-              marginBottom: '0.35rem',
-              borderRadius: 8,
-              fontSize: '0.8125rem',
-              background: readOnly ? 'rgba(234,179,8,0.12)' : 'rgba(239,68,68,0.1)',
-              border: `1px solid ${readOnly ? 'rgba(234,179,8,0.35)' : 'rgba(239,68,68,0.25)'}`,
-            }}
-          >
+          <div className={styles.notice} data-tone={readOnly ? 'archived' : 'locked'}>
             {readOnly
               ? 'Plano archivado: solo lectura. Restaura un borrador desde el historial.'
               : 'Plano con ventas: no se pueden borrar butacas ni secciones; sí ajustar posiciones y datos.'}
@@ -4479,10 +4534,6 @@ export function SeatMapEditor({
             showCirculation ? 'Plano del recinto con rutas de salida' : 'Plano del recinto'
           }
           aria-describedby={showCirculation ? 'egress-legend egress-status' : undefined}
-          onWheel={(e) => {
-            e.preventDefault();
-            setScale((s) => Math.min(6, Math.max(0.03, s * (e.deltaY > 0 ? 0.92 : 1.08))));
-          }}
           onPointerDown={(e) => {
             if (tool === 'ga') {
               if (e.button !== 0) return;
