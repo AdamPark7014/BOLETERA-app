@@ -820,7 +820,11 @@ struct TaquillaEntregaHoja: View {
                             .accessibilityLabel("Folio " + TaquillaFolio.paraVoz(orden.folio))
                     }
                 }
-                .tarjeta(piel)
+                // Rediseño 20-12-2026: el resumen de la orden va plano, con un filete arriba y otro abajo.
+                .padding(.vertical, BtEspacio.s3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .top) { Rectangle().fill(c.hairline).frame(height: 1) }
+                .overlay(alignment: .bottom) { Rectangle().fill(c.hairline).frame(height: 1) }
                 if let error = modelo.errorEntrega {
                     TaquillaEntregarAviso(texto: error, tipo: .error)
                 }

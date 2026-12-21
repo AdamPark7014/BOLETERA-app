@@ -732,7 +732,12 @@ struct TaquillaReporteCierre: View {
             TaquillaFilaDato(titulo: "Total vendido", valor: Formato.moneda(cierre.ventaTotal))
             TaquillaFilaDato(titulo: "Ventas", valor: Formato.entero(cierre.transacciones))
         }
-        .tarjeta(piel)
+        // Rediseño 20-12-2026: el reporte del cierre es una lista plana con un filete arriba, no una caja.
+        .padding(.vertical, BtEspacio.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) {
+            Rectangle().fill(colores.hairline).frame(height: 1).accessibilityHidden(true)
+        }
     }
 }
 
@@ -1032,7 +1037,6 @@ struct TaquillaCierreHoja: View {
                 }
             }
         }
-        .tarjeta(piel)
     }
 
     /// Un solo botón abajo, NEUTRO: «Cerrar caja» (o «Cerrar con diferencia de −$20.00» cuando la hay). «Cancelar» está en el
