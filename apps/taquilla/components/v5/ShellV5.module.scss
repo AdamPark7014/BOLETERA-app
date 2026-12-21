@@ -8,6 +8,8 @@
   height: 100vh;
   height: 100dvh;
   min-height: 600px;
+  // Monitores muy anchos: el contenido se queda en 2,200 px, centrado; el resto es fondo.
+  padding-inline: max(0px, calc((100vw - 2200px) / 2));
   background: var(--v4-bg);
   color: var(--v4-tx);
   // Los controles nativos no heredan la letra: sin esto los botones caían en la de sistema.

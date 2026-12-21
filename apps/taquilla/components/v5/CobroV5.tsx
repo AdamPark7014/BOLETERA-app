@@ -441,7 +441,7 @@ export function CobroV5(p: CobroProps) {
           aria-describedby={p.razon ? razonId : undefined}
           onClick={p.onCobrar}
         >
-          <span className={s.cobrarTx} data-cifra={ajusteCifra(etiquetaCobrar(p), 14)}>
+          <span className={s.cobrarTx} data-cifra={ajusteCifra(etiquetaCobrar(p), 17)}>
             {etiquetaCobrar(p)}
           </span>
           <kbd>Enter</kbd>

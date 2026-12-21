@@ -1772,7 +1772,8 @@ $champana-2: #e3cfa9;
 .kp {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(52px, 1fr));
+  grid-template-rows: repeat(3, minmax(52px, 84px));
+  align-content: start;
   gap: 8px;
   padding: 12px 22px 0;
   flex: 1 1 auto;
