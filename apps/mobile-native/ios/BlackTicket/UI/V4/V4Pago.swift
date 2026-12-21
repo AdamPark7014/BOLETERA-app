@@ -947,6 +947,8 @@ struct V4PagoBarraInferior: View {
     let modelo: CheckoutModelo
     let alVencer: () -> Void
     let alPagar: () -> Void
+    /// «Ir a Mis boletos» / «Ver mi compra» cuando un intento anterior sigue en proceso (`ORDER_ACCESS_BUSY`).
+    var alVerCompra: (CompraEnProceso) -> Void = { _ in }
 
     /// Por qué el botón está apagado, salvo cuando el motivo ya se ve en otra parte de la pantalla.
     private var motivo: String? {
@@ -957,7 +959,24 @@ struct V4PagoBarraInferior: View {
     var body: some View {
         let c: V4Colores = piel.v4
         VStack(spacing: V4Espacio.s2) {
-            if modelo.vencido {
+            if let enProceso = modelo.compraEnProceso {
+                // Un intento anterior sigue en curso y pudo cobrar: no hay «Pagar» ni «no se cobró»; se va a la compra o se revisa otra vez
+                // con la misma llave.
+                V4PagoAviso(texto: CompraEnProceso.mensaje, tono: .aviso)
+                    .accessibilityIdentifier("checkout.compra-en-proceso")
+                V4Boton(titulo: enProceso.tituloPrincipal, glifo: "ticket") { alVerCompra(enProceso) }
+                    .accessibilityIdentifier("checkout.ver-compra")
+                V4Boton(
+                    titulo: CompraEnProceso.revisarOtraVez,
+                    glifo: "arrow-clockwise",
+                    estilo: .secundario,
+                    cargando: modelo.procesando
+                ) {
+                    alPagar()
+                }
+                .disabled(!modelo.puedePagar)
+                .accessibilityIdentifier("checkout.revisar-otra-vez")
+            } else if modelo.vencido {
                 V4Boton(titulo: "Volver al evento", glifo: "arrow-u-up-left") { alVencer() }
             } else {
                 if let error = modelo.errorPago {

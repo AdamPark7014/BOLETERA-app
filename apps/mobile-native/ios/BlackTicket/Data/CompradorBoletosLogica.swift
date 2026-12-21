@@ -493,6 +493,18 @@ enum CompradorBoletosLogica {
         }
     }
 
+    /// Lo que se dice cuando el pago de la reventa no se completó. «No se cobró nada» solo si el SERVIDOR lo confirma: la orden quedó
+    /// FAILED o CANCELLED. Con EXPIRED (se acabó el tiempo) o cualquier otro cierre no se promete nada del cobro y se manda a revisar
+    /// Mis boletos antes de pagar de nuevo (regla de la coordinación, igual que la web).
+    static func mensajePagoFallido(estadoDelServidor: String) -> String {
+        switch estadoDelServidor.uppercased() {
+        case "FAILED", "CANCELLED":
+            return "El pago no se completó. No se cobró nada. Puedes intentarlo de nuevo."
+        default:
+            return "El pago no se completó. Revisa Mis boletos antes de volver a pagar."
+        }
+    }
+
     /// Cada cuántos segundos se pregunta si ya se pagó, y cuánto se espera antes de pedirle a la persona que revise.
     static let segundosEntreRevisiones = 3
     static let esperaMaximaPago: TimeInterval = 120

@@ -65,6 +65,9 @@ final class CheckoutModelo {
     private(set) var procesando = false
     private(set) var orden: OrdenCreada?
     private(set) var errorPago: String?
+    /// `ORDER_ACCESS_BUSY` que no cedió tras los reintentos: un intento anterior sigue en curso y pudo haber cobrado. Mientras esté, la
+    /// barra de abajo no ofrece «Pagar» sino ir a la compra o revisar otra vez (misma llave); no se afirma que no se cobró.
+    private(set) var compraEnProceso: CompraEnProceso?
     private(set) var avisoPago: String?
     private(set) var urlBanco: URL?
     var mostrarBanco = false
@@ -331,6 +334,7 @@ final class CheckoutModelo {
         procesando = true
         errorPago = nil
         avisoPago = nil
+        compraEnProceso = nil
         var ordenCreada = false
         defer {
             procesando = false
@@ -381,6 +385,13 @@ final class CheckoutModelo {
             return true
         } catch {
             if esCancelacion(error) { return false }
+            if let enProceso = CompraOrden409.compraEnProceso(error) {
+                // Los lugares se quedan apartados, el apartado NO se da por vencido y no se afirma que no se cobró: el intento anterior
+                // sigue en curso. Texto y botones fijos (iguales a la web); el siguiente «Revisar otra vez» usa la misma llave.
+                compraEnProceso = enProceso
+                Haptica.error()
+                return false
+            }
             if let cambio = CompraOrden409.totalCambiado(error) {
                 // Nada se apartó ni se cobró: el intento terminó. Se dice lo que dijo el servidor («El total cambió de $500.00 a
                 // $540.00. Confírmalo para continuar.»), se vuelve a cotizar y el siguiente «Pagar» confirma el total nuevo.

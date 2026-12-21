@@ -10,6 +10,9 @@ struct CheckoutView: View {
     @Environment(\.verticalSizeClass) private var claseVertical
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.dismiss) private var cerrar
+    // Opcional: la hoja de la lista de espera no lleva `CompradorNavegacion`.
+    @Environment(CompradorNavegacion.self) private var nav: CompradorNavegacion?
+    @Environment(\.cerrarHojaCompra) private var cerrarHoja
     @State private var modelo: CheckoutModelo
 
     /// Se creó la orden: la ficha olvida los lugares apartados (ya están en la orden).
@@ -124,9 +127,20 @@ struct CheckoutView: View {
             V4PagoBarraInferior(
                 modelo: modelo,
                 alVencer: alVencer,
-                alPagar: { Task { await modelo.pagar(api: sesion.comprador) } }
+                alPagar: { Task { await modelo.pagar(api: sesion.comprador) } },
+                alVerCompra: { (enProceso: CompraEnProceso) in verCompraEnProceso(enProceso) }
             )
         }
+    }
+
+    /// «Ir a Mis boletos» / «Ver mi compra»: sale del pago a Boletos (a la orden si el API la nombró). No suelta los lugares ni vuelve
+    /// a cobrar: el pago nunca es el destino.
+    private func verCompraEnProceso(_ enProceso: CompraEnProceso) {
+        var folio: String?
+        if case .compra(let id) = enProceso.destino { folio = id }
+        alTerminar()
+        nav?.irABoletos(abrirOrden: folio)
+        cerrarHoja?()
     }
 
     // MARK: Contenido por fase
@@ -156,7 +170,20 @@ struct CheckoutView: View {
     private var barraPago: some View {
         if modelo.fase == .editando {
             VStack(spacing: 8) {
-                if modelo.vencido {
+                if let enProceso = modelo.compraEnProceso {
+                    // Un intento anterior sigue en curso y pudo cobrar: ni «Pagar» ni «no se cobró» (igual que la web).
+                    BannerAviso(texto: CompraEnProceso.mensaje, tipo: .aviso)
+                        .accessibilityIdentifier("checkout.compra-en-proceso")
+                    BotonPrincipal(titulo: enProceso.tituloPrincipal, icono: "ticket.fill") {
+                        verCompraEnProceso(enProceso)
+                    }
+                    .accessibilityIdentifier("checkout.ver-compra")
+                    BotonSecundario(titulo: CompraEnProceso.revisarOtraVez, icono: "arrow.clockwise") {
+                        Task { await modelo.pagar(api: sesion.comprador) }
+                    }
+                    .disabled(!modelo.puedePagar || modelo.procesando)
+                    .accessibilityIdentifier("checkout.revisar-otra-vez")
+                } else if modelo.vencido {
                     BotonPrincipal(titulo: "Volver al evento", icono: "arrow.uturn.backward") {
                         alVencer()
                     }

@@ -697,6 +697,38 @@ enum CompraCotizacionCobro {
 
 // MARK: Los 409 de crear la orden
 
+/// «Tu compra anterior sigue en proceso»: lo que se enseña cuando `ORDER_ACCESS_BUSY` no cede tras los reintentos. Texto y botones fijos,
+/// iguales a la web (`lib/tienda/conflicto-orden.ts`). Nunca lleva a la pantalla de pago (ahí es donde se vuelve a cobrar) y no suelta los
+/// lugares ni marca el apartado como vencido.
+struct CompraEnProceso: Equatable {
+    static let mensaje = "Tu compra anterior sigue en proceso. Revisa Mis boletos antes de volver a pagar."
+    static let irAMisBoletos = "Ir a Mis boletos"
+    static let verMiCompra = "Ver mi compra"
+    /// Repite el pago con la MISMA llave: si el intento anterior ya cobró, el servidor devuelve esa orden en vez de crear otra.
+    static let revisarOtraVez = "Revisar otra vez"
+
+    enum Destino: Equatable {
+        case misBoletos
+        case compra(String)
+    }
+
+    /// Folio de la orden en curso, si el API la nombró (`resume.publicId`).
+    let publicId: String?
+
+    var destino: Destino {
+        if let publicId { return .compra(publicId) }
+        return .misBoletos
+    }
+
+    /// Botón principal: «Ver mi compra» si hay orden que mostrar, «Ir a Mis boletos» si no.
+    var tituloPrincipal: String {
+        switch destino {
+        case .misBoletos: return CompraEnProceso.irAMisBoletos
+        case .compra: return CompraEnProceso.verMiCompra
+        }
+    }
+}
+
 /// Los dos 409 nuevos de `POST orders` (contrato de la API, commits e64bbe78…a44df9fb). Se decide por `code`, no por el texto:
 ///  - `HOLDS_IN_ANOTHER_ORDER`: esos lugares ya están en otra compra en curso. Con `resume` es SU orden (la API comprobó que es el
 ///    dueño): se sigue con ella como si se acabara de crear. Sin `resume`: hay que elegir otros lugares.
@@ -737,6 +769,19 @@ enum CompraOrden409 {
     static func esAccesoOcupado(_ error: Error) -> Bool {
         guard let api = error as? ApiError else { return false }
         return api.codigo == 409 && api.codigoError == codigoAccesoOcupado
+    }
+
+    /// El aviso de «compra anterior en proceso» cuando `ORDER_ACCESS_BUSY` sigue después de los reintentos. Con ese 409 hay un intento
+    /// anterior EN CURSO que pudo haber cobrado: nunca se dice «no se cobró», se manda a revisar. Si el 409 nombra la orden (`resume`),
+    /// el botón lleva a ella; si no, a Mis boletos. `nil` si el error no es ese 409.
+    static func compraEnProceso(_ error: Error) -> CompraEnProceso? {
+        guard esAccesoOcupado(error), let api = error as? ApiError else { return nil }
+        var folio: String?
+        if let resume = objeto(api)?["resume"] as? [String: Any],
+           let texto = (resume["publicId"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !texto.isEmpty {
+            folio = texto
+        }
+        return CompraEnProceso(publicId: folio)
     }
 
     /// Hace la petición y, si el API contesta `ORDER_ACCESS_BUSY`, la repite tras ~1 s hasta `reintentos` veces; cualquier otro

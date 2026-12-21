@@ -502,7 +502,7 @@ struct ReventaComprarHoja: View {
                     return
                 case .fallida:
                     Haptica.error()
-                    fase = .fallo("El pago no se completó. No se cobró nada. Puedes intentarlo de nuevo.")
+                    fase = .fallo(CompradorBoletosLogica.mensajePagoFallido(estadoDelServidor: estado.estado))
                     return
                 case .devolucion:
                     Haptica.aviso()

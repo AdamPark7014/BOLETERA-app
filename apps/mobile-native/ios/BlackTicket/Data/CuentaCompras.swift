@@ -96,6 +96,13 @@ struct Compra: Equatable, Identifiable {
         return vence > ahora
     }
 
+    /// Lo que dice el detalle cuando se acabó el tiempo de una compra sin pagar. «No te cobramos nada» solo con el pago rechazado por el
+    /// servidor (`FAILED`): «Vencida» sale del reloj del teléfono sobre una orden aún por pagar, y eso no prueba que no hubo cobro.
+    static func avisoDeTiempoAgotado(estado: EstadoDeCompra) -> String {
+        let base: String = "Se acabó el tiempo para pagar y tus lugares se liberaron. Si todavía los quieres, elígelos otra vez en el evento."
+        return estado == .fallida ? base + " No te cobramos nada." : base
+    }
+
     /// El estado con el reloj en la mano: una compra por pagar cuyo apartado ya pasó es «Vencida», no «Por pagar».
     func estadoEn(ahora: Date) -> EstadoDeCompra {
         (estado == .porPagar && !sigueApartada(ahora: ahora)) ? .vencida : estado

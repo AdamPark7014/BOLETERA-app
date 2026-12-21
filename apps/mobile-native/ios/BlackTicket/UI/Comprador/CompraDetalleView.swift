@@ -113,7 +113,7 @@ struct CompraDetalleView: View {
             .background(color.opacity(0.14), in: Capsule())
             .accessibilityElement(children: .combine)
             if estado == .vencida || (estado == .fallida && !compra.sigueApartada(ahora: ahora)) {
-                Text("Se acabó el tiempo para pagar y tus lugares se liberaron. Si todavía los quieres, elígelos otra vez en el evento. No te cobramos nada.")
+                Text(Compra.avisoDeTiempoAgotado(estado: estado))
                     .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
             }

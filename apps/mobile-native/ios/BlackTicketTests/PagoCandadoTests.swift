@@ -279,6 +279,86 @@ final class PagoCandadoTests: XCTestCase {
         XCTAssertNotEqual(usadas.first, usadas.last, "El intento que terminó en 409 no se repite con la misma llave")
     }
 
+    // MARK: Compra anterior en proceso (ORDER_ACCESS_BUSY que no cede)
+
+    func testConAccesoOcupadoQueNoCedeNoSePromueteQueNoSeCobroYSeRevisaConLaMismaLlave() async {
+        let api = crearApi()
+        var llamadas = 0
+        responder(orden: {
+            llamadas += 1
+            if llamadas <= 3 {
+                return (409, #"{"statusCode":409,"code":"ORDER_ACCESS_BUSY","message":"No se pudo renovar el enlace de la orden; intenta de nuevo."}"#)
+            }
+            return (200, ordenDePrueba)
+        })
+        let modelo = await modeloListo(api: api)
+        let primero: Bool = await modelo.pagar(api: api)
+        XCTAssertFalse(primero)
+        XCTAssertEqual(pedidosDeOrden().count, 3, "El intento y dos reintentos, todos con la misma llave")
+        XCTAssertEqual(Set(llaves()).count, 1)
+        XCTAssertEqual(modelo.compraEnProceso, CompraEnProceso(publicId: nil))
+        XCTAssertNil(modelo.errorPago, "El texto del servidor («intenta de nuevo») no se enseña: el aviso es el fijo")
+        XCTAssertFalse(modelo.vencido, "Los lugares no se sueltan ni el apartado se da por vencido")
+        XCTAssertEqual(modelo.fase, .editando)
+        XCTAssertFalse(modelo.procesando)
+        XCTAssertTrue(modelo.puedePagar, "«Revisar otra vez» puede repetir el pago")
+
+        // «Revisar otra vez» es pagar de nuevo con la MISMA llave: si el intento anterior cobró, el servidor devuelve esa orden.
+        let segundo: Bool = await modelo.pagar(api: api)
+        XCTAssertTrue(segundo)
+        XCTAssertNil(modelo.compraEnProceso)
+        XCTAssertEqual(Set(llaves()).count, 1, "Misma llave en los cuatro pedidos")
+    }
+
+    func testElAvisoDeCompraEnProcesoTieneTextoYDestinosExactos() {
+        func error409(_ cuerpo: String, codigo: Int = 409) -> ApiError { ApiError.desde(codigo: codigo, cuerpo: Data(cuerpo.utf8)) }
+        XCTAssertEqual(CompraEnProceso.mensaje, "Tu compra anterior sigue en proceso. Revisa Mis boletos antes de volver a pagar.")
+        XCTAssertEqual(CompraEnProceso.irAMisBoletos, "Ir a Mis boletos")
+        XCTAssertEqual(CompraEnProceso.verMiCompra, "Ver mi compra")
+        XCTAssertEqual(CompraEnProceso.revisarOtraVez, "Revisar otra vez")
+        for frase in ["no se cobr", "ningún cargo", "no te cobr", "no hubo cobro"] {
+            XCTAssertFalse(CompraEnProceso.mensaje.lowercased().contains(frase), "No se afirma nada del cobro: \(frase)")
+        }
+
+        let sinOrden = CompraOrden409.compraEnProceso(error409(#"{"statusCode":409,"code":"ORDER_ACCESS_BUSY","message":"x"}"#))
+        XCTAssertEqual(sinOrden?.destino, .misBoletos)
+        XCTAssertEqual(sinOrden?.tituloPrincipal, "Ir a Mis boletos")
+
+        let conOrden = CompraOrden409.compraEnProceso(error409(
+            #"{"code":"ORDER_ACCESS_BUSY","resume":{"publicId":"ord_9","status":"PENDING","accessToken":"t","totalAmount":"500.00","currency":"MXN"}}"#
+        ))
+        XCTAssertEqual(conOrden?.destino, .compra("ord_9"))
+        XCTAssertEqual(conOrden?.tituloPrincipal, "Ver mi compra")
+
+        XCTAssertEqual(
+            CompraOrden409.compraEnProceso(error409(#"{"code":"ORDER_ACCESS_BUSY","resume":{"status":"PENDING"}}"#))?.destino, .misBoletos,
+            "Un `resume` sin folio no lleva a ninguna orden"
+        )
+        XCTAssertEqual(
+            CompraOrden409.compraEnProceso(error409(#"{"code":"ORDER_ACCESS_BUSY","resume":{"publicId":"  "}}"#))?.destino, .misBoletos
+        )
+        XCTAssertNil(CompraOrden409.compraEnProceso(error409(#"{"code":"HOLDS_IN_ANOTHER_ORDER"}"#)))
+        XCTAssertNil(CompraOrden409.compraEnProceso(error409(#"{"code":"ORDER_TOTAL_CHANGED","total":540}"#)))
+        XCTAssertNil(CompraOrden409.compraEnProceso(error409(#"{"code":"ORDER_ACCESS_BUSY"}"#, codigo: 500)))
+        XCTAssertNil(CompraOrden409.compraEnProceso(CancellationError()))
+    }
+
+    func testNoSeDiceQueNoSeCobroSiElServidorNoLoConfirma() {
+        // Compra: «Vencida» sale del reloj del teléfono sobre una orden por pagar; solo el pago rechazado (FAILED) lo confirma.
+        XCTAssertFalse(Compra.avisoDeTiempoAgotado(estado: .vencida).contains("No te cobramos nada"))
+        XCTAssertTrue(Compra.avisoDeTiempoAgotado(estado: .fallida).contains("No te cobramos nada"))
+        XCTAssertTrue(Compra.avisoDeTiempoAgotado(estado: .vencida).hasPrefix("Se acabó el tiempo para pagar y tus lugares se liberaron."))
+        // Reventa: FAILED y CANCELLED sí; EXPIRED o un estado desconocido mandan a revisar Mis boletos.
+        let seguro = "El pago no se completó. No se cobró nada. Puedes intentarlo de nuevo."
+        XCTAssertEqual(CompradorBoletosLogica.mensajePagoFallido(estadoDelServidor: "FAILED"), seguro)
+        XCTAssertEqual(CompradorBoletosLogica.mensajePagoFallido(estadoDelServidor: "cancelled"), seguro)
+        for incierto in ["EXPIRED", "PENDING", "algo nuevo", ""] {
+            let texto: String = CompradorBoletosLogica.mensajePagoFallido(estadoDelServidor: incierto)
+            XCTAssertEqual(texto, "El pago no se completó. Revisa Mis boletos antes de volver a pagar.", incierto)
+            XCTAssertFalse(texto.lowercased().contains("no se cobr"))
+        }
+    }
+
     // MARK: Una compra idéntica después es otra orden
 
     func testUnaSegundaCompraIdenticaConOtrosApartadosCreaOtraOrden() async {
