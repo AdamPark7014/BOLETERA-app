@@ -246,3 +246,73 @@ final class V4PromotorEstadoVistaTests: XCTestCase {
         XCTAssertEqual(V4PromotorEstadoVista.pesoDelGlifo(.sinEventos), .regular)
     }
 }
+
+// MARK: Ritmo por hora (`hourly`)
+
+final class V4PromotorRitmoHoraTests: XCTestCase {
+
+    private func fila(_ dia: String, _ hora: Int, boletos: Int) -> PromotorVentaHora {
+        PromotorVentaHora(dia: dia, hora: hora, ordenes: 1, boletos: boletos, ingreso: Double(boletos) * 100)
+    }
+
+    func testElResumenLeeHourlyYUnApiAnteriorNoLoTrae() throws {
+        let con: String = #"{"totals":{"vendidos":1},"hourly":{"timezone":"America/Mexico_City","today":"2026-12-21","hour":14,"rows":[{"day":"2026-12-21","hour":9,"orders":2,"tickets":5,"revenue":4000.0},{"day":"2026-12-20","hour":10,"orders":1,"tickets":3,"revenue":900},{"day":"2026-12-20","hour":99,"orders":1,"tickets":3,"revenue":900}]}}"#
+        let resumen: PromotorResumen = try JSONDecoder().decode(PromotorResumen.self, from: Data(con.utf8))
+        XCTAssertEqual(resumen.porHora?.hoy, "2026-12-21")
+        XCTAssertEqual(resumen.porHora?.hora, 14)
+        // La fila con hora 99 está dañada: se omite, las demás se conservan.
+        XCTAssertEqual(resumen.porHora?.filas.count, 2)
+        XCTAssertEqual(resumen.porHora?.filas.first?.boletos, 5)
+        let sin: String = #"{"totals":{"vendidos":1}}"#
+        XCTAssertNil(try JSONDecoder().decode(PromotorResumen.self, from: Data(sin.utf8)).porHora)
+        let roto: String = #"{"totals":{"vendidos":1},"hourly":{"rows":[]}}"#
+        XCTAssertNil(try JSONDecoder().decode(PromotorResumen.self, from: Data(roto.utf8)).porHora)
+    }
+
+    func testRealEsLoDeHoyAcumuladoYEsperadoElPromedioDeLosDiasAnterioresConVenta() throws {
+        let hoy: String = "2026-12-21"
+        let porHora: PromotorVentasPorHora = PromotorVentasPorHora(hoy: hoy, hora: 12, filas: [
+            fila(hoy, 9, boletos: 4), fila(hoy, 11, boletos: 6),
+            fila("2026-12-20", 9, boletos: 2), fila("2026-12-20", 11, boletos: 2),
+            fila("2026-12-19", 10, boletos: 4), fila("2026-12-19", 13, boletos: 50),  // después de la hora de ahora: no cuenta
+        ])
+        let ritmo: V4PromotorRitmoHora = try XCTUnwrap(V4PromotorRitmoHora.de(porHora))
+        XCTAssertEqual(ritmo.hora, 12)
+        XCTAssertEqual(ritmo.real.count, 13)
+        XCTAssertEqual(ritmo.real[8], 0)
+        XCTAssertEqual(ritmo.real[9], 4)
+        XCTAssertEqual(ritmo.realAhora, 10)
+        // 20-dic acumula 2 a las 9 y 4 a las 11; 19-dic acumula 4 a las 10: a las 12 el promedio es (4 + 4) / 2.
+        XCTAssertEqual(ritmo.diasPrevios, 2)
+        XCTAssertEqual(ritmo.esperado[9], 1)
+        XCTAssertEqual(ritmo.esperadoAhora, 4)
+        XCTAssertEqual(ritmo.estado, .adelantado)
+    }
+
+    func testElVeredictoDependeDeCuantoSeAleja() {
+        func ritmo(real: Double, esperado: Double) -> V4PromotorRitmoHora {
+            V4PromotorRitmoHora(real: [0, real], esperado: [0, esperado], diasPrevios: 3)
+        }
+        XCTAssertEqual(ritmo(real: 110, esperado: 100).estado, .adelantado)
+        XCTAssertEqual(ritmo(real: 100, esperado: 100).estado, .enRitmo)
+        XCTAssertEqual(ritmo(real: 97, esperado: 100).estado, .enRitmo)
+        XCTAssertEqual(ritmo(real: 90, esperado: 100).estado, .atrasado)
+        // Con cifras chicas, un boleto de diferencia no cambia el veredicto.
+        XCTAssertEqual(ritmo(real: 3, esperado: 3.8).estado, .enRitmo)
+        XCTAssertNil(ritmo(real: 5, esperado: 0).estado)
+    }
+
+    func testSinDiasAnterioresConVentaOSinHoraSuficienteNoHayCurva() {
+        let hoy: String = "2026-12-21"
+        XCTAssertNil(V4PromotorRitmoHora.de(nil))
+        XCTAssertNil(V4PromotorRitmoHora.de(PromotorVentasPorHora(hoy: hoy, hora: 14, filas: [fila(hoy, 9, boletos: 4)])))
+        XCTAssertNil(V4PromotorRitmoHora.de(PromotorVentasPorHora(hoy: hoy, hora: 0, filas: [fila("2026-12-20", 0, boletos: 4)])))
+    }
+
+    func testLaLeyendaDiceHastaQueHoraYCuantosDias() {
+        XCTAssertEqual(V4PromotorRitmoHora(real: [0, 1], esperado: [0, 1], diasPrevios: 1).leyenda, "Hasta las 01:00 · promedio de 1 día")
+        XCTAssertEqual(
+            V4PromotorRitmoHora(real: Array(repeating: 0, count: 15), esperado: Array(repeating: 0, count: 15), diasPrevios: 5).leyenda,
+            "Hasta las 14:00 · promedio de 5 días")
+    }
+}

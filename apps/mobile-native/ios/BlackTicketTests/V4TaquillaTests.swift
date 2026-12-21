@@ -149,3 +149,43 @@ final class V4TaquillaModelosTests: XCTestCase {
         XCTAssertEqual(con.ofertas[0].libres, 4)
     }
 }
+
+// MARK: Zonas de las ventas recientes (`zoneName`, `zones`)
+
+final class V4TaqVentaZonasTests: XCTestCase {
+
+    private func venta(_ json: String) throws -> TaquillaVentaReciente {
+        try JSONDecoder().decode(TaquillaVentaReciente.self, from: Data(json.utf8))
+    }
+
+    func testUnaZonaSeNombraConLaCantidad() throws {
+        let v: TaquillaVentaReciente = try venta(#"{"orderId":"o1","total":3000,"paymentMethod":"CASH","quantity":2,"zoneName":"Platea baja","zones":[{"offerId":"z1","name":"Platea baja","quantity":2}]}"#)
+        XCTAssertEqual(v.zonaNombre, "Platea baja")
+        XCTAssertEqual(v.zonas, [TaquillaVentaZona(nombre: "Platea baja", cantidad: 2)])
+        XCTAssertEqual(V4TaqVentaTexto.titulo(v), "2 × Platea baja")
+        // La cantidad ya va en el título: el renglón de abajo es «21:36 · Efectivo».
+        XCTAssertEqual(V4TaqVentaTexto.partes(v, hora: "21:36"), ["21:36", "Efectivo"])
+    }
+
+    func testVariasZonasSeNombranUnaPorUna() throws {
+        let v: TaquillaVentaReciente = try venta(#"{"orderId":"o1","total":4500,"paymentMethod":"CARD","quantity":3,"zoneName":"Platea baja + Luneta","zones":[{"offerId":"z1","name":"Platea baja","quantity":2},{"offerId":"z2","name":"Luneta","quantity":1}]}"#)
+        XCTAssertEqual(V4TaqVentaTexto.titulo(v), "2 × Platea baja + 1 × Luneta")
+    }
+
+    func testSinDesgloseSeUsaElNombreYSinNombreLaFilaQuedaComoHoy() throws {
+        let solo: TaquillaVentaReciente = try venta(#"{"orderId":"o1","total":10,"paymentMethod":"CASH","quantity":4,"zoneName":"Balcón"}"#)
+        XCTAssertEqual(V4TaqVentaTexto.titulo(solo), "4 × Balcón")
+        let varios: TaquillaVentaReciente = try venta(#"{"orderId":"o1","total":10,"paymentMethod":"CASH","quantity":4,"zoneName":"Balcón + Luneta"}"#)
+        XCTAssertEqual(V4TaqVentaTexto.titulo(varios), "Balcón + Luneta")
+        let viejo: TaquillaVentaReciente = try venta(#"{"orderId":"o1","eventTitle":"Gala","total":10,"paymentMethod":"CASH","quantity":2,"zoneName":null,"zones":[]}"#)
+        XCTAssertNil(viejo.zonaNombre)
+        XCTAssertEqual(viejo.zonas, [])
+        XCTAssertNil(V4TaqVentaTexto.titulo(viejo))
+        XCTAssertEqual(V4TaqVentaTexto.partes(viejo, hora: "21:36"), ["21:36", "2 boletos", "Efectivo"])
+    }
+
+    func testUnaZonaDanadaSeOmiteYLasDemasSeConservan() throws {
+        let v: TaquillaVentaReciente = try venta(#"{"orderId":"o1","total":10,"paymentMethod":"CASH","quantity":3,"zones":[{"offerId":"z1","quantity":1},{"offerId":"z2","name":"Luneta","quantity":3}]}"#)
+        XCTAssertEqual(v.zonas, [TaquillaVentaZona(nombre: "Luneta", cantidad: 3)])
+    }
+}

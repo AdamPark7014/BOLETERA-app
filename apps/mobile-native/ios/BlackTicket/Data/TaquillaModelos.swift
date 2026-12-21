@@ -307,6 +307,28 @@ extension TaquillaCobro: Decodable {
 // MARK: Corte (GET session/summary, POST session/end)
 
 /// Una venta del turno (`recentSales`, service L857).
+/// Una zona de una venta reciente (`recentSales[].zones[]`): cuántos boletos de esa zona llevó la orden.
+struct TaquillaVentaZona: Equatable, Decodable {
+    let nombre: String
+    let cantidad: Int
+
+    private enum Llaves: String, CodingKey { case name, quantity }
+
+    init(nombre: String, cantidad: Int) {
+        self.nombre = nombre
+        self.cantidad = cantidad
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Llaves.self)
+        guard let nombre = c.texto(.name)?.trimmingCharacters(in: .whitespacesAndNewlines), !nombre.isEmpty else {
+            throw taquillaFalta(decoder, "name")
+        }
+        self.nombre = nombre
+        self.cantidad = c.entero(.quantity) ?? 0
+    }
+}
+
 struct TaquillaVentaReciente: Equatable, Identifiable {
     let id: String
     let folio: String
@@ -321,6 +343,10 @@ struct TaquillaVentaReciente: Equatable, Identifiable {
     /// El servidor mandó la llave `buyerEmail` (aunque venga vacía): con ella se sabe que «sin correo» es verdad. Un servidor viejo
     /// no la manda y entonces no se sabe.
     var correoSabido: Bool = false
+    /// `zoneName` de la venta («Platea baja» o «Platea baja + Luneta»); `nil` con un API anterior o sin dato.
+    var zonaNombre: String? = nil
+    /// `zones`: las zonas de la orden, la de más boletos primero; vacío con un API anterior o sin dato.
+    var zonas: [TaquillaVentaZona] = []
 
     /// «Efectivo», «Tarjeta» o «Cortesía»; `nil` si el método no se conoce.
     var etiquetaMetodo: String? {
@@ -336,7 +362,7 @@ struct TaquillaVentaReciente: Equatable, Identifiable {
 
 extension TaquillaVentaReciente: Decodable {
     private enum Llaves: String, CodingKey {
-        case orderId, publicId, eventTitle, total, paymentMethod, quantity, createdAt, isComp, buyerEmail
+        case orderId, publicId, eventTitle, total, paymentMethod, quantity, createdAt, isComp, buyerEmail, zoneName, zones
     }
 
     init(from decoder: Decoder) throws {
@@ -351,6 +377,9 @@ extension TaquillaVentaReciente: Decodable {
         self.creada = c.texto(.createdAt)
         self.cortesia = c.booleano(.isComp) ?? false
         self.correoSabido = c.contains(.buyerEmail)
+        let zona: String? = c.texto(.zoneName)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.zonaNombre = (zona?.isEmpty ?? true) ? nil : zona
+        self.zonas = c.lista(.zones, de: TaquillaVentaZona.self)
         let correo: String? = c.texto(.buyerEmail)?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let correo, !correo.isEmpty, !correo.lowercased().hasSuffix("@pos.boletera.local") {
             self.correo = correo

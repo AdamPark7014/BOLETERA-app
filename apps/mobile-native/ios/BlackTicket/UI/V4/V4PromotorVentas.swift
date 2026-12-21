@@ -71,7 +71,8 @@ struct V4PromotorVentasContenido: View {
             dias: datos.dias,
             faltan: max(0, datos.totales.capacidad - datos.totales.vendidos),
             empieza: datos.evento.empieza,
-            vendidos: datos.totales.vendidos
+            vendidos: datos.totales.vendidos,
+            porHora: datos.porHora
         )
     }
 
@@ -263,15 +264,21 @@ struct V4PromotorRitmo: View {
     let empieza: String?
     /// Todos los boletos vendidos del evento: la misma cifra de la tarjeta de arriba.
     let vendidos: Int
+    /// `hourly` del API: con él (y al menos un día anterior con venta) la curva compara hoy contra lo esperado; sin él, la de siempre.
+    var porHora: PromotorVentasPorHora? = nil
 
     var body: some View {
         let ahora: Date = Date()
         let ritmo: PromotorRitmo = PromotorRitmoUnico.ritmo(dias: dias, ahora: ahora)
         let estado: PromotorRitmoEstado = PromotorRitmoUnico.estado(ritmo, vendidos: vendidos)
         let puntos: [V4PromotorPunto] = V4PromotorCurva.acumulado(dias: dias)
+        let horas: V4PromotorRitmoHora? = V4PromotorRitmoHora.de(porHora)
         V4PromotorTarjeta(relleno: EdgeInsets(top: 14, leading: 16, bottom: 12, trailing: 16), espacio: 8) {
-            encabezado(ritmo: ritmo, estado: estado)
-            if V4PromotorCurva.sePuedeDibujar(puntos) {
+            encabezado(ritmo: ritmo, estado: estado, horas: horas)
+            if let horas {
+                V4PromotorCurvaHoraVista(ritmo: horas)
+                leyendaPorHora(horas)
+            } else if V4PromotorCurva.sePuedeDibujar(puntos) {
                 V4PromotorCurvaVista(puntos: puntos)
                 leyenda(puntos: puntos)
             }
@@ -282,13 +289,46 @@ struct V4PromotorRitmo: View {
         }
     }
 
-    private func encabezado(ritmo: PromotorRitmo, estado: PromotorRitmoEstado) -> some View {
+    private func encabezado(ritmo: PromotorRitmo, estado: PromotorRitmoEstado, horas: V4PromotorRitmoHora?) -> some View {
         HStack(alignment: .center, spacing: V4Espacio.s2) {
             V4PromotorTitulo(texto: "Ritmo de venta")
-            if PromotorRitmoUnico.mostrarHoy(estado) && ritmo.hoy > 0 {
+            if let veredicto = horas?.estado {
+                V4Chip(texto: veredicto.etiqueta, tono: veredicto == .adelantado ? .ok : (veredicto == .atrasado ? .aviso : .neutro))
+                    .accessibilityIdentifier("promotor-ritmo-estado")
+            } else if PromotorRitmoUnico.mostrarHoy(estado) && ritmo.hoy > 0 {
                 V4Chip(texto: "Hoy \(Formato.entero(ritmo.hoy))", tono: .ok)
             }
         }
+    }
+
+    /// «Real» (línea llena) y «Esperado» (línea de rayas) y, debajo, hasta qué hora llega y cuántos días respaldan lo esperado.
+    private func leyendaPorHora(_ horas: V4PromotorRitmoHora) -> some View {
+        let c: V4Colores = piel.v4
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: V4Espacio.s4) {
+                HStack(spacing: 6) {
+                    Capsule(style: .continuous).fill(tinte.ev).frame(width: 18, height: 3)
+                    Text("Real")
+                        .font(Font.custom(V4Fuente.medium, size: 13, relativeTo: .caption))
+                        .foregroundStyle(c.tx2)
+                }
+                HStack(spacing: 6) {
+                    HStack(spacing: 3) {
+                        Capsule(style: .continuous).fill(c.tx3).frame(width: 6, height: 3)
+                        Capsule(style: .continuous).fill(c.tx3).frame(width: 6, height: 3)
+                    }
+                    Text("Esperado")
+                        .font(Font.custom(V4Fuente.medium, size: 13, relativeTo: .caption))
+                        .foregroundStyle(c.tx2)
+                }
+                Spacer(minLength: 0)
+            }
+            Text(horas.leyenda)
+                .font(Font.custom(V4Fuente.medium, size: 12.5, relativeTo: .caption))
+                .foregroundStyle(c.tx3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func leyenda(puntos: [V4PromotorPunto]) -> some View {
@@ -363,6 +403,59 @@ struct V4PromotorRitmo: View {
                 .foregroundStyle(c.tx2)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// La curva por hora de hoy: «Real» en el acento con su lavado y un punto hueco en la hora de ahora, y «Esperado» en rayas grises.
+struct V4PromotorCurvaHoraVista: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.v4Tinte) private var tinte
+    let ritmo: V4PromotorRitmoHora
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        let real: [V4PromotorPuntoHora] = ritmo.puntosReal
+        let esperado: [V4PromotorPuntoHora] = ritmo.puntosEsperado
+        let tope: Double = max(1, real.map { (p: V4PromotorPuntoHora) -> Double in p.valor }.max() ?? 1,
+                               esperado.map { (p: V4PromotorPuntoHora) -> Double in p.valor }.max() ?? 1)
+        Chart {
+            ForEach(esperado) { (punto: V4PromotorPuntoHora) in
+                LineMark(x: .value("Hora", punto.id), y: .value("Esperado", punto.valor), series: .value("Serie", "Esperado"))
+                    .foregroundStyle(c.tx3)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [5, 4]))
+                    .interpolationMethod(.monotone)
+            }
+            ForEach(real) { (punto: V4PromotorPuntoHora) in
+                AreaMark(x: .value("Hora", punto.id), y: .value("Real", punto.valor), series: .value("Serie", "Área"))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [tinte.ev.opacity(0.28), tinte.ev.opacity(0.0)], startPoint: .top, endPoint: .bottom)
+                    )
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Hora", punto.id), y: .value("Real", punto.valor), series: .value("Serie", "Real"))
+                    .foregroundStyle(tinte.ev)
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .interpolationMethod(.monotone)
+            }
+            if let ultimo = real.last {
+                PointMark(x: .value("Hora", ultimo.id), y: .value("Real", ultimo.valor))
+                    .symbol {
+                        ZStack {
+                            Circle().fill(c.card)
+                            Circle().strokeBorder(tinte.ev, lineWidth: 3)
+                        }
+                        .frame(width: 14, height: 14)
+                    }
+            }
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartYScale(domain: 0...(tope * 1.1))
+        .chartXScale(domain: 0...max(1, ritmo.hora), range: .plotDimension(padding: 8))
+        .frame(height: 112)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(ritmo.descripcion)
+        .accessibilityIdentifier("promotor-ritmo-curva-hora")
     }
 }
 

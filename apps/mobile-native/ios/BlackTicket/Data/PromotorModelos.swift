@@ -353,6 +353,73 @@ struct PromotorDia: Decodable, Identifiable, Equatable {
     }
 }
 
+/// Una hora con venta de `hourly.rows` (día y hora de México, ya sin cortesías ni reventa).
+struct PromotorVentaHora: Decodable, Equatable {
+    let dia: String
+    let hora: Int
+    let ordenes: Int
+    let boletos: Int
+    let ingreso: Double
+
+    private enum CodingKeys: String, CodingKey {
+        case day, hour, orders, tickets, revenue
+    }
+
+    init(dia: String, hora: Int, ordenes: Int = 0, boletos: Int = 0, ingreso: Double = 0) {
+        self.dia = dia
+        self.hora = hora
+        self.ordenes = ordenes
+        self.boletos = boletos
+        self.ingreso = ingreso
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let dia = c.texto(.day), let hora = c.entero(.hour), (0...23).contains(hora) else {
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Hora sin día o fuera de 0 a 23")
+            )
+        }
+        self.init(
+            dia: dia, hora: hora, ordenes: c.entero(.orders) ?? 0, boletos: c.entero(.tickets) ?? 0, ingreso: c.numero(.revenue) ?? 0
+        )
+    }
+}
+
+/// `hourly` del resumen: lo vendido hora por hora de HOY y los 7 días anteriores. `hoy` y `hora` son el día y la hora de México de
+/// «ahora» según el SERVIDOR: con ellos se corta la curva de hoy, sin depender de la zona del teléfono. Un API anterior no manda
+/// `hourly` y entonces `PromotorResumen.porHora` es `nil` y no hay curva por hora.
+struct PromotorVentasPorHora: Decodable, Equatable {
+    let zonaHoraria: String
+    let hoy: String
+    let hora: Int
+    let filas: [PromotorVentaHora]
+
+    private enum CodingKeys: String, CodingKey {
+        case timezone, today, hour, rows
+    }
+
+    init(zonaHoraria: String = "America/Mexico_City", hoy: String, hora: Int, filas: [PromotorVentaHora]) {
+        self.zonaHoraria = zonaHoraria
+        self.hoy = hoy
+        self.hora = hora
+        self.filas = filas
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let hoy = c.texto(.today), let hora = c.entero(.hour), (0...23).contains(hora) else {
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "hourly sin hoy u hora")
+            )
+        }
+        self.init(
+            zonaHoraria: c.texto(.timezone) ?? "America/Mexico_City", hoy: hoy, hora: hora,
+            filas: c.lista(.rows, de: PromotorVentaHora.self)
+        )
+    }
+}
+
 /// `GET promoter/events/:id/summary`, SIN el bloque `internal` (ver el comentario de arriba).
 /// `totals` es obligatorio: sin él la respuesta no es un resumen y se enseña el error entendible de `ApiClient`.
 struct PromotorResumen: Decodable, Equatable {
@@ -363,9 +430,11 @@ struct PromotorResumen: Decodable, Equatable {
     /// `door`: entradas y salidas por día, del más viejo al más nuevo. Vacío si no hubo lecturas (o si el API es de antes
     /// de que existiera).
     let puerta: [PromotorDiaPuerta]
+    /// `hourly`: lo vendido por hora (hoy y los 7 días anteriores). `nil` si el API es anterior o el bloque viene dañado.
+    let porHora: PromotorVentasPorHora?
 
     private enum CodingKeys: String, CodingKey {
-        case event, totals, zones, daily, door
+        case event, totals, zones, daily, door, hourly
     }
 
     init(
@@ -373,8 +442,10 @@ struct PromotorResumen: Decodable, Equatable {
         totales: PromotorTotales = PromotorTotales(),
         zonas: [PromotorZona] = [],
         dias: [PromotorDia] = [],
-        puerta: [PromotorDiaPuerta] = []
+        puerta: [PromotorDiaPuerta] = [],
+        porHora: PromotorVentasPorHora? = nil
     ) {
+        self.porHora = porHora
         self.evento = evento
         self.totales = totales
         self.zonas = zonas
@@ -394,7 +465,8 @@ struct PromotorResumen: Decodable, Equatable {
             totales: totales,
             zonas: c.lista(.zones, de: PromotorZona.self),
             dias: c.lista(.daily, de: PromotorDia.self),
-            puerta: c.lista(.door, de: PromotorDiaPuerta.self)
+            puerta: c.lista(.door, de: PromotorDiaPuerta.self),
+            porHora: c.objeto(.hourly, de: PromotorVentasPorHora.self)
         )
     }
 }

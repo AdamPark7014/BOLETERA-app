@@ -685,11 +685,11 @@ struct TaquillaCorteView: View {
                 V4IconoModulo(V4TaqMetodo.clave(etiqueta: venta.etiquetaMetodo), lado: 44)
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: BtEspacio.s1) {
-                    Text(venta.funcion.isEmpty ? "Venta" : venta.funcion)
+                    Text(V4TaqVentaTexto.titulo(venta) ?? (venta.funcion.isEmpty ? "Venta" : venta.funcion))
                         .font(V4Taq.nombre(18))
                         .foregroundStyle(colores.text1)
                         .lineLimit(2)
-                    // TQ3-11: «21:36 · 1 boleto · Efectivo» en un renglón o una parte por renglón; sin «·» colgado.
+                    // TQ3-11: «21:36 · Efectivo» (o «21:36 · 1 boleto · Efectivo» sin zona) en un renglón o una parte por renglón; sin «·» colgado.
                     TaquillaLineaDePartes(texto: detalle(de: venta), tamano: 16)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -724,13 +724,8 @@ struct TaquillaCorteView: View {
     }
 
     private func detalle(de venta: TaquillaVentaReciente) -> String {
-        var partes: [String] = []
-        let hora = V4TaqFormato.hora(iso: venta.creada)
-        if !hora.isEmpty { partes.append(hora) }
-        if venta.boletos > 0 { partes.append(venta.boletos == 1 ? "1 boleto" : "\(venta.boletos) boletos") }
-        if let metodo = venta.etiquetaMetodo { partes.append(metodo) }
-        if let referencia = caja.almacen.referencia(orderId: venta.id) { partes.append("ref. " + referencia) }
-        return TaquillaTextos.unir(partes)
+        let hora: String = V4TaqFormato.hora(iso: venta.creada)
+        return TaquillaTextos.unir(V4TaqVentaTexto.partes(venta, hora: hora, referencia: caja.almacen.referencia(orderId: venta.id)))
     }
 
     private func hojaCierre(_ base: TaquillaBaseCierre) -> some View {

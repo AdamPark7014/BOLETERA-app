@@ -593,3 +593,30 @@ struct V4TaqCampoPin: View {
         }
     }
 }
+
+/// Cómo se nombra una venta en las listas del Corte y de «Últimas ventas» (maqueta 54: «2 × Platea baja» y debajo «21:36 · Efectivo»).
+enum V4TaqVentaTexto {
+
+    /// «2 × Platea baja»; con varias zonas, «1 × Platea baja + 1 × Luneta». Sin zona (API anterior) `nil`: la fila se queda como estaba,
+    /// con el nombre de la función.
+    static func titulo(_ venta: TaquillaVentaReciente) -> String? {
+        let con: [TaquillaVentaZona] = venta.zonas.filter { (z: TaquillaVentaZona) -> Bool in z.cantidad > 0 }
+        if !con.isEmpty {
+            return con.map { (z: TaquillaVentaZona) -> String in "\(z.cantidad) × \(z.nombre)" }.joined(separator: " + ")
+        }
+        guard let zona = venta.zonaNombre else { return nil }
+        // Sin el desglose, con un solo nombre se antepone la cantidad; con varios («A + B») no se sabe cuántos de cada uno.
+        if venta.boletos > 0 && !zona.contains(" + ") { return "\(venta.boletos) × \(zona)" }
+        return zona
+    }
+
+    /// Las partes del renglón de abajo. Con zona en el título, la cantidad ya va ahí y no se repite como «2 boletos».
+    static func partes(_ venta: TaquillaVentaReciente, hora: String, referencia: String? = nil) -> [String] {
+        var partes: [String] = []
+        if !hora.isEmpty { partes.append(hora) }
+        if titulo(venta) == nil && venta.boletos > 0 { partes.append(venta.boletos == 1 ? "1 boleto" : "\(venta.boletos) boletos") }
+        if let metodo = venta.etiquetaMetodo { partes.append(metodo) }
+        if let referencia, !referencia.isEmpty { partes.append("ref. " + referencia) }
+        return partes
+    }
+}

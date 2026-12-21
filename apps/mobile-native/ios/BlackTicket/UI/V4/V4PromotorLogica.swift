@@ -201,3 +201,107 @@ enum V4PromotorEstadoVista {
         }
     }
 }
+
+// MARK: Ritmo por hora (real contra esperado)
+
+/// Cómo va hoy contra lo normal de los días anteriores.
+enum V4PromotorRitmoEstado: Equatable {
+    case adelantado
+    case enRitmo
+    case atrasado
+
+    var etiqueta: String {
+        switch self {
+        case .adelantado: return "Adelantado"
+        case .enRitmo: return "En ritmo"
+        case .atrasado: return "Atrasado"
+        }
+    }
+}
+
+/// Un punto de la curva por hora (`id` = la hora, de 0 a 23).
+struct V4PromotorPuntoHora: Identifiable, Equatable {
+    let id: Int
+    let valor: Double
+}
+
+/// La curva «Real» (boletos de hoy, acumulados hora a hora hasta la hora de ahora) contra la «Esperada» (el promedio, hora a hora, de los
+/// días anteriores que sí vendieron). Sale de `hourly` del API; sin días anteriores con venta no hay con qué comparar y no se dibuja.
+struct V4PromotorRitmoHora: Equatable {
+    /// Acumulado de hoy por hora, de la hora 0 a la hora de ahora (`real.count == hora + 1`).
+    let real: [Double]
+    /// Promedio acumulado por hora de los días anteriores con venta, de la hora 0 a la hora de ahora.
+    let esperado: [Double]
+    /// Cuántos días anteriores con venta respaldan lo esperado.
+    let diasPrevios: Int
+
+    var hora: Int { real.count - 1 }
+    var puntosReal: [V4PromotorPuntoHora] { Self.puntos(real) }
+    var puntosEsperado: [V4PromotorPuntoHora] { Self.puntos(esperado) }
+
+    private static func puntos(_ valores: [Double]) -> [V4PromotorPuntoHora] {
+        valores.enumerated().map { (par: (offset: Int, element: Double)) -> V4PromotorPuntoHora in
+            V4PromotorPuntoHora(id: par.offset, valor: par.element)
+        }
+    }
+
+    /// Lo que lee VoiceOver de la curva.
+    var descripcion: String {
+        var texto: String = "Boletos de hoy hasta las \(String(format: "%02d", hora)):00: \(Formato.entero(Int(realAhora.rounded()))). "
+            + "Esperado a esta hora: \(Formato.entero(Int(esperadoAhora.rounded())))."
+        if let estado { texto += " " + estado.etiqueta + "." }
+        return texto
+    }
+    var realAhora: Double { real.last ?? 0 }
+    var esperadoAhora: Double { esperado.last ?? 0 }
+
+    /// Arma la comparación. `nil` si no hay `hourly`, si la hora de ahora es la 0 (no alcanza para una línea) o si ningún día anterior vendió.
+    static func de(_ porHora: PromotorVentasPorHora?) -> V4PromotorRitmoHora? {
+        guard let porHora, porHora.hora >= 1 else { return nil }
+        let corte: Int = porHora.hora
+        func acumulado(_ filas: [PromotorVentaHora]) -> [Double] {
+            var porHoraDelDia: [Double] = Array(repeating: 0, count: corte + 1)
+            for fila in filas where fila.hora <= corte {
+                porHoraDelDia[fila.hora] += Double(max(0, fila.boletos))
+            }
+            var suma: Double = 0
+            return porHoraDelDia.map { (v: Double) -> Double in
+                suma += v
+                return suma
+            }
+        }
+        let deHoy: [PromotorVentaHora] = porHora.filas.filter { (f: PromotorVentaHora) -> Bool in f.dia == porHora.hoy }
+        var diasAnteriores: [String: [PromotorVentaHora]] = [:]
+        for fila in porHora.filas where fila.dia < porHora.hoy {
+            diasAnteriores[fila.dia, default: []].append(fila)
+        }
+        // Un día anterior cuenta si vendió algo (los días sin venta no existen en `rows`, y uno con boletos en cero tampoco cuenta).
+        let curvas: [[Double]] = diasAnteriores.values
+            .filter { (filas: [PromotorVentaHora]) -> Bool in filas.contains { (f: PromotorVentaHora) -> Bool in f.boletos > 0 } }
+            .map { (filas: [PromotorVentaHora]) -> [Double] in acumulado(filas) }
+        guard !curvas.isEmpty else { return nil }
+        let n: Double = Double(curvas.count)
+        let promedio: [Double] = (0...corte).map { (h: Int) -> Double in
+            curvas.reduce(0) { (suma: Double, c: [Double]) -> Double in suma + c[h] } / n
+        }
+        return V4PromotorRitmoHora(real: acumulado(deHoy), esperado: promedio, diasPrevios: curvas.count)
+    }
+
+    /// Adelantado con 5 % o más por encima de lo esperado (y al menos un boleto de diferencia), atrasado con 5 % o más por debajo, y en ritmo
+    /// entre medio. Sin nada esperado todavía a esta hora no hay veredicto.
+    var estado: V4PromotorRitmoEstado? {
+        guard esperadoAhora > 0 else { return nil }
+        let diferencia: Double = realAhora - esperadoAhora
+        if abs(diferencia) < 1 { return .enRitmo }
+        let razon: Double = realAhora / esperadoAhora
+        if razon >= 1.05 { return .adelantado }
+        if razon <= 0.95 { return .atrasado }
+        return .enRitmo
+    }
+
+    /// «Hasta las 14:00 · promedio de 5 días».
+    var leyenda: String {
+        let dias: String = diasPrevios == 1 ? "1 día" : "\(diasPrevios) días"
+        return "Hasta las \(String(format: "%02d", hora)):00 · promedio de \(dias)"
+    }
+}

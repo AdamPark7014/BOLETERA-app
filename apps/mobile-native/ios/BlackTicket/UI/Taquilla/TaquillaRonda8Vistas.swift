@@ -288,7 +288,7 @@ struct TaquillaUltimasVentas: View {
     private func fila(_ venta: TaquillaVentaReciente) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(venta.funcion.isEmpty ? "Venta" : venta.funcion)
+                Text(V4TaqVentaTexto.titulo(venta) ?? (venta.funcion.isEmpty ? "Venta" : venta.funcion))
                     .font(V4Taq.texto(19, .semibold))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(2)
@@ -306,12 +306,8 @@ struct TaquillaUltimasVentas: View {
     }
 
     private func detalle(de venta: TaquillaVentaReciente) -> String {
-        var partes: [String] = []
         let hora: String = Formato.hora(iso: venta.creada)
-        if !hora.isEmpty { partes.append(hora) }
-        if venta.boletos > 0 { partes.append(venta.boletos == 1 ? "1 boleto" : "\(venta.boletos) boletos") }
-        if let metodo = venta.etiquetaMetodo { partes.append(metodo) }
-        return TaquillaTextos.unir(partes)
+        return TaquillaTextos.unir(V4TaqVentaTexto.partes(venta, hora: hora))
     }
 }
 
