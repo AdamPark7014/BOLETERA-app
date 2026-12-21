@@ -522,7 +522,7 @@ private fun V4SinCuenta(onClick: () -> Unit, primero: Boolean) {
  * intentar, «Reintentar» con zona táctil de 48 dp.
  */
 @Composable
-private fun V4AvisoDeBoletos(texto: String, glifo: Int, accion: String? = null, onAccion: () -> Unit = {}) {
+internal fun V4AvisoDeBoletos(texto: String, glifo: Int, accion: String? = null, onAccion: () -> Unit = {}) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(V4Dim.RMd)
     Row(

@@ -454,6 +454,8 @@ fun V4Estado(
     botonExtra: String? = null,
     onBotonExtra: (() -> Unit)? = null,
     tono: V4Tono = V4Tono.Neutro,
+    /** Glifo del botón principal; «Reintentar» lleva la flecha circular (maqueta 46) sin que quien llama lo pida. */
+    @DrawableRes iconoBoton: Int? = if (boton == "Reintentar") V4Gl.ArrowClockwise else null,
 ) {
     val c = LocalV4.current
     val (fondo, tinte) = when (tono) {
@@ -474,7 +476,7 @@ fun V4Estado(
         Text(titulo, color = c.tx, style = V4Letra.Section, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(detalle, color = c.tx2, style = V4Letra.Body, textAlign = TextAlign.Center)
         if (boton != null && onBoton != null) {
-            V4Boton(boton, onBoton, Modifier.padding(top = 8.dp), anchoCompleto = false)
+            V4Boton(boton, onBoton, Modifier.padding(top = 8.dp), icono = iconoBoton, anchoCompleto = false)
         }
         if (botonExtra != null && onBotonExtra != null) {
             V4Boton(botonExtra, onBotonExtra, estilo = V4EstiloBoton.Texto, anchoCompleto = false)

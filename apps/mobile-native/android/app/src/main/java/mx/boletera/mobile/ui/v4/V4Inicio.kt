@@ -180,6 +180,15 @@ fun V4InicioScreen(
                 Column(Modifier.padding(horizontal = V4Dim.Pad), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     V4BarraInicio(ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar)
                     V4Saludo(nombre, ahora)
+                    // Con la cartelera de la última vez en pantalla: decir que no es de ahora (maqueta 42), con su «Reintentar».
+                    if (error != null && eventos.isNotEmpty()) {
+                        V4AvisoDeBoletos(
+                            texto = if (sinSenal) "Sin conexión · se muestra la cartelera de la última vez." else "No pudimos actualizar · se muestra la cartelera de la última vez.",
+                            glifo = if (sinSenal) V4Gl.WifiSlash else V4Gl.WarningCircleFill,
+                            accion = "Reintentar",
+                            onAccion = onReintentar,
+                        )
+                    }
                 }
             }
 
@@ -249,6 +258,20 @@ fun V4InicioScreen(
                         detalle = "Cuando se publique la cartelera la verás aquí. Vuelve en un momento.",
                         boton = "Actualizar",
                         onBoton = onReintentar,
+                    )
+                }
+
+                // Hay cartelera, pero no en la ciudad elegida (maqueta 40): se ofrece la ciudad con más eventos y cambiar de ciudad.
+                enCiudad.isEmpty() && ciudad != null -> item(key = "vacio-ciudad") {
+                    val otra = ciudadesPresentes(eventos).firstOrNull { !mismaCiudad(it, ciudad) }
+                    V4Estado(
+                        glifo = V4Gl.CalendarDots,
+                        titulo = "Aún no hay eventos en $ciudad",
+                        detalle = "Cuando se publique uno, lo verás aquí." + if (otra != null) " Mientras tanto, mira lo que hay en $otra." else "",
+                        boton = if (otra != null) "Ver eventos en $otra" else "Ver todas las ciudades",
+                        onBoton = { onCiudad(otra) },
+                        botonExtra = "Cambiar ciudad",
+                        onBotonExtra = { verCiudades = true },
                     )
                 }
 
