@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 10:35 (México) · claude-code (visor 3D) · Ronda 8 parte 2 y Ronda 9 del dibujo realista (bandera `realista` apagada por omisión)
+
+- **Qué (solo `packages/venue-3d`, `apps/mobile-native/visor3d` y sus dos bundles; no se tocó `Visor3D.kt`, el puente `btVisor` sigue en 1.2.0, `ContactShadows` del modo de siempre intacto):**
+  - **Contexto perdido (item 5 de la Ronda 8).** Causa de la falla intermitente: si la escena se vuelve a montar (cambio de nivel o `ligero`) justo cuando se pierde el contexto, el evento `webglcontextlost` cae en un lienzo ya desprendido y el nuevo lienzo recibe `getContext` en `null` para siempre; nada avisaba y quedaba negro. Ahora el vigía cuenta los lienzos a los que se les negó el contexto y, tras 3 s visibles seguidos sin contexto, emite el error `contexto-no-creado` («El teléfono no pudo crear el lienzo 3D.»; lo aceptan la prueba y las apps). También: la recuperación exige 30 dibujos sanos, el lienzo negro sin medir sigue curándose y avisa `lienzo-cero` si nunca hubo imagen. 11 corridas seguidas de `contexto-perdido` en verde (aviso a los 2.2-3.6 s).
+  - **Partido (Ronda 9, 1).** Cancha a ~50 % del ancho con el anillo de gradas visible arriba y abajo; piso oscuro con una mancha de luz de cancha que cae hacia las gradas; «BLACK / TICKET» derecho y dentro del círculo central; marcador chico y subido (ya no tapa la zona de tiro); las butacas de cancha usan el mismo modelo (`butacaMedia`) que las demás.
+  - **Concierto (Ronda 9, 2).** Sin confeti. Las butacas y la gente sentada de las gradas bajan con la distancia a la tarima (misma penumbra que la pista; antes en una arena de 16,300 butacas con pista quedaban a plena luz) y la gente cercana a la tarima lleva un borde de color. Luminancia media de captura: pista 11.7, gradas 12.8 (antes 34.1).
+  - **Color (3).** Un solo rojo vino (`#a3162e`) en vista general y sentado (ya no hay magenta al sentarse).
+  - **Recinto chico (4).** El parapeto de vidrio ya no se dibuja en realista (era la franja clara a la derecha del pasillo de abajo); queda pasamanos y postes.
+  - **Sentado de lado (5).** La cámara no tiene giro lateral (se comprobó: `lookAt` con arriba fijo y sin alabeo); la inclinación que se veía era perspectiva. Se baja la inclinación hacia arriba (`RESPALDO_FRACCION` 0.28) y se endereza la pared de la pantalla con un giro de la proyección hacia ella (`CorreccionLateral`, `giroLateral`/`proyeccionLateral`, con tope de 20 grados, desvanecido al mirar de lado o muy inclinado; abre el cuadro lo que estira): la pantalla pasó de ~15 a ~3 grados de inclinación y cabe entera.
+  - **Butaca de enfrente (6).** Costura vertical al centro y banda horizontal en el cabecero, finas y que se apagan con la distancia, trama de tela sutil y filo cálido.
+- **Pruebas:** `node --test` 80 (79 en verde, 1 omitida); `tsc` limpio; `visor3d:movil:check` en verde; bundles regenerados (2,016 KB; gzip 757 KB). `robustez` completa y presupuesto completo quedan para la otra ventana; aquí solo `contexto-perdido` 11/11 y vecinos (`normal`, `contexto-vuelve`, `contexto-rearma`, `oculto-pierde`, `oculto-vuelve`, `ligero-contexto`) en verde.
+- **Presupuesto (SwiftShader `--alejada --ambiente 0.55`, mismo método; fps de software, no de teléfono):** arena de partido portada 149,108 triángulos (antes 238,456), baja 149,105, sentado 126,552 (antes 118,870); pista de concierto portada 118,416 (antes 193,642), baja 105,549 (antes 129,439), sentado 92,456 (antes 94,200). Ninguno pasa del peor caso anterior. Sin medir en teléfono real.
+- **Capturas** (`C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\visor-real\hito8` y `hito9`): hito9 `c-partido-general`, `f-concierto-general` (antes: `c-concierto-general`), `c-teatro-general`/`c-teatro-sentado`, `c-chico-general`, `e-chico-sentado` (antes: `c-chico-sentado`).
+- **Pendiente:** verlo en un teléfono real (FPS, calor y memoria con `realista`); 5,000 recortes de pista en teléfonos medios y bajos; Android sigue esperando la bandera `realista` (la activa quien toque `Visor3D.kt`).
+- **Referencias: ninguna aplica** (hecho en casa). **Capataz: sin corrida formal** (revisión visual a ojo).
+
+
 ## 21-12-2026, 10:30 (México) · claude-code (iPhone comprador v4, pedidos de la coordinación) · Dinero sin doble cobro, lugares juntos y accesibles, y la hora de cada evento en la zona de su recinto (código en main, sin publicar)
 
 - **Qué (solo `apps/mobile-native/ios`; nada a producción, tiendas ni TestFlight; el API solo se consume, no se tocó):**

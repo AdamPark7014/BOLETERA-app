@@ -97,7 +97,7 @@ export function Gradas({
       {geos.metal ? <mesh geometry={geos.metal} material={mats.metal} /> : null}
       {geos.boca ? <mesh geometry={geos.boca} material={mats.boca} /> : null}
       {geos.luz ? <mesh geometry={geos.luz} material={mats.luz} /> : null}
-      {geos.vidrio ? <mesh geometry={geos.vidrio} material={mats.vidrio} renderOrder={3} /> : null}
+      {/* El vidrio de los parapetos ya no se dibuja: de cerca (recinto chico) se leía como una franja clara sobre la gente. Quedan el pasamanos y sus montantes. */}
     </group>
   );
 }

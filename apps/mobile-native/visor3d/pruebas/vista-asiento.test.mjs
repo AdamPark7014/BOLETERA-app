@@ -159,9 +159,9 @@ test('realista sentado: el borde de arriba del respaldo de enfrente queda a la f
   const ojo = { x: 0, y: 3, z: 20 };
   const escenario = { x: 0, y: 1.4, z: -33 };
   for (const [vfov, respaldo] of [
-    [46, 16],
-    [62, 20],
-    [70, 24],
+    [46, 12],
+    [62, 14],
+    [70, 18],
   ]) {
     const mira = aimSeatViewRealista(ojo, escenario, vfov, respaldo);
     const cabeceo = pitchDe(ojo, mira);

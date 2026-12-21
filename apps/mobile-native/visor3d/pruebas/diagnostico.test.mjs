@@ -30,11 +30,22 @@ await esbuild.build({
   outExtension: { '.js': '.mjs' },
   logLevel: 'error',
 });
-const { contarPintados, muestraConImagen, veredicto, esCuadroDeMuestra, MINIMO_PINTADOS } =
-  await import(pathToFileURL(join(salida, 'reglas.mjs')).href);
+const {
+  contarPintados,
+  muestraConImagen,
+  veredicto,
+  esCuadroDeMuestra,
+  MINIMO_PINTADOS,
+  recuperacionTerminada,
+  lienzoNegroSinMedir,
+  lienzoSinContextoDefinitivo,
+  SEGUNDOS_SIN_CONTEXTO,
+  DIBUJOS_PARA_RECUPERAR,
+} = await import(pathToFileURL(join(salida, 'reglas.mjs')).href);
 
 /** Una imagen RGBA de `n` píxeles, todos del mismo color. */
-const lisa = (n, [r, g, b, a]) => Uint8ClampedArray.from({ length: n * 4 }, (_, i) => [r, g, b, a][i % 4]);
+const lisa = (n, [r, g, b, a]) =>
+  Uint8ClampedArray.from({ length: n * 4 }, (_, i) => [r, g, b, a][i % 4]);
 
 const sano = {
   segundos: 0,
@@ -48,8 +59,16 @@ const sano = {
 
 test('un lienzo todo negro (o transparente) no tiene píxeles con luz', () => {
   assert.equal(contarPintados(lisa(100, [0, 0, 0, 255])).pintados, 0);
-  assert.equal(contarPintados(lisa(100, [5, 5, 6, 255])).pintados, 0, 'el fondo casi negro de la escena no cuenta');
-  assert.equal(contarPintados(lisa(100, [255, 255, 255, 0])).pintados, 0, 'lo transparente no cuenta aunque su color sea claro');
+  assert.equal(
+    contarPintados(lisa(100, [5, 5, 6, 255])).pintados,
+    0,
+    'el fondo casi negro de la escena no cuenta'
+  );
+  assert.equal(
+    contarPintados(lisa(100, [255, 255, 255, 0])).pintados,
+    0,
+    'lo transparente no cuenta aunque su color sea claro'
+  );
   assert.equal(muestraConImagen(contarPintados(lisa(100, [0, 0, 0, 255]))), false);
 });
 
@@ -77,7 +96,11 @@ test('las lecturas incompletas no truenan', () => {
 
 test('mientras es pronto o todo va bien no hay veredicto', () => {
   assert.equal(veredicto({ ...sano, segundos: 2 }), null);
-  assert.equal(veredicto({ ...sano, segundos: 9, dibujos: 40, vacios: 1 }), null, 'una muestra vacía no condena');
+  assert.equal(
+    veredicto({ ...sano, segundos: 9, dibujos: 40, vacios: 1 }),
+    null,
+    'una muestra vacía no condena'
+  );
 });
 
 test('con imagen vista, nada condena (aunque luego el tiempo corra)', () => {
@@ -101,7 +124,11 @@ test('sin una sola llamada de dibujo a los 10 s no hay escena', () => {
 });
 
 test('dibujando pero siempre en negro: lienzo vacío a los 12 s y con dos muestras', () => {
-  assert.equal(veredicto({ ...sano, segundos: 12, dibujos: 90, vacios: 1 }), null, 'con una sola muestra se espera');
+  assert.equal(
+    veredicto({ ...sano, segundos: 12, dibujos: 90, vacios: 1 }),
+    null,
+    'con una sola muestra se espera'
+  );
   assert.equal(veredicto({ ...sano, segundos: 11, dibujos: 90, vacios: 3 }), null);
   const v = veredicto({ ...sano, segundos: 12, dibujos: 90, vacios: 2 });
   assert.equal(v?.codigo, 'lienzo-vacio');
@@ -110,7 +137,10 @@ test('dibujando pero siempre en negro: lienzo vacío a los 12 s y con dos muestr
 
 test('un teléfono muy lento (pocas muestras) cae a los 25 s y no antes', () => {
   assert.equal(veredicto({ ...sano, segundos: 24, dibujos: 5, vacios: 1 }), null);
-  assert.equal(veredicto({ ...sano, segundos: 25, dibujos: 5, vacios: 1 })?.codigo, 'sin-primer-cuadro');
+  assert.equal(
+    veredicto({ ...sano, segundos: 25, dibujos: 5, vacios: 1 })?.codigo,
+    'sin-primer-cuadro'
+  );
 });
 
 test('los cuadros que se miran: los primeros, las potencias de dos y luego cada 1024', () => {
@@ -123,4 +153,57 @@ test('los cuadros que se miran: los primeros, las potencias de dos y luego cada 
   let mirados = 0;
   for (let c = 1; c <= 216000; c++) if (esCuadroDeMuestra(c)) mirados++;
   assert.ok(mirados < 250, `se miraron ${mirados} cuadros de 216000`);
+});
+
+// Ronda 8: `contexto-perdido` intermitente. La recuperación se daba por buena con «ningún lienzo está perdido» y «más llamadas de dibujo»:
+// un lienzo nuevo SIN contexto no está «perdido», y el lienzo viejo (ya perdido) seguía contando llamadas de dibujo hasta desmontarse.
+const viva = { lienzoSano: true, lienzoMedido: true, dibujosSanos: 500, dibujosSanosAntes: 100 };
+
+test('recuperación: con contexto vivo, medido y dibujando de nuevo, sí', () => {
+  assert.equal(recuperacionTerminada(viva), true);
+});
+
+test('recuperación: un lienzo nuevo sin contexto (o perdido) no cuenta aunque haya muchos dibujos', () => {
+  assert.equal(recuperacionTerminada({ ...viva, lienzoSano: false }), false);
+});
+
+test('recuperación: un lienzo que sigue en 300x150 sin medir no cuenta', () => {
+  assert.equal(recuperacionTerminada({ ...viva, lienzoMedido: false }), false);
+});
+
+test('recuperación: pocos dibujos sanos desde la pérdida no bastan; el límite es exacto', () => {
+  assert.equal(recuperacionTerminada({ ...viva, dibujosSanos: 100 }), false);
+  assert.equal(
+    recuperacionTerminada({ ...viva, dibujosSanos: 100 + DIBUJOS_PARA_RECUPERAR }),
+    false
+  );
+  assert.equal(
+    recuperacionTerminada({ ...viva, dibujosSanos: 100 + DIBUJOS_PARA_RECUPERAR + 1 }),
+    true
+  );
+});
+
+test('lienzo sin medir: solo es negro definitivo con los empujones agotados y sin una sola imagen', () => {
+  assert.equal(lienzoNegroSinMedir({ sinMedir: true, intentosAgotados: true, imagenes: 0 }), true);
+  assert.equal(
+    lienzoNegroSinMedir({ sinMedir: true, intentosAgotados: false, imagenes: 0 }),
+    false
+  );
+  assert.equal(lienzoNegroSinMedir({ sinMedir: true, intentosAgotados: true, imagenes: 1 }), false);
+  assert.equal(
+    lienzoNegroSinMedir({ sinMedir: false, intentosAgotados: true, imagenes: 0 }),
+    false
+  );
+});
+
+test('lienzo rearmado sin contexto: avisa solo si ese lienzo se lo negaron y lleva unos segundos así, aunque antes hubiera imágenes', () => {
+  const base = { sinContexto: true, contextoNegado: true, segundosSeguidos: SEGUNDOS_SIN_CONTEXTO };
+  assert.equal(lienzoSinContextoDefinitivo(base), true);
+  assert.equal(
+    lienzoSinContextoDefinitivo({ ...base, segundosSeguidos: SEGUNDOS_SIN_CONTEXTO - 1 }),
+    false
+  );
+  // Si el lienzo sí tiene contexto, o nunca se lo negaron (aún no lo pide: contenedor sin medida), no se avisa.
+  assert.equal(lienzoSinContextoDefinitivo({ ...base, sinContexto: false }), false);
+  assert.equal(lienzoSinContextoDefinitivo({ ...base, contextoNegado: false }), false);
 });

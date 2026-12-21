@@ -136,10 +136,9 @@ const fragmento = /* glsl */ `
     float deFrente = smoothstep(0.05, 0.45, vFrente);
     if (uBorroso < 0.5) {
       // Vista general: ropa y piel de colores bajo la luz de sala; un poco más oscura hacia el fondo.
-      // Quien queda casi pegado a la cámara (sala chica vista desde atrás) se veía como una cabeza enorme en una esquina: de 3.2 m hacia
-      // acá se quita y entre 3.2 y 5 m se va aclarando con puntitos de tramado (sin transparencia, sin ordenar).
-      float velo = smoothstep(3.2, 5.0, dM);
-      if (velo < 1.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > velo) discard;
+      // Quien queda casi pegado a la cámara (sala chica vista desde atrás) se veía como una cabeza enorme en una esquina: de 3.4 m hacia
+      // acá se quita (un corte limpio; el tramado se veía como ruido en la gente de la primera fila).
+      if (dM < 3.4) discard;
       vec4 t = texture2D(uColor, vUv);
       // Cuerpo de quien está de pie (debajo del busto): donde la última fila del recorte tiene huecos (entre brazo y torso) se toma el centro.
       if (vBaja > 0.001 && t.a < 0.5) t = texture2D(uColor, vec2(vCU, vUv.y));
@@ -156,8 +155,17 @@ const fragmento = /* glsl */ `
       // De pie (pista): ropa más apagada y la luz del escenario solo en las primeras filas; hacia el fondo, penumbra.
       float pista = step(0.5, uPie) * step(0.0, uEsc.z);
       c = mix(vec3(l), c, mix(1.28, 0.72, pista));
-      c *= mix(1.0, mix(0.2, 1.15, vEsc * vEsc), pista);
+      c *= mix(1.0, mix(0.3, 1.8, vEsc * vEsc), pista);
       c *= mix(vec3(1.0), vec3(1.0, 0.88, 0.7), pista * vEsc * 0.55);
+      // Sentado en un concierto con pista: la gente de las gradas queda en la misma penumbra que la pista, más oscura mientras más lejos de la tarima.
+      c *= mix(1.0, 0.16 + 0.84 * vEsc, (1.0 - step(0.5, uPie)) * step(0.001, uEsc.z));
+      // Borde de color: la luz del escenario de frente recorta la coronilla y los hombros de quien está cerca de la tarima (solo el filo del recorte).
+      {
+        vec2 pxp = vec2(1.0) / vec2(910.0, 568.0);
+        float vac = (1.0 - texture2D(uColor, vec2(vUv.x, vUv.y + 2.5 * pxp.y)).a) + (1.0 - texture2D(uColor, vec2(vUv.x, vUv.y + 5.0 * pxp.y)).a);
+        float filo = clamp(vac * 0.5, 0.0, 1.0) * smoothstep(0.5, 0.8, vAlto);
+        c += mix(uContorno, vec3(1.0), 0.15) * filo * pista * pow(vEsc, 1.5) * 0.6;
+      }
       c *= mix(1.0, 0.4, deFrente);
       // De pie: la camisa baja hasta la cintura y de ahí hacia el piso, pantalón oscuro.
       float cintura = smoothstep(0.35, 0.75, vBaja);
@@ -247,7 +255,7 @@ export function Publico({
 }: {
   /** De pie (pista de un concierto): el recorte lleva el cuerpo hasta el piso y las «butacas» son puntos del piso (`py` = piso). */
   pie?: boolean;
-  /** Pista de un concierto: dónde está la tarima (mundo) y hasta dónde llega su luz; la gente más lejos queda en penumbra. */
+  /** Concierto: dónde está la tarima (mundo) y hasta dónde llega su luz; la gente más lejos (de pie en la pista o sentada en las gradas) queda en penumbra. */
   escenario?: { x: number; z: number; r: number } | null;
   /** Las butacas vendidas (solo esas llevan a alguien). */
   butacas: LaidOutSeat[];

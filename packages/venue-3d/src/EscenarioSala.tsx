@@ -493,12 +493,12 @@ function BancoYMicro({ x, y, z }: { x: number; y: number; z: number }) {
       pata.rotateZ(Math.sin(a) * 0.07);
       pata.rotateX(-Math.cos(a) * 0.07);
       pata.translate(bx + Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13);
-      pintar(pata, '#8a8d97');
+      pintar(pata, '#4a4c56');
     }
     const aro = new THREE.TorusGeometry(0.15, 0.011, 6, 20);
     aro.rotateX(Math.PI / 2);
     aro.translate(bx, 0.3, 0);
-    pintar(aro, '#8a8d97');
+    pintar(aro, '#4a4c56');
     // Micrófono de pie (a la derecha).
     const mx = 0.36;
     const base = new THREE.CylinderGeometry(0.17, 0.19, 0.03, 20);

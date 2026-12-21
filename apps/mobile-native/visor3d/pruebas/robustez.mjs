@@ -526,7 +526,11 @@ async function probar(caso) {
     fallos,
     lienzo,
     nota,
-    diag: diag.filter((l) => /webglcontext|sigue en 300|veredicto|primer cuadro/.test(l)).slice(-4),
+    // `BT_DIAG=todo` enseña todo el diagnóstico de la página (para investigar un caso que falla a ratos).
+    diag:
+      process.env.BT_DIAG === 'todo'
+        ? diag.slice(-60)
+        : diag.filter((l) => /webglcontext|sigue en 300|veredicto|primer cuadro/.test(l)).slice(-4),
   };
 }
 

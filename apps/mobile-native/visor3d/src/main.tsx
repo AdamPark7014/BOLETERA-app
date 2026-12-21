@@ -7,7 +7,8 @@
  * texturas se descargan; la letra de los rótulos (troika) va incrustada.
  */
 // El diagnóstico va primero: envuelve `getContext` y el dibujo antes de que three.js los use.
-import { dibujosHechos, rearmarPrimerCuadro } from './diagnostico';
+import { contextoConocido, dibujosSanos, rearmarPrimerCuadro, seVioImagen } from './diagnostico';
+import { lienzoNegroSinMedir, recuperacionTerminada } from './diagnostico-reglas';
 import { motivoGpuDebil, perfilDe, type PerfilGpu } from './gpu';
 import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -496,6 +497,7 @@ function despertarLienzo(): void {
 function curarLienzoSinMedir(): void {
   let sospechas = 0;
   let intentos = 0;
+  let agotados = false;
   const id = window.setInterval(() => {
     const c = document.querySelector('canvas');
     if (!c || document.visibilityState !== 'visible') return;
@@ -511,6 +513,25 @@ function curarLienzoSinMedir(): void {
     sospechas += 1;
     if (sospechas < 2) return;
     sospechas = 0;
+    if (agotados) {
+      // Tres empujones y dos segundos más: si sigue sin medir y nunca mostró una imagen, es negro para siempre (un WebView lento, o
+      // un lienzo que nació sin contexto tras perderlo): se cae al plano en lugar de dejar la pantalla vacía.
+      if (
+        lienzoNegroSinMedir({ sinMedir, intentosAgotados: true, imagenes: seVioImagen() ? 1 : 0 })
+      ) {
+        emitir({
+          tipo: 'diagnostico',
+          texto: 'el lienzo nunca tomó su medida y nunca dibujó: se cae al plano',
+        });
+        emitir({
+          tipo: 'error',
+          codigo: 'lienzo-cero',
+          mensaje: 'El lienzo del 3D no tomó la medida de la pantalla.',
+        });
+      }
+      window.clearInterval(id);
+      return;
+    }
     intentos += 1;
     emitir({
       tipo: 'diagnostico',
@@ -518,7 +539,7 @@ function curarLienzoSinMedir(): void {
     });
     window.dispatchEvent(new Event('resize'));
     despertarLienzo();
-    if (intentos >= 3) window.clearInterval(id);
+    if (intentos >= 3) agotados = true;
   }, 1000);
 }
 
@@ -763,16 +784,37 @@ let plazoRendirse: number | undefined;
 
 const visible = () => document.visibilityState === 'visible';
 
-/** ¿Algún lienzo de la escena (los que están en el documento) tiene el contexto perdido ahora mismo? */
+/**
+ * ¿Algún lienzo de la escena (los que están en el documento) tiene el contexto perdido ahora mismo? Solo mira contextos que YA existen
+ * (`contextoConocido`): pedirle `getContext` a un lienzo sin contexto lo crearía con atributos por omisión.
+ */
 function lienzoPerdido(): boolean {
   return Array.from(document.querySelectorAll('canvas')).some((c) => {
     try {
-      const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null;
-      return gl ? gl.isContextLost() : false;
+      return contextoConocido(c)?.isContextLost() ?? false;
     } catch {
       return false;
     }
   });
+}
+
+/** El lienzo de la escena: ¿tiene un contexto VIVO (existente y no perdido) y ya tomó su medida real (no los 300×150 de recién nacido)? */
+function estadoDelLienzo(): { sano: boolean; medido: boolean } {
+  const c = document.querySelector('canvas');
+  if (!c) return { sano: false, medido: false };
+  let sano = false;
+  try {
+    const gl = contextoConocido(c);
+    sano = gl !== null && !gl.isContextLost();
+  } catch {
+    sano = false;
+  }
+  const sinMedir =
+    c.width === 300 &&
+    c.height === 150 &&
+    c.clientWidth > 0 &&
+    (c.clientWidth !== 300 || c.clientHeight !== 150);
+  return { sano, medido: !sinMedir };
 }
 
 /** Ya en la calidad más baja y aún lento (o sin memoria): se pasa al nivel ligero, que remonta la escena. */
@@ -810,7 +852,7 @@ function armarPlazos(): void {
   window.clearTimeout(plazoRearmar);
   window.clearTimeout(plazoRendirse);
   if (!visible()) return;
-  const dibujosAntes = dibujosHechos();
+  const dibujosAntes = dibujosSanos();
   plazoRearmar = window.setTimeout(() => {
     if (!recuperandoContexto || !visible()) return;
     // Con el dibujo realista (el más pesado) la pérdida de contexto casi siempre es falta de memoria gráfica: no se vuelve a armar lo
@@ -827,7 +869,15 @@ function armarPlazos(): void {
   }, ESPERA_REARMAR_MS);
   plazoRendirse = window.setTimeout(() => {
     if (!recuperandoContexto || !visible()) return;
-    if (!lienzoPerdido() && dibujosHechos() > dibujosAntes + 30) {
+    const lienzo = estadoDelLienzo();
+    if (
+      recuperacionTerminada({
+        lienzoSano: lienzo.sano,
+        lienzoMedido: lienzo.medido,
+        dibujosSanos: dibujosSanos(),
+        dibujosSanosAntes: dibujosAntes,
+      })
+    ) {
       recuperado();
       return;
     }
@@ -930,6 +980,12 @@ window.addEventListener('unhandledrejection', (ev) => {
 });
 
 curarLienzoSinMedir();
+// Algunos WebView (iOS sobre todo) no avisan la pérdida del contexto, o el aviso llega antes de que haya oyente: cada segundo, con la
+// página a la vista, se mira si el lienzo de la escena ya está perdido.
+window.setInterval(() => {
+  if (recuperandoContexto || !visible()) return;
+  if (lienzoPerdido()) alPerderseElContexto();
+}, 1000);
 const motivo = hayWebGL();
 if (motivo) {
   emitir({ tipo: 'sinWebGL', motivo });

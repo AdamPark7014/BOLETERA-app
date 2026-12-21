@@ -38,7 +38,7 @@ await esbuild.build({
 const { elencoDeCategoria, tipoDeRecinto, BUTACAS_ARENA } = await import(
   pathToFileURL(join(salida, 'elencoCategoria.mjs')).href
 );
-const { correccionDe, proyeccionCorregida } = await import(
+const { correccionDe, proyeccionCorregida, giroLateral, proyeccionLateral } = await import(
   pathToFileURL(join(salida, 'proyeccionVertical.mjs')).href
 );
 const { zonasVivas } = await import(pathToFileURL(join(salida, 'capasRealistas.mjs')).href);
@@ -227,4 +227,67 @@ test('capa Precio: cada zona sale con su matiz del plano 2D, saturada y bien sep
   // Un mapa de un solo color (sin zonas) no inventa diferencias ni truena.
   assert.equal(zonasVivas(['#C6A56D', '#C6A56D']).size, 1);
   assert.equal(zonasVivas([]).size, 0);
+});
+
+test('corrección lateral: sin desvío no hace nada; con desvío gira hacia la pared, con tope, y se apaga al mirar de lado o muy inclinado', () => {
+  const alFrente = { x: 0, z: 1 };
+  // Cámara mirando justo a la pared: nada que corregir.
+  assert.equal(giroLateral(alFrente, { x: 0, z: 1 }, 5), 0);
+  // Desviada 20° hacia un lado: gira 0.6 de ese ángulo hacia la pared (rumbo creciente a la derecha de la pared, decreciente a la izquierda).
+  const a20 = (20 * Math.PI) / 180;
+  const mira = { x: Math.sin(a20), z: Math.cos(a20) };
+  const g = giroLateral(mira, alFrente, 5);
+  assert.ok(Math.abs(g + a20 * 0.6) < 1e-9, `${g}`);
+  const gInv = giroLateral({ x: -mira.x, z: mira.z }, alFrente, 5);
+  assert.ok(Math.abs(gInv - a20 * 0.6) < 1e-9, `${gInv}`);
+  // Tope de 20°.
+  const a40 = (40 * Math.PI) / 180;
+  assert.ok(
+    Math.abs(giroLateral({ x: Math.sin(a40), z: Math.cos(a40) }, alFrente, 0)) <=
+      (20 * Math.PI) / 180 + 1e-9
+  );
+  // Mirando casi de lado a la pared, o muy inclinada hacia abajo (la vista general), no corrige; datos raros tampoco rompen.
+  const a80 = (80 * Math.PI) / 180;
+  assert.equal(giroLateral({ x: Math.sin(a80), z: Math.cos(a80) }, alFrente, 5), 0);
+  assert.equal(giroLateral(mira, alFrente, 40), 0);
+  assert.equal(giroLateral({ x: Number.NaN, z: 1 }, alFrente, 5), 0);
+  assert.equal(giroLateral({ x: 0, z: 0 }, alFrente, 5), 0);
+});
+
+test('corrección lateral: el punto al frente de la cámara sigue al centro del cuadro y una vertical del mundo sigue vertical', () => {
+  // Proyección en perspectiva de 60° vertical y cuadro de teléfono (0.46), como la de three.
+  const f = 1 / Math.tan((60 * Math.PI) / 360);
+  const aspecto = 0.46;
+  const n = 0.1;
+  const l = 100;
+  const P = [
+    f / aspecto,
+    0,
+    0,
+    0,
+    0,
+    f,
+    0,
+    0,
+    0,
+    0,
+    (l + n) / (n - l),
+    -1,
+    0,
+    0,
+    (2 * l * n) / (n - l),
+    0,
+  ];
+  const giro = (15 * Math.PI) / 180;
+  const Q = proyeccionLateral(P, [0, 1, 0], giro);
+  const ndc = (M, x, y, z) => {
+    const cx = M[0] * x + M[4] * y + M[8] * z + M[12];
+    const cy = M[1] * x + M[5] * y + M[9] * z + M[13];
+    const cw = M[3] * x + M[7] * y + M[11] * z + M[15];
+    return [cx / cw, cy / cw];
+  };
+  const [cx, cy] = ndc(Q, 0, 0, -10);
+  assert.ok(Math.abs(cx) < 1e-9 && Math.abs(cy) < 1e-9, `${cx}, ${cy}`);
+  // Giro cero: la misma proyección.
+  assert.deepEqual(proyeccionLateral(P, [0, 1, 0], 0), P);
 });

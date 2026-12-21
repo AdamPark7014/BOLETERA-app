@@ -54,3 +54,97 @@ export function proyeccionCorregida(
   for (let col = 0; col < 4; col++) P[col * 4 + 1] = P[col * 4 + 1]! + desplazo * P[col * 4 + 3]!;
   return P;
 }
+
+/**
+ * Corrección lateral (la otra mitad del lente de desplazamiento). Desde un asiento de lado la pantalla del escenario sale con sus orillas
+ * inclinadas (las horizontales de la pared convergen hacia un lado). Si la cámara mirara de frente a la pared, esas líneas saldrían
+ * horizontales: la proyección se gira hacia la pared (alrededor de la vertical del mundo) y la imagen se desplaza para que lo que estaba al
+ * centro siga en el centro. Matemática pura (sin three ni React).
+ */
+function suave(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Cuánto se gira la proyección (radianes, con signo: positivo = hacia donde crece el rumbo `atan2(x, z)`) para encarar la pared.
+ * `mirada`: dirección horizontal de la cámara; `haciaPared`: dirección horizontal de la normal de la pared hacia adentro; `inclinacionGrados`:
+ * cuánto mira arriba o abajo la cámara. Se aplica `fraccion` del ángulo (hasta `maxGrados`) y se apaga hacia mirar a un lado (de 40° a 75° de
+ * la pared) o con la cámara muy inclinada (de 18° a 32°): en el vuelo desde la vista general y al mirar alrededor no hay corrección.
+ */
+export function giroLateral(
+  mirada: { x: number; z: number },
+  haciaPared: { x: number; z: number },
+  inclinacionGrados: number,
+  fraccion = 0.6,
+  maxGrados = 20
+): number {
+  if (![mirada.x, mirada.z, haciaPared.x, haciaPared.z, inclinacionGrados].every(Number.isFinite))
+    return 0;
+  if (Math.hypot(mirada.x, mirada.z) < 1e-6 || Math.hypot(haciaPared.x, haciaPared.z) < 1e-6)
+    return 0;
+  let d = Math.atan2(haciaPared.x, haciaPared.z) - Math.atan2(mirada.x, mirada.z);
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d <= -Math.PI) d += 2 * Math.PI;
+  const dg = (Math.abs(d) * 180) / Math.PI;
+  const peso = (1 - suave(40, 75, dg)) * (1 - suave(18, 32, Math.abs(inclinacionGrados)));
+  const lim = (maxGrados * Math.PI) / 180;
+  // `|| 0`: sin desvío sale 0 y no −0.
+  return Math.min(lim, Math.max(-lim, d * fraccion)) * peso || 0;
+}
+
+/** Matriz 4×4 (columnas) del giro de `angulo` radianes alrededor del `eje` (unitario). */
+function giroEje(eje: readonly [number, number, number], angulo: number): number[] {
+  const [x, y, z] = eje;
+  const c = Math.cos(angulo);
+  const s = Math.sin(angulo);
+  const t = 1 - c;
+  return [
+    t * x * x + c,
+    t * x * y + s * z,
+    t * x * z - s * y,
+    0,
+    t * x * y - s * z,
+    t * y * y + c,
+    t * y * z + s * x,
+    0,
+    t * x * z + s * y,
+    t * y * z - s * x,
+    t * z * z + c,
+    0,
+    0,
+    0,
+    0,
+    1,
+  ];
+}
+
+/**
+ * Proyección corregida de lado (`proy` no se toca). `eje`: la vertical del mundo vista desde la cámara (unitaria); `giro`: lo que devuelve
+ * `giroLateral`. Tras girarla se desplaza la imagen para que el punto que estaba justo al frente de la cámara siga al centro del cuadro, y se abre un poco el cuadro para que la pared enderezada quepa.
+ */
+export function proyeccionLateral(
+  proy: ArrayLike<number>,
+  eje: readonly [number, number, number],
+  giro: number
+): number[] {
+  if (!(Math.abs(giro) > 1e-4)) return Array.from(proy);
+  const P = multiplica(proy, giroEje(eje, -giro), new Array<number>(16).fill(0));
+  // El punto (0, 0, −1) de la cámara real: de dónde cae ahora en el cuadro.
+  const clip = (f: number) => -P[2 * 4 + f]! + P[3 * 4 + f]!;
+  const w = clip(3);
+  if (!(Math.abs(w) > 1e-9)) return Array.from(proy);
+  const dx = -clip(0) / w;
+  const dy = -clip(1) / w;
+  for (let col = 0; col < 4; col++) {
+    P[col * 4 + 0] = P[col * 4 + 0]! + dx * P[col * 4 + 3]!;
+    P[col * 4 + 1] = P[col * 4 + 1]! + dy * P[col * 4 + 3]!;
+  }
+  // Al enderezar la pared, su orilla cercana crece y deja de caber: se abre el cuadro lo que el giro la estiró (el centro no se mueve).
+  const k = 1 / (1 + 1.1 * Math.abs(Math.sin(giro)));
+  for (let col = 0; col < 4; col++) {
+    P[col * 4 + 0] = P[col * 4 + 0]! * k;
+    P[col * 4 + 1] = P[col * 4 + 1]! * k;
+  }
+  return P;
+}

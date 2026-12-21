@@ -52,7 +52,12 @@ export interface Vigilancia {
 }
 
 export interface Veredicto {
-  codigo: 'contexto-no-creado' | 'lienzo-cero' | 'sin-dibujo' | 'lienzo-vacio' | 'sin-primer-cuadro';
+  codigo:
+    | 'contexto-no-creado'
+    | 'lienzo-cero'
+    | 'sin-dibujo'
+    | 'lienzo-vacio'
+    | 'sin-primer-cuadro';
   mensaje: string;
 }
 
@@ -75,7 +80,10 @@ export function veredicto(v: Vigilancia): Veredicto | null {
     return { codigo: 'lienzo-vacio', mensaje: 'La escena 3D se dibuja en negro en este teléfono.' };
   }
   if (v.segundos >= 25) {
-    return { codigo: 'sin-primer-cuadro', mensaje: 'La escena 3D no mostró su primer cuadro a tiempo.' };
+    return {
+      codigo: 'sin-primer-cuadro',
+      mensaje: 'La escena 3D no mostró su primer cuadro a tiempo.',
+    };
   }
   return null;
 }
@@ -86,4 +94,55 @@ export function esCuadroDeMuestra(cuadro: number): boolean {
   if (cuadro <= 3) return true;
   // Potencias de dos hasta 1024 y luego cada 1024: el costo de mirar los píxeles queda en una fracción de un cuadro por segundo.
   return cuadro <= 1024 ? (cuadro & (cuadro - 1)) === 0 : cuadro % 1024 === 0;
+}
+
+/** Cuántas llamadas de dibujo SANAS (sobre un contexto no perdido) hacen falta para dar por recuperada la escena tras perder el contexto. */
+export const DIBUJOS_PARA_RECUPERAR = 30;
+
+/**
+ * ¿La escena ya se recuperó de verdad tras perder el contexto? Exige las tres cosas a la vez: que haya un lienzo con un contexto VIVO
+ * (no `null` ni perdido), que ese lienzo ya tenga su medida real (no los 300×150 de un `<canvas>` recién nacido) y que haya dibujado
+ * de nuevo sobre ese contexto sano. Antes bastaba con «ningún lienzo está perdido» y «hubo más llamadas de dibujo», y las dos se
+ * cumplían sin haberse recuperado nada: un lienzo nuevo sin contexto no está «perdido», y el lienzo viejo, ya perdido, seguía recibiendo
+ * llamadas de dibujo (que Chrome ignora) hasta que React lo desmontaba. Resultado: nunca se avisaba y la persona veía negro.
+ */
+export function recuperacionTerminada(v: {
+  lienzoSano: boolean;
+  lienzoMedido: boolean;
+  dibujosSanos: number;
+  dibujosSanosAntes: number;
+}): boolean {
+  return (
+    v.lienzoSano && v.lienzoMedido && v.dibujosSanos > v.dibujosSanosAntes + DIBUJOS_PARA_RECUPERAR
+  );
+}
+
+/**
+ * Un lienzo que nace de 300×150 px y no llega a medir su contenedor (WebView lento) y que nunca mostró una imagen es negro para siempre:
+ * después de agotar los empujones que se le dan, hay que caer al plano en lugar de dejar la pantalla vacía.
+ */
+export function lienzoNegroSinMedir(v: {
+  sinMedir: boolean;
+  intentosAgotados: boolean;
+  imagenes: number;
+}): boolean {
+  return v.sinMedir && v.intentosAgotados && v.imagenes === 0;
+}
+
+/** Segundos seguidos (con la página visible) sin contexto en el lienzo de la escena para darla por muerta aunque antes se haya visto una imagen. */
+export const SEGUNDOS_SIN_CONTEXTO = 3;
+
+/**
+ * El lienzo de la página no tiene contexto WebGL y el sistema ya se negó a dárselo (`getContext` devolvió `null` para ese lienzo). `veredicto` no lo
+ * cubre si alguna vez se vio una imagen («cualquier imagen vista cierra el asunto»), y es justo el caso de una escena que se rearma
+ * (cambio de nivel o de calidad) cuando el teléfono ya no tiene memoria gráfica: el lienzo viejo se desmonta, el nuevo nace sin contexto
+ * y la persona se queda con una pantalla negra para siempre. Con unos segundos seguidos así se avisa y la app cae al plano.
+ */
+export function lienzoSinContextoDefinitivo(v: {
+  sinContexto: boolean;
+  /** Este mismo lienzo ya pidió contexto y el sistema se lo negó (`getContext` devolvió `null`). */
+  contextoNegado: boolean;
+  segundosSeguidos: number;
+}): boolean {
+  return v.sinContexto && v.contextoNegado && v.segundosSeguidos >= SEGUNDOS_SIN_CONTEXTO;
 }

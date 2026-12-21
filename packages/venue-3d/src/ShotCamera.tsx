@@ -5,6 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SeatViewCamera } from './SeatViewCamera';
+import { CorreccionLateral } from './CorreccionLateral';
 import { aimSeatView, aimSeatViewRealista, seatViewMaxPolar } from './seatViewAim';
 
 type Point = { x: number; y: number; z: number };
@@ -208,6 +209,9 @@ export function ShotCamera({
         realista={realista}
         metro={metro}
       />
+      {aPantalla ? (
+        <CorreccionLateral pantalla={{ x: aPantalla.x, z: aPantalla.z, giro: aPantalla.giro }} />
+      ) : null}
       {orbitTarget ? (
         look === 'first' ? (
           <OrbitControls

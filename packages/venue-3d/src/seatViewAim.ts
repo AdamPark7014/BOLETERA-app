@@ -71,7 +71,7 @@ export function aimSeatView(eye: Point3, lookAt: Point3, vfovDeg: number): Point
 export const CABECEO_MIN = -5;
 
 /** Cuánto del alto del cuadro (desde abajo) puede ocupar el respaldo de la fila de enfrente: la vista que vende el boleto es el escenario. */
-export const RESPALDO_FRACCION = 0.2;
+export const RESPALDO_FRACCION = 0.28;
 
 /**
  * Mirada del dibujo realista sentado: se sube la mirada hacia el escenario justo lo necesario para que el borde de arriba del

@@ -22,8 +22,10 @@ const _sphere = new THREE.Sphere();
 const _o = new THREE.Object3D();
 const _zona = new THREE.Color();
 const _hsl = { h: 0, s: 0, l: 0 };
-const _ciruela = new THREE.Color('#2a1030');
-const _reboteTinte = new THREE.Color('#6f7dff');
+/** El tapiz de teatro es un solo rojo vino, en la vista general y desde el asiento: solo cambia cuánta luz recibe (nunca el tono). */
+const VINO = '#a3162e';
+const _vinoSombra = new THREE.Color('#2a0a10');
+const _reboteTinte = new THREE.Color('#ff9a86');
 
 /** Vendida: lleva a alguien sentado (el público la dibuja aparte). Apartada o bloqueada: el asiento queda plegado y más oscuro. */
 const plegada = (s: LaidOutSeat) =>
@@ -46,7 +48,8 @@ function tapizar(
   elegida: boolean,
   oscura = false,
   vivo = false,
-  rebote = 0
+  rebote = 0,
+  penumbra = false
 ) {
   if (elegida) {
     c.set('#f1dba6');
@@ -59,16 +62,18 @@ function tapizar(
   _zona.setHSL(_hsl.h, _hsl.s * 0.55, Math.min(_hsl.l, 0.5));
   c.lerp(_zona, 0.14);
   if (oscura && vivo) {
-    // Vista general: rojo butaca de teatro, vivo (como en el render), con un velo apenas del tono de la zona.
-    c.set('#b5142d');
-    c.lerp(_zona, 0.08);
+    // Vista general: rojo vino de butaca de teatro (el mismo que desde el asiento), con un velo apenas del tono de la zona. En una arena
+    // de concierto la luz del escenario baja con la distancia (`rebote`): las butacas lejanas quedan en la misma penumbra que la pista.
+    c.set(VINO);
+    c.lerp(_zona, 0.06);
+    if (penumbra) c.multiplyScalar(0.1 + 0.9 * rebote);
   } else if (oscura) {
     // Desde un asiento: tapiz vino oscuro; la luz rebotada del escenario (rebote 0..1, según qué tan cerca de la tarima está la butaca)
     // lo levanta hacia un vino medio con un velo del azul de la tarima, y el canto de arriba recibe más.
-    c.set('#8a1730');
+    c.set(VINO);
     c.multiplyScalar(0.2 + 0.8 * rebote);
-    c.lerp(_ciruela, 0.1 * (1 - rebote));
-    c.lerp(_reboteTinte, 0.16 * rebote);
+    c.lerp(_vinoSombra, 0.1 * (1 - rebote));
+    c.lerp(_reboteTinte, 0.05 * rebote);
   }
   if (ocupada) c.multiplyScalar(0.55);
 }
@@ -88,6 +93,23 @@ function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLP;')
       .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  // De cerca el respaldo de enfrente era una placa lisa enorme: trama de tela y costuras de tapiz (una vertical al centro y una horizontal
+  // en el cabecero, finas). Se apagan solas con la distancia (por el ancho de píxel) para no dibujar hilos en cada butaca de la sala.
+  float wc = max(fwidth(vLP.y), fwidth(vLP.x));
+  float cerca = 1.0 - smoothstep(0.012, 0.05, wc);
+  float espalda = step(0.5, vLP.y);
+  float cosV = 1.0 - smoothstep(0.0012, 0.0042, abs(vLP.x));
+  float cosH = 1.0 - smoothstep(0.0012, 0.0042, abs(vLP.y - 0.93));
+  float costura = max(cosV, cosH) * espalda * cerca;
+  float trama = 0.5 + 0.5 * sin(vLP.x * 430.0) * sin(vLP.y * 430.0);
+  diffuseColor.rgb *= 1.0 - 0.1 * cerca * trama;
+  diffuseColor.rgb *= 1.0 - 0.42 * costura;
+}`
+      )
+      .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
 {
@@ -95,6 +117,9 @@ function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
   float fino = 1.0 - smoothstep(0.02, 0.09, w);
   float canto = smoothstep(1.036, 1.05, vLP.y) * step(0.6, vLP.y);
   totalEmissiveRadiance += vec3(0.34, 0.22, 0.38) * canto * fino * 0.45;
+  // Borde acolchado: el contorno de la pieza recibe un filo de luz cálida (lo que separa una butaca de una placa plana).
+  float filo = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.4);
+  totalEmissiveRadiance += vec3(0.19, 0.06, 0.08) * filo * fino;
 }`
       );
   };
@@ -120,6 +145,8 @@ export type ButacasProps = {
   vivo?: boolean;
   /** Con `oscura` y sentado: dónde está la tarima (mundo) y qué tan lejos llega su luz rebotada en las butacas. */
   rebote?: { x: number; z: number; r: number } | null;
+  /** Con `vivo` (vista general de una arena de concierto): `rebote` oscurece las butacas lejos del escenario, como a la pista. */
+  penumbra?: boolean;
   /** Los colores de `heatBySeat` ya vienen pensados para la sala a oscuras (Precio por zona, Ocupación): solo se les da luz, sin aclararlos de más. */
   capaDirecta?: boolean;
   quality: 'low' | 'medium' | 'high';
@@ -175,6 +202,7 @@ export function Butacas({
   vivo = false,
   capaDirecta = false,
   rebote = null,
+  penumbra = false,
   quality,
   congelar = false,
 }: ButacasProps) {
@@ -226,11 +254,11 @@ export function Butacas({
         }
       } else {
         let rb = 0;
-        if (rebote && oscura && !vivo) {
+        if (rebote && oscura && (!vivo || penumbra)) {
           const d = Math.hypot(s.px - rebote.x, s.pz - rebote.z) / Math.max(rebote.r, 1e-3);
           rb = Math.pow(Math.max(0, 1 - d), 1.3);
         }
-        tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura, vivo, rb);
+        tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura, vivo, rb, penumbra);
       }
       arr[i * 3] = c.r;
       arr[i * 3 + 1] = c.g;
@@ -247,6 +275,7 @@ export function Butacas({
     tapiz,
     oscura,
     vivo,
+    penumbra,
     capaDirecta,
     rebote,
     look?.taken,

@@ -7,7 +7,7 @@
  *   --bundle <carpeta>   el empaquetado a probar (por omisión `.salida-dev`; `ios` = el que usan las apps)
  *   --fixture <nombre>   `.salida-fixtures/<nombre>.json` (ver fixtures.mjs), `demo` (demo/demo-recinto.json) o una ruta
  *   --vista 390x844      tamaño CSS del visor        --dpr 3   densidad de pixeles       --gpu   GPU de verdad (por omisión SwiftShader)
- *   --realista (dibujo realista)   --escena noche|papel --calidad alta|media|baja   --tema noche|marfil
+ *   --quieto (movimiento reducido: sin rotación automática, el cuadro de arranque es siempre el mismo)   --realista (dibujo realista)   --escena noche|papel --calidad alta|media|baja   --tema noche|marfil
  *
  * Pasos (separados por `;`):
  *   esperar:ms                    foto:nombre                      camara:recinto | camara:zona:<id|@central> | camara:asiento:<sel> | camara:vista:<sel>
@@ -117,6 +117,9 @@ const contexto = await navegador.newContext({
   deviceScaleFactor: dpr,
   isMobile: ancho < 700,
   hasTouch: ancho < 700,
+  // `--quieto`: movimiento reducido del sistema. Sin rotación automática el cuadro de arranque es siempre el mismo (con rotación, el ángulo de la foto
+  // depende de cuánto tardó en cargar la máquina).
+  ...(args.includes('--quieto') ? { reducedMotion: 'reduce' } : {}),
 });
 const pagina = await contexto.newPage();
 if (/(^|;)(reloj|grabar)/.test(String(args[args.indexOf('--pasos') + 1] ?? '')))

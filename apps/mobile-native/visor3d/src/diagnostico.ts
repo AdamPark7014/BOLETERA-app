@@ -12,6 +12,7 @@ import { emitir } from './nativo';
 import {
   contarPintados,
   esCuadroDeMuestra,
+  lienzoSinContextoDefinitivo,
   MINIMO_PINTADOS,
   muestraConImagen,
   veredicto,
@@ -81,7 +82,10 @@ function porDrawImage(c: HTMLCanvasElement): Lectura {
       conImagen: muestraConImagen(p),
     };
   } catch (e) {
-    return { texto: `drawImage falló: ${e instanceof Error ? e.message : String(e)}`, conImagen: false };
+    return {
+      texto: `drawImage falló: ${e instanceof Error ? e.message : String(e)}`,
+      conImagen: false,
+    };
   }
 }
 
@@ -94,17 +98,29 @@ function porReadPixels(gl: ContextoGl): Lectura {
   try {
     const ancho = gl.drawingBufferWidth;
     const alto = gl.drawingBufferHeight;
-    if (ancho <= 0 || alto <= 0) return { texto: `readPixels: búfer ${ancho}x${alto}`, conImagen: false };
-    const esGl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+    if (ancho <= 0 || alto <= 0)
+      return { texto: `readPixels: búfer ${ancho}x${alto}`, conImagen: false };
+    const esGl2 =
+      typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
     const objetivo = esGl2 ? gl.READ_FRAMEBUFFER : gl.FRAMEBUFFER;
-    const atado = gl.getParameter(esGl2 ? gl.READ_FRAMEBUFFER_BINDING : gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const atado = gl.getParameter(
+      esGl2 ? gl.READ_FRAMEBUFFER_BINDING : gl.FRAMEBUFFER_BINDING
+    ) as WebGLFramebuffer | null;
     let pintados = 0;
     let maximo = 0;
     gl.bindFramebuffer(objetivo, null);
     try {
       const renglon = new Uint8Array(ancho * 4);
       for (let k = 1; k <= 7; k++) {
-        gl.readPixels(0, Math.min(alto - 1, Math.floor((alto * k) / 8)), ancho, 1, gl.RGBA, gl.UNSIGNED_BYTE, renglon);
+        gl.readPixels(
+          0,
+          Math.min(alto - 1, Math.floor((alto * k) / 8)),
+          ancho,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          renglon
+        );
         const p = contarPintados(renglon);
         pintados += p.pintados;
         maximo = Math.max(maximo, p.maximo);
@@ -118,7 +134,10 @@ function porReadPixels(gl: ContextoGl): Lectura {
       conImagen: pintados >= MINIMO_PINTADOS,
     };
   } catch (e) {
-    return { texto: `readPixels falló: ${e instanceof Error ? e.message : String(e)}`, conImagen: false };
+    return {
+      texto: `readPixels falló: ${e instanceof Error ? e.message : String(e)}`,
+      conImagen: false,
+    };
   }
 }
 
@@ -148,13 +167,21 @@ function alTerminarCuadro(): void {
       primerCuadroN += 1;
       const detalle = `cuadro ${cuadros}, ${tamanoDe(c)}, ${r.texto}`;
       linea(`primer cuadro con imagen: ${detalle}`);
-      emitir({ tipo: 'primerCuadro', ms: Math.round(performance.now()), detalle, n: primerCuadroN });
+      emitir({
+        tipo: 'primerCuadro',
+        ms: Math.round(performance.now()),
+        detalle,
+        n: primerCuadroN,
+      });
     }
   } else {
     medida.vacios += 1;
     linea(`cuadro ${cuadros} VACÍO: ${tamanoDe(c)}, ${r.texto}`);
   }
 }
+
+/** Dibujos hechos sobre un contexto que NO estaba perdido (los de un contexto perdido Chrome los ignora, pero igual pasan por aquí). */
+let dibujosSanosN = 0;
 
 function envolverDibujo(proto: Record<string, unknown>, nombre: string): void {
   const original = proto[nombre];
@@ -164,6 +191,7 @@ function envolverDibujo(proto: Record<string, unknown>, nombre: string): void {
     // Solo el lienzo de la página: el que usa troika para armar letras no está en el documento.
     if (c instanceof HTMLCanvasElement && c.isConnected) {
       medida.dibujos += 1;
+      if (!this.isContextLost()) dibujosSanosN += 1;
       lienzoMirado = c;
       contextoMirado = this;
       if (!microtareaPendiente) {
@@ -190,13 +218,39 @@ export function dibujosHechos(): number {
   return medida.dibujos;
 }
 
+/** Llamadas de dibujo hechas al lienzo de la página con el contexto VIVO: lo único que prueba que la escena de verdad dibuja. */
+export function dibujosSanos(): number {
+  return dibujosSanosN;
+}
+
+/** ¿Alguna vez se vio una imagen en el lienzo? (si no, el lienzo es negro). */
+export function seVioImagen(): boolean {
+  return medida.imagenes > 0;
+}
+
+const contextosConocidos = new WeakMap<HTMLCanvasElement, ContextoGl>();
+/** Lienzos a los que el sistema negó el contexto (`getContext` devolvió `null`). */
+const contextosNegados = new WeakSet<HTMLCanvasElement>();
+/** Segundos visibles seguidos en que el lienzo de la página no tiene contexto y se lo negaron. */
+let sinContextoSeg = 0;
+
+/**
+ * El contexto que ya tiene un lienzo, sin pedirlo: `canvas.getContext(...)` en un lienzo que aún no lo tiene LO CREA (con atributos por
+ * omisión, distintos de los de la escena), así que el vigilante no debe usarlo para «mirar».
+ */
+export function contextoConocido(c: HTMLCanvasElement): ContextoGl | null {
+  return contextosConocidos.get(c) ?? null;
+}
+
 const observados = new WeakSet<HTMLCanvasElement>();
 
 function observarContexto(c: HTMLCanvasElement, tipo: string, gl: unknown): void {
+  if (gl) contextosConocidos.set(c, gl as ContextoGl);
   // `getContext` se vuelve a llamar sobre el mismo lienzo (devuelve el mismo contexto): no se repite el aviso ni los oyentes.
   if (gl && observados.has(c)) return;
   if (gl) observados.add(c);
   if (!gl) {
+    contextosNegados.add(c);
     medida.contextoFallido = true;
     linea(`getContext('${tipo}') devolvió null (${tamanoDe(c)})`);
     return;
@@ -281,6 +335,25 @@ function instalar(): void {
           `raíz ${raiz?.clientWidth ?? 0}x${raiz?.clientHeight ?? 0}, lienzo ${tamanoDe(c)}, dibujos ${medida.dibujos}, ` +
           `con imagen ${medida.imagenes}, vacíos ${medida.vacios}, dpr ${window.devicePixelRatio}`
       );
+    }
+    // Un lienzo que se rearmó y nació sin contexto (el teléfono ya no da memoria gráfica) no lo cubre `veredicto` si antes hubo imágenes.
+    const negado = !contextosConocidos.has(c) && contextosNegados.has(c);
+    if (document.visibilityState === 'visible') sinContextoSeg = negado ? sinContextoSeg + 1 : 0;
+    if (
+      !veredictoDado &&
+      lienzoSinContextoDefinitivo({
+        sinContexto: !contextosConocidos.has(c),
+        contextoNegado: contextosNegados.has(c),
+        segundosSeguidos: sinContextoSeg,
+      })
+    ) {
+      veredictoDado = true;
+      linea('veredicto: contexto-no-creado (el lienzo rearmado no consiguió contexto)');
+      emitir({
+        tipo: 'error',
+        codigo: 'contexto-no-creado',
+        mensaje: 'El teléfono no pudo crear el lienzo 3D.',
+      });
     }
     if (veredictoDado) return;
     const v = veredicto(medida);

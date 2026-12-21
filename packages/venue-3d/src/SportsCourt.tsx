@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { conResplandor } from './materiales';
+import { butacaMedia } from './butaca';
 import type { PantallaEscenario } from './EscenarioSala';
 import type { StagePose } from './ConcertStage';
 import type { RenderQuality } from './quality';
@@ -17,7 +18,7 @@ const _local = new THREE.Vector3();
  * pantallas, como en una arena profesional. Reemplaza al escenario de concierto.
  */
 
-function courtTexture(): THREE.CanvasTexture | null {
+function courtTexture(realista = false): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const W = 1024;
   const H = 1920; // la cancha es 15 × 28 m: el canvas sigue esa proporción (eje largo = z)
@@ -81,16 +82,46 @@ function courtTexture(): THREE.CanvasTexture | null {
   }
   g.save();
   g.translate(W / 2, H / 2);
-  g.rotate(-Math.PI / 2);
   g.fillStyle = '#e8cf98';
-  g.font = `700 ${0.9 * m}px "Inter", "Segoe UI", sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText('BLACK TICKET', 0, 0);
+  if (realista) {
+    // Derecho para quien mira desde el lado de la cámara (arriba del lienzo = el fondo de la cancha) y dentro del círculo: dos renglones.
+    let tam = 0.62 * m;
+    g.font = `700 ${tam}px "Inter", "Segoe UI", sans-serif`;
+    const ancho = g.measureText('TICKET').width;
+    if (ancho > 2.6 * m) tam *= (2.6 * m) / ancho;
+    g.font = `700 ${tam}px "Inter", "Segoe UI", sans-serif`;
+    g.fillText('BLACK', 0, -tam * 0.58);
+    g.fillText('TICKET', 0, tam * 0.58);
+  } else {
+    g.rotate(-Math.PI / 2);
+    g.font = `700 ${0.9 * m}px "Inter", "Segoe UI", sans-serif`;
+    g.fillText('BLACK TICKET', 0, 0);
+  }
   g.restore();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  return tex;
+}
+
+/** Mancha de luz suave (centro blanco, orilla transparente) para la luz de cancha que cae sobre el piso del recinto. */
+function luzDeCanchaTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  r.addColorStop(0, 'rgba(255,255,255,1)');
+  r.addColorStop(0.3, 'rgba(255,255,255,0.62)');
+  r.addColorStop(0.62, 'rgba(255,255,255,0.18)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -177,8 +208,8 @@ function dibujarMarcadorApagado(
 }
 
 /**
- * Butacas de cancha (dibujo realista): dos filas de sillas plegables alrededor de la duela, de frente a ella. Una caja por silla (12
- * triángulos, una sola llamada de dibujo): de lejos se leen como sillas de color, no como cubos.
+ * Butacas de cancha (dibujo realista): dos filas de butacas alrededor de la duela, de frente a ella, con el MISMO modelo (cojín, respaldo
+ * y base de bordes suaves) y la misma tela que las del resto del recinto. Una sola llamada de dibujo.
  */
 function ButacasCancha({ w, d }: { w: number; d: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -188,27 +219,29 @@ function ButacasCancha({ w, d }: { w: number; d: number }) {
     const out: { x: number; z: number; yaw: number; fila: number }[] = [];
     const hx = (w * 1.18) / 2;
     const hz = (d * 1.1) / 2;
-    const paso = 0.64 * cm;
+    const paso = 0.56 * cm;
     [1.0, 1.9].forEach((f, fila) => {
       const X = hx + f * cm;
       const Z = hz + f * cm;
+      // La butaca mira a −z local: a la derecha (x > 0) gira +90° para mirar a −x, y así hacia el centro.
       for (let z = -hz; z <= hz + 1e-6; z += paso)
-        for (const sx of [-1, 1]) out.push({ x: sx * X, z, yaw: -sx * (Math.PI / 2), fila });
+        for (const sx of [-1, 1]) out.push({ x: sx * X, z, yaw: sx * (Math.PI / 2), fila });
       for (let x = -hx + paso / 2; x <= hx; x += paso)
-        for (const sz of [-1, 1]) out.push({ x, z: sz * Z, yaw: sz > 0 ? Math.PI : 0, fila });
+        for (const sz of [-1, 1]) out.push({ x, z: sz * Z, yaw: sz > 0 ? 0 : Math.PI, fila });
     });
     return out;
   }, [w, d, cm]);
-  const geo = useMemo(() => {
-    const g = new THREE.BoxGeometry(0.46, 0.8, 0.46);
-    g.translate(0, 0.4, 0);
-    return g;
-  }, []);
+  const geo = useMemo(() => butacaMedia(), []);
   const mat = useMemo(
     () =>
       conResplandor(
-        new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.1, emissive: '#10131f' }),
-        { resplandor: 1.4 }
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.82,
+          metalness: 0,
+          emissive: '#0c0f1a',
+        }),
+        { resplandor: 1.3 }
       ),
     []
   );
@@ -222,18 +255,13 @@ function ButacasCancha({ w, d }: { w: number; d: number }) {
       _sillaO.scale.set(cm, cm, cm);
       _sillaO.updateMatrix();
       m.setMatrixAt(i, _sillaO.matrix);
-      m.setColorAt(i, c.set(p.fila === 0 ? '#3f5a9a' : '#8a2a44'));
+      m.setColorAt(i, c.set(p.fila === 0 ? '#3550a0' : '#8a2142'));
     });
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }, [puestos, cm]);
-  useEffect(
-    () => () => {
-      geo.dispose();
-      mat.dispose();
-    },
-    [geo, mat]
-  );
+  // La geometría de la butaca es compartida con las gradas (se guarda en caché): no se libera aquí.
+  useEffect(() => () => mat.dispose(), [mat]);
   return (
     <instancedMesh
       ref={ref}
@@ -289,8 +317,9 @@ export function SportsCourt({
     if (a) a.visible = side !== -1;
     if (b) b.visible = side !== 1;
   });
-  const court = useMemo(() => courtTexture(), []);
+  const court = useMemo(() => courtTexture(realista), [realista]);
   const board = useMemo(() => scoreboardTexture(), []);
+  const luzCancha = useMemo(() => (realista ? luzDeCanchaTexture() : null), [realista]);
   const last = useRef(-1);
   const claveArte = `${pantalla?.url ?? ''}|${pantalla?.foco?.join(',') ?? ''}|${pantalla?.titulo ?? ''}`;
   useEffect(() => {
@@ -332,8 +361,13 @@ export function SportsCourt({
   const d = pose.depth;
   const u = Math.min(1, Math.max(0.12, unit));
   // Marcador central: a la altura de las gradas altas, nunca tapando la cancha desde abajo.
-  const boardY = Math.max(5 * u, d * 0.5);
-  const bw = Math.max(0.8, w * 0.2);
+  // Dibujo realista: marcador más chico (desde la vista general de arriba, con la cámara cerca, tapaba media cancha por la perspectiva).
+  const luzY = Math.max(5 * u, d * 0.5);
+  // Visto desde arriba, un marcador colgado sobre el centro cae encima de la zona de tiro (el paralaje lo corre hacia el fondo): en el dibujo
+  // realista cuelga mucho más alto, de modo que se proyecta sobre la gradería de atrás y no sobre la duela.
+  const boardY = realista ? Math.max(5 * u, d * 0.95) : luzY;
+  // (El mínimo de 0.8 era de un mundo a escala 1: con el recinto a escala chica el marcador salía del tamaño de media cancha.)
+  const bw = realista ? Math.max(0.1, w * 0.12) : Math.max(0.8, w * 0.2);
   const bh = bw * 0.55;
   const hoopY = 3.05 * (w / 15);
   const pisoMat = useMemo(
@@ -341,12 +375,12 @@ export function SportsCourt({
       realista
         ? conResplandor(
             new THREE.MeshStandardMaterial({
-              color: '#34313a',
-              roughness: 0.72,
+              color: '#121116',
+              roughness: 0.78,
               metalness: 0.04,
-              emissive: '#17151c',
+              emissive: '#040306',
             }),
-            { resplandor: 1.3 }
+            { resplandor: 1.0 }
           )
         : null,
     [realista]
@@ -369,9 +403,23 @@ export function SportsCourt({
           <>
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
               <planeGeometry args={[w * 1.18 + 7.4 * (d / 28), d * 1.1 + 7.4 * (d / 28)]} />
-              <meshStandardMaterial color="#3a2c24" roughness={0.6} emissive="#241a14" />
+              <meshStandardMaterial color="#2a2019" roughness={0.6} emissive="#120d0a" />
             </mesh>
             <ButacasCancha w={w} d={d} />
+            {luzCancha ? (
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0075, 0]} renderOrder={1}>
+                <planeGeometry args={[w * 3.4, d * 2.1]} />
+                <meshBasicMaterial
+                  map={luzCancha}
+                  color="#ffd2a0"
+                  opacity={0.55}
+                  transparent
+                  blending={THREE.AdditiveBlending}
+                  depthWrite={false}
+                  toneMapped={false}
+                />
+              </mesh>
+            ) : null}
           </>
         ) : null}
         {/* Duela con su borde de piso oscuro alrededor. */}
@@ -444,12 +492,12 @@ export function SportsCourt({
           ))}
           <mesh visible={!hide?.scoreboard}>
             <boxGeometry args={[bw * 0.98, bh * 1.04, bw * 0.98]} />
-            {/* Dibujo realista: caja mate y casi negra; brillante, el reflector de arriba le sacaba un resplandor blanco encima. */}
-            <meshStandardMaterial
-              color={realista ? '#050507' : '#0b0c10'}
-              metalness={realista ? 0 : 0.6}
-              roughness={realista ? 1 : 0.4}
-            />
+            {/* Dibujo realista: caja negra sin luz (ni el reflector de arriba ni el entorno le sacan un resplandor blanco encima). */}
+            {realista ? (
+              <meshBasicMaterial color="#06070a" />
+            ) : (
+              <meshStandardMaterial color="#0b0c10" metalness={0.6} roughness={0.4} />
+            )}
           </mesh>
           <mesh position={[0, bh * 0.7, 0]} visible={!hide?.scoreboard && !realista}>
             <cylinderGeometry args={[bw * 0.55, bw * 0.55, bh * 0.25, 24]} />
@@ -470,16 +518,16 @@ export function SportsCourt({
             intensity={realista ? 1.1 : 2.2}
             distance={d * 1.4}
             decay={2}
-            position={[0, -bh, 0]}
+            position={[0, -bh - (boardY - luzY), 0]}
           />
         </group>
         {/* Luz de transmisión: la cancha brilla más que las gradas, como en la tele. */}
         <spotLight
-          position={[0, boardY * 1.6, 0]}
+          position={[0, luzY * 1.6, 0]}
           angle={0.9}
           penumbra={0.6}
           intensity={realista ? 5 : 8}
-          distance={boardY * 4}
+          distance={luzY * 4}
           color="#fff3e2"
           castShadow={quality !== 'low'}
         />

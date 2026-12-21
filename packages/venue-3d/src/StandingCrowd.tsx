@@ -190,8 +190,12 @@ export function StandingCrowd({
       if (ambiente && want > 0 && zone.points.length >= 3 && areaTotal > 0) {
         const areaZ = areaZona(zone);
         const llena = Math.min(12000, Math.round(areaZ / (0.3 * metro2)));
-        sembrar = llena;
-        want = Math.min(llena, Math.round((maxPeople * areaZ) / areaTotal));
+        const tope = Math.round((maxPeople * areaZ) / areaTotal);
+        // Si lo que cabe en el tope no alcanza para llenar la zona hombro con hombro, se reparte por TODA la zona un poco más holgado
+        // (hasta 1.5 veces menos denso) en lugar de dejar el fondo cerca de la cámara en piso vacío; si falta mucho, de frente hacia atrás.
+        const holgura = Math.min(1.5, Math.max(1, llena / Math.max(1, tope)));
+        sembrar = Math.round(llena / holgura);
+        want = Math.min(sembrar, tope);
       }
       if (!want || zone.points.length < 3) continue;
       const xs = zone.points.map((p) => p[0]);
@@ -276,8 +280,13 @@ export function StandingCrowd({
       phones
         ? pickPhones(
             people,
-            ambiente && realista ? 0.012 : 0.13,
-            (p, i) => (Math.imul(i + 1, 2654435761) >>> 0) ^ (p.r & 0xffff),
+            ambiente && realista ? 0.02 : 0.13,
+            // `^` devuelve un entero CON signo: con un valor negativo `seed % 1000 < corte` se cumplía siempre y casi la mitad de la gente
+            // levantaba el teléfono. En el dibujo realista de pista se pasa a sin signo.
+            (p, i) => {
+              const v = (Math.imul(i + 1, 2654435761) >>> 0) ^ (p.r & 0xffff);
+              return ambiente && realista ? v >>> 0 : v;
+            },
             (p, seed) => ({ x: p.x, y: 0.86 * unit * p.tall, z: p.z, seed: seed >>> 10 })
           )
         : [],
@@ -352,7 +361,7 @@ export function StandingCrowd({
   const luzEscenario = useMemo(() => {
     let dmax = 1;
     for (const p of people) dmax = Math.max(dmax, Math.hypot(p.x - stage.x, p.z - stage.z));
-    return { x: stage.x, z: stage.z, r: dmax * 0.42 };
+    return { x: stage.x, z: stage.z, r: dmax * 0.5 };
   }, [people, stage.x, stage.z]);
   const cap = Math.max(1, people.length);
   return (

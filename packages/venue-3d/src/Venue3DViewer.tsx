@@ -842,9 +842,11 @@ function phoneOverviewFrameRealista(
       const dAlto88 = (2 * b.rz * Math.sin(ELEV) + b.top * Math.cos(ELEV)) / (2 * tanV * 0.88);
       // Más cerca: el aro de abajo (la cancha y sus butacas) llena el ancho; las gradas altas de los lados salen del cuadro, y la fachada
       // de este lado queda debajo del cuadro.
-      distance = Math.max(Math.min(dAlto88, dAncho * 0.95) * 0.66, dAncho * 0.36, b.top * 3, 6);
+      distance = Math.max(Math.min(dAlto88, dAncho * 0.95) * 0.46, dAncho * 0.2, b.top * 2, 6);
+      // El punto de mira un poco más lejos del lado de la cámara: la cancha baja en el cuadro y arriba se ven más gradas en lugar de piso vacío abajo.
+      mz = b.cz - b.rz * 0.03;
     } else {
-      const k = 0.28;
+      const k = 0;
       mx = b.cx + (arena.escenario.x - b.cx) * k;
       mz = b.cz + (arena.escenario.z - b.cz) * k;
       const dts = Math.hypot(arena.escenario.x - mx, arena.escenario.z - mz);
@@ -1567,6 +1569,13 @@ function Scene({
         ? selectedSeat
         : cameraShot?.key.startsWith('asiento')
   );
+  // Concierto con pista de pie (en una arena o en una sala grande): las butacas y la gente sentada quedan en la misma penumbra que la pista, con la
+  // luz del escenario que baja con la distancia. Un teatro sin pista conserva su luz de sala.
+  const penumbraDeConcierto =
+    realista &&
+    !fromSeat &&
+    stageKind !== 'field' &&
+    (tipoRecinto === 'arena' || Boolean(gaZones && gaZones.length > 0));
   // El público de adorno solo en la vista general sin nada elegido: sin asiento, zona enfocada, orden de cámara ni toma.
   const publicoVisible = useMemo(
     () =>
@@ -1763,14 +1772,15 @@ function Scene({
             oscura={realista && stageKind !== 'field'}
             vivo={!fromSeat}
             rebote={
-              realista && fromSeat && stageKind !== 'field'
+              realista && stageKind !== 'field' && (fromSeat || penumbraDeConcierto)
                 ? {
                     x: stagePose?.x ?? 0,
                     z: stagePose?.z ?? stageZ,
-                    r: Math.max(bounds0.rx, bounds0.rz) * 1.15,
+                    r: Math.max(bounds0.rx, bounds0.rz) * (fromSeat ? 1.15 : 1.0),
                   }
                 : null
             }
+            penumbra={penumbraDeConcierto}
             capaDirecta={capaDirecta}
             quality={quality}
           />
@@ -1779,9 +1789,25 @@ function Scene({
             m={metro}
             borroso={fromSeat}
             sala={
-              luminancia(theme.background) < 0.3 ? (tipoRecinto === 'arena' ? 1.55 : 0.62) : 0.95
+              luminancia(theme.background) < 0.3
+                ? penumbraDeConcierto
+                  ? // En un concierto con pista la gente sentada queda en la misma penumbra que la pista.
+                    0.85
+                  : tipoRecinto === 'arena'
+                    ? 1.55 // un partido: con la luz de transmisión
+                    : 0.62
+                : 0.95
             }
             contorno={stageKind === 'field' ? '#fff3dc' : '#4dadff'}
+            escenario={
+              penumbraDeConcierto
+                ? {
+                    x: stagePose?.x ?? 0,
+                    z: stagePose?.z ?? stageZ,
+                    r: Math.max(bounds0.rx, bounds0.rz),
+                  }
+                : null
+            }
             animar={animate}
           />
         </>
