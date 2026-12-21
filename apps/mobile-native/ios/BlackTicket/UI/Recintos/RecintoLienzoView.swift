@@ -108,38 +108,6 @@ final class PreparadoMapa {
 
     // MARK: Geometría
 
-    /// El punto del borde de la zona que mira hacia afuera del escenario (hacia abajo si no hay escenario): ahí va su letrero en el
-    /// diseño v4, sobre el borde y no encima de las butacas. Con las puntas del contorno que más se alejan se saca un punto medio.
-    /// La dirección (unitaria) en que mira la zona hacia afuera del escenario; hacia abajo si no hay escenario.
-    static func haciaAfuera(_ z: Zona, escenario: CGRect?) -> CGPoint {
-        if let e = escenario {
-            let vx: CGFloat = z.centro.x - e.midX
-            let vy: CGFloat = z.centro.y - e.midY
-            let largo: CGFloat = hypot(vx, vy)
-            if largo > 0.001 { return CGPoint(x: vx / largo, y: vy / largo) }
-        }
-        return CGPoint(x: 0, y: 1)
-    }
-
-    static func puntoDeBorde(_ z: Zona, escenario: CGRect?) -> CGPoint {
-        let base: [CGPoint] = z.poligono.isEmpty ? [CGPoint(x: z.caja.midX, y: z.caja.maxY)] : z.poligono
-        let dir: CGPoint = haciaAfuera(z, escenario: escenario)
-        let dx: CGFloat = dir.x
-        let dy: CGFloat = dir.y
-        var mejor: CGFloat = -CGFloat.greatestFiniteMagnitude
-        for p in base { mejor = max(mejor, p.x * dx + p.y * dy) }
-        let margen: CGFloat = max(z.caja.width, z.caja.height) * 0.08
-        var sx: CGFloat = 0
-        var sy: CGFloat = 0
-        var n: CGFloat = 0
-        for p in base where p.x * dx + p.y * dy >= mejor - margen {
-            sx += p.x
-            sy += p.y
-            n += 1
-        }
-        return n > 0 ? CGPoint(x: sx / n, y: sy / n) : z.centro
-    }
-
     static func area(_ p: [CGPoint]) -> Double {
         if p.count < 3 { return 0 }
         var a = 0.0
@@ -331,15 +299,22 @@ struct RecintoLienzoView: View {
     /// El ancho que se queda para los controles de zoom (solo en el estilo v4, donde flotan sobre el mapa).
     private var reservaDerecha: CGFloat { estiloV4 ? V4RecControlesZoom.reserva : 0 }
 
+    /// El ancho que se queda por la izquierda para el nombre de las zonas con butacas (v4): ahí van sus letreros, nunca sobre las butacas.
+    private var reservaIzquierda: CGFloat {
+        guard estiloV4, !sinLetreros, doc.secciones.contains(where: { (s: SeccionDoc) -> Bool in !s.asientos.isEmpty }) else { return 0 }
+        return V4RecRotulos.reserva(paraAncho: tam.width)
+    }
+
     private func ajustar(animado: Bool) {
         guard tam.width > 0, tam.height > 0 else { return }
         let l = MotorMapa.limites(doc, relleno: 18)
         let ancho = CGFloat(l.ancho)
         let alto = CGFloat(l.alto)
-        let util = max(tam.width - reservaDerecha, 40)
+        let izquierda = reservaIzquierda
+        let util = max(tam.width - reservaDerecha - izquierda, 40)
         let e = min(util / ancho, tam.height / alto) * 0.94
         let nuevoOrigen = CGPoint(
-            x: (util - ancho * e) / 2 - CGFloat(l.minX) * e,
+            x: izquierda + (util - ancho * e) / 2 - CGFloat(l.minX) * e,
             y: (tam.height - alto * e) / 2 - CGFloat(l.minY) * e)
         encuadrado = true
         movidoPorLaPersona = false
@@ -485,47 +460,26 @@ struct RecintoLienzoView: View {
             let centro = CGPoint(x: e.midX * escala + origen.x, y: e.midY * escala + origen.y)
             contexto.draw(t, at: centro, anchor: .center)
         }
-        // v4: el letrero de cada zona va sobre su borde (el que da hacia afuera del escenario), no encima de las butacas; la zona elegida
-        // primero y luego las más grandes, y el que choca con uno ya puesto se omite.
-        let paraLetrero: [PreparadoMapa.Zona] = estiloV4
-            ? preparado.zonas.sorted { (a: PreparadoMapa.Zona, b: PreparadoMapa.Zona) -> Bool in
-                if a.id == seleccion { return b.id != seleccion }
-                if b.id == seleccion { return false }
-                return a.area > b.area
-            }
-            : preparado.zonas
-        var ocupados: [CGRect] = []
+        // v4: el nombre de cada zona lo coloca `V4RecRotulos` (dentro de la zona de pie, a la izquierda de las de butacas).
+        let hayRiel: Bool = hayRielDeFilas(pasoPantalla, preparado)
+        if estiloV4 { pintarLetrerosV4(&contexto, tamano, preparado, hayElegida: hayElegida, hayRiel: hayRiel) }
+        let paraLetrero: [PreparadoMapa.Zona] = estiloV4 ? [] : preparado.zonas
         for z in paraLetrero where !sinLetreros && z.caja.intersects(visible) {
             if z.caja.width * escala < 64 || z.caja.height * escala < 26 { continue }
             let atenuada = hayElegida && z.id != seleccion
-            let ancla: CGPoint = estiloV4 ? PreparadoMapa.puntoDeBorde(z, escenario: preparado.escenario) : z.centro
-            let centro = CGPoint(x: ancla.x * escala + origen.x, y: ancla.y * escala + origen.y)
+            let centro = CGPoint(x: z.centro.x * escala + origen.x, y: z.centro.y * escala + origen.y)
             if centro.x < -40 || centro.y < -20 || centro.x > tamano.width + 40 || centro.y > tamano.height + 20 { continue }
-            let t = contexto.resolve(Text(z.nombre).font(estiloV4 ? .system(size: 12, weight: .semibold) : BtFuente.captionSemibold).foregroundStyle(estiloV4 ? piel.v4.tx : colorLetra))
+            let t = contexto.resolve(Text(z.nombre).font(BtFuente.captionSemibold).foregroundStyle(colorLetra))
             let medida = t.measure(in: CGSize(width: 160, height: 30))
-            var caja = CGRect(x: centro.x - medida.width / 2 - 7, y: centro.y - medida.height / 2 - 3, width: medida.width + 14, height: medida.height + 6)
-            if estiloV4 {
-                // Sobre el borde pero por fuera: el letrero se corre hacia afuera lo que mide, para no tapar ninguna butaca de la zona.
-                let dir: CGPoint = PreparadoMapa.haciaAfuera(z, escenario: preparado.escenario)
-                let afuera: CGFloat = abs(dir.x) * caja.width / 2 + abs(dir.y) * caja.height / 2 + 3
-                caja.origin.x += dir.x * afuera
-                caja.origin.y += dir.y * afuera
-                caja.origin.x = min(max(caja.origin.x, 6), max(tamano.width - caja.width - 6, 6))
-                caja.origin.y = min(max(caja.origin.y, 4), max(tamano.height - caja.height - 4, 4))
-                let choca: Bool = ocupados.contains(where: { (o: CGRect) -> Bool in o.insetBy(dx: -3, dy: -3).intersects(caja) })
-                if choca && z.id != seleccion { continue }
-                ocupados.append(caja)
-            }
-            let puntoDeTexto = CGPoint(x: caja.midX, y: caja.midY)
+            let caja = CGRect(x: centro.x - medida.width / 2 - 7, y: centro.y - medida.height / 2 - 3, width: medida.width + 14, height: medida.height + 6)
             contexto.opacity = atenuada ? 0.35 : 1
-            contexto.fill(Path(roundedRect: caja, cornerRadius: caja.height / 2), with: .color(estiloV4 ? piel.v4.card.opacity(0.96) : colores.canvas.opacity(0.78)))
-            if estiloV4 { contexto.stroke(Path(roundedRect: caja, cornerRadius: caja.height / 2), with: .color(piel.v4.line2), lineWidth: 1) }
-            contexto.draw(t, at: puntoDeTexto, anchor: .center)
+            contexto.fill(Path(roundedRect: caja, cornerRadius: caja.height / 2), with: .color(colores.canvas.opacity(0.78)))
+            contexto.draw(t, at: CGPoint(x: caja.midX, y: caja.midY), anchor: .center)
             contexto.opacity = 1
         }
 
         // Riel de filas (v4): con una zona elegida y ya muy cerca, la letra de cada fila a la izquierda.
-        if estiloV4, pasoPantalla >= 14, let id = seleccion, let z = preparado.zonas.first(where: { (x: PreparadoMapa.Zona) -> Bool in x.id == id }), !z.filas.isEmpty {
+        if hayRiel, let id = seleccion, let z = preparado.zonas.first(where: { (x: PreparadoMapa.Zona) -> Bool in x.id == id }), !z.filas.isEmpty {
             let riel = CGRect(x: 0, y: 0, width: 36, height: tamano.height)
             contexto.fill(Path(riel), with: .color(piel.v4.card.opacity(0.96)))
             contexto.fill(Path(CGRect(x: 35, y: 0, width: 1, height: tamano.height)), with: .color(piel.v4.line2))
@@ -535,6 +489,67 @@ struct RecintoLienzoView: View {
                 let t = contexto.resolve(Text(f.nombre).font(.system(size: 13, weight: .bold)).foregroundStyle(piel.v4.tx))
                 contexto.draw(t, at: CGPoint(x: 18, y: y), anchor: .center)
             }
+        }
+    }
+
+    /// ¿Se ve el riel de letras de las filas (v4)? Con una zona elegida con butacas y ya muy cerca.
+    private func hayRielDeFilas(_ pasoPantalla: CGFloat, _ preparado: PreparadoMapa) -> Bool {
+        guard estiloV4, pasoPantalla >= 14, let id = seleccion else { return false }
+        guard let z = preparado.zonas.first(where: { (x: PreparadoMapa.Zona) -> Bool in x.id == id }) else { return false }
+        return !z.filas.isEmpty
+    }
+
+    /// v4: el nombre de cada zona, donde lo pone `V4RecRotulos`: una zona de pie lo lleva dentro de su rectángulo, una con butacas a la
+    /// izquierda de su bloque centrado en su altura (o el lado libre más cercano), y nunca sobre butacas ni pegado a otra zona.
+    private func pintarLetrerosV4(_ contexto: inout GraphicsContext, _ tamano: CGSize, _ preparado: PreparadoMapa, hayElegida: Bool, hayRiel: Bool) {
+        if sinLetreros { return }
+        let reserva: CGFloat = V4RecRotulos.reserva(paraAncho: tamano.width)
+        let maximoFuera: CGFloat = V4RecRotulos.anchoMaximoFuera(reserva: reserva)
+        let relleno: CGSize = CGSize(width: 14, height: 6)
+        let pantalla = CGRect(x: 0, y: 0, width: tamano.width, height: tamano.height)
+        let ordenadas: [PreparadoMapa.Zona] = preparado.zonas.sorted { (a: PreparadoMapa.Zona, b: PreparadoMapa.Zona) -> Bool in
+            if a.id == seleccion { return b.id != seleccion }
+            if b.id == seleccion { return false }
+            return a.area > b.area
+        }
+        var entradas: [V4RecRotulos.Entrada] = []
+        var obstaculos: [CGRect] = []
+        var textos: [String: (largo: GraphicsContext.ResolvedText, corto: GraphicsContext.ResolvedText)] = [:]
+        if let e = preparado.escenario {
+            obstaculos.append(CGRect(x: e.minX * escala + origen.x, y: e.minY * escala + origen.y, width: e.width * escala, height: e.height * escala))
+        }
+        for z in ordenadas {
+            let caja = CGRect(x: z.caja.minX * escala + origen.x, y: z.caja.minY * escala + origen.y, width: z.caja.width * escala, height: z.caja.height * escala)
+            if !caja.intersects(pantalla) { continue }
+            // Una zona que ya es una manchita no lleva letrero, pero su lugar no se puede tapar.
+            if caja.width < 8 || caja.height < 8 {
+                obstaculos.append(caja)
+                continue
+            }
+            let fuente: Font = .system(size: 12, weight: .semibold)
+            let largo = contexto.resolve(Text(z.nombre).font(fuente).foregroundStyle(piel.v4.tx))
+            let medidaLarga: CGSize = largo.measure(in: CGSize(width: 400, height: 30))
+            let nombreCorto: String = V4RecRotulos.nombreCorto(z.nombre, ancho: maximoFuera - relleno.width) { (texto: String) -> CGFloat in
+                contexto.resolve(Text(texto).font(fuente)).measure(in: CGSize(width: 400, height: 30)).width
+            }
+            let corto = nombreCorto == z.nombre ? largo : contexto.resolve(Text(nombreCorto).font(fuente).foregroundStyle(piel.v4.tx))
+            let medidaCorta: CGSize = corto.measure(in: CGSize(width: 400, height: 30))
+            textos[z.id] = (largo, corto)
+            entradas.append(V4RecRotulos.Entrada(
+                id: z.id, caja: caja, dePie: !z.conButacas,
+                tamano: CGSize(width: medidaLarga.width + relleno.width, height: medidaLarga.height + relleno.height),
+                tamanoFuera: CGSize(width: medidaCorta.width + relleno.width, height: medidaCorta.height + relleno.height),
+                contorno: z.poligono.map { (p: CGPoint) -> CGPoint in CGPoint(x: p.x * escala + origen.x, y: p.y * escala + origen.y) }))
+        }
+        let izquierda: CGFloat = hayRiel ? 40 : 6
+        let area = CGRect(x: izquierda, y: 4, width: max(tamano.width - reservaDerecha - izquierda, 0), height: max(tamano.height - 8, 0))
+        for s in V4RecRotulos.colocar(entradas, area: area, obstaculos: obstaculos) {
+            guard let par = textos[s.id] else { continue }
+            contexto.opacity = hayElegida && s.id != seleccion ? 0.35 : 1
+            contexto.fill(Path(roundedRect: s.caja, cornerRadius: s.caja.height / 2), with: .color(piel.v4.card.opacity(0.96)))
+            contexto.stroke(Path(roundedRect: s.caja, cornerRadius: s.caja.height / 2), with: .color(piel.v4.line2), lineWidth: 1)
+            contexto.draw(s.usaNombreCorto ? par.corto : par.largo, at: CGPoint(x: s.caja.midX, y: s.caja.midY), anchor: .center)
+            contexto.opacity = 1
         }
     }
 }
