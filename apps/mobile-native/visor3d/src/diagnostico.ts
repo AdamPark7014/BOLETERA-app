@@ -168,7 +168,17 @@ function envolverDibujo(proto: Record<string, unknown>, nombre: string): void {
   };
 }
 
+/** Llamadas de dibujo hechas al lienzo de la página (las del que no está en el documento no cuentan). */
+export function dibujosHechos(): number {
+  return medida.dibujos;
+}
+
+const observados = new WeakSet<HTMLCanvasElement>();
+
 function observarContexto(c: HTMLCanvasElement, tipo: string, gl: unknown): void {
+  // `getContext` se vuelve a llamar sobre el mismo lienzo (devuelve el mismo contexto): no se repite el aviso ni los oyentes.
+  if (gl && observados.has(c)) return;
+  if (gl) observados.add(c);
   if (!gl) {
     medida.contextoFallido = true;
     linea(`getContext('${tipo}') devolvió null (${tamanoDe(c)})`);
@@ -184,8 +194,10 @@ function observarContexto(c: HTMLCanvasElement, tipo: string, gl: unknown): void
     medida.contextoFallido = true;
     linea(`webglcontextcreationerror: ${(ev as WebGLContextEvent).statusMessage || 'sin detalle'}`);
   });
-  c.addEventListener('webglcontextlost', () => linea('webglcontextlost'));
-  c.addEventListener('webglcontextrestored', () => linea('webglcontextrestored'));
+  // «escena» = el lienzo de la página; «suelto» = la sonda del arranque o un lienzo de letras (su pérdida no es la de la escena).
+  const quien = (): string => (c.isConnected ? 'escena' : 'suelto');
+  c.addEventListener('webglcontextlost', () => linea(`webglcontextlost (${quien()})`));
+  c.addEventListener('webglcontextrestored', () => linea(`webglcontextrestored (${quien()})`));
 }
 
 function envolverGetContext(): void {

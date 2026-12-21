@@ -13,3 +13,11 @@ declare module 'troika-three-text' {
     useWorker?: boolean;
   }): void;
 }
+// El verdadero troika, que `src/troika-seguro.ts` envuelve (ver `build.mjs`).
+declare module 'troika-three-text-real' {
+  export function preloadFont(
+    opciones: { font?: string | null; characters?: string | string[]; sdfGlyphSize?: number },
+    aviso?: () => void
+  ): void;
+  export function configureTextBuilder(config: Record<string, unknown>): void;
+}

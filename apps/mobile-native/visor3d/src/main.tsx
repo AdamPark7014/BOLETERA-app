@@ -7,7 +7,7 @@
  * texturas se descargan; la letra de los rótulos (troika) va incrustada.
  */
 // El diagnóstico va primero: envuelve `getContext` y el dibujo antes de que three.js los use.
-import './diagnostico';
+import { dibujosHechos } from './diagnostico';
 import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Venue3DViewer, findAvailableNeighbor } from '@boletera/venue-3d';
@@ -247,9 +247,13 @@ window.btVisor = btVisor;
 class Frontera extends Component<{ children: ReactNode }, { fallo: boolean }> {
   state = { fallo: false };
   static getDerivedStateFromError() {
+    // Aún con el lienzo en el documento: si el error viene de haberse perdido el contexto WebGL (la memoria gráfica se fue y el
+    // código que arma efectos lee atributos del contexto, que ahora son `null`), no es un fallo de la escena: se rearma.
+    if (lienzoPerdido()) alPerderseElContexto();
     return { fallo: true };
   }
   componentDidCatch(error: unknown) {
+    if (recuperandoContexto) return;
     emitir({
       tipo: 'error',
       codigo: 'render',
@@ -303,6 +307,38 @@ function despertarLienzo(): void {
   window.setTimeout(() => {
     raiz.style.right = '';
   }, 250);
+}
+
+/**
+ * El lienzo nace de 300×150 px (el tamaño por omisión de cualquier `<canvas>`) y react-three-fiber lo ajusta en cuanto mide su
+ * contenedor. En un WebView recién creado esa primera medida a veces no llega y la escena se queda en 300×150 estirada (borrosa o,
+ * con el contexto perdido, en negro). Si el lienzo sigue en 300×150 con su contenedor de otro tamaño, se le da el mismo empujón de 1 px
+ * que `despertarLienzo` (hace que el contenedor se vuelva a medir) y se avisa en el diagnóstico. Hasta tres intentos.
+ */
+function curarLienzoSinMedir(): void {
+  let sospechas = 0;
+  let intentos = 0;
+  const id = window.setInterval(() => {
+    const c = document.querySelector('canvas');
+    if (!c || document.visibilityState !== 'visible') return;
+    const sinMedir =
+      c.width === 300 && c.height === 150 && c.clientWidth > 0 && (c.clientWidth !== 300 || c.clientHeight !== 150);
+    if (!sinMedir) {
+      sospechas = 0;
+      return;
+    }
+    sospechas += 1;
+    if (sospechas < 2) return;
+    sospechas = 0;
+    intentos += 1;
+    emitir({
+      tipo: 'diagnostico',
+      texto: `el lienzo sigue en 300x150 px con ${c.clientWidth}x${c.clientHeight} css: se vuelve a medir (intento ${intentos})`,
+    });
+    window.dispatchEvent(new Event('resize'));
+    despertarLienzo();
+    if (intentos >= 3) window.clearInterval(id);
+  }, 1000);
 }
 
 /** Avisa `listo` cuando el lienzo ya pintó sus primeros cuadros y cuida los cuadros por segundo. */
@@ -402,7 +438,8 @@ function Visor() {
   };
 
   return (
-    <Frontera>
+    // `key`: tras un rearmado (contexto perdido) la frontera vuelve a intentarlo con la escena nueva.
+    <Frontera key={e.generacion}>
       <Venue3DViewer
         // Cambiar de «orbit» a «seat» remonta el visor: cámara y teclas de asiento arrancan limpias.
         key={`${e.generacion}-${e.modo}`}
@@ -448,16 +485,93 @@ function hayWebGL(): string | null {
   }
 }
 
-// Si el sistema le quita el contexto a la página (poca memoria, app en segundo plano), la app lo sabe y cae al plano.
-document.addEventListener(
-  'webglcontextlost',
-  (ev) => {
-    ev.preventDefault();
+/**
+ * Contexto WebGL perdido (poca memoria, el proceso gráfico se reinició, la app estuvo en segundo plano). Antes la página avisaba
+ * `contexto-perdido` al instante y la app caía al plano. Ahora se intenta recuperar la escena:
+ *   1. si el sistema devuelve el contexto solo (`webglcontextrestored`), el visor sigue y baja un nivel de calidad;
+ *   2. si no vuelve en `ESPERA_REARMAR_MS`, la escena se arma de nuevo (lienzo nuevo = contexto nuevo) con un nivel menos de calidad;
+ *   3. si pasado `ESPERA_RENDIRSE_MS` sigue sin dibujar, SÍ se avisa `contexto-perdido` y la app cae al plano.
+ * Solo cuenta el lienzo de la escena: la sonda del arranque y los lienzos con que troika arma letras no están en el documento.
+ */
+const ESPERA_REARMAR_MS = 1200;
+const ESPERA_RENDIRSE_MS = 4500;
+/** Pérdidas seguidas que se intentan recuperar antes de rendirse (un teléfono sin memoria las repetiría sin fin). */
+const MAX_PERDIDAS = 3;
+let perdidas = 0;
+let recuperandoContexto = false;
+let plazoRearmar: number | undefined;
+let plazoRendirse: number | undefined;
+
+/** ¿Algún lienzo de la escena (los que están en el documento) tiene el contexto perdido ahora mismo? */
+function lienzoPerdido(): boolean {
+  return Array.from(document.querySelectorAll('canvas')).some((c) => {
+    try {
+      const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null;
+      return gl ? gl.isContextLost() : false;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function bajarCalidadPorMemoria(): void {
+  const menor = SIGUIENTE_MAS_BAJA[estado.calidad];
+  if (!menor) return;
+  poner({ calidad: menor });
+  emitir({ tipo: 'calidad', calidad: menor, motivo: 'automatica' });
+}
+
+function alPerderseElContexto(): void {
+  if (recuperandoContexto) return;
+  recuperandoContexto = true;
+  perdidas += 1;
+  if (perdidas > MAX_PERDIDAS) {
+    emitir({
+      tipo: 'error',
+      codigo: 'contexto-perdido',
+      mensaje: 'El teléfono liberó la memoria gráfica varias veces.',
+    });
+    return;
+  }
+  const dibujosAntes = dibujosHechos();
+  window.clearTimeout(plazoRearmar);
+  window.clearTimeout(plazoRendirse);
+  plazoRearmar = window.setTimeout(() => {
+    if (!recuperandoContexto) return;
+    const menor = SIGUIENTE_MAS_BAJA[estado.calidad];
+    poner({ generacion: estado.generacion + 1, ...(menor ? { calidad: menor } : {}) });
+    if (menor) emitir({ tipo: 'calidad', calidad: menor, motivo: 'automatica' });
+  }, ESPERA_REARMAR_MS);
+  plazoRendirse = window.setTimeout(() => {
+    if (!recuperandoContexto) return;
+    if (!lienzoPerdido() && dibujosHechos() > dibujosAntes + 30) {
+      recuperandoContexto = false;
+      return;
+    }
     emitir({
       tipo: 'error',
       codigo: 'contexto-perdido',
       mensaje: 'El teléfono liberó la memoria gráfica.',
     });
+  }, ESPERA_RENDIRSE_MS);
+}
+
+document.addEventListener(
+  'webglcontextlost',
+  (ev) => {
+    ev.preventDefault();
+    alPerderseElContexto();
+  },
+  true
+);
+document.addEventListener(
+  'webglcontextrestored',
+  () => {
+    if (!recuperandoContexto) return;
+    window.clearTimeout(plazoRearmar);
+    window.clearTimeout(plazoRendirse);
+    recuperandoContexto = false;
+    bajarCalidadPorMemoria();
   },
   true
 );
@@ -469,6 +583,7 @@ window.addEventListener('unhandledrejection', (ev) => {
   emitir({ tipo: 'error', codigo: 'promesa', mensaje: r?.message ?? String(ev.reason) });
 });
 
+curarLienzoSinMedir();
 const motivo = hayWebGL();
 if (motivo) {
   emitir({ tipo: 'sinWebGL', motivo });

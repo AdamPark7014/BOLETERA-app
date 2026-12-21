@@ -89,7 +89,9 @@ const resultado = await esbuild.build({
   nodePaths: [libs],
   alias: {
     '@boletera/venue-3d': join(raiz, 'packages/venue-3d/src/index.ts'),
-    'troika-three-text': troika,
+    // El visor usa troika a través de `troika-seguro.ts` (su `preloadFont` siempre termina); el verdadero queda como `-real`.
+    'troika-three-text': join(aqui, 'src/troika-seguro.ts'),
+    'troika-three-text-real': troika,
   },
   loader: { '.ttf': 'dataurl', '.module.css': 'local-css' },
   define: { 'process.env.NODE_ENV': '"production"' },
