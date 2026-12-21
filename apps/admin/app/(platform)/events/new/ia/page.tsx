@@ -197,6 +197,7 @@ function AiBody() {
   const venue = venues.find((v) => v.id === draft?.venueId);
   const totalCapacity = zones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0);
   const overCapacity = Boolean(venue?.capacity && totalCapacity > venue.capacity);
+  const faltaCupo = zones.some((z) => !(Number(z.capacity) > 0));
   const zoneErrors = zones.map((z) => {
     if (!z.name.trim()) return 'Ponle nombre a la zona.';
     if (!(Number(z.price) > 0)) return 'Falta el precio.';
@@ -213,6 +214,20 @@ function AiBody() {
     zoneErrors.some(Boolean) ? 'zonas completas' : '',
   ].filter(Boolean);
   const opcionesRecinto = venueOptions(venues);
+
+  /** «Crear» con datos incompletos no crea nada: lleva al primer dato que falta y lo marca. */
+  function irAlFaltante() {
+    setAttempted(true);
+    window.setTimeout(() => {
+      const el =
+        document.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+        document.getElementById('ai-zonas');
+      if (!el) return;
+      const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ block: 'center', behavior: reducido ? 'auto' : 'smooth' });
+      if (el.matches('input, select, textarea, button')) el.focus({ preventScroll: true });
+    }, 60);
+  }
 
   async function create() {
     if (!token || !draft) return;
@@ -572,9 +587,10 @@ function AiBody() {
           <section className={s.bloque} aria-labelledby="ai-zonas">
             <div className={s.bloqueCabeza}>
               <h3 id="ai-zonas">Zonas y precios</h3>
-              <span className={overCapacity ? s.excede : undefined}>
-                {totalCapacity.toLocaleString('es-MX')} lugares
-                {venue?.capacity ? ` de ${venue.capacity.toLocaleString('es-MX')}` : ''}
+              <span className={overCapacity ? s.excede : faltaCupo ? s.faltante : undefined}>
+                {faltaCupo
+                  ? `Falta el cupo por zona${venue?.capacity ? ` · el recinto tiene ${venue.capacity.toLocaleString('es-MX')}` : ''}`
+                  : `${totalCapacity.toLocaleString('es-MX')} lugares${venue?.capacity ? ` de ${venue.capacity.toLocaleString('es-MX')}` : ''}`}
               </span>
             </div>
             <div className={`${s.cabecera} ${s.cabeceraZona}`} aria-hidden="true">
@@ -724,18 +740,25 @@ function AiBody() {
             )}
           </span>
           <V4Button
-            variant="primary"
+            variant={missing.length ? 'secondary' : 'primary'}
             type="button"
             disabled={saving !== '' || Boolean(creado)}
-            onClick={() => void create()}
+            onClick={() => (missing.length ? irAlFaltante() : void create())}
           >
-            {saving === 'evento'
-              ? 'Creando…'
-              : saving === 'arte'
-                ? 'Armando el arte…'
-                : functionsCount > 1
-                  ? `Crear ${functionsCount} borradores`
-                  : 'Crear borrador'}
+            {saving === 'evento' ? (
+              'Creando…'
+            ) : saving === 'arte' ? (
+              'Armando el arte…'
+            ) : missing.length ? (
+              <>
+                Ir a lo que falta
+                <V4Icon name="caret-down" size={16} />
+              </>
+            ) : functionsCount > 1 ? (
+              `Crear ${functionsCount} borradores`
+            ) : (
+              'Crear borrador'
+            )}
           </V4Button>
         </div>
       ) : null}

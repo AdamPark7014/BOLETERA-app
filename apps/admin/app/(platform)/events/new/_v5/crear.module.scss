@@ -4,6 +4,10 @@
   display: grid;
   gap: 24px;
   min-width: 0;
+  // Al tabular o enfocar, el campo queda por encima de la barra de abajo y no tapado por ella.
+  :is(input, select, textarea, button, a) {
+    scroll-margin-bottom: 120px;
+  }
 }
 
 // ---------------------------------------------------------------- cabeza

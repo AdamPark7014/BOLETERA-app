@@ -125,7 +125,7 @@ export default function LoginPage() {
         </V4Button>
       </div>
 
-      {DEMO_ACCOUNTS.length > 0 ? (
+      {process.env.NODE_ENV !== 'production' && DEMO_ACCOUNTS.length > 0 ? (
         <div className={styles.demo}>
           <p className={styles.quiet}>Acceso de demostración</p>
           <div className={styles.pair}>
