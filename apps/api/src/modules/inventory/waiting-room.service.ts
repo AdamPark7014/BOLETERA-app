@@ -1,4 +1,10 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { RedisService } from '../../common/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -135,15 +141,20 @@ export class WaitingRoomService {
     return digest.readUInt32BE(0);
   }
 
+  /**
+   * Sin Redis no hay fila que valga: dejar pasar a todos sería peor que decirlo, porque la promesa de orden justo
+   * quedaría rota en silencio. Es 503 (temporal), no 400: con 400 la tienda entendía «este evento no tiene fila».
+   */
+  private assertStoreReady() {
+    if (this.redis.isReady) return;
+    throw new ServiceUnavailableException('La sala de espera no está disponible en este momento');
+  }
+
   /** Entra a la fila. Volver a llamar NO reordena ni penaliza (`ZADD NX`). */
   async join(eventId: string, memberId: string): Promise<QueueStatus> {
     const config = await this.configFor(eventId);
     if (!config) throw new BadRequestException('Este evento no tiene sala de espera activa');
-    if (!this.redis.isReady) {
-      // Sin Redis no hay fila que valga: dejar pasar a todos sería peor que
-      // decirlo, porque la promesa de orden justo quedaría rota en silencio.
-      throw new BadRequestException('La sala de espera no está disponible en este momento');
-    }
+    this.assertStoreReady();
 
     const isOpen = Date.now() >= new Date(config.opensAt).getTime();
     const score = isOpen
@@ -159,6 +170,8 @@ export class WaitingRoomService {
   async status(eventId: string, memberId: string): Promise<QueueStatus> {
     const config = await this.configFor(eventId);
     if (!config) throw new BadRequestException('Este evento no tiene sala de espera activa');
+    // Sin esto contestaba «sin posición, 0 personas», como si la persona no estuviera formada.
+    this.assertStoreReady();
 
     const [rank, total] = await Promise.all([
       this.redis.zRank(this.queueKey(eventId), memberId),
