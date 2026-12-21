@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 // Visor 3D del recinto: el puente entre la app y la página empaquetada (`apps/mobile-native/visor3d`).
 //
@@ -62,6 +63,46 @@ enum ToqueVisor3D: String {
     case zona
 }
 
+/// El estilo 3D nuevo (realista) del visor y la calidad con la que arranca. Es el ÚNICO lugar donde se enciende o se apaga en iPhone y iPad.
+enum Visor3DEstilo {
+    /// Interruptor del estilo realista (gradería, butacas con forma, público, luz y escenario). `false`: el visor se ve como siempre en
+    /// toda la app. Se enciende cuando el paquete `Resources/Visor3D/visor3d.js` ya trae el dibujo cerrado por quien lo mantiene.
+    static let realista: Bool = false
+
+    /// Lo que el teléfono le pide a las apps pesadas.
+    struct Estado: Equatable {
+        /// Ajustes → Accesibilidad → Movimiento → Reducir movimiento.
+        var pideMenosMovimiento = false
+        /// El teléfono está caliente (`thermalState` serio o crítico).
+        var estaCaliente = false
+        /// Modo de bajo consumo (ahorro de energía).
+        var ahorraEnergia = false
+
+        /// Lo que pide el teléfono ahora mismo.
+        @MainActor
+        static func actual() -> Estado {
+            let termico: ProcessInfo.ThermalState = ProcessInfo.processInfo.thermalState
+            return Estado(
+                pideMenosMovimiento: UIAccessibility.isReduceMotionEnabled,
+                estaCaliente: termico == .serious || termico == .critical,
+                ahorraEnergia: ProcessInfo.processInfo.isLowPowerModeEnabled
+            )
+        }
+    }
+
+    /// La calidad con la que arranca el visor: la más baja que ya trae si el teléfono pide menos movimiento, está caliente o ahorra
+    /// energía; si no, `base`. El visor además baja solo si ve pocos cuadros por segundo.
+    static func calidad(base: CalidadVisor3D = .media, estado: Estado) -> CalidadVisor3D {
+        (estado.pideMenosMovimiento || estado.estaCaliente || estado.ahorraEnergia) ? .baja : base
+    }
+
+    /// `calidad(base:estado:)` con lo que pide el teléfono ahora mismo.
+    @MainActor
+    static func calidadActual(base: CalidadVisor3D = .media) -> CalidadVisor3D {
+        calidad(base: base, estado: .actual())
+    }
+}
+
 /// Una zona a la venta (la oferta del API). `zona` es el `zone` de la oferta: se une con el `slug` de la sección.
 struct ZonaPrecio3D: Equatable {
     var id: String
@@ -97,6 +138,10 @@ struct DatosVisor3D {
     /// La categoría del evento tal cual la manda la API (`EventCategory`: `MUSIC`, `COMEDY`, `SPORTS`…). Solo la lee el estilo realista
     /// del visor (quién sale en el escenario); con el estilo apagado no cambia nada de lo que se ve. Sin categoría no se manda el campo.
     var categoria: String? = nil
+    /// Dibujo realista del recinto (`Visor3DEstilo.realista`). Se manda solo cuando es `true`: sin el campo el visor dibuja como siempre.
+    var realista: Bool = false
+    /// El título del evento para la pantalla grande del escenario (solo la lee el estilo realista). Sin título no se manda nada.
+    var tituloEnPantalla: String? = nil
 
     /// Arma los datos del visor con lo que la app ya tiene de la compra: la respuesta de `GET discovery/events/{slug}`
     /// (de ahí salen el mapa `seatMap.snapshotData`, las ofertas y la moneda) y, si hay, la de
@@ -110,7 +155,8 @@ struct DatosVisor3D {
         modo: ModoVisor3D = .orbit,
         asientoId: String? = nil,
         capa: CapaVisor3D = .zonas,
-        zonaResaltada: String? = nil
+        zonaResaltada: String? = nil,
+        realista: Bool = Visor3DEstilo.realista
     ) -> DatosVisor3D? {
         guard let datos = eventoJson.data(using: .utf8),
               let evento = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any],
@@ -129,10 +175,13 @@ struct DatosVisor3D {
         let categoria: String? = (evento["category"] as? String)
             .map { (texto: String) -> String in texto.trimmingCharacters(in: .whitespacesAndNewlines) }
             .flatMap { (texto: String) -> String? in texto.isEmpty ? nil : texto }
+        let titulo: String? = (evento["title"] as? String)
+            .map { (texto: String) -> String in texto.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .flatMap { (texto: String) -> String? in texto.isEmpty ? nil : texto }
         return DatosVisor3D(
             seatMapJson: mapaJson, zonasPrecio: zonas, tema: tema, moneda: moneda, calidad: calidad, seleccion: seleccion,
             modo: modo, asientoId: asientoId, capa: capa, zonaResaltada: zonaResaltada, interactiveJson: interactivo,
-            categoria: categoria
+            categoria: categoria, realista: realista, tituloEnPantalla: titulo
         )
     }
 
@@ -162,6 +211,8 @@ struct DatosVisor3D {
         h.combine(paleta.rawValue)
         h.combine(zonaResaltada)
         h.combine(categoria)
+        h.combine(realista)
+        h.combine(tituloEnPantalla)
         return h.finalize()
     }
 
@@ -184,6 +235,10 @@ struct DatosVisor3D {
         if let asientoId { s += ",\"asientoId\":" + PuenteVisor3D.literal(asientoId) }
         if let zonaResaltada { s += ",\"zonaResaltada\":" + PuenteVisor3D.literal(zonaResaltada) }
         if let categoria { s += ",\"categoria\":" + PuenteVisor3D.literal(categoria) }
+        if realista {
+            s += ",\"realista\":true"
+            if let tituloEnPantalla { s += ",\"arte\":{\"titulo\":" + PuenteVisor3D.literal(tituloEnPantalla) + "}" }
+        }
         s += ",\"seleccion\":" + PuenteVisor3D.lista(seleccion)
         let zonas: [String] = zonasPrecio.map { z in
             var o = "{\"id\":" + PuenteVisor3D.literal(z.id) + ",\"zona\":" + PuenteVisor3D.literal(z.zona)

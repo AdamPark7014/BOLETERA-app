@@ -65,6 +65,8 @@ final class Vista3DDeFicha {
             return
         }
         tarea?.cancel()
+        // Calidad de arranque: la más baja que trae el visor si el teléfono pide menos movimiento, está caliente o ahorra energía.
+        let calidadDeArranque: CalidadVisor3D = Visor3DEstilo.calidadActual()
         activa = true
         cargando = true
         datos = nil
@@ -78,8 +80,8 @@ final class Vista3DDeFicha {
                 guard let texto = String(data: crudo, encoding: .utf8) else { return nil }
                 // «Desde tu asiento» abre ya mirando desde esa butaca; si no, el recinto entero.
                 return DatosVisor3D.desdeEvento(
-                    texto, interactiveJson: interactivo, tema: oscuro ? .noche : .marfil, seleccion: seleccion,
-                    modo: desdeAsiento == nil ? .orbit : .seat, asientoId: desdeAsiento
+                    texto, interactiveJson: interactivo, tema: oscuro ? .noche : .marfil, calidad: calidadDeArranque,
+                    seleccion: seleccion, modo: desdeAsiento == nil ? .orbit : .seat, asientoId: desdeAsiento
                 )
             }.value
             guard let self, !Task.isCancelled, self.activa else { return }

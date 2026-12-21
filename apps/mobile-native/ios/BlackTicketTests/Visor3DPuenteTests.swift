@@ -303,4 +303,52 @@ final class Visor3DPuenteTests: XCTestCase {
             XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "falta \(archivo) en el bundle")
         }
     }
+
+    // MARK: Estilo realista
+
+    func testElEstiloRealistaViajaSoloSiSePide() throws {
+        let sin = try objeto(try XCTUnwrap(DatosVisor3D(seatMapJson: seatMap).aJson()))
+        XCTAssertNil(sin["realista"])
+        XCTAssertNil(sin["arte"])
+        let con = try objeto(try XCTUnwrap(DatosVisor3D(seatMapJson: seatMap, realista: true, tituloEnPantalla: "Noche de \"Jazz\"").aJson()))
+        XCTAssertEqual(con["realista"] as? Bool, true)
+        XCTAssertEqual((con["arte"] as? [String: Any])?["titulo"] as? String, "Noche de \"Jazz\"")
+        // Sin título no se manda pantalla: el visor decide qué poner.
+        let sinTitulo = try objeto(try XCTUnwrap(DatosVisor3D(seatMapJson: seatMap, realista: true).aJson()))
+        XCTAssertEqual(sinTitulo["realista"] as? Bool, true)
+        XCTAssertNil(sinTitulo["arte"])
+        // El título solo cuenta con el estilo encendido.
+        let apagado = try objeto(try XCTUnwrap(DatosVisor3D(seatMapJson: seatMap, tituloEnPantalla: "X").aJson()))
+        XCTAssertNil(apagado["arte"])
+    }
+
+    func testEncenderElEstiloRearmaLaEscena() {
+        let a = DatosVisor3D(seatMapJson: seatMap)
+        var b = a
+        b.realista = true
+        XCTAssertNotEqual(a.claveCarga, b.claveCarga)
+        var c = b
+        c.tituloEnPantalla = "Otro"
+        XCTAssertNotEqual(b.claveCarga, c.claveCarga)
+    }
+
+    func testDesdeEventoLeeElTituloYPasaElInterruptor() throws {
+        let evento = #"{"title":"  Noche de Jazz ","category":"MUSIC","seatMap":{"snapshotData":{"name":"Teatro","sections":[]}},"offers":[]}"#
+        let encendido = try XCTUnwrap(DatosVisor3D.desdeEvento(evento, realista: true))
+        XCTAssertTrue(encendido.realista)
+        XCTAssertEqual(encendido.tituloEnPantalla, "Noche de Jazz")
+        let apagado = try XCTUnwrap(DatosVisor3D.desdeEvento(evento, realista: false))
+        XCTAssertFalse(apagado.realista)
+        let o = try objeto(try XCTUnwrap(apagado.aJson()))
+        XCTAssertNil(o["realista"])
+    }
+
+    func testElVisorArrancaConLaCalidadMasBajaSiElTelefonoLoPide() {
+        XCTAssertEqual(Visor3DEstilo.calidad(base: .media, estado: .init()), .media)
+        XCTAssertEqual(Visor3DEstilo.calidad(base: .alta, estado: .init()), .alta)
+        XCTAssertEqual(Visor3DEstilo.calidad(base: .media, estado: .init(pideMenosMovimiento: true)), .baja)
+        XCTAssertEqual(Visor3DEstilo.calidad(base: .alta, estado: .init(estaCaliente: true)), .baja)
+        XCTAssertEqual(Visor3DEstilo.calidad(base: .media, estado: .init(ahorraEnergia: true)), .baja)
+        XCTAssertEqual(Visor3DEstilo.calidad(base: .baja, estado: .init(estaCaliente: true, ahorraEnergia: true)), .baja)
+    }
 }
