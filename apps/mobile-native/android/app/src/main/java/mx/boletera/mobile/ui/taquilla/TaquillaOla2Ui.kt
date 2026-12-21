@@ -334,7 +334,8 @@ internal fun AvisoAnulado(texto: String, onCerrar: () -> Unit) {
 internal fun HojaVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
     val piel = LocalPiel.current
     val metodo = etiquetaDeMetodoDeVenta(v, vm.mixtoDe(v.orderId)) ?: "—"
-    val efectivo = v.metodo == "CASH" && !v.cortesia && vm.mixtoDe(v.orderId) == null
+    // Mixta o no, la decide el servidor (`paymentParts`); la marca de este teléfono solo cuando no manda partes.
+    val efectivo = v.metodo == "CASH" && !v.cortesia && mixtoDeVenta(v, vm.mixtoDe(v.orderId)) == null
     HojaInferior(onCerrar = { vm.elegirVenta(null) }, pie = { BotonContorno("Cerrar", { vm.elegirVenta(null) }) }) {
         Texto("Venta", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
         Folio(v.folio, Modifier.fillMaxWidth(), color = piel.tintaSuave, peso = FontWeight.Normal)

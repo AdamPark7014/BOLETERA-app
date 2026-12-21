@@ -303,7 +303,10 @@ data class PosVentaReciente(
     val boletos: Int,
     val creada: String?,
     val cortesia: Boolean,
-    /** Partes del pago (`paymentParts` del API): método y monto. Vacío si el API no las manda. */
+    /**
+     * Partes del pago (`paymentParts` del API, 21-12-2026): método y monto. Una venta normal trae una sola parte con todo el total, la
+     * mixta dos (efectivo y tarjeta) y la cortesía ninguna. Vacío también si el API es anterior: ahí solo vale la marca local.
+     */
     val partes: List<Pair<String, Double>> = emptyList(),
     /** Correo real del comprador (`buyerEmail`); null si la venta se hizo sin correo o el API es anterior. */
     val correo: String? = null,
@@ -925,7 +928,8 @@ class TaquillaLocal(context: Context) {
 
     /**
      * Cuánto fue en efectivo y cuánto con tarjeta en una venta mixta de este teléfono. El API de «Últimas ventas» marca
-     * la orden como CASH aunque parte sea tarjeta; mientras no mande `paymentParts`, esto evita rotularla «Efectivo».
+     * la orden como CASH aunque parte sea tarjeta; con `paymentParts` manda el servidor ([mixtoDeVenta]) y esta marca solo
+     * vale cuando no hay partes del servidor (sin señal o un API anterior).
      */
     fun guardarMixto(orderId: String, efectivo: Double, tarjeta: Double) {
         prefs.edit().putString("mixto:$orderId", "$efectivo|$tarjeta").apply()
@@ -940,14 +944,26 @@ class TaquillaLocal(context: Context) {
 }
 
 /**
+ * Cuánto fue en efectivo y cuánto con tarjeta de una venta mixta; null si no lo es. Manda el servidor: si trae partes
+ * (`paymentParts`) ellas dicen si es mixta y la marca de este teléfono se ignora, también cuando dice otra cosa. La marca
+ * local solo vale cuando el servidor no mandó partes (sin señal, o un API anterior que marca la mixta como CASH).
+ */
+fun mixtoDeVenta(v: PosVentaReciente, mixtoLocal: Pair<Double, Double>? = null): Pair<Double, Double>? {
+    if (v.cortesia) return null
+    val efectivo = v.partes.filter { it.first == "CASH" }.sumOf { it.second }
+    val tarjeta = v.partes.filter { it.first == "CARD" }.sumOf { it.second }
+    if (efectivo > 0.004 && tarjeta > 0.004) return efectivo to tarjeta
+    if (v.partes.isNotEmpty()) return null
+    return mixtoLocal?.takeIf { it.first > 0.004 && it.second > 0.004 }
+}
+
+/**
  * Cómo se rotula una venta en «Últimas ventas» (TQ-G4): su método REAL, con el mixto como mixto («Mixto · $100 ef. + $467
- * tj.»). Primero lo que diga el API (`paymentParts`); si no lo manda, lo que anotó este teléfono al cobrar.
+ * tj.»). Primero lo que diga el API (`paymentParts`); si no lo manda, lo que anotó este teléfono al cobrar ([mixtoDeVenta]).
  */
 fun etiquetaDeMetodoDeVenta(v: PosVentaReciente, mixtoLocal: Pair<Double, Double>? = null): String? {
     if (v.cortesia) return "Cortesía"
-    val efectivo = v.partes.filter { it.first == "CASH" }.sumOf { it.second }
-    val tarjeta = v.partes.filter { it.first == "CARD" }.sumOf { it.second }
-    val mixto = if (efectivo > 0.004 && tarjeta > 0.004) efectivo to tarjeta else mixtoLocal?.takeIf { it.first > 0.004 && it.second > 0.004 }
+    val mixto = mixtoDeVenta(v, mixtoLocal)
     if (mixto != null) return "Mixto · ${billete(mixto.first)} ef. + ${billete(mixto.second)} tj."
     return when (v.metodo) {
         "CARD" -> "Tarjeta"
