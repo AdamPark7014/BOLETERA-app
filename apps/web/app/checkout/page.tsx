@@ -2,11 +2,20 @@
 
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  Suspense,
+  forwardRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { flushSync } from 'react-dom';
 import Image from 'next/image';
-import { Field, StageArt, TicketState, formatTicketAmount } from '@boletera/ui';
+import { formatEventDate, formatTicketAmount, formatTime } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
-import { HoldStickyBar } from '@/components/HoldStickyBar';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
 import { authHeaders, getStoredUser } from '@/lib/auth';
 import {
@@ -20,13 +29,18 @@ import { describeSeats } from '@/components/seatmap/seat-labels';
 import {
   formatCountdown,
   isDeferredMethod,
+  paymentWindowNotice,
   secondsUntil,
   type PaymentMethodId,
 } from '@/lib/payment-window';
 import { releaseHolds } from '@/lib/release-holds';
-import { shortWhen } from '@/lib/event-display';
-import styles from './checkout.module.scss';
-import methodStyles from './checkout-methods.module.scss';
+import p from './pago.module.scss';
+import t from '@/components/tienda/tienda.module.scss';
+import { Icono } from '@/components/tienda/Icono';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
+import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
+import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
+import { inicialesDe, lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import {
   fetchCartPricingResult,
   pricingTotal,
@@ -131,6 +145,46 @@ function validate(name: string, email: string, phone: string): FieldErrors {
   return errors;
 }
 
+/** Campo de texto de la tienda: etiqueta arriba, error debajo y ligado por `aria-describedby`. */
+const Campo = forwardRef<
+  HTMLInputElement,
+  {
+    id: string;
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    error?: string;
+    type?: string;
+    autoComplete?: string;
+    placeholder?: string;
+  }
+>(function Campo(
+  { id, label, value, onChange, error, type = 'text', autoComplete, placeholder },
+  ref
+) {
+  return (
+    <div className={p.campo} data-error={error ? '' : undefined}>
+      <label htmlFor={id}>{label}</label>
+      <input
+        ref={ref}
+        id={id}
+        type={type}
+        value={value}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error ? (
+        <p id={`${id}-error`} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+});
+
 function CheckoutForm() {
   const params = useSearchParams();
   const router = useRouter();
@@ -189,11 +243,14 @@ function CheckoutForm() {
   const [promoMsg, setPromoMsg] = useState<string | null>(null);
   const [promoValid, setPromoValid] = useState(false);
   const [promoChecking, setPromoChecking] = useState(false);
-  const [promoOpen, setPromoOpen] = useState(false);
   const [method, setMethod] = useState<PaymentMethodId>('CARD');
   /** Meses sin intereses (solo tarjeta y total ≥ umbral). Viaja al PaymentIntent. */
   const [installments, setInstallments] = useState<number>(1);
-  const [holdWarn, setHoldWarn] = useState(false);
+  /** Hay sesión iniciada: el comprador se ve como tarjeta y los campos se abren con «Editar». */
+  const [cuenta, setCuenta] = useState(false);
+  const [editarDatos, setEditarDatos] = useState(false);
+  const [tono, setTono] = useState({ h: 38, k: 1 });
+  const [tiempoInicial, setTiempoInicial] = useState(0);
   const [loading, setLoading] = useState(false);
   const [pricing, setPricing] = useState<CartPricing | null>(null);
   const [pricingLoading, setPricingLoading] = useState(false);
@@ -217,10 +274,8 @@ function CheckoutForm() {
   }, [holdExpired]);
   const [gatewayInfo, setGatewayInfo] = useState<GatewayInfo | null>(null);
   const [offered, setOffered] = useState<PaymentMethodId[] | null>(null);
-  const [msiConfig, setMsiConfig] = useState<{ minTotal: number; plans: number[] }>({
-    minTotal: 1500,
-    plans: [1, 3, 6, 9, 12],
-  });
+  // Meses sin intereses: solo se ofrecen cuando el API los confirma; sin respuesta no se inventan planes.
+  const [msiConfig, setMsiConfig] = useState<{ minTotal: number; plans: number[] } | null>(null);
   const [eventImage, setEventImage] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -237,10 +292,9 @@ function CheckoutForm() {
         const plans = Array.isArray(data.plans)
           ? data.plans.map(Number).filter((n: number) => [1, 3, 6, 9, 12].includes(n))
           : [];
-        setMsiConfig({
-          minTotal: Number.isFinite(minTotal) && minTotal > 0 ? minTotal : 1500,
-          plans: plans.length ? plans : [1, 3, 6, 9, 12],
-        });
+        if (Number.isFinite(minTotal) && minTotal > 0 && plans.length) {
+          setMsiConfig({ minTotal, plans });
+        }
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -262,8 +316,12 @@ function CheckoutForm() {
   useEffect(() => {
     const storedUser = getStoredUser();
     if (!storedUser) return;
-    setName((current) => current || `${storedUser.firstName} ${storedUser.lastName}`.trim());
+    setCuenta(true);
+    const nombre = `${storedUser.firstName} ${storedUser.lastName}`.trim();
+    setName((current) => current || nombre);
     setEmail((current) => current || storedUser.email);
+    // Sesión sin nombre o sin correo: los campos se abren desde el inicio y siguen abiertos mientras se escribe.
+    if (!nombre || !storedUser.email) setEditarDatos(true);
   }, []);
 
   useEffect(() => {
@@ -299,6 +357,7 @@ function CheckoutForm() {
           data: {
             image?: string | null;
             bannerImage?: string | null;
+            artwork?: ArteEvento | null;
             buyerTypes?: PublicBuyerType[];
             offers?: {
               id: string;
@@ -310,6 +369,7 @@ function CheckoutForm() {
         ) => {
           if (!data) return;
           setEventImage(data.image || data.bannerImage || null);
+          setTono(tonoDe(data.artwork ?? null));
           setBuyerTypes(data.buyerTypes ?? []);
           setZoneInfo(
             Object.fromEntries(
@@ -443,6 +503,22 @@ function CheckoutForm() {
     methodRefs.current[next]?.focus();
   }
 
+  /** «Editar» abre los campos; «Listo» solo los pliega si lo escrito es válido (si no, deja ver el error). */
+  function alternarDatos() {
+    if (!editarDatos) {
+      setEditarDatos(true);
+      return;
+    }
+    const errors = validate(name, email, phone);
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
+      setShowErrors(true);
+      focusFirstError(errors);
+      return;
+    }
+    setEditarDatos(false);
+  }
+
   function handleHoldExpired() {
     setHoldExpired(true);
     // El hold ya no vale en el servidor: dejar la entrada en el carrito solo
@@ -455,6 +531,8 @@ function CheckoutForm() {
     setFieldErrors(errors);
     setShowErrors(true);
     if (Object.keys(errors).length) {
+      // Con sesión los campos pueden estar plegados: se abren y se montan antes de llevarles el foco.
+      flushSync(() => setEditarDatos(true));
       focusFirstError(errors);
       return;
     }
@@ -605,15 +683,26 @@ function CheckoutForm() {
   const total = quotedTotal ?? pricingTotal(pricing);
   const remain = secondsUntil(expiresAt);
   void tick;
+  useEffect(() => {
+    if (tiempoInicial === 0 && remain > 0) setTiempoInicial(remain);
+  }, [remain, tiempoInicial]);
+  // El reloj llegó a cero: se marca vencido (lo que antes hacía la barra del apartado) y el aviso se lleva a la vista.
+  useEffect(() => {
+    if (expiresAt && remain <= 0 && !holdExpired) setHoldExpired(true);
+  }, [expiresAt, remain, holdExpired]);
   const expired = holdExpired || (Boolean(expiresAt) && remain <= 0);
+  const holdWarn = !expired && Boolean(expiresAt) && remain <= 120;
   const canPay =
     !loading && !expired && holdIds.length > 0 && offered != null && offered.includes(method);
   const deferred = isDeferredMethod(method);
   const payAmount = priceChange ? priceChange.to : total;
   const payLabel = deferred ? 'Generar referencia' : `Pagar ${formatTicketAmount(payAmount)}`;
-  const discount = pricing ? Number(pricing.discount) || 0 : 0;
   const ticketCount = holdIds.length;
-  const when = cartItem?.startsAt ? shortWhen(cartItem.startsAt) : null;
+  const fecha = cartItem?.startsAt ? formatEventDate(cartItem.startsAt) : null;
+  const hora = cartItem?.startsAt ? formatTime(cartItem.startsAt) : null;
+  const pagarDeshabilitado = !canPay || !pricing || pricingLoading || !!typeError;
+  // El aro del reloj se vacía desde el tiempo que había al abrir esta pantalla.
+  const aro = tiempoInicial ? Math.max(0, Math.min(100, (remain / tiempoInicial) * 100)) : 100;
 
   function dropHold() {
     releaseHolds(holdIds);
@@ -623,223 +712,340 @@ function CheckoutForm() {
 
   const backHref = cartItem?.slug ? `/events/${cartItem.slug}` : '/';
 
-  const payButton = (
-    <button
-      type="button"
-      className={styles.payButton}
-      disabled={!canPay || !pricing || pricingLoading || !!typeError}
-      onClick={() => void pay()}
-    >
-      {loading ? 'Procesando…' : payLabel}
-    </button>
-  );
-
   // Sin apartado no hay nada que pagar: un estado claro con salida, nunca
   // un formulario con «Pagar $0.00».
   if (holdIds.length === 0) {
     return (
       <>
         <SiteHeader />
-        <main id="contenido" tabIndex={-1} className={styles.page}>
-          <TicketState
-            title="No tienes un apartado activo"
-            body="Elige tus asientos y aquí verás tu pago."
-            minHeight={420}
-            action={
-              <Link href="/" className={styles.emptyAction}>
+        <TiendaRaiz tono={tono}>
+          <main id="contenido" tabIndex={-1} className={`${t.envoltura} ${p.sinApartado}`}>
+            <section className={`${t.tarjeta} ${p.sinApartadoTarjeta}`}>
+              <h1>No tienes un apartado activo</h1>
+              <p>Elige tus asientos y aquí verás tu pago.</p>
+              <Link href="/" className={`${t.btn} ${t.lg} ${t.tinta}`}>
                 Ver cartelera
               </Link>
-            }
-          />
-        </main>
+            </section>
+          </main>
+        </TiendaRaiz>
       </>
     );
   }
 
-  const msiThreshold = msiConfig.minTotal;
-  const showMsi = method === 'CARD' && payAmount >= msiThreshold;
-  const msiPlans = msiConfig.plans;
+  const showMsi = method === 'CARD' && msiConfig != null && payAmount >= msiConfig.minTotal;
+  const msiPlans = msiConfig?.plans ?? [];
+  const zonasTexto = [
+    ...seatInfo.groups.map((group) => group.zone),
+    ...zoneLabels.map((z) => z.replace(/ ×\d+$/, '')),
+  ];
+  const zonaUnica = [...new Set(zonasTexto)];
+  const lineaBase = `${ticketCount} ${ticketCount === 1 ? 'boleto' : 'boletos'}${zonaUnica.length === 1 ? ` · ${zonaUnica[0]}` : ''}`;
+  const iniciales = inicialesDe(name);
+  const lineas = lineasDeCotizacion(
+    pricing,
+    lineaBase,
+    `Descuento incluido${promo.trim() ? ` · ${promo.trim().toUpperCase()}` : ''}`
+  );
+  const camposVisibles = !cuenta || editarDatos;
 
   return (
     <>
       <SiteHeader compact />
-      <HoldStickyBar
-        expiresAt={expiresAt}
-        onExpire={() => setHoldExpired(true)}
-        onWarn={() => setHoldWarn(true)}
-        warnSeconds={120}
-        className={styles.holdBarDesk}
-      />
-      <div className={styles.steps}>
-        <div className={styles.stepsInner}>
-          <Link href={backHref} className={styles.back} aria-label="Volver al evento">
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
+      <TiendaRaiz tono={tono}>
+        <main id="contenido" tabIndex={-1} className={p.pagina}>
+          <div className={`${t.envoltura} ${p.cab}`}>
+            <Link
+              href={backHref}
+              className={`${t.ibtn} ${p.atras}`}
+              aria-label="Volver a elegir lugares"
             >
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </Link>
-          <ol className={styles.crumbs} aria-label="Pasos de la compra">
-            <li>Asientos</li>
-            <li aria-current="step">Pago</li>
-            <li>Boletos</li>
-          </ol>
-          <span
-            className={styles.clock}
-            role="timer"
-            aria-label="Tiempo de apartado"
-            data-warn={!expired && remain <= 120 ? '' : undefined}
-          >
-            {expired ? '00:00' : formatCountdown(remain)}
-          </span>
-        </div>
-      </div>
-
-      <main id="contenido" tabIndex={-1} className={styles.page}>
-        <h1 className="sr-only">Pago</h1>
-        {holdWarn && !expired ? (
-          <p className={styles.warn} role="status">
-            Quedan menos de 2 minutos de apartado. Termina el pago o tus lugares se liberan.
-          </p>
-        ) : null}
-        <div className={styles.grid}>
-          <div className={styles.mainCol}>
-            <section className={styles.eventCard} aria-label="Tu compra">
-              <span className={styles.thumb}>
-                {eventImage ? (
-                  <Image src={eventImage} alt="" fill sizes="72px" className={styles.cover} />
-                ) : (
-                  <StageArt
-                    seed={cartItem?.slug ?? eventId}
-                    fade={false}
-                    className={styles.cover}
-                  />
-                )}
+              <Icono nombre="atras" tam={22} />
+            </Link>
+            <div className={p.cabTxt}>
+              <h1>Pago</h1>
+              <p>Revisa tu compra y elige cómo pagar</p>
+            </div>
+            <ol className={p.pasos} aria-label="Pasos de la compra">
+              <li data-ok="">
+                <b>
+                  <Icono nombre="check" tam={14} />
+                </b>
+                Lugares
+              </li>
+              <li data-on="" aria-current="step">
+                <b>2</b>Pago
+              </li>
+              <li>
+                <b>3</b>Boletos
+              </li>
+            </ol>
+            <div
+              className={p.reloj}
+              role="timer"
+              aria-label="Tiempo para pagar"
+              data-warn={holdWarn ? '' : undefined}
+              data-vencido={expired ? '' : undefined}
+            >
+              <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+                <circle
+                  cx="13"
+                  cy="13"
+                  r="10.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity=".25"
+                  strokeWidth="3"
+                />
+                <circle
+                  cx="13"
+                  cy="13"
+                  r="10.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  pathLength="100"
+                  strokeDasharray={`${aro} 100`}
+                  transform="rotate(-90 13 13)"
+                />
+              </svg>
+              <span>
+                <small>Tiempo para pagar</small>
+                <b>{expired ? '00:00' : formatCountdown(remain)}</b>
               </span>
-              <span className={styles.eventCopy}>
-                <strong className={styles.eventTitle}>
-                  {cartItem?.eventTitle ?? 'Tu apartado'}
-                </strong>
-                <span className={styles.muted}>
-                  {[when, cartItem?.venueName].filter(Boolean).join(' · ')}
-                </span>
-                <span className={styles.seats}>
-                  {ticketCount} {ticketCount === 1 ? 'boleto' : 'boletos'}
-                  {!seatLabels.length && zoneLabels.length ? ` · ${zoneLabels.join(' · ')}` : ''}
-                </span>
-                {seatInfo.groups.map((group) => (
-                  <span key={group.zone} className={styles.seatGroup}>
-                    <span>{group.zone}</span>
-                    <span>{group.rows.join(' · ')}</span>
-                  </span>
-                ))}
-                {seatInfo.others.length ? (
-                  <span className={styles.seatGroup}>
-                    <span>{seatInfo.others.join(' · ')}</span>
-                  </span>
-                ) : null}
-                {seatInfo.note ? <span className={styles.seatNote}>{seatInfo.note}</span> : null}
-              </span>
-            </section>
+            </div>
+          </div>
 
-            {buyerTypes.length && !expired ? (
-              <BuyerTypePicker
-                lines={pickerLines}
-                types={buyerTypes}
-                value={buyerTypeLines}
-                onChange={(next) => {
-                  setTypeError(null);
-                  setBuyerTypeLines(next);
-                }}
-                error={typeError}
-                disabled={loading}
-              />
-            ) : null}
-
-            {expired ? (
-              <div className={styles.alert} role="alert" ref={expiredRef}>
+          {holdWarn ? (
+            <div className={t.envoltura}>
+              <p className={p.aviso} role="status">
+                Quedan menos de 2 minutos de apartado. Termina el pago o tus lugares se liberan.
+              </p>
+            </div>
+          ) : null}
+          {expired ? (
+            <div className={t.envoltura}>
+              <div className={p.alerta} role="alert" ref={expiredRef}>
                 <strong>El apartado venció.</strong>
                 <span>Tus lugares se liberaron. Vuelve al evento y elige de nuevo.</span>
-                <Link href={backHref} className={styles.alertLink}>
+                <Link href={backHref} className={p.alertaLink}>
                   Volver al evento
                 </Link>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            <section className={styles.block} aria-labelledby="datos-title">
-              <h2 className={styles.label} id="datos-title">
-                Tus datos
-              </h2>
-              <Field
-                ref={nameRef}
-                label="Nombre en el boleto"
-                value={name}
-                autoComplete="name"
-                onChange={(event) => {
-                  setName(event.target.value);
-                  if (showErrors) setFieldErrors(validate(event.target.value, email, phone));
-                }}
-                error={showErrors ? fieldErrors.name : undefined}
-              />
-              <Field
-                ref={emailRef}
-                label="Correo"
-                type="email"
-                value={email}
-                autoComplete="email"
-                placeholder="nombre@dominio.com"
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  if (showErrors) setFieldErrors(validate(name, event.target.value, phone));
-                }}
-                error={showErrors ? fieldErrors.email : undefined}
-              />
-              <Field
-                ref={phoneRef}
-                label="Teléfono (opcional)"
-                type="tel"
-                value={phone}
-                autoComplete="tel"
-                placeholder="10 dígitos"
-                onChange={(event) => {
-                  setPhone(event.target.value);
-                  if (showErrors) setFieldErrors(validate(name, email, event.target.value));
-                }}
-                error={showErrors ? fieldErrors.phone : undefined}
-              />
-              {!promoOpen && !promoValid ? (
-                <button
-                  type="button"
-                  className={styles.promoToggle}
-                  onClick={(event) => {
-                    setPromoOpen(true);
-                    // En el teléfono el campo se abría bajo la barra de «Pagar»: se trae a la vista y se enfoca.
-                    const anchor = event.currentTarget.parentElement;
-                    requestAnimationFrame(() => {
-                      const input = anchor?.querySelector<HTMLInputElement>(
-                        `.${styles.promo} input`
-                      );
-                      input?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                      input?.focus({ preventScroll: true });
-                    });
+          <div className={`${t.envoltura} ${p.grilla}`}>
+            <form
+              id="form-pago"
+              className={p.form}
+              noValidate
+              onKeyDown={(event) => {
+                // Enter en un campo no cobra: pagar es un toque deliberado en el botón (sobre todo con un cambio de total pendiente).
+                if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+                  event.preventDefault();
+                }
+              }}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!pagarDeshabilitado) void pay();
+              }}
+            >
+              {buyerTypes.length && !expired ? (
+                <BuyerTypePicker
+                  lines={pickerLines}
+                  types={buyerTypes}
+                  value={buyerTypeLines}
+                  onChange={(next) => {
+                    setTypeError(null);
+                    setBuyerTypeLines(next);
                   }}
-                >
-                  ¿Tienes un código?
-                </button>
+                  error={typeError}
+                  disabled={loading}
+                />
               ) : null}
-              {promoOpen || promoValid ? (
-                <div className={styles.promo}>
-                  <Field
-                    label="Código de descuento"
+
+              <section className={`${p.tarjeta} ${p.comprador}`} aria-labelledby="datos-title">
+                <h2 className={camposVisibles && !cuenta ? p.titulo : t.srOnly} id="datos-title">
+                  Tus datos
+                </h2>
+                {cuenta ? (
+                  <div className={p.cuenta}>
+                    <span className={p.avatar} aria-hidden="true">
+                      {iniciales || '·'}
+                    </span>
+                    <span className={p.cuentaTxt}>
+                      <b>{name.trim() || 'Tu cuenta'}</b>
+                      <span>{email.trim()}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className={p.editar}
+                      aria-expanded={camposVisibles}
+                      onClick={alternarDatos}
+                    >
+                      {camposVisibles ? 'Listo' : 'Editar'}
+                    </button>
+                  </div>
+                ) : null}
+                {camposVisibles ? (
+                  <div className={p.campos}>
+                    <Campo
+                      ref={nameRef}
+                      id="pago-nombre"
+                      label="Nombre en el boleto"
+                      value={name}
+                      autoComplete="name"
+                      onChange={(value) => {
+                        setName(value);
+                        if (showErrors) setFieldErrors(validate(value, email, phone));
+                      }}
+                      error={showErrors ? fieldErrors.name : undefined}
+                    />
+                    <Campo
+                      ref={emailRef}
+                      id="pago-correo"
+                      label="Correo"
+                      type="email"
+                      value={email}
+                      autoComplete="email"
+                      placeholder="nombre@dominio.com"
+                      onChange={(value) => {
+                        setEmail(value);
+                        if (showErrors) setFieldErrors(validate(name, value, phone));
+                      }}
+                      error={showErrors ? fieldErrors.email : undefined}
+                    />
+                    <Campo
+                      ref={phoneRef}
+                      id="pago-telefono"
+                      label="Teléfono (opcional)"
+                      type="tel"
+                      value={phone}
+                      autoComplete="tel"
+                      placeholder="10 dígitos"
+                      onChange={(value) => {
+                        setPhone(value);
+                        if (showErrors) setFieldErrors(validate(name, email, value));
+                      }}
+                      error={showErrors ? fieldErrors.phone : undefined}
+                    />
+                  </div>
+                ) : null}
+                <p className={p.destino}>
+                  <Icono nombre="paloma" tam={18} />
+                  {cuenta
+                    ? 'Tus boletos aparecerán en Mis boletos.'
+                    : 'Tu orden queda ligada a este correo.'}
+                </p>
+              </section>
+
+              <section className={p.tarjeta} aria-labelledby="pago-title">
+                <h2 className={p.titulo} id="pago-title">
+                  Método de pago
+                </h2>
+                {offered == null ? (
+                  <div className={p.esqueleto} aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                ) : null}
+                {offered != null && visibleMethods.length === 0 ? (
+                  <p className={p.suave}>No hay un método de pago disponible para esta función.</p>
+                ) : null}
+                {visibleMethods.length > 0 ? (
+                  <div className={p.metodos} role="radiogroup" aria-labelledby="pago-title">
+                    {visibleMethods.map((item, index) => {
+                      const active = method === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          tabIndex={active ? 0 : -1}
+                          ref={(element) => {
+                            methodRefs.current[index] = element;
+                          }}
+                          onKeyDown={(event) => onMethodKeyDown(event, index)}
+                          onClick={() => setMethod(item.id)}
+                          className={p.metodo}
+                        >
+                          <IconoModulo
+                            id={
+                              item.id === 'CARD' ? 'tarjeta' : item.id === 'SPEI' ? 'spei' : 'oxxo'
+                            }
+                            tam={56}
+                            className={p.metodoIco}
+                          />
+                          <span className={p.metodoTxt}>
+                            <strong>{item.label}</strong>
+                            <small>{item.detail}</small>
+                          </span>
+                          <span className={p.metodoCuando}>{item.when}</span>
+                          <span className={p.radio} aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                {visibleMethods.length > 0 && !(gatewayInfo?.demo && method === 'CARD') ? (
+                  <p className={p.nota}>
+                    <Icono nombre="info" tam={18} />
+                    <span>{paymentWindowNotice(method)}</span>
+                  </p>
+                ) : null}
+                {gatewayInfo?.demo ? (
+                  <p className={p.demo}>Modo demostración: no se hace ningún cargo.</p>
+                ) : null}
+                {showMsi ? (
+                  <div className={p.msi} role="group" aria-label="Meses sin intereses">
+                    <p className={p.subtitulo}>Meses sin intereses</p>
+                    <div className={p.msiPlanes}>
+                      {msiPlans.map((plan) => {
+                        const perMonth = payAmount / plan;
+                        const active = installments === plan;
+                        return (
+                          <button
+                            key={plan}
+                            type="button"
+                            className={p.msiPlan}
+                            aria-pressed={active}
+                            onClick={() => setInstallments(plan)}
+                          >
+                            <strong>{plan === 1 ? 'De contado' : `${plan} meses`}</strong>
+                            <span>
+                              {plan === 1
+                                ? formatTicketAmount(payAmount)
+                                : `${formatTicketAmount(perMonth)} / mes`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className={p.suave}>
+                      El plan se guarda con tu pago. Si el banco no ofrece MSI en este comercio, se
+                      cobra de contado.
+                    </p>
+                  </div>
+                ) : null}
+
+                <div className={p.codigo}>
+                  <label htmlFor="pago-codigo">
+                    <Icono nombre="etiqueta" tam={18} />
+                    Código
+                  </label>
+                  <input
+                    id="pago-codigo"
+                    type="text"
                     value={promo}
                     disabled={promoChecking}
                     autoComplete="off"
+                    placeholder="Código de descuento"
+                    aria-invalid={promoMsg && !promoValid ? true : undefined}
+                    aria-describedby={promoMsg ? 'pago-codigo-msg' : undefined}
                     onChange={(event) => {
                       setPromo(event.target.value.toUpperCase());
                       setPromoValid(false);
@@ -851,192 +1057,190 @@ function CheckoutForm() {
                         void validatePromo();
                       }
                     }}
-                    error={promoMsg && !promoValid ? promoMsg : undefined}
                   />
                   <button
                     type="button"
-                    className={styles.apply}
+                    className={`${t.btn} ${t.linea} ${t.sm}`}
                     disabled={!promo.trim() || promoChecking}
                     onClick={() => void validatePromo()}
                   >
                     {promoChecking ? 'Validando…' : 'Aplicar'}
                   </button>
                 </div>
-              ) : null}
-              {promoValid && promoMsg ? (
-                <p className={styles.ok} role="status">
-                  {promoMsg}
-                </p>
-              ) : null}
-            </section>
-
-            <section className={styles.block} aria-labelledby="pago-title">
-              <h2 className={styles.label} id="pago-title">
-                Pago
-              </h2>
-              {offered == null ? (
-                <div className={styles.methodsSkeleton} aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-              ) : null}
-              {offered != null && visibleMethods.length === 0 ? (
-                <p className={styles.muted}>
-                  No hay un método de pago disponible para esta función.
-                </p>
-              ) : null}
-              {visibleMethods.length > 0 ? (
-                <div className={methodStyles.methods} role="radiogroup" aria-label="Método de pago">
-                  {visibleMethods.map((item, index) => {
-                    const active = method === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        tabIndex={active ? 0 : -1}
-                        ref={(element) => {
-                          methodRefs.current[index] = element;
-                        }}
-                        onKeyDown={(event) => onMethodKeyDown(event, index)}
-                        onClick={() => setMethod(item.id)}
-                        className={methodStyles.method}
-                      >
-                        <span className={styles.radio} aria-hidden="true" />
-                        <span className={methodStyles.methodCopy}>
-                          <strong>{item.label}</strong>
-                          <small>{item.detail}</small>
-                        </span>
-                        <span className={methodStyles.methodWhen}>{item.when}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-              {gatewayInfo?.demo ? (
-                <p className={styles.demo}>Modo demostración: no se hace ningún cargo.</p>
-              ) : null}
-              {showMsi ? (
-                <div className={styles.msi} role="group" aria-label="Meses sin intereses">
-                  <p className={styles.label}>Meses sin intereses</p>
-                  <div className={styles.msiPlans}>
-                    {msiPlans.map((plan) => {
-                      const perMonth = payAmount / plan;
-                      const active = installments === plan;
-                      return (
-                        <button
-                          key={plan}
-                          type="button"
-                          className={styles.msiPlan}
-                          aria-pressed={active}
-                          onClick={() => setInstallments(plan)}
-                        >
-                          <strong>{plan === 1 ? 'De contado' : `${plan} meses`}</strong>
-                          <span>
-                            {plan === 1
-                              ? formatTicketAmount(payAmount)
-                              : `${formatTicketAmount(perMonth)} / mes`}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className={styles.muted}>
-                    El plan se guarda con tu pago. Si el banco no ofrece MSI en este comercio, se
-                    cobra de contado.
+                {promoMsg ? (
+                  <p
+                    id="pago-codigo-msg"
+                    className={promoValid ? p.ok : p.error}
+                    role={promoValid ? 'status' : 'alert'}
+                  >
+                    {promoMsg}
                   </p>
+                ) : null}
+              </section>
+
+              <section className={p.tarjeta} aria-label="Resumen del pago">
+                <h2 className={p.titulo}>Resumen</h2>
+                <dl className={p.lineas}>
+                  {lineas.length ? (
+                    lineas.map((linea) => (
+                      <div key={linea.clave} data-info={linea.informativa ? '' : undefined}>
+                        <dt>{linea.texto}</dt>
+                        <dd>{formatTicketAmount(linea.valor)}</dd>
+                      </div>
+                    ))
+                  ) : (
+                    <div>
+                      <dt>{lineaBase}</dt>
+                      <dd>…</dd>
+                    </div>
+                  )}
+                </dl>
+                <div className={p.total}>
+                  <span>
+                    <b>Total a pagar</b>
+                    <small>Incluye cargos e IVA</small>
+                  </span>
+                  <strong aria-live="polite">
+                    {pricing ? formatTicketAmount(payAmount) : '…'}
+                  </strong>
+                </div>
+              </section>
+
+              {priceChange ? (
+                <p className={p.aviso} role="status">
+                  El total cambió de {formatTicketAmount(priceChange.from)} a{' '}
+                  {formatTicketAmount(priceChange.to)}. Toca pagar otra vez para confirmar.
+                </p>
+              ) : null}
+              {failure && !expired ? (
+                <div className={p.alerta} role="alert" ref={failureRef}>
+                  <span>
+                    {failure.kind === 'network'
+                      ? 'No se guardó. Revisa la conexión.'
+                      : failure.message}
+                  </span>
+                  {failure.kind === 'network' ? (
+                    <button type="button" className={p.alertaLink} onClick={() => void pay()}>
+                      Reintentar
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
-            </section>
+
+              <button
+                type="submit"
+                className={`${t.btn} ${t.lg} ${t.tinta} ${t.bloque} ${p.pagar}`}
+                disabled={pagarDeshabilitado}
+              >
+                <Icono nombre="candado" tam={20} />
+                {loading ? 'Procesando…' : payLabel}
+              </button>
+              <p className={p.terminos}>
+                Al pagar aceptas los <Link href="/terminos">términos de compra</Link> y la{' '}
+                <Link href="/terminos#reembolsos">política de reembolso</Link>.
+              </p>
+              <button type="button" className={p.soltar} onClick={dropHold}>
+                Cancelar y liberar asientos
+              </button>
+            </form>
+
+            <aside className={p.boletoCol} aria-label="Tu boleto">
+              <div className={p.boleto}>
+                <div className={p.boletoImg}>
+                  {eventImage ? (
+                    <Image src={eventImage} alt="" fill sizes="(max-width: 1100px) 100vw, 420px" />
+                  ) : (
+                    <span className={p.boletoSinImg} aria-hidden="true" />
+                  )}
+                </div>
+                <div className={p.boletoCuerpo}>
+                  <h3>{cartItem?.eventTitle ?? 'Tu apartado'}</h3>
+                  <dl className={p.boletoDatos}>
+                    {fecha ? (
+                      <div>
+                        <dt>Fecha</dt>
+                        <dd>{fecha}</dd>
+                      </div>
+                    ) : null}
+                    {hora ? (
+                      <div>
+                        <dt>Hora</dt>
+                        <dd>{hora} h</dd>
+                      </div>
+                    ) : null}
+                    {cartItem?.venueName ? (
+                      <div>
+                        <dt>Recinto</dt>
+                        <dd>{cartItem.venueName}</dd>
+                      </div>
+                    ) : null}
+                    <div>
+                      <dt>Boletos</dt>
+                      <dd>{ticketCount}</dd>
+                    </div>
+                    {seatInfo.groups.map((group) => (
+                      <Fragment key={group.zone}>
+                        <div className={p.ancho}>
+                          <dt>Zona</dt>
+                          <dd>{group.zone}</dd>
+                        </div>
+                        <div className={p.ancho}>
+                          <dt>Asientos</dt>
+                          <dd>{group.rows.join(' · ')}</dd>
+                        </div>
+                      </Fragment>
+                    ))}
+                    {!seatLabels.length && zoneLabels.length
+                      ? zoneLabels.map((z) => (
+                          <div key={z} className={p.ancho}>
+                            <dt>Zona</dt>
+                            <dd>{z}</dd>
+                          </div>
+                        ))
+                      : null}
+                    {seatInfo.others.length ? (
+                      <div className={p.ancho}>
+                        <dt>Asientos</dt>
+                        <dd>{seatInfo.others.join(' · ')}</dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                  {seatInfo.note ? <p className={p.boletoNota}>{seatInfo.note}</p> : null}
+                </div>
+                <div className={p.corte} aria-hidden="true" />
+                <div className={p.boletoPie}>
+                  <p>
+                    <Icono nombre="candadoLinea" tam={20} />
+                    <span>Tu QR se activa al pagar y aparece en Mis boletos.</span>
+                  </p>
+                  <div className={p.boletoTotal}>
+                    <span>Total</span>
+                    <b>{pricing ? formatTicketAmount(payAmount) : '…'}</b>
+                  </div>
+                </div>
+              </div>
+            </aside>
           </div>
 
-          <aside className={styles.sideCol} aria-label="Resumen del pago">
-            <section className={styles.breakdown}>
-              <div className={styles.row}>
-                <span className={styles.muted}>
-                  {ticketCount} {ticketCount === 1 ? 'boleto' : 'boletos'}
-                </span>
-                <span className={styles.num}>
-                  {pricing ? formatTicketAmount(total + discount) : '…'}
-                </span>
-              </div>
-              {discount > 0 ? (
-                <div className={styles.row}>
-                  <span className={styles.muted}>
-                    Descuento{promo.trim() ? ` · ${promo.trim().toUpperCase()}` : ''}
-                  </span>
-                  <span className={styles.num}>−{formatTicketAmount(discount)}</span>
-                </div>
-              ) : null}
-              <div className={styles.totalRow}>
-                <span>
-                  Total
-                  <small>Incluye cargos e IVA</small>
-                </span>
-                <strong aria-live="polite">{pricing ? formatTicketAmount(payAmount) : '…'}</strong>
-              </div>
-              {pricing ? (
-                <details className={styles.details}>
-                  <summary>Ver desglose</summary>
-                  <div className={styles.row}>
-                    <span className={styles.muted}>Precio base</span>
-                    <span className={styles.num}>
-                      {formatTicketAmount(Number(pricing.subtotal) || 0)}
-                    </span>
-                  </div>
-                  <div className={styles.row}>
-                    <span className={styles.muted}>Cargo por servicio</span>
-                    <span className={styles.num}>
-                      {formatTicketAmount(Number(pricing.fees) || 0)}
-                    </span>
-                  </div>
-                  <div className={styles.row}>
-                    <span className={styles.muted}>IVA</span>
-                    <span className={styles.num}>
-                      {formatTicketAmount(Number(pricing.taxes) || 0)}
-                    </span>
-                  </div>
-                </details>
-              ) : null}
-            </section>
-
-            {priceChange ? (
-              <p className={styles.warn} role="status">
-                El total cambió de {formatTicketAmount(priceChange.from)} a{' '}
-                {formatTicketAmount(priceChange.to)}. Toca pagar otra vez para confirmar.
-              </p>
-            ) : null}
-            {failure && !expired ? (
-              <div className={styles.alert} role="alert" ref={failureRef}>
-                <span>
-                  {failure.kind === 'network'
-                    ? 'No se guardó. Revisa la conexión.'
-                    : failure.message}
-                </span>
-                {failure.kind === 'network' ? (
-                  <button type="button" className={styles.alertLink} onClick={() => void pay()}>
-                    Reintentar
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div className={styles.payDock}>
-              {payButton}
-              <span className={styles.terms}>
-                Al pagar aceptas los <Link href="/terminos">términos</Link> y la{' '}
-                <Link href="/terminos#reembolsos">política de reembolso</Link>.
-              </span>
-            </div>
-
-            <button type="button" className={styles.drop} onClick={dropHold}>
-              Cancelar y liberar asientos
+          {/* Teléfono: el total y «Pagar» siempre a la mano del pulgar. */}
+          <div className={`${p.barra} ${t.sobreOscuro}`} aria-label="Pagar">
+            <span className={p.barraNum}>
+              <small>
+                {ticketCount} {ticketCount === 1 ? 'boleto' : 'boletos'} · total
+              </small>
+              <strong>{pricing ? formatTicketAmount(payAmount) : '…'}</strong>
+            </span>
+            <button
+              type="submit"
+              form="form-pago"
+              className={`${t.btn} ${t.champ} ${p.barraBtn}`}
+              disabled={pagarDeshabilitado}
+            >
+              {loading ? 'Procesando…' : deferred ? 'Generar referencia' : 'Pagar'}
             </button>
-          </aside>
-        </div>
-      </main>
+          </div>
+        </main>
+      </TiendaRaiz>
     </>
   );
 }
