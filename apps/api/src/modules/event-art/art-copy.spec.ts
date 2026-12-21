@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { compactPlace, posterDate, posterTexts, subtitleOf } from './art-copy';
 
 describe('art-copy', () => {
@@ -51,6 +54,52 @@ describe('art-copy', () => {
     });
     expect(concierto.headline).toBe('DANIEL BOAVENTURA');
     expect(concierto.subtitle).toBe('EN CASA TOUR');
+  });
+
+  it('el título del cartel es el título del evento en los 8 casos de prueba (nunca el de un homónimo ni el de un artista ajeno)', () => {
+    const { casos } = JSON.parse(
+      readFileSync(join(__dirname, 'fixtures', 'lecturas-ia.json'), 'utf8')
+    ) as {
+      casos: Array<{
+        slug: string;
+        evento: {
+          title: string;
+          headliner?: string;
+          category: string;
+          venue: string;
+          city: string;
+        };
+      }>;
+    };
+    expect(casos).toHaveLength(8);
+    const plain = (t: string) =>
+      t
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[·|–—:-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    for (const { slug, evento } of casos) {
+      const texts = posterTexts({
+        title: evento.title,
+        headliner: evento.headliner,
+        startsAt: new Date('2027-03-20T02:30:00Z'),
+        timeZone: 'America/Mexico_City',
+        venueName: evento.venue,
+        city: evento.city,
+        category: evento.category,
+      });
+      // Todo lo que dice el nombre y el renglón de abajo está en el título del evento (ninguna palabra ajena, ni de
+      // un homónimo ni de un artista que no es del título)…
+      const title = plain(evento.title).split(' ');
+      const shown = plain([texts.headline, texts.subtitle].filter(Boolean).join(' ')).split(' ');
+      expect([slug, shown.filter((w) => !title.includes(w))]).toEqual([slug, []]);
+      // …y todas las palabras del título salen en el cartel, salvo las que ya dice el rótulo de arriba
+      // («Daniel Rodríguez en concierto» → «EN CONCIERTO» / «DANIEL RODRÍGUEZ»).
+      const everything = plain([texts.kicker, texts.headline, texts.subtitle].join(' ')).split(' ');
+      expect([slug, title.filter((w) => !everything.includes(w))]).toEqual([slug, []]);
+    }
   });
 
   it('la ciudad de México se abrevia solo para los bloques angostos', () => {

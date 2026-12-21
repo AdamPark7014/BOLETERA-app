@@ -143,9 +143,9 @@ export function buildTextBlock(
     );
     r.gap = Math.round(26 * u);
     rows.push(r);
-    // El acento de una mayúscula («MÉXICO», «ÁFRICA») sube por encima de la altura de las letras: sin este aire
-    // se encima con el rótulo de arriba.
-    if (/[ÁÀÂÄÉÈÊËÍÌÎÏÓÒÔÖÚÙÛÜÑ]/.test(fit.lines[0] ?? '')) {
+    // Un nombre con mayúsculas acentuadas («MÉXICO», «AMÉRICA», «ÁFRICA») pega el rótulo de arriba si no se le da
+    // el aire de un acento, en el renglón que sea: el mismo aire para todos.
+    if (fit.lines.some((line) => /[ÁÀÂÄÉÈÊËÍÌÎÏÓÒÔÖÚÙÛÜÑ]/.test(line))) {
       kicker.gap += Math.round(fit.size * 0.24);
     }
   }

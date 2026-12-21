@@ -1,10 +1,17 @@
 {
  "version": 1,
- "nota": "Lecturas REALES de la IA (puerta única, claude-haiku-5-5) de los 8 casos de prueba del arte automático, SIN la foto. Cada corrida es lo que el pipeline leyó en una pasada (1 a 3 lecturas crudas, antes de head-shape y consenso). Sirven para que las pruebas del recorte no dependan de cada corrida de la IA. Los casos sin foto (arte por reglas) no tienen lecturas.",
+ "nota": "Lecturas REALES de la IA (puerta única, claude-haiku-5-5) de los 8 casos de prueba del arte automático, SIN la foto. Cada corrida es lo que el pipeline leyó en una pasada (1 a 3 lecturas crudas, antes de head-shape y consenso). Sirven para que las pruebas del recorte no dependan de cada corrida de la IA. Los casos sin foto (arte por reglas) no tienen lecturas. `evento` es la entrada real del caso (título, artista ligado, categoría, recinto y ciudad), copiada del arnés de pruebas.",
  "casos": [
   {
    "slug": "boaventura",
    "titulo": "Daniel Boaventura · En Casa Tour",
+   "evento": {
+    "title": "Daniel Boaventura · En Casa Tour",
+    "category": "MUSIC",
+    "venue": "Auditorio Metropolitano",
+    "city": "Puebla",
+    "headliner": "Daniel Boaventura"
+   },
    "foto": {
     "width": 2000,
     "height": 3000
@@ -2090,6 +2097,13 @@
   {
    "slug": "artista-mx",
    "titulo": "Alejandro Fernández · Hecho en México",
+   "evento": {
+    "title": "Alejandro Fernández · Hecho en México",
+    "category": "MUSIC",
+    "venue": "Auditorio Telmex",
+    "city": "Zapopan",
+    "headliner": "Alejandro Fernández"
+   },
    "foto": {
     "width": 750,
     "height": 1080
@@ -2216,6 +2230,13 @@
   {
    "slug": "banda",
    "titulo": "Café Tacvba · Tour Un Viaje",
+   "evento": {
+    "title": "Café Tacvba · Tour Un Viaje",
+    "category": "MUSIC",
+    "venue": "Palacio de los Deportes",
+    "city": "Ciudad de México",
+    "headliner": "Café Tacvba"
+   },
    "foto": {
     "width": 3000,
     "height": 2000
@@ -2356,25 +2377,51 @@
   },
   {
    "slug": "homonimo",
-   "titulo": "Carlos Rivera en vivo",
+   "titulo": "Daniel Rodríguez en concierto",
+   "evento": {
+    "title": "Daniel Rodríguez en concierto",
+    "category": "MUSIC",
+    "venue": "Teatro de la Ciudad",
+    "city": "Puebla",
+    "headliner": "Daniel Rodríguez"
+   },
    "foto": null,
    "corridas": []
   },
   {
    "slug": "equipo-seleccion",
    "titulo": "México vs Estados Unidos · Amistoso",
+   "evento": {
+    "title": "México vs Estados Unidos · Amistoso",
+    "category": "SPORTS",
+    "venue": "Estadio Ciudad de los Deportes",
+    "city": "Ciudad de México",
+    "headliner": "Selección de fútbol de México"
+   },
    "foto": null,
    "corridas": []
   },
   {
    "slug": "equipo-club-sin-imagen-libre",
    "titulo": "Club América vs Pumas UNAM",
+   "evento": {
+    "title": "Club América vs Pumas UNAM",
+    "category": "SPORTS",
+    "venue": "Estadio Ciudad de los Deportes",
+    "city": "Ciudad de México"
+   },
    "foto": null,
    "corridas": []
   },
   {
    "slug": "obra",
    "titulo": "Mamma Mia!",
+   "evento": {
+    "title": "Mamma Mia!",
+    "category": "THEATER",
+    "venue": "Teatro Telcel",
+    "city": "Ciudad de México"
+   },
    "foto": {
     "width": 2506,
     "height": 1872
@@ -2646,6 +2693,12 @@
   {
    "slug": "sin-nada",
    "titulo": "Noche de Salsa en el Patio",
+   "evento": {
+    "title": "Noche de Salsa en el Patio",
+    "category": "MUSIC",
+    "venue": "Patio del Barrio",
+    "city": "Puebla"
+   },
    "foto": null,
    "corridas": []
   }

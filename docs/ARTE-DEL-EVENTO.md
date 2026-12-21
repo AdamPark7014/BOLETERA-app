@@ -470,7 +470,10 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
   fondo es la propia foto difuminada y oscurecida, no un gris liso.
 - **Datos del cartel en una columna angosta** (`web`, `tablet`, `banner`): fecha en un renglón, hora y recinto debajo; el
   recinto lleva la ciudad abreviada («CIUDAD DE MÉXICO» → «CDMX») y no se parte en tres líneas. Una mayúscula con
-  acento en el primer renglón del nombre («MÉXICO») deja aire bajo el rótulo del tipo de evento.
+  acento en cualquier renglón del nombre («MÉXICO», «AMÉRICA») deja aire bajo el rótulo del tipo de evento.
+- **El título del cartel es el del promotor, siempre.** El nombre y el renglón de abajo salen solo del título del evento;
+  un homónimo ofrecido y no aplicado vive únicamente en `offered`, nunca en el cartel. Lo prueba `art-copy.spec.ts`
+  contra los 8 casos reales (`fixtures/lecturas-ia.json`, campo `evento`).
 - **Eventos que ya existían** (sin `artwork`): `pnpm --filter api art:backfill` (desde `apps/api`: `pnpm art:backfill`).
   Sin opciones solo MIRA (`--dry-run`) y lista qué haría; con `--apply` genera uno por uno con pausa de 4 s (las
   fuentes abiertas limitan las peticiones). Opciones: `--org <id>`, `--limit <n>`, `--artists`, `--all-status`

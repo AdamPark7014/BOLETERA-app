@@ -285,6 +285,24 @@ describe('art-compose', () => {
     );
     // El bloque con acento es más alto (el aire extra que le deja el acento arriba).
     expect(accented.rect.height).toBeGreaterThan(plain.rect.height + 15);
+    // «CLUB AMÉRICA VS PUMAS UNAM»: el acento cae en el segundo renglón y el rótulo recibe el mismo aire.
+    const club = buildTextBlock(
+      { ...base, headline: 'CLUB AMÉRICA VS PUMAS UNAM' },
+      wide,
+      W,
+      H,
+      '#A68A6B',
+      false
+    );
+    const clubPlain = buildTextBlock(
+      { ...base, headline: 'CLUB AMERICA VS PUMAS UNAM' },
+      wide,
+      W,
+      H,
+      '#A68A6B',
+      false
+    );
+    expect(club.rect.height).toBeGreaterThan(clubPlain.rect.height + 15);
   });
 
   it('un logo con transparencia se compone sobre fondo liso, sin recortarlo', async () => {

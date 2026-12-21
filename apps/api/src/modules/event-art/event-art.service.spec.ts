@@ -182,11 +182,23 @@ describe('EventArtService', () => {
     const { service, find } = setup(event);
     find.mockResolvedValue({
       auto: null,
-      offered: [candidate({ id: 'commons-x', ambiguous: true, verdict: 'alta' })],
+      offered: [
+        candidate({
+          id: 'commons-x',
+          ambiguous: true,
+          verdict: 'alta',
+          matchedName: 'Carlos Rivera Homónimo Distinto',
+        }),
+      ],
       notes: [],
     });
     const r = await service.buildForEvent('org1', event.id);
     expect(r.artwork!.source.kind).toBe('tipografia');
+    // El homónimo solo vive en `offered`: ni la fuente ni nada más del arte lleva su nombre.
+    expect(r.artwork!.source.matchedName).toBeUndefined();
+    const { offered, ...sinOpciones } = r.artwork as unknown as Record<string, unknown>;
+    expect(JSON.stringify(sinOpciones)).not.toContain('Homónimo');
+    expect(JSON.stringify(offered)).toContain('Homónimo');
     expect(r.artwork!.offered).toHaveLength(1);
     expect(r.artwork!.offered![0].ambiguous).toBe(true);
     expect(safeGetImage).not.toHaveBeenCalled();
