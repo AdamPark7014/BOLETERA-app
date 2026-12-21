@@ -78,7 +78,7 @@ struct EventoMapa3DHoja: View {
                 return
             }
         }
-        guard let mapa, !mapa.isEmpty else {
+        guard let mapaListo = mapa, !mapaListo.isEmpty else {
             fase = .sinMapa
             return
         }
@@ -87,6 +87,6 @@ struct EventoMapa3DHoja: View {
             estados = String(data: datos, encoding: .utf8)
         }
         if Task.isCancelled { return }
-        fase = .listo(DatosVisor3D(seatMapJson: mapa, zonaResaltada: zonaResaltada, interactiveJson: estados))
+        fase = .listo(DatosVisor3D(seatMapJson: mapaListo, zonaResaltada: zonaResaltada, interactiveJson: estados))
     }
 }
