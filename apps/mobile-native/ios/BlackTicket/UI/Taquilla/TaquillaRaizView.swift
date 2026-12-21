@@ -89,6 +89,15 @@ struct TaquillaContenedorView: View {
         // Abrir caja y retomar un turno son pasos de trabajo, no avisos: van a pantalla completa (sin el fondo gris de una hoja).
         .fullScreenCover(isPresented: abrirCajaPedida, onDismiss: { avisarTurnoRetomado() }) { hojaAbrirCaja }
         .fullScreenCover(item: retomadoPedido) { retomado in hojaRetomado(retomado) }
+        // «Devuelve $X al cliente»: pantalla completa que no se cierra sola ni con el dedo; solo con «Ya lo devolví». Espera a que
+        // se cierre la hoja de cobro y a las hojas de abrir caja. Si se cierra la app, vuelve a salir (se guarda en el teléfono).
+        .fullScreenCover(item: devolucionPedida) { (devolucion: TaquillaDevolucion) in
+            V4TaquillaDevolver(devolucion: devolucion) {
+                caja.resolverDevolucion(id: devolucion.id)
+            }
+            .taquillaHoja(piel)
+            .interactiveDismissDisabled(true)
+        }
         // «Cerrar ese turno y abrir uno nuevo»: se pasa a Corte, que abre el cierre.
         .onChange(of: caja.cierreRetomadoPendiente) { _, pendiente in
             if pendiente { seleccion = "corte" }
@@ -96,6 +105,16 @@ struct TaquillaContenedorView: View {
     }
 
     private var compacto: Bool { return claseVertical == .compact }
+
+    private var devolucionPedida: Binding<TaquillaDevolucion?> {
+        return Binding<TaquillaDevolucion?>(
+            get: {
+                if caja.hojaDeCobroAbierta || caja.pedirApertura || caja.retomado != nil || ajustesAbiertos { return nil }
+                return caja.devolucionActual
+            },
+            set: { _ in }
+        )
+    }
 
     // MARK: Contenido
 

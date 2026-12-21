@@ -263,6 +263,11 @@ struct TaquillaIncidenteCobro: Codable, Equatable, Identifiable {
         case sinVenta
         /// No se sabe si el servidor registró la venta (sin señal o error del servidor).
         case sinConfirmar
+        /// El total subió (409 `ORDER_TOTAL_CHANGED`) con la terminal ya cobrada: faltan `totalNuevo - total` o hay que devolver.
+        case totalCambio
+        /// El servidor dijo que esa venta no se completó (409 `ORDER_FAILED`) y la terminal ya había cobrado: hay que volver a
+        /// registrarla (no cobrarla otra vez) o devolver el cobro.
+        case ventaFallida
     }
 
     /// El `clientSaleId` del cobro: reintentar el mismo cobro reemplaza el aviso y venderlo lo borra.
@@ -279,6 +284,8 @@ struct TaquillaIncidenteCobro: Codable, Equatable, Identifiable {
     /// Cuando el servidor anuló la orden porque la tarjeta cobró de más: el total real de la venta (el 400 lo trae en el
     /// texto). Opcional: los incidentes guardados antes de este campo se leen igual.
     var ventaReal: Double? = nil
+    /// `totalCambio`: el total que pide el servidor ahora (`total` es el que se había cobrado en la terminal).
+    var totalNuevo: Double? = nil
 }
 
 /// Las cifras del 400 que devuelve `POST taquilla/checkout` cuando la tarjeta cobró de más en un mixto
@@ -355,6 +362,37 @@ enum TaquillaCobroPerdido {
         return .sinVenta
     }
 
+    /// El incidente de un cobro de tarjeta (o la parte de tarjeta de un mixto) que la terminal ya hizo cuando el servidor contestó
+    /// un 409 que NO es un fallo cualquiera: `ORDER_TOTAL_CHANGED` o `ORDER_FAILED`. `nil` si la terminal no cobró nada.
+    static func incidente(
+        conflicto: TaquillaConflictoDeCobro,
+        metodo: TaquillaMetodoPago,
+        total: Double,
+        efectivoMixto: Double?,
+        referencia: String,
+        clientSaleId: String,
+        ahora: Date = Date()
+    ) -> TaquillaIncidenteCobro? {
+        guard metodo == .tarjeta || metodo == .mixto else { return nil }
+        let monto: Double = montoEnTerminal(metodo: metodo, total: total, efectivoMixto: efectivoMixto)
+        guard monto > 0.004 else { return nil }
+        let ref: String = String(referencia.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+        switch conflicto.tipo {
+        case .totalCambio:
+            return TaquillaIncidenteCobro(
+                id: clientSaleId, tipo: .totalCambio, monto: monto, metodo: metodo.rawValue, referencia: ref.isEmpty ? nil : ref,
+                hora: Formato.iso(ahora), total: total, totalNuevo: conflicto.total
+            )
+        case .ventaFallida:
+            return TaquillaIncidenteCobro(
+                id: clientSaleId, tipo: .ventaFallida, monto: monto, metodo: metodo.rawValue, referencia: ref.isEmpty ? nil : ref,
+                hora: Formato.iso(ahora), total: total
+            )
+        case .porDevolver:
+            return nil
+        }
+    }
+
     /// El incidente listo para guardar, o `nil` si no se perdió dinero.
     static func incidente(
         metodo: TaquillaMetodoPago,
@@ -387,6 +425,8 @@ enum TaquillaCobroPerdido {
         switch i.tipo {
         case .sinVenta: return "COBRO SIN VENTA: devuelve " + Formato.moneda(i.monto) + " en la terminal"
         case .sinConfirmar: return "Cobro sin confirmar: " + Formato.moneda(i.monto) + " en la terminal"
+        case .totalCambio: return "El total cambió: la terminal ya cobró " + Formato.moneda(i.monto)
+        case .ventaFallida: return "Venta no completada: la terminal ya cobró " + Formato.moneda(i.monto)
         }
     }
 
@@ -403,6 +443,13 @@ enum TaquillaCobroPerdido {
         case .sinConfirmar:
             return "No sabemos si el servidor registró la venta. Toca «Cobrar» otra vez: no se cobra doble. "
                 + "Si no la registra, devuelve el cobro en la terminal."
+        case .totalCambio:
+            let nuevo: Double = i.totalNuevo ?? i.total
+            let falta: Double = TaquillaDinero.redondear2(max(0, nuevo - i.total))
+            return "El total ahora es " + Formato.moneda(nuevo) + ": faltan " + Formato.moneda(falta)
+                + ". Cobra la diferencia y registra la venta, o cancela y devuelve el cobro en la terminal."
+        case .ventaFallida:
+            return TaquillaTextosConflicto.ventaFallida(metodo: .tarjeta, terminalCobro: true)
         }
     }
 
@@ -412,6 +459,8 @@ enum TaquillaCobroPerdido {
         switch i.tipo {
         case .sinVenta: partes.append("Devuelve " + Formato.moneda(i.monto))
         case .sinConfirmar: partes.append("Sin confirmar " + Formato.moneda(i.monto))
+        case .totalCambio: partes.append("Total cambió · cobrado " + Formato.moneda(i.monto))
+        case .ventaFallida: partes.append("Venta no completada · cobrado " + Formato.moneda(i.monto))
         }
         partes.append(i.metodo == TaquillaMetodoPago.mixto.rawValue ? "Mixto (parte de tarjeta)" : "Tarjeta")
         if let ref = i.referencia, !ref.isEmpty { partes.append("ref " + ref) }

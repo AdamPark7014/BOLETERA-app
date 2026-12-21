@@ -145,9 +145,19 @@ struct TaquillaCorteView: View {
                 caja.resolverIncidente(id: id)
             }
         }
+        // Devoluciones por hacer: la pantalla completa sale sola, y aquí quedan a la vista por si no pudo salir (hoja de abrir caja a
+        // medias). Con la caja cerrada también se ven.
+        if !caja.devoluciones.isEmpty {
+            tarjetaDevoluciones
+        }
+        // «Por revisar»: el cliente ya pagó y el servidor contestó un 409 del cobro. Va antes que todo: son ventas que no se pueden
+        // perder ni repetir, y se ven aunque la caja esté cerrada.
+        if !caja.porRevisar.isEmpty {
+            tarjetaPorRevisar
+        }
         if caja.abierta {
             // T5: lo vendido sin señal, arriba de todo: es lo primero que hay que resolver.
-            if !caja.cola.estaVacia {
+            if caja.cola.cantidad > caja.porRevisar.count {
                 tarjetaSinEnviar
             }
             if let aviso = modelo.avisoRefresco {
@@ -269,14 +279,19 @@ struct TaquillaCorteView: View {
         let colores: BtColores = piel.bt
         let rechazadas: [TaquillaVentaEnCola] = caja.rechazadasSinSenal
         let errores: [String] = rechazadas.compactMap { (v: TaquillaVentaEnCola) -> String? in v.error }
-        let porEnviar: Int = max(0, caja.pendientesSinSenal - rechazadas.count)
+        // Las «por revisar» tienen su propia tarjeta: aquí solo lo que se manda solo y lo que otra causa rechazó.
+        let normales: [TaquillaVentaEnCola] = caja.cola.ventas.filter { (v: TaquillaVentaEnCola) in v.conflicto == nil }
+        let totalNormales: Double = TaquillaDinero.redondear2(
+            normales.reduce(0) { (suma: Double, v: TaquillaVentaEnCola) in suma + v.total }
+        )
+        let porEnviar: Int = max(0, normales.count - rechazadas.count)
         let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
         return VStack(alignment: .leading, spacing: BtEspacio.s3) {
             HStack(alignment: .top, spacing: BtEspacio.s3) {
                 IconoBT("ph_cloud_slash", tam: 24)
                     .foregroundStyle(colores.warn)
                 VStack(alignment: .leading, spacing: BtEspacio.s1) {
-                    Text(TaquillaCorteV2.titularSinEnviar(cantidad: caja.pendientesSinSenal, total: caja.totalSinEnviar))
+                    Text(TaquillaCorteV2.titularSinEnviar(cantidad: normales.count, total: totalNormales))
                         .v4Rol(BtLetra.bodyStrong)
                         .foregroundStyle(colores.text1)
                         .fixedSize(horizontal: false, vertical: true)
@@ -322,6 +337,119 @@ struct TaquillaCorteView: View {
         .overlay(forma.stroke(colores.warn.opacity(0.55), lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("taquilla.corte.sin-enviar")
+    }
+
+    // MARK: Devoluciones por hacer (409 «por devolver»)
+
+    private var tarjetaDevoluciones: some View {
+        let colores: BtColores = piel.bt
+        let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+        return VStack(alignment: .leading, spacing: BtEspacio.s3) {
+            ForEach(caja.devoluciones) { (d: TaquillaDevolucion) in
+                let t: TaquillaPantallaDevolver = TaquillaTextosConflicto.pantallaDevolver(d)
+                VStack(alignment: .leading, spacing: BtEspacio.s2) {
+                    HStack(alignment: .top, spacing: BtEspacio.s3) {
+                        IconoBT("ph_warning_circle", tam: 24)
+                            .foregroundStyle(colores.danger)
+                        VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                            Text(t.titulo)
+                                .v4Rol(BtLetra.bodyStrong)
+                                .foregroundStyle(colores.text1)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(Self.detalleDeDevolucion(t))
+                                .v4Rol(BtLetra.body)
+                                .foregroundStyle(colores.text2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    BotonBT(titulo: t.boton, estilo: .secundario, icono: "ph_check", alto: BtTamano.botonQuiosco, tamano: 19) {
+                        caja.resolverDevolucion(id: d.id)
+                    }
+                    .accessibilityIdentifier("taquilla.corte.devolucion." + d.id)
+                }
+            }
+        }
+        .padding(BtEspacio.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colores.dangerWash, in: forma)
+        .overlay(forma.stroke(colores.danger.opacity(0.55), lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("taquilla.corte.devoluciones")
+    }
+
+    /// «Venta BT-12 · Efectivo $500.00 · No entregues boletos ni imprimas nada.»
+    private static func detalleDeDevolucion(_ t: TaquillaPantallaDevolver) -> String {
+        var partes: [String] = []
+        if let folio = t.folio { partes.append(folio) }
+        partes.append(contentsOf: t.lineas)
+        partes.append(t.advertencia)
+        return partes.joined(separator: " · ")
+    }
+
+    // MARK: Por revisar (409 del cobro)
+
+    /// Las ventas sin señal que el servidor NO registró por un 409 del cobro: el cliente ya pagó. Cada una dice cliente, monto,
+    /// hora y qué hacer, con un solo botón (lo que el cajero hizo con el cliente). No se borran, no se envían solas y no se
+    /// reenvían con otra clave; mientras haya una no se puede cerrar la caja.
+    private var tarjetaPorRevisar: some View {
+        let colores: BtColores = piel.bt
+        let lista: [TaquillaVentaEnCola] = caja.porRevisar
+        let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+        return VStack(alignment: .leading, spacing: BtEspacio.s3) {
+            HStack(alignment: .top, spacing: BtEspacio.s3) {
+                IconoBT("ph_warning_circle", tam: 24)
+                    .foregroundStyle(colores.danger)
+                VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                    Text(TaquillaTextosConflicto.tituloDelCortePorRevisar(cantidad: lista.count))
+                        .v4Rol(BtLetra.bodyStrong)
+                        .foregroundStyle(colores.text1)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(TaquillaTextosConflicto.ayudaPorRevisar)
+                        .v4Rol(BtLetra.body)
+                        .foregroundStyle(colores.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ForEach(lista) { (venta: TaquillaVentaEnCola) in
+                filaPorRevisar(venta, colores: colores)
+            }
+        }
+        .padding(BtEspacio.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colores.dangerWash, in: forma)
+        .overlay(forma.stroke(colores.danger.opacity(0.55), lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("taquilla.corte.por-revisar")
+    }
+
+    private func filaPorRevisar(_ venta: TaquillaVentaEnCola, colores: BtColores) -> some View {
+        let conflicto: TaquillaConflictoDeCobro? = venta.conflicto
+        let esTotal: Bool = conflicto?.tipo == .totalCambio
+        return VStack(alignment: .leading, spacing: BtEspacio.s2) {
+            Text(TaquillaTextosConflicto.lineaPorRevisar(venta))
+                .v4Rol(BtLetra.bodyStrong)
+                .foregroundStyle(colores.text1)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(TaquillaTextosConflicto.consejoPorRevisar(conflicto, monto: venta.total))
+                .v4Rol(BtLetra.body)
+                .foregroundStyle(colores.text1)
+                .fixedSize(horizontal: false, vertical: true)
+            BotonBT(
+                titulo: TaquillaTextosConflicto.accionPorRevisar(conflicto),
+                estilo: esTotal ? .primario : .secundario, icono: esTotal ? "ph_cloud_arrow_up" : "ph_check",
+                cargando: esTotal && caja.sincronizando,
+                alto: BtTamano.botonQuiosco, tamano: 19
+            ) {
+                if esTotal {
+                    Task { await caja.confirmarTotalDeLaCola(clientSaleId: venta.clientSaleId) }
+                } else {
+                    caja.resolverPorRevisar(clientSaleId: venta.clientSaleId)
+                }
+            }
+            .accessibilityIdentifier("taquilla.corte.por-revisar." + venta.clientSaleId)
+        }
+        .padding(.top, BtEspacio.s2)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func filaRechazada(_ venta: TaquillaVentaEnCola, colores: BtColores) -> some View {

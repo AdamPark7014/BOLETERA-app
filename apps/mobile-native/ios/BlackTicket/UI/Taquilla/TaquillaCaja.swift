@@ -38,6 +38,13 @@ final class TaquillaCaja {
     private(set) var incidentes: [TaquillaIncidenteCobro] = []
     @ObservationIgnored private let almacenIncidentes = TaquillaIncidentesAlmacen()
 
+    /// Devoluciones por hacer (409 `SETTLEMENT_REFUND_REQUIRED`, o una venta cancelada con la terminal ya cobrada): la pantalla
+    /// «Devuelve $X al cliente» sale hasta que el cajero toca «Ya lo devolví». Se guardan en el teléfono: cerrar la app no las pierde.
+    private(set) var devoluciones: [TaquillaDevolucion] = []
+    @ObservationIgnored private let almacenDevoluciones = TaquillaDevolucionesAlmacen()
+    /// La hoja de cobro está en pantalla: la pantalla de devolver espera a que se cierre (no se presentan dos a la vez).
+    var hojaDeCobroAbierta = false
+
     /// T5: las ventas en efectivo que se hicieron sin señal y esperan para llegar al servidor.
     private(set) var cola = TaquillaCola()
     /// Mientras se envía la cola.
@@ -95,9 +102,11 @@ final class TaquillaCaja {
             if let uid = nuevoUsuario {
                 turno = almacen.turno(usuarioId: uid)
                 incidentes = almacenIncidentes.lista(usuarioId: uid)
+                devoluciones = almacenDevoluciones.lista(usuarioId: uid)
                 cola = almacenCola.leer(usuarioId: uid)
             } else {
                 incidentes = []
+                devoluciones = []
                 cola = TaquillaCola()
             }
             generacion += 1
@@ -128,6 +137,30 @@ final class TaquillaCaja {
     private func guardarIncidentes() {
         guard let uid = usuarioId else { return }
         almacenIncidentes.guardar(incidentes, usuarioId: uid)
+    }
+
+    // MARK: Devolver al cliente (409 «por devolver»)
+
+    /// La que sigue por hacer: la más vieja primero.
+    var devolucionActual: TaquillaDevolucion? { return devoluciones.first }
+
+    /// Guarda la devolución (reemplaza la del mismo folio). Se queda hasta `resolverDevolucion`.
+    func registrarDevolucion(_ devolucion: TaquillaDevolucion) {
+        devoluciones = TaquillaDevoluciones.agregar(devolucion, a: devoluciones)
+        guardarDevoluciones()
+    }
+
+    /// «Ya lo devolví»: el cajero devolvió el dinero.
+    func resolverDevolucion(id: String) {
+        let quedan: [TaquillaDevolucion] = TaquillaDevoluciones.quitar(id: id, de: devoluciones)
+        if quedan.count == devoluciones.count { return }
+        devoluciones = quedan
+        guardarDevoluciones()
+    }
+
+    private func guardarDevoluciones() {
+        guard let uid = usuarioId else { return }
+        almacenDevoluciones.guardar(devoluciones, usuarioId: uid)
     }
 
     // MARK: Abrir y cerrar
@@ -252,8 +285,12 @@ final class TaquillaCaja {
     /// Lo vendido en efectivo sin señal que el servidor todavía no cuenta (se suma al efectivo del corte).
     var totalSinEnviar: Double { return cola.totalPendiente }
 
-    /// Las que el servidor ya rechazó: piden a una persona.
-    var rechazadasSinSenal: [TaquillaVentaEnCola] { return cola.rechazadas }
+    /// Las que el servidor ya rechazó por otra causa (turno, lugares…): piden a una persona y se reintentan con «Reintentar».
+    var rechazadasSinSenal: [TaquillaVentaEnCola] { return cola.rechazadasSinConflicto }
+
+    /// «Por revisar»: el cliente ya pagó y el servidor contestó un 409 del cobro (total cambiado, por devolver, venta fallida).
+    /// Ni se descartan ni se reenvían solas: las resuelve el cajero.
+    var porRevisar: [TaquillaVentaEnCola] { return cola.porRevisar }
 
     /// Guarda una venta hecha sin señal. El mismo `clientSaleId` no se guarda dos veces.
     func encolar(_ venta: TaquillaVentaEnCola) {
@@ -265,6 +302,22 @@ final class TaquillaCaja {
         almacenCola.guardar(cola, usuarioId: uid)
     }
 
+    /// «Ya devolví» o «Ya la resolví»: el cajero resolvió una venta por revisar con el cliente. Es lo ÚNICO que la saca de la cola
+    /// sin que el servidor la haya registrado.
+    func resolverPorRevisar(clientSaleId: String) {
+        guard cola.porRevisar.contains(where: { (v: TaquillaVentaEnCola) in v.clientSaleId == clientSaleId }) else { return }
+        cola.quitar(clientSaleId: clientSaleId)
+        guardarCola()
+    }
+
+    /// «Confirmar $B y enviar»: el cajero cobró la diferencia al cliente. La misma venta (misma `clientSaleId`) sale con el total
+    /// nuevo.
+    func confirmarTotalDeLaCola(clientSaleId: String) async {
+        guard cola.confirmarTotal(clientSaleId: clientSaleId) else { return }
+        guardarCola()
+        await sincronizarCola()
+    }
+
     /// Manda las ventas guardadas, una por una, de la más vieja a la más nueva. Las que el servidor ya rechazó no se vuelven a
     /// mandar solas (`reintentarRechazadas`: «Reintentar» en el Corte). Sin señal se detiene y vuelve a intentar cuando haya.
     func sincronizarCola(reintentarRechazadas: Bool = false) async {
@@ -273,8 +326,12 @@ final class TaquillaCaja {
         sincronizando = true
         defer { sincronizando = false }
         var registradas: Int = 0
+        // Las «por revisar» (409 del cobro) no salen nunca solas ni con «Reintentar»: repetir la misma `clientSaleId` daría el mismo
+        // 409 en bucle, y con otra clave se cobraría de nuevo al cliente. Salen solo cuando el cajero confirma el total nuevo
+        // (`confirmarTotalDeLaCola`), y entonces ya no tienen `conflicto`.
         let porEnviar: [TaquillaVentaEnCola] = cola.ventas.filter { (v: TaquillaVentaEnCola) in
-            reintentarRechazadas || v.error == nil
+            if v.conflicto != nil { return false }
+            return reintentarRechazadas || v.error == nil
         }
         for venta in porEnviar {
             do {
@@ -283,9 +340,13 @@ final class TaquillaCaja {
                     cola.quitar(clientSaleId: venta.clientSaleId)
                     registradas += 1
                 } else if resultado.rechazadas > 0 {
-                    cola.marcarRechazo(
-                        clientSaleId: venta.clientSaleId, motivo: TaquillaSinSenal.motivoDeRechazo(resultado.errores)
-                    )
+                    if let conflicto = resultado.conflicto(para: venta.clientSaleId) {
+                        cola.marcarConflicto(clientSaleId: venta.clientSaleId, conflicto: conflicto)
+                    } else {
+                        cola.marcarRechazo(
+                            clientSaleId: venta.clientSaleId, motivo: TaquillaSinSenal.motivoDeRechazo(resultado.errores)
+                        )
+                    }
                 } else {
                     cola.marcarIntento(clientSaleId: venta.clientSaleId)
                 }

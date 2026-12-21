@@ -104,6 +104,15 @@ final class TaquillaVenderModelo {
     private(set) var incidente: TaquillaIncidenteCobro?
     /// El servidor no reconoce un turno activo de este cajero en esta caja: la hoja de cobro ofrece «Abrir turno».
     private(set) var pideAbrirTurno = false
+    /// 409 `ORDER_TOTAL_CHANGED`: el total real superó el que el cajero tenía en pantalla. NADA se cobró en el servidor; la hoja
+    /// «El total cambió» espera su respuesta (`aceptarTotalCambiado` / `cancelarTotalCambiado`).
+    private(set) var totalCambiado: TaquillaTotalCambiado?
+    /// Quedó una devolución por hacer (409 `SETTLEMENT_REFUND_REQUIRED`, o venta cancelada con la terminal ya cobrada): la hoja de
+    /// cobro se cierra y la pantalla «Devuelve $X al cliente» (`TaquillaCaja.devolucionActual`) toma su lugar.
+    private(set) var devolverAlCerrar = false
+    /// Los cobros de terminal de intentos que el servidor dijo «no se completó» (`ORDER_FAILED`): si la venta se registra con la
+    /// clave nueva, esos avisos del Corte se resuelven solos.
+    @ObservationIgnored private var incidentesDeIntentosFallidos: [String] = []
     @ObservationIgnored private var apartando = false
     @ObservationIgnored private var cobroAbierto = false
     @ObservationIgnored private var claveApartada: String?
@@ -738,7 +747,7 @@ final class TaquillaVenderModelo {
     /// la confirmación anterior se descarta y el cobro no se puede registrar hasta confirmar. Devuelve si quedó confirmado.
     @discardableResult
     func verificarTotalParaTerminal() async -> Bool {
-        guard exigeTotalVerificado, !cobrando, cobrado == nil else { return true }
+        guard exigeTotalVerificado, !cobrando, cobrado == nil, totalCambiado == nil else { return true }
         // Un cobro que se envió y no se sabe si llegó se repite con SU cifra: no se vuelve a cotizar debajo de él.
         if hayCobroSinConfirmar { return true }
         if verificandoTotal { return false }
@@ -766,6 +775,8 @@ final class TaquillaVenderModelo {
                 eventId: v.eventId, offerId: v.offerId, cantidad: v.cantidad, tipos: v.tipos, codigoPromo: v.codigoPromo,
                 metodo: v.metodo
             )
+            // Con «El total cambió» abierta la cifra es la del servidor: una reconfirmación no la pisa.
+            if totalCambiado != nil { return true }
             // La venta cambió mientras se confirmaba: esa cifra ya no es la de esta venta.
             guard let ahora = ventaParaCotizar, ahora.firmaCotizacion == v.firmaCotizacion else {
                 olvidarVerificacion()
@@ -806,7 +817,8 @@ final class TaquillaVenderModelo {
     /// `totalEsperado`: la cifra que la persona confirmó en pantalla (la que va a teclear en la terminal). Si entre la
     /// confirmación y el envío el servidor dio otra, no se cobra: se avisa y se vuelve a confirmar.
     func cobrar(recibidoTexto: String, totalEsperado: Double? = nil) async {
-        if cobrando || cobrado != nil { return }
+        // Un solo cobro a la vez: ni con otro en vuelo, ni con «El total cambió» sin responder, ni con una devolución por hacer.
+        if cobrando || cobrado != nil || totalCambiado != nil || devolverAlCerrar { return }
         guard let caja = self.caja, let servicio = caja.servicio, let uid = caja.usuarioId,
               let terminal = caja.terminal, let turno = caja.turno,
               let venta = self.venta, let cotizada = self.cotizacion else {
@@ -867,6 +879,9 @@ final class TaquillaVenderModelo {
 
         let clientSaleId = intento.id(para: venta.firma)
         guardarIntento()
+        // El total que el cajero tenía en pantalla al tocar Cobrar: viaja como `expectedTotal`. Si el servidor lo ve mayor, no
+        // cobra y contesta 409 `ORDER_TOTAL_CHANGED` (la cortesía no cobra nada y no lo manda).
+        let totalVisto: Double = totalEsperado ?? cotizada.total
         // TQ6-02: con asientos apartados y vigentes, la orden los consume (`holdIds`); si no hay, se vende como siempre.
         let apartadosVigentes: [String]? = apartadoEstado.apartado.flatMap { (a: TaquillaApartado) -> [String]? in
             return a.vigente() ? a.holdIds : nil
@@ -883,7 +898,8 @@ final class TaquillaVenderModelo {
             pin: cortesiaActual?.pin,
             motivo: cortesiaActual?.motivo,
             total: cotizada.total,
-            holdIds: apartadosVigentes
+            holdIds: apartadosVigentes,
+            totalEsperado: venta.metodo == .cortesia ? nil : totalVisto
         )
         // T5: con la señal ya perdida y un total estimado, no se espera a la red: la venta se guarda y se envía sola.
         if cotizacionEstimada && caja.sinSenal {
@@ -902,12 +918,28 @@ final class TaquillaVenderModelo {
             claveApartada = nil
             incidente = nil
             caja.resolverIncidente(id: clientSaleId)
+            // Una venta que el servidor dio por no completada y se volvió a registrar CON LA TERMINAL: ese cobro ya tiene venta. En
+            // efectivo o cortesía no se resuelve nada: el aviso era de otro cobro de tarjeta y sigue en el Corte.
+            if venta.metodo == .tarjeta || venta.metodo == .mixto {
+                for id in incidentesDeIntentosFallidos { caja.resolverIncidente(id: id) }
+            }
+            incidentesDeIntentosFallidos = []
             cobrado = resultado
             caja.notarSenal(sinSenal: false)
             guardarReferencia(de: resultado, venta: venta)
             prepararCierreDeVenta(resultado: resultado, cotizada: cotizada, venta: venta, recibidoTexto: recibidoTexto)
             Retroalimentacion.cobroListo()
         } catch {
+            // Los tres 409 del cobro no son un fallo cualquiera: total cambiado, por devolver y venta fallida.
+            // En cortesía no se cobró nada: el valor de los boletos no es dinero que devolver (sin respaldo de monto).
+            if let conflicto = TaquillaConflictoDeCobro.desde(
+                error, totalPorOmision: venta.metodo == .cortesia ? nil : cotizada.total
+            ) {
+                manejarConflicto(
+                    conflicto, venta: venta, cotizada: cotizada, enviado: totalVisto, clientSaleId: clientSaleId, caja: caja
+                )
+                return
+            }
             // T5: se fue la señal al cobrar en efectivo: la venta se guarda con el MISMO `clientSaleId` (si el servidor sí la
             // registró, al enviarla devuelve esa misma orden y no cobra doble).
             if TaquillaErrores.esSinSenal(error), venta.metodo == .efectivo, TaquillaSinSenal.razonQueNoPuede(venta) == nil {
@@ -921,6 +953,146 @@ final class TaquillaVenderModelo {
             registrarIncidente(error: error, venta: venta, total: cotizada.total, clientSaleId: clientSaleId, caja: caja)
             manejarFalloDeCobro(error, caja: caja)
         }
+    }
+
+    // MARK: Los tres 409 del cobro
+
+    /// Un 409 del cobro. Ninguno cobra, vende ni da boletos por su cuenta:
+    ///  - `totalCambio`: nada se cobró. Se enseña «El total cambió» (antes y ahora) y se espera al cajero. Si la terminal ya había
+    ///    aprobado el monto viejo, queda un aviso en el Corte y la hoja pide solo la diferencia o cancelar para devolver.
+    ///  - `porDevolver`: el cliente ya pagó y no hay boletos. Queda guardada la devolución (pantalla completa, sin «vendido»).
+    ///  - `ventaFallida`: no hubo cobro en el servidor. La venta queda armada y el siguiente intento lleva un `clientSaleId` nuevo.
+    private func manejarConflicto(
+        _ conflicto: TaquillaConflictoDeCobro,
+        venta: TaquillaVenta,
+        cotizada: TaquillaCotizacion,
+        enviado: Double,
+        clientSaleId: String,
+        caja: TaquillaCaja
+    ) {
+        caja.notarSenal(sinSenal: false)
+        let enTerminal: Double = TaquillaCobroPerdido.montoEnTerminal(
+            metodo: venta.metodo, total: enviado, efectivoMixto: venta.efectivoMixto
+        )
+        switch conflicto.tipo {
+        case .totalCambio:
+            let ahora: Double = conflicto.total ?? cotizada.total
+            let antes: Double = conflicto.esperado ?? enviado
+            totalCambiado = TaquillaTotalCambiado(
+                metodo: venta.metodo, antes: antes, ahora: ahora, enTerminal: enTerminal, moneda: conflicto.moneda
+            )
+            avisoCobro = nil
+            // El servidor contestó de forma definitiva (no creó nada): ya no es un cobro «sin confirmar».
+            intento.resolverIncierto()
+            guardarIntento()
+            // Con la terminal ya cobrada el aviso queda en el Corte: cerrar la app a medias no pierde ese dinero.
+            if let nuevo = TaquillaCobroPerdido.incidente(
+                conflicto: conflicto, metodo: venta.metodo, total: antes, efectivoMixto: venta.efectivoMixto,
+                referencia: referenciaTarjeta, clientSaleId: clientSaleId
+            ) {
+                incidente = nuevo
+                caja.registrarIncidente(nuevo)
+            }
+        case .porDevolver:
+            let tarjeta: Double = min(enTerminal, conflicto.monto ?? 0)
+            guard let devolucion = TaquillaDevolucion.desde(
+                conflicto, metodo: venta.metodo, tarjeta: tarjeta, ahora: Formato.iso(Date())
+            ) else { return }
+            caja.registrarDevolucion(devolucion)
+            caja.resolverIncidente(id: clientSaleId)
+            terminarVentaPorDevolver(caja: caja)
+        case .ventaFallida:
+            // Esa orden ya no sirve: el siguiente intento es otra venta (`clientSaleId` nuevo) y la misma venta armada.
+            intento.terminar()
+            guardarIntento()
+            avisoCobro = nil
+            apartadoEstado = .ninguno
+            claveApartada = nil
+            olvidarVerificacion()
+            let terminalCobro: Bool = enTerminal > 0.004 && (venta.metodo == .tarjeta || venta.metodo == .mixto)
+            if let nuevo = TaquillaCobroPerdido.incidente(
+                conflicto: conflicto, metodo: venta.metodo, total: enviado, efectivoMixto: venta.efectivoMixto,
+                referencia: referenciaTarjeta, clientSaleId: clientSaleId
+            ) {
+                // Un solo cobro de terminal, un solo aviso: el de un intento anterior de esta venta se reemplaza.
+                for id in incidentesDeIntentosFallidos where id != nuevo.id { caja.resolverIncidente(id: id) }
+                incidente = nuevo
+                caja.registrarIncidente(nuevo)
+                incidentesDeIntentosFallidos = [nuevo.id]
+            } else {
+                avisoCobro = TaquillaTextosConflicto.ventaFallida(metodo: venta.metodo, terminalCobro: terminalCobro)
+            }
+            if conAsientos { Task { await apartar() } }
+            if exigeTotalVerificado { Task { await verificarTotalParaTerminal() } }
+        }
+        Retroalimentacion.fallo()
+    }
+
+    /// La venta ya no se cobra: hay una devolución por hacer. Ni apartados, ni clave, ni aviso de la hoja siguen vivos.
+    private func terminarVentaPorDevolver(caja: TaquillaCaja) {
+        // El cobro de terminal de un intento fallido anterior ya queda dicho en la pantalla de devolver: no se cuenta dos veces.
+        for id in incidentesDeIntentosFallidos { caja.resolverIncidente(id: id) }
+        intento.terminar()
+        guardarIntento()
+        apartadoEstado = .ninguno
+        claveApartada = nil
+        incidente = nil
+        totalCambiado = nil
+        avisoCobro = nil
+        incidentesDeIntentosFallidos = []
+        devolverAlCerrar = true
+    }
+
+    /// «Cobrar $B» / «Ya cobré los $D» / «Ya recibí los $D»: el cajero confirmó el total nuevo. Devuelve el total que se manda
+    /// como `expectedTotal`; el cobro se reenvía con la MISMA `clientSaleId`. El efectivo del mixto sube lo que faltaba; la parte
+    /// de la tarjeta, ya cobrada, no se mueve.
+    func aceptarTotalCambiado() -> Double? {
+        guard let cambio = totalCambiado else { return nil }
+        totalCambiado = nil
+        avisoCobro = nil
+        guard let actual = cotizacion, venta != nil else { return nil }
+        if metodoEfectivo == .mixto {
+            // La parte de tarjeta ya está cobrada y no se mueve: todo lo que sube va a efectivo. Se calcula con lo que cobró la
+            // terminal, no con la cotización de ahora (una reconfirmación pudo cambiarla mientras la hoja estaba abierta).
+            let efectivo: Double = TaquillaDinero.redondear2(max(0, cambio.ahora - cambio.enTerminal))
+            efectivoMixtoTexto = TaquillaDinero.textoDeMonto(efectivo)
+        }
+        cotizacion = TaquillaCotizacion(
+            subtotal: TaquillaDinero.redondear2(actual.subtotal + (cambio.ahora - actual.total)),
+            cargos: actual.cargos, impuestos: actual.impuestos, total: cambio.ahora, descuento: actual.descuento
+        )
+        cotizacionEstimada = false
+        // Es la misma venta: la misma clave. La cifra es la que dio el servidor: queda confirmada para esta venta.
+        if let armada = venta { intento.conservarId(para: armada.firma) }
+        guardarIntento()
+        claveVerificada = ventaParaCotizar?.firmaCotizacion
+        momentoVerificado = Date()
+        return cambio.ahora
+    }
+
+    /// «Cancelar» / «Cancelar y devolver $A». Con la terminal ya cobrada la venta se cancela y queda la devolución del cobro (con
+    /// el mixto, la parte de efectivo también). Devuelve `true` si la hoja de cobro debe cerrarse.
+    @discardableResult
+    func cancelarTotalCambiado() -> Bool {
+        guard let cambio = totalCambiado else { return false }
+        totalCambiado = nil
+        guard let caja = self.caja else { return true }
+        if cambio.terminalYaCobro {
+            let clave: String = intento.clientSaleId ?? UUID().uuidString
+            let devolucion = TaquillaDevolucion.porCancelar(
+                monto: cambio.antes, metodo: cambio.metodo, tarjeta: cambio.enTerminal, moneda: cambio.moneda,
+                idLocal: "local-" + clave, ahora: Formato.iso(Date())
+            )
+            caja.registrarDevolucion(devolucion)
+            caja.resolverIncidente(id: clave)
+            // No hubo orden: los asientos apartados para esta venta se sueltan.
+            liberarApartado()
+            terminarVentaPorDevolver(caja: caja)
+            return true
+        }
+        // En efectivo no se cobró nada: la venta sigue armada y se vuelve a ella.
+        cancelarCobro()
+        return true
     }
 
     // MARK: Guardar la venta sin señal (T5)
@@ -1206,6 +1378,9 @@ final class TaquillaVenderModelo {
     /// La persona canceló antes de cobrar. Si el último envío quedó sin confirmar, el identificador
     /// se conserva: repetir la misma venta no cobra doble.
     func cancelarCobro() {
+        totalCambiado = nil
+        // El aviso del Corte de un cobro de terminal sigue ahí hasta que lo resuelva la persona; no se resuelve con otra venta.
+        incidentesDeIntentosFallidos = []
         // La confirmación del total era de esta hoja: al reabrirla se pide otra (el precio de la zona pudo cambiar).
         olvidarVerificacion()
         errorVerificacion = nil
@@ -1226,7 +1401,7 @@ final class TaquillaVenderModelo {
 
     /// Se cerró la hoja de cobro: si ya se cobró, empieza otra venta; si no, se cancela el intento.
     func alCerrarCobro() {
-        if cobrado != nil {
+        if cobrado != nil || devolverAlCerrar {
             nuevaVenta()
         } else {
             cancelarCobro()
@@ -1237,6 +1412,9 @@ final class TaquillaVenderModelo {
         olvidarVerificacion()
         errorVerificacion = nil
         incidente = nil
+        totalCambiado = nil
+        devolverAlCerrar = false
+        incidentesDeIntentosFallidos = []
         pideAbrirTurno = false
         apartadoEstado = .ninguno
         claveApartada = nil

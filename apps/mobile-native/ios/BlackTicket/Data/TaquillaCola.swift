@@ -17,11 +17,13 @@ struct TaquillaVentaEnCola: Codable, Equatable, Identifiable {
     let terminalId: String
     let sessionId: String
     /// `checkoutData` tal como lo manda el cobro normal, en texto JSON (un `[String: Any]` no es `Codable`).
-    let checkoutJson: String
-    /// Lo que se le dijo al cliente en pantalla. El servidor fija el total final al registrar la venta.
-    let total: Double
+    var checkoutJson: String
+    /// Lo que se le dijo al cliente en pantalla. Con `expectedTotal` en `checkoutJson` el servidor no registra un total MAYOR sin
+    /// confirmación (409 `ORDER_TOTAL_CHANGED`): la venta pasa a «Por revisar». Sin él (ventas guardadas antes de este cambio) el
+    /// servidor fija el total final al registrar la venta.
+    var total: Double
     /// ¿El total salió de una cuenta del teléfono (no de una cotización del servidor)? Se rotula «estimado».
-    let estimado: Bool
+    var estimado: Bool
     let boletos: Int
     /// «2 × Pista General»: para reconocer la venta en la lista de pendientes.
     let resumen: String
@@ -32,8 +34,47 @@ struct TaquillaVentaEnCola: Codable, Equatable, Identifiable {
     var error: String?
     var recibido: Double?
     var cambio: Double?
+    /// Por qué el servidor no la registró cuando fue uno de los tres 409 del cobro (total cambiado, por devolver, venta
+    /// fallida). Con él la venta está «Por revisar»: el cliente ya pagó, no se envía sola ni se descarta sola.
+    var conflicto: TaquillaConflictoDeCobro? = nil
 
     var id: String { return clientSaleId }
+
+    /// El nombre del cliente si se tomó (`buyerName` de la venta), para reconocerla en «Por revisar».
+    var cliente: String? {
+        guard let crudo: Data = checkoutJson.data(using: .utf8),
+              let objeto: [String: Any] = (try? JSONSerialization.jsonObject(with: crudo)) as? [String: Any],
+              let nombre: String = objeto["buyerName"] as? String
+        else { return nil }
+        let limpio: String = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        return limpio.isEmpty ? nil : limpio
+    }
+
+    /// El cajero confirmó el total nuevo: la misma venta (mismo `clientSaleId`) vuelve a salir con `expectedTotal` igual al
+    /// total del servidor, y el efectivo que recibió sube lo que cobró de más. Se vuelve a enviar sola.
+    mutating func confirmarTotal(_ nuevo: Double) {
+        let antes: Double = conflicto?.esperado ?? total
+        let sube: Double = TaquillaDinero.redondear2(max(0, nuevo - antes))
+        var datos: [String: Any] = [:]
+        if let crudo: Data = checkoutJson.data(using: .utf8),
+           let objeto: [String: Any] = (try? JSONSerialization.jsonObject(with: crudo)) as? [String: Any] {
+            datos = objeto
+        }
+        datos["expectedTotal"] = TaquillaDinero.redondear2(nuevo)
+        if sube > 0, let efectivo: Double = (datos["cashReceived"] as? NSNumber)?.doubleValue {
+            datos["cashReceived"] = TaquillaDinero.redondear2(efectivo + sube)
+        }
+        if JSONSerialization.isValidJSONObject(datos),
+           let crudo: Data = try? JSONSerialization.data(withJSONObject: datos),
+           let texto: String = String(data: crudo, encoding: .utf8) {
+            checkoutJson = texto
+        }
+        if sube > 0, let r = recibido { recibido = TaquillaDinero.redondear2(r + sube) }
+        total = TaquillaDinero.redondear2(nuevo)
+        estimado = false
+        error = nil
+        conflicto = nil
+    }
 
     /// Una transacción de `offline/sync`: `{checkoutData, sessionId, clientSaleId}`.
     func transaccion() -> [String: Any] {
@@ -90,6 +131,28 @@ struct TaquillaCola: Equatable {
         }
     }
 
+    /// El servidor la rechazó con uno de los tres 409 del cobro: pasa a «Por revisar» con qué hacer. No se envía sola ni se
+    /// reintenta con «Reintentar»: la resuelve el cajero (`resolver`) o confirma el total nuevo (`confirmarTotal`).
+    mutating func marcarConflicto(clientSaleId: String, conflicto: TaquillaConflictoDeCobro) {
+        for i in ventas.indices where ventas[i].clientSaleId == clientSaleId {
+            ventas[i].intentos += 1
+            ventas[i].conflicto = conflicto
+            ventas[i].error = TaquillaTextosConflicto.consejoPorRevisar(conflicto, monto: ventas[i].total)
+        }
+    }
+
+    /// El cajero confirmó el total nuevo de una venta por revisar: queda lista para enviarse con la misma `clientSaleId`.
+    @discardableResult
+    mutating func confirmarTotal(clientSaleId: String) -> Bool {
+        var hecha: Bool = false
+        for i in ventas.indices where ventas[i].clientSaleId == clientSaleId {
+            guard let c = ventas[i].conflicto, c.tipo == .totalCambio, let nuevo = c.total, nuevo > 0 else { continue }
+            ventas[i].confirmarTotal(nuevo)
+            hecha = true
+        }
+        return hecha
+    }
+
     /// Anota un intento que no llegó (sin señal): no es un rechazo, la venta sigue igual de válida.
     mutating func marcarIntento(clientSaleId: String) {
         for i in ventas.indices where ventas[i].clientSaleId == clientSaleId {
@@ -100,6 +163,16 @@ struct TaquillaCola: Equatable {
     /// ¿Hay alguna que el servidor ya rechazó? Esas piden a una persona.
     var rechazadas: [TaquillaVentaEnCola] {
         return ventas.filter { (v: TaquillaVentaEnCola) in v.error != nil }
+    }
+
+    /// Las rechazadas con un 409 del cobro: «Por revisar», visibles en el Corte hasta que el cajero las resuelve.
+    var porRevisar: [TaquillaVentaEnCola] {
+        return ventas.filter { (v: TaquillaVentaEnCola) in v.conflicto != nil }
+    }
+
+    /// Las rechazadas por otra causa (turno, lugares…): se reintentan con «Reintentar».
+    var rechazadasSinConflicto: [TaquillaVentaEnCola] {
+        return ventas.filter { (v: TaquillaVentaEnCola) in v.error != nil && v.conflicto == nil }
     }
 }
 
@@ -141,13 +214,31 @@ struct TaquillaResultadoSync: Equatable {
     let enviadas: Int
     let rechazadas: Int
     let errores: [String]
+    /// `failures` (aditivo a `errores`): el código de cada rechazo. Vacío si el API todavía no lo manda.
+    var fallas: [TaquillaFallaDeSync] = []
 
     /// Se envió una sola venta: aceptada si el servidor la contó como sincronizada.
     var aceptada: Bool { return enviadas >= 1 && rechazadas == 0 }
+
+    /// El 409 del cobro que rechazó esta venta, si lo fue: por el código de `failures` y, mientras no llegue, por el texto del
+    /// primer error. `nil` = otra causa (turno, lugares…).
+    func conflicto(para clientSaleId: String) -> TaquillaConflictoDeCobro? {
+        let suyas: [TaquillaFallaDeSync] = fallas.filter { (f: TaquillaFallaDeSync) in
+            f.clientSaleId == nil || f.clientSaleId == clientSaleId
+        }
+        for falla in suyas {
+            if let c = falla.conflicto { return c }
+            if let c = TaquillaConflictoDeCobro.desde(texto: falla.mensaje) { return c }
+        }
+        for texto in errores {
+            if let c = TaquillaConflictoDeCobro.desde(texto: texto) { return c }
+        }
+        return nil
+    }
 }
 
 extension TaquillaResultadoSync: Decodable {
-    private enum Llaves: String, CodingKey { case synced, failed, errors }
+    private enum Llaves: String, CodingKey { case synced, failed, errors, failures }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Llaves.self)
@@ -159,6 +250,7 @@ extension TaquillaResultadoSync: Decodable {
             self.rechazadas = c.lista(.failed, de: String.self).count
         }
         self.errores = c.lista(.errors, de: String.self)
+        self.fallas = c.lista(.failures, de: TaquillaFallaDeSync.self)
     }
 }
 

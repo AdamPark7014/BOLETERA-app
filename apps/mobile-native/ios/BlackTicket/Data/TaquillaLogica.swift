@@ -362,6 +362,17 @@ struct TaquillaIntento: Codable, Equatable {
         return creado
     }
 
+    /// La venta cambió de forma sin ser otra venta (el total subió y el cajero lo confirmó): el `clientSaleId` es el mismo y
+    /// solo se le cambia la firma. Un reintento con el mismo id nunca cobra doble.
+    mutating func conservarId(para firma: String) {
+        if clientSaleId != nil { self.firma = firma }
+    }
+
+    /// El servidor contestó de forma definitiva sin crear la orden (409 «el total cambió»): ya no hay nada sin confirmar.
+    mutating func resolverIncierto() {
+        incierto = false
+    }
+
     /// No se sabe si el servidor llegó a cobrar (sin señal, 5xx, respuesta rara).
     mutating func marcarIncierto() {
         if clientSaleId != nil { incierto = true }
@@ -441,6 +452,9 @@ enum TaquillaCuerpos {
     /// - Mixto: `paymentMethod` CASH y `paymentParts` con lo de efectivo y lo de tarjeta (suman `total`).
     ///   Sin `total` no se arman las partes: el servidor lo cobraría todo en efectivo.
     /// - Código de descuento: `discountCode`, solo en ventas que no son cortesía.
+    /// - `totalEsperado`: el total que el cajero tenía en pantalla al tocar Cobrar (`checkoutData.expectedTotal`; en el mixto,
+    ///   el total completo). Si el real es MAYOR el servidor no cobra y contesta 409 `ORDER_TOTAL_CHANGED`. La cortesía no lo
+    ///   manda: no cobra nada.
     static func cobro(
         terminalId: String,
         sessionId: String,
@@ -453,7 +467,8 @@ enum TaquillaCuerpos {
         pin: String?,
         motivo: String?,
         total: Double? = nil,
-        holdIds: [String]? = nil
+        holdIds: [String]? = nil,
+        totalEsperado: Double? = nil
     ) -> [String: Any] {
         var datos: [String: Any] = [
             "eventId": venta.eventId,
@@ -485,6 +500,9 @@ enum TaquillaCuerpos {
             }
             let codigo = venta.codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines)
             if !codigo.isEmpty { datos["discountCode"] = codigo }
+            if let totalEsperado, totalEsperado.isFinite, totalEsperado >= 0 {
+                datos["expectedTotal"] = TaquillaDinero.redondear2(totalEsperado)
+            }
         }
         let tipos = tiposDeCobro(venta.tipos)
         if !tipos.isEmpty { datos["buyerTypes"] = tipos }

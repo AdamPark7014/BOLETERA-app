@@ -28,6 +28,9 @@ struct TaquillaCobroHoja: View {
     @State private var otroMonto = false
     @State private var confirmarSalida = false
     @State private var confirmarMonto = false
+    /// «Sí, aprobó $…»: el cobro se envía cuando esa hoja ya terminó de cerrarse, para que un 409 rápido («El total cambió») no
+    /// pida la segunda hoja con la primera todavía cerrándose.
+    @State private var enviarAlCerrarMonto = false
     /// La cifra que la persona tenía en pantalla al tocar «Confirmar» con tarjeta o mixto: si el servidor da otra antes del
     /// envío, `cobrar` no registra nada (TQ5-01).
     @State private var totalAlConfirmar: Double?
@@ -104,16 +107,67 @@ struct TaquillaCobroHoja: View {
         }
         // La pregunta de la terminal es una hoja propia (cifra grande, un solo principal), no el diálogo del sistema que dejaba ver
         // el texto de atrás y daba el mismo peso a sus dos botones.
-        .sheet(isPresented: $confirmarMonto) {
+        .sheet(isPresented: $confirmarMonto, onDismiss: {
+            if enviarAlCerrarMonto {
+                enviarAlCerrarMonto = false
+                enviar()
+            }
+        }) {
             V4TaquillaConfirmaMonto(
                 monto: montoEnTerminal,
                 detalle: detalleDeMonto,
                 confirmar: {
+                    enviarAlCerrarMonto = true
                     confirmarMonto = false
-                    enviar()
                 },
                 revisar: { confirmarMonto = false }
             )
+        }
+        // 409 `ORDER_TOTAL_CHANGED`: antes y ahora; nada se cobra hasta que el cajero lo confirme. Con la terminal ya cobrada pide
+        // solo la diferencia o cancelar para devolver.
+        .sheet(item: totalCambiadoPendiente) { (cambio: TaquillaTotalCambiado) in
+            V4TaquillaTotalCambio(
+                cambio: cambio,
+                confirmar: { confirmarTotalNuevo() },
+                cancelar: {
+                    if modelo.cancelarTotalCambiado() { cerrar() }
+                }
+            )
+        }
+        // 409 `SETTLEMENT_REFUND_REQUIRED` (o venta cancelada con la terminal ya cobrada): esta hoja se cierra y la raíz de la
+        // taquilla enseña «Devuelve $X al cliente». Aquí no sale «vendido», ni boletos, ni impresión.
+        .onChange(of: modelo.devolverAlCerrar) { _, nuevo in
+            if nuevo { cerrar() }
+        }
+        // La pantalla de devolver espera a que esta hoja termine de cerrarse (no se presentan dos a la vez). Va en un fondo propio:
+        // el cuerpo cambia de rama (formulario / «Cobrado») y en un `Group` cada rama dispararía su propio aparecer y desaparecer.
+        .background {
+            Color.clear
+                .onAppear { modelo.cajaDeLaVenta?.hojaDeCobroAbierta = true }
+                .onDisappear { modelo.cajaDeLaVenta?.hojaDeCobroAbierta = false }
+        }
+    }
+
+    private var totalCambiadoPendiente: Binding<TaquillaTotalCambiado?> {
+        return Binding<TaquillaTotalCambiado?>(
+            get: { modelo.totalCambiado },
+            set: { _ in }
+        )
+    }
+
+    /// «Cobrar $B» / «Ya cobré los $D» / «Ya recibí los $D»: se reenvía la MISMA venta (misma `clientSaleId`) con `expectedTotal`
+    /// igual al total nuevo.
+    private func confirmarTotalNuevo() {
+        guard let esperado = modelo.aceptarTotalCambiado() else { return }
+        // En efectivo el cajero acaba de cobrar la diferencia al cliente: lo recibido sube al total nuevo si se quedó corto.
+        if metodo == .efectivo, !recibidoTexto.isEmpty,
+           let tecleado = TaquillaDinero.montoDeTexto(recibidoTexto), tecleado + 0.004 < esperado {
+            recibidoTexto = ""
+            otroMonto = false
+        }
+        let recibido = recibidoTexto
+        Task {
+            await modelo.cobrar(recibidoTexto: recibido, totalEsperado: esperado)
         }
     }
 
