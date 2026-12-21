@@ -95,6 +95,19 @@ final class ApiClient: @unchecked Sendable {
     /// Hay un token guardado (la persona entró). Las rutas públicas igual se piden sin él.
     var tieneSesion: Bool { caja.valor != nil }
 
+    /// El token de la sesión ahora mismo (`nil` sin sesión). Para los clientes con tiempos propios (`RecintosRed`: mapas de
+    /// 7 MB y rutas de IA de 40 s) que no pueden pasar por `pedir`: así usan SIEMPRE el mismo token que esta sesión y no una
+    /// copia que se queda vieja al renovarse.
+    var tokenActual: String? { caja.valor }
+
+    /// Tras un 401 con el token `tokenUsado`: renueva la sesión UNA vez entre todas las llamadas (el token de renovación es de
+    /// un solo uso). `true`: hay token nuevo y se puede repetir la llamada. `false`: no hay con qué renovar o el servidor lo
+    /// rechazó, y quien llama avisa «sesión vencida». Sin señal o con un 5xx lanza su error: eso no es «sesión vencida».
+    func renovarTrasUnNoAutorizado(tokenUsado: String?) async throws -> Bool {
+        guard caja.renovacion != nil || (caja.valor != nil && caja.valor != tokenUsado) else { return false }
+        return try await renovarSesion(tokenUsado: tokenUsado)
+    }
+
     // MARK: Llamadas con cuerpo crudo
 
     /// `bearer`: un token distinto al de la sesión (el `accessToken` de una orden hecha sin cuenta).

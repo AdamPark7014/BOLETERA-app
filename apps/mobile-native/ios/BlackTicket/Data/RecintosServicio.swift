@@ -6,7 +6,9 @@ import Foundation
 //     total) cortarían justo lo que más importa.
 //  2. Guardar el mapa es un `PUT` y `ApiClient` solo tiene GET, POST, PATCH y DELETE.
 //  3. Un 503 aquí es la respuesta («la IA no contestó», «no hay IA configurada»), no una saturación que se reintente sola.
-// El token es el de la sesión abierta (Llavero) y un 401 cierra la sesión igual que en el resto de la app.
+// El token es el de la sesión abierta (`ApiClient.tokenActual`, el mismo que usa el resto de la app, no una copia del Llavero) y un
+// 401 se renueva UNA vez con el token de renovación antes de cerrar la sesión, igual que en `ApiClient`. Antes leía el Llavero y
+// cerraba la sesión al primer 401: «Editar evento» sacaba a la persona con «Tu sesión venció» (capturas iPhone, ronda 1).
 
 final class RecintosRed: @unchecked Sendable {
     private let sesion: URLSession
@@ -14,17 +16,21 @@ final class RecintosRed: @unchecked Sendable {
     private let host: String?
     private let token: @Sendable () -> String?
     private let alNoAutorizado: (@Sendable () -> Void)?
+    /// Renueva la sesión tras un 401 (recibe el token con el que salió la llamada): `true` = hay token nuevo, se repite.
+    private let renovar: (@Sendable (String?) async throws -> Bool)?
 
     init(
         base: URL = Configuracion.apiBase,
         web: URL = Configuracion.webBase,
         sesion: URLSession? = nil,
         token: @escaping @Sendable () -> String? = { Llavero.leerTexto("accessToken") },
+        renovar: (@Sendable (String?) async throws -> Bool)? = nil,
         alNoAutorizado: (@Sendable () -> Void)? = nil
     ) {
         self.base = base
         self.host = Configuracion.hostDeLaTienda(api: base, web: web)
         self.token = token
+        self.renovar = renovar
         self.alNoAutorizado = alNoAutorizado
         if let sesion {
             self.sesion = sesion
@@ -39,9 +45,15 @@ final class RecintosRed: @unchecked Sendable {
         }
     }
 
-    /// La red de la sesión abierta: lleva el aviso de «sesión vencida» del cliente normal.
-    static func de(_ api: ApiClient) -> RecintosRed {
-        RecintosRed(alNoAutorizado: api.alNoAutorizado)
+    /// La red de la sesión abierta: el mismo token, la misma renovación y el mismo aviso de «sesión vencida» que el cliente
+    /// normal. `sesion` solo se pasa en las pruebas (respuestas inventadas).
+    static func de(_ api: ApiClient, sesion: URLSession? = nil) -> RecintosRed {
+        RecintosRed(
+            sesion: sesion,
+            token: { [api] in api.tokenActual },
+            renovar: { [api] (usado: String?) async throws -> Bool in try await api.renovarTrasUnNoAutorizado(tokenUsado: usado) },
+            alNoAutorizado: { [api] in api.alNoAutorizado?() }
+        )
     }
 
     private func armarURL(_ ruta: String) throws -> URL {
@@ -54,6 +66,26 @@ final class RecintosRed: @unchecked Sendable {
 
     func pedir(_ metodo: String, _ ruta: String, cuerpo: Data? = nil) async throws -> Data {
         let url = try armarURL(ruta)
+        var yaRenovo = false
+        while true {
+            let usado: String? = token()
+            do {
+                return try await enviar(metodo, url, cuerpo: cuerpo, token: usado)
+            } catch let error as ApiError where error.codigo == 401 && !error.esDeOtroServidor {
+                // Antes de sacar a la persona: el token de acceso dura 2 h y el de renovación mucho más. Se renueva UNA vez y se
+                // repite la llamada. Sin señal o con un 5xx la renovación lanza su error: eso no es «sesión vencida».
+                if !yaRenovo, let renovar {
+                    yaRenovo = true
+                    if try await renovar(usado) { continue }
+                }
+                alNoAutorizado?()
+                throw error
+            }
+        }
+    }
+
+    /// Una sola llamada con el token dado; los errores salen como `ApiError` (el 401 también: `pedir` decide qué hacer).
+    private func enviar(_ metodo: String, _ url: URL, cuerpo: Data?, token usado: String?) async throws -> Data {
         var peticion = URLRequest(url: url)
         peticion.httpMethod = metodo
         peticion.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -62,7 +94,7 @@ final class RecintosRed: @unchecked Sendable {
             peticion.httpBody = cuerpo
             peticion.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         }
-        if let t = token(), !t.isEmpty { peticion.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        if let t = usado, !t.isEmpty { peticion.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
 
         let resultado: (Data, URLResponse)
         do {
@@ -81,9 +113,7 @@ final class RecintosRed: @unchecked Sendable {
         guard let http = resultado.1 as? HTTPURLResponse else { throw ApiError.sinConexion }
         if (200..<300).contains(http.statusCode) { return resultado.0 }
         let espera = http.value(forHTTPHeaderField: "Retry-After").flatMap { (t: String) -> Int? in Int(t) }
-        let error = ApiError.desde(codigo: http.statusCode, cuerpo: resultado.0, reintentarEn: espera)
-        if http.statusCode == 401 && !error.esDeOtroServidor { alNoAutorizado?() }
-        throw error
+        throw ApiError.desde(codigo: http.statusCode, cuerpo: resultado.0, reintentarEn: espera)
     }
 }
 
