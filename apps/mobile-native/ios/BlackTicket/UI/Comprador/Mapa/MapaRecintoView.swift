@@ -449,6 +449,34 @@ private struct MapaCanvas: View {
     }
 }
 
+// MARK: Vista previa
+
+/// El plano del recinto de solo lectura, encuadrado completo y sin gestos ni controles: lo que la ficha enseña en «Elige tu lugar»
+/// cuando el 3D no está a la vista (o todavía no abre). Es el mismo dibujo del mapa de la compra, no una silueta: un toque lo atiende
+/// quien lo contiene (abre el mapa completo).
+@MainActor
+struct MapaDeVistaPrevia: View {
+    let pintura: PinturaMapa
+    let datos: DatosDeCuadro
+    @State private var control: ControlMapa
+
+    init(mapa: MapaRecinto, pintura: PinturaMapa, datos: DatosDeCuadro) {
+        self.pintura = pintura
+        self.datos = datos
+        _control = State(initialValue: ControlMapa(mapa: mapa))
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            MapaCanvas(control: control, pintura: pintura, datos: datos)
+                .frame(width: geo.size.width, height: geo.size.height)
+                .onAppear { control.medir(geo.size) }
+                .onChange(of: geo.size) { _, nuevo in control.medir(nuevo) }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 // MARK: Nodos para VoiceOver
 
 /// Un elemento invisible por zona, del tamaño de lo que se ve de ella. Solo existen con VoiceOver encendido.

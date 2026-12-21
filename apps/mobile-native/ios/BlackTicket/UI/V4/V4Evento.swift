@@ -481,14 +481,13 @@ struct V4EventoRecinto: View {
         let puede3D: Bool = modelo.puedeVer3D
         let en3D: Bool = puede3D && vista.activa
         return ZStack {
-            LinearGradient(colors: [tinte.evDeep, tinte.evDeepAlto], startPoint: .bottom, endPoint: .top)
+            // El fondo de la escena es el del plano del recinto: neutro, el mismo en Marfil y en Noche. No lo tiñe el evento.
+            V4Plano.color(PaletaMapa.fondo)
             if en3D {
                 Mapa3DDeFicha(modelo: modelo, alto: altoEscena, conControles: false, esquinas: false, alTocarEscena: alAbrirMapa)
             } else {
                 Button(action: alAbrirMapa) {
-                    SiluetaDelRecinto(encendido: 0.6)
-                        .padding(.horizontal, V4Espacio.s8)
-                        .padding(.vertical, V4Espacio.s2)
+                    planoDelRecinto
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
                 }
@@ -510,6 +509,33 @@ struct V4EventoRecinto: View {
         .overlay(alignment: .bottomTrailing) {
             explorar
                 .padding(V4Espacio.s3)
+        }
+    }
+
+    /// El recinto de verdad: el mismo plano de la compra, encuadrado completo y de solo lectura. La silueta queda solo para el instante
+    /// en que el mapa todavía no llegó (nunca un icono en lugar del recinto cuando ya hay mapa).
+    @ViewBuilder
+    private var planoDelRecinto: some View {
+        if let mapa = modelo.mapaUi.mapa, let zonas = modelo.zonasMapa, let pintura = modelo.pintura, !zonas.zonas.isEmpty {
+            let elegidos: [AsientoElegido] = modelo.asientosElegidos
+            MapaDeVistaPrevia(
+                mapa: mapa, pintura: pintura,
+                datos: DatosDeCuadro(
+                    zonaElegida: zonas.indiceDeOferta(modelo.ofertaId) ?? -1,
+                    zonaPastilla: -1,
+                    elegidos: elegidos,
+                    idsElegidos: Set(elegidos.map { (a: AsientoElegido) -> String in a.id }),
+                    estados: nil,
+                    escalaLetra: 1
+                )
+            )
+            .id(ObjectIdentifier(pintura))
+            .padding(.horizontal, V4Espacio.s3)
+            .padding(.vertical, V4Espacio.s2)
+        } else {
+            SiluetaDelRecinto(encendido: 0.6)
+                .padding(.horizontal, V4Espacio.s8)
+                .padding(.vertical, V4Espacio.s2)
         }
     }
 
@@ -596,8 +622,8 @@ struct V4EventoBarraAccion: View {
             .padding(embebida ? 0 : V4Espacio.s4)
             .background {
                 if !embebida {
-                    forma.fill(.ultraThinMaterial)
-                        .overlay(forma.fill(c.glass))
+                    // Opaca: por debajo de la barra pasa la ficha al desplazarse y su texto no debe verse a través de ella.
+                    forma.fill(c.card)
                         .overlay(forma.strokeBorder(c.glassLine, lineWidth: 1))
                         .v4Sombra(2, radio: V4Radio.xxl - 4, c)
                 }
@@ -609,9 +635,12 @@ struct V4EventoBarraAccion: View {
             .frame(maxWidth: .infinity)
             .background(alignment: .bottom) {
                 if !embebida {
-                    LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.92)], startPoint: .top, endPoint: .bottom)
-                        .ignoresSafeArea(edges: .bottom)
-                        .allowsHitTesting(false)
+                    LinearGradient(
+                        stops: [.init(color: c.bg.opacity(0), location: 0), .init(color: c.bg, location: 0.38), .init(color: c.bg, location: 1)],
+                        startPoint: .top, endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
                 }
             }
             .sheet(isPresented: $verDesglose) {

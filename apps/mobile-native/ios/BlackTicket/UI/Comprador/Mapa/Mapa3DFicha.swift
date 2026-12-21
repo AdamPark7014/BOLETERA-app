@@ -517,5 +517,39 @@ struct Mapa3DDeFicha: View {
         }
         .onAppear { visible = true }
         .onDisappear { visible = false }
+        // Un 3D que no da su primer cuadro con imagen en `segundosParaElPrimerCuadro` s no se queda como un hueco negro: la ficha pasa
+        // al plano del recinto y lo dice. Solo cuentan los segundos con el visor a la vista (no en segundo plano ni cedido al mapa
+        // completo) y cada vez que la escena se rearma (al volver del mapa completo) se empieza de cero.
+        .task(id: ObjectIdentifier(vista.control)) { await vigilarElPrimerCuadro(vista) }
+    }
+
+    /// Segundos a la vista que se le dan al 3D para dibujar algo antes de volver al plano.
+    static let segundosParaElPrimerCuadro = 6
+
+    @MainActor
+    private func vigilarElPrimerCuadro(_ vista: Vista3DDeFicha) async {
+        var activos = 0
+        var generacion: Int = vista.control.generacion
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if Task.isCancelled { return }
+            let control: ControlVisor3D = vista.control
+            if control.generacion != generacion {
+                generacion = control.generacion
+                activos = 0
+            }
+            if control.hayPrimerCuadro || control.capturaConEscena {
+                activos = 0
+                continue
+            }
+            if case .fallo = control.fase { return }
+            let cedido: Bool = vista.enPantallaCompleta && !esPantallaCompleta
+            guard vista.activa, vista.datos != nil, visible, !cedido else { continue }
+            activos += 1
+            if activos >= Self.segundosParaElPrimerCuadro {
+                vista.caerAlPlano(codigo: "sin-primer-cuadro")
+                return
+            }
+        }
     }
 }
