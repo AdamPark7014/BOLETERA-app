@@ -2,6 +2,7 @@ export * from './constants';
 export * from './types';
 export * from './enums';
 export * from './scheduling';
+export * from './event-time';
 export * from './money';
 export * from './locale';
 export * from './analytics-contracts';
