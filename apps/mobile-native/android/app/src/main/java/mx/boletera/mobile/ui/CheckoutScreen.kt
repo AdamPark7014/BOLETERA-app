@@ -110,6 +110,8 @@ fun CheckoutScreen(
     eventoImagen: String? = null,
     /** Celular de la cuenta, si lo hay: viaja con el pedido sin volver a pedirlo. */
     defaultPhone: String = "",
+    /** «Seguir explorando» de la confirmación: de vuelta a Inicio. Sin esto el botón no se muestra. */
+    onSeguirExplorando: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
@@ -458,6 +460,10 @@ fun CheckoutScreen(
             accessToken = lastOrder?.accessToken,
             inicioIso = eventoInicio,
             lugar = eventoLugar,
+            imagen = eventoImagen,
+            nombre = name,
+            correo = email,
+            onSeguirExplorando = onSeguirExplorando,
         )
         return
     }
