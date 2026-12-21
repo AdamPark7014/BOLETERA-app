@@ -2,7 +2,8 @@
 //   node --test apps/mobile-native/visor3d/pruebas/
 //  - quién sale en el escenario según la categoría del evento (`elencoCategoria.ts`);
 //  - los colores de zona de la capa «Precio» (`capasRealistas.ts`): vivos, separados y con el matiz del plano 2D;
-//  - la corrección de la convergencia vertical de la vista general (`proyeccionVertical.ts`): la pantalla deja de salir en trapecio.
+//  - la corrección de la convergencia vertical de la vista general (`proyeccionVertical.ts`): la pantalla deja de salir en trapecio;
+//  - el piso libre entre la cancha y las gradas (`huecoCancha.ts`) y lo que cabe ahí (`arenaPlantilla.ts`): mesa, bancas, túneles.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -27,6 +28,8 @@ await esbuild.build({
     elencoCategoria: join(raiz, 'packages/venue-3d/src/elencoCategoria.ts'),
     proyeccionVertical: join(raiz, 'packages/venue-3d/src/proyeccionVertical.ts'),
     capasRealistas: join(raiz, 'packages/venue-3d/src/capasRealistas.ts'),
+    huecoCancha: join(raiz, 'packages/venue-3d/src/huecoCancha.ts'),
+    arenaPlantilla: join(raiz, 'packages/venue-3d/src/arenaPlantilla.ts'),
   },
   outdir: salida,
   bundle: true,
@@ -42,6 +45,10 @@ const { correccionDe, proyeccionCorregida, giroLateral, proyeccionLateral } = aw
   pathToFileURL(join(salida, 'proyeccionVertical.mjs')).href
 );
 const { zonasVivas } = await import(pathToFileURL(join(salida, 'capasRealistas.mjs')).href);
+const { huecoDeCancha } = await import(pathToFileURL(join(salida, 'huecoCancha.mjs')).href);
+const { plantillaArena, MITAD_LARGO } = await import(
+  pathToFileURL(join(salida, 'arenaPlantilla.mjs')).href
+);
 
 test('elenco: música con el elenco musical; comedia con micrófono y banco; todo lo demás, escenario vacío', () => {
   for (const c of ['MUSIC', 'music', 'Música', 'FESTIVAL', 'Concierto'])
@@ -290,4 +297,55 @@ test('corrección lateral: el punto al frente de la cámara sigue al centro del 
   assert.ok(Math.abs(cx) < 1e-9 && Math.abs(cy) < 1e-9, `${cx}, ${cy}`);
   // Giro cero: la misma proyección.
   assert.deepEqual(proyeccionLateral(P, [0, 1, 0], 0), P);
+});
+
+test('piso de la cancha: mide el hueco hasta la primera grada en cada sentido, también con la cancha girada', () => {
+  const pose = { x: 10, z: -4, width: 15, depth: 28, rotation: 0 };
+  const seats = [
+    { px: 10 + 16, pz: -4 }, // lado +x a 16
+    { px: 10 - 19, pz: -4 + 3 }, // lado −x a 19
+    { px: 10, pz: -4 + 25 }, // cabecera +z a 25
+    { px: 10 + 1, pz: -4 - 22 }, // cabecera −z a 22
+    { px: 10 + 30, pz: -4 + 40, decorative: true }, // decorativa: no cuenta
+    { px: 10 + 12, pz: -4 + 20 }, // en la esquina: ni lado ni cabecera
+  ];
+  const h = huecoDeCancha(seats, pose);
+  assert.equal(h.xp, 16);
+  assert.equal(h.xn, 19);
+  assert.equal(h.zp, 25);
+  assert.equal(h.zn, 22);
+  // Sin butacas, todo es infinito.
+  assert.equal(huecoDeCancha([], pose).xp, Infinity);
+  // Girada 90 grados: lo que estaba a +x de la cancha cae ahora en el eje largo del mundo.
+  const girada = huecoDeCancha([{ px: 10, pz: -4 - 16 }], { ...pose, rotation: Math.PI / 2 });
+  assert.ok(
+    Math.abs(girada.xp - 16) < 1e-9 || Math.abs(girada.xn - 16) < 1e-9,
+    JSON.stringify(girada)
+  );
+});
+
+test('plantilla de arena: pone mesa, bancas y túneles solo si caben y nada se mete en las gradas', () => {
+  const holgado = plantillaArena(15, { xn: 20, xp: 20, zn: 30, zp: 30 });
+  assert.ok(holgado.mesa && holgado.tunel.n && holgado.tunel.p);
+  assert.ok(holgado.solidas.length > 50 && holgado.brillo.length > 0);
+  // Apretado: sin mesa (lado +x chico) ni túnel en la cabecera −z.
+  const apretado = plantillaArena(15, { xn: 20, xp: 10, zn: 20, zp: 30 });
+  assert.ok(!apretado.mesa && !apretado.tunel.n && apretado.tunel.p);
+  // Sin datos del hueco se supone que sobra.
+  assert.ok(plantillaArena(15).mesa);
+  // Ninguna caja pasa del hueco que se dio (con 0.1 m de tolerancia): ni al lado, ni en las cabeceras.
+  const hueco = { xn: 14, xp: 14, zn: 24, zp: 23 };
+  const t = plantillaArena(15, hueco);
+  for (const c of [...t.solidas, ...t.brillo]) {
+    assert.ok(c.p[0] + c.s[0] / 2 <= hueco.xp + 0.1, `x+ ${JSON.stringify(c)}`);
+    assert.ok(c.p[2] - c.s[2] / 2 >= -hueco.zn - 0.1, `z- ${JSON.stringify(c)}`);
+    assert.ok(c.p[2] + c.s[2] / 2 <= hueco.zp + 0.1, `z+ ${JSON.stringify(c)}`);
+  }
+  // Las cajas no tocan la cancha (la mitad del largo es 14 m, la del ancho 7.5 m).
+  for (const c of t.solidas) {
+    const dentro =
+      Math.abs(c.p[0]) - c.s[0] / 2 < 7.5 - 0.05 &&
+      Math.abs(c.p[2]) - c.s[2] / 2 < MITAD_LARGO - 0.05;
+    assert.ok(!dentro, `en la cancha ${JSON.stringify(c)}`);
+  }
 });

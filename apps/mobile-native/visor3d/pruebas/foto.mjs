@@ -13,6 +13,7 @@
  *   esperar:ms                    foto:nombre                      camara:recinto | camara:zona:<id|@central> | camara:asiento:<sel> | camara:vista:<sel>
  *   modo:seat:<sel>  modo:orbit   enfocar:<id|@central>            escena:noche|papel   capa:price|occupancy|view|off
  *   arrastrar:dx:dy[:ms]          rueda:dy@x,y (zoom hacia el dedo)  toque:x,y   video:nombre:ms:fps   consola:vaciar
+ *   reloj:fijar|soltar  avanzar:ms  tira:<nombre>:<t1,t2,...>  (cuadros a tiempos exactos, con el reloj fijo)   traza:on  traza:guardar:<nombre>  (la cámara de cada cuadro)
  * `<sel>` de asiento: `@central-medio`, `@frente`, `@fondo`, `@esquina`, `@vip` (libres) o un id. `@central` de zona = la sección del medio.
  */
 import { readFileSync, mkdirSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
@@ -314,6 +315,37 @@ for (const paso of pasos) {
           quality: 90,
         });
       }
+    }
+  } else if (verbo === 'traza') {
+    // `traza:on` empieza a anotar la cámara en cada cuadro; `traza:guardar:<nombre>` la guarda (ver `TrazaCamara.tsx`).
+    if (resto[0] === 'on') await pagina.evaluate(() => (window.__btTraza = { muestras: [] }));
+    else {
+      const t = await pagina.evaluate(() => window.__btTraza ?? null);
+      const archivo = join(salida, `${prefijo}-${resto[1]}-traza.json`);
+      writeFileSync(archivo, JSON.stringify(t));
+      console.log('traza', archivo, t ? `${t.muestras.length} cuadros` : 'sin datos');
+    }
+  } else if (verbo === 'tira') {
+    // Con el reloj fijo (`reloj:fijar`): un cuadro en cada instante de la lista (ms desde que empieza el paso), avanzando el reloj de 33 en 33 ms
+    // entre uno y otro, para ver el movimiento a tiempos exactos. `tira:<nombre>:0,150,300,...`
+    const [nombre, lista] = resto;
+    await pagina.waitForTimeout(350); // deja que React asiente la orden de cámara antes de contar el tiempo
+    await pagina.evaluate(() => window.__reloj.avanzar(1));
+    let t = 1;
+    const tiempos = lista.split(',').map(Number);
+    for (const [i, objetivo] of tiempos.entries()) {
+      while (t < objetivo) {
+        const dt = Math.min(1000 / 30, objetivo - t);
+        await pagina.evaluate((d) => window.__reloj.avanzar(d), dt);
+        t += dt;
+      }
+      await pagina.waitForTimeout(40);
+      const archivo = join(
+        salida,
+        `${prefijo}-${nombre}-${String(i).padStart(2, '0')}-${objetivo}ms.png`
+      );
+      await pagina.screenshot({ path: archivo });
+      console.log('foto', archivo);
     }
   } else if (verbo === 'parar') {
     const mp4 = join(salida, `${prefijo}-${grabacion.nombre}.mp4`);

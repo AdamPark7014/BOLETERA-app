@@ -176,8 +176,23 @@ export function ShotCamera({
       ctrl.target.x - ctrl.object.position.x,
       ctrl.target.z - ctrl.object.position.z
     );
+    // Con movimiento reducido el giro es un salto, no una vuelta de 0.65 s.
+    const reducido =
+      reduceMotion ??
+      (typeof window !== 'undefined' &&
+        Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
+    if (reducido) {
+      const eye = ctrl.object.position as THREE.Vector3;
+      const tgt = ctrl.target as THREE.Vector3;
+      const r = Math.max(1e-3, Math.hypot(eye.x - tgt.x, eye.z - tgt.z));
+      tgt.set(eye.x + Math.sin(from + Math.PI) * r, tgt.y, eye.z + Math.cos(from + Math.PI) * r);
+      ctrl.update();
+      invalidate();
+      return;
+    }
     turn.current = { from, to: from + Math.PI, at: performance.now() };
     invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnToken, look, invalidate]);
 
   useFrame(() => {

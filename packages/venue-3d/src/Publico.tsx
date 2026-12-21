@@ -155,8 +155,10 @@ const fragmento = /* glsl */ `
       // De pie (pista): ropa más apagada y la luz del escenario solo en las primeras filas; hacia el fondo, penumbra.
       float pista = step(0.5, uPie) * step(0.0, uEsc.z);
       c = mix(vec3(l), c, mix(1.28, 0.72, pista));
-      c *= mix(1.0, mix(0.3, 1.8, vEsc * vEsc), pista);
-      c *= mix(vec3(1.0), vec3(1.0, 0.88, 0.7), pista * vEsc * 0.55);
+      c *= mix(1.0, mix(0.4, 2.0, vEsc * vEsc), pista);
+      // El color del escenario baña las primeras filas (más fuerte cerca de la tarima) y se pierde hacia atrás.
+      vec3 bano = mix(uContorno, vec3(1.0), 0.3);
+      c = mix(c, c * (0.5 + 1.9 * bano), pista * pow(vEsc, 1.3) * 0.8);
       // Sentado en un concierto con pista: la gente de las gradas queda en la misma penumbra que la pista, más oscura mientras más lejos de la tarima.
       c *= mix(1.0, 0.16 + 0.84 * vEsc, (1.0 - step(0.5, uPie)) * step(0.001, uEsc.z));
       // Borde de color: la luz del escenario de frente recorta la coronilla y los hombros de quien está cerca de la tarima (solo el filo del recorte).

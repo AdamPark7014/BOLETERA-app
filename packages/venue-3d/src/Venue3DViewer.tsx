@@ -36,6 +36,9 @@ import { SceneEffects } from './SceneEffects';
 import { ApagarFuera, Demanda } from './Demanda';
 import { Publico } from './Publico';
 import { CorreccionVertical } from './CorreccionVertical';
+import { huecoDeCancha } from './huecoCancha';
+import { HacesPista } from './HacesPista';
+import { TrazaCamara } from './TrazaCamara';
 import { Gradas } from './Gradas';
 import { Butacas } from './Butacas';
 import { Resplandor, EntornoRecinto, FondoDegradado } from './Ambiente';
@@ -840,9 +843,9 @@ function phoneOverviewFrameRealista(
       // Partido: desde más arriba (52°) la gradería se ve de frente, sin la fachada de atrás tapando las secciones de este lado, y el
       // aro entero llena el alto del cuadro (≈ 88 %) sin pasar del ancho.
       const dAlto88 = (2 * b.rz * Math.sin(ELEV) + b.top * Math.cos(ELEV)) / (2 * tanV * 0.88);
-      // Más cerca: el aro de abajo (la cancha y sus butacas) llena el ancho; las gradas altas de los lados salen del cuadro, y la fachada
-      // de este lado queda debajo del cuadro.
-      distance = Math.max(Math.min(dAlto88, dAncho * 0.95) * 0.46, dAncho * 0.2, b.top * 2, 6);
+      // El aro de gradas entero a la vista (con la cancha y su piso al centro): casi al ancho del cuadro, sin que la fachada de este lado ni las
+      // gradas de los lados se salgan de más.
+      distance = Math.max(Math.min(dAlto88, dAncho * 0.95) * 0.62, dAncho * 0.2, b.top * 2, 6);
       // El punto de mira un poco más lejos del lado de la cámara: la cancha baja en el cuadro y arriba se ven más gradas en lugar de piso vacío abajo.
       mz = b.cz - b.rz * 0.03;
     } else {
@@ -858,7 +861,8 @@ function phoneOverviewFrameRealista(
         if (arena.escenario.ancho / (2 * ds * tanH) <= 0.84) break;
         d *= 1.03;
       }
-      distance = Math.min(d, dAncho * 1.1);
+      // Un poco más cerca que antes (el escenario era pequeño en el cuadro): el tope baja de 1.1 a 0.9 veces el ancho.
+      distance = Math.min(d, dAncho * 0.9);
     }
   }
   const target: [number, number, number] = [mx, baseY, mz];
@@ -1320,6 +1324,14 @@ function Scene({
     [venueSeats.length, stageKind]
   );
   const elenco = useMemo(() => elencoDeCategoria(categoria), [categoria]);
+  // Realista, partido: cuánto piso libre queda entre la cancha y la primera grada (ahí van la mesa de jueces, las bancas, las vallas y los túneles).
+  const huecoCancha = useMemo(
+    () =>
+      realista && stageKind === 'field' && stagePose
+        ? huecoDeCancha(venueSeats, stagePose)
+        : undefined,
+    [realista, stageKind, stagePose, venueSeats]
+  );
   // Dónde queda la pantalla del escenario (centro y ancho): la vista desde un asiento mira a ella, no al centro de la tarima.
   const pantallaEnMundo = useMemo(
     () =>
@@ -1576,6 +1588,26 @@ function Scene({
     !fromSeat &&
     stageKind !== 'field' &&
     (tipoRecinto === 'arena' || Boolean(gaZones && gaZones.length > 0));
+  // Concierto con pista (dibujo realista): haces suaves de la armadura sobre las primeras filas de la gente.
+  const hacesPista = useMemo(() => {
+    if (!penumbraDeConcierto || !stagePose || !pantallaEnMundo || !gaZones || gaZones.length === 0)
+      return null;
+    let hx = bounds0.cx - stagePose.x;
+    let hz = bounds0.cz - stagePose.z;
+    const l = Math.hypot(hx, hz);
+    if (l < 1e-6) {
+      hx = 0;
+      hz = 1;
+    } else {
+      hx /= l;
+      hz /= l;
+    }
+    return {
+      origen: { x: stagePose.x, y: pantallaEnMundo.arriba - 0.5 * metro, z: stagePose.z },
+      haciaPista: { x: hx, z: hz },
+      ancho: stagePose.width,
+    };
+  }, [penumbraDeConcierto, stagePose, pantallaEnMundo, gaZones, bounds0, metro]);
   // El público de adorno solo en la vista general sin nada elegido: sin asiento, zona enfocada, orden de cámara ni toma.
   const publicoVisible = useMemo(
     () =>
@@ -1715,8 +1747,8 @@ function Scene({
           unit={(seatSize ?? 0.3) / 0.3}
           hide={hide}
           realista={realista}
-          pantalla={pantalla}
           piso={{ x: bounds0.cx, z: bounds0.cz, rx: bounds0.rx * 1.02, rz: bounds0.rz * 1.02 }}
+          hueco={huecoCancha}
         />
       ) : realista ? (
         <EscenarioSala
@@ -1857,6 +1889,15 @@ function Scene({
         ) : (
           <SectionNameLabels seats={seats} seatSize={seatSize} />
         )
+      ) : null}
+      {hacesPista ? <HacesPista {...hacesPista} metro={metro} /> : null}
+      {realista ? (
+        <TrazaCamara
+          gente={vendidas}
+          butacas={venueSeats}
+          techo={techoRealista(bounds0, metro)}
+          metro={metro}
+        />
       ) : null}
       {gaZonesVistas && gaZonesVistas.length > 0 && toWorld ? (
         <StandingCrowd

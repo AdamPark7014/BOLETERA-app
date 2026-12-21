@@ -5,7 +5,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { conResplandor } from './materiales';
 import { butacaMedia } from './butaca';
-import type { PantallaEscenario } from './EscenarioSala';
+import { ArenaCancha } from './ArenaCancha';
+import { plantillaArena, type PlantillaArena } from './arenaPlantilla';
+import type { HuecoCancha } from './huecoCancha';
 import type { StagePose } from './ConcertStage';
 import type { RenderQuality } from './quality';
 import { nearHoopSide, type Venue3DHide } from './sceneControl';
@@ -114,9 +116,10 @@ function luzDeCanchaTexture(): THREE.CanvasTexture | null {
   c.height = 256;
   const g = c.getContext('2d')!;
   const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  r.addColorStop(0, 'rgba(255,255,255,1)');
-  r.addColorStop(0.3, 'rgba(255,255,255,0.62)');
-  r.addColorStop(0.62, 'rgba(255,255,255,0.18)');
+  // Pareja: casi igual de fuerte en la mitad del radio y se apaga despacio, sin un foco naranja en el centro.
+  r.addColorStop(0, 'rgba(255,255,255,0.9)');
+  r.addColorStop(0.4, 'rgba(255,255,255,0.7)');
+  r.addColorStop(0.72, 'rgba(255,255,255,0.28)');
   r.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = r;
   g.fillRect(0, 0, 256, 256);
@@ -161,57 +164,39 @@ function drawScore(c: HTMLCanvasElement, t: number) {
 }
 
 /**
- * Marcador del dibujo realista: sin cifras inventadas. Apagado (vidrio oscuro con un borde de luz apenas visible) o, si el evento trae arte,
- * con el arte y el título del evento, recortado a la cara del marcador alrededor de su `foco`.
+ * Marcador neutro del dibujo realista: LOCAL / VISITA en ceros y el reloj en 00:00. Sin equipos, sin cifras inventadas y sin el arte del evento
+ * (el marcador de un partido no lleva la cara de nadie).
  */
-function dibujarMarcadorApagado(
-  c: HTMLCanvasElement,
-  p: PantallaEscenario | undefined,
-  img: HTMLImageElement | null
-) {
+function dibujarMarcadorNeutro(c: HTMLCanvasElement) {
   const g = c.getContext('2d')!;
   const W = c.width;
   const H = c.height;
   g.fillStyle = '#05060a';
   g.fillRect(0, 0, W, H);
-  if (img && img.naturalWidth > 0) {
-    const escala = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-    const sw = W / escala;
-    const sh = H / escala;
-    const fx = Math.min(1, Math.max(0, p?.foco?.[0] ?? 0.5));
-    const fy = Math.min(1, Math.max(0, p?.foco?.[1] ?? 0.5));
-    const sx = Math.min(img.naturalWidth - sw, Math.max(0, fx * img.naturalWidth - sw / 2));
-    const sy = Math.min(img.naturalHeight - sh, Math.max(0, fy * img.naturalHeight - sh / 2));
-    g.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
-    g.fillStyle = 'rgba(0,0,0,0.18)';
-    g.fillRect(0, 0, W, H);
-  } else if (p?.titulo?.trim()) {
-    g.fillStyle = '#d9d2c2';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    let tam = H * 0.2;
-    const texto = p.titulo.trim().toUpperCase();
-    g.font = `700 ${tam}px "Cormorant Garamond", Georgia, "Times New Roman", serif`;
-    const ancho = g.measureText(texto).width;
-    if (ancho > W * 0.86) tam = (tam * W * 0.86) / ancho;
-    g.font = `700 ${tam}px "Cormorant Garamond", Georgia, "Times New Roman", serif`;
-    g.fillText(texto, W / 2, H / 2);
-  } else {
-    // Apagado: un reflejo tenue, como el vidrio de una pantalla sin señal.
-    const brillo = g.createLinearGradient(0, 0, W, H);
-    brillo.addColorStop(0, 'rgba(120,130,160,0.10)');
-    brillo.addColorStop(0.5, 'rgba(120,130,160,0.02)');
-    brillo.addColorStop(1, 'rgba(120,130,160,0.06)');
-    g.fillStyle = brillo;
-    g.fillRect(0, 0, W, H);
-  }
+  g.fillStyle = 'rgba(232,207,152,0.55)';
+  g.fillRect(0, 0, W, 6);
+  g.fillRect(0, H - 6, W, 6);
+  g.fillRect(W / 2 - 1.5, 54, 3, H - 120);
+  g.textAlign = 'center';
+  g.fillStyle = '#c9ccd6';
+  g.font = '700 34px "Inter", "Segoe UI", sans-serif';
+  g.fillText('LOCAL', W * 0.25, 52);
+  g.fillText('VISITA', W * 0.75, 52);
+  g.fillStyle = '#fff6e6';
+  g.font = '800 120px "Inter", "Segoe UI", sans-serif';
+  g.fillText('00', W * 0.25, 170);
+  g.fillText('00', W * 0.75, 170);
+  g.fillStyle = '#ffcf6b';
+  g.font = '700 46px "Inter", "Segoe UI", sans-serif';
+  g.fillText('00:00', W / 2, H - 22);
 }
 
 /**
  * Butacas de cancha (dibujo realista): dos filas de butacas alrededor de la duela, de frente a ella, con el MISMO modelo (cojín, respaldo
- * y base de bordes suaves) y la misma tela que las del resto del recinto. Una sola llamada de dibujo.
+ * y base de bordes suaves) que las del resto del recinto, en gris azulado apagado: son decorado, no lugares que se vendan (no se pueden
+ * tocar). Una sola llamada de dibujo.
  */
-function ButacasCancha({ w, d }: { w: number; d: number }) {
+function ButacasCancha({ w, d, plantilla }: { w: number; d: number; plantilla: PlantillaArena }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   // Una cancha mide ~28 m de largo: de ahí sale la escala (unidades del mundo por metro) sin depender del resto del recinto.
   const cm = d / 28;
@@ -225,12 +210,21 @@ function ButacasCancha({ w, d }: { w: number; d: number }) {
       const Z = hz + f * cm;
       // La butaca mira a −z local: a la derecha (x > 0) gira +90° para mirar a −x, y así hacia el centro.
       for (let z = -hz; z <= hz + 1e-6; z += paso)
-        for (const sx of [-1, 1]) out.push({ x: sx * X, z, yaw: sx * (Math.PI / 2), fila });
+        for (const sx of [-1, 1]) {
+          // Donde van la mesa de jueces y las bancas (lado +x) no hay butacas.
+          if (sx > 0 && plantilla.mesa && Math.abs(z) < plantilla.largoMesa * cm) continue;
+          out.push({ x: sx * X, z, yaw: sx * (Math.PI / 2), fila });
+        }
       for (let x = -hx + paso / 2; x <= hx; x += paso)
-        for (const sz of [-1, 1]) out.push({ x, z: sz * Z, yaw: sz > 0 ? 0 : Math.PI, fila });
+        for (const sz of [-1, 1]) {
+          // Ni donde sale el túnel de jugadores.
+          const tunel = sz < 0 ? plantilla.tunel.n : plantilla.tunel.p;
+          if (tunel && Math.abs(x) < plantilla.pasoTunel * cm) continue;
+          out.push({ x, z: sz * Z, yaw: sz > 0 ? 0 : Math.PI, fila });
+        }
     });
     return out;
-  }, [w, d, cm]);
+  }, [w, d, cm, plantilla]);
   const geo = useMemo(() => butacaMedia(), []);
   const mat = useMemo(
     () =>
@@ -255,7 +249,7 @@ function ButacasCancha({ w, d }: { w: number; d: number }) {
       _sillaO.scale.set(cm, cm, cm);
       _sillaO.updateMatrix();
       m.setMatrixAt(i, _sillaO.matrix);
-      m.setColorAt(i, c.set(p.fila === 0 ? '#3550a0' : '#8a2142'));
+      m.setColorAt(i, c.set(p.fila === 0 ? '#2f3650' : '#3a3347'));
     });
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -281,13 +275,13 @@ export function SportsCourt({
   unit = 1,
   hide,
   realista = false,
-  pantalla,
   piso,
+  hueco,
 }: {
   /** Con `realista`: el piso del recinto bajo toda la gradería (centro y radios en el mundo), para que entre la duela y las gradas no quede el vacío negro. */
   piso?: { x: number; z: number; rx: number; rz: number };
-  /** Con `realista`: el arte del evento para el marcador (sin él, apagado; nunca cifras de mentira). */
-  pantalla?: PantallaEscenario;
+  /** Con `realista`: el piso libre entre la cancha y las gradas (unidades del mundo, por sentido): ahí van las mesas, bancas, vallas y túneles. */
+  hueco?: HuecoCancha;
   /** Dibujo realista: la tapa del marcador no se sobreexpone con el reflector de arriba (se leía como un disco crema enorme). */
   realista?: boolean;
   pose: StagePose;
@@ -321,33 +315,12 @@ export function SportsCourt({
   const board = useMemo(() => scoreboardTexture(), []);
   const luzCancha = useMemo(() => (realista ? luzDeCanchaTexture() : null), [realista]);
   const last = useRef(-1);
-  const claveArte = `${pantalla?.url ?? ''}|${pantalla?.foco?.join(',') ?? ''}|${pantalla?.titulo ?? ''}`;
   useEffect(() => {
     if (!board) return;
-    if (!realista) {
-      drawScore(board.c, 0);
-      board.tex.needsUpdate = true;
-      return;
-    }
-    let vivo = true;
-    dibujarMarcadorApagado(board.c, pantalla, null);
+    if (realista) dibujarMarcadorNeutro(board.c);
+    else drawScore(board.c, 0);
     board.tex.needsUpdate = true;
-    if (pantalla?.url) {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        if (!vivo) return;
-        dibujarMarcadorApagado(board.c, pantalla, img);
-        board.tex.needsUpdate = true;
-      };
-      img.onerror = () => undefined;
-      img.src = pantalla.url;
-    }
-    return () => {
-      vivo = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board, realista, claveArte]);
+  }, [board, realista]);
   useFrame(({ clock }) => {
     if (!animate || !board || realista) return;
     const s = Math.floor(clock.elapsedTime);
@@ -367,9 +340,26 @@ export function SportsCourt({
   // realista cuelga mucho más alto, de modo que se proyecta sobre la gradería de atrás y no sobre la duela.
   const boardY = realista ? Math.max(5 * u, d * 0.95) : luzY;
   // (El mínimo de 0.8 era de un mundo a escala 1: con el recinto a escala chica el marcador salía del tamaño de media cancha.)
-  const bw = realista ? Math.max(0.1, w * 0.12) : Math.max(0.8, w * 0.2);
+  const bw = realista ? Math.max(0.1, w * 0.3) : Math.max(0.8, w * 0.2);
   const bh = bw * 0.55;
   const hoopY = 3.05 * (w / 15);
+  // Piso de la arena: mesa de jueces, bancas, vallas y túneles según el piso libre que hay (`hueco`, del mundo a metros).
+  const cmCancha = d / 28;
+  const plantilla = useMemo(
+    () =>
+      plantillaArena(
+        w / cmCancha,
+        hueco
+          ? {
+              xn: hueco.xn / cmCancha,
+              xp: hueco.xp / cmCancha,
+              zn: hueco.zn / cmCancha,
+              zp: hueco.zp / cmCancha,
+            }
+          : undefined
+      ),
+    [w, cmCancha, hueco]
+  );
   const pisoMat = useMemo(
     () =>
       realista
@@ -403,16 +393,17 @@ export function SportsCourt({
           <>
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
               <planeGeometry args={[w * 1.18 + 7.4 * (d / 28), d * 1.1 + 7.4 * (d / 28)]} />
-              <meshStandardMaterial color="#2a2019" roughness={0.6} emissive="#120d0a" />
+              <meshStandardMaterial color="#202228" roughness={0.6} emissive="#0b0c10" />
             </mesh>
-            <ButacasCancha w={w} d={d} />
+            <ButacasCancha w={w} d={d} plantilla={plantilla} />
+            <ArenaCancha w={w} d={d} plantilla={plantilla} />
             {luzCancha ? (
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0075, 0]} renderOrder={1}>
                 <planeGeometry args={[w * 3.4, d * 2.1]} />
                 <meshBasicMaterial
                   map={luzCancha}
-                  color="#ffd2a0"
-                  opacity={0.55}
+                  color="#f4f2ee"
+                  opacity={0.4}
                   transparent
                   blending={THREE.AdditiveBlending}
                   depthWrite={false}
@@ -485,7 +476,7 @@ export function SportsCourt({
                 map={board?.tex ?? undefined}
                 emissive="#ffffff"
                 emissiveMap={board?.tex ?? undefined}
-                emissiveIntensity={realista ? 0.55 : 1.1}
+                emissiveIntensity={realista ? 0.9 : 1.1}
                 toneMapped={false}
               />
             </mesh>
@@ -514,7 +505,7 @@ export function SportsCourt({
             <meshStandardMaterial color="#202228" metalness={0.8} roughness={0.3} />
           </mesh>
           <pointLight
-            color="#ffe6c4"
+            color={realista ? '#f6f7ff' : '#ffe6c4'}
             intensity={realista ? 1.1 : 2.2}
             distance={d * 1.4}
             decay={2}
@@ -528,7 +519,7 @@ export function SportsCourt({
           penumbra={0.6}
           intensity={realista ? 5 : 8}
           distance={luzY * 4}
-          color="#fff3e2"
+          color="#f6f7ff"
           castShadow={quality !== 'low'}
         />
       </group>

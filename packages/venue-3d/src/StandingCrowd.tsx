@@ -280,7 +280,7 @@ export function StandingCrowd({
       phones
         ? pickPhones(
             people,
-            ambiente && realista ? 0.02 : 0.13,
+            ambiente && realista ? 0.035 : 0.13,
             // `^` devuelve un entero CON signo: con un valor negativo `seed % 1000 < corte` se cumplía siempre y casi la mitad de la gente
             // levantaba el teléfono. En el dibujo realista de pista se pasa a sin signo.
             (p, i) => {
