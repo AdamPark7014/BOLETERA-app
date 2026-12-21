@@ -284,6 +284,15 @@ struct V4ReclamoContenido: View {
     var body: some View {
         let c: V4Colores = piel.v4
         VStack(spacing: V4Espacio.s4) {
+            if !vencida {
+                // El aviso de siempre («Se liberó un lugar para ti») sigue a la vista, ahora como encabezado de la pantalla.
+                Text("Se liberó un lugar para ti")
+                    .font(V4Rol.seccion.font)
+                    .foregroundStyle(c.tx)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
             V4EsperaEncabezado(reclamo: reclamo, atenuado: vencida)
             if vencida {
                 V4EsperaVencida(titulo: "Tu tiempo terminó", detalle: "El lugar pasó al siguiente de la lista.")
@@ -379,9 +388,13 @@ struct V4ReclamoAcciones: View {
             if !CompraReloj.haVencido(segundos), let destino = EsperaComprador.destino(reclamo) {
                 V4Boton(titulo: "Comprar ahora", glifo: "ticket", estilo: .principal) { comprar(destino) }
                     .accessibilityIdentifier("espera.comprar-ahora")
+                V4Boton(titulo: "Ver cartelera", estilo: .texto, accion: verCartelera)
+                    .accessibilityIdentifier("espera.ver-cartelera")
+            } else {
+                // Se acabó el tiempo, o el aviso no trae a dónde ir: «Ver cartelera» es la acción de la pantalla.
+                V4Boton(titulo: "Ver cartelera", glifo: "ticket", estilo: .principal, accion: verCartelera)
+                    .accessibilityIdentifier("espera.ver-cartelera")
             }
-            V4Boton(titulo: "Ver cartelera", estilo: .texto, accion: verCartelera)
-                .accessibilityIdentifier("espera.ver-cartelera")
         }
     }
 }

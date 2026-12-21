@@ -71,6 +71,16 @@ extension CapturasUITests {
         pausa(1.5)
         // Ronda 1: la ficha con la zona elegida (cantidad y total en el pie).
         capturar("compra-zona-elegida", nota: "zona general elegida: cantidad y total en el pie de la ficha")
+        // Maqueta 85: el desglose desplegado sobre «Comprar». Solo se abre y se cierra: no cobra ni aparta nada.
+        let verDesglose = porId("ficha.ver-desglose")
+        if verDesglose.waitForExistence(timeout: 4), tocar(verDesglose) {
+            pausa(1)
+            capturar("compra-desglose", nota: "desglose en línea del pie de la ficha (maqueta 85)")
+            _ = tocar(verDesglose)
+            pausa(0.5)
+        } else {
+            omitir("compra-desglose: no se encontró «Ver desglose» en el pie de la ficha")
+        }
 
         // 3. «Comprar» (el botón principal del pie de la ficha; apagado mientras no hay zona).
         let comprar = botonComprarDelPie

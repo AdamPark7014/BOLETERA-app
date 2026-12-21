@@ -303,6 +303,10 @@ vigia_de_enlaces() {
           bash "$IOS_DIR/scripts/api-ci.sh" rearmar-espera || true
           xcrun simctl openurl "$UDID" "$url" || echo "::warning::simctl openurl falló con $url"
           ;;
+        boletera://espera/ci-espera-vencida-*)
+          # La liga ya vencida del seed de CI (pantalla «Tu tiempo terminó»): no hay plazo que renovar.
+          xcrun simctl openurl "$UDID" "$url" || echo "::warning::simctl openurl falló con $url"
+          ;;
         *) echo "::warning::El vigía de enlaces rechazó una dirección fuera de la lista blanca: $url" ;;
       esac
     fi

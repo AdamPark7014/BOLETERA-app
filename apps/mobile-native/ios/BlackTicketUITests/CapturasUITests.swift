@@ -435,6 +435,7 @@ final class CapturasUITests: XCTestCase {
 
         // Aviso «Se liberó un lugar para ti» (liga de la lista de espera) y la ficha de un evento agotado con su hoja.
         avisoDeListaDeEspera()
+        avisoVencidoDeListaDeEspera()
         eventoAgotadoYListaDeEspera()
 
         // Evento SIN mapa (Concierto de Prueba): su ficha y su lista de zonas con el aviso de «sin mapa». Se prueba cada
@@ -1589,6 +1590,37 @@ final class CapturasUITests: XCTestCase {
             volcar("espera-no-cierra")
             cerrarHoja()
         }
+    }
+
+    /// El mismo aviso con la liga ya vencida (`ci-espera-vencida-0002` del seed de CI): «Tu tiempo terminó» (maqueta 89). El vigía solo
+    /// abre el enlace (no hay nada que renovar); la hoja se cierra con «Cerrar» y «Ver cartelera» NO se toca.
+    func avisoVencidoDeListaDeEspera() {
+        guard pedirEnlace("boletera://espera/ci-espera-vencida-0002") else {
+            omitir("espera-vencida: nadie abrió el enlace de la lista de espera vencida (el vigía de enlaces solo existe en ios/scripts/capturas-ios.sh)")
+            return
+        }
+        // El sistema puede preguntar «¿Abrir en BlackTicket?»: se acepta con «Abrir» (despejarAlertas).
+        let titulos: [XCUIElement] = [porEtiqueta("Tu tiempo terminó"), porEtiqueta("Se acabó el tiempo")]
+        var visto = false
+        let limite = Date().addingTimeInterval(30)
+        while Date() < limite {
+            despejarAlertas()
+            if titulos.contains(where: { (e: XCUIElement) -> Bool in e.exists }) {
+                visto = true
+                break
+            }
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        guard visto else {
+            omitir("espera-vencida: tras abrir el enlace no apareció «Tu tiempo terminó» (¿la semilla de CI no trae la liga vencida?)")
+            volcar("sin-aviso-vencido")
+            cerrarHojasAbiertas()
+            return
+        }
+        pausa(1)
+        capturar("espera-vencida")
+        cerrarHoja()
+        pausa(1)
     }
 
     /// Evento agotado («Clásico de prueba»): su ficha con «Agotado» y «Avisarme si se libera», y la hoja que pide el correo.
