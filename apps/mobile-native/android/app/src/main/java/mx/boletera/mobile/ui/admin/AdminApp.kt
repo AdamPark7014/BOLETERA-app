@@ -339,8 +339,8 @@ private fun AdminRaiz(
         val fondoV4 = (if (v4Oscuro) V4Paleta.Noche else V4Paleta.Marfil).bg
         val fondoDeLaPestana = fondoV4
         Scaffold(
-            // Editar un evento ya es v4 (su pantalla pinta su propio fondo); crear sigue con la piel de siempre.
-            containerColor = if (creando) piel.fondo else if (editando != null) fondoV4 else fondoDeLaPestana,
+            // Editar y crear un evento ya son v4 (cada pantalla pinta su propio fondo).
+            containerColor = fondoDeLaPestana,
             bottomBar = {
                 if (!conRiel && !enFlujo) {
                     V4BarraDeAdmin(
@@ -373,7 +373,8 @@ private fun AdminRaiz(
                     }
                     val abierto = detalle ?: if (dosPaneles && !(verCalendario && puedeCalendario)) primeroDeLaLista else null
                     if (creando) {
-                        Centrado {
+                        // La revisión del borrador va en dos columnas en tableta y teléfono acostado: pide el ancho de Hoy.
+                        Centrado(maximoDp = if (clase == ClaseDeAncho.EXPANDIDA) ANCHO_HOY_EXPANDIDO_DP else null) {
                             CrearEventoPantalla(
                                 api = admin.eventosAdmin,
                                 alSinSesion = alSinSesion,

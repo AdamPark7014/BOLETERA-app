@@ -6,16 +6,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,11 +34,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.BorradorDeEvento
 import mx.boletera.mobile.data.CampoDelBorrador
 import mx.boletera.mobile.data.DatoConOrigen
@@ -45,64 +55,72 @@ import mx.boletera.mobile.data.MAXIMO_DE_FUNCIONES
 import mx.boletera.mobile.data.MAXIMO_DE_ZONAS
 import mx.boletera.mobile.data.RecintoOpcion
 import mx.boletera.mobile.data.ZonaDeBorrador
+import mx.boletera.mobile.data.datoEnDuda
 import mx.boletera.mobile.data.etiquetaDeTipoDeFase
+import mx.boletera.mobile.data.primeraZonaIncompleta
 import mx.boletera.mobile.data.repartirAforo
-import mx.boletera.mobile.ui.LocalPiel
-import mx.boletera.mobile.ui.admin.AvisoAmbar
+import mx.boletera.mobile.data.textoDeCupoDeZona
+import mx.boletera.mobile.data.textoDePrecioDeZona
 import mx.boletera.mobile.ui.admin.Carga
-import mx.boletera.mobile.ui.admin.Divisor
 import mx.boletera.mobile.ui.admin.EstadoCarga
-import mx.boletera.mobile.ui.admin.Etiquetita
-import mx.boletera.mobile.ui.admin.FilaDeChips
-import mx.boletera.mobile.ui.admin.Texto
-import mx.boletera.mobile.ui.comun.Alto
-import mx.boletera.mobile.ui.comun.BotonBT
-import mx.boletera.mobile.ui.comun.CampoBT
-import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.LocalV4Tinte
+import mx.boletera.mobile.ui.v4.V4AvisoDeCrear
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4CampoForm
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4EnlaceConGlifo
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4IconoVector
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4PildoraDeOrigen
+import mx.boletera.mobile.ui.v4.V4TarjetaDeFormulario
 
 /**
- * Las tarjetas con las que se revisa o se arma un borrador de evento. Las usan la ruta con IA (llegan llenas y se corrigen)
- * y la ruta paso a paso (llegan vacías): cada una edita su parte del [BorradorDeEvento] y dice al lado de cada campo
- * qué falta. Los avisos de la IA y de dónde salió cada dato se enseñan arriba de cada tarjeta, sin esconder nada.
+ * Las tarjetas con las que se revisa o se arma un borrador de evento, en el sistema v4. Las usan la ruta con IA (llegan llenas y se
+ * corrigen) y la ruta paso a paso (llegan vacías): cada una edita su parte del [BorradorDeEvento] y dice al lado de cada campo qué
+ * falta. Los avisos de la IA y de dónde salió cada dato se enseñan arriba de cada tarjeta, sin esconder nada.
  */
 
 /** El mensaje de una falta de este campo (y de esta zona o función), solo cuando ya se intentó seguir. */
 private fun faltaDe(faltas: List<FaltaDelBorrador>, campo: CampoDelBorrador, mostrar: Boolean, indice: Int? = null): String? =
     if (!mostrar) null else faltas.firstOrNull { it.campo == campo && it.indice == indice }?.mensaje
 
-/** «De tu texto», «Del cartel»…: de dónde sacó la IA un dato, con el color de qué tan seguro está. */
-@Composable
-private fun OrigenDelDato(nombre: String, dato: DatoConOrigen?) {
-    val piel = LocalPiel.current
-    if (dato == null) return
-    val (texto, color) = when (dato.origen) {
-        "cartel" -> "$nombre · del cartel" to piel.exito
-        "texto" -> "$nombre · de tu texto" to piel.exito
-        "deducido" -> "$nombre · deducido, revísalo" to piel.aviso
-        "falta" -> "$nombre · no venía, puse uno" to piel.aviso
-        else -> return
-    }
-    Etiquetita(texto, color)
-}
+/** Lo que se dice bajo un campo que la IA dejó en duda (deducido o que no venía): vacío si el dato es firme. */
+private fun avisoDeDuda(b: BorradorDeEvento, clave: String, texto: String): String? =
+    if (b.origen == "ia" && datoEnDuda(b.evidencia[clave])) texto else null
 
+/** «Del cartel», «De tu texto»…: de dónde sacó la IA un dato, con el color de qué tan seguro está. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OrigenesDeLaIa(b: BorradorDeEvento, vararg datos: Pair<String, String>) {
     if (b.origen != "ia") return
     val presentes = datos.mapNotNull { (clave, nombre) -> b.evidencia[clave]?.let { nombre to it } }
     if (presentes.isEmpty()) return
-    FilaDeChips(envolver = true) { presentes.forEach { (nombre, dato) -> OrigenDelDato(nombre, dato) } }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        presentes.forEach { (nombre, dato) -> OrigenDelDato(nombre, dato) }
+    }
 }
 
-/** Los avisos que dejó la IA al armar el borrador («No venía la hora, puse 20:00»). Cada uno en su franja. */
+@Composable
+private fun OrigenDelDato(nombre: String, dato: DatoConOrigen) {
+    when (dato.origen) {
+        "cartel" -> V4PildoraDeOrigen("$nombre · del cartel", enDuda = false)
+        "texto" -> V4PildoraDeOrigen("$nombre · de tu texto", enDuda = false)
+        "deducido" -> V4PildoraDeOrigen("$nombre · deducido, revísalo", enDuda = true)
+        "falta" -> V4PildoraDeOrigen("$nombre · no venía, puse uno", enDuda = true)
+        else -> Unit
+    }
+}
+
+/** Los avisos que dejó la IA al armar el borrador («No venía la hora, puse 20:00»), juntos en una tarjeta ámbar. */
 @Composable
 internal fun AvisosDeLaIa(avisos: List<String>, modifier: Modifier = Modifier) {
     if (avisos.isEmpty()) return
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-        avisos.forEach { AvisoAmbar(it) }
-    }
+    V4AvisoDeCrear(avisos, modifier)
 }
 
 // ───────────────────────── Datos ─────────────────────────
@@ -114,27 +132,40 @@ internal fun TarjetaDatosDelBorrador(
     faltas: List<FaltaDelBorrador>,
     mostrar: Boolean,
     modifier: Modifier = Modifier,
+    /** En la revisión con IA los artistas van aquí (maqueta 115); a mano van en la última pantalla. */
+    conArtistas: Boolean = false,
 ) {
-    TarjetaDeFormulario("Datos del evento", modifier, subtitulo = "Lo primero que ve la gente.") {
+    V4TarjetaDeFormulario("Datos del evento", modifier, subtitulo = "Lo primero que ve la gente.") {
         OrigenesDeLaIa(b, "title" to "Título", "artists" to "Artistas", "minAge" to "Edad")
-        CampoBT(
-            b.titulo, { onCambio(b.copy(titulo = it)) }, "Título",
+        V4CampoForm(
+            valor = b.titulo,
+            onCambio = { onCambio(b.copy(titulo = it)) },
+            etiqueta = "Título",
             error = faltaDe(faltas, CampoDelBorrador.TITULO, mostrar),
-            relleno = false,
+            aviso = avisoDeDuda(b, "title", "No venía claro, revísalo."),
+            teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         )
-        ChipsDeCategoria(b.categoria, { onCambio(b.copy(categoria = it)) })
-        CampoDeTextoLargo(
-            b.descripcion, { onCambio(b.copy(descripcion = it)) }, "Descripción (opcional)",
+        V4ChipsDeCategoria(
+            b.categoria,
+            { onCambio(b.copy(categoria = it)) },
+            derechaDeEtiqueta = if (b.origen == "ia") ({ V4PildoraDeOrigen("deducido, revísalo", enDuda = true) }) else null,
+        )
+        if (conArtistas) EditorDeArtistas(b, onCambio)
+        V4CampoForm(
+            valor = b.descripcion,
+            onCambio = { onCambio(b.copy(descripcion = it.take(4000))) },
+            etiqueta = "Descripción (opcional)",
+            lineas = 4,
+            lineasMax = 10,
             ayuda = "Qué va a pasar, quién se presenta y qué debe saber quien compra.",
-            maximoDeLetras = 4000,
+            teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
-        CampoBT(
-            b.edadMinima?.toString().orEmpty(),
-            { texto -> onCambio(b.copy(edadMinima = texto.filter { it.isDigit() }.take(2).toIntOrNull()?.takeIf { it > 0 })) },
-            "Edad mínima (opcional)",
+        V4CampoForm(
+            valor = b.edadMinima?.toString().orEmpty(),
+            onCambio = { texto -> onCambio(b.copy(edadMinima = texto.filter { it.isDigit() }.take(2).toIntOrNull()?.takeIf { it > 0 })) },
+            etiqueta = "Edad mínima (opcional)",
             ayuda = "Déjalo vacío si entra todo público.",
             teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            relleno = false,
         )
     }
 }
@@ -150,22 +181,63 @@ internal fun TarjetaFechaYRecinto(
     recintos: Carga<List<RecintoOpcion>>,
     onAbrirRecintos: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Las cuatro fechas en dos por renglón (tableta, teléfono acostado) o una sola columna con las horas en pareja. */
+    dosPorFila: Boolean = false,
 ) {
     val lista = (recintos.estado as? EstadoCarga.Listo)?.dato.orEmpty()
     val zona = lista.firstOrNull { it.id == b.recintoId }?.zonaHoraria
-    TarjetaDeFormulario("Fecha y recinto", modifier, subtitulo = "Las horas son las del recinto.") {
-        OrigenesDeLaIa(b, "date" to "Fecha", "doors" to "Puertas", "venue" to "Recinto")
-        CampoDeFecha("Empieza", b.inicio, { onCambio(b.copy(inicio = it)) }, error = faltaDe(faltas, CampoDelBorrador.INICIO, mostrar), zonaHoraria = zona)
-        CampoDeFecha("Abren puertas", b.puertas, { onCambio(b.copy(puertas = it)) }, error = faltaDe(faltas, CampoDelBorrador.PUERTAS, mostrar), opcional = true, zonaHoraria = zona)
-        CampoDeFecha("Termina", b.fin, { onCambio(b.copy(fin = it)) }, error = faltaDe(faltas, CampoDelBorrador.FIN, mostrar), opcional = true, zonaHoraria = zona)
-        CampoDeFecha(
-            "Abre la venta", b.abreVenta, { onCambio(b.copy(abreVenta = it)) },
+    val empieza: @Composable (Modifier) -> Unit = { m ->
+        V4CampoDeFecha(
+            "Empieza", b.inicio, { onCambio(b.copy(inicio = it)) }, m,
+            error = faltaDe(faltas, CampoDelBorrador.INICIO, mostrar),
+            aviso = avisoDeDuda(b, "date", "No venía claro, revísala."),
+            zonaHoraria = zona,
+        )
+    }
+    val puertas: @Composable (Modifier) -> Unit = { m ->
+        V4CampoDeFecha(
+            "Abren puertas", b.puertas, { onCambio(b.copy(puertas = it)) }, m,
+            marcador = "Sin hora",
+            error = faltaDe(faltas, CampoDelBorrador.PUERTAS, mostrar),
+            aviso = avisoDeDuda(b, "doors", "No venía, puse esta hora."),
+            opcional = true, zonaHoraria = zona, reloj = true,
+        )
+    }
+    val termina: @Composable (Modifier) -> Unit = { m ->
+        V4CampoDeFecha(
+            "Termina", b.fin, { onCambio(b.copy(fin = it)) }, m,
+            marcador = "Sin fin",
+            error = faltaDe(faltas, CampoDelBorrador.FIN, mostrar),
+            opcional = true, zonaHoraria = zona, reloj = true,
+        )
+    }
+    val venta: @Composable (Modifier) -> Unit = { m ->
+        V4CampoDeFecha(
+            "Abre la venta", b.abreVenta, { onCambio(b.copy(abreVenta = it)) }, m,
+            marcador = "Al publicar",
             error = faltaDe(faltas, CampoDelBorrador.ABRE_VENTA, mostrar),
-            ayuda = "Vacío = se vende en cuanto publiques.",
+            ayuda = "Vacío: se vende en cuanto publiques.",
             opcional = true, zonaHoraria = zona,
         )
+    }
+    V4TarjetaDeFormulario("Fecha y recinto", modifier, subtitulo = "Las horas son las del recinto.") {
+        OrigenesDeLaIa(b, "date" to "Fecha", "doors" to "Puertas", "venue" to "Recinto")
+        if (dosPorFila) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                empieza(Modifier.weight(1f)); puertas(Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                termina(Modifier.weight(1f)); venta(Modifier.weight(1f))
+            }
+        } else {
+            empieza(Modifier)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                puertas(Modifier.weight(1f)); termina(Modifier.weight(1f))
+            }
+            venta(Modifier)
+        }
         val sinCoincidencia = b.recintoId.isBlank() && b.recintoTexto.isNotBlank()
-        CampoDeRecinto(
+        V4CampoDeRecinto(
             recintos = recintos,
             elegidoId = b.recintoId,
             onElegir = { r -> onCambio(b.copy(recintoId = r.id, recintoTexto = r.nombre, ciudad = r.ciudad)) },
@@ -187,114 +259,227 @@ internal fun TarjetaZonasDelBorrador(
     aforoDelRecinto: Int,
     modifier: Modifier = Modifier,
 ) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     // Cada vez que se quita una zona o se reparte el aforo las filas se arman de nuevo con lo que dice el borrador.
     var version by remember { mutableIntStateOf(0) }
+    // Solo una zona abierta a la vez; las demás van recogidas en una fila (nombre, lugares, precio y lápiz).
+    var abierta by remember { mutableIntStateOf(primeraZonaIncompleta(b.zonas)) }
+    val primeraConFalta = if (!mostrar) null else faltas.firstOrNull { it.campo == CampoDelBorrador.ZONAS && it.indice != null }?.indice
+    LaunchedEffect(mostrar, primeraConFalta) { if (primeraConFalta != null) abierta = primeraConFalta }
     val generales = if (!mostrar) null else faltas.firstOrNull { it.campo == CampoDelBorrador.ZONAS && it.indice == null }?.mensaje
     val sinCupo = b.zonas.any { (it.cupo ?: 0) <= 0 }
-    TarjetaDeFormulario("Zonas y precios", modifier, subtitulo = "Cada zona es un tipo de boleto con su precio y su cupo.") {
+    V4TarjetaDeFormulario("Zonas y precios", modifier, subtitulo = "Cada zona es un tipo de boleto con su precio y su cupo.", separacion = 12.dp) {
         OrigenesDeLaIa(b, "zones" to "Zonas")
         b.zonas.forEachIndexed { i, z ->
             key(version, i) {
-                FilaDeZona(
-                    posicion = i + 1,
-                    zona = z,
-                    error = faltaDe(faltas, CampoDelBorrador.ZONAS, mostrar, i),
-                    puedeQuitar = b.zonas.size > 1,
-                    onCambio = { nueva -> onCambio(b.copy(zonas = b.zonas.toMutableList().also { it[i] = nueva })) },
-                    onQuitar = {
-                        onCambio(b.copy(zonas = b.zonas.toMutableList().also { it.removeAt(i) }))
-                        version++
-                    },
-                )
-                if (i < b.zonas.lastIndex) Divisor()
+                if (abierta == i) {
+                    ZonaAbierta(
+                        posicion = i + 1,
+                        zona = z,
+                        error = faltaDe(faltas, CampoDelBorrador.ZONAS, mostrar, i),
+                        puedeQuitar = b.zonas.size > 1,
+                        onCambio = { nueva -> onCambio(b.copy(zonas = b.zonas.toMutableList().also { it[i] = nueva })) },
+                        onQuitar = {
+                            onCambio(b.copy(zonas = b.zonas.toMutableList().also { it.removeAt(i) }))
+                            abierta = -1
+                            version++
+                        },
+                        onListo = { abierta = -1 },
+                    )
+                } else {
+                    ZonaRecogida(
+                        posicion = i + 1,
+                        zona = z,
+                        error = faltaDe(faltas, CampoDelBorrador.ZONAS, mostrar, i),
+                        onAbrir = { abierta = i },
+                    )
+                }
             }
         }
-        if (generales != null) Texto(generales, tam = 14.sp, color = piel.peligro, peso = FontWeight.SemiBold)
+        if (generales != null) Text(generales, color = c.bad, style = V4Letra.LabelStrong)
         val total = b.cupoTotal
         if (total > 0) {
-            Texto(
-                if (aforoDelRecinto > 0) "Cupo de todas las zonas: ${FormatoEquipo.entero(total)} de ${FormatoEquipo.entero(aforoDelRecinto)} lugares del recinto."
-                else "Cupo de todas las zonas: ${FormatoEquipo.entero(total)} lugares.",
-                tam = 14.sp,
-                color = piel.tintaSuave,
+            val destacado = SpanStyle(fontWeight = FontWeight.SemiBold, color = c.tx)
+            Text(
+                buildAnnotatedString {
+                    append("Cupo de todas las zonas: ")
+                    withStyle(destacado) { append(FormatoEquipo.entero(total)) }
+                    if (aforoDelRecinto > 0) {
+                        append(" de ")
+                        withStyle(destacado) { append(FormatoEquipo.entero(aforoDelRecinto)) }
+                        append(" lugares del recinto.")
+                    } else {
+                        append(" lugares.")
+                    }
+                },
+                color = c.tx2,
+                style = V4Letra.Label,
             )
         }
         if (sinCupo && aforoDelRecinto > 0) {
-            BotonBT(
+            V4Boton(
                 "Repartir el aforo del recinto",
-                { onCambio(b.copy(zonas = repartirAforo(b.zonas, aforoDelRecinto))); version++ },
-                estilo = EstiloBoton.Secundario,
-                icono = Ph.ArrowsLeftRight,
+                { onCambio(b.copy(zonas = repartirAforo(b.zonas, aforoDelRecinto))); abierta = -1; version++ },
+                estilo = V4EstiloBoton.Secundario,
+                icono = V4Gl.ArrowUUpLeft,
             )
         }
         if (b.zonas.size < MAXIMO_DE_ZONAS) {
-            BotonBT(
+            V4Boton(
                 "Agregar zona",
-                { onCambio(b.copy(zonas = b.zonas + ZonaDeBorrador("", 0.0, null))) },
-                estilo = EstiloBoton.Secundario,
-                icono = Ph.Plus,
+                {
+                    onCambio(b.copy(zonas = b.zonas + ZonaDeBorrador("", 0.0, null)))
+                    abierta = b.zonas.size
+                },
+                estilo = V4EstiloBoton.Secundario,
+                icono = V4Gl.Plus,
             )
         }
-        if (b.notaDePrecios.isNotBlank()) Texto(b.notaDePrecios, tam = 14.sp, color = piel.tintaSuave)
+        if (b.notaDePrecios.isNotBlank()) Text(b.notaDePrecios, color = c.tx2, style = V4Letra.Label)
     }
 }
 
+/** Una zona recogida: punto del color del evento, nombre y lugares a la izquierda, precio fuerte y lápiz a la derecha. */
 @Composable
-private fun FilaDeZona(
+private fun ZonaRecogida(posicion: Int, zona: ZonaDeBorrador, error: String?, onAbrir: () -> Unit) {
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    val forma = RoundedCornerShape(V4Dim.RLg)
+    val nombre = zona.nombre.ifBlank { "Zona $posicion" }
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .clip(forma)
+                .background(c.bg)
+                .border(if (error != null) 2.dp else 1.dp, if (error != null) c.bad else c.line2, forma)
+                .clickable(role = Role.Button, onClickLabel = "Editar la zona $nombre", onClick = onAbrir)
+                .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(12.dp).clip(CircleShape).background(tinte.ev))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(textoDeCupoDeZona(zona.cupo), color = c.tx2, style = V4Letra.Meta)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(textoDePrecioDeZona(zona.precio), color = c.tx, style = V4Letra.Strong, maxLines = 1)
+            Box(Modifier.size(V4Dim.Tap), contentAlignment = Alignment.Center) { V4Icono(V4Gl.Pencil, c.tx2, tam = 20.dp) }
+        }
+        if (error != null) Text(error, color = c.bad, style = V4Letra.Meta, modifier = Modifier.padding(start = 16.dp, top = 6.dp))
+    }
+}
+
+/** La zona que se está editando: panel gris con su nombre, precio y cupo; «Listo» la recoge y el bote la quita. */
+@Composable
+private fun ZonaAbierta(
     posicion: Int,
     zona: ZonaDeBorrador,
     error: String?,
     puedeQuitar: Boolean,
     onCambio: (ZonaDeBorrador) -> Unit,
     onQuitar: () -> Unit,
+    onListo: () -> Unit,
 ) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    val forma = RoundedCornerShape(V4Dim.RLg)
     var precio by remember { mutableStateOf(if (zona.precio > 0) FormatoNumero.sinCerosDeMas(zona.precio) else "") }
     var cupo by remember { mutableStateOf(zona.cupo?.toString().orEmpty()) }
-    Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(c.bg)
+            .border(2.dp, tinte.ev, forma)
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Texto("Zona $posicion", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("Zona $posicion", color = c.tx2, style = V4Letra.LabelStrong, modifier = Modifier.weight(1f))
             if (puedeQuitar) {
                 Box(
                     Modifier
-                        .size(Alto.Toque)
+                        .size(V4Dim.Tap)
+                        .clip(CircleShape)
                         .clickable(role = Role.Button, onClick = onQuitar)
                         .semantics { contentDescription = "Quitar la zona $posicion" },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Ph.Trash, contentDescription = null, tint = piel.peligro, modifier = Modifier.size(22.dp)) }
+                ) { V4IconoVector(Ph.Trash, c.bad, tam = 22.dp) }
             }
         }
-        CampoBT(zona.nombre, { onCambio(zona.copy(nombre = it)) }, "Nombre (General, VIP, Palco…)", error = error, relleno = false)
-        Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-            CampoBT(
-                precio,
-                { texto ->
+        V4CampoForm(
+            valor = zona.nombre,
+            onCambio = { onCambio(zona.copy(nombre = it)) },
+            etiqueta = "Nombre (General, VIP, Palco…)",
+            error = error,
+            sobreHueco = true,
+            teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            V4CampoForm(
+                valor = precio,
+                onCambio = { texto ->
                     precio = texto
                     onCambio(zona.copy(precio = FormatoNumero.leer(texto) ?: 0.0))
                 },
-                "Precio (MXN)",
+                etiqueta = "Precio (MXN)",
                 modifier = Modifier.weight(1f),
+                sobreHueco = true,
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                relleno = false,
             )
-            CampoBT(
-                cupo,
-                { texto ->
+            V4CampoForm(
+                valor = cupo,
+                onCambio = { texto ->
                     val limpio = texto.filter { it.isDigit() }.take(6)
                     cupo = limpio
                     onCambio(zona.copy(cupo = limpio.toIntOrNull()?.takeIf { it > 0 }))
                 },
-                "Cupo",
+                etiqueta = "Cupo",
                 modifier = Modifier.weight(1f),
+                sobreHueco = true,
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                relleno = false,
             )
         }
+        V4EnlaceConGlifo("Listo", onListo, glifo = V4Gl.Check)
     }
 }
 
 // ───────────────────────── Artistas, funciones y fases ─────────────────────────
+
+/** Los artistas como fichas con su X, y un campo para agregar otro. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditorDeArtistas(b: BorradorDeEvento, onCambio: (BorradorDeEvento) -> Unit) {
+    val c = LocalV4.current
+    var nuevoArtista by remember { mutableStateOf("") }
+    val agregarArtista = {
+        val limpio = nuevoArtista.trim()
+        if (limpio.isNotEmpty() && b.artistas.none { it.equals(limpio, ignoreCase = true) }) onCambio(b.copy(artistas = b.artistas + limpio))
+        nuevoArtista = ""
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Artistas", color = c.tx2, style = V4Letra.LabelStrong)
+        if (b.artistas.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                b.artistas.forEach { a -> V4FichaConQuitar(a, { onCambio(b.copy(artistas = b.artistas - a)) }) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+            V4CampoForm(
+                valor = nuevoArtista,
+                onCambio = { nuevoArtista = it },
+                etiqueta = "Agregar artista",
+                modifier = Modifier.weight(1f),
+                teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                acciones = KeyboardActions(onDone = { agregarArtista() }),
+            )
+            V4Boton("Agregar", agregarArtista, estilo = V4EstiloBoton.Secundario, anchoCompleto = false, habilitado = nuevoArtista.isNotBlank())
+        }
+    }
+}
 
 @Composable
 internal fun TarjetaExtrasDelBorrador(
@@ -304,37 +489,19 @@ internal fun TarjetaExtrasDelBorrador(
     mostrar: Boolean,
     recintos: Carga<List<RecintoOpcion>>,
     modifier: Modifier = Modifier,
+    conArtistas: Boolean = true,
 ) {
-    val piel = LocalPiel.current
-    var nuevoArtista by remember { mutableStateOf("") }
-    val agregarArtista = {
-        val limpio = nuevoArtista.trim()
-        if (limpio.isNotEmpty() && b.artistas.none { it.equals(limpio, ignoreCase = true) }) onCambio(b.copy(artistas = b.artistas + limpio))
-        nuevoArtista = ""
-    }
+    val c = LocalV4.current
     val lista = (recintos.estado as? EstadoCarga.Listo)?.dato.orEmpty()
-    TarjetaDeFormulario("Artistas y más fechas", modifier, subtitulo = "Todo esto es opcional.") {
-        Texto("Artistas", tam = 14.sp, color = piel.tintaSuave)
-        if (b.artistas.isNotEmpty()) {
-            FilaDeChips(envolver = true) {
-                b.artistas.forEach { a -> ChipConQuitar(a) { onCambio(b.copy(artistas = b.artistas - a)) } }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.Top) {
-            CampoBT(
-                nuevoArtista, { nuevoArtista = it }, "Agregar artista",
-                modifier = Modifier.weight(1f),
-                teclado = KeyboardOptions(imeAction = ImeAction.Done),
-                acciones = KeyboardActions(onDone = { agregarArtista() }),
-                relleno = false,
-            )
-            BotonBT("Agregar", agregarArtista, Modifier.padding(top = 22.dp), estilo = EstiloBoton.Secundario, anchoCompleto = false, habilitado = nuevoArtista.isNotBlank())
-        }
-
-        Divisor()
-        Texto("Otras funciones", tam = 14.sp, color = piel.tintaSuave)
+    V4TarjetaDeFormulario(
+        if (conArtistas) "Artistas y más fechas" else "Más fechas",
+        modifier,
+        subtitulo = "Todo esto es opcional.",
+    ) {
+        if (conArtistas) EditorDeArtistas(b, onCambio)
+        Text("Otras funciones", color = c.tx2, style = V4Letra.LabelStrong)
         if (b.funciones.isEmpty()) {
-            Texto("Si el mismo evento se repite otro día, agrégalo aquí y se crea una función por fecha.", tam = 14.sp, color = piel.tintaSuave)
+            Text("Si el mismo evento se repite otro día, agrégalo aquí y se crea una función por fecha.", color = c.tx2, style = V4Letra.Label)
         }
         b.funciones.forEachIndexed { i, f ->
             key(i, b.funciones.size) {
@@ -349,7 +516,7 @@ internal fun TarjetaExtrasDelBorrador(
             }
         }
         if (b.funciones.size < MAXIMO_DE_FUNCIONES) {
-            BotonBT(
+            V4Boton(
                 "Agregar otra función",
                 {
                     val sugerida = FechaLocal.sumarDias(b.funciones.lastOrNull()?.inicio?.takeIf { it.isNotBlank() } ?: b.inicio, 1).orEmpty()
@@ -360,31 +527,31 @@ internal fun TarjetaExtrasDelBorrador(
                         ),
                     )
                 },
-                estilo = EstiloBoton.Secundario,
-                icono = Ph.CalendarPlus,
+                estilo = V4EstiloBoton.Secundario,
+                icono = V4Gl.CalendarPlus,
             )
         }
 
         if (b.fases.isNotEmpty()) {
-            Divisor()
-            Texto("Fases de venta que leyó la IA", tam = 14.sp, color = piel.tintaSuave)
+            Text("Fases de venta que leyó la IA", color = c.tx2, style = V4Letra.LabelStrong)
             b.fases.forEachIndexed { i, f ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Texto("${f.nombre.ifBlank { "Fase" }} · ${etiquetaDeTipoDeFase(f.tipo)}", peso = FontWeight.SemiBold, maxLineas = 2)
+                        Text("${f.nombre.ifBlank { "Fase" }} · ${etiquetaDeTipoDeFase(f.tipo)}", color = c.tx, style = V4Letra.Strong, maxLines = 2)
                         val cuando = listOf(f.abre, f.cierra).filter { it.isNotBlank() }.joinToString(" → ") { FechaLocal.etiqueta(it).ifBlank { it } }
-                        if (cuando.isNotBlank()) Texto(cuando, tam = 14.sp, color = piel.tintaSuave)
+                        if (cuando.isNotBlank()) Text(cuando, color = c.tx2, style = V4Letra.Meta)
                     }
                     Box(
                         Modifier
-                            .size(Alto.Toque)
+                            .size(V4Dim.Tap)
+                            .clip(CircleShape)
                             .clickable(role = Role.Button) { onCambio(b.copy(fases = b.fases.toMutableList().also { it.removeAt(i) })) }
                             .semantics { contentDescription = "Quitar la fase ${f.nombre}" },
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Ph.X, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(20.dp)) }
+                    ) { V4Icono(V4Gl.X, c.tx2, tam = 18.dp) }
                 }
             }
-            Texto("Las fases se crean con el evento; después se ajustan en «Fases de venta».", tam = 14.sp, color = piel.tintaSuave)
+            Text("Las fases se crean con el evento; después se ajustan en «Fases de venta».", color = c.tx2, style = V4Letra.Label)
         }
     }
 }
@@ -398,54 +565,39 @@ private fun FilaDeFuncion(
     onCambio: (FuncionDeBorrador) -> Unit,
     onQuitar: () -> Unit,
 ) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(V4Dim.RLg)
     val zona = ((recintos.estado as? EstadoCarga.Listo)?.dato.orEmpty()).firstOrNull { it.id == funcion.recintoId }?.zonaHoraria
     Column(
         Modifier
             .fillMaxWidth()
-            .background(piel.fondo, RoundedCornerShape(Radio.Campo))
-            .border(1.dp, piel.borde, RoundedCornerShape(Radio.Campo))
-            .padding(Esp.M),
-        verticalArrangement = Arrangement.spacedBy(Esp.M),
+            .clip(forma)
+            .background(c.bg)
+            .border(1.dp, c.line2, forma)
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Texto("Función $numero", peso = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("Función $numero", color = c.tx, style = V4Letra.Strong, modifier = Modifier.weight(1f))
             Box(
                 Modifier
-                    .size(Alto.Toque)
+                    .size(V4Dim.Tap)
+                    .clip(CircleShape)
                     .clickable(role = Role.Button, onClick = onQuitar)
                     .semantics { contentDescription = "Quitar la función $numero" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Ph.Trash, contentDescription = null, tint = piel.peligro, modifier = Modifier.size(22.dp)) }
+            ) { V4IconoVector(Ph.Trash, c.bad, tam = 22.dp) }
         }
-        CampoDeFecha("Empieza", funcion.inicio, { onCambio(funcion.copy(inicio = it)) }, error = error, zonaHoraria = zona)
-        CampoDeFecha("Abren puertas", funcion.puertas, { onCambio(funcion.copy(puertas = it)) }, opcional = true, zonaHoraria = zona)
-        CampoDeRecinto(
+        V4CampoDeFecha("Empieza", funcion.inicio, { onCambio(funcion.copy(inicio = it)) }, error = error, zonaHoraria = zona, sobreHueco = true)
+        V4CampoDeFecha(
+            "Abren puertas", funcion.puertas, { onCambio(funcion.copy(puertas = it)) },
+            marcador = "Sin hora", opcional = true, zonaHoraria = zona, sobreHueco = true, reloj = true,
+        )
+        V4CampoDeRecinto(
             recintos = recintos,
             elegidoId = funcion.recintoId,
             onElegir = { r -> onCambio(funcion.copy(recintoId = r.id, recintoTexto = r.nombre, ciudad = r.ciudad)) },
+            sobreHueco = true,
         )
-    }
-}
-
-/** Un nombre con su X para quitarlo: 48 dp de alto, esquina de chip. */
-@Composable
-private fun ChipConQuitar(texto: String, onQuitar: () -> Unit) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(Radio.Chip)
-    Row(
-        Modifier
-            .heightIn(min = Alto.Toque)
-            .clip(forma)
-            .background(piel.superficie, forma)
-            .border(1.dp, piel.borde, forma)
-            .clickable(role = Role.Button, onClick = onQuitar)
-            .semantics { contentDescription = "Quitar a $texto" }
-            .padding(start = Esp.M, end = Esp.S),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Esp.S),
-    ) {
-        Texto(texto, tam = 14.sp, peso = FontWeight.SemiBold, maxLineas = 1)
-        Icon(Ph.X, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(18.dp))
     }
 }

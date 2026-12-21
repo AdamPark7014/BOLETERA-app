@@ -719,9 +719,13 @@ internal fun V4BarraAdmin(
     onAtras: (() -> Unit)? = null,
     compacto: Boolean = false,
     margen: Dp = V4Dim.Pad,
+    /** La pantalla se cierra en vez de volver un paso (Evento creado): la flecha es una X que dice «Cerrar». */
+    cerrar: Boolean = false,
     acciones: @Composable RowScope.() -> Unit = {},
 ) = V4Piel {
     val c = LocalV4.current
+    val glifoAtras = if (cerrar) V4Gl.X else V4Gl.CaretLeft
+    val textoAtras = if (cerrar) "Cerrar" else "Volver"
     val titular: @Composable (Modifier) -> Unit = { m ->
         TextoQueSeEncoge(
             titulo,
@@ -735,7 +739,7 @@ internal fun V4BarraAdmin(
             modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = margen),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onAtras != null) V4BotonIcono(V4Gl.CaretLeft, "Volver", onAtras, tam = 48.dp)
+            if (onAtras != null) V4BotonIcono(glifoAtras, textoAtras, onAtras, tam = 48.dp)
             titular(Modifier.weight(1f))
             acciones()
         }
@@ -743,7 +747,7 @@ internal fun V4BarraAdmin(
         Column(modifier.fillMaxWidth().padding(horizontal = margen), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (onAtras != null) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    V4BotonIcono(V4Gl.CaretLeft, "Volver", onAtras, tam = 48.dp)
+                    V4BotonIcono(glifoAtras, textoAtras, onAtras, tam = 48.dp)
                     Spacer(Modifier.weight(1f))
                     acciones()
                 }

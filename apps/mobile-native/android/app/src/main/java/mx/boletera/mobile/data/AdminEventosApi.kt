@@ -30,6 +30,9 @@ class AdminEventosApi(private val api: ApiClient) {
     suspend fun rehacerPoster(eventoId: String, cartel: ImagenEnBase64? = null, foto: ImagenEnBase64? = null): ResultadoDePoster =
         parseResultadoDePoster(api.post("events/ai/${enc(eventoId)}/poster", cuerpoDePoster(cartel, foto), tiempoLargo = true, reintentar503 = false, sinReintentoDeRed = true))
 
+    /** El arte que quedó armado (siete tamaños, crédito y punto focal). Null si el evento todavía no lo tiene. */
+    suspend fun arteDelEvento(eventoId: String): ArteEvento? = parseArteDeEventoAdmin(api.get("events/${enc(eventoId)}/artwork"))
+
     // ── Editar ──
 
     suspend fun evento(id: String): EventoEditable = parseEventoEditable(api.get("events/manage/${enc(id)}/hub"))

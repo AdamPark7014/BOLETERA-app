@@ -792,6 +792,110 @@ def compra(p: Pantalla) -> None:
 # ---------------------------------------------------------------------------------------------------------------------
 # Admin
 # ---------------------------------------------------------------------------------------------------------------------
+# Maquetas 110 a 121 y 136: Crear evento. Sin dato inventado: una frase corta y, a mano, un título, un recinto de la siembra y una zona.
+FRASE_PARA_IA = "Concierto de Los Angeles Azules el 14 de marzo a las 8 pm, general 650 y VIP 1800"
+
+
+def cerrar_teclado(p) -> None:
+    """Esconde el teclado si está abierto (con «atrás» sin teclado se saldría de la pantalla)."""
+    if p.teclado_visible():
+        p.tecla(4)
+        time.sleep(0.8)
+
+
+def crear_evento_con_ia(p) -> None:
+    """Camino «Con IA»: atajo Escribir, la frase, el borrador y sus tarjetas. Vuelve a «¿Cómo lo quieres armar?»."""
+    if not p.tocar("Escribir", t=8, exacto=True):
+        p.omitir("crear-ia-escribir", "no vi el atajo «Escribir»", p.pantallazo())
+        return
+    time.sleep(1.0)
+    p.volcar()
+    campos = p.campos()
+    if not campos or not p.escribir(campos[0], FRASE_PARA_IA):
+        p.omitir("crear-ia-escribir", "no pude escribir la frase", p.pantallazo())
+        p.atras()
+        return
+    cerrar_teclado(p)
+    p.captura("crear-ia-escribir", ["Tu frase", "Armar borrador"], t=15)
+    if not p.tocar("Armar borrador", t=10, exacto=True):
+        p.omitir("crear-borrador", "no vi el botón «Armar borrador»", p.pantallazo())
+        p.atras()
+        return
+    p.volcar()
+    if p.hay("Armando tu borrador"):
+        p.captura("crear-ia-armando", ["Armando tu borrador", "Tarda unos 15 segundos"], t=5)
+    if p.esperar(["Revisa el borrador", "No pude armar el borrador"], t=120) is None:
+        p.omitir("crear-borrador", "el borrador no llegó en 120 s", p.pantallazo())
+    elif p.hay("Revisa el borrador"):
+        time.sleep(1.5)
+        p.captura("crear-borrador", ["Revisa el borrador", "Arte del evento", "Datos del evento"], t=10)
+        p.bajar(0.5)
+        p.captura("crear-borrador-medio", ["Fecha y recinto", "Datos del evento", "Zonas y precios", "Recinto"], t=10)
+        p.al_final()
+        p.captura("crear-borrador-abajo", ["Zonas y precios", "Cupo de todas las zonas", "Agregar zona", "Otras funciones"], t=10)
+        p.al_inicio()
+        p.atras()  # del borrador a la frase
+    else:
+        # El servidor no pudo armarlo (sin IA o sin señal): se fotografía el aviso en rojo, con su motivo.
+        p.captura("crear-borrador-error", ["No pude armar el borrador"], t=5)
+    cerrar_teclado(p)
+    p.atras()  # de la frase a «¿Cómo lo quieres armar?»
+    time.sleep(1)
+
+
+def crear_evento_paso_a_paso(p) -> None:
+    """Camino «Paso a paso»: los cuatro pasos y «Evento creado». Crea un borrador en la base desechable de esta máquina."""
+    p.volcar()
+    if not p.tocar_si_hay("Paso a paso"):
+        if not p.tocar("Paso a paso", t=8):
+            p.omitir("crear-evento-datos", "no vi «Paso a paso»", p.pantallazo())
+            return
+    p.captura("crear-evento-datos", ["Paso 1 de 4", "Datos del evento", "Título"], t=20)
+    p.volcar()
+    campos = p.campos()
+    if not campos or not p.escribir(campos[0], "Concierto de prueba"):
+        p.omitir("crear-evento-fecha", "no pude escribir el título", p.pantallazo())
+        p.atras()
+        return
+    cerrar_teclado(p)
+    if not p.tocar("Siguiente", t=8, exacto=True):
+        p.omitir("crear-evento-fecha", "no vi «Siguiente» en el paso 1", p.pantallazo())
+        return
+    p.captura("crear-evento-fecha", ["Paso 2 de 4", "Fecha y recinto"], t=15)
+    # El primer recinto de la siembra (sus filas dicen «N lugares»).
+    if p.tocar("Elegir recinto", t=6):
+        time.sleep(1.2)
+        p.volcar()
+        filas = p.buscar(re.compile(r"lugares"), ymin=0.2)
+        if filas:
+            p.tocar_nodo(filas[0])
+            time.sleep(1.0)
+    p.captura("crear-evento-fecha-recinto", ["Ver o editar el mapa del recinto", "Crear el mapa del recinto", "Elegir recinto"], t=10)
+    if not p.tocar("Siguiente", t=8, exacto=True):
+        p.omitir("crear-evento-zonas", "no vi «Siguiente» en el paso 2", p.pantallazo())
+        return
+    p.captura("crear-evento-zonas", ["Paso 3 de 4", "Zonas y precios"], t=15)
+    p.volcar()
+    campos = p.campos()
+    if len(campos) >= 3:
+        p.escribir(campos[1], "500")
+        p.escribir(campos[2], "100")
+        cerrar_teclado(p)
+    p.captura("crear-evento-zonas-llenas", ["Paso 3 de 4", "Zonas y precios"], t=10)
+    if p.tocar("Siguiente", t=8, exacto=True):
+        p.captura("crear-evento-revisar", ["Paso 4 de 4", "Así queda"], t=15)
+        if p.tocar("Crear evento", t=8, exacto=True):
+            p.captura("crear-evento-creado", ["Evento creado", "Quedó como borrador", "Falta publicarlo"], t=90, extra_espera=2)
+            p.volcar()
+            if not p.tocar_si_hay("Cerrar", campo="desc"):
+                p.atras()
+            time.sleep(1)
+        else:
+            p.omitir("crear-evento-creado", "no vi «Crear evento» en el paso 4", p.pantallazo())
+    else:
+        p.omitir("crear-evento-revisar", "no pasé del paso 3 (falta algo en zonas)", p.pantallazo())
+
+
 def admin(p: Pantalla) -> None:
     rec = lambda: volver_al_inicio(p, "admin")  # noqa: E731
     entrar(p, "admin")
@@ -862,10 +966,8 @@ def admin(p: Pantalla) -> None:
         al_centro()
         if p.tocar("Crear", t=8, exacto=True, ymax=0.3):
             p.captura("crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)
-            if p.tocar("Paso a paso", t=8):
-                p.captura("crear-evento-datos", ["Paso 1 de 4", "Datos del evento", "Título"], t=20)
-                p.atras()
-            p.atras()
+            crear_evento_con_ia(p)
+            crear_evento_paso_a_paso(p)
         else:
             p.omitir("crear-evento", "no vi el botón «Crear»", p.pantallazo())
 

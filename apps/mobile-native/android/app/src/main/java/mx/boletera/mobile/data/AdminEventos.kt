@@ -241,6 +241,8 @@ data class BorradorDeEvento(
     val avisos: List<String> = emptyList(),
     /** `ia` si la leyó Claude, `reglas` si el intérprete sencillo o la persona a mano. */
     val origen: String = "reglas",
+    /** El arte (`artwork` del API) si el borrador ya lo trae; hoy el arte se arma al crear el evento y llega `null`. */
+    val arte: ArteEvento? = null,
 ) {
     /** Cupo total de las zonas que ya traen cupo. */
     val cupoTotal: Int get() = zonas.sumOf { it.cupo ?: 0 }
@@ -310,6 +312,7 @@ fun parseBorrador(raw: String): BorradorDeEvento {
         evidencia = evidencia,
         avisos = o.optJSONArray("warnings").textos(),
         origen = if (o.txt("source") == "ia") "ia" else "reglas",
+        arte = parseArteEvento(o.optJSONObject("artwork")),
     )
 }
 

@@ -10,23 +10,32 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,56 +48,93 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.AdminEventosApi
 import mx.boletera.mobile.data.BorradorDeEvento
 import mx.boletera.mobile.data.CampoDelBorrador
+import mx.boletera.mobile.data.EstadoDelArte
 import mx.boletera.mobile.data.FaltaDelBorrador
 import mx.boletera.mobile.data.FechaLocal
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.RecintoOpcion
+import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.data.borradorEnBlanco
 import mx.boletera.mobile.data.creacionTieneCambios
 import mx.boletera.mobile.data.cuerpoParaCrear
+import mx.boletera.mobile.data.estadoDelArteDelBorrador
 import mx.boletera.mobile.data.etiquetaDeCategoria
+import mx.boletera.mobile.data.etiquetaDelEstadoDelMapa
 import mx.boletera.mobile.data.parseBorrador
 import mx.boletera.mobile.data.pasoDeLaFalta
+import mx.boletera.mobile.data.resumenDeZonasCreadas
 import mx.boletera.mobile.data.revisarBorrador
 import mx.boletera.mobile.data.sePuedePedirBorrador
-import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.data.textoDeCupoDeZona
+import mx.boletera.mobile.data.textoDePrecioDeZona
+import mx.boletera.mobile.data.textoDeTamanosDeArte
 import mx.boletera.mobile.ui.admin.AccionEnHoja
-import mx.boletera.mobile.ui.admin.AvisoAmbar
-import mx.boletera.mobile.ui.admin.Carta
-import mx.boletera.mobile.ui.admin.Cifra
-import mx.boletera.mobile.ui.admin.Divisor
 import mx.boletera.mobile.ui.admin.EstadoCarga
-import mx.boletera.mobile.ui.admin.FilaDato
-import mx.boletera.mobile.ui.admin.MensajesDeAccion
-import mx.boletera.mobile.ui.admin.MoradoEventos
-import mx.boletera.mobile.ui.admin.PosterDeEvento
-import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberAccionEnHoja
 import mx.boletera.mobile.ui.admin.rememberCarga
-import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
-import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.Radio
-import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.LocalV4Tinte
+import mx.boletera.mobile.ui.v4.V4AdminGl
+import mx.boletera.mobile.ui.v4.V4AvisoDeCrear
 import mx.boletera.mobile.ui.v4.V4BarraAdmin
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4BotonConVector
+import mx.boletera.mobile.ui.v4.V4CampoForm
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Esqueleto
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4ImagenEvento
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4IconoVector
+import mx.boletera.mobile.ui.v4.V4Insignia
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4Negro
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.V4PieDeCrear
+import mx.boletera.mobile.ui.v4.V4ProgresoDePasos
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.V4TarjetaDeFormulario
+import mx.boletera.mobile.ui.v4.V4Tema
+import mx.boletera.mobile.ui.v4.V4Tono
+import mx.boletera.mobile.ui.v4.v4Sombra
+import mx.boletera.mobile.ui.v4.V4PildoraDeOrigen
 
 private enum class RutaDeCreacion { ELEGIR, IA, REVISAR, MANUAL, LISTO }
+
+/** Los tres atajos de la tarjeta «Con IA»: cada uno lleva directo a lo que dice (teclado, dictado o selector de cartel). */
+private enum class AtajoIa { ESCRIBIR, DICTAR, CARTEL }
 
 private val PASOS_A_MANO = listOf("Datos", "Fecha y recinto", "Zonas y precios", "Revisar y crear")
 
 private const val EJEMPLO_PARA_IA = "Concierto de Los Ángeles Azules el 14 de marzo a las 8 pm en el Auditorio Citibanamex, general $650 y VIP $1,800"
+
+/** Desde este ancho de panel (dp) la revisión del borrador va en dos columnas (tableta, teléfono acostado). */
+private val ANCHO_DOS_COLUMNAS = 720.dp
 
 /** El borrador viaja como el cuerpo que se manda al crear: así sobrevive a girar el teléfono a medio llenar. */
 private val SaverDeBorrador = Saver<BorradorDeEvento, String>(
@@ -124,9 +170,10 @@ private fun rememberDictadoDeEvento(alTexto: (String) -> Unit, alNoHaber: () -> 
 }
 
 /**
- * Crear un evento a pantalla completa. Dos caminos: «Con IA» (una frase, dictada o escrita, y opcionalmente el cartel; la IA arma el
- * borrador y se revisa en tarjetas) y «Paso a paso» (cuatro pasos cortos). Los dos terminan en el mismo borrador y crean el
- * evento igual; queda como BORRADOR, nada se publica solo. Al crear se ofrece publicar, rehacer el arte o editar.
+ * Crear un evento a pantalla completa, en el sistema v4 (maquetas 110 a 121 y 136). Dos caminos: «Con IA» (una frase, dictada o
+ * escrita, y opcionalmente el cartel; la IA arma el borrador y se revisa en tarjetas) y «Paso a paso» (cuatro pasos cortos). Los
+ * dos terminan en el mismo borrador y crean el evento igual; queda como BORRADOR, nada se publica solo. Al crear se ofrece publicar,
+ * rehacer el arte o editar. En tableta o teléfono acostado la revisión va en dos columnas.
  */
 @Composable
 internal fun CrearEventoPantalla(
@@ -140,7 +187,6 @@ internal fun CrearEventoPantalla(
     /** Sube cada vez que se vuelve de Recintos: la lista de recintos (y si ya tienen mapa) se lee otra vez. */
     refrescoDeRecintos: Int = 0,
 ) {
-    val piel = LocalPiel.current
     val alcance = rememberCoroutineScope()
     var ruta by rememberSaveable { mutableStateOf(RutaDeCreacion.ELEGIR) }
     var borrador by rememberSaveable(stateSaver = SaverDeBorrador) { mutableStateOf(borradorEnBlanco(System.currentTimeMillis())) }
@@ -153,11 +199,13 @@ internal fun CrearEventoPantalla(
     var cartel by remember { mutableStateOf<FotoElegida?>(null) }
     var leyendoCartel by remember { mutableStateOf(false) }
     var avisoLocal by remember { mutableStateOf<String?>(null) }
+    var enfocarFrase by remember { mutableStateOf(false) }
     // Qué pregunta está abierta: salir con lo escrito, o pedirle otra vez a la IA sobre un borrador ya corregido a mano.
     var confirmar by rememberSaveable { mutableStateOf(Confirmar.NINGUNA) }
     // Se corrigió el borrador que armó la IA: volver a armarlo lo reemplazaría.
     var corregidoTrasLaIa by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
+    val bajo = LocalConfiguration.current.screenHeightDp < 480
 
     val recintos = rememberCarga("recintos", 0L, alSinSesion) { api.recintos() }
     LaunchedEffect(refrescoDeRecintos) { if (refrescoDeRecintos > 0) recintos.cargar() }
@@ -177,7 +225,13 @@ internal fun CrearEventoPantalla(
         alEmpezar = { leyendoCartel = true; avisoLocal = null },
         alElegir = { foto ->
             leyendoCartel = false
-            if (foto == null) avisoLocal = "No pude leer esa imagen. Prueba con otra (JPG, PNG o WebP)." else cartel = foto
+            if (foto == null) {
+                avisoLocal = "No pude leer esa imagen. Prueba con otra (JPG, PNG o WebP)."
+            } else {
+                cartel = foto
+                // El cartel nuevo manda sobre el arte que traía el borrador.
+                borrador = borrador.copy(arte = null)
+            }
         },
     )
 
@@ -185,7 +239,7 @@ internal fun CrearEventoPantalla(
         when (ruta) {
             RutaDeCreacion.ELEGIR ->
                 if (creacionTieneCambios(borrador, textoIa, cartel != null)) confirmar = Confirmar.SALIR else alCerrar()
-            RutaDeCreacion.IA -> ruta = RutaDeCreacion.ELEGIR
+            RutaDeCreacion.IA -> { ruta = RutaDeCreacion.ELEGIR; enfocarFrase = false }
             RutaDeCreacion.REVISAR -> { ruta = RutaDeCreacion.IA; mostrarFaltas = false }
             RutaDeCreacion.MANUAL -> if (pasoAMano > 0) { pasoAMano -= 1; mostrarFaltas = false } else ruta = RutaDeCreacion.ELEGIR
             RutaDeCreacion.LISTO -> alCerrar()
@@ -239,132 +293,193 @@ internal fun CrearEventoPantalla(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        when (ruta) {
-            RutaDeCreacion.ELEGIR -> PantallaElegirRuta(
-                alAtras = ::atras,
-                alIa = { ruta = RutaDeCreacion.IA },
-                alAMano = { pasoAMano = 0; mostrarFaltas = false; ruta = RutaDeCreacion.MANUAL },
-            )
-
-            RutaDeCreacion.IA -> PantallaPedirBorrador(
-                texto = textoIa,
-                onTexto = { textoIa = it },
-                cartel = cartel,
-                leyendoCartel = leyendoCartel,
-                onCartel = elegirCartel,
-                onQuitarCartel = { cartel = null },
-                onDictar = dictar,
-                accion = accionIa,
-                aviso = avisoLocal,
-                alAtras = ::atras,
-                alArmar = { armarConIa() },
-            )
-
-            RutaDeCreacion.REVISAR -> {
-                val visibles = if (mostrarFaltas) faltas else emptyList()
-                PantallaConPie(
-                    titulo = "Revisa el borrador",
-                    subtitulo = if (borrador.origen == "ia") "Lo armó la IA: corrige lo que haga falta." else null,
+    V4Tema(columna = false) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val ancho = maxWidth >= ANCHO_DOS_COLUMNAS
+            when (ruta) {
+                RutaDeCreacion.ELEGIR -> PantallaElegirRuta(
                     alAtras = ::atras,
-                    scroll = scroll,
-                    pie = {
-                        MensajesDeAccion(accionCrear)
-                        if (mostrarFaltas && faltas.isNotEmpty()) {
-                            Texto(
-                                (if (faltas.size == 1) "Falta 1 cosa" else "Faltan ${faltas.size} cosas") + " para crearlo. Están marcadas en rojo.",
-                                tam = 14.sp, color = piel.peligro, peso = FontWeight.SemiBold,
-                            )
+                    alIa = { atajo ->
+                        ruta = RutaDeCreacion.IA
+                        enfocarFrase = atajo == AtajoIa.ESCRIBIR
+                        when (atajo) {
+                            AtajoIa.DICTAR -> dictar()
+                            AtajoIa.CARTEL -> elegirCartel()
+                            AtajoIa.ESCRIBIR -> Unit
                         }
-                        BotonBT(
-                            "Crear evento",
-                            { seguirSiHayLugar(faltas) { crear() } },
-                            cargando = accionCrear.trabajando,
-                            icono = Ph.Check,
-                        )
                     },
-                ) {
-                    ResumenDeFaltas(visibles)
-                    AvisosDeLaIa(borrador.avisos)
+                    alAMano = { pasoAMano = 0; mostrarFaltas = false; ruta = RutaDeCreacion.MANUAL },
+                    ancho = ancho,
+                    compacto = bajo,
+                )
+
+                RutaDeCreacion.IA -> PantallaPedirBorrador(
+                    texto = textoIa,
+                    onTexto = { textoIa = it },
+                    cartel = cartel,
+                    leyendoCartel = leyendoCartel,
+                    onCartel = elegirCartel,
+                    onQuitarCartel = { cartel = null },
+                    onDictar = dictar,
+                    accion = accionIa,
+                    aviso = avisoLocal,
+                    alAtras = ::atras,
+                    alArmar = { armarConIa() },
+                    enfocarAlEntrar = enfocarFrase,
+                    compacto = bajo,
+                )
+
+                RutaDeCreacion.REVISAR -> {
+                    val visibles = if (mostrarFaltas) faltas else emptyList()
                     val corregir: (BorradorDeEvento) -> Unit = { borrador = it; corregidoTrasLaIa = true }
-                    TarjetaDatosDelBorrador(borrador, corregir, faltas, mostrarFaltas)
-                    TarjetaFechaYRecinto(borrador, corregir, faltas, mostrarFaltas, recintos, onAbrirRecintos)
-                    TarjetaZonasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
-                    TarjetaExtrasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintos)
-                    NotaDeBorrador(conCartel = cartel != null)
-                }
-            }
-
-            RutaDeCreacion.MANUAL -> {
-                val deEstePaso = faltas.filter { if (it.campo == CampoDelBorrador.FUNCIONES) pasoAMano == PASOS_A_MANO.lastIndex else pasoDeLaFalta(it.campo) == pasoAMano }
-                val ultimo = pasoAMano == PASOS_A_MANO.lastIndex
-                PantallaConPie(
-                    titulo = PASOS_A_MANO[pasoAMano],
-                    subtitulo = "Paso ${pasoAMano + 1} de ${PASOS_A_MANO.size}",
-                    alAtras = ::atras,
-                    scroll = scroll,
-                    arriba = { BarraDePasos(pasoAMano, PASOS_A_MANO.size) },
-                    pie = {
-                        MensajesDeAccion(accionCrear)
-                        if (mostrarFaltas && deEstePaso.isNotEmpty()) {
-                            Texto(deEstePaso.first().mensaje, tam = 14.sp, color = piel.peligro, peso = FontWeight.SemiBold)
+                    PantallaConPie(
+                        titulo = "Revisa el borrador",
+                        subtitulo = if (borrador.origen == "ia") "Lo armó la IA: corrige lo que haga falta." else null,
+                        alAtras = ::atras,
+                        scroll = scroll,
+                        compacto = bajo,
+                        enFila = ancho,
+                        anchoMaximo = if (ancho) null else V4Dim.AnchoLectura,
+                        nota = if (cartel != null) {
+                            "Se crea como borrador y tu cartel queda como su arte. Nadie lo ve hasta que lo publiques."
+                        } else {
+                            "Se crea como borrador: nadie lo ve hasta que lo publiques."
+                        },
+                        pie = {
+                            MensajeDeAccion(accionCrear)
+                            if (mostrarFaltas && faltas.isNotEmpty()) {
+                                Text(
+                                    (if (faltas.size == 1) "Falta 1 cosa" else "Faltan ${faltas.size} cosas") + " para crearlo. Están marcadas en rojo.",
+                                    color = LocalV4.current.bad,
+                                    style = V4Letra.LabelStrong,
+                                )
+                            }
+                            V4Boton(
+                                "Crear evento",
+                                { seguirSiHayLugar(faltas) { crear() } },
+                                cargando = accionCrear.trabajando,
+                                icono = V4Gl.Check,
+                            )
+                        },
+                    ) {
+                        val arte: @Composable () -> Unit = {
+                            TarjetaDelArte(borrador, cartel, leyendoCartel, elegirCartel, ancho = ancho)
                         }
-                        BotonBT(
-                            if (ultimo) "Crear evento" else "Siguiente",
-                            {
-                                if (ultimo) {
-                                    // El último paso revisa todo: si algo falta, lleva al paso donde se arregla.
-                                    val primera = faltas.filter { it.campo != CampoDelBorrador.FUNCIONES }.minByOrNull { pasoDeLaFalta(it.campo) }
-                                    when {
-                                        primera != null -> { pasoAMano = pasoDeLaFalta(primera.campo); mostrarFaltas = true }
-                                        faltas.isNotEmpty() -> { mostrarFaltas = true; alcance.launch { scroll.animateScrollTo(0) } }
-                                        else -> crear()
-                                    }
-                                } else {
-                                    seguirSiHayLugar(deEstePaso) { pasoAMano += 1; alcance.launch { scroll.scrollTo(0) } }
+                        val datos: @Composable () -> Unit = {
+                            TarjetaDatosDelBorrador(borrador, corregir, faltas, mostrarFaltas, conArtistas = true)
+                        }
+                        val fecha: @Composable () -> Unit = {
+                            TarjetaFechaYRecinto(borrador, corregir, faltas, mostrarFaltas, recintos, onAbrirRecintos, dosPorFila = ancho)
+                        }
+                        val zonas: @Composable () -> Unit = {
+                            TarjetaZonasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
+                        }
+                        val extras: @Composable () -> Unit = {
+                            TarjetaExtrasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintos, conArtistas = false)
+                        }
+                        if (ancho) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    arte()
+                                    datos()
                                 }
-                            },
-                            cargando = accionCrear.trabajando,
-                            icono = if (ultimo) Ph.Check else null,
-                        )
-                    },
-                ) {
-                    when (pasoAMano) {
-                        0 -> TarjetaDatosDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas)
-                        1 -> TarjetaFechaYRecinto(borrador, { borrador = it }, faltas, mostrarFaltas, recintos, onAbrirRecintos)
-                        2 -> TarjetaZonasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
-                        else -> {
-                            ResumenDeFaltas(if (mostrarFaltas) faltas else emptyList())
-                            ResumenDelBorrador(borrador, recintoElegido?.nombre)
-                            TarjetaExtrasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintos)
-                            NotaDeBorrador(conCartel = false)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    ResumenDeFaltas(visibles)
+                                    AvisosDeLaIa(borrador.avisos)
+                                    fecha()
+                                    zonas()
+                                    extras()
+                                }
+                            }
+                        } else {
+                            ResumenDeFaltas(visibles)
+                            AvisosDeLaIa(borrador.avisos)
+                            arte()
+                            datos()
+                            fecha()
+                            zonas()
+                            extras()
                         }
                     }
                 }
-            }
 
-            RutaDeCreacion.LISTO -> PantallaEventoCreado(
-                api = api,
-                id = creadoId,
-                funciones = creadoFunciones,
-                avisos = creadoAvisos.lines().filter { it.isNotBlank() },
-                alSinSesion = alSinSesion,
-                alCambiar = alCambiar,
-                alPublicar = { alEditarEvento(creadoId, SeccionDeEdicion.PUBLICAR) },
-                alEditar = { alEditarEvento(creadoId, null) },
-                alVer = { alVerEvento(creadoId) },
-                alOtro = {
-                    borrador = borradorEnBlanco(System.currentTimeMillis())
-                    textoIa = ""
-                    cartel = null
-                    pasoAMano = 0
-                    mostrarFaltas = false
-                    corregidoTrasLaIa = false
-                    creadoId = ""
-                    ruta = RutaDeCreacion.ELEGIR
-                },
-                alCerrar = alCerrar,
-            )
+                RutaDeCreacion.MANUAL -> {
+                    val deEstePaso = faltas.filter { if (it.campo == CampoDelBorrador.FUNCIONES) pasoAMano == PASOS_A_MANO.lastIndex else pasoDeLaFalta(it.campo) == pasoAMano }
+                    val ultimo = pasoAMano == PASOS_A_MANO.lastIndex
+                    PantallaConPie(
+                        titulo = PASOS_A_MANO[pasoAMano],
+                        subtitulo = "Paso ${pasoAMano + 1} de ${PASOS_A_MANO.size}",
+                        alAtras = ::atras,
+                        scroll = scroll,
+                        compacto = bajo,
+                        enFila = ancho,
+                        anchoMaximo = V4Dim.AnchoLectura,
+                        nota = null,
+                        arriba = { V4ProgresoDePasos(pasoAMano, PASOS_A_MANO.size) },
+                        pie = {
+                            MensajeDeAccion(accionCrear)
+                            if (mostrarFaltas && deEstePaso.isNotEmpty()) {
+                                Text(deEstePaso.first().mensaje, color = LocalV4.current.bad, style = V4Letra.LabelStrong)
+                            }
+                            V4Boton(
+                                if (ultimo) "Crear evento" else "Siguiente",
+                                {
+                                    if (ultimo) {
+                                        // El último paso revisa todo: si algo falta, lleva al paso donde se arregla.
+                                        val primera = faltas.filter { it.campo != CampoDelBorrador.FUNCIONES }.minByOrNull { pasoDeLaFalta(it.campo) }
+                                        when {
+                                            primera != null -> { pasoAMano = pasoDeLaFalta(primera.campo); mostrarFaltas = true }
+                                            faltas.isNotEmpty() -> { mostrarFaltas = true; alcance.launch { scroll.animateScrollTo(0) } }
+                                            else -> crear()
+                                        }
+                                    } else {
+                                        seguirSiHayLugar(deEstePaso) { pasoAMano += 1; alcance.launch { scroll.scrollTo(0) } }
+                                    }
+                                },
+                                cargando = accionCrear.trabajando,
+                                icono = if (ultimo) V4Gl.Check else null,
+                            )
+                        },
+                    ) {
+                        when (pasoAMano) {
+                            0 -> TarjetaDatosDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas)
+                            1 -> TarjetaFechaYRecinto(borrador, { borrador = it }, faltas, mostrarFaltas, recintos, onAbrirRecintos)
+                            2 -> TarjetaZonasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
+                            else -> {
+                                ResumenDeFaltas(if (mostrarFaltas) faltas else emptyList())
+                                ResumenDelBorrador(borrador, recintoElegido?.nombre)
+                                TarjetaExtrasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintos)
+                            }
+                        }
+                    }
+                }
+
+                RutaDeCreacion.LISTO -> PantallaEventoCreado(
+                    api = api,
+                    id = creadoId,
+                    funciones = creadoFunciones,
+                    avisos = creadoAvisos.lines().filter { it.isNotBlank() },
+                    recintos = listaDeRecintos,
+                    alSinSesion = alSinSesion,
+                    alCambiar = alCambiar,
+                    alPublicar = { alEditarEvento(creadoId, SeccionDeEdicion.PUBLICAR) },
+                    alEditar = { alEditarEvento(creadoId, null) },
+                    alVer = { alVerEvento(creadoId) },
+                    alOtro = {
+                        borrador = borradorEnBlanco(System.currentTimeMillis())
+                        textoIa = ""
+                        cartel = null
+                        pasoAMano = 0
+                        mostrarFaltas = false
+                        corregidoTrasLaIa = false
+                        creadoId = ""
+                        ruta = RutaDeCreacion.ELEGIR
+                    },
+                    alCerrar = alCerrar,
+                    ancho = ancho,
+                    compacto = bajo,
+                )
+            }
         }
     }
 
@@ -396,123 +511,193 @@ private enum class Confirmar { NINGUNA, SALIR, REEMPLAZAR }
 
 // ───────────────────────── Estructura de una pantalla con pie ─────────────────────────
 
+/**
+ * Barra arriba, contenido que se desplaza y el botón negro flotando abajo sobre el contenido que se desvanece. Con `anchoMaximo` el
+ * contenido va centrado en una columna de lectura; sin él ocupa todo el ancho (la revisión en dos columnas). `pie` nulo: la
+ * pantalla trae sus botones dentro del contenido (teléfono acostado).
+ */
 @Composable
 private fun PantallaConPie(
     titulo: String,
     subtitulo: String?,
     alAtras: () -> Unit,
     scroll: ScrollState,
-    pie: @Composable ColumnScope.() -> Unit,
+    nota: String?,
+    pie: (@Composable ColumnScope.() -> Unit)?,
+    modifier: Modifier = Modifier,
     arriba: (@Composable () -> Unit)? = null,
+    compacto: Boolean = false,
+    enFila: Boolean = false,
+    anchoMaximo: Dp? = null,
+    cerrar: Boolean = false,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        V4BarraAdmin(titulo, subtitulo = subtitulo, onAtras = alAtras)
-        arriba?.invoke()
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scroll)
-                .padding(horizontal = V4Dim.Pad, vertical = Esp.S),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
-            content = contenido,
-        )
-        PieFijo(Modifier, contenido = pie)
+    Box(modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.then(if (anchoMaximo != null) Modifier.widthIn(max = anchoMaximo) else Modifier).fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                V4BarraAdmin(titulo, subtitulo = subtitulo, onAtras = alAtras, compacto = compacto, cerrar = cerrar)
+                if (arriba != null) Box(Modifier.padding(horizontal = V4Dim.Pad, vertical = 12.dp)) { arriba() }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(scroll)
+                        .padding(horizontal = V4Dim.Pad, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    contenido()
+                    // Lo último del contenido queda a la vista por encima del botón flotante.
+                    if (pie != null) Spacer(Modifier.height(if (nota != null && !enFila) 150.dp else 120.dp))
+                }
+            }
+            if (pie != null) V4PieDeCrear(Modifier.align(Alignment.BottomCenter), nota = nota, enFila = enFila, contenido = pie)
+        }
     }
 }
 
-/** Cuatro rayitas que dicen en qué paso vas: las hechas en acento, las que faltan en gris. */
+/** Lo que dejó la última acción (IA o alta): el aviso en verde o el error en rojo con el motivo, sin esconder el del servidor. */
 @Composable
-private fun BarraDePasos(actual: Int, total: Int) {
-    val piel = LocalPiel.current
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.S),
-        horizontalArrangement = Arrangement.spacedBy(Esp.S),
-    ) {
-        repeat(total) { i ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(if (i <= actual) piel.acento else piel.borde),
-            )
-        }
-    }
+private fun MensajeDeAccion(accion: AccionEnHoja) {
+    val c = LocalV4.current
+    accion.aviso?.let { Text(it, color = c.ok, style = V4Letra.LabelStrong) }
+    accion.error?.let { Text(it, color = c.bad, style = V4Letra.LabelStrong) }
 }
 
 /** Arriba de la revisión: lo que falta, en una sola tarjeta roja, para no tener que buscarlo campo por campo. */
 @Composable
 private fun ResumenDeFaltas(faltas: List<FaltaDelBorrador>) {
     if (faltas.isEmpty()) return
-    val piel = LocalPiel.current
-    Carta {
-        Texto(
-            if (faltas.size == 1) "Falta 1 cosa" else "Faltan ${faltas.size} cosas",
-            tam = 16.sp, peso = FontWeight.SemiBold, color = piel.peligro,
-        )
-        Spacer(Modifier.height(Esp.S))
-        faltas.forEach { Texto("• ${it.mensaje}", tam = 14.sp, color = piel.tinta) }
-    }
-}
-
-@Composable
-private fun NotaDeBorrador(conCartel: Boolean) {
-    val piel = LocalPiel.current
-    Texto(
-        if (conCartel) "El evento se crea como borrador y tu cartel queda como su arte. Nadie lo ve hasta que lo publiques."
-        else "El evento se crea como borrador: nadie lo ve hasta que lo publiques.",
-        tam = 14.sp,
-        color = piel.tintaSuave,
+    V4AvisoDeCrear(
+        lineas = faltas.map { "• ${it.mensaje}" },
+        tono = V4Tono.Error,
+        titulo = if (faltas.size == 1) "Falta 1 cosa" else "Faltan ${faltas.size} cosas",
     )
 }
 
 // ───────────────────────── Elegir el camino ─────────────────────────
 
 @Composable
-private fun PantallaElegirRuta(alAtras: () -> Unit, alIa: () -> Unit, alAMano: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        V4BarraAdmin("Crear evento", subtitulo = "¿Cómo lo quieres armar?", onAtras = alAtras)
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = Esp.S),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
-        ) {
-            TarjetaDeRuta(
-                icono = Ph.Sparkle,
-                titulo = "Con IA",
-                frase = "Escribe o dicta el evento en una frase, o sube el cartel. La IA arma el borrador y tú solo lo revisas.",
-                etiqueta = "Lo más rápido",
-                alToque = alIa,
+private fun PantallaElegirRuta(alAtras: () -> Unit, alIa: (AtajoIa) -> Unit, alAMano: () -> Unit, ancho: Boolean, compacto: Boolean) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = if (ancho) 920.dp else V4Dim.AnchoLectura).fillMaxSize()) {
+            V4BarraAdmin("Crear evento", subtitulo = "¿Cómo lo quieres armar?", onAtras = alAtras, compacto = compacto)
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (ancho) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+                        TarjetaConIa({ alIa(AtajoIa.ESCRIBIR) }, alIa, Modifier.weight(1f))
+                        TarjetaPasoAPaso(alAMano, Modifier.weight(1f))
+                    }
+                } else {
+                    TarjetaConIa({ alIa(AtajoIa.ESCRIBIR) }, alIa)
+                    TarjetaPasoAPaso(alAMano)
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+/** La tarjeta oscura del camino rápido: negro de marca con un resplandor champaña arriba a la derecha y los tres atajos. */
+@Composable
+private fun TarjetaConIa(alToque: () -> Unit, alAtajo: (AtajoIa) -> Unit, modifier: Modifier = Modifier) {
+    val forma = RoundedCornerShape(V4Dim.R2xl)
+    val resplandor = Brush.linearGradient(
+        colors = listOf(V4Oro.C700.copy(alpha = 0.62f), V4Negro, V4Negro),
+        start = Offset(Float.POSITIVE_INFINITY, 0f),
+        end = Offset(0f, Float.POSITIVE_INFINITY),
+    )
+    Column(
+        modifier
+            .fillMaxWidth()
+            .v4Sombra(2, forma)
+            .clip(forma)
+            .background(resplandor)
+            .border(1.dp, V4Oro.C600.copy(alpha = 0.55f), forma)
+            .clickable(role = Role.Button, onClickLabel = "Crear con IA", onClick = alToque)
+            .padding(24.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(V4Dim.RLg))
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, V4Oro.C500.copy(alpha = 0.55f), RoundedCornerShape(V4Dim.RLg)),
+                contentAlignment = Alignment.Center,
+            ) { V4Icono(V4Gl.SparkleFill, V4Oro.C300, tam = 30.dp) }
+            Spacer(Modifier.weight(1f))
+            Text(
+                "Lo más rápido",
+                color = V4Negro,
+                style = V4Letra.LabelStrong,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(V4Oro.C200).padding(horizontal = 16.dp, vertical = 9.dp),
             )
-            TarjetaDeRuta(
-                icono = Ph.ListBullets,
-                titulo = "Paso a paso",
-                frase = "Cuatro pasos cortos: datos, fecha y recinto, zonas y precios, y listo.",
-                etiqueta = null,
-                alToque = alAMano,
-            )
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("Con IA", color = Color.White, style = V4Letra.Title.copy(fontSize = 40.sp, lineHeight = 44.sp), modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Escribe o dicta el evento en una frase, o sube el cartel. La IA arma el borrador y tú solo lo revisas.",
+            color = Color.White.copy(alpha = 0.78f),
+            style = V4Letra.Body,
+        )
+        Spacer(Modifier.height(24.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Atajo("Escribir", { alAtajo(AtajoIa.ESCRIBIR) }, Modifier.weight(1f)) { V4Icono(V4Gl.Pencil, V4Oro.C200, tam = 26.dp) }
+            Atajo("Dictar", { alAtajo(AtajoIa.DICTAR) }, Modifier.weight(1f)) { V4IconoVector(Ph.Microphone, V4Oro.C200, tam = 26.dp) }
+            Atajo("Cartel", { alAtajo(AtajoIa.CARTEL) }, Modifier.weight(1f)) { V4IconoVector(Ph.CloudArrowUp, V4Oro.C200, tam = 26.dp) }
         }
     }
 }
 
 @Composable
-private fun TarjetaDeRuta(icono: ImageVector, titulo: String, frase: String, etiqueta: String?, alToque: () -> Unit) {
-    val piel = LocalPiel.current
-    Carta(Modifier.clickable(role = Role.Button, onClick = alToque)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
-            Box(
-                Modifier.size(48.dp).background(MoradoEventos.copy(alpha = 0.14f), RoundedCornerShape(Radio.Campo)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icono, contentDescription = null, tint = MoradoEventos, modifier = Modifier.size(26.dp)) }
-            Column(Modifier.weight(1f)) {
-                Cifra(titulo, 24.sp, piel.tinta, peso = FontWeight.SemiBold)
-                if (etiqueta != null) Texto(etiqueta, tam = 14.sp, color = MoradoEventos, peso = FontWeight.SemiBold)
+private fun Atajo(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, glifo: @Composable () -> Unit) {
+    val forma = RoundedCornerShape(V4Dim.RLg)
+    Column(
+        modifier
+            .heightIn(min = 88.dp)
+            .clip(forma)
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), forma)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        glifo()
+        Spacer(Modifier.height(8.dp))
+        Text(texto, color = V4Oro.C200, style = V4Letra.LabelStrong, maxLines = 1)
+    }
+}
+
+@Composable
+private fun TarjetaPasoAPaso(alToque: () -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalV4.current
+    val lleno = V4Oro.C300
+    V4Tarjeta(modifier.fillMaxWidth(), radio = V4Dim.R2xl, onClick = alToque, etiquetaDeToque = "Crear paso a paso", relleno = PaddingValues(24.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(V4Dim.RLg)).background(c.bg2), contentAlignment = Alignment.Center) {
+                V4IconoVector(Ph.ListBullets, c.tx, tam = 28.dp)
             }
-            Icon(Ph.CaretRight, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.weight(1f))
+            V4Icono(V4Gl.CaretRight, c.tx2, tam = 22.dp, modifier = Modifier.padding(top = 17.dp))
         }
-        Spacer(Modifier.height(Esp.S))
-        Texto(frase, color = piel.tintaSuave)
+        Spacer(Modifier.height(20.dp))
+        Text("Paso a paso", color = c.tx, style = V4Letra.Title.copy(fontSize = 34.sp, lineHeight = 38.sp), modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(6.dp))
+        Text("Cuatro pasos cortos.", color = c.tx2, style = V4Letra.Body)
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PASOS_A_MANO.forEach { paso ->
+                Column(Modifier.weight(1f)) {
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(lleno))
+                    Text(paso, color = c.tx2, style = V4Letra.Meta, modifier = Modifier.padding(top = 10.dp))
+                }
+            }
+        }
     }
 }
 
@@ -531,68 +716,212 @@ private fun PantallaPedirBorrador(
     aviso: String?,
     alAtras: () -> Unit,
     alArmar: () -> Unit,
+    enfocarAlEntrar: Boolean,
+    compacto: Boolean,
 ) {
-    val piel = LocalPiel.current
-    Column(Modifier.fillMaxSize()) {
-        V4BarraAdmin("Crear con IA", subtitulo = "Cuéntame el evento", onAtras = alAtras)
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = Esp.S),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
-        ) {
-            CampoDeTextoLargo(
-                valor = texto,
-                onCambio = onTexto,
-                etiqueta = "Tu frase",
-                lineasMinimas = 5,
-                lineasMaximas = 12,
-                maximoDeLetras = 6000,
-                ayuda = "Di el artista o el nombre, el día, el recinto y los precios. Lo que no digas lo pregunto después.",
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                BotonBT("Dictar", onDictar, Modifier.weight(1f), estilo = EstiloBoton.Secundario, icono = Ph.Microphone, habilitado = !accion.trabajando)
-                BotonBT(
-                    if (leyendoCartel) "Preparando…" else if (cartel == null) "Subir cartel" else "Cambiar cartel",
-                    onCartel,
-                    Modifier.weight(1f),
-                    estilo = EstiloBoton.Secundario,
-                    icono = Ph.CloudArrowUp,
-                    habilitado = !accion.trabajando && !leyendoCartel,
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    val enfoque = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (enfocarAlEntrar) runCatching { enfoque.requestFocus() } }
+    val armando = accion.trabajando
+    Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = V4Dim.AnchoLectura).fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                V4BarraAdmin("Crear con IA", subtitulo = "Cuéntame el evento", onAtras = alAtras, compacto = compacto)
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    V4TarjetaDeFormulario(null, Modifier.alpha(if (armando) 0.55f else 1f)) {
+                        V4CampoForm(
+                            valor = texto,
+                            onCambio = { onTexto(it.take(6000)) },
+                            etiqueta = "Tu frase",
+                            lineas = 5,
+                            lineasMax = 12,
+                            ayuda = "Di el artista o el nombre, el día, el recinto y los precios. Lo que no digas lo pregunto después.",
+                            enfoque = enfoque,
+                            habilitado = !armando,
+                            teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        V4BotonConVector("Dictar", Ph.Microphone, onDictar, habilitado = !armando)
+                        V4BotonConVector(
+                            if (leyendoCartel) "Preparando…" else if (cartel == null) "Subir cartel" else "Cambiar cartel",
+                            Ph.CloudArrowUp,
+                            onCartel,
+                            habilitado = !armando && !leyendoCartel,
+                        )
+                    }
+                    if (cartel != null) {
+                        V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                cartel.miniatura?.let {
+                                    Image(
+                                        it,
+                                        contentDescription = "Tu cartel",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(width = 68.dp, height = 88.dp).clip(RoundedCornerShape(V4Dim.RSm)),
+                                    )
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        V4Icono(V4Gl.CheckCircleFill, c.ok, tam = 20.dp)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Cartel listo", color = c.ok, style = V4Letra.Strong)
+                                    }
+                                    Text("La IA lo lee y queda como el arte del evento.", color = c.tx2, style = V4Letra.Label)
+                                }
+                                V4Boton("Quitar", onQuitarCartel, estilo = V4EstiloBoton.Texto, anchoCompleto = false, habilitado = !armando)
+                            }
+                        }
+                    }
+                    if (texto.isBlank() && !armando) {
+                        V4Boton("Probar con un ejemplo", { onTexto(EJEMPLO_PARA_IA) }, estilo = V4EstiloBoton.Texto, anchoCompleto = false)
+                    }
+                    if (armando) {
+                        V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                CircularProgressIndicator(color = tinte.ev, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("Armando tu borrador…", color = c.tx, style = V4Letra.Strong)
+                                    Text("Tarda unos 15 segundos.", color = c.tx2, style = V4Letra.Label)
+                                }
+                            }
+                        }
+                        V4Esqueleto(Modifier.fillMaxWidth().height(96.dp), radio = V4Dim.RXl)
+                        V4Esqueleto(Modifier.fillMaxWidth().height(96.dp), radio = V4Dim.RXl)
+                    }
+                    aviso?.let { V4AvisoDeCrear(listOf(it)) }
+                    accion.error?.let { V4AvisoDeCrear(listOf(it), tono = V4Tono.Error, titulo = "No pude armar el borrador") }
+                    Spacer(Modifier.height(120.dp))
+                }
+            }
+            V4PieDeCrear(Modifier.align(Alignment.BottomCenter)) {
+                V4Boton(
+                    if (armando) "Armando…" else "Armar borrador",
+                    alArmar,
+                    cargando = armando,
+                    habilitado = !leyendoCartel,
+                    icono = V4Gl.SparkleFill,
                 )
             }
-            if (cartel != null) {
-                Carta {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
-                        cartel.miniatura?.let {
-                            Image(it, contentDescription = "Tu cartel", contentScale = ContentScale.Crop, modifier = Modifier.size(72.dp).clip(RoundedCornerShape(Radio.Campo)))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Texto("Cartel listo", peso = FontWeight.SemiBold)
-                            Texto("La IA lo lee y queda como el arte del evento.", tam = 14.sp, color = piel.tintaSuave)
-                        }
-                        BotonBT("Quitar", onQuitarCartel, estilo = EstiloBoton.Texto, anchoCompleto = false)
+        }
+    }
+}
+
+// ───────────────────────── El arte del borrador ─────────────────────────
+
+/**
+ * «Arte del evento» (maquetas 115 y 136). Enseña lo que de verdad hay: el `artwork` del API con sus tamaños, el cartel que subió la
+ * persona, o —si todavía no hay nada— que el arte se arma al crear el evento. Nunca pinta un cartel de mentiras.
+ */
+@Composable
+private fun TarjetaDelArte(
+    b: BorradorDeEvento,
+    cartel: FotoElegida?,
+    leyendoCartel: Boolean,
+    onCambiar: () -> Unit,
+    ancho: Boolean,
+) {
+    val c = LocalV4.current
+    val estado = estadoDelArteDelBorrador(b, hayCartel = cartel != null)
+    val arte = b.arte
+    val anchoPoster = if (ancho) 150.dp else 112.dp
+    val altoPoster = anchoPoster * 4 / 3
+    val formaPoster = RoundedCornerShape(V4Dim.RLg)
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(anchoPoster, altoPoster).v4Sombra(2, formaPoster).clip(formaPoster).background(c.bg2), contentAlignment = Alignment.Center) {
+                when (estado) {
+                    EstadoDelArte.LISTO -> V4ImagenEvento(
+                        url = null,
+                        titulo = b.titulo,
+                        modifier = Modifier.fillMaxSize(),
+                        arte = arte,
+                        uso = UsoArte.CARTEL,
+                        anchoPx = 480,
+                        tituloDeRespaldo = false,
+                    )
+                    EstadoDelArte.CARTEL_PROPIO -> cartel?.miniatura?.let {
+                        Image(it, contentDescription = "Tu cartel", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    }
+                    EstadoDelArte.SE_ARMA_AL_CREAR -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        V4Icono(V4Gl.SparkleFill, c.goldText, tam = 30.dp)
+                        Text("Arte", color = c.tx3, style = V4Letra.Meta)
                     }
                 }
             }
-            if (texto.isBlank()) {
-                BotonBT("Probar con un ejemplo", { onTexto(EJEMPLO_PARA_IA) }, estilo = EstiloBoton.Texto, anchoCompleto = false)
-            }
-            if (accion.trabajando) {
-                Carta {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
-                        CircularProgressIndicator(color = piel.acento, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
-                        Column {
-                            Texto("Armando tu borrador…", peso = FontWeight.SemiBold)
-                            Texto("La IA tarda entre 10 y 20 segundos. No cierres esta pantalla.", tam = 14.sp, color = piel.tintaSuave)
-                        }
-                    }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (estado) {
+                    EstadoDelArte.LISTO -> V4PildoraDeOrigen(textoDeTamanosDeArte(arte!!), enDuda = false)
+                    EstadoDelArte.CARTEL_PROPIO -> V4PildoraDeOrigen("Tu cartel", enDuda = false)
+                    EstadoDelArte.SE_ARMA_AL_CREAR -> V4Insignia("Se arma al crear", V4Tono.Neutro)
                 }
+                Text("Arte del evento", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+                Text(
+                    when (estado) {
+                        EstadoDelArte.LISTO -> "La IA lo armó con el título, la fecha y el recinto."
+                        EstadoDelArte.CARTEL_PROPIO -> "Tu cartel queda como el arte del evento."
+                        EstadoDelArte.SE_ARMA_AL_CREAR -> "Al crear el evento armo el arte con el título, la fecha y el recinto. Si tienes el cartel, súbelo."
+                    },
+                    color = c.tx2,
+                    style = V4Letra.Body,
+                )
+                V4EnlaceDeArte(
+                    texto = when {
+                        leyendoCartel -> "Preparando…"
+                        estado == EstadoDelArte.SE_ARMA_AL_CREAR -> "Subir cartel"
+                        else -> "Cambiar"
+                    },
+                    onClick = onCambiar,
+                    habilitado = !leyendoCartel,
+                )
             }
-            aviso?.let { AvisoAmbar(it) }
         }
-        PieFijo(Modifier) {
-            MensajesDeAccion(accion)
-            BotonBT("Armar borrador", alArmar, cargando = accion.trabajando, habilitado = !leyendoCartel, icono = Ph.Sparkle)
+        // Los tamaños que ya armó el servidor (tableta o teléfono acostado, donde hay lugar): cartel, celular y banner.
+        if (ancho && estado == EstadoDelArte.LISTO && arte != null) {
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
+                MiniaturaDeArte(b, UsoArte.TARJETA, 84.dp, 105.dp, "Cartel")
+                MiniaturaDeArte(b, UsoArte.TELEFONO, 50.dp, 108.dp, "Celular")
+                MiniaturaDeArte(b, UsoArte.BANNER, 150.dp, 62.dp, "Banner")
+            }
         }
+    }
+}
+
+@Composable
+private fun V4EnlaceDeArte(texto: String, onClick: () -> Unit, habilitado: Boolean) {
+    val c = LocalV4.current
+    Text(
+        texto,
+        color = if (habilitado) c.goldText else c.tx3,
+        style = V4Letra.Strong.copy(fontSize = 15.sp),
+        modifier = Modifier
+            .heightIn(min = V4Dim.Tap)
+            .clip(RoundedCornerShape(50))
+            .clickable(enabled = habilitado, role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp),
+    )
+}
+
+@Composable
+private fun MiniaturaDeArte(b: BorradorDeEvento, uso: UsoArte, ancho: Dp, alto: Dp, etiqueta: String) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(V4Dim.RSm)
+    Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        V4ImagenEvento(
+            url = null,
+            titulo = b.titulo,
+            modifier = Modifier.size(ancho, alto).clip(forma).border(1.dp, c.line, forma),
+            arte = b.arte,
+            uso = uso,
+            anchoPx = 320,
+            tituloDeRespaldo = false,
+        )
+        Text(etiqueta, color = c.tx2, style = V4Letra.Meta)
     }
 }
 
@@ -600,25 +929,33 @@ private fun PantallaPedirBorrador(
 
 @Composable
 private fun ResumenDelBorrador(b: BorradorDeEvento, recinto: String?) {
-    val piel = LocalPiel.current
-    Carta {
-        Texto("Así queda", tam = 14.sp, color = piel.tintaSuave)
-        Cifra(b.titulo.ifBlank { "Sin título" }, 24.sp, piel.tinta, maxLineas = 3, peso = FontWeight.SemiBold)
-        Texto(
+    val c = LocalV4.current
+    V4TarjetaDeFormulario(null, separacion = 10.dp) {
+        Text("Así queda", color = c.tx3, style = V4Letra.Label)
+        Text(b.titulo.ifBlank { "Sin título" }, color = c.tx, style = V4Letra.Section.copy(fontSize = 24.sp, lineHeight = 28.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(
             listOf(etiquetaDeCategoria(b.categoria), FechaLocal.etiqueta(b.inicio).ifBlank { "Sin fecha" }).joinToString(" · "),
-            color = piel.tintaSuave,
+            color = c.tx2,
+            style = V4Letra.Body,
         )
-        Texto(recinto ?: "Sin recinto", color = piel.tintaSuave)
-        Spacer(Modifier.height(Esp.S))
-        Divisor()
+        Text(recinto ?: "Sin recinto", color = c.tx2, style = V4Letra.Body)
+        V4Linea(Modifier.padding(vertical = 4.dp))
         b.zonas.forEach { z ->
-            FilaDato(
-                z.nombre.ifBlank { "Sin nombre" },
-                (if (z.precio > 0) FormatoEquipo.pesos(z.precio) else "Sin precio") + " · " + (z.cupo?.let { FormatoEquipo.entero(it) } ?: "sin cupo"),
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(z.nombre.ifBlank { "Sin nombre" }, color = c.tx, style = V4Letra.Strong, modifier = Modifier.weight(1f), maxLines = 2)
+                Text(
+                    textoDePrecioDeZona(z.precio) + " · " + textoDeCupoDeZona(z.cupo),
+                    color = c.tx2,
+                    style = V4Letra.Label,
+                    maxLines = 2,
+                )
+            }
         }
-        Divisor()
-        FilaDato("Cupo total", FormatoEquipo.entero(b.cupoTotal), fuerte = true)
+        V4Linea(Modifier.padding(vertical = 4.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Cupo total", color = c.tx2, style = V4Letra.Label, modifier = Modifier.weight(1f))
+            Text(FormatoEquipo.entero(b.cupoTotal), color = c.tx, style = V4Letra.Strong)
+        }
     }
 }
 
@@ -628,6 +965,7 @@ private fun PantallaEventoCreado(
     id: String,
     funciones: Int,
     avisos: List<String>,
+    recintos: List<RecintoOpcion>,
     alSinSesion: () -> Unit,
     alCambiar: () -> Unit,
     alPublicar: () -> Unit,
@@ -635,43 +973,115 @@ private fun PantallaEventoCreado(
     alVer: () -> Unit,
     alOtro: () -> Unit,
     alCerrar: () -> Unit,
+    ancho: Boolean,
+    compacto: Boolean,
 ) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val alcance = rememberCoroutineScope()
     val evento = rememberCarga("creado-$id", 0L, alSinSesion) { api.evento(id) }
-    var arte by remember { mutableStateOf(false) }
+    val arteCarga = rememberCarga("creado-arte-$id", 0L, alSinSesion) { api.arteDelEvento(id) }
+    var hojaDeArte by remember { mutableStateOf(false) }
     val ev = (evento.estado as? EstadoCarga.Listo)?.dato
-    Column(Modifier.fillMaxSize()) {
-        V4BarraAdmin("Evento creado", subtitulo = "Quedó como borrador", onAtras = alCerrar)
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = Esp.S),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
-        ) {
-            Carta {
-                Row(horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
-                    PosterDeEvento(url = ev?.imagen, titulo = ev?.titulo.orEmpty(), empieza = ev?.inicioIso, ancho = 112.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-                        Cifra(ev?.titulo ?: "Tu evento", 24.sp, piel.tinta, maxLineas = 4, peso = FontWeight.SemiBold)
-                        ev?.let { Texto(FechaLocal.etiqueta(it.inicioLocal), color = piel.tintaSuave) }
-                        ev?.let { Texto(it.recintoNombre, tam = 14.sp, color = piel.tintaSuave, maxLineas = 2) }
-                        if (funciones > 1) Texto("Se crearon $funciones funciones.", tam = 14.sp, color = piel.exito, peso = FontWeight.SemiBold)
-                    }
-                }
-            }
-            avisos.forEach { AvisoAmbar(it) }
-            Texto("Falta publicarlo para que la gente lo vea y compre. Antes reviso que no falte nada.", color = piel.tintaSuave)
+    val arte = (arteCarga.estado as? EstadoCarga.Listo)?.dato
+    val recinto = ev?.let { e -> recintos.firstOrNull { it.id == e.recintoId } }
+    val botonesEnPie = !compacto && !ancho
+    val botones: @Composable ColumnScope.() -> Unit = {
+        V4Boton("Publicar", alPublicar, icono = V4AdminGl.Difundir)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            V4Boton("Arte", { hojaDeArte = true }, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario, icono = V4Gl.SparkleFill)
+            V4Boton("Editar", alEditar, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario, icono = V4AdminGl.Ajustes)
         }
-        PieFijo(Modifier) {
-            BotonBT("Publicar", alPublicar, icono = Ph.Broadcast)
-            Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                BotonBT("Arte", { arte = true }, Modifier.weight(1f), estilo = EstiloBoton.Secundario, icono = Ph.Sparkle)
-                BotonBT("Editar", alEditar, Modifier.weight(1f), estilo = EstiloBoton.Secundario, icono = Ph.Gear)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                BotonBT("Ver evento", alVer, Modifier.weight(1f), estilo = EstiloBoton.Texto)
-                BotonBT("Crear otro", alOtro, Modifier.weight(1f), estilo = EstiloBoton.Texto)
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            V4Boton("Ver evento", alVer, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
+            V4Boton("Crear otro", alOtro, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
         }
     }
-    if (arte) HojaDePoster(api, id, alSinSesion, alCambiar = { alcance.launch { evento.cargar() }; alCambiar() }, onCerrar = { arte = false })
+    PantallaConPie(
+        titulo = "Evento creado",
+        subtitulo = "Quedó como borrador",
+        alAtras = alCerrar,
+        scroll = rememberScrollState(),
+        nota = null,
+        compacto = compacto,
+        enFila = false,
+        anchoMaximo = V4Dim.AnchoLectura,
+        cerrar = true,
+        pie = if (botonesEnPie) botones else null,
+    ) {
+        when (val e = evento.estado) {
+            is EstadoCarga.Fallo -> {
+                V4AvisoDeCrear(
+                    listOf("Tu evento sí se creó, pero no pude leerlo ahora. ${e.error.mensaje}"),
+                    tono = V4Tono.Error,
+                    titulo = "No se pudo cargar el evento",
+                )
+                V4Boton("Reintentar", { alcance.launch { evento.cargar(conIndicador = true) } }, estilo = V4EstiloBoton.Secundario, icono = V4Gl.ArrowClockwise, anchoCompleto = false)
+            }
+            else -> Unit
+        }
+        val formaPoster = RoundedCornerShape(V4Dim.RLg)
+        V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Box(Modifier.size(112.dp, 150.dp).v4Sombra(2, formaPoster).clip(formaPoster).background(c.bg2)) {
+                    if (ev == null && evento.estado is EstadoCarga.Cargando) {
+                        V4Esqueleto(Modifier.fillMaxSize(), radio = V4Dim.RLg)
+                    } else {
+                        V4ImagenEvento(
+                            url = ev?.imagen,
+                            titulo = ev?.titulo.orEmpty(),
+                            modifier = Modifier.fillMaxSize(),
+                            arte = arte,
+                            uso = UsoArte.CARTEL,
+                            anchoPx = 480,
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    V4Insignia("Borrador", V4Tono.Neutro)
+                    Text(ev?.titulo ?: "Tu evento", color = c.tx, style = V4Letra.Section.copy(fontSize = 22.sp, lineHeight = 26.sp), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    ev?.let { Text(FechaLocal.etiqueta(it.inicioLocal), color = c.tx, style = V4Letra.Strong) }
+                    ev?.let { Text(it.recintoNombre, color = c.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    if (funciones > 1) Text("Se crearon $funciones funciones.", color = c.ok, style = V4Letra.LabelStrong)
+                }
+            }
+        }
+        avisos.forEach { V4AvisoDeCrear(listOf(it)) }
+        if (ev != null) {
+            V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
+                val hayArte = arte != null || !ev.imagen.isNullOrBlank()
+                FilaDeCreado("Arte del evento", if (arte != null) "Listo" else if (hayArte) "Con imagen" else "Se está armando", hecho = hayArte)
+                V4Linea()
+                val tieneMapa = recinto?.tieneMapa == true
+                FilaDeCreado("Mapa del recinto", etiquetaDelEstadoDelMapa(tieneMapa, recinto?.estadoDelMapa), hecho = tieneMapa)
+                V4Linea()
+                FilaDeCreado("Zonas y precios", resumenDeZonasCreadas(ev.zonas.size, ev.aforo), hecho = ev.zonas.isNotEmpty())
+            }
+        }
+        Text("Falta publicarlo para que la gente lo vea y compre. Antes reviso que no falte nada.", color = c.tx2, style = V4Letra.Body, modifier = Modifier.padding(horizontal = 4.dp))
+        if (!botonesEnPie) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), content = botones)
+    }
+    if (hojaDeArte) {
+        HojaDePoster(
+            api,
+            id,
+            alSinSesion,
+            alCambiar = { alcance.launch { evento.cargar(); arteCarga.cargar() }; alCambiar() },
+            onCerrar = { hojaDeArte = false },
+        )
+    }
+}
+
+/** Una fila de la lista de «Evento creado»: palomita verde (o reloj ámbar si falta), el nombre y lo que quedó a la derecha. */
+@Composable
+private fun FilaDeCreado(titulo: String, valor: String, hecho: Boolean) {
+    val c = LocalV4.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(28.dp).clip(CircleShape).background(if (hecho) c.ok else c.warn), contentAlignment = Alignment.Center) {
+            V4Icono(if (hecho) V4Gl.Check else V4Gl.Clock, c.card, tam = 16.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(titulo, color = c.tx, style = V4Letra.Strong, modifier = Modifier.weight(1f), maxLines = 2)
+        Spacer(Modifier.width(8.dp))
+        Text(valor, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
