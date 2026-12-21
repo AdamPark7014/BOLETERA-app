@@ -111,7 +111,8 @@ const suscribir = (f: () => void) => {
 const leer = () => estado;
 function poner(parcial: Partial<Estado>): void {
   // Otra generación = otro lienzo: la app vuelve a recibir `primerCuadro` cuando ese lienzo muestre imagen.
-  if (parcial.generacion !== undefined && parcial.generacion !== estado.generacion) rearmarPrimerCuadro();
+  if (parcial.generacion !== undefined && parcial.generacion !== estado.generacion)
+    rearmarPrimerCuadro();
   estado = { ...estado, ...parcial };
   oyentes.forEach((f) => f());
 }
@@ -668,6 +669,7 @@ function Visor() {
         phoneFraming
         realista={e.realista && !e.ligero}
         pantalla={e.datos?.arte}
+        categoria={e.datos?.categoria}
         publicoAmbiente={e.datos?.publicoAmbiente}
         ligero={e.ligero}
         height={altoPx}

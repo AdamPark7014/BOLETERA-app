@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { trussTexture, type StagePose } from './ConcertStage';
 import { ESCENARIO2 } from './arte/escenario2';
+import type { ElencoTipo, RecintoTipo } from './elencoCategoria';
 import type { RenderQuality } from './quality';
 
 /**
@@ -27,13 +28,77 @@ const ASPECTO = 2.4;
 const TEX_W = 1536;
 const TEX_H = Math.round(TEX_W / ASPECTO);
 
+/**
+ * Cómo se reparte el escenario (en metros, marco local del escenario: x a lo ancho, y arriba, z hacia el público, origen al centro de la tarima).
+ * Una sala (auditorio, teatro) lleva ciclorama, telones y la pantalla al fondo; una arena, un muro de video más ancho y alto, dos pantallas de
+ * apoyo y una armadura abierta, sin telones.
+ */
+function disposicion(tipo: RecintoTipo, Wm: number, Dm: number, H: number) {
+  const zFondo = -Dm / 2;
+  if (tipo === 'arena') {
+    const pantallaW = Math.min(Wm * 0.6, 17);
+    const pantallaH = pantallaW / ASPECTO;
+    const pantallaY = H + 2.4 + pantallaH / 2;
+    return {
+      zFondo,
+      pantallaW,
+      pantallaH,
+      pantallaY,
+      pantallaZ: zFondo + 1.0,
+      trussY: H + 2.4 + pantallaH + 1.5,
+    };
+  }
+  const pantallaW = Wm * 0.7;
+  const pantallaH = pantallaW / ASPECTO;
+  const pantallaY = H + 3.3 + pantallaH / 2;
+  return {
+    zFondo,
+    pantallaW,
+    pantallaH,
+    pantallaY,
+    pantallaZ: zFondo + 1.6,
+    trussY: H + 3.3 + pantallaH + 1.5,
+  };
+}
+
+/**
+ * Dónde queda la pantalla del escenario en el mundo (centro y ancho, en unidades del mundo): hacia ahí mira la cámara desde un asiento, y
+ * con su ancho se elige el campo de visión para que se vea completa.
+ */
+export function pantallaMundo(
+  pose: StagePose | undefined,
+  z: number,
+  metro: number,
+  tipo: RecintoTipo = 'sala'
+) {
+  const Wm = Math.max(6, (pose?.width ?? 8.4) / metro);
+  const Dm = Math.max(4, (pose?.depth ?? 3.1) / metro);
+  const H = Math.max(0.3, (pose?.height ?? 1.2 * metro) / metro);
+  const d = disposicion(tipo, Wm, Dm, H);
+  const rot = pose?.rotation ?? 0;
+  return {
+    x: (pose?.x ?? 0) + Math.sin(rot) * d.pantallaZ * metro,
+    y: (pose?.y ?? 0) + d.pantallaY * metro,
+    z: (pose?.z ?? z) + Math.cos(rot) * d.pantallaZ * metro,
+    ancho: d.pantallaW * metro,
+    /** Giro del escenario sobre el eje vertical (su eje x, en el mundo, es (cos, 0, −sin)). */
+    giro: rot,
+    /** Altura (y del mundo) de lo más alto del escenario: la armadura de luces y medio metro más. La vista general la deja entera en el cuadro. */
+    arriba: (pose?.y ?? 0) + (d.trussY + 0.5) * metro,
+  };
+}
+
 function oscurecer(hex: string, k: number): string {
   const c = new THREE.Color(hex);
   c.multiplyScalar(k);
   return `#${c.getHexString()}`;
 }
 
-function dibujarPantalla(g: CanvasRenderingContext2D, p: PantallaEscenario | undefined, img: HTMLImageElement | null) {
+function dibujarPantalla(
+  g: CanvasRenderingContext2D,
+  p: PantallaEscenario | undefined,
+  img: HTMLImageElement | null
+) {
   const W = TEX_W;
   const H = TEX_H;
   const base = p?.color && /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#1b2233';
@@ -225,9 +290,27 @@ function texturaUri(uri: string): THREE.Texture {
  * Piso de la tarima horneado en Blender (la sala sin gente ni pantalla): su luz, los charcos de los focos y los reflejos ya vienen en la
  * textura (planta de 20.4 x 14.4 m estirada al escenario). Sin luces del visor encima: es lo que se vería en la foto.
  */
-function PisoHorneado({ Wm, Dm, H, sentado }: { Wm: number; Dm: number; H: number; sentado: boolean }) {
-  const uri = (sentado ? ESCENARIO2.piso.s : ESCENARIO2.piso.g) ?? ESCENARIO2.piso.g ?? ESCENARIO2.piso.s;
-  const tex = useMemo(() => (uri && typeof document !== 'undefined' ? texturaUri(uri) : null), [uri]);
+function PisoHorneado({
+  Wm,
+  Dm,
+  H,
+  sentado,
+  vacio,
+}: {
+  Wm: number;
+  Dm: number;
+  H: number;
+  sentado: boolean;
+  vacio: boolean;
+}) {
+  const P = ESCENARIO2.piso;
+  const uri = vacio
+    ? ((sentado ? P.sv : P.gv) ?? P.gv ?? P.sv ?? (sentado ? P.s : P.g))
+    : ((sentado ? P.s : P.g) ?? P.g ?? P.s);
+  const tex = useMemo(
+    () => (uri && typeof document !== 'undefined' ? texturaUri(uri) : null),
+    [uri]
+  );
   if (!tex) return null;
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, H + 0.004, 0]}>
@@ -268,8 +351,26 @@ const fragmentElenco = /* glsl */ `
  * gira hacia la cámara sobre su eje (en el sombreador), así que son una sola llamada de dibujo y ~16 vértices (antes eran siluetas de
  * ~1,500 triángulos).
  */
-function ElencoHorneado({ Wm, Dm, H, sentado }: { Wm: number; Dm: number; H: number; sentado: boolean }) {
-  const set = (sentado ? ESCENARIO2.elenco.s : ESCENARIO2.elenco.g) ?? ESCENARIO2.elenco.g ?? ESCENARIO2.elenco.s;
+function ElencoHorneado({
+  Wm,
+  Dm,
+  H,
+  sentado,
+  elenco,
+  tipo,
+}: {
+  Wm: number;
+  Dm: number;
+  H: number;
+  sentado: boolean;
+  elenco: ElencoTipo;
+  tipo: RecintoTipo;
+}) {
+  const set =
+    (sentado ? ESCENARIO2.elenco.s : ESCENARIO2.elenco.g) ??
+    ESCENARIO2.elenco.g ??
+    ESCENARIO2.elenco.s;
+  const clave = `${elenco}|${tipo}`;
   const grupo = useRef<THREE.Group>(null);
   const _c = useMemo(() => new THREE.Vector3(), []);
   const { geo, mat } = useMemo(() => {
@@ -279,10 +380,29 @@ function ElencoHorneado({ Wm, Dm, H, sentado }: { Wm: number; Dm: number; H: num
     const uv: number[] = [];
     const idx: number[] = [];
     const zFondo = -Dm / 2;
-    Object.values(set.piezas).forEach((d, i) => {
-      const cx = d.x * (Wm / 2);
+    // Quién sale y dónde: música en sala = el elenco como se hornéo; música en arena = tres músicos repartidos en la tarima ancha (el piano no);
+    // comedia = micrófono y banco al frente al centro; lo demás, nada.
+    const piezas: [string, { x: number; z: number }][] = [];
+    const todas = set.piezas;
+    if (elenco === 'musica' && tipo === 'sala') {
+      for (const n of Object.keys(todas))
+        if (n !== 'micro') piezas.push([n, { x: todas[n]!.x, z: todas[n]!.z }]);
+    } else if (elenco === 'musica') {
+      const lugar: Record<string, { x: number; z: number }> = {
+        cantante: { x: 0, z: 0.66 },
+        guitarrista: { x: -0.3, z: 0.56 },
+        bajista: { x: 0.3, z: 0.56 },
+      };
+      for (const n of Object.keys(lugar)) if (todas[n]) piezas.push([n, lugar[n]!]);
+    } else if (elenco === 'comedia' && todas.micro) {
+      piezas.push(['micro', { x: 0, z: 0.62 }]);
+    }
+    if (piezas.length === 0) return { geo: null, mat: null };
+    piezas.forEach(([nombre, lugarPieza], i) => {
+      const d = todas[nombre]!;
+      const cx = lugarPieza.x * (Wm / 2);
       const cy = H + (0.5 - d.pieV) * d.alto + 0.004;
-      const cz = zFondo + d.z * Dm;
+      const cz = zFondo + lugarPieza.z * Dm;
       const w = d.ancho / 2;
       const h = d.alto / 2;
       for (const [sx, sy, u, v] of [
@@ -303,13 +423,17 @@ function ElencoHorneado({ Wm, Dm, H, sentado }: { Wm: number; Dm: number; H: num
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     const m = new THREE.ShaderMaterial({
-      uniforms: { uMapa: { value: texturaUri(set.uri) }, uCamLocal: { value: new THREE.Vector3(0, 5, 40) } },
+      uniforms: {
+        uMapa: { value: texturaUri(set.uri) },
+        uCamLocal: { value: new THREE.Vector3(0, 5, 40) },
+      },
       vertexShader: vertexElenco,
       fragmentShader: fragmentElenco,
       side: THREE.DoubleSide,
     });
     return { geo: g, mat: m };
-  }, [set, Wm, Dm, H]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [set, Wm, Dm, H, clave]);
   useEffect(
     () => () => {
       geo?.dispose();
@@ -325,13 +449,17 @@ function ElencoHorneado({ Wm, Dm, H, sentado }: { Wm: number; Dm: number; H: num
   });
   return (
     <group ref={grupo}>
-      {geo && mat ? <mesh geometry={geo} material={mat} frustumCulled={false} renderOrder={2} /> : null}
+      {geo && mat ? (
+        <mesh geometry={geo} material={mat} frustumCulled={false} renderOrder={2} />
+      ) : null}
     </group>
   );
 }
 
 /** Varias cajas con el mismo material, en una sola geometría (una llamada de dibujo en lugar de una por caja). */
-function cajasUnidas(cajas: { tam: [number, number, number]; pos: [number, number, number] }[]): THREE.BufferGeometry {
+function cajasUnidas(
+  cajas: { tam: [number, number, number]; pos: [number, number, number] }[]
+): THREE.BufferGeometry {
   const partes = cajas.map((c) => {
     const g = new THREE.BoxGeometry(c.tam[0], c.tam[1], c.tam[2]);
     g.translate(c.pos[0], c.pos[1], c.pos[2]);
@@ -389,7 +517,11 @@ function Haces({ Wm, Dm, H, trussY }: { Wm: number; Dm: number; H: number; truss
         for (let k = 0; k < pos.count; k++) t[k] = 1 + pos.getY(k) / largo;
         g.setAttribute('aT', new THREE.BufferAttribute(t, 1));
         g.applyMatrix4(
-          new THREE.Matrix4().compose(origen, new THREE.Quaternion().setFromUnitVectors(abajo, dir), new THREE.Vector3(1, 1, 1))
+          new THREE.Matrix4().compose(
+            origen,
+            new THREE.Quaternion().setFromUnitVectors(abajo, dir),
+            new THREE.Vector3(1, 1, 1)
+          )
         );
         partes.push(g);
       }
@@ -422,8 +554,10 @@ function Haces({ Wm, Dm, H, trussY }: { Wm: number; Dm: number; H: number; truss
 }
 
 /**
- * Escenario de sala (auditorio, teatro): tarima oscura, ciclorama y telones azules, pantalla grande con el arte del evento,
- * vigas con focos, haces blancos, piso horneado en Blender y el elenco como recortes ya iluminados. Solo del dibujo realista; el de siempre sigue siendo `ConcertStage`.
+ * Escenario del dibujo realista. Sala (auditorio, teatro): tarima oscura, ciclorama y telones azules, pantalla grande con el arte del evento,
+ * vigas con focos y haces blancos. Arena: tarima ancha y abierta, muro de video con el arte, dos pantallas de apoyo en ángulo, armadura de
+ * vigas con focos y haces, sin telones ni ciclorama. En los dos, el piso va horneado en Blender y el elenco (según el tipo de evento)
+ * como recortes ya iluminados. Solo del dibujo realista; el de siempre sigue siendo `ConcertStage`.
  */
 export function EscenarioSala({
   pose,
@@ -433,6 +567,8 @@ export function EscenarioSala({
   quality,
   techo,
   sentado = false,
+  tipo = 'sala',
+  elenco = 'ninguno',
 }: {
   /** Altura del techo de la sala (unidades del mundo, sobre el piso): el ciclorama y los telones llegan hasta ahí. */
   techo: number;
@@ -443,6 +579,10 @@ export function EscenarioSala({
   quality: RenderQuality;
   /** Vista desde un asiento: usa el piso y el elenco horneados para esa altura de cámara. */
   sentado?: boolean;
+  /** Sala o arena: cambia el escenario completo (ver arriba). */
+  tipo?: RecintoTipo;
+  /** Quién sale: música, comedia o nadie (escenario vacío con su luz). Ver `elencoDeCategoria`. */
+  elenco?: ElencoTipo;
 }) {
   const Wm = Math.max(6, (pose?.width ?? 8.4) / metro);
   const Dm = Math.max(4, (pose?.depth ?? 3.1) / metro);
@@ -451,19 +591,22 @@ export function EscenarioSala({
   const py = pose?.y ?? 0;
   const pz = pose?.z ?? z;
   const rotY = pose?.rotation ?? 0;
-  const pantallaW = Wm * 0.7;
-  const pantallaH = pantallaW / ASPECTO;
-  const pantallaY = H + 3.3 + pantallaH / 2;
-  const trussY = H + 3.3 + pantallaH + 1.5;
-  const zFondo = -Dm / 2;
+  const arena = tipo === 'arena';
+  const { zFondo, pantallaW, pantallaH, pantallaY, pantallaZ, trussY } = disposicion(
+    tipo,
+    Wm,
+    Dm,
+    H
+  );
   const altoCiclo = Math.max(trussY + 2, (techo - py) / metro - H);
   const tex = usePantalla(pantalla);
-  const ciclorama = useMemo(() => texturaCiclorama(), []);
+  const ciclorama = useMemo(() => (arena ? null : texturaCiclorama()), [arena]);
   const telon = useMemo(() => {
+    if (arena) return null;
     const t = texturaTelon();
     if (t) t.repeat.set(3, 1);
     return t;
-  }, []);
+  }, [arena]);
   const celosia = useMemo(() => {
     const t = trussTexture()?.clone();
     if (t) {
@@ -472,81 +615,175 @@ export function EscenarioSala({
     }
     return t;
   }, [Wm]);
+  // Pantallas de apoyo de la arena: la misma textura del arte, un tramo vertical de la foto (clon: comparte la imagen en la GPU).
+  const texAlas = useMemo(() => {
+    if (!arena || !tex) return null;
+    const t = tex.clone();
+    t.repeat.set(0.2, 1);
+    t.offset.set(0.66, 0);
+    t.needsUpdate = true;
+    return t;
+  }, [arena, tex]);
   // Telones, filos de la pantalla y vigas: cada juego comparte material, así que va en una sola geometría.
   const telones = useMemo(
     () =>
-      cajasUnidas([-1, 1].map((lado) => ({ tam: [3.2, altoCiclo, 0.6], pos: [lado * (Wm / 2 + 1.5), H + altoCiclo / 2, zFondo + Dm * 0.3] }))),
-    [Wm, Dm, H, altoCiclo, zFondo]
+      arena
+        ? null
+        : cajasUnidas(
+            [-1, 1].map((lado) => ({
+              tam: [3.2, altoCiclo, 0.6],
+              pos: [lado * (Wm / 2 + 1.5), H + altoCiclo / 2, zFondo + Dm * 0.3],
+            }))
+          ),
+    [arena, Wm, Dm, H, altoCiclo, zFondo]
   );
   const filos = useMemo(
     () =>
-      cajasUnidas([-1, 1].map((sg) => ({ tam: [pantallaW + 0.2, 0.05, 0.1], pos: [0, pantallaY + sg * (pantallaH / 2 + 0.1), zFondo + 1.6] }))),
-    [pantallaW, pantallaH, pantallaY, zFondo]
-  );
-  const vigas = useMemo(
-    () =>
       cajasUnidas(
-        [Dm * 0.3, zFondo + Dm * 0.15].map((zz, i) => ({ tam: [Wm * 1.3, 0.55, 0.55], pos: [0, trussY - i * 0.4, zz] }))
+        [-1, 1].map((sg) => ({
+          tam: [pantallaW + 0.2, 0.05, 0.1],
+          pos: [0, pantallaY + sg * (pantallaH / 2 + 0.1), pantallaZ],
+        }))
       ),
-    [Wm, Dm, trussY, zFondo]
+    [pantallaW, pantallaH, pantallaY, pantallaZ]
   );
+  const vigas = useMemo(() => {
+    if (arena) {
+      // Armadura abierta sobre la tarima: dos vigas a lo ancho, dos a lo hondo y cuatro torres en las esquinas.
+      const ancho = Wm * 1.08;
+      const alto = trussY - H;
+      const cajas: { tam: [number, number, number]; pos: [number, number, number] }[] = [
+        { tam: [ancho, 0.6, 0.6], pos: [0, trussY, Dm * 0.32] },
+        { tam: [ancho, 0.6, 0.6], pos: [0, trussY - 0.5, zFondo + 0.5] },
+        { tam: [0.6, 0.6, Dm * 0.9], pos: [-ancho / 2, trussY, zFondo + Dm * 0.45] },
+        { tam: [0.6, 0.6, Dm * 0.9], pos: [ancho / 2, trussY, zFondo + Dm * 0.45] },
+      ];
+      for (const sx of [-1, 1]) {
+        for (const zz of [Dm * 0.32, zFondo + 0.5])
+          cajas.push({ tam: [0.7, alto, 0.7], pos: [sx * (ancho / 2), H + alto / 2, zz] });
+      }
+      return cajasUnidas(cajas);
+    }
+    return cajasUnidas(
+      [Dm * 0.3, zFondo + Dm * 0.15].map((zz, i) => ({
+        tam: [Wm * 1.3, 0.55, 0.55],
+        pos: [0, trussY - i * 0.4, zz],
+      }))
+    );
+  }, [arena, Wm, Dm, H, trussY, zFondo]);
   useEffect(
     () => () => {
-      telones.dispose();
+      telones?.dispose();
       filos.dispose();
       vigas.dispose();
     },
     [telones, filos, vigas]
   );
   const focos = useRef<THREE.InstancedMesh>(null);
-  const nFocos = 14;
+  const nFocos = arena ? 26 : 14;
   useLayoutEffect(() => {
     const o = new THREE.Object3D();
     const m = focos.current;
     if (m) {
       for (let i = 0; i < nFocos; i++) {
-        o.position.set(((i + 0.5) / nFocos - 0.5) * Wm * 1.2, trussY - 0.62, Dm * 0.3);
+        const f = (i + 0.5) / nFocos - 0.5;
+        // Arena: la mitad de los focos cuelga de la viga de adelante y la otra de la de atrás.
+        const delante = !arena || i % 2 === 0;
+        o.position.set(
+          f * Wm * (arena ? 1.0 : 1.2),
+          trussY - (delante ? 0.62 : 1.12),
+          delante ? Dm * (arena ? 0.32 : 0.3) : zFondo + 0.5
+        );
         o.updateMatrix();
         m.setMatrixAt(i, o.matrix);
       }
       m.instanceMatrix.needsUpdate = true;
     }
-  }, [Wm, Dm, H, trussY]);
+  }, [Wm, Dm, H, trussY, zFondo, arena, nFocos]);
+
+  const alaW = 3.0;
+  const alaH = pantallaH * 1.18;
+  const vacio = elenco !== 'musica' || arena;
 
   return (
     <group position={[px, py, pz]} rotation={[0, rotY, 0]} scale={metro}>
-      {/* Tarima: negro azulado pulido; el canto lleva una línea cálida. */}
+      {/* Tarima: negro azulado pulido; el canto lleva una línea cálida (en arena, blanca fría). */}
       <mesh position={[0, H / 2, 0]}>
         <boxGeometry args={[Wm, H, Dm]} />
         <meshLambertMaterial color="#0a0d18" />
       </mesh>
       <mesh position={[0, H - 0.06, Dm / 2 + 0.02]}>
         <boxGeometry args={[Wm, 0.05, 0.03]} />
-        <meshStandardMaterial color="#000" emissive="#ff9f45" emissiveIntensity={0.85} toneMapped={false} />
+        <meshStandardMaterial
+          color="#000"
+          emissive={arena ? '#cfe0ff' : '#ff9f45'}
+          emissiveIntensity={arena ? 0.9 : 0.85}
+          toneMapped={false}
+        />
       </mesh>
-      <PisoHorneado Wm={Wm} Dm={Dm} H={H} sentado={sentado} />
+      <PisoHorneado Wm={Wm} Dm={Dm} H={H} sentado={sentado} vacio={vacio} />
 
-      {/* Ciclorama y telones. */}
-      <mesh position={[0, H + altoCiclo / 2, zFondo + 0.2]}>
-        <planeGeometry args={[Wm * 2.1, altoCiclo]} />
-        <meshBasicMaterial map={ciclorama ?? undefined} color="#d0dcf6" />
-      </mesh>
-      <mesh geometry={telones}>
-        <meshStandardMaterial map={telon ?? undefined} color="#ffffff" roughness={0.9} emissive="#14307a" emissiveIntensity={0.55} />
-      </mesh>
+      {/* Ciclorama y telones (solo en sala). */}
+      {arena ? null : (
+        <>
+          <mesh position={[0, H + altoCiclo / 2, zFondo + 0.2]}>
+            <planeGeometry args={[Wm * 2.1, altoCiclo]} />
+            <meshBasicMaterial map={ciclorama ?? undefined} color="#d0dcf6" />
+          </mesh>
+          {telones ? (
+            <mesh geometry={telones}>
+              <meshStandardMaterial
+                map={telon ?? undefined}
+                color="#ffffff"
+                roughness={0.9}
+                emissive="#14307a"
+                emissiveIntensity={0.55}
+              />
+            </mesh>
+          ) : null}
+        </>
+      )}
 
       {/* Pantalla: el arte del evento, sin deformarlo, con un filo dorado fino arriba y abajo. */}
-      <mesh position={[0, pantallaY, zFondo + 1.5]}>
+      <mesh position={[0, pantallaY, pantallaZ - 0.1]}>
         <boxGeometry args={[pantallaW + 0.2, pantallaH + 0.2, 0.18]} />
         <meshStandardMaterial color="#05060a" roughness={0.6} />
       </mesh>
-      <mesh position={[0, pantallaY, zFondo + 1.6]}>
+      <mesh position={[0, pantallaY, pantallaZ]}>
         <planeGeometry args={[pantallaW, pantallaH]} />
         <meshBasicMaterial map={tex ?? undefined} color="#f2f2f2" toneMapped={false} />
       </mesh>
       <mesh geometry={filos}>
-        <meshStandardMaterial color="#000" emissive="#d9b56a" emissiveIntensity={0.9} toneMapped={false} />
+        <meshStandardMaterial
+          color="#000"
+          emissive="#d9b56a"
+          emissiveIntensity={0.9}
+          toneMapped={false}
+        />
       </mesh>
+      {/* Arena: dos pantallas de apoyo a los lados del muro, abiertas hacia el público. */}
+      {arena
+        ? [-1, 1].map((lado) => (
+            <group
+              key={lado}
+              position={[lado * (pantallaW / 2 + alaW / 2 + 0.9), pantallaY, pantallaZ + 0.5]}
+              rotation={[0, -lado * 0.3, 0]}
+            >
+              <mesh position={[0, 0, -0.06]}>
+                <boxGeometry args={[alaW + 0.16, alaH + 0.16, 0.12]} />
+                <meshStandardMaterial color="#05060a" roughness={0.6} />
+              </mesh>
+              <mesh>
+                <planeGeometry args={[alaW, alaH]} />
+                <meshBasicMaterial
+                  map={texAlas ?? tex ?? undefined}
+                  color="#e8e8e8"
+                  toneMapped={false}
+                />
+              </mesh>
+            </group>
+          ))
+        : null}
 
       {/* Vigas con focos. */}
       <mesh geometry={vigas}>
@@ -563,11 +800,17 @@ export function EscenarioSala({
       </mesh>
       <instancedMesh ref={focos} args={[undefined, undefined, nFocos]}>
         <boxGeometry args={[0.32, 0.34, 0.32]} />
-        <meshStandardMaterial color="#2b2f3b" roughness={0.55} metalness={0.3} emissive="#1c2a55" emissiveIntensity={0.4} />
+        <meshStandardMaterial
+          color="#2b2f3b"
+          roughness={0.55}
+          metalness={0.3}
+          emissive="#1c2a55"
+          emissiveIntensity={0.4}
+        />
       </instancedMesh>
 
       {quality === 'low' ? null : <Haces Wm={Wm} Dm={Dm} H={H} trussY={trussY} />}
-      <ElencoHorneado Wm={Wm} Dm={Dm} H={H} sentado={sentado} />
+      <ElencoHorneado Wm={Wm} Dm={Dm} H={H} sentado={sentado} elenco={elenco} tipo={tipo} />
     </group>
   );
 }

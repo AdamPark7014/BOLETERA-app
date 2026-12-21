@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LaidOutSeat } from './bowlLayout';
-import { GENTE2, GENTE2_CERCA_URI, GENTE2_LEJOS_URI } from './arte/gente2';
+import { GENTE2, GENTE2_CERCA_URI, GENTE2_COLOR_URI, GENTE2_LEJOS_URI } from './arte/gente2';
 import { hashId } from './materiales';
 
 /**
@@ -12,10 +12,11 @@ import { hashId } from './materiales';
  * cada una, una sola llamada de dibujo). La luz del escenario les dibuja el contorno, como se ve una multitud desde atrás en un
  * concierto. Las butacas libres no llevan a nadie, así que siempre se distinguen y se pueden tocar (las personas no reciben toques).
  *
- * Los recortes son espectadores de espaldas HORNEADOS en Blender (28 personas, dos atlas: lejos y cerca) con la luz del Auditorio
- * Metropolitano: filo azul en el hombro y un lado del pelo, de distinta intensidad por persona, cuerpo casi en silueta. La luz ya está
- * en la textura; el sombreador solo la atenúa con la distancia y la tiñe con el color de los focos del escenario.
- * En el nivel ligero no se dibuja.
+ * Los recortes son espectadores de espaldas HORNEADOS en Blender (28 personas, tres atlas):
+ *  - vista general: `COLOR`, con ropa y piel de colores bajo la luz de sala, como se ve el público en una foto de la sala llena;
+ *  - desde un asiento: `LEJOS` y `CERCA`, casi en silueta con un filo fino y cian en el hombro y un lado del pelo (la luz del
+ *    escenario desde el frente), las filas de adelante desenfocadas y sin las colas de caballo (que de cerca se leen como cuello largo).
+ * La luz ya está en la textura; el sombreador solo la atenúa con la distancia. En el nivel ligero no se dibuja.
  */
 
 const vertice = /* glsl */ `
@@ -28,6 +29,9 @@ const vertice = /* glsl */ `
   varying float vFrente;
   uniform vec2 uCeldas;
   uniform float uTiempo;
+  uniform float uSinCola;
+  // Celdas del atlas SIN cola de caballo (las otras 7 son 2, 5, 11, 14, 17, 23 y 26): sentado, de cerca, la cola cae como un cuello largo.
+  const int SEGUROS[21] = int[21](0, 1, 3, 4, 6, 7, 8, 9, 10, 12, 13, 15, 16, 18, 19, 20, 21, 22, 24, 25, 27);
   void main() {
     vec4 centro = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
     float alto = length(instanceMatrix[1].xyz);
@@ -40,8 +44,10 @@ const vertice = /* glsl */ `
     vec4 mv = viewMatrix * vec4(p, 1.0);
     float u = aDato.w > 0.5 ? 1.0 - uv.x : uv.x;
     float v = mix(aDato.y, 1.0, uv.y);
-    float fila = floor(aDato.x / uCeldas.x);
-    vUv = vec2((aDato.x + 0.02 + u * 0.96) / uCeldas.x - fila, (uCeldas.y - 1.0 - fila + v * 0.995) / uCeldas.y);
+    float cel = aDato.x;
+    if (uSinCola > 0.5) cel = float(SEGUROS[int(mod(cel, 21.0))]);
+    float fila = floor(cel / uCeldas.x);
+    vUv = vec2((cel + 0.02 + u * 0.96) / uCeldas.x - fila, (uCeldas.y - 1.0 - fila + v * 0.995) / uCeldas.y);
     vAlto = v;
     vLuz = 0.78 + 0.44 * aDato.z;
     vDist = -mv.z;
@@ -55,66 +61,104 @@ const vertice = /* glsl */ `
 const fragmento = /* glsl */ `
   uniform sampler2D uLejos;
   uniform sampler2D uCerca;
+  uniform sampler2D uColor;
   uniform vec3 uContorno;
   uniform float uSala;
   uniform float uBorroso;
   uniform float uFoco;
+  uniform float uDescarte;
   uniform float uMetro;
   varying vec2 vUv;
   varying float vAlto;
   varying float vLuz;
   varying float vDist;
   varying float vFrente;
-  vec4 muestra(vec2 uv, float kc) {
-    return mix(texture2D(uLejos, uv), texture2D(uCerca, uv), kc);
-  }
   void main() {
-    // Cerca del ojo (menos de ~7 m) se usa el atlas grande; lejos, el chico. En medio se mezclan para que no se vea el salto.
     float dM = vDist / max(uMetro, 1e-4);
+    // Visto de frente (desde el lado del escenario) los recortes de espaldas se oscurecen a silueta: no deben enseñar la nuca como cara.
+    float deFrente = smoothstep(0.05, 0.45, vFrente);
+    if (uBorroso < 0.5) {
+      // Vista general: ropa y piel de colores bajo la luz de sala; un poco más oscura hacia el fondo.
+      vec4 t = texture2D(uColor, vUv);
+      if (t.a < 0.5) discard;
+      float lej = mix(0.7, 1.0, 1.0 - smoothstep(14.0, 80.0, dM));
+      vec3 c = t.rgb * lej * (0.66 + 1.05 * uSala) * (0.86 + 0.28 * (vLuz - 0.78) / 0.44);
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, 1.28);
+      c *= mix(1.0, 0.4, deFrente);
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+      return;
+    }
+    // Desde un asiento: cerca del ojo (menos de ~7 m) se usa el atlas grande; lejos, el chico. En medio se mezclan para que no se vea el salto.
     float kc = 1.0 - smoothstep(6.0, 9.0, dM);
-    vec4 t = muestra(vUv, kc);
-    // Cabezas de las filas de adelante, desenfocadas (solo sentado): entre más cerca del ojo, más suave.
-    float suave = uBorroso * (1.0 - smoothstep(uFoco * 0.3, uFoco, vDist));
+    vec4 t = mix(texture2D(uLejos, vUv), texture2D(uCerca, vUv), kc);
+    // Cabezas de las filas de adelante, desenfocadas: entre más cerca del ojo, más suaves (y el filo se reparte y se apaga).
+    float suave = 1.0 - smoothstep(uFoco * 0.2, uFoco, vDist);
     if (suave > 0.002) {
-      float r = suave * 0.0055;
+      // Desenfoque en espiral (12 muestras): de cerca solo se lee el atlas grande.
+      float r = suave * 0.0062;
       vec4 acc = vec4(t.rgb * t.a, t.a);
-      for (int i = 0; i < 8; i++) {
-        float a = float(i) * 0.785398;
-        vec4 s = mix(textureLod(uLejos, vUv + vec2(cos(a) * 0.55, sin(a)) * r, 0.0), textureLod(uCerca, vUv + vec2(cos(a) * 0.55, sin(a)) * r, 0.0), kc);
+      for (int i = 0; i < 12; i++) {
+        float f = (float(i) + 0.5) / 12.0;
+        float a = float(i) * 2.399963;
+        vec2 o = vec2(cos(a) * 0.55, sin(a)) * (r * sqrt(f));
+        vec4 s = kc > 0.999 ? textureLod(uCerca, vUv + o, 0.0) : mix(textureLod(uLejos, vUv + o, 0.0), textureLod(uCerca, vUv + o, 0.0), kc);
         acc += vec4(s.rgb * s.a, s.a);
       }
-      t = vec4(acc.rgb / max(acc.a, 1e-3), acc.a / 9.0);
+      t = vec4(acc.rgb / max(acc.a, 1e-3), acc.a / 13.0);
     }
-    // Sentado, las dos personas pegadas al ojo (las dos filas de enfrente) no se dibujan: tapa el escenario con una mancha y no es lo que se vende.
-    if (uBorroso > 0.5 && vDist < uFoco * 0.6) discard;
+    // Las dos personas pegadas al ojo (las dos filas de enfrente) no se dibujan: tapan el escenario con una mancha y no es lo que se vende.
+    if (vDist < uDescarte) discard;
     if (t.a < mix(0.5, 0.4, suave)) discard;
-    // La luz ya viene horneada. Lejos el filo se atenúa (un contorno parejo en toda la gente de lejos las vuelve fichas) y cada persona
-    // recibe un poco más o menos luz (vLuz), y la sala más o menos prendida (uSala).
-    float lejania = mix(0.5, 1.0, 1.0 - smoothstep(10.0, 46.0, dM));
-    // Los focos del escenario tiñen el filo: el atlas es azul (#4b78ff), con otro color de contorno el filo cambia de tono.
-    vec3 tinte = uContorno / vec3(0.294, 0.471, 1.0);
-    vec3 c = t.rgb * mix(vec3(1.0), tinte, 0.85) * lejania * (0.62 + 0.9 * uSala) * (0.7 + 0.6 * (vLuz - 0.78) / 0.44);
-    // Visto de frente (desde el lado del escenario) los recortes de espaldas se oscurecen a silueta: no deben enseñar la nuca como cara.
-    c *= mix(1.0, 0.38, smoothstep(0.05, 0.45, vFrente));
-    // Las filas cercanas (sentado): casi silueta, con el filo fino y tenue como en el render, no un resplandor azul parejo.
-    c *= mix(1.0, 0.5, kc);
+    // El filo es un hilo cian y tenue: se unifica el tono (la ropa lo teñía de rosa o lila), se atenúa con la lejanía y con el desenfoque.
+    float lejania = mix(0.55, 1.0, 1.0 - smoothstep(10.0, 46.0, dM));
+    float luz = dot(t.rgb, vec3(0.3, 0.59, 0.11));
+    vec3 tinte = uContorno / vec3(0.30, 0.68, 1.0);
+    vec3 filo = luz * tinte * vec3(1.0, 1.0, 1.0);
+    vec3 c = mix(t.rgb * tinte, filo * 1.15, 0.7) * lejania * (0.62 + 0.9 * uSala) * (0.7 + 0.6 * (vLuz - 0.78) / 0.44);
+    // Solo el borde brillante: el resplandor ancho y flojo de la coronilla se apaga y queda el hilo.
+    c *= mix(0.3, 1.0, smoothstep(0.06, 0.34, luz));
+    c *= mix(1.0, 0.38, deFrente);
+    // El filo nunca llega a blanco: se queda en el cian del hilo.
+    c = min(c, uContorno * 0.8);
+    // Las filas cercanas: más tenue todavía; y de la cintura del recorte hacia abajo (lo que solo asoma entre dos butacas) nada de filo.
+    c *= mix(1.0, 0.55, kc) * (1.0 - 0.45 * suave);
+    c *= smoothstep(0.1, 0.42, vAlto);
     gl_FragColor = vec4(c, mix(1.0, smoothstep(0.4, 0.56, t.a), suave));
     #include <colorspace_fragment>
   }
 `;
 
-const _texturas: { lejos: THREE.Texture | null; cerca: THREE.Texture | null } = { lejos: null, cerca: null };
+const _texturas: {
+  lejos: THREE.Texture | null;
+  cerca: THREE.Texture | null;
+  color: THREE.Texture | null;
+} = {
+  lejos: null,
+  cerca: null,
+  color: null,
+};
 function cargar(uri: string): THREE.Texture {
   const t = new THREE.TextureLoader().load(uri);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
 }
-function texturasGente(): { lejos: THREE.Texture | null; cerca: THREE.Texture | null } {
-  if (typeof document === 'undefined') return _texturas;
-  _texturas.lejos ??= cargar(GENTE2_LEJOS_URI);
-  _texturas.cerca ??= cargar(GENTE2_CERCA_URI);
-  return _texturas;
+/** Solo se baja a la GPU lo que se usa: la vista general lleva el atlas de color; sentado, los dos de silueta. */
+function texturasGente(sentado: boolean): {
+  lejos: THREE.Texture | null;
+  cerca: THREE.Texture | null;
+  color: THREE.Texture | null;
+} {
+  if (typeof document === 'undefined') return { lejos: null, cerca: null, color: null };
+  if (sentado) {
+    _texturas.lejos ??= cargar(GENTE2_LEJOS_URI);
+    _texturas.cerca ??= cargar(GENTE2_CERCA_URI);
+    return { lejos: _texturas.lejos, cerca: _texturas.cerca, color: null };
+  }
+  _texturas.color ??= cargar(GENTE2_COLOR_URI);
+  return { lejos: null, cerca: null, color: _texturas.color };
 }
 
 /** Altura (m, sobre el piso de la butaca) de la parte de abajo del recorte: del cojín al hombro no se ve, queda detrás del respaldo. */
@@ -124,7 +168,7 @@ const _o = new THREE.Object3D();
 export function Publico({
   butacas,
   m,
-  contorno = '#ffe0b8',
+  contorno = '#4dadff',
   sala = 0.6,
   borroso = false,
   animar = true,
@@ -172,14 +216,17 @@ export function Publico({
         fragmentShader: fragmento,
         transparent: true,
         uniforms: {
-          uLejos: { value: texturasGente().lejos },
-          uCerca: { value: texturasGente().cerca },
+          uLejos: { value: texturasGente(borroso).lejos },
+          uCerca: { value: texturasGente(borroso).cerca },
+          uColor: { value: texturasGente(borroso).color },
+          uSinCola: { value: borroso ? 1 : 0 },
+          uDescarte: { value: 1.9 * m },
           uCeldas: { value: new THREE.Vector2(GENTE2.columnas, GENTE2.filas) },
           uTiempo: { value: 0 },
           uContorno: { value: new THREE.Color(contorno) },
           uSala: { value: sala },
           uBorroso: { value: borroso ? 1 : 0 },
-          uFoco: { value: 3.2 * m },
+          uFoco: { value: 7.5 * m },
           uMetro: { value: m },
         },
       }),
@@ -190,7 +237,13 @@ export function Publico({
     material.uniforms.uContorno!.value.set(contorno);
     material.uniforms.uSala!.value = sala;
     material.uniforms.uBorroso!.value = borroso ? 1 : 0;
-    material.uniforms.uFoco!.value = 3.2 * m;
+    material.uniforms.uSinCola!.value = borroso ? 1 : 0;
+    const tx = texturasGente(borroso);
+    material.uniforms.uLejos!.value = tx.lejos;
+    material.uniforms.uCerca!.value = tx.cerca;
+    material.uniforms.uColor!.value = tx.color;
+    material.uniforms.uFoco!.value = 7.5 * m;
+    material.uniforms.uDescarte!.value = 1.9 * m;
     material.uniforms.uMetro!.value = m;
   }, [material, contorno, sala, borroso, m]);
   useEffect(

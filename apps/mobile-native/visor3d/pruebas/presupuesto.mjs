@@ -25,7 +25,9 @@ const bundle = resolve(
     : join(raiz, 'apps/mobile-native/ios/Resources/Visor3D')
 );
 // `--fixture <json>` mide otro recinto (p. ej. .salida-fixtures/metropolitano.json) y `--realista` enciende el dibujo realista.
-const opcionFixture = process.argv.includes('--fixture') ? process.argv[process.argv.indexOf('--fixture') + 1] : null;
+const opcionFixture = process.argv.includes('--fixture')
+  ? process.argv[process.argv.indexOf('--fixture') + 1]
+  : null;
 const demo = opcionFixture
   ? (() => {
       const f = JSON.parse(readFileSync(resolve(opcionFixture), 'utf8'));
@@ -153,7 +155,8 @@ const gancho = () => {
       } else if (a.length === 6 && a[5] && a[5].width && a[1] === 0) {
         est.texturasBytes += a[5].width * a[5].height * 4;
         (est.texturasTam[`${a[5].width}x${a[5].height}`] ??= { n: 0, mb: 0 }).n += 1;
-        est.texturasTam[`${a[5].width}x${a[5].height}`].mb += (a[5].width * a[5].height * 4) / 1048576;
+        est.texturasTam[`${a[5].width}x${a[5].height}`].mb +=
+          (a[5].width * a[5].height * 4) / 1048576;
       }
     });
     envolver('texStorage2D', (gl, a) => {
@@ -192,7 +195,10 @@ async function medir(nombre, datos, despues) {
   // el vigilante de cuadros se reinicia mientras la página dice estar oculta, y Chrome sigue dibujando).
   if (process.argv.includes('--fija'))
     await contexto.addInitScript(() => {
-      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'hidden',
+      });
     });
   const pagina = await contexto.newPage();
   await pagina.goto(`${srv.url}/index.html`);
@@ -200,7 +206,12 @@ async function medir(nombre, datos, despues) {
     () => window.btVisor && window.__btEventos?.some((e) => e.tipo === 'puente')
   );
   // El presupuesto es el del teléfono bueno: sin `--ligero` se prohíbe el nivel ligero aunque Chrome dibuje por software.
-  await pagina.evaluate((x) => window.btVisor.cargar(x), { ...datos, realista, ligero: process.argv.includes('--ligero') });
+  await pagina.evaluate((x) => window.btVisor.cargar(x), {
+    ...datos,
+    categoria: process.argv.find((a) => a.startsWith('--categoria='))?.split('=')[1] || undefined,
+    realista,
+    ligero: process.argv.includes('--ligero'),
+  });
   await pagina.waitForFunction(
     () => window.__btEventos?.some((e) => e.tipo === 'primerCuadro'),
     null,
@@ -236,11 +247,18 @@ async function medir(nombre, datos, despues) {
     .slice(0, 8);
   top[nombre] = masPesadas;
   if (process.argv.includes('--detalle'))
-    tamTex[nombre] = Object.entries(r.texturasTam ?? {}).map(([tam, v]) => ({ tam, n: v.n, mb: +v.mb.toFixed(1) })).sort((a, b) => b.mb - a.mb).slice(0, 14);
+    tamTex[nombre] = Object.entries(r.texturasTam ?? {})
+      .map(([tam, v]) => ({ tam, n: v.n, mb: +v.mb.toFixed(1) }))
+      .sort((a, b) => b.mb - a.mb)
+      .slice(0, 14);
   // --detalle: el inventario completo de llamadas (para saber qué agrupar cuando hay que bajar las llamadas por cuadro).
   if (process.argv.includes('--detalle'))
     inventario[nombre] = Object.entries(r.histograma)
-      .map(([llamada, h]) => ({ llamada, vecesPorCuadro: +(h.veces / nCuadros).toFixed(1), tris: Math.round(h.tris / h.veces) }))
+      .map(([llamada, h]) => ({
+        llamada,
+        vecesPorCuadro: +(h.veces / nCuadros).toFixed(1),
+        tris: Math.round(h.tris / h.veces),
+      }))
       .sort((a, b) => b.vecesPorCuadro - a.vecesPorCuadro);
   return {
     escenario: nombre,
@@ -308,7 +326,9 @@ for (const [nombre, t] of Object.entries(tamTex)) {
   console.table(t);
 }
 for (const [nombre, t] of Object.entries(inventario)) {
-  console.log(`\nInventario de llamadas por cuadro — ${nombre} (${t.reduce((n, x) => n + x.vecesPorCuadro, 0).toFixed(0)} en total)`);
+  console.log(
+    `\nInventario de llamadas por cuadro — ${nombre} (${t.reduce((n, x) => n + x.vecesPorCuadro, 0).toFixed(0)} en total)`
+  );
   console.table(t);
 }
 console.log(

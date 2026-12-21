@@ -38,8 +38,8 @@ const {
   seatViewMaxPolar,
   SEAT_AIM_MAX_BIAS_FRACTION,
   RESPALDO_FRACCION,
-} =
-  await import(pathToFileURL(join(salida, 'vistaAsiento.mjs')).href);
+  CABECEO_MIN,
+} = await import(pathToFileURL(join(salida, 'vistaAsiento.mjs')).href);
 
 const DEG = Math.PI / 180;
 const pitchDe = (ojo, punto) =>
@@ -155,10 +155,14 @@ test('tope de mirar hacia abajo: el de siempre y, si el comprador arranca más a
   assert.equal(seatViewMaxPolar(-80), Math.PI * 0.8);
 });
 
-test('realista sentado: el borde de arriba del respaldo de enfrente queda al 11 % del cuadro (no a la mitad)', () => {
+test('realista sentado: el borde de arriba del respaldo de enfrente queda a la fracción RESPALDO_FRACCION del cuadro (no a la mitad)', () => {
   const ojo = { x: 0, y: 3, z: 20 };
   const escenario = { x: 0, y: 1.4, z: -33 };
-  for (const [vfov, respaldo] of [[46, 16], [62, 20], [70, 24]]) {
+  for (const [vfov, respaldo] of [
+    [46, 16],
+    [62, 20],
+    [70, 24],
+  ]) {
     const mira = aimSeatViewRealista(ojo, escenario, vfov, respaldo);
     const cabeceo = pitchDe(ojo, mira);
     // Ángulo del borde del respaldo respecto al eje de la cámara (hacia abajo) y su altura en el cuadro (−1 abajo, +1 arriba).
@@ -166,7 +170,7 @@ test('realista sentado: el borde de arriba del respaldo de enfrente queda al 11 
     const ndc = -Math.tan(abajoDelEje * DEG) / Math.tan((vfov / 2) * DEG);
     const desdeAbajo = (ndc + 1) / 2;
     assert.ok(Math.abs(desdeAbajo - RESPALDO_FRACCION) < 0.01, `vfov ${vfov}: ${desdeAbajo}`);
-    assert.ok(cabeceo >= -2 - 1e-9 && cabeceo <= 18 + 1e-9);
+    assert.ok(cabeceo >= CABECEO_MIN - 1e-9 && cabeceo <= 18 + 1e-9);
   }
 });
 
@@ -179,10 +183,10 @@ test('realista sentado: sin respaldo adelante mira 3° sobre el horizonte, a la 
   assert.ok(Math.abs(rumbo(mira) - rumbo(escenario)) < 1e-9);
 });
 
-test('realista sentado: con un respaldo muy alto o muy bajo el cabeceo queda dentro de −2° y 18°; datos raros no rompen', () => {
+test('realista sentado: con un respaldo muy alto o muy bajo el cabeceo queda dentro de −5° y 18°; datos raros no rompen', () => {
   const ojo = { x: 0, y: 2, z: 0 };
   const escenario = { x: 0, y: 1, z: -30 };
-  assert.ok(pitchDe(ojo, aimSeatViewRealista(ojo, escenario, 60, 70)) >= -2 - 1e-9);
+  assert.ok(pitchDe(ojo, aimSeatViewRealista(ojo, escenario, 60, 70)) >= CABECEO_MIN - 1e-9);
   assert.ok(pitchDe(ojo, aimSeatViewRealista(ojo, escenario, 60, -40)) <= 18 + 1e-9);
   const raro = aimSeatViewRealista(ojo, escenario, Number.NaN, 24);
   assert.ok(Number.isFinite(raro.x) && Number.isFinite(raro.y) && Number.isFinite(raro.z));

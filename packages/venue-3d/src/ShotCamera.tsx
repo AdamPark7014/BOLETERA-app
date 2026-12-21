@@ -20,8 +20,10 @@ function easeInOutCubic(t: number) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-const FOV_SENTADO_MAX = 70;
+const FOV_SENTADO_MAX = 74;
 const FOV_SENTADO_MIN = 38;
+/** La pantalla del escenario ocupa esta fracción del ancho del cuadro desde un asiento (el resto es margen, repartido parejo a los lados). */
+const PANTALLA_LLENA = 0.9;
 
 /**
  * Vuela a una toma (asiento, arriba, de lado) y, al llegar, deja mover la vista:
@@ -45,10 +47,14 @@ export function ShotCamera({
   realista = false,
   metro = 1,
   respaldoDeFrente,
-  anchoPantalla,
+  pantalla3d,
 }: {
-  /** Realista: ancho (unidades del mundo) de la pantalla del escenario; el lente se cierra hasta que ella llena el ancho del cuadro. */
-  anchoPantalla?: number;
+  /**
+   * Realista: dónde queda la pantalla del escenario (centro y ancho, en unidades del mundo). Desde un asiento la cámara mira a ella (no al
+   * centro de la tarima, que desde un asiento de lado la dejaba pegada a un borde) y el lente se ajusta para que se vea completa, con
+   * un margen parejo a cada lado.
+   */
+  pantalla3d?: { x: number; y: number; z: number; ancho: number; giro: number };
   realista?: boolean;
   metro?: number;
   /** Realista: cuántos grados bajo el horizonte queda el borde de arriba del respaldo de enfrente, visto desde ese ojo. */
@@ -72,17 +78,45 @@ export function ShotCamera({
   // El encuadre del asiento se calcula para un cuadro de 1.6:1. En el teléfono (cuadro angosto) ese mismo ángulo
   // cortaba el escenario a los lados: se abre lo necesario para que quepa igual de ancho.
   const aspect = size.width / Math.max(1, size.height);
-  const distEscenario = lookAt ? Math.hypot(lookAt.x - target.x, lookAt.z - target.z) : 0;
-  const fovSentado =
-    realista && look === 'first' && fov && anchoPantalla && distEscenario > 1e-3
-      ? Math.min(
-          FOV_SENTADO_MAX,
-          Math.max(
-            FOV_SENTADO_MIN,
-            (2 * Math.atan((anchoPantalla * 0.47) / distEscenario / Math.max(0.3, aspect)) * 180) / Math.PI
-          )
+  // Realista, sentado: se mira al centro de la pantalla del escenario y a su distancia se le ajusta el lente.
+  const aPantalla = realista && look === 'first' && lookAt && pantalla3d ? pantalla3d : null;
+  let lookAtEfectivo = lookAt;
+  let distEscenario = lookAt ? Math.hypot(lookAt.x - target.x, lookAt.z - target.z) : 0;
+  let fovSentado: number | null = null;
+  if (aPantalla && lookAt && fov) {
+    // Los dos bordes de la pantalla vistos desde el ojo: se mira a la bisectriz de sus ángulos (no al centro de la pantalla: desde un asiento de
+    // lado, el borde cercano se ve más grande y el centro dejaba un margen mínimo de un lado y uno grande del otro) y el lente se abre lo justo.
+    const gx = Math.cos(aPantalla.giro);
+    const gz = -Math.sin(aPantalla.giro);
+    const aL = Math.atan2(
+      aPantalla.x - (gx * aPantalla.ancho) / 2 - target.x,
+      aPantalla.z - (gz * aPantalla.ancho) / 2 - target.z
+    );
+    const aR = Math.atan2(
+      aPantalla.x + (gx * aPantalla.ancho) / 2 - target.x,
+      aPantalla.z + (gz * aPantalla.ancho) / 2 - target.z
+    );
+    let d = aR - aL;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    const medio = aL + d / 2;
+    distEscenario = Math.hypot(aPantalla.x - target.x, aPantalla.z - target.z);
+    if (distEscenario > 1e-3) {
+      lookAtEfectivo = {
+        x: target.x + Math.sin(medio) * distEscenario,
+        y: lookAt.y,
+        z: target.z + Math.cos(medio) * distEscenario,
+      };
+      const mitad = Math.abs(d) / 2;
+      fovSentado = Math.min(
+        FOV_SENTADO_MAX,
+        Math.max(
+          FOV_SENTADO_MIN,
+          (2 * Math.atan(Math.tan(mitad) / PANTALLA_LLENA / Math.max(0.3, aspect)) * 180) / Math.PI
         )
-      : null;
+      );
+    }
+  }
   const fitFov =
     fovSentado ??
     (look === 'first' && fov && aspect < 1.6
@@ -98,7 +132,12 @@ export function ShotCamera({
   const aimedLookAt =
     look === 'first' && lookAt
       ? realista
-        ? aimSeatViewRealista(eyeAt, lookAt, Math.min(FOV_SENTADO_MAX, fitFov ?? 50), respaldoDeFrente?.(eyeAt))
+        ? aimSeatViewRealista(
+            eyeAt,
+            lookAtEfectivo ?? lookAt,
+            Math.min(FOV_SENTADO_MAX, fitFov ?? 50),
+            respaldoDeFrente?.(eyeAt)
+          )
         : aimSeatView(eyeAt, lookAt, fitFov ?? 50)
       : lookAt;
   const [orbitTarget, setOrbitTarget] = useState<[number, number, number] | null>(null);

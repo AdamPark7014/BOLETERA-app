@@ -60,7 +60,10 @@ export function cajaSuave(
   return g;
 }
 
-function pintarAO(g: THREE.BufferGeometry, f: (x: number, y: number, z: number) => number): THREE.BufferGeometry {
+function pintarAO(
+  g: THREE.BufferGeometry,
+  f: (x: number, y: number, z: number) => number
+): THREE.BufferGeometry {
   const pos = g.attributes.position as THREE.BufferAttribute;
   const col = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
@@ -100,7 +103,8 @@ export function butacaAlta(plegada = false): PiezasButaca {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i);
       const z = p.getZ(i);
-      if (p.getY(i) > 0.03) p.setY(i, p.getY(i) - 0.012 * Math.max(0, 1 - (x * x) / 0.04 - (z * z) / 0.05));
+      if (p.getY(i) > 0.03)
+        p.setY(i, p.getY(i) - 0.012 * Math.max(0, 1 - (x * x) / 0.04 - (z * z) / 0.05));
     }
   }
   mover(cojin, 0, 0.4, -0.05);
@@ -169,17 +173,61 @@ export function butacaMedia(): THREE.BufferGeometry {
   return _media;
 }
 
-/** Nivel lejano: dos cajas (≈ 24 triángulos). */
+/**
+ * Nivel lejano: un prisma en «L» (cojín y respaldo en una sola pieza), 10 triángulos. Sin tapas laterales (las butacas de una fila
+ * se tocan, el lado queda tapado por la vecina) ni fondo. Caras planas con normales propias: de lejos se lee como asiento y respaldo.
+ */
 export function butacaBaja(): THREE.BufferGeometry {
   if (_baja) return _baja;
-  const cojin = new THREE.BoxGeometry(0.46, 0.14, 0.44);
-  mover(cojin, 0, 0.4, -0.05);
-  pintarAO(cojin, () => 0.8);
-  const respaldo = new THREE.BoxGeometry(0.5, 0.6, 0.1);
-  respaldo.rotateX(-0.2);
-  mover(respaldo, 0, 0.76, 0.2);
-  pintarAO(respaldo, () => 0.7);
-  _baja = mergeGeometries([cojin, respaldo])!;
+  const hx = 0.25;
+  // Perfil lateral (z, y): frente del cojín → fondo → remate del respaldo → frente del respaldo → frente del cojín.
+  const pf: Array<[number, number]> = [
+    [-0.27, 0.34], // 0 frente del cojín, abajo
+    [-0.27, 0.46], // 1 frente del cojín, arriba
+    [0.15, 0.47], // 2 cojín contra el respaldo
+    [0.12, 1.05], // 3 respaldo, arriba al frente
+    [0.24, 1.05], // 4 respaldo, arriba atrás
+    [0.22, 0.34], // 5 atrás, abajo
+  ];
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  const cara = (a: number, b: number, ao: number) => {
+    const [z0, y0] = pf[a]!;
+    const [z1, y1] = pf[b]!;
+    // Normal hacia afuera del perfil (el recorrido sube por el frente y vuelve por atrás).
+    let nz = -(y1 - y0);
+    let ny = z1 - z0;
+    const l = Math.hypot(nz, ny) || 1;
+    nz /= l;
+    ny /= l;
+    const k = pos.length / 3;
+    for (const [x, z, y] of [
+      [-hx, z0, y0],
+      [hx, z0, y0],
+      [hx, z1, y1],
+      [-hx, z1, y1],
+    ] as const) {
+      pos.push(x, y, z);
+      nor.push(0, ny, nz);
+      col.push(ao, ao, ao);
+    }
+    idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
+  };
+  cara(0, 1, 0.78); // frente del cojín
+  cara(1, 2, 0.95); // cojín, arriba
+  cara(2, 3, 0.62); // respaldo, frente
+  cara(3, 4, 0.92); // respaldo, arriba
+  cara(4, 5, 0.55); // respaldo, atrás
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  _baja = g;
   return _baja;
 }
 
@@ -189,7 +237,13 @@ export function butacaBaja(): THREE.BufferGeometry {
  * Máscaras por vértice (r = ropa, g = piel, b = pelo): el sombreador las mezcla con el color de ropa de la instancia y la piel y
  * el pelo que lleva cada persona, así una sola geometría da cientos de personas distintas.
  */
-function mascara(g: THREE.BufferGeometry, r: number, gg: number, b: number, ao?: (y: number) => number): THREE.BufferGeometry {
+function mascara(
+  g: THREE.BufferGeometry,
+  r: number,
+  gg: number,
+  b: number,
+  ao?: (y: number) => number
+): THREE.BufferGeometry {
   const pos = g.attributes.position as THREE.BufferAttribute;
   const m = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
@@ -207,7 +261,17 @@ function quitarUV(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
-function esfera(rx: number, ry: number, rz: number, w = 8, h = 6, ph = 0, pl = Math.PI * 2, th = 0, tl = Math.PI) {
+function esfera(
+  rx: number,
+  ry: number,
+  rz: number,
+  w = 8,
+  h = 6,
+  ph = 0,
+  pl = Math.PI * 2,
+  th = 0,
+  tl = Math.PI
+) {
   const g = new THREE.SphereGeometry(1, w, h, ph, pl, th, tl);
   g.scale(rx, ry, rz);
   return g;

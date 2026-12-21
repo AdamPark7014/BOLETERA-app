@@ -60,6 +60,12 @@ export interface DatosVisor {
    */
   arte?: ArtePantalla;
   /**
+   * Solo con `realista`: categoría del evento (`MUSIC`, `FESTIVAL`, `COMEDY`, `STANDUP`, `SPORTS`…, como la manda la API). Decide quién sale en el
+   * escenario: música, el elenco musical; comedia, un micrófono con banco; cualquier otra categoría o sin este campo, el escenario vacío
+   * con su luz (un piano en un partido sería información falsa). Campo nuevo y opcional: las apps que no lo mandan ven el escenario vacío.
+   */
+  categoria?: string;
+  /**
    * Solo con `realista`: fracción (0–1) de las butacas LIBRES que se dibujan con público de ambiente, para la foto de una sala con pocas
    * ventas. Es decoración: siguen libres y se pueden tocar. Por omisión 0 (solo las vendidas llevan público).
    */

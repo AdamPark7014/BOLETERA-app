@@ -28,6 +28,8 @@ export interface GradasOpciones {
   seatSize: number;
   /** Color (#rrggbb) por sección para el filo de color de las contrahuellas. Opcional. */
   tonoDe?: (seccion: string) => string | undefined;
+  /** Une en un solo escalón corrido los tramos parejos de cada fila (por omisión sí): mismos escalones, ~4 veces menos triángulos. */
+  aligerar?: boolean;
 }
 
 export interface Malla {
@@ -94,7 +96,10 @@ function cuad(m: Malla, a: number, b: number, c: number, d: number): void {
 const sRGBaLineal = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 
 /** `#rrggbb` → [r, g, b] lineales. */
-export function hexALineal(hex: string | undefined, porOmision: [number, number, number]): [number, number, number] {
+export function hexALineal(
+  hex: string | undefined,
+  porOmision: [number, number, number]
+): [number, number, number] {
   if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return porOmision;
   return [
     sRGBaLineal(parseInt(hex.slice(1, 3), 16) / 255),
@@ -298,7 +303,15 @@ export function construirGradas(butacas: readonly GradaButaca[], op: GradasOpcio
     const alto = bloque.minY <= BAJO;
     const tono = hexALineal(op.tonoDe?.(g.seccion) ?? reales[cadena[0]!]!.color, [0.5, 0.42, 0.28]);
     const variacion = 0.94 + hash01(g.clave) * 0.1;
-    construirFila(out, reales, cadena, g, { S, M, alto: !alto, losa: LOSA, tono, variacion });
+    construirFila(out, reales, cadena, g, {
+      S,
+      M,
+      alto: !alto,
+      losa: LOSA,
+      tono,
+      variacion,
+      aligerar: op.aligerar !== false,
+    });
     out.estadisticas.filas += 1;
   }
   out.estadisticas.triangulos =
@@ -358,6 +371,7 @@ interface Ctx {
   losa: number;
   tono: [number, number, number];
   variacion: number;
+  aligerar: boolean;
 }
 
 function construirFila(
@@ -412,7 +426,7 @@ function construirFila(
   }
 
   // Nodos de la cinta: media separación al inicio y al final, una frontera entre vecinas y, si hay un pasillo, sus dos orillas.
-  type N = Nodo & { pasilloDespues?: boolean };
+  type N = Nodo & { pasilloDespues?: boolean; fijo?: boolean };
   const nodos: N[] = [];
   const nodoEn = (k: number, desde: number): N => ({
     x: b[cadena[k]!]!.px + tx[k]! * desde,
@@ -424,20 +438,20 @@ function construirFila(
     fz: fz[k]!,
   });
   const cortes: number[] = [];
-  nodos.push(nodoEn(0, -S / 2));
+  nodos.push({ ...nodoEn(0, -S / 2), fijo: true });
   for (let k = 0; k < n - 1; k++) {
     const a = b[cadena[k]!]!;
     const z = b[cadena[k + 1]!]!;
     const dist = Math.hypot(z.px - a.px, z.pz - a.pz);
     if (dist > 4.6 * S) {
       // Corte: la fila termina aquí y empieza otro tramo (lo cierra un muro lateral).
-      nodos.push(nodoEn(k, S / 2));
+      nodos.push({ ...nodoEn(k, S / 2), fijo: true });
       cortes.push(nodos.length - 1);
-      nodos.push(nodoEn(k + 1, -S / 2));
+      nodos.push({ ...nodoEn(k + 1, -S / 2), fijo: true });
     } else if (dist > 1.5 * S) {
-      nodos.push(nodoEn(k, S / 2));
+      nodos.push({ ...nodoEn(k, S / 2), fijo: true });
       nodos[nodos.length - 1]!.pasilloDespues = true;
-      nodos.push(nodoEn(k + 1, -S / 2));
+      nodos.push({ ...nodoEn(k + 1, -S / 2), fijo: true });
     } else {
       const p = nodoEn(k, 0);
       const q = nodoEn(k + 1, 0);
@@ -459,7 +473,42 @@ function construirFila(
       u.fz /= lf;
     }
   }
-  nodos.push(nodoEn(n - 1, S / 2));
+  nodos.push({ ...nodoEn(n - 1, S / 2), fijo: true });
+
+  // Aligerar: en un tramo parejo (casi recto, a la misma altura) los nodos de en medio sobran; un escalón corrido cubre varias butacas.
+  // Se conservan los extremos, los cortes y pasillos, y todo nodo donde la fila dobla más de ~3.5° o cambia de altura.
+  if (c.aligerar) {
+    const MAX_TRAMO = 7 * S;
+    const COS = Math.cos((3.5 * Math.PI) / 180);
+    const dentro: N[] = [];
+    const nuevoIdx = new Map<number, number>();
+    let ult: N | null = null;
+    for (let i = 0; i < nodos.length; i++) {
+      const q = nodos[i]!;
+      let queda = q.fijo === true || ult == null;
+      if (!queda && ult) {
+        const cosT = q.tx * ult.tx + q.tz * ult.tz;
+        const largo = Math.hypot(q.x - ult.x, q.z - ult.z);
+        const sigue = nodos[i + 1];
+        // El siguiente aún no se sabe si doblará: se mira también para no dejar una arista muy larga hacia un nodo que sí se queda.
+        const cosS = sigue ? sigue.tx * ult.tx + sigue.tz * ult.tz : 1;
+        queda =
+          cosT < COS ||
+          cosS < COS ||
+          largo + S >= MAX_TRAMO ||
+          Math.abs(q.y - ult.y) > 0.02 * M ||
+          (sigue != null && Math.abs(sigue.y - ult.y) > 0.02 * M);
+      }
+      if (queda) {
+        nuevoIdx.set(i, dentro.length);
+        dentro.push(q);
+        ult = q;
+      }
+    }
+    for (let k = 0; k < cortes.length; k++) cortes[k] = nuevoIdx.get(cortes[k]!)!;
+    nodos.length = 0;
+    nodos.push(...dentro);
+  }
 
   const d = g.d;
   const rise = g.subida;
@@ -502,10 +551,32 @@ function construirFila(
     const iq: number[] = [];
     for (const s of cortesAO) {
       ip.push(
-        v(malla, p.x + p.fx * d * s.u, p.y, p.z + p.fz * d * s.u, 0, 1, 0, ar * s.ao, ag * s.ao, ab * s.ao)
+        v(
+          malla,
+          p.x + p.fx * d * s.u,
+          p.y,
+          p.z + p.fz * d * s.u,
+          0,
+          1,
+          0,
+          ar * s.ao,
+          ag * s.ao,
+          ab * s.ao
+        )
       );
       iq.push(
-        v(malla, q.x + q.fx * d * s.u, q.y, q.z + q.fz * d * s.u, 0, 1, 0, ar * s.ao, ag * s.ao, ab * s.ao)
+        v(
+          malla,
+          q.x + q.fx * d * s.u,
+          q.y,
+          q.z + q.fz * d * s.u,
+          0,
+          1,
+          0,
+          ar * s.ao,
+          ag * s.ao,
+          ab * s.ao
+        )
       );
     }
     for (let s = 0; s < 3; s++) cuad(malla, ip[s]!, iq[s]!, iq[s + 1]!, ip[s + 1]!);
@@ -517,10 +588,54 @@ function construirFila(
     const bandaQ = Math.min(0.1 * M, hq * 0.3);
     const rx = (o: Nodo) => o.x + o.fx * d * 0.5;
     const rz = (o: Nodo) => o.z + o.fz * d * 0.5;
-    const a0 = v(malla, rx(p), p.y, rz(p), p.fx, 0, p.fz, pasillo ? 0.5 : fr * 0.9, pasillo ? 0.48 : fg * 0.9, pasillo ? 0.45 : fb * 0.9);
-    const b0 = v(malla, rx(q), q.y, rz(q), q.fx, 0, q.fz, pasillo ? 0.5 : fr * 0.9, pasillo ? 0.48 : fg * 0.9, pasillo ? 0.45 : fb * 0.9);
-    const a1 = v(malla, rx(p), p.y - bandaP, rz(p), p.fx, 0, p.fz, pasillo ? 0.5 : fr * 0.9, pasillo ? 0.48 : fg * 0.9, pasillo ? 0.45 : fb * 0.9);
-    const b1 = v(malla, rx(q), q.y - bandaQ, rz(q), q.fx, 0, q.fz, pasillo ? 0.5 : fr * 0.9, pasillo ? 0.48 : fg * 0.9, pasillo ? 0.45 : fb * 0.9);
+    const a0 = v(
+      malla,
+      rx(p),
+      p.y,
+      rz(p),
+      p.fx,
+      0,
+      p.fz,
+      pasillo ? 0.5 : fr * 0.9,
+      pasillo ? 0.48 : fg * 0.9,
+      pasillo ? 0.45 : fb * 0.9
+    );
+    const b0 = v(
+      malla,
+      rx(q),
+      q.y,
+      rz(q),
+      q.fx,
+      0,
+      q.fz,
+      pasillo ? 0.5 : fr * 0.9,
+      pasillo ? 0.48 : fg * 0.9,
+      pasillo ? 0.45 : fb * 0.9
+    );
+    const a1 = v(
+      malla,
+      rx(p),
+      p.y - bandaP,
+      rz(p),
+      p.fx,
+      0,
+      p.fz,
+      pasillo ? 0.5 : fr * 0.9,
+      pasillo ? 0.48 : fg * 0.9,
+      pasillo ? 0.45 : fb * 0.9
+    );
+    const b1 = v(
+      malla,
+      rx(q),
+      q.y - bandaQ,
+      rz(q),
+      q.fx,
+      0,
+      q.fz,
+      pasillo ? 0.5 : fr * 0.9,
+      pasillo ? 0.48 : fg * 0.9,
+      pasillo ? 0.45 : fb * 0.9
+    );
     const a2 = v(malla, rx(p), p.y - bandaP, rz(p), p.fx, 0, p.fz, ar * 0.8, ag * 0.8, ab * 0.8);
     const b2 = v(malla, rx(q), q.y - bandaQ, rz(q), q.fx, 0, q.fz, ar * 0.8, ag * 0.8, ab * 0.8);
     const a3 = v(malla, rx(p), p.y - h, rz(p), p.fx, 0, p.fz, ar * 0.32, ag * 0.32, ab * 0.32);
@@ -543,10 +658,54 @@ function construirFila(
     if (c.alto) {
       const bp = Math.max(0, p.y - c.losa);
       const bq = Math.max(0, q.y - c.losa);
-      const u0 = v(out.concreto, p.x + p.fx * d * 0.5, bp, p.z + p.fz * d * 0.5, 0, -1, 0, 0.06, 0.06, 0.065);
-      const u1 = v(out.concreto, q.x + q.fx * d * 0.5, bq, q.z + q.fz * d * 0.5, 0, -1, 0, 0.06, 0.06, 0.065);
-      const u2 = v(out.concreto, q.x - q.fx * d * 0.5, bq, q.z - q.fz * d * 0.5, 0, -1, 0, 0.05, 0.05, 0.055);
-      const u3 = v(out.concreto, p.x - p.fx * d * 0.5, bp, p.z - p.fz * d * 0.5, 0, -1, 0, 0.05, 0.05, 0.055);
+      const u0 = v(
+        out.concreto,
+        p.x + p.fx * d * 0.5,
+        bp,
+        p.z + p.fz * d * 0.5,
+        0,
+        -1,
+        0,
+        0.06,
+        0.06,
+        0.065
+      );
+      const u1 = v(
+        out.concreto,
+        q.x + q.fx * d * 0.5,
+        bq,
+        q.z + q.fz * d * 0.5,
+        0,
+        -1,
+        0,
+        0.06,
+        0.06,
+        0.065
+      );
+      const u2 = v(
+        out.concreto,
+        q.x - q.fx * d * 0.5,
+        bq,
+        q.z - q.fz * d * 0.5,
+        0,
+        -1,
+        0,
+        0.05,
+        0.05,
+        0.055
+      );
+      const u3 = v(
+        out.concreto,
+        p.x - p.fx * d * 0.5,
+        bp,
+        p.z - p.fz * d * 0.5,
+        0,
+        -1,
+        0,
+        0.05,
+        0.05,
+        0.055
+      );
       cuad(out.concreto, u0, u3, u2, u1);
     }
 
@@ -595,14 +754,39 @@ function construirFila(
       const t = 0.05 * M;
       const m0 = v(out.metal, rx(p), p.y + hv, rz(p), 0, 1, 0, 0.05, 0.05, 0.055);
       const m1 = v(out.metal, rx(q), q.y + hv, rz(q), 0, 1, 0, 0.05, 0.05, 0.055);
-      const m2v = v(out.metal, rx(q) - q.fx * t, q.y + hv, rz(q) - q.fz * t, 0, 1, 0, 0.05, 0.05, 0.055);
-      const m3 = v(out.metal, rx(p) - p.fx * t, p.y + hv, rz(p) - p.fz * t, 0, 1, 0, 0.05, 0.05, 0.055);
+      const m2v = v(
+        out.metal,
+        rx(q) - q.fx * t,
+        q.y + hv,
+        rz(q) - q.fz * t,
+        0,
+        1,
+        0,
+        0.05,
+        0.05,
+        0.055
+      );
+      const m3 = v(
+        out.metal,
+        rx(p) - p.fx * t,
+        p.y + hv,
+        rz(p) - p.fz * t,
+        0,
+        1,
+        0,
+        0.05,
+        0.05,
+        0.055
+      );
       cuad(out.metal, m0, m1, m2v, m3);
     }
   }
 
   // Muros laterales en los cortes y en los extremos de la fila: un escalón de lado a lado.
-  const extremos = [{ i: 0, signo: -1 }, { i: nodos.length - 1, signo: 1 }];
+  const extremos = [
+    { i: 0, signo: -1 },
+    { i: nodos.length - 1, signo: 1 },
+  ];
   for (const c2 of cortes) {
     extremos.push({ i: c2, signo: 1 });
     extremos.push({ i: c2 + 1, signo: -1 });
