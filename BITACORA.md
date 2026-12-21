@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 00:50 (México) · claude-code (capturas Android) · Capturas reales de Android: 6 corridas, `LISTA.md` y lo que falta
+
+- **Qué:** flujo `android-capturas.yml` (emulador por GitHub Actions, API real del repo con datos inventados, recorrido por `adb`+`uiautomator` en
+  `apps/mobile-native/android/scripts/capturas.py` y `capturas_lib.py`). Solo scripts y flujo, la app no cambió. Commits míos: `cc867f95`, `5f4f6abb`, `4165d71a`,
+  `fc113331`, `996be671`, `96b0a547`, `f383c31a`, `9953fd48` (log continuo del teléfono y topes en el cierre), `5a169368` (cortar si el emulador deja de contestar a
+  `adb`; elegir «SPEI» con su nombre nuevo).
+- **Corridas:** 50713588043, 50718919519 (APK roto por un conflicto ajeno), 50720101561, 50731819628 y 50734216304 (la final, sobre `4194442f`). Admin, Promotor, Puerta
+  y Taquilla salen completos o casi; `comprador` y `compra` se congelan (adb «waiting for device») en la ficha de «Gala en el Foro» y al abrir Compra, y se cortaron a mano.
+- **Resultado:** `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\android-ronda1\LISTA.md` (notas 0–10 y 20 defectos), capturas en `android-ronda1\r0`, `r1` y
+  `android-ronda2` (más `_corrida-previa` y `_compra-996be671`), «antes» en `android-antes` (faltan `lugares` y `asiento`, ver `FALTAN.txt`).
+- **Decisión de Adam (vía coordinación):** sin maqueta aprobada no se comparan las apps con la maqueta; solo defectos de función. «Al cerrar, no dispares más corridas»: no se lanzó otra.
+- **Verificación:** el 3D de Admin › Recinto SÍ dibuja (escenario y asientos en 3D). El 3D de la ficha, de Elegir lugares y de «Desde tu asiento» del comprador NO se pudo ver.
+- **Pendiente:** repetir solo el tramo comprador (Gala en el Foro: ficha, plano, 3D, desde tu asiento) y Compra con SPEI/confirmación/boletos, con los guiones ya corregidos; Taquilla › Elegir lugar exacto con asiento
+  elegido y Entregar sobre el código actual. Si el emulador sigue congelándose, probar 2 núcleos más o `-gpu swiftshader_indirect` con menos RAM de WebGL.
+
 ## 21-12-2026, 01:15 (México) · claude-code (capturas iPhone) · Ola 6: 4 corridas de capturas con el flujo actual del 3D, Editar evento, Equipo, Sala y Accesos
 
 - **Qué:** capturador `8d02a1cb` corrido sobre main `815e4ce9`, variante «noche», cuatro corridas en éxito: comprador 50738953912 (46 PNG), compra 50738963332 (6), admin+promotor 50738973287 (88), taquilla 50738983121 (37). PNG en `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\ios-ronda1\w6-*`; defectos en `LISTA.md` (OLA 6).
