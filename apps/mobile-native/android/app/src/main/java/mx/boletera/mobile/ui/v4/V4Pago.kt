@@ -128,6 +128,8 @@ fun V4PagoScreen(
     errorCotizacion: String? = null,
     onElegirTipo: (typeId: String, cantidad: Int) -> Unit = { _, _ -> },
     onRecotizar: () -> Unit = {},
+    /** Forma de pago y meses que la persona tiene elegidos: la cotización los lleva y se recalcula al cambiarlos. */
+    onPago: (metodo: String, meses: Int?) -> Unit = { _, _ -> },
     eventDetail: String = "",
     eventId: String? = null,
     codigoPromo: String? = null,
@@ -160,6 +162,8 @@ fun V4PagoScreen(
     // Avisa lo que el servidor rechazaría (p. ej. «Niño» sin ningún boleto general) antes de enviar.
     val avisoTipos = validarTipos(cantidad, tipos.map { it.type }, seleccion)
     val cotizacionFallida = cotizacionImpideElPago(errorCotizacion, seleccion, codigoPromo)
+    val mesesElegidos = if (mostrarMsi && installments > 1) installments else null
+    LaunchedEffect(method, mesesElegidos) { onPago(method, mesesElegidos) }
 
     // La cuenta atrás: una sola lectura por segundo, y solo se recompone lo que la lee (la pastilla y, al vencer, la pantalla).
     val ahora = remember { mutableLongStateOf(System.currentTimeMillis()) }

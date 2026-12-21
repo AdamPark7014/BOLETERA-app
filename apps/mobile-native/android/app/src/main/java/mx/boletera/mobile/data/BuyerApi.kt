@@ -104,6 +104,8 @@ data class HoldResult(
     val holdIds: List<String>,
     val expiresAt: String?,
     val seatLabels: List<String>,
+    /** «Mejor lugar»: false = el servidor no halló lugares juntos y dio los más cercanos; null = no lo dijo (zona general, asientos elegidos). */
+    val together: Boolean? = null,
 )
 
 data class PaymentAction(
@@ -300,10 +302,12 @@ class BuyerApi(
         quantity: Int,
         seleccion: Map<String, Int> = emptyMap(),
         promotionCode: String? = null,
+        paymentMethod: String? = null,
+        installments: Int? = null,
     ): CartQuote = parseCartQuote(
         api.post(
             "pricing/calculate-cart",
-            cartQuoteBody(eventId, offerId, quantity, seleccion, promotionCode),
+            cartQuoteBody(eventId, offerId, quantity, seleccion, promotionCode, paymentMethod, installments),
             auth = false,
         ),
     )
@@ -685,6 +689,25 @@ class BuyerApi(
         )
     }
 
+    /**
+     * Devuelve los lugares apartados a la venta (best-effort, como la web: si falla, el apartado caduca solo). El `sessionId` va en
+     * el cuerpo: es la prueba de que el apartado es de esta persona.
+     */
+    suspend fun soltarApartados(holdIds: List<String>) {
+        if (holdIds.isEmpty()) return
+        val guest = runCatching { session.ensureGuestSession(api) }.getOrNull()
+        for (id in holdIds) {
+            runCatching {
+                api.delete(
+                    "inventory/holds/${java.net.URLEncoder.encode(id, "UTF-8")}",
+                    JSONObject().apply { if (guest != null) put("sessionId", guest) },
+                    auth = session.isLoggedIn(),
+                    reintentar503 = false,
+                )
+            }
+        }
+    }
+
     private fun parseHold(raw: String): HoldResult {
         val o = JSONObject(raw)
         val holds = o.optJSONArray("holds")
@@ -712,6 +735,7 @@ class BuyerApi(
             holdIds = holdIds,
             expiresAt = o.optStringOrNull("expiresAt"),
             seatLabels = labels,
+            together = if (o.has("together") && !o.isNull("together")) o.optBoolean("together") else null,
         )
     }
 

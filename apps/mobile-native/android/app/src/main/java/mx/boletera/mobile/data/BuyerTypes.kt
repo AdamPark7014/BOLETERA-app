@@ -210,6 +210,9 @@ internal fun cartQuoteBody(
     quantity: Int,
     seleccion: Map<String, Int>,
     promotionCode: String? = null,
+    /** Cómo se paga: cambia los cargos (paridad con la web 4b78ad57). El API lee hoy `paymentMethod`; `installments` aún no, pero viaja. */
+    paymentMethod: String? = null,
+    installments: Int? = null,
 ): JSONObject {
     val body = JSONObject()
         .put("eventId", eventId)
@@ -220,5 +223,10 @@ internal fun cartQuoteBody(
     val tipos = buyerTypeLines(offerId, seleccion)
     if (tipos.isNotEmpty()) body.put("buyerTypes", buyerTypesJson(tipos))
     if (!promotionCode.isNullOrBlank()) body.put("promotionCode", promotionCode.trim())
+    if (!paymentMethod.isNullOrBlank()) {
+        body.put("paymentMethod", paymentMethod.trim())
+        // Los meses solo existen con tarjeta (mismo criterio que la llave del pedido y que la orden).
+        if (paymentMethod.trim() == "CARD" && installments != null && installments > 1) body.put("installments", installments)
+    }
     return body
 }

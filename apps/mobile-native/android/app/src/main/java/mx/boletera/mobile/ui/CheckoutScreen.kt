@@ -99,6 +99,8 @@ fun CheckoutScreen(
     errorCotizacion: String? = null,
     onElegirTipo: (typeId: String, cantidad: Int) -> Unit = { _, _ -> },
     onRecotizar: () -> Unit = {},
+    /** Forma de pago y meses elegidos: la cotización los lleva y se recalcula al cambiarlos. */
+    onPago: (metodo: String, meses: Int?) -> Unit = { _, _ -> },
     /** «Sáb 20 dic · 8:30 p. m. · Arena CDMX»: fecha y recinto bajo el nombre del evento (COMP-A4-13). */
     eventDetail: String = "",
     /** Con el id del evento aparece «Código de descuento». Sin él (versión vieja de quien llama) el campo no se muestra. */
@@ -132,6 +134,8 @@ fun CheckoutScreen(
     val msiMin = config?.msiMinTotal ?: 1500.0
     val msiPlans = config?.plans?.ifEmpty { listOf(1, 3, 6, 9, 12) } ?: listOf(1, 3, 6, 9, 12)
     val showMsi = method == "CARD" && estimatedTotal >= msiMin
+    val mesesElegidos = if (showMsi && installments > 1) installments else null
+    LaunchedEffect(method, mesesElegidos) { onPago(method, mesesElegidos) }
     // Avisa lo que el servidor rechazaría (p. ej. "Niño" sin ningún boleto general) antes de enviar.
     val avisoTipos = validarTipos(cantidad, tipos.map { it.type }, seleccion)
     val cotizacionFallida = cotizacionImpideElPago(errorCotizacion, seleccion, codigoPromo)

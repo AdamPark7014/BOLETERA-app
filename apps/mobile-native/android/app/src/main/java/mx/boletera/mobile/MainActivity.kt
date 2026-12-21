@@ -81,6 +81,7 @@ import mx.boletera.mobile.ui.comprador.recientesCon
 import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.FiltroInicio
 import mx.boletera.mobile.ui.v4.V4Acceso
+import mx.boletera.mobile.ui.v4.V4SinJuntosHoja
 import mx.boletera.mobile.ui.v4.V4BarraDelShell
 import mx.boletera.mobile.ui.v4.V4BoletoScreen
 import mx.boletera.mobile.ui.v4.V4BoletosScreen
@@ -641,6 +642,20 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             onSalir = { nav.popBackStack() },
                         )
                     } else {
+                        // Salir de la ficha con el aviso «no hay lugares juntos» abierto devuelve los lugares a la venta; «Continuar»
+                        // ya vació el aviso antes de navegar, así que no suelta lo que se va a pagar.
+                        // Con un cambio de tema o idioma la actividad se recrea y el aviso vuelve a salir: ahí no se sueltan.
+                        DisposableEffect(ev.id) {
+                            onDispose { if ((ctx as? android.app.Activity)?.isChangingConfigurations != true) vm.descartarSinJuntos() }
+                        }
+                        det.sinJuntos?.let { s ->
+                            V4SinJuntosHoja(
+                                event = ev,
+                                sinJuntos = s,
+                                onContinuar = { vm.continuarSinJuntos { nav.navigate("checkout") } },
+                                onOtraZona = { vm.descartarSinJuntos() },
+                            )
+                        }
                         EventDetailScreen(
                             event = ev,
                             ofertaInicial = ofertaAviso,
@@ -745,6 +760,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 errorCotizacion = chk.quoteError,
                                 onElegirTipo = vm::elegirTipo,
                                 onRecotizar = vm::recotizar,
+                                onPago = vm::elegirPago,
                             )
                         }
                     } else {
@@ -783,6 +799,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             errorCotizacion = chk.quoteError,
                             onElegirTipo = vm::elegirTipo,
                             onRecotizar = vm::recotizar,
+                            onPago = vm::elegirPago,
                             zona = chk.zona,
                             eventoArte = chk.eventoArte,
                         )
@@ -1210,6 +1227,8 @@ data class DetailState(
     val pendingBest: Boolean = true,
     /** Asientos elegidos en el mapa (vacío = zona sin asiento fijo). */
     val pendingSeatIds: List<String> = emptyList(),
+    /** «Mejor lugar» sin lugares juntos: los más cercanos están apartados y la persona decide antes de pagar (null = nada que decidir). */
+    val sinJuntos: SinJuntos? = null,
 )
 
 data class CheckoutState(
@@ -1232,6 +1251,9 @@ data class CheckoutState(
     val estimatedTotal: Double = 0.0,
     val expiresAt: String? = null,
     val config: PaymentConfig? = null,
+    /** Cómo va a pagar y a cuántos meses (null = de contado): la cotización los lleva y se recalcula al cambiarlos. */
+    val metodo: String = "CARD",
+    val meses: Int? = null,
     val busy: Boolean = false,
     val error: String? = null,
     val lastOrder: CreatedOrder? = null,
@@ -1956,6 +1978,18 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     fun recotizar() = cotizar()
 
     /**
+     * La forma de pago y los meses que la persona tiene elegidos en el Pago. Cambian los cargos, así que el total se vuelve a pedir
+     * al servidor (igual que la web). Los meses solo cuentan con tarjeta.
+     */
+    fun elegirPago(metodo: String, meses: Int?) {
+        val c = _checkout.value
+        val mesesReales = if (metodo == "CARD" && meses != null && meses > 1) meses else null
+        if (metodo == c.metodo && mesesReales == c.meses) return
+        _checkout.value = c.copy(metodo = metodo, meses = mesesReales, quoteError = null, error = null)
+        cotizar()
+    }
+
+    /**
      * El cupón que la persona validó (o null al quitarlo). Se guarda aquí y se vuelve a cotizar con él: el total que se muestra y
      * el que se cobra son los del servidor, nunca un descuento calculado en el teléfono.
      */
@@ -1987,12 +2021,16 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         val seleccion = c.typeSelection
         val holds = c.holdIds
         val codigo = c.codigoPromo
+        val metodo = c.metodo
+        val meses = c.meses
         quoteJob = viewModelScope.launch {
             _checkout.value = _checkout.value.copy(quoting = true, quoteError = null)
             try {
                 if (espera > 0) kotlinx.coroutines.delay(espera)
-                val q = buyer.calculateCart(c.eventId, offerId, c.quantity, seleccion, codigo)
-                if (_checkout.value.holdIds != holds || _checkout.value.codigoPromo != codigo) return@launch
+                val q = buyer.calculateCart(c.eventId, offerId, c.quantity, seleccion, codigo, metodo, meses)
+                if (_checkout.value.holdIds != holds || _checkout.value.codigoPromo != codigo ||
+                    _checkout.value.metodo != metodo || _checkout.value.meses != meses
+                ) return@launch
                 // El servidor ignora en silencio un cupón que no descuenta: sin descuento no se presume «aplicado».
                 val sinEfecto = codigoSinEfecto(codigo, q.discount)
                 _checkout.value = _checkout.value.copy(
@@ -2006,7 +2044,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (_checkout.value.holdIds != holds || _checkout.value.codigoPromo != codigo) return@launch
+                if (_checkout.value.holdIds != holds || _checkout.value.codigoPromo != codigo ||
+                    _checkout.value.metodo != metodo || _checkout.value.meses != meses
+                ) return@launch
                 _checkout.value = _checkout.value.copy(
                     quoting = false,
                     // Sin tipos ni cupón se conserva el total estimado y se puede pagar igual.
@@ -2288,8 +2328,17 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 )
                 // El estimado de arriba se reemplaza en cuanto responde el servidor.
                 cotizar()
-                _detalle.value = _detalle.value.copy(cargando = false, challengeOpen = false)
-                onOk()
+                if (seatIds.isEmpty() && pedirAvisoSinJuntos(hold.together, hold.holdIds.size, best)) {
+                    // No hay lugares juntos: se dice antes de pagar. Los lugares quedan apartados mientras decide (sin llamar a onOk).
+                    _detalle.value = _detalle.value.copy(
+                        cargando = false,
+                        challengeOpen = false,
+                        sinJuntos = SinJuntos(hold.holdIds, hold.seatLabels, hold.expiresAt),
+                    )
+                } else {
+                    _detalle.value = _detalle.value.copy(cargando = false, challengeOpen = false)
+                    onOk()
+                }
             } catch (e: Exception) {
                 if (isChallengeRequired(e)) {
                     val apiEx = e as? ApiException
@@ -2311,6 +2360,30 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 }
             }
         }
+    }
+
+    /** «Continuar» con los lugares más cercanos: si el apartado ya venció no se manda a pagar lugares que ya no son suyos. */
+    fun continuarSinJuntos(onOk: () -> Unit) {
+        val s = _detalle.value.sinJuntos ?: return
+        if (apartadoVencido(s.expiresAt, System.currentTimeMillis())) {
+            _detalle.value = _detalle.value.copy(sinJuntos = null, error = AVISO_SIN_JUNTOS_VENCIO)
+            soltarApartadosSinJuntos(s)
+            return
+        }
+        _detalle.value = _detalle.value.copy(sinJuntos = null)
+        onOk()
+    }
+
+    /** «Buscar otra zona», cerrar el aviso o salir de la ficha con él abierto: los lugares apartados vuelven a la venta. */
+    fun descartarSinJuntos() {
+        val s = _detalle.value.sinJuntos ?: return
+        _detalle.value = _detalle.value.copy(sinJuntos = null)
+        soltarApartadosSinJuntos(s)
+    }
+
+    private fun soltarApartadosSinJuntos(s: SinJuntos) {
+        if (_checkout.value.holdIds == s.holdIds) _checkout.value = CheckoutState()
+        viewModelScope.launch { runCatching { buyer.soltarApartados(s.holdIds) } }
     }
 
     /**
@@ -2441,6 +2514,13 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             return
         }
         if (c.quoting) return
+        // El total que se ve es de la forma de pago y los meses elegidos: si el toque llegó antes de que se recalculara, primero se
+        // recalcula (el botón se apaga mientras tanto) y se cobra con el total nuevo en el siguiente toque.
+        val mesesPedidos = if (method == "CARD" && installments != null && installments > 1) installments else null
+        if (c.metodo != method || c.meses != mesesPedidos) {
+            elegirPago(method, installments)
+            return
+        }
         // Mismo aviso que ve la pantalla: nada se envía si el servidor lo rechazaría.
         validarTipos(c.quantity, c.buyerTypes.map { it.type }, c.typeSelection)?.let {
             _checkout.value = c.copy(error = it)

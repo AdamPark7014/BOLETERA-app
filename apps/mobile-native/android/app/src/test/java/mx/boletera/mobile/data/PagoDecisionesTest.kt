@@ -283,6 +283,32 @@ class PagoDecisionesTest {
     }
 
     @Test
+    fun laCotizacionLlevaElMetodoYLosMesesSoloConTarjeta() {
+        val tarjeta = cartQuoteBody("ev1", "o1", 2, emptyMap(), null, "CARD", 6)
+        assertEquals("CARD", tarjeta.optString("paymentMethod"))
+        assertEquals(6, tarjeta.optInt("installments"))
+        // De contado o con otro método no hay meses.
+        assertFalse(cartQuoteBody("ev1", "o1", 2, emptyMap(), null, "CARD", 1).has("installments"))
+        assertFalse(cartQuoteBody("ev1", "o1", 2, emptyMap(), null, "CARD", null).has("installments"))
+        val spei = cartQuoteBody("ev1", "o1", 2, emptyMap(), null, "SPEI", 6)
+        assertEquals("SPEI", spei.optString("paymentMethod"))
+        assertFalse(spei.has("installments"))
+        // Sin método (llamadas de siempre) el cuerpo no cambia.
+        assertFalse(cartQuoteBody("ev1", "o1", 2, emptyMap()).has("paymentMethod"))
+    }
+
+    @Test
+    fun tarjetaSpeiTarjetaVuelveALaLlaveDelPrimerCobro() {
+        // La llave sale de la huella (no se guarda una sola): el primer cobro con tarjeta pudo llegar aunque la respuesta se perdió, y al
+        // volver a tarjeta tras probar SPEI el servidor devuelve esa misma orden en vez de crear otra.
+        val primera = llaveDePedido(huella(metodo = "CARD"))
+        val spei = llaveDePedido(huella(metodo = "SPEI"))
+        val denuevo = llaveDePedido(huella(metodo = "CARD"))
+        assertNotEquals(primera, spei)
+        assertEquals(primera, denuevo)
+    }
+
+    @Test
     fun unErrorTecnicoNuncaSeEnseñaTalCual() {
         assertNull(fraseSegura(null))
         assertNull(fraseSegura("  "))
