@@ -69,7 +69,8 @@ struct AdminMarcoAdaptable<Contenido: View>: View {
             }
             // La barra ocupa su propio renglón (no un `safeAreaInset`): ver `BarraInferior.swift`.
             ContenidoConBarraInferior(conRiel: conRiel) {
-                AdminBarraNavegacion(items: items, seleccion: $seleccion)
+                // La barra flotante del sistema v4 (Hoy · Eventos · Órdenes · Reportes · Perfil); `AdminBarraNavegacion` queda sin uso en teléfono.
+                V4AdminBarra(items: items, seleccion: $seleccion)
             } contenido: {
                 contenido(actuales)
             }

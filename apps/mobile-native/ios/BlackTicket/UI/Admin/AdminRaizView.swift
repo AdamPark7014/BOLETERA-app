@@ -181,7 +181,7 @@ struct AdminRaizView: View {
     private func destinoActual(_ medidas: MedidasBT) -> some View {
         switch AdminDestino(rawValue: seleccionVigente) ?? .hoy {
         case .hoy:
-            AdminHoyV2View(
+            V4AdminHoyView(
                 modelo: hoy,
                 alVerEventos: { irAEventos() },
                 alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) },
@@ -189,11 +189,18 @@ struct AdminRaizView: View {
                 catalogo: eventos.lista.valor ?? [],
                 puedeBuscarOrdenes: tiene(.ordenes))
         case .eventos:
-            AdminEventosView(
-                modelo: eventos,
-                dosPaneles: AdminTabletaR8.usaDosPaneles(destino: .eventos, ancho: medidas.ancho, alto: medidas.alto),
-                anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho),
-                alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) })
+            if AdminTabletaR8.usaDosPaneles(destino: .eventos, ancho: medidas.ancho, alto: medidas.alto) {
+                // Tableta con lista y ficha juntas: se queda como estaba.
+                AdminEventosView(
+                    modelo: eventos,
+                    dosPaneles: true,
+                    anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho),
+                    alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) })
+            } else {
+                V4AdminEventosView(
+                    modelo: eventos,
+                    alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) })
+            }
         case .ordenes:
             // «Órdenes» es lo de siempre; «Reembolsos» y «Compradores» se suman como secciones solo a quien el API deja entrar.
             AdminNegocioOrdenesSecciones(rol: rol) {
