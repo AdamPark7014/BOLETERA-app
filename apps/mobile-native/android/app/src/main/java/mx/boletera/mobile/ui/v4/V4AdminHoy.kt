@@ -169,14 +169,14 @@ private fun HoyContenido(
             val falloRitmo = ritmo.estado as? EstadoCarga.Fallo
             if (periodo == PeriodoReporte.HOY && falloTablero != null && falloRitmo != null) {
                 // Si todo falló por lo mismo, un solo aviso y un solo «Reintentar».
-                V4ErrorAdmin(falloTablero.error) {
+                V4ErrorAdmin(falloTablero.error, onReintentar = {
                     scope.launch {
                         coroutineScope {
                             launch { tablero.cargar(conIndicador = true) }
                             launch { ritmo.cargar(conIndicador = true) }
                         }
                     }
-                }
+                })
             } else {
                 val listaRitmo = (ritmo.estado as? EstadoCarga.Listo)?.dato.orEmpty()
                 val atrasados = eventosEnAlerta(listaRitmo)
@@ -184,7 +184,7 @@ private fun HoyContenido(
                 if (periodo == PeriodoReporte.HOY) {
                     when (val e = tablero.estado) {
                         EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(380.dp), V4Dim.RXl)
-                        is EstadoCarga.Fallo -> V4ErrorAdmin(e.error) { scope.launch { tablero.cargar(conIndicador = true) } }
+                        is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar = { scope.launch { tablero.cargar(conIndicador = true) } })
                         is EstadoCarga.Listo -> {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
@@ -197,7 +197,7 @@ private fun HoyContenido(
                 } else {
                     when (val e = reporte.estado) {
                         EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(380.dp), V4Dim.RXl)
-                        is EstadoCarga.Fallo -> V4ErrorAdmin(e.error) { scope.launch { reporte.cargar(conIndicador = true) } }
+                        is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar = { scope.launch { reporte.cargar(conIndicador = true) } })
                         is EstadoCarga.Listo -> {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
@@ -221,7 +221,7 @@ private fun HoyContenido(
 
                 when (val e = ritmo.estado) {
                     EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(160.dp), V4Dim.RLg)
-                    is EstadoCarga.Fallo -> V4ErrorAdmin(e.error) { scope.launch { ritmo.cargar(conIndicador = true) } }
+                    is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar = { scope.launch { ritmo.cargar(conIndicador = true) } })
                     is EstadoCarga.Listo -> {
                         val ahora = System.currentTimeMillis()
                         val vistos = eventosDeRitmo(e.dato.filter { !it.terminado }, eventos)
