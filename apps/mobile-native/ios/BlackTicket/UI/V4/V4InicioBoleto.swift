@@ -672,12 +672,9 @@ struct V4AccesosDelBoleto: View {
                 } else {
                     VStack(spacing: V4Espacio.s2) {
                         tile(acceso, glifo: datos.glifo)
-                        Text(datos.titulo)
-                            .font(V4Rol.etiqueta.font)
+                        // La palabra más larga («Transferir») baja de tamaño antes de partirse en dos renglones (teléfono acostado).
+                        V4TextoSinCortes(datos.titulo, rol: V4Rol.etiqueta, maxLineas: 2, alineacion: .center)
                             .foregroundStyle(c.tx)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

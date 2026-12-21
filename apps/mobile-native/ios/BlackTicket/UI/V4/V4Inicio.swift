@@ -415,12 +415,27 @@ struct V4TarjetaCartel: View {
 
 // MARK: Fila de la lista
 
+private struct V4AnchoDeFilaClave: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let siguiente: CGFloat = nextValue()
+        if siguiente > 0 { value = siguiente }
+    }
+}
+
 /// Una fila de «Más eventos»: miniatura cuadrada, título, día y lugar, y el precio a la derecha.
 struct V4FilaEvento: View {
     @Environment(\.piel) private var piel
     @Environment(\.displayScale) private var escala
     let evento: EventoCatalogo
     let ahora: Date
+    /// El ancho que le dieron a la fila. En un panel angosto (teléfono acostado) el precio baja bajo el texto en vez de apretarlo.
+    @State private var anchoDeLaFila: CGFloat = 0
+
+    private var angosta: Bool { anchoDeLaFila > 0 && anchoDeLaFila < V4FilaEvento.anchoMinimoParaElPrecioALaDerecha }
+
+    /// Debajo de este ancho (pt) no caben la miniatura de 72, el título y el precio en una sola fila sin partir palabras.
+    static let anchoMinimoParaElPrecioALaDerecha: CGFloat = 300
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -433,11 +448,8 @@ struct V4FilaEvento: View {
                     .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
                     .saturation(agotado ? 0.4 : 1)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(evento.title)
-                        .font(V4Rol.fuerte.font)
+                    V4TextoSinCortes(evento.title, rol: V4Rol.fuerte, maxLineas: 2)
                         .foregroundStyle(c.tx)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
                     Text(CompradorLogica.lineaTarjeta(evento))
                         .font(V4Rol.meta.font)
                         .foregroundStyle(c.tx3)
@@ -449,17 +461,44 @@ struct V4FilaEvento: View {
                             .foregroundStyle(c.goldText)
                             .lineLimit(2)
                     }
+                    if angosta {
+                        precioEnLinea(agotado: agotado, c)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                precio(agotado: agotado, c)
+                if !angosta {
+                    precio(agotado: agotado, c)
+                }
             }
             .padding(.vertical, V4Espacio.s3)
             .contentShape(Rectangle())
+            .background(
+                GeometryReader { (geo: GeometryProxy) in
+                    Color.clear.preference(key: V4AnchoDeFilaClave.self, value: geo.size.width)
+                }
+            )
+            .onPreferenceChange(V4AnchoDeFilaClave.self) { (ancho: CGFloat) in
+                if abs(ancho - anchoDeLaFila) > 0.5 { anchoDeLaFila = ancho }
+            }
         }
         .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
         .environment(\.v4Tinte, tinte)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Abre el evento")
+    }
+
+    /// El precio bajo el texto, cuando la fila es angosta.
+    @ViewBuilder
+    private func precioEnLinea(agotado: Bool, _ c: V4Colores) -> some View {
+        if agotado {
+            V4Chip(texto: "Agotado", tono: .neutro)
+        } else if evento.minPriceAllIn > 0 {
+            Text("desde " + PrecioFicha.texto(evento.minPriceAllIn))
+                .v4(.cifraS)
+                .foregroundStyle(c.tx)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
     }
 
     @ViewBuilder
