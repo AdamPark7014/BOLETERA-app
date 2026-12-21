@@ -7,10 +7,11 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 
 Adam (19:41): «métele mucho a las apps… en diseño y en funciones son un menos 10 de 10… todo encimado, todo feo, sin mapas 3D… intenté entrar con
 google y falló bien raro»; (19:44) «iPhone pero no debe funcionar en ninguno»; (18:27) «busca llegar a 10 en las 3 y en todas sus funcionalidades».
-- **Google y Apple, causa:** producción responde 503 `SOCIAL_LOGIN_NOT_CONFIGURED`; faltan `GOOGLE_CLIENT_IDS` y `APPLE_AUDIENCES` en
-  `/opt/blackticket/.env`. **No aplicado:** se espera el sí de Adam escrito por él. Al aplicarlo: copia del `.env`, agregar las dos variables y
-  `docker compose up -d --no-deps api` (no quitar `docker-compose.override.yml`, que fija la API en `4052255e`). También van en
-  `C:\dev\secrets\boletera\servidor\.env`, o el próximo `desplegar.sh` las borra. Falta además publicar la pantalla de consentimiento de Google (está en «Prueba»).
+- **Google y Apple, aplicado en producción (20:06 México).** Producción respondía 503 `SOCIAL_LOGIN_NOT_CONFIGURED`. Adam: «Si pon los identificadores
+  de google u Apple». Se agregaron `GOOGLE_CLIENT_IDS` y `APPLE_AUDIENCES` a `/opt/blackticket/.env` y se recreó solo `bt-api` (misma imagen `4052255e`,
+  sana, 0 reinicios). Ahora ambas rutas contestan 401 a un token inválido, es decir, ya validan; falta probar con una cuenta real en un teléfono.
+  Copia: `/opt/blackticket/.env.antes-social-20261221-020632`; para volver, restaurarla y `docker compose up -d --no-deps api`. Las dos variables
+  quedaron también en el `.env` de `C:\dev\secrets\boletera\servidor`. Pendiente: la pantalla de consentimiento de Google sigue en «Prueba».
 - **«Sin mapas 3D»:** TestFlight y Play llevan `382cad3e`; el 3D del comprador entró después. Hace falta otra versión, con su OK.
 - **En curso (apps):** acceso; comprador, taquilla, puerta y administración en iOS y en Android; capturas reales por GitHub Actions (`ios-capturas`, nuevo
   `android-capturas`); maqueta del rediseño para visto bueno. Capturas en `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\`.
