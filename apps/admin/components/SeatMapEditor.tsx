@@ -90,6 +90,7 @@ import { Badge, Card } from '@boletera/ui';
 import { MapEditChat, type MapEditRequest } from './MapEditChat';
 import { GeneratorsModal, type GeneratorApplyPayload } from './SeatMap/GeneratorsModal';
 import { SeatCanvasLayer } from './SeatMap/SeatCanvasLayer';
+import { conteoDeSeccion, resumenDeSeccion } from '../app/(platform)/venues/_v5/plano-seccion';
 import styles from './SeatMapEditor.module.scss';
 
 /** Estado de validación expuesto al contenedor (p. ej. para bloquear publicación). */
@@ -681,6 +682,14 @@ export function SeatMapEditor({
   }
 
   const activeSection = map.sections.find((s) => s.id === activeSectionId) ?? map.sections[0];
+  const nombreSeccionRef = useRef<HTMLInputElement>(null);
+  const resumenActiva = useMemo(
+    () => resumenDeSeccion(activeSection ?? { seats: [] }),
+    [activeSection]
+  );
+  const nivelDeSeccion = activeSection?.levelId
+    ? (map.venue?.levels?.find((lv) => lv.id === activeSection.levelId)?.name ?? null)
+    : null;
 
   /**
    * Transformación libre en curso (girar, ancho, fondo, inclinar, curvar, reflejar): se previsualiza
@@ -1486,6 +1495,15 @@ export function SeatMapEditor({
 
   function renameSection(id: string, name: string) {
     updateSections(map.sections.map((s) => (s.id === id ? { ...s, name } : s)));
+  }
+
+  /** Selecciona y encuadra todas las plazas accesibles del mapa. */
+  function verPlazasAccesibles() {
+    const ids: string[] = [];
+    for (let i = 0; i < seatIndex.count; i++) {
+      if (seatIndex.flags[i] & SEAT_FLAG.ACCESSIBLE) ids.push(seatIndex.ids[i]);
+    }
+    if (ids.length) focusOnEntities(ids, undefined);
   }
 
   function deleteSection(id: string) {
@@ -2911,57 +2929,73 @@ export function SeatMapEditor({
       </div>
 
       <aside className={styles.sidebar} aria-label="Propiedades del plano">
-        <h2>Secciones</h2>
-        <ul className={styles.secList}>
-          {map.sections.map((s) => (
-            <li
-              key={s.id}
-              className={s.id === activeSection?.id ? styles.secActive : styles.secItem}
-            >
-              <i style={{ background: s.color }} />
+        {activeSection ? (
+          <section className={styles.inspector} aria-label={`Sección ${activeSection.name}`}>
+            <div className={styles.inspNombre}>
               <input
-                aria-label={`Nombre de la sección ${s.name}`}
-                title={s.name}
+                ref={nombreSeccionRef}
+                className={styles.inspNombreInput}
+                aria-label="Nombre de la sección"
                 autoComplete="off"
-                value={s.name}
-                onChange={(e) => renameSection(s.id, e.target.value)}
-                onFocus={() => {
-                  if (s.id === activeSection?.id) return;
-                  setActiveSectionId(s.id);
-                  setSelected(EMPTY_SELECTION);
-                }}
+                value={activeSection.name}
+                readOnly={readOnly}
+                onChange={(e) => renameSection(activeSection.id, e.target.value)}
               />
-              <em>{s.seats.length || (s.shape ? 'General' : 0)}</em>
               <button
                 type="button"
-                className={styles.iconBtn}
-                onClick={() => deleteSection(s.id)}
-                aria-label={`Borrar la sección ${s.name}`}
-                title="Borrar sección"
+                className={styles.inspLapiz}
+                aria-label="Cambiar el nombre de la sección"
+                title="Cambiar el nombre"
+                disabled={readOnly}
+                onClick={() => {
+                  nombreSeccionRef.current?.focus();
+                  nombreSeccionRef.current?.select();
+                }}
               >
-                ×
+                <svg viewBox="0 0 256 256" width="18" height="18" aria-hidden="true">
+                  <path
+                    fill="currentColor"
+                    d="M227.31 73.37 182.63 28.68a16 16 0 0 0-22.63 0L36.69 152A15.86 15.86 0 0 0 32 163.31V208a16 16 0 0 0 16 16h44.69a15.86 15.86 0 0 0 11.31-4.69L227.31 96a16 16 0 0 0 0-22.63ZM92.69 208H48v-44.69l88-88L180.69 120ZM192 108.68 147.31 64l24-24L216 84.68Z"
+                  />
+                </svg>
               </button>
-            </li>
-          ))}
-        </ul>
-        <button type="button" onClick={addSection}>
-          + Sección
-        </button>
-        {activeSection && (
-          <>
-            <label className={styles.colorPick}>
-              Color zona
-              <input
-                type="color"
-                value={activeSection.color || '#e11d48'}
-                onChange={(e) => setSectionColor(e.target.value)}
-              />
-            </label>
-            <label className={styles.paramField}>
-              <span>
+            </div>
+            {nivelDeSeccion ? <span className={styles.inspNivel}>{nivelDeSeccion}</span> : null}
+            <dl className={styles.inspStats}>
+              <div>
+                <dt>Butacas</dt>
+                <dd>
+                  {resumenActiva.general
+                    ? 'General'
+                    : resumenActiva.butacas.toLocaleString('es-MX')}
+                </dd>
+              </div>
+              <div>
+                <dt>Filas</dt>
+                <dd>{resumenActiva.rangoFilas ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>Accesibles</dt>
+                <dd>{resumenActiva.accesibles.toLocaleString('es-MX')}</dd>
+              </div>
+            </dl>
+            <div className={styles.inspAjustes}>
+              <label className={styles.colorPick}>
+                Color zona
+                <input
+                  type="color"
+                  value={activeSection.color || '#e11d48'}
+                  disabled={readOnly}
+                  onChange={(e) => setSectionColor(e.target.value)}
+                />
+              </label>
+              <label className={styles.inspInterruptor}>
+                <span>Bloquear sección</span>
                 <input
                   type="checkbox"
+                  role="switch"
                   checked={Boolean(activeSection.locked)}
+                  disabled={readOnly}
                   onChange={(e) =>
                     updateSections(
                       map.sections.map((s) =>
@@ -2971,10 +3005,70 @@ export function SeatMapEditor({
                       )
                     )
                   }
-                />{' '}
-                Bloquear sección activa
-              </span>
-            </label>
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              className={styles.inspBorrar}
+              disabled={readOnly || destructiveLocked}
+              title={
+                destructiveLocked
+                  ? 'Plano con ventas: no se pueden borrar secciones'
+                  : 'Borrar esta sección y sus butacas'
+              }
+              onClick={() => deleteSection(activeSection.id)}
+            >
+              Borrar sección
+            </button>
+          </section>
+        ) : null}
+        <h2>Secciones</h2>
+        <ul className={styles.secList}>
+          {map.sections.map((s) => {
+            const activa = s.id === activeSection?.id;
+            return (
+              <li key={s.id} className={activa ? styles.secOpcionOn : styles.secOpcion}>
+                <button
+                  type="button"
+                  className={styles.secFila}
+                  aria-pressed={activa}
+                  onClick={() => {
+                    if (activa) return;
+                    setActiveSectionId(s.id);
+                    setSelected(EMPTY_SELECTION);
+                  }}
+                >
+                  <i style={{ background: s.color }} aria-hidden="true" />
+                  <span className={styles.secNombre}>{s.name || 'Sin nombre'}</span>
+                  <em>{conteoDeSeccion(s)}</em>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className={styles.secPie}>
+          <button
+            type="button"
+            className={styles.secAgregar}
+            disabled={readOnly}
+            onClick={addSection}
+          >
+            + Sección
+          </button>
+          <button
+            type="button"
+            className={styles.secAccesibles}
+            disabled={accessibility.wheelchairSpaces + accessibility.companionSeats === 0}
+            title="Selecciona y encuadra todas las plazas accesibles del mapa"
+            onClick={verPlazasAccesibles}
+          >
+            Accesibles
+            <strong>{accessibility.wheelchairSpaces + accessibility.companionSeats}</strong>
+          </button>
+        </div>
+        {activeSection && (
+          <>
             {tool === 'transform' && (
               <div className={styles.xformPanel} aria-label="Deformar sección">
                 <h2>Forma de «{activeSection.name}»</h2>
@@ -3157,13 +3251,7 @@ export function SeatMapEditor({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const ids: string[] = [];
-                  for (let i = 0; i < seatIndex.count; i++) {
-                    if (seatIndex.flags[i] & SEAT_FLAG.ACCESSIBLE) ids.push(seatIndex.ids[i]);
-                  }
-                  if (ids.length) focusOnEntities(ids, undefined);
-                }}
+                onClick={verPlazasAccesibles}
                 disabled={accessibility.wheelchairSpaces + accessibility.companionSeats === 0}
                 title="Selecciona y encuadra todas las plazas accesibles del mapa"
               >
