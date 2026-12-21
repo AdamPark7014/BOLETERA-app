@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.ConnectivityManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -24,8 +23,9 @@ import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.RecintosApi
 import mx.boletera.mobile.data.RecintosHttp
 import mx.boletera.mobile.data.SessionStore
-import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.barrasYTeclado
+import mx.boletera.mobile.ui.comun.ventana
+import mx.boletera.mobile.ui.v4.V4Tema
 import java.io.File
 import java.util.UUID
 
@@ -48,11 +48,13 @@ fun RecintosRaiz(
     modifier: Modifier = Modifier,
     onVer3D: ((recintoId: String, nombre: String, mapaJson: String) -> Unit)? = null,
 ) {
-    val piel = LocalPiel.current
     val ctx = LocalContext.current
     val app = remember(ctx) { ctx.applicationContext }
     val svc = remember(api, session) { RecintosApi(RecintosHttp(api, session)) }
     val cache = remember(app) { SiluetasCache(File(app.cacheDir, "recintos")) }
+    // La última lista que se vio, guardada por cuenta: sin señal, Recintos abre con ella y lo dice (maqueta 130).
+    val usuario = remember(session) { session.userId().orEmpty() }
+    val guardada = remember(app, usuario) { ListaGuardada(File(File(app.cacheDir, "recintos"), "lista-${usuario.hashCode().toUInt()}.json")) }
     val sinCosto = remember(app) { { redSinCosto(app) } }
 
     // Cada visita a Recintos y cada apertura de un editor tienen su propio ViewModel: nada queda pegado de otra cuenta ni de otro mapa.
@@ -61,8 +63,13 @@ fun RecintosRaiz(
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorNombre by rememberSaveable { mutableStateOf("") }
     var creando by rememberSaveable { mutableStateOf(false) }
+    // La ficha del recinto abierta y por dónde entró el editor (mapa, 3D o bloquear lugares).
+    var fichaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var inicioEditor by rememberSaveable { mutableStateOf(InicioDelEditor.MAPA.name) }
+    val v = ventana()
+    val ancha = v.dosPaneles || v.telefonoApaisado
 
-    val lista: RecintosVM = viewModel(key = "recintos-lista-$visita", factory = viewModelFactory { initializer { RecintosVM(svc, cache, sinCosto) } })
+    val lista: RecintosVM = viewModel(key = "recintos-lista-$visita", factory = viewModelFactory { initializer { RecintosVM(svc, cache, sinCosto, guardada) } })
     val actividad = remember(ctx) { ctx.buscarActividad() }
     val editorVivo = remember { arrayOfNulls<EditorVM>(1) }
     DisposableEffect(Unit) {
@@ -73,8 +80,11 @@ fun RecintosRaiz(
     }
 
     BackHandler(enabled = creando && editorId == null) { creando = false }
+    // En el teléfono de pie la ficha es una pantalla: «atrás» vuelve a la lista. En pantalla ancha no es un nivel aparte.
+    BackHandler(enabled = !ancha && fichaId != null && editorId == null && !creando) { fichaId = null }
 
-    Box(modifier.fillMaxSize().background(piel.fondo).barrasYTeclado()) {
+    V4Tema(modifier.fillMaxSize(), columna = false) {
+      Box(Modifier.fillMaxSize().barrasYTeclado()) {
         val id = editorId
         when {
             id != null -> {
@@ -93,6 +103,7 @@ fun RecintosRaiz(
                     },
                     onVer3D = onVer3D,
                     onSesionVencida = onSesionVencida,
+                    inicio = InicioDelEditor.valueOf(inicioEditor),
                 )
             }
             creando -> CrearRecinto(
@@ -102,17 +113,29 @@ fun RecintosRaiz(
                     creando = false
                     editorNombre = nombre
                     apertura += 1
+                    fichaId = nuevoId
+                    inicioEditor = InicioDelEditor.MAPA.name
                     editorId = nuevoId
                 },
             )
             else -> ListaRecintos(
                 vm = lista,
-                onAbrir = { r -> editorNombre = r.nombre; apertura += 1; editorId = r.id },
+                fichaId = fichaId,
+                onFicha = { fichaId = it },
+                onEditar = { r, inicio ->
+                    editorNombre = r.nombre
+                    apertura += 1
+                    fichaId = r.id
+                    inicioEditor = inicio.name
+                    editorId = r.id
+                },
                 onCrear = { creando = true },
                 onCerrar = onCerrar,
                 onSesionVencida = onSesionVencida,
+                con3D = onVer3D != null,
             )
         }
+      }
     }
 }
 

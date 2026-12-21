@@ -37,6 +37,8 @@ import mx.boletera.mobile.data.TurnoChat
 import mx.boletera.mobile.data.VersionMapa
 import mx.boletera.mobile.data.deResumen
 import mx.boletera.mobile.data.lineas
+import mx.boletera.mobile.data.recintosATexto
+import mx.boletera.mobile.data.recintosDeTexto
 import mx.boletera.mobile.data.parseMapaRecinto
 import org.json.JSONException
 import java.io.File
@@ -98,12 +100,25 @@ class SiluetasCache(private val dir: File) {
     }
 }
 
+/** La última lista de recintos que se vio, guardada en el teléfono: sin señal la pantalla no queda vacía (maqueta 130). */
+class ListaGuardada(private val archivo: File) {
+    fun leer(): List<Recinto>? = runCatching { if (archivo.exists()) recintosDeTexto(archivo.readText()) else null }.getOrNull()
+
+    fun guardar(lista: List<Recinto>) {
+        runCatching {
+            archivo.parentFile?.mkdirs()
+            archivo.writeText(recintosATexto(lista))
+        }
+    }
+}
+
 /* ── La lista de recintos ── */
 
 class RecintosVM(
     private val svc: RecintosApi,
     private val cache: SiluetasCache,
     private val redSinCosto: () -> Boolean,
+    private val guardada: ListaGuardada? = null,
 ) : ViewModel() {
 
     var lista by mutableStateOf<Carga<List<Recinto>>>(Carga.Cargando())
@@ -122,6 +137,17 @@ class RecintosVM(
     /** Un aviso que no tapa la lista (por ejemplo, no se pudo actualizar). Va ANTES del `init`: `cargar()` arranca ahí. */
     var aviso by mutableStateOf<String?>(null)
 
+    /** El aviso es por falta de señal (la pantalla lo dice con su propia tarjeta y deja «Reintentar»). */
+    var avisoSinSenal by mutableStateOf(false)
+        private set
+
+    /** La lista que se ve es la guardada de la última vez, no la de ahora. */
+    var deGuardada by mutableStateOf(false)
+        private set
+
+    /** Los eventos de cada recinto (ficha del recinto): se piden al abrirla, de uno en uno. */
+    val eventosDe = mutableStateMapOf<String, Carga<List<EventoDelRecinto>>>()
+
     init { cargar() }
 
     fun cargar() {
@@ -131,10 +157,46 @@ class RecintosVM(
             try {
                 val r = svc.recintos()
                 lista = Carga.Listo(r)
+                aviso = null
+                avisoSinSenal = false
+                deGuardada = false
+                if (guardada != null) withContext(Dispatchers.IO) { guardada.guardar(r) }
                 pintarMiniaturas(r)
             } catch (e: Exception) {
-                // Si ya había una lista, se queda a la vista y el aviso sale aparte; si no, pantalla de error.
-                if (lista is Carga.Listo) aviso = fallaDe(e).mensaje else lista = Carga.Fallo(fallaDe(e))
+                val falla = fallaDe(e)
+                if (lista is Carga.Listo) {
+                    // Si ya había una lista, se queda a la vista y el aviso sale aparte.
+                    aviso = falla.mensaje
+                    avisoSinSenal = falla.tipo == TipoFalla.SIN_SENAL
+                } else {
+                    // Sin lista en pantalla: la guardada de la última vez, si la hay y el problema no es de sesión o de permiso.
+                    val vieja = if (falla.tipo == TipoFalla.SESION || falla.tipo == TipoFalla.PERMISO) null
+                    else guardada?.let { withContext(Dispatchers.IO) { it.leer() } }
+                    if (vieja != null) {
+                        lista = Carga.Listo(vieja)
+                        aviso = falla.mensaje
+                        avisoSinSenal = falla.tipo == TipoFalla.SIN_SENAL
+                        deGuardada = true
+                        pintarMiniaturas(vieja)
+                    } else {
+                        lista = Carga.Fallo(falla)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Pide los eventos de un recinto para su ficha (una sola vez por visita; «Reintentar» lo vuelve a pedir). */
+    fun cargarEventos(recintoId: String, otraVez: Boolean = false) {
+        val actual = eventosDe[recintoId]
+        if (actual is Carga.Cargando && !otraVez && actual.texto == "pidiendo") return
+        if (actual is Carga.Listo && !otraVez) return
+        eventosDe[recintoId] = Carga.Cargando(texto = "pidiendo")
+        viewModelScope.launch {
+            try {
+                eventosDe[recintoId] = Carga.Listo(svc.eventosDelRecinto(recintoId))
+            } catch (e: Exception) {
+                eventosDe[recintoId] = Carga.Fallo(fallaDe(e))
             }
         }
     }

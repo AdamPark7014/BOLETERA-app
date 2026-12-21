@@ -1,6 +1,5 @@
 package mx.boletera.mobile.ui.recintos
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,14 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -38,30 +34,25 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
 import mx.boletera.mobile.data.BloqueoButaca
 import mx.boletera.mobile.data.CategoriaBloqueo
 import mx.boletera.mobile.data.EventoDelRecinto
-import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.ReglasBloqueo
 import mx.boletera.mobile.data.fechaDeVersion
-import mx.boletera.mobile.ui.LocalBt
-import mx.boletera.mobile.ui.LocalPiel
-import mx.boletera.mobile.ui.comun.BotonBT
-import mx.boletera.mobile.ui.comun.CampoBT
-import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.comun.HojaBT
 import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.Radio
-import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.seminegrita
-import mx.boletera.mobile.ui.comun.tnum
-import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraAdmin
-
-private fun lugares(n: Int): String = if (n == 1) "1 lugar" else "${FormatoEquipo.entero(n)} lugares"
+import mx.boletera.mobile.ui.v4.V4CampoForm
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4HojaModal
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.V4Segmentado
 
 private enum class HojaBloqueo { Bloquear, Liberar }
 
@@ -71,10 +62,10 @@ private enum class HojaBloqueo { Bloquear, Liberar }
  */
 @Composable
 internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val hayCambios = vm.historial.sinGuardar || vm.propuesta != null
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    Column(Modifier.fillMaxSize().background(c.bg)) {
         if (hayCambios) {
             V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
             VacioRec(
@@ -82,8 +73,8 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
                 if (vm.propuesta != null) "Hay una propuesta sin aplicar. Los bloqueos usan los lugares del mapa guardado."
                 else "Hay cambios sin guardar. Los bloqueos usan los lugares del mapa guardado.",
             ) {
-                if (vm.propuesta != null) BotonBT("Descartar la propuesta", vm::descartarPropuesta, anchoCompleto = false)
-                else BotonBT("Guardar borrador", { vm.guardar() }, cargando = vm.guardando, anchoCompleto = false)
+                if (vm.propuesta != null) BotonRec("Descartar la propuesta", vm::descartarPropuesta, anchoCompleto = false)
+                else BotonRec("Guardar borrador", { vm.guardar() }, habilitado = !vm.guardando, anchoCompleto = false)
                 vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
             }
             return@Column
@@ -91,7 +82,7 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
         when (val e = vm.eventos) {
             is Carga.Cargando -> {
                 V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
-                CargandoRec("Buscando los eventos de este recinto…", modifier = Modifier.padding(top = Esp.XL))
+                CargandoRec("Buscando los eventos de este recinto…", modifier = Modifier.padding(top = 32.dp))
             }
             is Carga.Fallo -> {
                 V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
@@ -117,18 +108,17 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
 
 @Composable
 private fun ColumnScope.ElegirEvento(eventos: List<EventoDelRecinto>, vm: EditorVM, onAtras: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     V4BarraAdmin("¿De qué evento?", subtitulo = vm.nombre, onAtras = onAtras)
     Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
-        verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Los lugares se bloquean para un solo evento; los demás no se tocan.", style = Tipo.Cuerpo, color = piel.tintaSuave)
+        Text("Los lugares se bloquean para un solo evento; los demás no se tocan.", style = V4Letra.Body, color = c.tx2)
         eventos.forEach { ev -> OpcionTarjeta(ev.titulo, fechaDeVersion(ev.empieza), elegida = false) { vm.elegirEvento(ev) } }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar: Boolean, onAtras: () -> Unit) {
     var modo by rememberSaveable { mutableStateOf(0) }
@@ -141,7 +131,7 @@ private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar
         barra = {
             V4BarraAdmin(
                 "Bloquear lugares", subtitulo = evento.titulo, onAtras = onAtras,
-                acciones = { if (puedeCambiar) BotonIcono(Ph.Table, "Cambiar de evento", habilitado = !ocupado) { vm.cambiarEvento() } },
+                acciones = { if (puedeCambiar) BotonRedondoRec(Ph.Table, "Cambiar de evento", { vm.cambiarEvento() }, habilitado = !ocupado) },
             )
         },
         lienzo = { m ->
@@ -160,15 +150,15 @@ private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar
                         onAcercarParaElegir = { vm.aviso = "Acerca el mapa para elegir lugares uno por uno." },
                     )
                 }
-                vm.aviso?.let { EtiquetaFlotante(it, Modifier.align(Alignment.TopCenter).padding(top = Esp.S, start = Esp.M, end = Esp.M), aviso = true) }
+                vm.aviso?.let { EtiquetaFlotante(it, Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 12.dp, end = 72.dp), aviso = true) }
             }
         },
         panel = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                    ChipOpcion("Bloquear", modo == 0, { modo = 0 }, Modifier.weight(1f))
-                    ChipOpcion("Bloqueados (${vm.bloqueos.size})", modo == 1, { modo = 1 }, Modifier.weight(1f))
-                }
+            PanelDeAbajo {
+                V4Segmentado(
+                    opciones = listOf("Bloquear", "Bloqueados (${vm.bloqueos.size})"), indice = modo, onElegir = { modo = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
                 vm.pensando?.let { PensandoRec(it.texto, it.desdeMs) }
                 if (modo == 0) PanelBloquear(vm, ocupado) { hoja = HojaBloqueo.Bloquear }
@@ -179,14 +169,14 @@ private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar
 
     when (hoja) {
         HojaBloqueo.Bloquear -> HojaMotivo(
-            titulo = "Bloquear ${lugares(vm.marcadas.size)}",
+            titulo = "Bloquear ${lugaresTexto(vm.marcadas.size)}",
             detalle = "Dejan de estar a la venta para «${evento.titulo}» hasta que los devuelvas.",
-            accion = "Bloquear ${lugares(vm.marcadas.size)}", conEtiqueta = true, ocupado = ocupado,
+            accion = "Bloquear ${lugaresTexto(vm.marcadas.size)}", conEtiqueta = true, ocupado = ocupado,
             onConfirmar = { motivo, cat, etiqueta -> vm.bloquear(motivo, cat, etiqueta) { ok -> if (ok) hoja = null } },
             onCerrar = { if (!ocupado) hoja = null },
         )
         HojaBloqueo.Liberar -> HojaMotivo(
-            titulo = "Devolver ${lugares(aLiberar.size)} a la venta",
+            titulo = "Devolver ${lugaresTexto(aLiberar.size)} a la venta",
             detalle = "Vuelven a estar disponibles para «${evento.titulo}».",
             accion = "Devolver a la venta", conEtiqueta = false, ocupado = ocupado,
             onConfirmar = { motivo, cat, _ ->
@@ -201,67 +191,68 @@ private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar
 
 @Composable
 private fun PanelBloquear(vm: EditorVM, ocupado: Boolean, onBloquear: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val n = vm.marcadas.size
-    Text(
-        if (n == 0) "Toca en el mapa los lugares que quieres apartar. Acerca el mapa para verlos uno por uno."
-        else "${lugares(n)} ${if (n == 1) "elegido" else "elegidos"}",
-        style = if (n == 0) Tipo.Cuerpo else Tipo.Cuerpo.seminegrita().tnum(), color = if (n == 0) piel.tintaSuave else piel.tinta,
-    )
-    BotonBT("Bloquear lugares", onBloquear, icono = Ph.Prohibit, habilitado = n > 0 && !ocupado)
-    if (n > 0) BotonBT("Quitar la selección", { vm.marcadas.clear() }, estilo = EstiloBoton.Texto, habilitado = !ocupado)
+    if (n == 0) {
+        Text("Toca en el mapa los lugares que quieres apartar. Acerca el mapa para verlos uno por uno.", style = V4Letra.Body, color = c.tx2)
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            Text(lugaresTexto(n), style = V4Letra.FigS, color = c.tx)
+            Text(if (n == 1) "elegido" else "elegidos", style = V4Letra.Body, color = c.tx2)
+        }
+    }
+    BotonRec("Bloquear lugares", onBloquear, icono = Ph.Prohibit, habilitado = n > 0 && !ocupado)
+    if (n > 0) BotonRec("Quitar la selección", { vm.marcadas.clear() }, estilo = V4EstiloBoton.Texto, habilitado = !ocupado)
 }
 
 @Composable
 private fun PanelBloqueados(vm: EditorVM, aLiberar: MutableList<String>, ocupado: Boolean, onLiberar: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val todos = vm.bloqueos
     if (todos.isEmpty()) {
-        Text("Este evento no tiene lugares bloqueados.", style = Tipo.Cuerpo, color = piel.tintaSuave)
+        Text("Este evento no tiene lugares bloqueados.", style = V4Letra.Body, color = c.tx2)
         return
     }
-    Text("Elige los que quieres devolver a la venta.", style = Tipo.Cuerpo, color = piel.tintaSuave)
+    Text("Elige los que quieres devolver a la venta.", style = V4Letra.Body, color = c.tx2)
     todos.take(60).forEach { b -> FilaBloqueo(b, b.id in aLiberar) { if (!aLiberar.remove(b.id)) aLiberar.add(b.id) } }
-    if (todos.size > 60) Text("y ${todos.size - 60} más. Elige todos para devolverlos juntos.", style = Tipo.Secundario, color = piel.tintaSuave)
-    Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-        BotonBT(
-            if (aLiberar.size == todos.size) "Quitar todos" else "Elegir todos (${todos.size})",
-            { if (aLiberar.size == todos.size) aLiberar.clear() else { aLiberar.clear(); aLiberar.addAll(todos.map { it.id }) } },
-            modifier = Modifier.weight(1f), estilo = EstiloBoton.Secundario, habilitado = !ocupado,
-        )
-    }
-    BotonBT("Devolver a la venta", onLiberar, habilitado = aLiberar.isNotEmpty() && !ocupado)
+    if (todos.size > 60) Text("y ${todos.size - 60} más. Elige todos para devolverlos juntos.", style = V4Letra.Label, color = c.tx2)
+    BotonRec(
+        if (aLiberar.size == todos.size) "Quitar todos" else "Elegir todos (${todos.size})",
+        { if (aLiberar.size == todos.size) aLiberar.clear() else { aLiberar.clear(); aLiberar.addAll(todos.map { it.id }) } },
+        estilo = V4EstiloBoton.Secundario, habilitado = !ocupado,
+    )
+    BotonRec("Devolver a la venta", onLiberar, habilitado = aLiberar.isNotEmpty() && !ocupado)
 }
 
 @Composable
 private fun FilaBloqueo(b: BloqueoButaca, elegido: Boolean, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    val bt = LocalBt.current
-    val forma = RoundedCornerShape(Radio.Campo)
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(V4Dim.RMd)
     val categoria = CategoriaBloqueo.entries.firstOrNull { it.clave == b.categoria }?.etiqueta ?: b.categoria
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(forma)
-            .background(if (elegido) bt.goldWash else bt.surface3)
-            .border(BorderStroke(if (elegido) 2.dp else 0.dp, if (elegido) piel.acento else androidx.compose.ui.graphics.Color.Transparent), forma)
+            .background(c.card2)
+            .border(1.dp, c.line2, forma)
+            .elegidoRec(elegido, c.oscuro, forma)
             .clickable(role = Role.Checkbox, onClick = onClick)
             .semantics { selected = elegido }
-            .padding(horizontal = Esp.M, vertical = Esp.S),
-        horizontalArrangement = Arrangement.spacedBy(Esp.M),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(listOfNotNull(b.etiqueta.ifBlank { null }, categoria).joinToString(" · "), style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
-            if (b.motivo.isNotBlank()) Text(b.motivo, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = 2)
+            Text(listOfNotNull(b.etiqueta.ifBlank { null }, categoria).joinToString(" · "), style = V4Letra.Strong, color = c.tx)
+            if (b.motivo.isNotBlank()) Text(b.motivo, style = V4Letra.Label, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (elegido) Icon(Ph.CheckCircleFill, "Elegido", tint = piel.acento, modifier = Modifier.size(24.dp))
+        if (elegido) V4Icono(V4Gl.CheckCircleFill, if (c.oscuro) V4Oro.C300 else V4Oro.C600, tam = 24.dp, descripcion = "Elegido")
     }
 }
 
-/** La hoja que pide categoría y motivo (mínimo 8 letras, igual que el servidor) antes de bloquear o devolver. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/** La hoja que pide categoría y motivo (mínimo 8 letras, igual que el servidor) antes de bloquear o devolver (maqueta 134). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HojaMotivo(
     titulo: String,
@@ -272,37 +263,38 @@ private fun HojaMotivo(
     onConfirmar: (motivo: String, categoria: CategoriaBloqueo, etiqueta: String) -> Unit,
     onCerrar: () -> Unit,
 ) {
-    val piel = LocalPiel.current
-    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val c = LocalV4.current
     var categoria by rememberSaveable { mutableStateOf(CategoriaBloqueo.CORTESIA.clave) }
     var motivo by rememberSaveable { mutableStateOf("") }
     var etiqueta by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    HojaBT(onCerrar = onCerrar, estado = estado) {
+    V4HojaModal(onCerrar = onCerrar) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(titulo, style = Tipo.Subtitulo, color = piel.tinta)
-            Text(detalle, style = Tipo.Cuerpo, color = piel.tintaSuave)
-            Text("Categoría", style = Tipo.Secundario, color = piel.tintaSuave)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-                CategoriaBloqueo.entries.forEach { c -> ChipOpcion(c.etiqueta, c.clave == categoria, { categoria = c.clave }) }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(titulo, style = V4Letra.Section, color = c.tx)
+                Text(detalle, style = V4Letra.Body, color = c.tx2)
+            }
+            Text("Categoría", style = V4Letra.LabelStrong, color = c.tx2)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CategoriaBloqueo.entries.forEach { cat -> ChipOpcion(cat.etiqueta, cat.clave == categoria, { categoria = cat.clave }) }
             }
             CampoLargo(
                 valor = motivo, onCambio = { motivo = it.take(300); error = null }, etiqueta = "Motivo (queda en el registro)",
                 minAlto = 96.dp, error = error,
             )
             if (conEtiqueta) {
-                CampoBT(
+                V4CampoForm(
                     etiqueta, { etiqueta = it.take(60) }, "Nota corta (opcional)",
                     teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 )
             }
-            BotonBT(accion, {
+            BotonRec(accion, {
                 if (!ReglasBloqueo.motivoValido(motivo)) error = "Escribe un motivo de al menos ${ReglasBloqueo.MOTIVO_MINIMO} letras."
                 else onConfirmar(motivo.trim(), CategoriaBloqueo.entries.first { it.clave == categoria }, etiqueta)
-            }, cargando = ocupado)
+            }, habilitado = !ocupado)
         }
     }
 }

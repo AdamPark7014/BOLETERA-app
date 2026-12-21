@@ -1072,34 +1072,78 @@ def admin(p: Pantalla) -> None:
         if n is None:
             raise RuntimeError("no vi la fila «Recintos y mapas»")
         p.tocar_nodo(n)
-        p.captura("recintos-lista", ["Nuevo recinto", "recinto", "Buscar por nombre o ciudad"], t=40, extra_espera=1.5)
+        # La lista (maquetas 122 y 137): en tableta horizontal y teléfono acostado trae ya la ficha del primer recinto a la derecha.
+        p.captura("recintos-lista", ["Nuevo recinto", "recinto", "Buscar"], t=40, extra_espera=1.5)
         p.volcar()
         fila = p.buscar("Foro Central")
         if not fila:
             fila = [x for x in p.visibles() if x.clickable and x.cy > 0.2 * p.H and x.cy < 0.9 * p.H and "recinto" not in nz(x.etiqueta)[:12]]
         if fila:
             p.tocar_nodo(fila[0])
-            p.captura("recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
-            if p.tocar("Más acciones", t=8, campo="desc"):
-                p.captura("recinto-mas-acciones", ["Ver en 3D", "Bloquear lugares", "Publicación"], t=10)
-                if p.tocar("Ver en 3D", t=8):
-                    ok3d = p.esperar("Recentrar el recinto", t=150, campo="desc")
-                    if ok3d:
-                        p.esperar_que_no("Cargando el recinto en 3D", t=60, campo="desc")
-                        time.sleep(4)
-                        sonda_3d(p, "recinto-3d")
-                    png = p.pantallazo()
-                    negro = p.negro(png)
-                    if p.hay("No pudimos abrir el 3D"):
-                        p.omitir("recinto-3d", "la app dice «No pudimos abrir el 3D»", png)
-                    elif not ok3d:
-                        p.omitir("recinto-3d", "nunca apareció «Recentrar el recinto»", png)
-                    elif negro is not None and negro > 0.93:
-                        p.omitir("recinto-3d", f"el lienzo 3D salió NEGRO ({negro:.0%})", png)
+            # La ficha del recinto (maquetas 123 y 137): su plano, «Ver plano» y «Ver en 3D», las cifras y los eventos.
+            p.captura("recinto-ficha", ["Ver plano", "Armar el mapa", "Eventos aquí", "El mapa"], t=40, extra_espera=2)
+            p.bajar(0.5)
+            p.captura("recinto-ficha-abajo", ["Eventos aquí", "El mapa", "Ningún evento próximo"], t=10)
+            p.al_inicio()
+            if p.tocar("Ver plano", t=10):
+                p.captura("recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
+                if p.tocar("Más acciones", t=8, campo="desc"):
+                    p.captura("recinto-mas-acciones", ["Ver en 3D", "Bloquear lugares", "Publicación"], t=10)
+                    if p.tocar("Armar otro mapa", t=8):
+                        p.captura("recinto-armar-mapa", ["Otro mapa", "Desde una plantilla", "Descríbelo con IA"], t=15)
+                        if p.tocar_si_hay("Descríbelo con IA"):
+                            p.captura("recinto-describir", ["Descríbela", "Crear con IA", "Ejemplos"], t=15)
+                            p.atras()
+                            time.sleep(1)
+                        if p.tocar_si_hay("Foto o PDF de un plano"):
+                            p.captura("recinto-plano-elegir", ["Desde un plano", "Tomar foto", "Elegir de la galería"], t=15)
+                            p.atras()
+                            time.sleep(1)
+                        if p.tocar("Desde una plantilla", t=8):
+                            p.captura("recinto-plantilla", ["Plantilla", "Ver cómo queda", "Teatro"], t=15)
+                            if p.tocar("Ver cómo queda", t=8):
+                                # La propuesta en vista previa: el servidor no guarda nada hasta que se confirma.
+                                p.captura("recinto-propuesta", ["Usar y guardar", "Descartar", "Propuesta"], t=90, extra_espera=2)
+                                p.tocar_si_hay("Descartar")
+                                time.sleep(1.5)
                     else:
-                        p.guardar("recinto-3d", png)
+                        p.atras()
+                if p.tocar("Más acciones", t=8, campo="desc"):
+                    if p.tocar("Ver en 3D", t=8):
+                        ok3d = p.esperar("Recentrar el recinto", t=150, campo="desc")
+                        if ok3d:
+                            p.esperar_que_no("Cargando el recinto en 3D", t=60, campo="desc")
+                            time.sleep(4)
+                            sonda_3d(p, "recinto-3d")
+                        png = p.pantallazo()
+                        negro = p.negro(png)
+                        if p.hay("No pudimos abrir el 3D"):
+                            p.omitir("recinto-3d", "la app dice «No pudimos abrir el 3D»", png)
+                        elif not ok3d:
+                            p.omitir("recinto-3d", "nunca apareció «Recentrar el recinto»", png)
+                        elif negro is not None and negro > 0.93:
+                            p.omitir("recinto-3d", f"el lienzo 3D salió NEGRO ({negro:.0%})", png)
+                        else:
+                            p.guardar("recinto-3d", png)
+                        p.atras()
+                        time.sleep(1)
+                # Bloquear lugares (maquetas 133 y 134): primero el evento, luego el plano con la selección y el motivo.
+                if p.tocar("Más acciones", t=8, campo="desc") and p.tocar("Bloquear lugares", t=8):
+                    p.captura("recinto-bloquear-evento", ["¿De qué evento?", "Sin eventos vigentes", "Bloquear lugares", "Bloqueados"], t=40, extra_espera=1.5)
+                    p.volcar()
+                    hay_evento = [x for x in p.visibles() if x.clickable and "evento" not in nz(x.etiqueta)[:6] and 0.2 * p.H < x.cy < 0.8 * p.H]
+                    if p.hay("¿De qué evento?") and hay_evento:
+                        p.tocar_nodo(hay_evento[0])
+                        p.captura("recinto-bloquear", ["Bloqueados (", "Bloquear lugares", "Toca en el mapa"], t=40, extra_espera=2)
                     p.atras()
                     time.sleep(1)
+            else:
+                p.omitir("recinto-editor", "no vi «Ver plano» en la ficha", p.pantallazo())
+            # Pantalla de «Nuevo recinto» (solo el formulario: no se crea nada).
+            if p.tocar_si_hay("Nuevo recinto"):
+                p.captura("recinto-nuevo", ["Nuevo recinto", "Nombre del recinto", "Crear recinto"], t=15)
+                p.atras()
+                time.sleep(1)
         else:
             p.omitir("recinto-editor", "no vi ningún recinto en la lista", p.pantallazo())
         al_centro()

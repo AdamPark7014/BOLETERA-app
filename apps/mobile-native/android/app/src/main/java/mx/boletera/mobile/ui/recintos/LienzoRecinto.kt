@@ -44,8 +44,10 @@ import mx.boletera.mobile.data.MapaRecinto
 import mx.boletera.mobile.data.SeccionMapa
 import mx.boletera.mobile.data.TipoEscenario
 import mx.boletera.mobile.data.areaConSigno
-import mx.boletera.mobile.ui.LocalBt
-import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.v4Sombra
+import androidx.compose.foundation.border
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Tipo
@@ -116,8 +118,7 @@ fun LienzoRecinto(
     onButaca: (zonaId: String, butacaId: String, etiqueta: String) -> Unit = { _, _, _ -> },
     onAcercarParaElegir: () -> Unit = {},
 ) {
-    val piel = LocalPiel.current
-    val bt = LocalBt.current
+    val c4 = LocalV4.current
     val densidad = LocalDensity.current
     val d = densidad.density
     val medidor = rememberTextMeasurer()
@@ -127,7 +128,7 @@ fun LienzoRecinto(
     BoxWithConstraints(
         modifier
             .clip(RoundedCornerShape(0.dp))
-            .background(piel.fondo),
+            .background(c4.card),
     ) {
         val ancho = with(densidad) { maxWidth.toPx() }
         val alto = with(densidad) { maxHeight.toPx() }
@@ -191,11 +192,11 @@ fun LienzoRecinto(
             pintar(
                 vista = vista, c = camara, ancho = ancho, alto = alto, d = d, verButacas = verButacas,
                 zonaElegida = zonaElegida, marcadas = butacasMarcadas, bloqueadas = butacasBloqueadas,
-                tinta = piel.tinta, acento = piel.acento, escenarioRelleno = bt.surface4, escenarioBorde = bt.controlLine,
-                peligro = bt.danger, fondo = piel.fondo,
+                tinta = c4.tx, acento = if (c4.oscuro) V4Oro.C300 else V4Oro.C500, escenarioRelleno = c4.bg2, escenarioBorde = c4.line2,
+                peligro = c4.bad, fondo = c4.card,
             )
             // Rótulos: el nombre de cada zona cuando cabe, y el escenario.
-            val estiloZona = Tipo.Etiqueta.copy(color = bt.text1)
+            val estiloZona = Tipo.Etiqueta.copy(color = c4.tx)
             for (s in mapa.secciones) {
                 val nombre = vista.nombres[s.id] ?: continue
                 val w = s.limites.ancho * camara.escala
@@ -210,15 +211,21 @@ fun LienzoRecinto(
                 val x = mundoAPantallaX(camara, e.cx, ancho)
                 val y = mundoAPantallaY(camara, e.cy, alto)
                 val texto = if (e.tipo == TipoEscenario.CANCHA) "CANCHA" else "ESCENARIO"
-                val r = medidor.measure(texto, Tipo.Etiqueta.copy(color = bt.text2), softWrap = false, maxLines = 1)
+                val r = medidor.measure(texto, Tipo.Etiqueta.copy(color = c4.tx3), softWrap = false, maxLines = 1)
                 if (e.ancho * camara.escala > r.size.width + 8f * d) drawText(r, topLeft = Offset(x - r.size.width / 2f, y - r.size.height / 2f))
             }
         }
 
         if (controles) {
+            val formaControles = RoundedCornerShape(20.dp)
             Column(
-                Modifier.align(Alignment.BottomEnd).padding(Esp.S),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Esp.S),
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(12.dp)
+                    .v4Sombra(2, formaControles)
+                    .clip(formaControles)
+                    .background(c4.card)
+                    .border(1.dp, c4.line, formaControles),
             ) {
                 BotonLienzo(Ph.Plus, "Acercar") {
                     val a = camaraPropia ?: enc
@@ -236,16 +243,14 @@ fun LienzoRecinto(
 
 @Composable
 private fun BotonLienzo(icono: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, onClick: () -> Unit) {
-    val bt = LocalBt.current
+    val c4 = LocalV4.current
     Box(
         Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(bt.surface3)
             .clickable(onClickLabel = descripcion) { onClick() }
             .semantics { role = Role.Button; contentDescription = descripcion },
         contentAlignment = Alignment.Center,
-    ) { Icon(icono, contentDescription = null, tint = bt.text1, modifier = Modifier.size(22.dp)) }
+    ) { Icon(icono, contentDescription = null, tint = c4.tx, modifier = Modifier.size(22.dp)) }
 }
 
 /* ── ¿Qué se tocó? ── */

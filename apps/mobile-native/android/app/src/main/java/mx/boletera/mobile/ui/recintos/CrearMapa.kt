@@ -1,73 +1,109 @@
 package mx.boletera.mobile.ui.recintos
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.LimitesAforo
 import mx.boletera.mobile.data.PlantillaMapa
 import mx.boletera.mobile.data.TipoPlano
-import mx.boletera.mobile.ui.LocalBt
-import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comprador.rememberDictado
-import mx.boletera.mobile.ui.comun.BotonBT
-import mx.boletera.mobile.ui.comun.CampoBT
-import mx.boletera.mobile.ui.comun.DatosFila
-import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.comun.GrupoBT
 import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.Radio
-import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.seminegrita
-import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraAdmin
+import mx.boletera.mobile.ui.v4.V4CampoForm
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4IconoVector
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.V4PieDeCrear
+import mx.boletera.mobile.ui.v4.V4Tarjeta
 
-/* Las tres maneras de crear el mapa de un recinto: plantilla, descripción (escrita o dictada) y foto o PDF de un plano. */
+/* Las tres maneras de crear el mapa de un recinto: plantilla, descripción (escrita o dictada) y foto o PDF de un plano (maquetas 124 a 129). */
+
+/** Una de las tres entradas de «Crear el mapa»: cuadro de ícono con su tono, título, frase y flecha. */
+@Composable
+private fun EntradaDeMapa(
+    titulo: String,
+    detalle: String,
+    icono: ImageVector,
+    tinte: Color,
+    fondo: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    extra: (@Composable () -> Unit)? = null,
+) {
+    val c = LocalV4.current
+    V4Tarjeta(modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onClick, etiquetaDeToque = titulo, relleno = androidx.compose.foundation.layout.PaddingValues(18.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            CuadroDeIcono(icono, tinte, fondo, tam = 56.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titulo, style = V4Letra.Section, color = c.tx)
+                Text(detalle, style = V4Letra.Label, color = c.tx2)
+            }
+            V4Icono(V4Gl.CaretRight, c.tx3, tam = 18.dp)
+        }
+        if (extra != null) {
+            Spacer(Modifier.height(14.dp))
+            extra()
+        }
+    }
+}
 
 /** El menú de entrada. `reemplaza` = el recinto ya tiene mapa y lo que se elija lo sustituye (se confirma antes). */
 @Composable
@@ -79,24 +115,32 @@ fun CrearMapaMenu(
     onAtras: (() -> Unit)?,
     nombre: String,
 ) {
-    val piel = LocalPiel.current
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    val c = LocalV4.current
+    Column(Modifier.fillMaxSize().background(c.bg)) {
         V4BarraAdmin(if (reemplaza) "Otro mapa" else "Crear el mapa", subtitulo = nombre, onAtras = onAtras)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
                 if (reemplaza) "Elige cómo armar el nuevo mapa. Antes de reemplazar el actual te pedimos confirmar; lo de hoy queda en el historial para deshacer."
                 else "Este recinto todavía no tiene mapa. Elige cómo armarlo: después lo ajustas con la IA.",
-                style = Tipo.Cuerpo, color = piel.tintaSuave,
+                style = V4Letra.Body, color = c.tx2,
             )
-            GrupoBT(
-                filas = listOf(
-                    DatosFila("Desde una plantilla", Ph.SquaresFour, "Arena, teatro, estadio o festival", onClick = onPlantilla),
-                    DatosFila("Descríbela con IA", Ph.Sparkle, "Escribe o dicta cómo es la sala", onClick = onDescribir),
-                    DatosFila("Foto o PDF de un plano", Ph.Camera, "La IA lee las zonas del dibujo", onClick = onPlano),
-                ),
+            EntradaDeMapa("Foto o PDF de un plano", "La IA lee las zonas del dibujo", Ph.Camera, c.info, c.infoBg, onPlano)
+            EntradaDeMapa("Descríbelo con IA", "Escribe o dicta cómo es la sala", Ph.Sparkle, c.goldText, if (c.oscuro) V4Oro.C300.copy(alpha = 0.16f) else V4Oro.C100, onDescribir)
+            EntradaDeMapa(
+                "Desde una plantilla", "Arena, teatro, estadio o festival", Ph.SquaresFour, c.ok, c.okBg, onPlantilla,
+                extra = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlantillaMapa.entries.forEach { p ->
+                            Box(
+                                Modifier.weight(1f).heightIn(min = 36.dp).clip(RoundedCornerShape(V4Dim.RSm)).background(c.bg2),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(p.nombre, style = V4Letra.Meta, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                },
             )
         }
     }
@@ -108,23 +152,50 @@ fun CrearMapaMenu(
 private const val AVISO_VISTA_PREVIA = "Verás el mapa nuevo como propuesta. No se guarda hasta que lo confirmes."
 private const val AVISO_VISTA_PREVIA_REEMPLAZA = "Verás el mapa nuevo como propuesta. El mapa de hoy no cambia hasta que lo confirmes."
 
+/** Una opción a elegir (radio) en forma de tarjeta: elegida = filo y baño champaña. */
+@Composable
+fun OpcionTarjeta(titulo: String, detalle: String?, elegida: Boolean, onClick: () -> Unit) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(V4Dim.RLg)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .clip(forma)
+            .background(c.card)
+            .border(1.dp, c.line2, forma)
+            .elegidoRec(elegida, c.oscuro, forma)
+            .clickable(onClick = onClick, role = Role.RadioButton)
+            .semantics { selected = elegida }
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = V4Letra.Strong, color = c.tx)
+            if (detalle != null) Text(detalle, style = V4Letra.Label, color = c.tx2)
+        }
+        if (elegida) V4Icono(V4Gl.CheckCircleFill, if (c.oscuro) V4Oro.C300 else V4Oro.C600, tam = 24.dp, descripcion = "Elegida")
+    }
+}
+
 @Composable
 fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     var elegida by rememberSaveable { mutableStateOf(PlantillaMapa.TEATRO.clave) }
     var aforo by rememberSaveable { mutableStateOf(FormatoEquipo.entero(PlantillaMapa.TEATRO.aforoSugerido)) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val plantilla = PlantillaMapa.entries.first { it.clave == elegida }
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    Column(Modifier.fillMaxSize().background(c.bg)) {
         V4BarraAdmin("Plantilla", subtitulo = "Un punto de partida real", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
-            Ocupado(vm)
+            Ocupado(vm, "La IA está armando la plantilla…")
             return@Column
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PlantillaMapa.entries.forEach { p ->
                 OpcionTarjeta(p.nombre, p.detalle, p.clave == elegida) {
@@ -133,16 +204,18 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
                     error = null
                 }
             }
-            CampoBT(
-                aforo, { aforo = it.filter { c -> c.isDigit() || c == ',' || c == ' ' }; error = null }, "Lugares",
-                error = error, ayuda = "Sugerido para ${plantilla.nombre.lowercase()}: ${FormatoEquipo.entero(plantilla.aforoSugerido)}. Puedes cambiarlo.",
+            V4CampoForm(
+                valor = aforo, onCambio = { aforo = it.filter { ch -> ch.isDigit() || ch == ',' || ch == ' ' }; error = null },
+                etiqueta = "Lugares", error = error,
+                ayuda = "Sugerido para ${plantilla.nombre.lowercase()}: ${FormatoEquipo.entero(plantilla.aforoSugerido)}. Puedes cambiarlo.",
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                modifier = Modifier.padding(top = 4.dp),
             )
             AvisoLinea(if (reemplaza) AVISO_VISTA_PREVIA_REEMPLAZA else AVISO_VISTA_PREVIA)
             vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M)) {
-            BotonBT("Ver cómo queda", {
+        V4PieDeCrear {
+            BotonRec("Ver cómo queda", {
                 val n = LimitesAforo.leer(aforo)
                 if (n == null) error = LimitesAforo.mensaje() else vm.aplicarPlantilla(plantilla, n)
             })
@@ -150,40 +223,18 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
     }
 }
 
-/** Una opción a elegir (radio) en forma de tarjeta de 56 dp o más. */
+/** Mientras la IA o el motor trabajan: dice qué hace, cuántos segundos lleva y deja cancelar. Nunca una barra inventada. */
 @Composable
-fun OpcionTarjeta(titulo: String, detalle: String?, elegida: Boolean, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(Radio.Tarjeta)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clip(forma)
-            .background(piel.superficie)
-            .border(BorderStroke(if (elegida) 2.dp else 1.dp, if (elegida) piel.acento else piel.borde), forma)
-            .clickable(onClick = onClick, role = Role.RadioButton)
-            .semantics { selected = elegida }
-            .padding(Esp.M),
-        horizontalArrangement = Arrangement.spacedBy(Esp.M),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(titulo, style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
-            if (detalle != null) Text(detalle, style = Tipo.Secundario, color = piel.tintaSuave)
-        }
-        if (elegida) Icon(Ph.CheckCircleFill, "Elegida", tint = piel.acento, modifier = Modifier.size(24.dp))
-    }
-}
-
-@Composable
-private fun Ocupado(vm: EditorVM) {
+private fun Ocupado(vm: EditorVM, titulo: String) {
+    val c = LocalV4.current
     val p = vm.pensando
-    Column(Modifier.fillMaxSize().padding(V4Dim.Pad), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().padding(V4Dim.Pad), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(titulo, style = V4Letra.Section, color = c.tx, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
         if (p != null) PensandoRec(p.texto, p.desdeMs, alCancelar = vm::cancelarTrabajo)
         val prog = vm.progresoDescarga
         if (prog != null && prog.first > 0) {
-            Spacer(Modifier.height(Esp.M))
+            Spacer(Modifier.height(16.dp))
             CargandoRec("Recibiendo el mapa nuevo", prog.first, prog.second)
         }
     }
@@ -199,7 +250,7 @@ private val EJEMPLOS = listOf(
 
 @Composable
 fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     var texto by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var sinDictado by remember { mutableStateOf(false) }
@@ -208,15 +259,15 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
         noDisponible = { sinDictado = true },
     )
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    Column(Modifier.fillMaxSize().background(c.bg)) {
         V4BarraAdmin("Descríbela", subtitulo = "La IA entiende la sala y el motor la dibuja", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
-            Ocupado(vm)
+            Ocupado(vm, "La IA está dibujando la sala…")
             return@Column
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             CampoLargo(
                 valor = texto, onCambio = { texto = it.take(1500); error = null },
@@ -224,36 +275,20 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
                 minAlto = 140.dp, error = error, alDictar = dictar,
             )
             if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe la descripción con el teclado.")
-            Text("Ejemplos", style = Tipo.Secundario, color = piel.tintaSuave)
-            FlujoChips(EJEMPLOS) { texto = it; error = null }
+            Text("Ejemplos", style = V4Letra.LabelStrong, color = c.tx2, modifier = Modifier.padding(top = 4.dp))
+            EJEMPLOS.forEach { ejemplo ->
+                V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RLg, onClick = { texto = ejemplo; error = null }, etiquetaDeToque = "Usar este ejemplo", relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
+                    Text(ejemplo, style = V4Letra.Body, color = c.tx)
+                }
+            }
             AvisoLinea(if (reemplaza) AVISO_VISTA_PREVIA_REEMPLAZA else AVISO_VISTA_PREVIA)
             vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M)) {
-            BotonBT("Crear con IA", {
+        V4PieDeCrear {
+            BotonRec("Crear con IA", {
                 if (texto.trim().length < 8) error = "Cuéntanos un poco más: tipo de sala y cuántos lugares."
                 else vm.describirSala(texto.trim())
             }, icono = Ph.Sparkle)
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FlujoChips(opciones: List<String>, onElegir: (String) -> Unit) {
-    val bt = LocalBt.current
-    val piel = LocalPiel.current
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-        opciones.forEach { o ->
-            Box(
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(Radio.Chip))
-                    .background(bt.surface3)
-                    .clickable(onClickLabel = "Usar este ejemplo") { onElegir(o) }
-                    .padding(horizontal = Esp.M, vertical = Esp.S),
-                contentAlignment = Alignment.CenterStart,
-            ) { Text(o, style = Tipo.Secundario, color = piel.tinta) }
         }
     }
 }
@@ -264,45 +299,27 @@ fun CampoLargo(
     valor: String,
     onCambio: (String) -> Unit,
     etiqueta: String,
-    minAlto: androidx.compose.ui.unit.Dp,
+    minAlto: Dp,
     modifier: Modifier = Modifier,
     error: String? = null,
     alDictar: (() -> Unit)? = null,
 ) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(Radio.Campo)
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.Mini + 2.dp)) {
-        Text(etiqueta, style = Tipo.Secundario, color = piel.tintaSuave)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = minAlto)
-                .clip(forma)
-                .background(piel.superficie)
-                .border(BorderStroke(if (error != null) 2.dp else 1.dp, if (error != null) piel.peligro else piel.tintaSuave.copy(alpha = 0.4f)), forma)
-                .padding(Esp.M),
-        ) {
-            BasicTextField(
-                value = valor,
-                onValueChange = onCambio,
-                textStyle = Tipo.Cuerpo.copy(color = piel.tinta),
-                cursorBrush = SolidColor(piel.acento),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
-                modifier = Modifier.fillMaxWidth().padding(end = if (alDictar != null) 48.dp else 0.dp).heightIn(min = minAlto - Esp.L),
-            )
-            if (alDictar != null) {
-                Box(Modifier.align(Alignment.TopEnd)) { BotonIcono(Ph.Microphone, "Dictar con la voz", onClick = alDictar) }
-            }
-        }
-        if (error != null) Text(error, style = Tipo.Secundario, color = piel.peligro)
-    }
+    val lineas = (minAlto.value / 30f).toInt().coerceIn(3, 8)
+    V4CampoForm(
+        valor = valor, onCambio = onCambio, etiqueta = etiqueta, modifier = modifier.fillMaxWidth(), error = error,
+        lineas = lineas, lineasMax = 12,
+        teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
+        derechaDeEtiqueta = if (alDictar != null) {
+            { BotonRedondoRec(Ph.Microphone, "Dictar con la voz", alDictar, tam = 40.dp) }
+        } else null,
+    )
 }
 
 /* ── Foto o PDF de un plano ── */
 
 @Composable
-fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit) {
-    val piel = LocalPiel.current
+fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit, onDescribir: () -> Unit = {}) {
+    val c = LocalV4.current
     var plano by remember { mutableStateOf<PlanoElegido?>(null) }
     var preparando by remember { mutableStateOf(false) }
     var errorArchivo by remember { mutableStateOf<String?>(null) }
@@ -320,67 +337,137 @@ fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit) {
         alPreparar = { preparando = it },
     )
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    Column(Modifier.fillMaxSize().background(c.bg)) {
         V4BarraAdmin("Desde un plano", subtitulo = "Foto, captura o PDF del recinto", onAtras = onAtras.takeIf { vm.ocupado == null })
+        val p = plano
         if (vm.ocupado != null) {
-            Ocupado(vm)
+            LeyendoPlano(vm, p)
             return@Column
         }
+        val falla = vm.falla
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val p = plano
             if (p == null) {
-                Text("Fotografía el plano en papel, elige una imagen o un PDF. La IA lee las zonas y el motor dibuja el mapa con el aforo exacto que le des.", style = Tipo.Cuerpo, color = piel.tintaSuave)
-                BotonBT("Tomar foto", selectores.tomarFoto, estilo = EstiloBoton.Secundario, icono = Ph.Camera, habilitado = !preparando)
-                BotonBT("Elegir de la galería", selectores.galeria, estilo = EstiloBoton.Secundario, icono = Ph.MapTrifold, habilitado = !preparando)
-                BotonBT("Elegir un PDF o archivo", selectores.archivo, estilo = EstiloBoton.Secundario, icono = Ph.FileText, habilitado = !preparando)
-                if (preparando) Text("Preparando el archivo…", style = Tipo.Secundario, color = piel.tintaSuave)
+                Text(
+                    "Fotografía el plano en papel, elige una imagen o un PDF. La IA lee las zonas y el motor dibuja el mapa con el aforo exacto que le des.",
+                    style = V4Letra.Body, color = c.tx2,
+                )
+                EntradaDeMapa("Tomar foto", "Con la cámara, de frente y con buena luz", Ph.Camera, c.info, c.infoBg, selectores.tomarFoto)
+                EntradaDeMapa("Elegir de la galería", "Una foto o una captura del plano", Ph.MapTrifold, c.goldText, if (c.oscuro) V4Oro.C300.copy(alpha = 0.16f) else V4Oro.C100, selectores.galeria)
+                EntradaDeMapa("Elegir un PDF o archivo", "El plano que te mandó el recinto", Ph.FileText, c.ok, c.okBg, selectores.archivo)
+                if (preparando) Text("Preparando el archivo…", style = V4Letra.Label, color = c.tx2)
             } else {
-                TarjetaPlano(p, onQuitar = { plano = null })
-                CampoBT(
-                    aforo, { aforo = it.filter { c -> c.isDigit() || c == ',' || c == ' ' }; errorAforo = null }, "¿Cuántos lugares tiene?",
-                    error = errorAforo, ayuda = "De ${FormatoEquipo.entero(LimitesAforo.MINIMO)} a ${FormatoEquipo.entero(LimitesAforo.MAXIMO)}. El mapa queda con este aforo exacto.",
-                    teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                )
-                CampoLargo(
-                    valor = notas, onCambio = { notas = it.take(1500) }, etiqueta = "Notas para la IA (opcional)",
-                    minAlto = 96.dp, alDictar = dictar,
-                )
-                if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe las notas con el teclado.")
+                TarjetaPlano(p, onQuitar = { plano = null; vm.falla = null }, difuminada = falla != null)
+                if (falla != null) {
+                    ErrorDeLectura(falla)
+                } else {
+                    V4CampoForm(
+                        valor = aforo, onCambio = { aforo = it.filter { ch -> ch.isDigit() || ch == ',' || ch == ' ' }; errorAforo = null },
+                        etiqueta = "¿Cuántos lugares tiene?", error = errorAforo,
+                        ayuda = "De ${FormatoEquipo.entero(LimitesAforo.MINIMO)} a ${FormatoEquipo.entero(LimitesAforo.MAXIMO)}. El mapa queda con este aforo exacto.",
+                        teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    )
+                    CampoLargo(
+                        valor = notas, onCambio = { notas = it.take(1500) }, etiqueta = "Notas para la IA (opcional)",
+                        minAlto = 96.dp, alDictar = dictar,
+                    )
+                    if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe las notas con el teclado.")
+                }
             }
             errorArchivo?.let { AvisoLinea(it, peligro = true) }
-            vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
         }
-        if (plano != null) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M)) {
-                BotonBT("Leer el plano", {
-                    val n = LimitesAforo.leer(aforo)
-                    if (n == null) errorAforo = LimitesAforo.mensaje()
-                    else plano?.let { vm.leerPlano(it.urlDeDatos(), n, notas) }
-                }, icono = Ph.Sparkle)
+        if (p != null) {
+            V4PieDeCrear {
+                if (falla != null) {
+                    // La lectura falló: otra foto, o contar cómo es la sala (la ruta sin plano).
+                    BotonRec("Elegir otra foto", { plano = null; vm.falla = null }, icono = Ph.Camera)
+                    BotonRec("Descríbela con IA", { vm.falla = null; onDescribir() }, estilo = V4EstiloBoton.Suave, icono = Ph.Sparkle)
+                } else {
+                    BotonRec("Leer el plano", {
+                        val n = LimitesAforo.leer(aforo)
+                        if (n == null) errorAforo = LimitesAforo.mensaje()
+                        else plano?.let { vm.leerPlano(it.urlDeDatos(), n, notas) }
+                    }, icono = Ph.Sparkle)
+                }
             }
         }
     }
 }
 
+/** El error de la lectura (maqueta 129): una tarjeta rosa con lo que pasó y qué probar. Sin señal o sin sesión, dice eso. */
 @Composable
-private fun TarjetaPlano(p: PlanoElegido, onQuitar: () -> Unit) {
-    val piel = LocalPiel.current
+private fun ErrorDeLectura(falla: Falla) {
+    val c = LocalV4.current
+    val propia = falla.tipo == TipoFalla.OTRA
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(V4Dim.RXl)).background(c.badBg).padding(horizontal = 18.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        V4Icono(V4Gl.WarningCircleFill, c.bad, tam = 24.dp, modifier = Modifier.padding(top = 1.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                if (propia) "No pudimos leer las zonas del plano. Prueba con una foto más clara o cuéntanos cómo es la sala." else falla.mensaje,
+                style = V4Letra.Strong, color = c.bad,
+            )
+            if (propia && falla.mensaje.isNotBlank()) Text(falla.mensaje, style = V4Letra.Label, color = c.bad)
+        }
+    }
+}
+
+/** «Leyendo el plano» (maqueta 127): el plano con una línea champaña que lo barre, los segundos que van y «Cancelar». */
+@Composable
+private fun LeyendoPlano(vm: EditorVM, plano: PlanoElegido?) {
+    val c = LocalV4.current
+    val p = vm.pensando
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(V4Dim.RXl)).background(c.card).border(1.dp, c.line, RoundedCornerShape(V4Dim.RXl)),
+        ) {
+            val b = plano?.vistaPrevia
+            if (b != null) Image(b.asImageBitmap(), "El plano que se está leyendo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { V4IconoVector(Ph.FileText, c.tx3, tam = 40.dp) }
+            val alto = maxHeight
+            val t = rememberInfiniteTransition(label = "barrido")
+            val avance by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Reverse), label = "avance")
+            val oro = if (c.oscuro) V4Oro.C300 else V4Oro.C500
+            Box(
+                Modifier.fillMaxWidth().height(36.dp).offset(y = (alto - 36.dp) * avance)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, oro.copy(alpha = 0.30f), Color.Transparent))),
+            )
+            Box(Modifier.fillMaxWidth().height(2.dp).offset(y = (alto - 2.dp) * avance).background(oro))
+        }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Leyendo el plano", style = V4Letra.Section, color = c.tx, modifier = Modifier.semantics { heading() })
+            Text("Tarda unos 30 segundos.", style = V4Letra.Body, color = c.tx2)
+        }
+        if (p != null) PensandoRec(p.texto, p.desdeMs, alCancelar = vm::cancelarTrabajo)
+        val prog = vm.progresoDescarga
+        if (prog != null && prog.first > 0) CargandoRec("Recibiendo el mapa nuevo", prog.first, prog.second)
+    }
+}
+
+@Composable
+private fun TarjetaPlano(p: PlanoElegido, onQuitar: () -> Unit, difuminada: Boolean = false) {
+    val c = LocalV4.current
     val tipo = if (p.tipo == TipoPlano.PDF) "PDF" else "Imagen"
-    TarjetaRec {
-        Row(Modifier.padding(Esp.M), horizontalArrangement = Arrangement.spacedBy(Esp.M), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(width = 96.dp, height = 72.dp).clip(RoundedCornerShape(Radio.Campo)).background(LocalBt.current.surface3), contentAlignment = Alignment.Center) {
+    TarjetaRec(Modifier.alpha(if (difuminada) 0.6f else 1f)) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 96.dp, height = 72.dp).clip(RoundedCornerShape(V4Dim.RSm)).background(c.bg2), contentAlignment = Alignment.Center) {
                 val b = p.vistaPrevia
                 if (b != null) Image(b.asImageBitmap(), "Vista previa del plano", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else Icon(Ph.FileText, null, tint = LocalBt.current.text3)
+                else V4IconoVector(Ph.FileText, c.tx3, tam = 28.dp)
             }
             Column(Modifier.weight(1f)) {
-                Text(p.nombre, style = Tipo.Cuerpo.seminegrita(), color = piel.tinta, maxLines = 2)
-                Text("$tipo · ${formatoMB(p.peso)}", style = Tipo.Secundario, color = piel.tintaSuave)
+                Text(p.nombre, style = V4Letra.Strong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("$tipo · ${formatoMB(p.peso)}", style = V4Letra.Label, color = c.tx2)
             }
-            BotonBT("Quitar", onQuitar, estilo = EstiloBoton.Texto, anchoCompleto = false)
+            BotonRec("Quitar", onQuitar, estilo = V4EstiloBoton.Texto, anchoCompleto = false, alto = 44.dp)
         }
     }
 }
