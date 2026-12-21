@@ -1,8 +1,10 @@
 import Charts
 import SwiftUI
 
-// «Hoy» v2 (Noche / Marfil): lo vendido contra ayer A ESTA HORA con la línea acumulada, lo que hay que atender, las alertas, las
-// cuatro cifras de siempre y los canales. Cada cifra abre su lista de órdenes ya filtrada. Se refresca sola cada 30 s.
+// «Hoy» v2 (Noche / Marfil): lo vendido contra ayer A ESTA HORA con la línea acumulada, las alertas, las cifras (Órdenes, Boletos y
+// Ticket promedio en un renglón plano, y el Neto debajo), los canales, lo que hay que atender y los eventos en riesgo. Rediseño
+// 11 (20-12-2026): sin cajas dentro de cajas; Por atender baja al final, como en la maqueta. Cada cifra abre su lista de órdenes ya
+// filtrada. Se refresca sola cada 30 s.
 //
 // Dos modelos: `AdminHoyV2Modelo` (hoy, por hora, pendientes y alertas) y `AdminHoyModelo` (7 y 30 días, neto, canales y ritmo).
 
@@ -306,7 +308,6 @@ struct AdminHoyV2View: View {
                 if !alertasPendientes.isEmpty {
                     AdminAlertasTarjeta(alertas: alertasPendientes) { alertasAbiertas = true }
                 }
-                AdminPorAtenderGrupo(pendientes: datos.pendientes, hayAlertas: !alertasPendientes.isEmpty, alVerOrdenes: alVerOrdenes)
                 AdminKpisRejilla(
                     datos: AdminHoyV2Vista.kpis(periodo: .hoy, datos: datos, resumen: modelo.resumen.valor),
                     alVerOrdenes: alVerOrdenes)
@@ -328,9 +329,6 @@ struct AdminHoyV2View: View {
                 if !alertasPendientes.isEmpty {
                     AdminAlertasTarjeta(alertas: alertasPendientes) { alertasAbiertas = true }
                 }
-                if let datos = vivo.hoy.valor {
-                    AdminPorAtenderGrupo(pendientes: datos.pendientes, hayAlertas: !alertasPendientes.isEmpty, alVerOrdenes: alVerOrdenes)
-                }
                 AdminKpisRejilla(
                     datos: AdminHoyV2Vista.kpis(periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: resumen),
                     alVerOrdenes: alVerOrdenes)
@@ -339,12 +337,16 @@ struct AdminHoyV2View: View {
         bloquesComunes
     }
 
-    /// Canales y eventos en riesgo: salen debajo en los tres periodos, solo cuando ya llegaron.
+    /// Canales, lo que hay por atender y eventos en riesgo: salen debajo en los tres periodos, solo cuando ya llegaron. «Por atender»
+    /// viene del tablero de hoy (`vivo`), igual en 7 y 30 días: lo pendiente no depende del periodo.
     @ViewBuilder private var bloquesComunes: some View {
         let canales: [AdminCanalIngreso] = AdminHoyV2Vista.canales(
             periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: modelo.resumen.valor)
         if !canales.isEmpty {
             AdminCanalesV2(canales: canales, periodo: modelo.periodo, alVerOrdenes: alVerOrdenes)
+        }
+        if let datos = vivo.hoy.valor {
+            AdminPorAtenderGrupo(pendientes: datos.pendientes, hayAlertas: !alertasPendientes.isEmpty, alVerOrdenes: alVerOrdenes)
         }
         if let eventos = modelo.ritmo.valor {
             AdminEventosEnRiesgo(eventos: eventos, catalogo: catalogo, alAbrir: { (evento: AdminRitmoEvento) in
@@ -719,9 +721,15 @@ struct AdminPorAtenderGrupo: View {
             .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
             .accessibilityElement(children: .combine)
         } else {
-            GrupoBT(titulo: "Por atender", filas: filas.map { (fila: AdminPorAtenderFila) -> DatosFila in
-                datos(de: fila)
-            })
+            // Pantalla 11: renglones planos con su filete, sin la caja del grupo; el título dice cuántos hay.
+            VStack(alignment: .leading, spacing: Esp.s) {
+                AdminV2TituloGrupo(texto: "Por atender · \(filas.count)")
+                VStack(spacing: 0) {
+                    ForEach(Array(filas.enumerated()), id: \.offset) { indice, fila in
+                        FilaBT(datos: datos(de: fila), divisor: indice < filas.count - 1)
+                    }
+                }
+            }
         }
     }
 
@@ -848,24 +856,47 @@ struct AdminAlertasHoja: View {
     }
 }
 
-// MARK: Las cuatro cifras
+// MARK: Las cifras
 
+/// Órdenes, Boletos y Ticket promedio en un solo renglón, sin cajas (con letra de accesibilidad, una debajo de otra), y el Neto
+/// debajo como renglón. Cada una abre su lista de órdenes ya filtrada, como las cuatro tarjetas de antes.
 struct AdminKpisRejilla: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let datos: [AdminKpiV2Dato]
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
 
-    private var columnas: [GridItem] {
-        let cuantas: Int = tamanoLetra.isAccessibilitySize ? 1 : 2
-        return Array(repeating: GridItem(.flexible(), spacing: Esp.s + 4, alignment: .top), count: cuantas)
+    /// El orden de la maqueta; si el tablero no manda alguna, simplemente no sale.
+    private var cifras: [AdminKpiV2Dato] {
+        return ["ordenes", "boletos", "ticket"].compactMap { (clave: String) -> AdminKpiV2Dato? in
+            datos.first(where: { (d: AdminKpiV2Dato) -> Bool in d.id == clave })
+        }
+    }
+
+    private var neto: AdminKpiV2Dato? {
+        return datos.first(where: { (d: AdminKpiV2Dato) -> Bool in d.id == "neto" })
     }
 
     var body: some View {
-        LazyVGrid(columns: columnas, spacing: Esp.s + 4) {
-            ForEach(datos) { (kpi: AdminKpiV2Dato) in
-                celda(kpi)
+        let colores: BtColores = piel.bt
+        let apilada: Bool = tamanoLetra.isAccessibilitySize
+        let disposicion: AnyLayout = apilada
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Esp.s))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Esp.s))
+        VStack(alignment: .leading, spacing: 0) {
+            disposicion {
+                ForEach(cifras) { (kpi: AdminKpiV2Dato) in
+                    celda(kpi)
+                }
             }
+            .padding(.vertical, Esp.s)
+            if let neto {
+                Rectangle().fill(colores.hairline).frame(height: 1)
+                filaDelNeto(neto)
+            }
+        }
+        .overlay(alignment: .top) {
+            Rectangle().fill(colores.hairline).frame(height: 1)
         }
     }
 
@@ -874,21 +905,47 @@ struct AdminKpisRejilla: View {
         return Button {
             alVerOrdenes(kpi.consulta)
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(kpi.titulo)
-                    .btRol(BtLetra.caption)
-                    .foregroundStyle(colores.text2)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(kpi.valor)
                     .btRol(BtLetra.figure)
                     .foregroundStyle(colores.text1)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                Text(kpi.titulo)
+                    .btRol(BtLetra.caption)
+                    .foregroundStyle(colores.text2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .padding(Esp.m)
-            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
-            .background(colores.surface2, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(colores.hairline, lineWidth: 1))
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(kpi.etiquetaAccesible)
+        .accessibilityHint("Abre las órdenes de este periodo")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func filaDelNeto(_ kpi: AdminKpiV2Dato) -> some View {
+        let colores: BtColores = piel.bt
+        return Button {
+            alVerOrdenes(kpi.consulta)
+        } label: {
+            HStack(spacing: Esp.s) {
+                Text(kpi.titulo)
+                    .btRol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
+                Spacer(minLength: Esp.s)
+                Text(kpi.valor)
+                    .btRol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                IconoBT("ph_caret_right", tam: 16)
+                    .foregroundStyle(colores.text3)
+            }
+            .frame(minHeight: BtTamano.fila)
             .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
@@ -919,7 +976,8 @@ struct AdminCanalesV2: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
             AdminV2TituloGrupo(texto: "Por canal")
-            VStack(alignment: .leading, spacing: Esp.m) {
+            // Pantalla 11: la barra y los renglones por canal, planos (sin la caja de antes).
+            VStack(alignment: .leading, spacing: Esp.s) {
                 barra
                 VStack(spacing: 0) {
                     ForEach(Array(canales.enumerated()), id: \.element.id) { indice, canal in
@@ -927,10 +985,7 @@ struct AdminCanalesV2: View {
                     }
                 }
             }
-            .padding(Esp.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(piel.bt.surface2, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
         }
     }
 
