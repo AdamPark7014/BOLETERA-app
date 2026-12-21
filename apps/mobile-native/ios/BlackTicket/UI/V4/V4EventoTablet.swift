@@ -42,6 +42,16 @@ enum V4EventoDisposicion: Equatable {
         min(max(ancho * 0.30, 200), 300)
     }
 
+    /// «Elegir lugares» (maqueta 92): ancho del panel de la derecha, con lo elegido, las zonas y la barra de compra; y su alto cuando en
+    /// tableta vertical va debajo del plano.
+    static func anchoDelPanelDeLugares(ancho: CGFloat) -> CGFloat {
+        min(max(ancho * 0.36, 340), 460)
+    }
+
+    static func altoDelPanelDeLugares(alto: CGFloat) -> CGFloat {
+        min(max(alto * 0.42, 340), 560)
+    }
+
     /// Alto de la escena del recinto dentro de su tarjeta: lo que queda de la pantalla bajo el título de la sección, el selector Plano | 3D
     /// y la leyenda de zonas.
     static func altoDeLaEscena(alto: CGFloat, vertical: Bool) -> CGFloat {

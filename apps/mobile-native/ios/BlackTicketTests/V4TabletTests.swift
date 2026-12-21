@@ -80,4 +80,17 @@ final class V4TabletTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(vertical, 260)
         XCTAssertLessThanOrEqual(vertical, 460)
     }
+
+    func testElPanelDeLugaresNoSeComeElPlano() {
+        // Tableta horizontal (1180): el panel mide lo justo y al plano le queda más de la mitad.
+        let panel: CGFloat = V4EventoDisposicion.anchoDelPanelDeLugares(ancho: 1180)
+        XCTAssertEqual(panel, 424.8, accuracy: 0.1)
+        XCTAssertGreaterThan(1180 - panel - 2 * V4Espacio.margen, 1180 / 2)
+        // Teléfono acostado (844): nunca baja de 340 pt, que es lo que pide la barra de compra.
+        XCTAssertGreaterThanOrEqual(V4EventoDisposicion.anchoDelPanelDeLugares(ancho: 600), 340)
+        // Tableta vertical: el panel de abajo va de 340 a 560 pt.
+        XCTAssertEqual(V4EventoDisposicion.altoDelPanelDeLugares(alto: 1180), 495.6, accuracy: 0.1)
+        XCTAssertGreaterThanOrEqual(V4EventoDisposicion.altoDelPanelDeLugares(alto: 600), 340)
+        XCTAssertLessThanOrEqual(V4EventoDisposicion.altoDelPanelDeLugares(alto: 2000), 560)
+    }
 }

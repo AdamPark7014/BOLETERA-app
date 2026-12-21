@@ -36,6 +36,7 @@ struct MapaPantallaCompleta: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
 
@@ -43,6 +44,14 @@ struct MapaPantallaCompleta: View {
     /// La hoja abre en su altura baja (solo la barra de compra): el recinto se ve entero y se elige sobre él. Sube sola al tocar una zona.
     @State private var detente: PresentationDetent = AlturaDeHojaDelMapa.reposo
     @State private var espera: EsperaPeticion?
+    /// Lo que mide la pantalla: con tableta o teléfono acostado la hoja de abajo se vuelve un panel al lado del plano (maqueta 92).
+    @State private var medida: CGSize = .zero
+
+    /// `nil`: teléfono vertical (la hoja de tres alturas de siempre) o letra de accesibilidad.
+    private var disposicionAncha: V4EventoDisposicion? {
+        guard !Adaptable.esLetraGrande(tamanoLetra) else { return nil }
+        return V4EventoDisposicion.para(ancho: medida.width, alto: medida.height)
+    }
 
     /// El plano llena el espacio, con los controles en una columna a un lado y sin tarjeta ni leyenda debajo (van en la hoja).
     private static let disposicion = DisposicionMapa(
@@ -73,7 +82,12 @@ struct MapaPantallaCompleta: View {
         let chips: [V4ChipDeZona] = V4MapaLogica.chips(ofertas: ofertas, zonas: modelo.zonasMapa, ofertaElegidaId: modelo.ofertaId)
         // Una sola pila para «Elegir lugares» y «Desde tu asiento»: el visor 3D queda en el mismo sitio de la jerarquía y no se vuelve a crear
         // al entrar y salir de la butaca (solo cambian el marco, los márgenes y lo que lleva encima).
-        return VStack(spacing: 0) {
+        // Tableta o teléfono acostado: la hoja no se desliza, es un panel fijo (a la derecha; en tableta vertical, abajo).
+        let ancha: V4EventoDisposicion? = enAsiento ? nil : disposicionAncha
+        let abajo: Bool = ancha == V4EventoDisposicion.tabletaVertical
+        let anchoPanel: CGFloat = V4EventoDisposicion.anchoDelPanelDeLugares(ancho: medida.width)
+        let altoPanel: CGFloat = V4EventoDisposicion.altoDelPanelDeLugares(alto: medida.height)
+        let pila = VStack(spacing: 0) {
             if !enAsiento {
                 cabecera(enAsiento: false, en3D: en3D, control: control)
             }
@@ -107,10 +121,32 @@ struct MapaPantallaCompleta: View {
                         if let id = chip.ofertaAElegir { modelo.elegirOferta(id) }
                     }
                 }
-                // Lo que ocupa la hoja en reposo se reserva debajo.
-                Color.clear.frame(height: BtHojaAltura.reposo)
+                // Lo que ocupa la hoja en reposo se reserva debajo (con el panel fijo no hay hoja que reservar).
+                if ancha == nil {
+                    Color.clear.frame(height: BtHojaAltura.reposo)
+                }
             }
         }
+        return ZStack(alignment: abajo ? Alignment.bottom : Alignment.trailing) {
+            pila
+                .padding(.trailing, (ancha != nil && !abajo) ? anchoPanel + V4Espacio.margen + V4Espacio.s3 : 0)
+                .padding(.bottom, abajo ? altoPanel + V4Espacio.s3 : 0)
+            if ancha != nil {
+                hoja
+                    .clipShape(RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous).strokeBorder(c.line, lineWidth: 1))
+                    .frame(width: abajo ? nil : anchoPanel, height: abajo ? altoPanel : nil)
+                    .frame(maxWidth: abajo ? CGFloat.infinity : nil)
+                    .padding(.horizontal, abajo ? V4Espacio.margen : 0)
+                    .padding(.trailing, abajo ? 0 : V4Espacio.margen)
+                    .padding(.vertical, V4Espacio.s3)
+            }
+        }
+        .background(GeometryReader { (geo: GeometryProxy) in
+            Color.clear
+                .onAppear { medida = geo.size }
+                .onChange(of: geo.size) { _, nueva in medida = nueva }
+        })
         .background((enAsiento ? V4Negro.boleto : c.bg).ignoresSafeArea())
         .preferredColorScheme((enAsiento && !piel.oscura) ? ColorScheme.dark : nil)
         .environment(\.v4Tinte, tinte)
@@ -122,7 +158,7 @@ struct MapaPantallaCompleta: View {
         // En «Desde tu asiento» la hoja de abajo se va (el panel del asiento ocupa su lugar) y vuelve al regresar a la vista general.
         // El sistema avisa «ya no está» al esconderla: eso NO la apaga para siempre (defecto 2 de las capturas reales).
         .sheet(isPresented: Binding<Bool>(
-            get: { () -> Bool in hojaPuesta && !enAsiento },
+            get: { () -> Bool in hojaPuesta && !enAsiento && disposicionAncha == nil },
             set: { (nuevo: Bool) -> Void in hojaPuesta = V4MapaLogica.hojaPuesta(actual: hojaPuesta, nuevo: nuevo) }
         )) { hoja }
         .onChange(of: modelo.aperturasDeHoja) { _, _ in

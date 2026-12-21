@@ -674,6 +674,18 @@ struct V4InicioContenido: View {
             }
             .scrollIndicators(.hidden)
             .refreshable { await alRefrescar?() }
+            // Teléfono acostado (maqueta 90): la lista se funde con el fondo en los últimos 84 pt, en vez de cortarse contra el borde.
+            .mask {
+                if acostado {
+                    VStack(spacing: 0) {
+                        Rectangle().fill(Color.black)
+                        LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 84)
+                    }
+                } else {
+                    Rectangle().fill(Color.black)
+                }
+            }
             .frame(width: derecho)
         }
         .frame(width: total, alignment: .topLeading)
