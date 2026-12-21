@@ -136,7 +136,7 @@ final class Vista3DDeFicha {
     /// El 3D no abrió (sin WebGL, sin memoria, tardó) o abrió y se ve en negro: NUNCA se deja un rectángulo negro ni un respaldo a medias.
     /// La ficha pasa sola al plano y dice por qué, con palabras de persona. Sin WebGL ya no se ofrece «3D»; con lo demás se puede reintentar.
     func caerAlPlano(codigo: String) {
-        let aviso: String = PuenteVisor3D.avisoAlCaer(codigo: codigo)
+        let aviso: String = PuenteVisor3D.avisoAlCaer(codigo: codigo, aparato: TextosSalida.aparatoActual())
         DiagnosticoVisor3D.compartido.anotar("[app] la ficha pasa al plano: \(codigo)")
         cerrar()
         prefierePlano = true

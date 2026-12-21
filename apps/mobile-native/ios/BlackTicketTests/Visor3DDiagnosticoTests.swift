@@ -110,6 +110,18 @@ final class Visor3DDiagnosticoTests: XCTestCase {
         }
     }
 
+    func testElAvisoDeFalloDiceIPadEnUnaTableta() {
+        for codigo in ["sin-webgl", "proceso-perdido", "lienzo-vacio"] {
+            let tableta = PuenteVisor3D.avisoAlCaer(codigo: codigo, aparato: "iPad")
+            XCTAssertFalse(tableta.contains("teléfono"), "En un iPad no dice teléfono: \(tableta)")
+            XCTAssertTrue(tableta.contains("iPad"), tableta)
+            // En el teléfono el texto no cambia.
+            XCTAssertEqual(PuenteVisor3D.avisoAlCaer(codigo: codigo, aparato: "teléfono"), PuenteVisor3D.avisoAlCaer(codigo: codigo))
+        }
+        // La captura de CI busca este arranque: no cambia con el aparato.
+        XCTAssertTrue(PuenteVisor3D.avisoAlCaer(codigo: "lienzo-vacio", aparato: "iPad").hasPrefix("El 3D no se dibujó bien"))
+    }
+
     func testAbrirDeNuevoQuitaElAvisoDeFallo() {
         let vista = fichaConMapa()
         vista.caerAlPlano(codigo: "lienzo-vacio")

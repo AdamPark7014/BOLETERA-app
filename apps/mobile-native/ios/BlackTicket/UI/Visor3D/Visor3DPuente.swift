@@ -306,15 +306,18 @@ enum PuenteVisor3D {
     }
 
     /// Lo que se le dice a la persona cuando el 3D no abre y la ficha le deja el plano. Sin tecnicismos y sin culparla.
-    static func avisoAlCaer(codigo: String) -> String {
+    /// `aparato` es «teléfono» o «iPad» (`TextosSalida.aparatoActual()`): en una tableta el aviso nunca dice «teléfono».
+    static func avisoAlCaer(codigo: String, aparato: String = "teléfono") -> String {
+        let texto: String
         switch codigo {
         case "sin-webgl":
-            return "Este teléfono no puede dibujar el recinto en 3D. Usa el plano."
+            texto = "Este teléfono no puede dibujar el recinto en 3D. Usa el plano."
         case "proceso-perdido", "contexto-perdido":
-            return "El teléfono cerró el 3D para liberar memoria. Usa el plano o toca 3D para intentarlo otra vez."
+            texto = "El teléfono cerró el 3D para liberar memoria. Usa el plano o toca 3D para intentarlo otra vez."
         default:
-            return "El 3D no se dibujó bien en este teléfono. Usa el plano o toca 3D para intentarlo otra vez."
+            texto = "El 3D no se dibujó bien en este teléfono. Usa el plano o toca 3D para intentarlo otra vez."
         }
+        return aparato.isEmpty || aparato == "teléfono" ? texto : texto.replacingOccurrences(of: "teléfono", with: aparato)
     }
 
     // MARK: Textos de JS
