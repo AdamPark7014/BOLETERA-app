@@ -160,7 +160,9 @@ internal fun HojaCodigoManual(vm: PuertaViewModel, onCerrar: () -> Unit) {
     var texto by rememberSaveable { mutableStateOf("") }
     var intento by rememberSaveable { mutableStateOf(false) }
     val foco = remember { FocusRequester() }
-    val motivo = if (intento) CodigoEscrito.motivoInvalido(texto) else null
+    // Lo que dijo la puerta al mandarlo (por ejemplo «se está validando otro boleto»): la hoja NO se cierra y el código queda escrito.
+    var avisoDeEnvio by remember { mutableStateOf<String?>(null) }
+    val motivo = (if (intento) CodigoEscrito.motivoInvalido(texto) else null) ?: avisoDeEnvio
     val entrada = vm.modo == ModoPuerta.ENTRADA
     val enviar: () -> Unit = {
         val problema = vm.leidoEscrito(texto)
@@ -168,6 +170,7 @@ internal fun HojaCodigoManual(vm: PuertaViewModel, onCerrar: () -> Unit) {
             onCerrar()
         } else {
             intento = true
+            avisoDeEnvio = problema
         }
     }
     LaunchedEffect(Unit) {
@@ -196,13 +199,23 @@ internal fun HojaCodigoManual(vm: PuertaViewModel, onCerrar: () -> Unit) {
             Texto(
                 "Está impreso junto al QR y empieza con BLT-. Pasa por el mismo veredicto que el QR.",
                 color = piel.tintaSuave,
-                modifier = Modifier.padding(bottom = 10.dp),
+                modifier = Modifier.padding(bottom = if (vm.hayRed) 10.dp else 4.dp),
             )
+            // Sin señal el código escrito no se puede comprobar contra la lista del teléfono: se dice antes de que lo escriban, no después.
+            if (!vm.hayRed) {
+                Texto(
+                    "Sin señal: un código escrito no se valida hasta que regrese la señal. Con el QR sí.",
+                    color = piel.aviso,
+                    peso = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+            }
             OutlinedTextField(
                 value = texto,
                 onValueChange = {
                     texto = it.take(CodigoEscrito.LARGO_MAXIMO + 8)
                     intento = false
+                    avisoDeEnvio = null
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).focusRequester(foco),
                 placeholder = { Texto("BLT-0123456789ABCDEF", color = piel.tintaSuave, maxLineas = 1) },

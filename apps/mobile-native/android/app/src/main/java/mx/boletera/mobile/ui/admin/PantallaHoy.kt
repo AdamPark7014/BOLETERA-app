@@ -469,27 +469,27 @@ private fun iconoDeAtencion(clave: String) = when (clave) {
 
 // ───────────────────────── Cifras ─────────────────────────
 
-/** Cuatro cifras de a dos, cada una a su lista: boletos, órdenes, ticket promedio y lo de ayer completo. */
+/**
+ * Las cifras que NO están ya en la tarjeta negra: ticket promedio, neto y lo de ayer completo, cada una a su lista. Boletos y
+ * órdenes de hoy ya van en la etiqueta de arriba: repetirlas aquí era dato duplicado. Sin ventas hoy solo queda ayer, si hay.
+ */
 @Composable
 private fun MosaicoDeCifras(t: TableroHoy, abrir: (FiltroOrdenes) -> Unit) {
-    if (t.sinVentas && t.ayerTodoElDia == null && t.neto == null) return
     val ahora = System.currentTimeMillis()
     val hoy0 = FormatoEquipo.inicioDelDiaMxMs(ahora)
     val ayer0 = FormatoEquipo.inicioDelDiaMxMs(ahora, 1)
     val cobradasHoy = FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0)
     val cifras = buildList {
-        add(CifraDelMosaico("Boletos", FormatoEquipo.entero(t.boletosHoy), cobradasHoy))
-        add(CifraDelMosaico("Órdenes", FormatoEquipo.entero(t.ordenesHoy), FiltroOrdenes(desdeMs = hoy0)))
-        add(CifraDelMosaico("Ticket promedio", if (t.ordenesHoy > 0) FormatoEquipo.pesos(t.ticketPromedio, 0) else "–", cobradasHoy))
-        // Neto = ventas − comisión − reembolsos de hoy. Con un servidor que aún no lo calcula, lo de ayer completo.
-        if (t.neto != null) {
-            add(CifraDelMosaico("Neto", FormatoEquipo.pesos(t.neto, 0), cobradasHoy, "Sin comisión ni reembolsos"))
-        } else {
-            t.ayerTodoElDia?.let {
-                add(CifraDelMosaico("Ayer, todo el día", FormatoEquipo.pesos(it, 0), FiltroOrdenes(estado = "COMPLETED", desdeMs = ayer0, hastaMs = hoy0 - 1)))
-            }
+        if (!t.sinVentas) {
+            add(CifraDelMosaico("Ticket promedio", if (t.ordenesHoy > 0) FormatoEquipo.pesos(t.ticketPromedio, 0) else "–", cobradasHoy))
+            // Neto = ventas − comisión − reembolsos de hoy.
+            t.neto?.let { add(CifraDelMosaico("Neto", FormatoEquipo.pesos(it, 0), cobradasHoy, "Sin comisión ni reembolsos")) }
+        }
+        t.ayerTodoElDia?.let {
+            add(CifraDelMosaico("Ayer, todo el día", FormatoEquipo.pesos(it, 0), FiltroOrdenes(estado = "COMPLETED", desdeMs = ayer0, hastaMs = hoy0 - 1)))
         }
     }
+    if (cifras.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
         cifras.chunked(2).forEach { par ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {

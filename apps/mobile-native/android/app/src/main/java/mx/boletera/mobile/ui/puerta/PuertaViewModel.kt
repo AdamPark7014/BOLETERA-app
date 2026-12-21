@@ -451,6 +451,8 @@ class PuertaViewModel(
      */
     fun leidoEscrito(texto: String): String? {
         CodigoEscrito.motivoInvalido(texto)?.let { return it }
+        // Con otro boleto validándose el código se perdía en silencio (la hoja se cerraba como si hubiera salido): se avisa para no cerrarla.
+        if (eventoId != null && validando) return MOTIVO_OCUPADO
         leerCodigo(CodigoEscrito.normalizar(texto), escrito = true)
         return null
     }
@@ -485,7 +487,7 @@ class PuertaViewModel(
 
     /** Un código del lector que no pasa la revisión se dice con un REPITE, no se traga en silencio. */
     private fun avisarSiNoSirve(motivo: String?) {
-        if (motivo == null || !ReglasVeredicto.permiteLeerOtro(veredicto?.resultado)) return
+        if (motivo == null || motivo == MOTIVO_OCUPADO || !ReglasVeredicto.permiteLeerOtro(veredicto?.resultado)) return
         mostrar(ResultadoPuerta.Aviso("CÓDIGO NO VÁLIDO", motivo, TipoErrorPersonal.OTRO), contar = false)
     }
 
@@ -1235,3 +1237,5 @@ class PuertaViewModel(
             PuertaViewModel(contexto.applicationContext, api, session) as T
     }
 }
+
+private const val MOTIVO_OCUPADO = "Se está validando otro boleto. Espera un segundo y vuelve a validar."

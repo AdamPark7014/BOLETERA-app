@@ -264,7 +264,8 @@ private fun ConteoEnVivo(v: PuertaEnVivo, cifras: CifrasEnVivo, estadoDeEnvio: S
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Texto("Dentro ahora", color = piel.tintaSuave, tamano = 18.sp)
-            Monto(miles(cifras.dentro), tamano = 80.sp, color = verde)
+            // 80 sp con letra al 200 % eran 160 sp: «12,345» se cortaba. La cifra grande se acota como las de abajo.
+            ConLetraAcotada { Monto(miles(cifras.dentro), tamano = 80.sp, color = verde) }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().height(14.dp).background(piel.borde, RoundedCornerShape(7.dp))) {
                 Box(Modifier.fillMaxWidth(avance).fillMaxHeight().background(verde, RoundedCornerShape(7.dp)))

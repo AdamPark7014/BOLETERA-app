@@ -254,7 +254,8 @@ internal fun DetalleOrden(
                         BotonBT(
                             "Reembolsar",
                             { confirmarReembolso = true },
-                            estilo = EstiloBoton.Texto,
+                            // Contorno rojo: no se confunde con «Cancelar orden» (solo texto), que es lo menos frecuente y lo más drástico.
+                            estilo = EstiloBoton.Secundario,
                             icono = Icons.Outlined.Replay,
                             peligro = true,
                             habilitado = !trabajando && !reembolsando,

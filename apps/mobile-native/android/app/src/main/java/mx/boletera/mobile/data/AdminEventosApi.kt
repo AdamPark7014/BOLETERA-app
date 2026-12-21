@@ -24,11 +24,11 @@ class AdminEventosApi(private val api: ApiClient) {
 
     /** Crea el evento en BORRADOR con todas sus zonas (nunca a la venta). Con `cartel`, ese cartel es el arte. */
     suspend fun crear(borrador: BorradorDeEvento, cartel: ImagenEnBase64? = null): EventoCreado =
-        parseCreacion(api.post("events/ai/create", cuerpoParaCrear(borrador, cartel), tiempoLargo = true))
+        parseCreacion(api.post("events/ai/create", cuerpoParaCrear(borrador, cartel), tiempoLargo = true, reintentar503 = false, sinReintentoDeRed = true))
 
     /** Rehace el arte (póster 3:4 y portada). Sin imagen lo dibuja con la tipografía de la marca. */
     suspend fun rehacerPoster(eventoId: String, cartel: ImagenEnBase64? = null, foto: ImagenEnBase64? = null): ResultadoDePoster =
-        parseResultadoDePoster(api.post("events/ai/${enc(eventoId)}/poster", cuerpoDePoster(cartel, foto), tiempoLargo = true))
+        parseResultadoDePoster(api.post("events/ai/${enc(eventoId)}/poster", cuerpoDePoster(cartel, foto), tiempoLargo = true, reintentar503 = false, sinReintentoDeRed = true))
 
     // ── Editar ──
 
@@ -48,7 +48,7 @@ class AdminEventosApi(private val api: ApiClient) {
     suspend fun fases(eventoId: String): FasesDeVenta = parseFases(api.get("events/manage/${enc(eventoId)}/sale-phases"))
 
     suspend fun crearFase(eventoId: String, cuerpo: JSONObject) {
-        api.post("events/manage/${enc(eventoId)}/sale-phases", cuerpo)
+        api.post("events/manage/${enc(eventoId)}/sale-phases", cuerpo, reintentar503 = false, sinReintentoDeRed = true)
     }
 
     suspend fun cambiarFase(eventoId: String, faseId: String, cuerpo: JSONObject) {
@@ -78,9 +78,12 @@ class AdminEventosApi(private val api: ApiClient) {
 
     // ── Duplicar y cancelar ──
 
+    // Crear, duplicar, cancelar y crear fases/tipos NO se reintentan solos si se corta la conexión: el servidor pudo haberlos hecho y
+    // repetirlos crearía otro evento, otra copia o cobraría dos veces (el aviso manda a revisar la lista antes de repetir).
+
     /** Copia el evento a un borrador con fecha nueva; devuelve el id de la copia. */
     suspend fun duplicar(eventoId: String, cuerpo: JSONObject): String =
-        parseIdDeRespuesta(api.post("events/manage/${enc(eventoId)}/duplicate", cuerpo))
+        parseIdDeRespuesta(api.post("events/manage/${enc(eventoId)}/duplicate", cuerpo, reintentar503 = false, sinReintentoDeRed = true))
 
     /** Calcula el impacto de cancelar (`dryRun`): no mueve dinero. */
     suspend fun proyectarCancelacion(eventoId: String, motivo: String, imputable: Boolean, justificacion: String): ProyeccionDeCancelacion =
@@ -88,7 +91,7 @@ class AdminEventosApi(private val api: ApiClient) {
 
     /** Cancela de verdad y reembolsa cada orden pagada. Irreversible: solo después de la confirmación fuerte. */
     suspend fun cancelar(eventoId: String, motivo: String, imputable: Boolean, justificacion: String): ResultadoDeCancelacion =
-        parseResultadoDeCancelacion(api.post("payments/events/${enc(eventoId)}/cancel", cuerpoDeCancelacion(motivo, imputable, justificacion, dryRun = false)))
+        parseResultadoDeCancelacion(api.post("payments/events/${enc(eventoId)}/cancel", cuerpoDeCancelacion(motivo, imputable, justificacion, dryRun = false), reintentar503 = false, sinReintentoDeRed = true))
 
     // ── Artistas ──
 
@@ -106,7 +109,7 @@ class AdminEventosApi(private val api: ApiClient) {
         parseTiposDeComprador(api.get("events/manage/${enc(eventoId)}/buyer-types"))
 
     suspend fun crearTipo(eventoId: String, t: TipoParaGuardar) {
-        api.post("events/manage/${enc(eventoId)}/buyer-types", cuerpoDeTipo(t))
+        api.post("events/manage/${enc(eventoId)}/buyer-types", cuerpoDeTipo(t), reintentar503 = false, sinReintentoDeRed = true)
     }
 
     suspend fun cambiarTipo(eventoId: String, tipoId: String, t: TipoParaGuardar) {
