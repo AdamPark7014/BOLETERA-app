@@ -14,6 +14,7 @@ import {
   readStoredOrderAccessToken,
 } from '@/lib/order-access';
 import { DeviceGate } from './DeviceGate';
+import { plainSeatLabel } from './seatmap/seat-labels';
 import { readLastTicketQr, saveLastTicketQr } from '@/lib/offline-ticket';
 import styles from './OrderQrCards.module.scss';
 import ring from './OrderQrCards-ring.module.scss';
@@ -312,7 +313,7 @@ function Stub({
     ...(general
       ? [{ k: 'Acceso', v: 'General' }]
       : [
-          { k: 'Sección', v: seat?.section || '—' },
+          { k: 'Sección', v: seat?.section ? plainSeatLabel(seat.section) : '—' },
           { k: 'Fila', v: seat?.row || '—' },
           { k: 'Asiento', v: seat?.seatNumber || '—' },
         ]),
@@ -353,7 +354,14 @@ function Stub({
       <dl className={styles.facts}>
         {facts.map((f) => (
           // Titular y tipo van en su propio renglón: junto a la butaca se encimaban.
-          <div key={f.k} data-wide={f.k === 'Titular' || f.k === 'Tipo' ? '' : undefined}>
+          <div
+            key={f.k}
+            data-wide={
+              f.k === 'Titular' || f.k === 'Tipo' || (f.k === 'Sección' && f.v.length > 12)
+                ? ''
+                : undefined
+            }
+          >
             <dt>{f.k}</dt>
             <dd>{f.v}</dd>
           </div>

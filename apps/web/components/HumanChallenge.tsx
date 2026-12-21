@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { API_BASE, clientTenantHostHeaders } from '@/lib/api';
+import { API_BASE } from '@/lib/api';
+import styles from './HumanChallenge.module.scss';
 
 export type IssuedPowChallenge = {
   challengeId: string;
@@ -40,10 +41,9 @@ export function HumanChallenge({ sessionId, challenge, onSolved }: Props) {
       const counter = await solvePow(challenge.salt, challenge.challengeId, challenge.bits);
       const res = await fetch(`${API_BASE}/inventory/challenge/solve`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...clientTenantHostHeaders(),
-        },
+        // Sin cabeceras de inquilino: el API no las permite entre orígenes (el navegador bloquea el
+        // preflight y el reto nunca llegaba) y resolver el reto no depende del inquilino.
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sessionId,
           challengeId: challenge.challengeId,
@@ -62,13 +62,20 @@ export function HumanChallenge({ sessionId, challenge, onSolved }: Props) {
   }
 
   return (
-    <div role="alertdialog" aria-label="Confirma que eres una persona">
-      <p>Detectamos actividad inusual. Confirma que eres una persona para seguir.</p>
-      <button type="button" disabled={busy} onClick={() => void solve()}>
+    <section className={styles.box} role="alertdialog" aria-label="Confirma que eres una persona">
+      <div className={styles.copy}>
+        <h3>Un último paso</h3>
+        <p>Hay mucha gente comprando. Confirma que eres una persona y seguimos con tus lugares.</p>
+      </div>
+      <button type="button" className={styles.confirm} disabled={busy} onClick={() => void solve()}>
         {busy ? 'Comprobando…' : 'Soy una persona'}
       </button>
-      {error ? <p>{error}</p> : null}
-    </div>
+      {error ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </section>
   );
 }
 

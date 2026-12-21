@@ -1,101 +1,45 @@
-.card {
-  margin-top: var(--space-md);
-  padding: var(--bl-space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-
-  h3 {
-    margin: 0 0 var(--space-xs);
-    font-size: var(--text-lg);
-  }
+// Lista de espera en la ficha (tema oscuro de la tienda): campo y botón a todo el ancho, uno bajo el otro.
+.form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
 }
 
 .lead {
-  margin: 0 0 var(--space-md);
-  color: var(--text-muted);
-  font-size: var(--text-base);
-  line-height: var(--leading-normal);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-.form {
-  display: flex;
-  gap: var(--space-xs);
-  flex-wrap: wrap;
-  align-items: flex-end;
-
-  button {
-    min-height: var(--control-height-md);
-    padding: 0.625rem var(--space-md);
-    background: var(--color-surface-inverse);
-    color: var(--text-on-accent);
-    border: none;
-    border-radius: var(--radius-md);
-    font: inherit;
-    font-weight: var(--weight-semibold);
-    cursor: pointer;
-
-    &:hover:not(:disabled) {
-      background: var(--color-accent-hover);
-    }
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-  }
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3xs);
-  flex: 1;
-  min-width: 12.5rem;
-
-  label {
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-    color: var(--text-secondary);
-  }
-
-  input {
-    min-height: var(--control-height-md);
-    padding: var(--bl-space-2-5) var(--bl-space-3);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-md);
-    font: inherit;
-    color: var(--text-primary);
-    background: var(--color-surface);
-
-    &::placeholder {
-      color: var(--text-placeholder);
-      opacity: 1;
-    }
-  }
-}
-
+// Aviso de que ya quedó en la lista: tarjeta legible sobre fondo oscuro (antes: texto blanco sobre verde claro, ilegible).
 .done {
-  margin-top: var(--space-md);
-  padding: var(--bl-space-5);
-  border: 1px solid var(--color-success-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-success-bg);
+  display: grid;
+  gap: 6px;
+  max-width: 520px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.24));
+  border-left: 4px solid #34d399;
+  border-radius: 14px;
+  background: var(--card, #161616);
+  color: var(--text, #fff);
 
   strong {
-    color: var(--success-700);
+    font-size: 17px;
+    font-weight: 600;
+    color: #6ee7b7;
   }
 
   p {
-    margin: var(--space-xs) 0 0;
+    margin: 0;
     color: var(--text-secondary);
+    font-size: 15px;
+    line-height: 1.5;
   }
 }
 
-.error {
-  /* var(--bl-danger) daba 3.76:1 sobre blanco; este tono cumple 6.5:1. */
-  margin: var(--space-xs) 0 0;
-  color: var(--color-danger-text);
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
+.mail {
+  color: var(--text, #fff);
+  overflow-wrap: anywhere;
 }

@@ -1,0 +1,52 @@
+@use '../styles/bt' as bt;
+
+// Reto «Soy una persona»: aparece donde el comprador ya está mirando (junto al mapa),
+// con el mismo lenguaje que el resto de la compra y un solo botón.
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 16px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  scroll-margin: 96px 0 160px;
+}
+
+.copy {
+  flex: 1 1 260px;
+  min-width: 0;
+
+  h3 {
+    margin: 0 0 4px;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+  }
+}
+
+.confirm {
+  @include bt.pill-primary;
+  flex: 0 0 auto;
+  min-height: 48px;
+
+  @include bt.phone {
+    width: 100%;
+  }
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: var(--bl-danger-text, #fb7185);
+}

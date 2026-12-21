@@ -16,6 +16,7 @@ import {
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
 import { orderPath, saveOrderAccessToken, saveOrderDeviceToken } from '@/lib/order-access';
+import { compactSeatLabels } from '@/components/seatmap/seat-labels';
 import {
   formatCountdown,
   isDeferredMethod,
@@ -576,6 +577,16 @@ function CheckoutForm() {
 
   const seatLabels =
     cartItem?.lines?.flatMap((l) => l.seatLabels ?? []) ?? cartItem?.seatLabels ?? [];
+  // Zona general: no hay butacas; se dice la zona («General ×3») en vez de inventar números de asiento.
+  const zoneLabels =
+    seatLabels.length === 0
+      ? (cartItem?.lines ?? [])
+          .filter((l) => l.offerName)
+          .map(
+            (l) =>
+              `${l.offerName}${(l.quantity ?? l.holdIds.length) > 1 ? ` ×${l.quantity ?? l.holdIds.length}` : ''}`
+          )
+      : [];
   const total = quotedTotal ?? pricingTotal(pricing);
   const remain = secondsUntil(expiresAt);
   void tick;
@@ -646,7 +657,7 @@ function CheckoutForm() {
       />
       <div className={styles.steps}>
         <div className={styles.stepsInner}>
-          <Link href={backHref} className={styles.back} aria-label="Volver al mapa">
+          <Link href={backHref} className={styles.back} aria-label="Volver al evento">
             <svg
               aria-hidden="true"
               width="18"
@@ -705,7 +716,11 @@ function CheckoutForm() {
                 </span>
                 <span className={styles.seats}>
                   {ticketCount} {ticketCount === 1 ? 'boleto' : 'boletos'}
-                  {seatLabels.length ? ` · ${seatLabels.join(', ')}` : ''}
+                  {seatLabels.length
+                    ? ` · ${compactSeatLabels(seatLabels).join(' · ')}`
+                    : zoneLabels.length
+                      ? ` · ${zoneLabels.join(' · ')}`
+                      : ''}
                 </span>
               </span>
             </section>
@@ -727,9 +742,9 @@ function CheckoutForm() {
             {expired ? (
               <div className={styles.alert} role="alert">
                 <strong>El apartado venció.</strong>
-                <span>Tus lugares se liberaron. Vuelve al mapa y elige de nuevo.</span>
+                <span>Tus lugares se liberaron. Vuelve al evento y elige de nuevo.</span>
                 <Link href={backHref} className={styles.alertLink}>
-                  Volver al mapa
+                  Volver al evento
                 </Link>
               </div>
             ) : null}
@@ -803,7 +818,7 @@ function CheckoutForm() {
                     disabled={promoChecking}
                     autoComplete="off"
                     onChange={(event) => {
-                      setPromo(event.target.value);
+                      setPromo(event.target.value.toUpperCase());
                       setPromoValid(false);
                       setPromoMsg(null);
                     }}

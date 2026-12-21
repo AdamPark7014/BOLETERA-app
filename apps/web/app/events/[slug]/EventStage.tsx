@@ -353,12 +353,12 @@ export function EventStage({
             </Link>
           </section>
         ) : !hasOffer || stock.soldOut ? (
-          <section className={styles.panel}>
+          <section className={styles.panel} style={{ marginTop: 16 }}>
             <h2 className={styles.h2}>{stock.soldOut ? 'Agotado' : 'Pronto a la venta'}</h2>
             <p className={styles.muted}>
               {stock.soldOut
                 ? 'Si se libera un boleto al precio original, te avisamos con un enlace de 60 minutos.'
-                : 'Te avisamos si se liberan lugares.'}
+                : 'Deja tu correo y te avisamos en cuanto haya lugares a la venta.'}
             </p>
             <WaitlistSignup eventId={eventId} eventTitle={title} />
           </section>

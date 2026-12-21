@@ -69,6 +69,20 @@
   color: #fcd34d;
 }
 
+.emptyNote {
+  margin: var(--bl-space-0);
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.24));
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.columns[hidden] {
+  display: none;
+}
+
 .columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

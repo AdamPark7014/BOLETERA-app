@@ -35,6 +35,7 @@ import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { WaitingRoomGate } from '@/components/waiting-room/WaitingRoomGate';
 import { isQueueRejection } from '@/components/waiting-room/queue-client';
 import { HumanChallenge, type IssuedPowChallenge } from '@/components/HumanChallenge';
+import { compactSeatLabels, plainSeatLabel, seatNote } from '@/components/seatmap/seat-labels';
 import { HoldStickyBar } from '@/components/HoldStickyBar';
 import { secondsUntil } from '@/lib/payment-window';
 import { releaseHolds } from '@/lib/release-holds';
@@ -198,6 +199,8 @@ export function EventPurchaseClient({
     seatIds: string[];
     labels: string[];
     together: boolean;
+    /** Aviso de vista («Visibilidad limitada»): se dice una vez, no en cada asiento. */
+    note: string | null;
   } | null>(null);
   const [view3d, setView3d] = useState(initialView3d);
   const [Venue3DViewer, setVenue3DViewer] = useState<ComponentType<Venue3DViewerProps> | null>(
@@ -460,7 +463,9 @@ export function EventPurchaseClient({
       const holdId = holdBySeat.get(info.seatId);
       if (!holdId || !info.offerId) continue;
       const existing = byOffer.get(info.offerId);
-      const label = info.sectionName ? `${info.sectionName} · ${info.label}` : info.label;
+      const label = plainSeatLabel(
+        info.sectionName ? `${info.sectionName} · ${info.label}` : info.label
+      );
       if (existing) {
         existing.holdIds.push(holdId);
         existing.seatLabels = [...(existing.seatLabels ?? []), label];
@@ -502,6 +507,10 @@ export function EventPurchaseClient({
   const [clearanceToken, setClearanceToken] = useState<string | null>(null);
   const [needChallenge, setNeedChallenge] = useState(false);
   const [pendingChallenge, setPendingChallenge] = useState<IssuedPowChallenge | null>(null);
+  /** Tras resolver el reto «Soy una persona» el apartado se reintenta solo: no hay que volver a tocar «Continuar». */
+  const retryAfterChallenge = useRef(false);
+  const challengeBox = useRef<HTMLDivElement | null>(null);
+  const holdErrorBox = useRef<HTMLDivElement | null>(null);
 
   const postHold = useCallback(
     async (endpoint: string, body: Record<string, unknown>): Promise<HoldResponse> => {
@@ -536,6 +545,7 @@ export function EventPurchaseClient({
         // Se le devuelve a la sala explicando qué pasó, en vez de enseñarle
         // «esa reserva pertenece a otra sesión», que no dice nada y asusta.
         if (res.status === 428) {
+          retryAfterChallenge.current = true;
           setNeedChallenge(true);
           const rawChallenge =
             payload && typeof payload === 'object'
@@ -664,7 +674,7 @@ export function EventPurchaseClient({
     }
   }
 
-  async function checkoutBestOrGa(): Promise<boolean> {
+  async function checkoutBestOrGa(retryOnRace = true): Promise<boolean> {
     if (!focusedOffer) return false;
     setLoading(true);
     setHoldError(null);
@@ -677,24 +687,22 @@ export function EventPurchaseClient({
           : { eventId, offerId: focusedOffer.id, quantity: qty, contiguous: true };
       const holdData = await postHold(endpoint, body);
       const holds: { id: string }[] = holdData.holds ?? [];
-      const seatLabels: string[] =
-        holdData.seats?.map(
-          (s: { label?: string; section?: string; row?: string; seatNumber?: string }) =>
-            // «Gradería 1er nivel · 106 · Fila A · Asiento 3»: se lee en voz alta sin adivinar.
-            s.row || s.seatNumber
-              ? [
-                  s.section,
-                  s.row ? `Fila ${s.row}` : null,
-                  s.seatNumber ? `Asiento ${s.seatNumber}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              : s.label || 'Asiento'
-        ) ??
-        Array.from(
-          { length: holds.length },
-          (_, i) => `${focusedOffer.name || focusedOffer.zone} · ${i + 1}`
-        );
+      const rawSeatLabels: string[] | undefined = holdData.seats?.map(
+        (s: { label?: string; section?: string; row?: string; seatNumber?: string }) =>
+          // «Gradería 1er nivel · 106 · Fila A · Asiento 3»: se lee en voz alta sin adivinar.
+          s.row || s.seatNumber
+            ? [
+                s.section,
+                s.row ? `Fila ${s.row}` : null,
+                s.seatNumber ? `Asiento ${s.seatNumber}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            : s.label || 'Asiento'
+      );
+      const viewNote = seatNote([...(rawSeatLabels ?? []), focusedOffer.name || focusedOffer.zone]);
+      // Zona general: sin butacas no hay etiquetas («General · 1», «General · 2»…): la zona ya va en la línea.
+      const seatLabels: string[] = rawSeatLabels?.map(plainSeatLabel) ?? [];
       const lines: CartOfferLine[] = [
         {
           offerId: focusedOffer.id,
@@ -716,12 +724,41 @@ export function EventPurchaseClient({
           seatIds: proposedIds,
           labels: seatLabels,
           together: holdData.together !== false,
+          note: viewNote,
         });
         return true;
       }
       goCheckout(lines, expiresAt);
       return true;
     } catch (e) {
+      // Aquí elige el servidor: si alguien se le adelantó, basta pedir el siguiente bloque. Se intenta una vez
+      // sin molestar; si vuelve a perderlo, se dice en palabras de este modo (no «elige otra butaca en el mapa»).
+      if (isInventoryError(e) && e.kind === 'seat-taken' && buyMode === 'ga') {
+        // Zona general: no hay butacas que perder, solo menos boletos de los pedidos. «Only 2 of 3 tickets available…»
+        const left = /Only (\d+) of \d+/i.exec(e.message ?? '')?.[1];
+        handleHoldFailure({
+          ...e,
+          seatId: undefined,
+          message:
+            left && Number(left) > 0
+              ? `Solo quedan ${left} boleto${Number(left) === 1 ? '' : 's'} en esta zona. Baja la cantidad o elige otra zona.`
+              : 'Ya no quedan boletos en esta zona. Elige otra zona.',
+        });
+        return false;
+      }
+      if (isInventoryError(e) && e.kind === 'seat-taken') {
+        if (retryOnRace) {
+          setLoading(false);
+          return checkoutBestOrGa(false);
+        }
+        handleHoldFailure({
+          ...e,
+          seatId: undefined,
+          message:
+            'Alguien se llevó esos lugares justo antes que tú. Toca «Reintentar» y buscamos los siguientes mejores.',
+        });
+        return false;
+      }
       handleHoldFailure(e);
       return false;
     } finally {
@@ -770,7 +807,7 @@ export function EventPurchaseClient({
   void minPrice;
   void minPriceAllIn;
   const [moreOpen, setMoreOpen] = useState(false);
-  const zoneWord = focusedOffer ? focusedOffer.name || focusedOffer.zone : 'esta zona';
+  const zoneWord = focusedOffer ? withoutNote(focusedOffer.name || focusedOffer.zone) : 'esta zona';
   const canPayMap = selected.length > 0 && buyMode === 'map';
   const canPayQty = (buyMode === 'best' || buyMode === 'ga') && qty > 0 && Boolean(focusedOffer);
   const canApart = buyMode === 'map' ? canPayMap : canPayQty;
@@ -793,7 +830,10 @@ export function EventPurchaseClient({
     .map((id) => {
       const seat = seats2d.find((x) => x.id === id);
       return seat
-        ? { id, text: seat.sectionName ? `${seat.sectionName} ${seat.label}` : seat.label }
+        ? {
+            id,
+            text: seat.sectionName ? `${withoutNote(seat.sectionName)} ${seat.label}` : seat.label,
+          }
         : null;
     })
     .filter((x): x is { id: string; text: string } => Boolean(x));
@@ -807,14 +847,14 @@ export function EventPurchaseClient({
         ? `${selected.length} ${selected.length === 1 ? 'boleto' : 'boletos'}`
         : null
       : focusedOffer
-        ? `${qty} ${qty === 1 ? 'boleto' : 'boletos'} · ${focusedOffer.name || focusedOffer.zone} · ${formatTicketAmount(offerPrice(focusedOffer))} por boleto`
+        ? `${qty} ${qty === 1 ? 'boleto' : 'boletos'} · ${withoutNote(focusedOffer.name || focusedOffer.zone)} · ${formatTicketAmount(offerPrice(focusedOffer))} por boleto`
         : null;
   const focusedRemaining = offers.find((o) => o.id === focusedOffer?.id)?.remainingQuantity;
   const tones = offerTones(orderedOffers);
   const payLabel = loading
     ? 'Apartando…'
     : proposal
-      ? 'Continuar al pago'
+      ? 'Ir a pagar'
       : buyMode === 'map' && selected.length === 0
         ? 'Elige tus asientos'
         : !focusedOffer && buyMode !== 'map'
@@ -858,6 +898,26 @@ export function EventPurchaseClient({
     toggleSeat(seatId);
   };
 
+  // Reto resuelto → se reintenta el apartado con la autorización nueva (llega por estado, por eso es un efecto).
+  useEffect(() => {
+    if (!clearanceToken || !retryAfterChallenge.current) return;
+    retryAfterChallenge.current = false;
+    apart();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clearanceToken]);
+
+  // El reto y los avisos de apartado salen bajo el mapa: en pantalla grande quedaban fuera de la vista.
+  useEffect(() => {
+    if (!needChallenge) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    challengeBox.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }, [needChallenge]);
+  useEffect(() => {
+    if (!holdError || needChallenge) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    holdErrorBox.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }, [holdError, needChallenge]);
+
   // --- puerta de la sala de espera -------------------------------------------
   // Todo lo de arriba son hooks y se ejecuta siempre; sólo el render se corta.
   if (room.phase === 'checking') {
@@ -887,7 +947,18 @@ export function EventPurchaseClient({
 
   return (
     <div id="compra" className={styles.buyBody}>
-      <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} />
+      {/* El apartado corre desde que se proponen los lugares, no solo desde el carrito (antes no había reloj). */}
+      <HoldStickyBar
+        expiresAt={proposal?.expiresAt ?? cartExpiresAt}
+        warnSeconds={120}
+        onExpire={() => {
+          // Vencido el apartado la propuesta ya no existe en el servidor: se limpia para no seguir a un pago imposible.
+          if (proposalRef.current) {
+            proposalRef.current = null;
+            setProposal(null);
+          }
+        }}
+      />
       <ol className={styles.steps} aria-label="Pasos de la compra">
         <li aria-current="step">
           <b>1</b> Elige tus lugares
@@ -932,11 +1003,12 @@ export function EventPurchaseClient({
               </button>
               <span aria-live="polite">
                 {qty} {qty === 1 ? 'boleto' : 'boletos'}
+                {qty >= 8 ? ' · máximo' : ''}
               </span>
               <button
                 type="button"
                 onClick={() => setQty((q) => Math.min(8, q + 1))}
-                aria-label="Agregar un boleto"
+                aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
                 disabled={qty >= 8}
               >
                 +
@@ -1159,17 +1231,18 @@ export function EventPurchaseClient({
                 ) : (
                   <StageArt seed={eventId} className={styles.cover} />
                 )}
-                <span className={styles.seatViewTag}>Vista aproximada desde tus lugares</span>
+                <span className={styles.seatViewTag}>Vista aproximada</span>
               </div>
               <div className={styles.proposalBody}>
                 <h3 id="propuesta-titulo" className={styles.proposalTitle}>
                   {proposal.together ? 'Tus lugares, juntos' : 'Tus lugares'}
                 </h3>
                 <ul className={styles.proposalSeats}>
-                  {proposal.labels.map((label) => (
+                  {compactSeatLabels(proposal.labels).map((label) => (
                     <li key={label}>{label}</li>
                   ))}
                 </ul>
+                {proposal.note ? <p className={styles.viewNote}>{proposal.note}</p> : null}
                 <p className={styles.muted}>
                   {proposal.together
                     ? `Los más cercanos al escenario que quedan juntos en ${zoneWord}.`
@@ -1252,33 +1325,37 @@ export function EventPurchaseClient({
           ) : null}
 
           {needChallenge ? (
-            <HumanChallenge
-              sessionId={peekGuestSessionId() ?? undefined}
-              challenge={pendingChallenge}
-              onSolved={(token) => {
-                setClearanceToken(token);
-                setPendingChallenge(null);
-                setNeedChallenge(false);
-                setHoldError(null);
-              }}
-            />
+            <div ref={challengeBox}>
+              <HumanChallenge
+                sessionId={peekGuestSessionId() ?? undefined}
+                challenge={pendingChallenge}
+                onSolved={(token) => {
+                  setClearanceToken(token);
+                  setPendingChallenge(null);
+                  setNeedChallenge(false);
+                  setHoldError(null);
+                }}
+              />
+            </div>
           ) : null}
 
-          {holdError ? (
-            <HoldErrorNotice
-              error={holdError}
-              onRetry={holdError.kind === 'hold-limit' ? undefined : apart}
-              onChooseAgain={() => {
-                setHoldError(null);
-                setConflictSeatIds([]);
-                setSelected([]);
-                setZonePick(null);
-              }}
-              onDismiss={() => {
-                setHoldError(null);
-                setConflictSeatIds([]);
-              }}
-            />
+          {holdError && !needChallenge ? (
+            <div ref={holdErrorBox}>
+              <HoldErrorNotice
+                error={holdError}
+                onRetry={holdError.kind === 'hold-limit' ? undefined : apart}
+                onChooseAgain={() => {
+                  setHoldError(null);
+                  setConflictSeatIds([]);
+                  setSelected([]);
+                  setZonePick(null);
+                }}
+                onDismiss={() => {
+                  setHoldError(null);
+                  setConflictSeatIds([]);
+                }}
+              />
+            </div>
           ) : null}
         </div>
 

@@ -683,6 +683,35 @@
   }
 }
 
+/* Escritorio: el reloj fijo es UNA franja delgada (antes una tarjeta de 96 px encima del contenido) y la píldora de
+   los pasos no repite la hora; sigue ocupando su lugar para que los pasos queden centrados. */
+@media (min-width: 721px) {
+  .holdBarDesk {
+    padding: 6px 16px;
+
+    > div {
+      grid-template-columns: auto auto 1fr;
+      grid-template-areas: 'label time hint';
+      align-items: center;
+      gap: 0 16px;
+      padding: 8px 18px;
+      border-radius: 12px;
+
+      strong {
+        font-size: 22px;
+      }
+
+      span {
+        font-size: 14px;
+      }
+    }
+  }
+
+  .clock {
+    visibility: hidden;
+  }
+}
+
 /* Últimos dos minutos: la píldora del reloj se pone en rojo. */
 .clock[data-warn] {
   border-color: rgba(255, 105, 97, 0.6);

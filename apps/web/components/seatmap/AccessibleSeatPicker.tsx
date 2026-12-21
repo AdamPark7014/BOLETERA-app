@@ -82,9 +82,13 @@ export function AccessibleSeatPicker({
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+  // Zonas sin butacas numeradas (pista de pie) no se eligen por lista: salían primero y con «0 butacas».
   const sections = useMemo(() => {
-    if (!accessibleOnly) return sectionOrder;
-    return sectionOrder.filter((sec) =>
+    const seated = sectionOrder.filter(
+      (sec) => (seatIndexesBySection.get(sec.id) ?? []).length > 0
+    );
+    if (!accessibleOnly) return seated;
+    return seated.filter((sec) =>
       (seatIndexesBySection.get(sec.id) ?? []).some((i) => seats[i].accessible)
     );
   }, [sectionOrder, accessibleOnly, seatIndexesBySection, seats]);
@@ -133,7 +137,7 @@ export function AccessibleSeatPicker({
         seat.row ? `Fila ${seat.row}` : null,
         `Asiento ${seat.label}`,
         seat.sectionName,
-        formatMoney(seat.price, currency),
+        formatMoney(seat.shownPrice || seat.price, currency),
         STATUS_TEXT[status],
         seat.accessible ? 'lugar accesible' : null,
         seat.restricted ? 'vista restringida' : null,
@@ -184,7 +188,7 @@ export function AccessibleSeatPicker({
           Elegir butaca por lista
         </h3>
         <p className={styles.sub}>
-          Alternativa completa al mapa: navega con las flechas y confirma con Enter.
+          Elige zona, fila y butaca. Con teclado: flechas para moverte y Enter para elegir.
         </p>
       </div>
 
@@ -211,7 +215,14 @@ export function AccessibleSeatPicker({
         </p>
       )}
 
-      <div className={styles.columns}>
+      {accessibleOnly && sections.length === 0 && !loading ? (
+        <p className={styles.emptyNote} role="status">
+          Este evento no tiene lugares accesibles a la venta en línea. Quita el filtro para ver
+          todos los lugares, o pregunta en taquilla para que te ayuden a apartar uno.
+        </p>
+      ) : null}
+
+      <div className={styles.columns} hidden={accessibleOnly && sections.length === 0 && !loading}>
         <Listbox
           label="Zona"
           options={sections.map((sec) => ({
@@ -241,7 +252,7 @@ export function AccessibleSeatPicker({
             return {
               key: seat.id,
               label: seat.label,
-              description: formatMoney(seat.price, currency),
+              description: formatMoney(seat.shownPrice || seat.price, currency),
               ariaLabel: describeSeat(index),
               selected: selectedSet.has(seat.id),
               disabled: status !== 'available' && status !== 'selected',

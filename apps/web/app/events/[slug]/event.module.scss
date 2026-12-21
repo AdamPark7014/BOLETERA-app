@@ -1808,6 +1808,18 @@ button.textLink {
   }
 }
 
+.viewNote {
+  display: inline-flex;
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
 .proposalActions {
   display: flex;
   flex-wrap: wrap;

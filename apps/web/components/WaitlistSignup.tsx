@@ -16,7 +16,7 @@ export function WaitlistSignup({
   offerId?: string;
 }) {
   const [email, setEmail] = useState('');
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<null | 'joined' | 'already'>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -30,10 +30,15 @@ export function WaitlistSignup({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ eventId, email, offerId, quantity: 1 }),
       });
+      // 409 = ese correo ya estaba en la lista: para quien lo escribe es lo mismo que haberse unido.
+      if (res.status === 409) {
+        setDone('already');
+        return;
+      }
       if (!res.ok) throw new Error(await res.text());
-      setDone(true);
+      setDone('joined');
     } catch {
-      setError('No pudimos registrarte. Puede que ya estés en la lista con ese correo.');
+      setError('No pudimos registrarte. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -41,9 +46,13 @@ export function WaitlistSignup({
 
   if (done) {
     return (
-      <p className={styles.done} role="status">
-        Aviso pedido.
-      </p>
+      <div className={styles.done} role="status">
+        <strong>{done === 'already' ? 'Ya estabas en la lista' : 'Estás en la lista'}</strong>
+        <p>
+          Si se libera un lugar, te escribimos a <span className={styles.mail}>{email.trim()}</span>
+          .
+        </p>
+      </div>
     );
   }
 
@@ -60,10 +69,10 @@ export function WaitlistSignup({
         error={error || undefined}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <TicketButton type="submit" disabled={loading || !email.trim()}>
-        {loading ? 'Uniendo…' : 'Unirme a la lista de espera'}
+      <TicketButton type="submit" fullWidth disabled={loading || !email.trim()}>
+        {loading ? 'Uniendo…' : 'Avísame si se libera un lugar'}
       </TicketButton>
-      <p className={styles.lead}>{eventTitle}</p>
+      <p className={styles.lead}>Solo usamos tu correo para este aviso de {eventTitle}.</p>
     </form>
   );
 }

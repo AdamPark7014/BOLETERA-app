@@ -116,7 +116,7 @@ export function WaitingRoomGate({
       const minutes = Math.max(1, Math.round((opensAtMs - Date.now()) / 60_000));
       setAnnouncement(
         `La venta abre en ${minutes} minuto${minutes === 1 ? '' : 's'}. ` +
-          `${numberFormat.format(status.total)} personas esperando. ` +
+          `${numberFormat.format(status.total)} ${status.total === 1 ? 'persona esperando' : 'personas esperando'}. ` +
           'El orden se sortea al abrir, no depende de quién llegó antes.'
       );
       return;
@@ -125,7 +125,7 @@ export function WaitingRoomGate({
       status.position === null
         ? 'Entrando a la fila.'
         : `Lugar ${numberFormat.format(status.position)} en la fila. ` +
-            `${numberFormat.format(status.ahead)} personas por delante. ` +
+            `${numberFormat.format(status.ahead)} ${status.ahead === 1 ? 'persona por delante' : 'personas por delante'}. ` +
             `Espera estimada: ${formatWait(status.estimatedWaitSeconds).toLowerCase()}.`
     );
   }, [phase, status, opensAtMs]);
@@ -251,7 +251,7 @@ export function WaitingRoomGate({
             </div>
             <p className={styles.lead}>
               El orden se sorteó al abrir; recargar no te adelanta. {numberFormat.format(total)}{' '}
-              personas en la fila.
+              {total === 1 ? 'persona en la fila' : 'personas en la fila'}.
             </p>
           </div>
         )}

@@ -10,6 +10,7 @@ import { EventPosterArt } from '@/components/EventPosterArt';
 import { normalizeCartItem, secondsUntil, useCartStore, type CartItem } from '@/lib/cart-store';
 import { formatCountdown } from '@/lib/payment-window';
 import { releaseHolds } from '@/lib/release-holds';
+import { compactSeatLabels, plainSeatLabel } from '@/components/seatmap/seat-labels';
 import { fetchCartPricing, formatMoney, type CartPricing } from '@/lib/pricing';
 import styles from './cart.module.scss';
 
@@ -28,17 +29,24 @@ function fmtDate(iso?: string) {
 function seatSummary(item: CartItem) {
   const labels = item.lines?.flatMap((l) => l.seatLabels ?? []) ?? item.seatLabels ?? [];
   if (!labels.length) return null;
-  const shown = labels.slice(0, 6).join(' · ');
-  return labels.length > 6 ? `${shown}…` : shown;
+  const compact = compactSeatLabels(labels);
+  const shown = compact.slice(0, 4).join(' · ');
+  return compact.length > 4 ? `${shown}…` : shown;
 }
 
 /** Cada asiento con su apartado, para poder quitar uno solo (holdIds y seatLabels van en el mismo orden). */
 function seatHolds(item: CartItem) {
-  return (item.lines ?? []).flatMap((l) =>
+  const all = (item.lines ?? []).flatMap((l) =>
     (l.seatLabels ?? []).flatMap((label, i) =>
-      l.holdIds[i] ? [{ label, holdId: l.holdIds[i] }] : []
+      l.holdIds[i] ? [{ label: plainSeatLabel(label), holdId: l.holdIds[i] }] : []
     )
   );
+  // Con una sola zona, la fila «Zonas» ya la dice: la ficha de cada asiento queda en «Fila A · Asiento 23».
+  const zoneOf = (label: string) => label.split(' · ')[0];
+  const sameZone = all.length > 0 && all.every((a) => zoneOf(a.label) === zoneOf(all[0].label));
+  return sameZone
+    ? all.map((a) => ({ ...a, label: a.label.split(' · ').slice(1).join(' · ') || a.label }))
+    : all;
 }
 
 function lineBreakdown(item: CartItem) {
@@ -266,7 +274,7 @@ export default function CartPage() {
                                   <ul className={styles.seatChips} aria-label="Asientos apartados">
                                     {seatHolds(item).map((seat) => (
                                       <li key={seat.holdId}>
-                                        <span className={styles.mono}>{seat.label}</span>
+                                        <span>{seat.label}</span>
                                         <button
                                           type="button"
                                           aria-label={`Quitar ${seat.label}`}
@@ -375,7 +383,7 @@ export default function CartPage() {
                 <section className={styles.expiredBlock} aria-labelledby="cart-expired">
                   <h3 id="cart-expired">Reservas vencidas</h3>
                   <p className={styles.hint}>
-                    El apartado se liberó. Vuelve al mapa para elegir de nuevo.
+                    El apartado se liberó. Vuelve al evento para elegir de nuevo.
                   </p>
                   <ul>
                     {expired.map((item) => {
