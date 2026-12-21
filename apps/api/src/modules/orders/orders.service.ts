@@ -1457,6 +1457,7 @@ export class OrdersService {
          SELECT id FROM "Ticket"
           WHERE "eventId" = ${params.eventId}
             AND "offerId" = ${params.offerId}
+            AND "seatId" IS NULL
             AND status = 'HELD'::"TicketStatus"
           ORDER BY id
           LIMIT 1

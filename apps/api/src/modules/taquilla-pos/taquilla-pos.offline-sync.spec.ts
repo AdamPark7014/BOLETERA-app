@@ -82,8 +82,15 @@ describe('TaquillaPosService.syncOfflineTransactions · ventas que no salieron',
     expect(r.failures[0]).toMatchObject({ code: 'ORDER_PENDING', publicId: 'ORD-1' });
   });
 
-  it('una venta ya devuelta o anulada por el cajero sí cuenta como resuelta', async () => {
-    for (const status of ['REFUNDED', 'PARTIALLY_REFUNDED', 'CANCELLED']) {
+  it('una orden CANCELLED (venció sin cobrarse o la canceló el panel) NO se da por sincronizada: avisa como ORDER_FAILED', async () => {
+    const { service } = build(jest.fn().mockResolvedValue(existingOrder({ status: 'CANCELLED' })));
+    const r = await service.syncOfflineTransactions('term', [sale('cs-1')] as never, 'org-demo');
+    expect(r).toMatchObject({ synced: 0, failed: 1 });
+    expect(r.failures[0]).toMatchObject({ code: 'ORDER_FAILED', publicId: 'ORD-1' });
+  });
+
+  it('una venta ya devuelta por el cajero sí cuenta como resuelta', async () => {
+    for (const status of ['REFUNDED', 'PARTIALLY_REFUNDED']) {
       const { service } = build(jest.fn().mockResolvedValue(existingOrder({ status })));
       const r = await service.syncOfflineTransactions('term', [sale('cs-1')] as never, 'org-demo');
       expect(r).toMatchObject({ synced: 1, failed: 0 });

@@ -1858,6 +1858,331 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       );
     });
 
+    const markPending = (payments: unknown, orderId: string, ext: string, action: string) =>
+      (
+        payments as {
+          markOrderPendingRefund: (id: string, ext: string, e: unknown) => Promise<void>;
+        }
+      ).markOrderPendingRefund(orderId, ext, blocked(action));
+
+    it('el MISMO cobro que completó la orden, llegando después como «descuadre», no se anota como cobro de más', async () => {
+      const s = await seed(1);
+      const { service, gateways } = makeService();
+      const order = await create(service, online(s, key('k-same-pay'), {}));
+      const payments = makePayments(gateways, dbAudit);
+      const mismo = key('cobro-mismo');
+      await payments.completeOrder(order.id, mismo, { amount: 117.4, currency: 'MXN' });
+
+      // Estricto: el aviso con otro importe se bloquea y termina de revertirse DESPUÉS de que la consulta del comprador
+      // (que no manda importe) ya completó la orden con ese mismo cobro. Antes: «se cobró dos veces, devuelve uno».
+      await markPending(payments, order.id, mismo, 'payment.settlement_mismatch');
+      expect(await duplicates(order.id)).toHaveLength(0);
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+        'COMPLETED'
+      );
+
+      // Un cobro DISTINTO sí es dinero de más.
+      await markPending(payments, order.id, 'cobro-otro', 'payment.settlement_mismatch');
+      expect(
+        (await duplicates(order.id)).map((t) => (t.metadata as { externalId?: string }).externalId)
+      ).toEqual(['cobro-otro']);
+    });
+
+    it('un fallo pasajero de la base (db_conflict) NO cuenta como rastro de devolución: el cobro duplicado real que llega después sí lo deja', async () => {
+      const s = await seed(1);
+      const { service, gateways } = makeService();
+      const order = await create(service, online(s, key('k-db-conflict-trace'), {}));
+      await prisma.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } });
+      const payments = makePayments(gateways, dbAudit);
+      // El cobro X dejó la orden «por devolver».
+      await markPending(payments, order.id, 'cobro-x', 'payment.late_settlement');
+      // El cobro Y agotó los reintentos de la base: solo quedó el aviso de fallo pasajero (no hay nada que devolver aún).
+      await prisma.auditEvent.create({
+        data: {
+          action: 'order.settlement_failed',
+          entityType: 'Order',
+          entityId: order.id,
+          organizationId: s.org.id,
+          metadata: { externalId: 'cobro-y', reasonCode: 'db_conflict', refundRequired: false },
+        },
+      });
+
+      // Y vuelve a llegar sobre la orden ya «por devolver»: es un cobro de MÁS y debe quedar anotado, una sola vez.
+      const pay = () =>
+        payments
+          .completeOrder(order.id, 'cobro-y', { amount: 117.4, currency: 'MXN' })
+          .catch((e) => e);
+      expect(await pay()).toMatchObject({ status: 409 });
+      await pay();
+      expect(
+        (await duplicates(order.id)).map((t) => (t.metadata as { externalId?: string }).externalId)
+      ).toEqual(['cobro-y']);
+    });
+
+    /** Un asiento numerado que otro comprador eligió: boleto HELD con asiento y su apartado. */
+    async function seatedHoldOfAnotherBuyer(s: Awaited<ReturnType<typeof seed>>) {
+      const layout = await prisma.venueLayout.create({
+        data: { venueId: s.event.venueId, name: `L-${s.event.slug}`, mapData: {} },
+      });
+      const section = await prisma.section.create({
+        data: { layoutId: layout.id, name: 'Platea', slug: 'platea' },
+      });
+      const seat = await prisma.seat.create({
+        data: { sectionId: section.id, label: 'A1', x: 0, y: 0 },
+      });
+      const ticket = await prisma.ticket.create({
+        data: {
+          code: `${s.event.slug}-seat`,
+          eventId: s.event.id,
+          offerId: s.offer.id,
+          seatId: seat.id,
+          status: 'HELD',
+        },
+      });
+      await prisma.seatHold.create({
+        data: {
+          eventId: s.event.id,
+          offerId: s.offer.id,
+          seatId: seat.id,
+          quantity: 1,
+          expiresAt: new Date(Date.now() + 10 * 60_000),
+        },
+      });
+      return ticket;
+    }
+
+    /** El apartado real (InventoryService) contra la base; solo Redis y la ventana de venta son de mentira. */
+    function realInventory() {
+      const locks = new Set<string>();
+      const inventory = Object.create(InventoryService.prototype) as InventoryService;
+      Object.assign(inventory, {
+        prisma,
+        redis: {
+          getJson: async () => null,
+          setJson: async () => undefined,
+          acquireLock: async (k: string) => (locks.has(k) ? 'TAKEN' : (locks.add(k), 'ACQUIRED')),
+          releaseLock: async () => 0,
+          existingKeys: async () => new Set<string>(),
+          incrementWithTtl: async () => 0,
+          decrement: async () => 0,
+          del: async () => 0,
+        },
+        saleWindow: {
+          assertSaleWindowOpenAndReserve: async () => ({ quota: null }),
+          releasePhaseQuota: async () => undefined,
+        },
+        quotas: { assertAvailable: async () => undefined },
+        waitlist: { notifyBatch: async () => undefined },
+        readCache: {},
+        holdIdempotencyInflight: new Map(),
+      });
+      return inventory;
+    }
+
+    /** Asientos numerados de la oferta del evento: un boleto por etiqueta, con el estado dado. */
+    async function addSeated(
+      s: Awaited<ReturnType<typeof seed>>,
+      labels: string[],
+      status: 'AVAILABLE' | 'HELD' = 'AVAILABLE'
+    ) {
+      const layout = await prisma.venueLayout.create({
+        data: { venueId: s.event.venueId, name: `L-${s.event.slug}-${labels[0]}`, mapData: {} },
+      });
+      const section = await prisma.section.create({
+        data: { layoutId: layout.id, name: 'Platea', slug: 'platea' },
+      });
+      const out: Array<{ label: string; seatId: string; ticketId: string }> = [];
+      for (const [i, label] of labels.entries()) {
+        const seat = await prisma.seat.create({
+          data: { sectionId: section.id, label, x: i, y: 0 },
+        });
+        const ticket = await prisma.ticket.create({
+          data: {
+            code: `${s.event.slug}-${label}`,
+            eventId: s.event.id,
+            offerId: s.offer.id,
+            seatId: seat.id,
+            section: 'Platea',
+            row: 'A',
+            seatNumber: label,
+            status,
+          },
+        });
+        out.push({ label, seatId: seat.id, ticketId: ticket.id });
+      }
+      return out;
+    }
+
+    async function addSeatless(s: Awaited<ReturnType<typeof seed>>, n: number) {
+      const out: string[] = [];
+      for (let i = 0; i < n; i += 1) {
+        const t = await prisma.ticket.create({
+          data: {
+            code: `${s.event.slug}-ga${i}-${out.length}`,
+            eventId: s.event.id,
+            offerId: s.offer.id,
+            status: 'AVAILABLE',
+          },
+        });
+        out.push(t.id);
+      }
+      return out;
+    }
+
+    const quantityHold = (
+      inv: InventoryService,
+      s: Awaited<ReturnType<typeof seed>>,
+      quantity: number,
+      sessionId: string,
+      channel: 'TAQUILLA' | 'WEB' = 'TAQUILLA'
+    ) =>
+      inv.createHold({
+        eventId: s.event.id,
+        offerId: s.offer.id,
+        quantity,
+        sessionId,
+        channel: channel as never,
+        ...(channel === 'TAQUILLA' ? { cashierId: 'cajero' } : {}),
+      });
+
+    it('por CANTIDAD en una zona numerada se reparte en asientos LIBRES; el asiento que eligió otro comprador no se toca', async () => {
+      const s = await seed(0);
+      const [a1, a2, a3] = await addSeated(s, ['A1', 'A2', 'A3'], 'AVAILABLE');
+      // Otro comprador ya eligió A1 (candado vigente y boleto retenido).
+      await prisma.ticket.update({ where: { id: a1.ticketId }, data: { status: 'HELD' } });
+      const other = await prisma.seatHold.create({
+        data: {
+          eventId: s.event.id,
+          offerId: s.offer.id,
+          seatId: a1.seatId,
+          quantity: 1,
+          expiresAt: new Date(Date.now() + 10 * 60_000),
+        },
+      });
+
+      const result = await quantityHold(realInventory(), s, 2, 'caja-1');
+      expect(result.holds).toHaveLength(2);
+      expect(result.holds.map((h) => h.seatId).sort()).toEqual([a2.seatId, a3.seatId].sort());
+      expect(
+        (
+          await prisma.ticket.findMany({ where: { eventId: s.event.id }, orderBy: { code: 'asc' } })
+        ).map((t) => t.status)
+      ).toEqual(['HELD', 'HELD', 'HELD']);
+      expect((await prisma.seatHold.findUniqueOrThrow({ where: { id: other.id } })).status).toBe(
+        'ACTIVE'
+      );
+      // Y no queda nada para una tercera: dice cuántos hay, no se roba el asiento ajeno.
+      const none = await quantityHold(realInventory(), s, 1, 'caja-2').catch((e) => e);
+      expect(none).toMatchObject({ status: 409 });
+      expect(String(none.message)).toMatch(/Only 0 of 1 tickets available/);
+      expect((await prisma.seatHold.findUniqueOrThrow({ where: { id: other.id } })).status).toBe(
+        'ACTIVE'
+      );
+    });
+
+    it('admisión general (boletos sin asiento): se aparta por cantidad igual que siempre y no toca asientos', async () => {
+      const s = await seed(0);
+      // El asiento se crea PRIMERO: si el apartado general mirara también boletos con asiento, por orden de id lo tomaría.
+      const [seat] = await addSeated(s, ['Z1'], 'AVAILABLE');
+      const ga = await addSeatless(s, 3);
+
+      const result = await quantityHold(realInventory(), s, 2, 'caja-3');
+      expect(result.holds).toHaveLength(2);
+      expect(result.holds.every((h) => h.seatId === null)).toBe(true);
+      const seatless = await prisma.ticket.findMany({ where: { id: { in: ga } } });
+      expect(seatless.filter((t) => t.status === 'HELD')).toHaveLength(2);
+      // El asiento de la misma oferta queda libre: la admisión general no lo tomó.
+      expect((await prisma.ticket.findUniqueOrThrow({ where: { id: seat.ticketId } })).status).toBe(
+        'AVAILABLE'
+      );
+      // Y la tienda (web y apps mandan `quantity` con canal WEB) vende igual la que queda.
+      const web = await quantityHold(realInventory(), s, 1, 'web-1', 'WEB');
+      expect(web.holds.map((h) => h.seatId)).toEqual([null]);
+      expect(
+        (await prisma.ticket.findMany({ where: { id: { in: ga } } })).filter(
+          (t) => t.status === 'HELD'
+        )
+      ).toHaveLength(3);
+    });
+
+    it('zona mixta: primero los boletos sin asiento; cuando se acaban, el reparto sigue en los asientos libres', async () => {
+      const s = await seed(0);
+      const [ga] = await addSeatless(s, 1);
+      const seats = await addSeated(s, ['M1', 'M2'], 'AVAILABLE');
+
+      const first = await quantityHold(realInventory(), s, 1, 'caja-4');
+      expect(first.holds.map((h) => h.seatId)).toEqual([null]);
+      expect((await prisma.ticket.findUniqueOrThrow({ where: { id: ga } })).status).toBe('HELD');
+
+      const second = await quantityHold(realInventory(), s, 2, 'caja-5');
+      expect(second.holds.map((h) => h.seatId).sort()).toEqual(seats.map((x) => x.seatId).sort());
+    });
+
+    it('la admisión general NUNCA toma el boleto de un asiento numerado que otro comprador eligió (taquilla)', async () => {
+      const s = await seed(1);
+      const { service } = makeService();
+      const seated = await seatedHoldOfAnotherBuyer(s);
+      // El boleto general de esta venta ya no está (otra liquidación se lo llevó): solo queda el asiento del otro comprador.
+      await prisma.ticket.updateMany({
+        where: { eventId: s.event.id, seatId: null },
+        data: { status: 'AVAILABLE' },
+      });
+
+      const err = await create(service, counter(s, key('k-seat-theft'))).catch((e) => e);
+      expect(err.getResponse()).toMatchObject({
+        code: 'SETTLEMENT_REFUND_REQUIRED',
+        reason: 'no_inventory',
+      });
+      expect((await prisma.ticket.findUniqueOrThrow({ where: { id: seated.id } })).status).toBe(
+        'HELD'
+      );
+    });
+
+    it('lo mismo al liquidar un cobro en línea (completeOrder): el asiento del otro comprador no se toma', async () => {
+      const s = await seed(1);
+      const { service, gateways } = makeService();
+      const order = await create(service, online(s, key('k-seat-theft-web'), {}));
+      const seated = await seatedHoldOfAnotherBuyer(s);
+      await prisma.ticket.updateMany({
+        where: { eventId: s.event.id, seatId: null },
+        data: { status: 'AVAILABLE' },
+      });
+      const payments = makePayments(gateways, dbAudit);
+      const err = await payments
+        .completeOrder(order.id, 'cobro-seat', { amount: 117.4, currency: 'MXN' })
+        .catch((e) => e);
+      expect(err).toMatchObject({ status: 409 });
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+        'PENDING_REFUND'
+      );
+      expect((await prisma.ticket.findUniqueOrThrow({ where: { id: seated.id } })).status).toBe(
+        'HELD'
+      );
+    });
+
+    it('un SEGUNDO cobro sobre una orden ya COMPLETADA deja UN solo rastro aunque el aviso se repita', async () => {
+      const s = await seed(1);
+      const { service, gateways } = makeService();
+      const order = await create(service, online(s, key('k-completed-2x'), {}));
+      const payments = makePayments(gateways, dbAudit);
+      const original = key('cobro-orig');
+      const extra = key('cobro-dup');
+      await payments.completeOrder(order.id, original, { amount: 117.4, currency: 'MXN' });
+      const pay = (ext: string) =>
+        payments.completeOrder(order.id, ext, { amount: 117.4, currency: 'MXN' }).catch((e) => e);
+      await pay(original); // el aviso repetido del cobro que sí salió
+      await pay(extra);
+      await pay(extra); // webhook repetido / conciliación / reintento de la transacción
+      expect(
+        (await duplicates(order.id)).map(
+          (t) => (t.metadata as { duplicateExternalId?: string }).duplicateExternalId
+        )
+      ).toEqual([extra]);
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+        'COMPLETED'
+      );
+    });
+
     it('la misma llave sobre una orden FALLIDA no la «vende» en taquilla: 409 ORDER_FAILED; el comprador recibe su estado', async () => {
       const s = await seed(1);
       const { service } = makeService();

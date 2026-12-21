@@ -5,7 +5,7 @@ import { PaymentService } from './payment.service';
  * orden, y solo desde un estado que espera pago. Una orden ya completada/devuelta no se degrada; su cobro de más deja rastro.
  */
 describe('PaymentService.markOrderPendingRefund', () => {
-  function build(status: string, existingTrace = false) {
+  function build(status: string, existingTrace = false, paymentExternalId: string | null = null) {
     const tx = {
       $queryRaw: jest.fn(async () => []),
       order: {
@@ -14,6 +14,7 @@ describe('PaymentService.markOrderPendingRefund', () => {
           publicId: 'BT-1',
           organizationId: 'org',
           status,
+          payment: paymentExternalId ? { externalId: paymentExternalId } : null,
         })),
         updateMany: jest.fn(async () => ({ count: 1 })),
       },
@@ -75,10 +76,47 @@ describe('PaymentService.markOrderPendingRefund', () => {
     }
   );
 
+  it('si ESE MISMO cobro es el que completó la orden, no es un cobro de más: no se anota como duplicado', async () => {
+    const { tx, mark } = build('COMPLETED', false, 'cobro-1');
+    await mark('payment.settlement_mismatch');
+    expect(tx.order.updateMany).not.toHaveBeenCalled();
+    expect(tx.auditEvent.create).not.toHaveBeenCalled();
+  });
+
+  it('un cobro DISTINTO al que completó la orden sigue anotándose como cobro de más', async () => {
+    const { tx, mark } = build('COMPLETED', false, 'cobro-original');
+    await mark('payment.settlement_mismatch');
+    expect(tx.auditEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ action: 'payment.duplicate_settlement' }),
+      })
+    );
+  });
+
   it('si ese cobro ya tiene rastro, no lo anota otra vez', async () => {
     const { tx, mark } = build('PENDING_REFUND', true);
     await mark();
     expect(tx.order.updateMany).not.toHaveBeenCalled();
     expect(tx.auditEvent.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('PaymentService.listSettlementIncidents · acciones conocidas', () => {
+  it('conoce order.capture_uncertain (el cobro lanzó un error y no se sabe si se hizo)', async () => {
+    const findMany = jest.fn(async () => []);
+    const service = Object.create(PaymentService.prototype) as PaymentService;
+    Object.assign(service, { prisma: { auditEvent: { findMany } } });
+    await expect(
+      service.listSettlementIncidents({ action: 'order.capture_uncertain' })
+    ).resolves.toMatchObject({ data: [] });
+    // Sin filtro, también entra en la lista de incidentes.
+    await service.listSettlementIncidents({});
+    expect(findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          action: { in: expect.arrayContaining(['order.capture_uncertain']) },
+        }),
+      })
+    );
   });
 });

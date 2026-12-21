@@ -1718,8 +1718,11 @@ export class TaquillaPosService {
 
   /**
    * Una orden que ya existe con esa clientSaleId: ¿la venta salió o sigue sin resolverse? Devuelve el 409 que la describe, o
-   * `null` si está resuelta (completada, o ya devuelta/anulada por el cajero). PENDING = sigue en proceso: se deja en la
-   * cola y se vuelve a intentar, no se da por sincronizada.
+   * `null` si está resuelta (completada, o ya devuelta por el cajero). PENDING = sigue en proceso: se deja en la cola y
+   * se vuelve a intentar, no se da por sincronizada. CANCELLED nunca es una venta vigente: se llega ahí desde PENDING o
+   * FAILED (el barrido del worker 24 h después de vencer, «cancelar orden» del panel, reemplazo de la orden) o porque la
+   * propia taquilla deshizo una venta recién hecha (`abortFreshPosSale`, `voidOrder`). En todos los casos no hay venta que
+   * conservar, así que se avisa igual que FAILED en lugar de descartarla de la cola.
    */
   private offlineExistingProblem(order: {
     status: string;
@@ -1738,6 +1741,7 @@ export class TaquillaPosService {
           reason: 'offline_sync',
         });
       case 'FAILED':
+      case 'CANCELLED':
         return orderFailedConflict(order.publicId);
       case 'PENDING':
         return new ConflictException({

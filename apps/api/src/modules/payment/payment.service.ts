@@ -920,6 +920,34 @@ export class PaymentService {
   }
 
   /**
+   * ¿Este cobro ya dejó rastro de «hay que devolver» en esa orden? Cuenta lo que anotó `markOrderPendingRefund` y los avisos
+   * de cobro de más. NO cuenta el aviso de fallo pasajero de la base (`order.settlement_failed` con `refundRequired: false`):
+   * ese solo dice que la liquidación se abortó, no que el cobro quedó anotado para devolver; si contara, un cobro duplicado
+   * real que llega después se quedaba en un 409 sin rastro y nadie lo devolvía.
+   */
+  private async hasRefundTrace(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    externalId: string
+  ): Promise<boolean> {
+    const found = await tx.auditEvent.findFirst({
+      where: {
+        entityId: orderId,
+        OR: [
+          { metadata: { path: ['externalId'], equals: externalId } },
+          { metadata: { path: ['duplicateExternalId'], equals: externalId } },
+        ],
+        NOT: {
+          action: 'order.settlement_failed',
+          metadata: { path: ['refundRequired'], equals: false },
+        },
+      },
+      select: { id: true },
+    });
+    return !!found;
+  }
+
+  /**
    * Deja la orden en PENDING_REFUND y audita por qué no se pudo emitir.
    *
    * Se ejecuta FUERA de la transacción de `completeOrder` (que ya hizo rollback):
@@ -939,7 +967,13 @@ export class PaymentService {
         await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
         const order = await tx.order.findUnique({
           where: { id: orderId },
-          select: { id: true, publicId: true, organizationId: true, status: true },
+          select: {
+            id: true,
+            publicId: true,
+            organizationId: true,
+            status: true,
+            payment: { select: { externalId: true } },
+          },
         });
         if (!order) return;
         const metadata = {
@@ -964,13 +998,17 @@ export class PaymentService {
           });
           return;
         }
+        // Este MISMO cobro es el que completó la orden (otro aviso suyo, p. ej. la consulta del comprador, llegó primero): no es
+        // dinero de más. Anotarlo como «duplicado» hacía que el panel dijera «se cobró dos veces» y alguien devolviera dinero bueno.
+        if (order.payment?.externalId && order.payment.externalId === externalId) {
+          this.logger.warn(
+            `[${blocked.action}] ${order.publicId}: el cobro ${externalId} ya completó la orden; no es un cobro de más.`
+          );
+          return;
+        }
         // La orden ya está completada, devuelta o ya esperando devolución: este cobro es dinero de más. La orden NO se toca;
         // queda su rastro (una sola vez por cobro) para que alguien lo devuelva.
-        const seen = await tx.auditEvent.findFirst({
-          where: { entityId: order.id, metadata: { path: ['externalId'], equals: externalId } },
-          select: { id: true },
-        });
-        if (seen) return;
+        if (await this.hasRefundTrace(tx, order.id, externalId)) return;
         await tx.auditEvent.create({
           data: {
             action: 'payment.duplicate_settlement',
@@ -1030,8 +1068,14 @@ export class PaymentService {
           if (order.status === OrderStatus.COMPLETED) {
             const paid = await tx.payment.findFirst({ where: { id: order.paymentId ?? '' } });
             // Otra venta de la misma orden también se cobró (p. ej. tras un reintento con otra
-            // tarjeta): los boletos ya salieron, ese segundo cobro se devuelve. Queda rastro.
-            if (paid?.externalId && externalId && paid.externalId !== externalId) {
+            // tarjeta): los boletos ya salieron, ese segundo cobro se devuelve. Queda rastro, UNA vez: el aviso repetido
+            // del mismo cobro (otro webhook, la conciliación, o el reintento de esta misma transacción) no suma otra fila.
+            if (
+              paid?.externalId &&
+              externalId &&
+              paid.externalId !== externalId &&
+              !(await this.hasRefundTrace(tx, order.id, externalId))
+            ) {
               this.logger.error(
                 `Cobro duplicado en ${order.publicId}: ${externalId} llegó con la orden ya pagada (${paid.externalId}). Devolver.`
               );
@@ -1096,15 +1140,9 @@ export class PaymentService {
                 order.status === OrderStatus.REFUNDED ||
                 order.status === OrderStatus.PARTIALLY_REFUNDED)
             ) {
-              const seen = await tx.auditEvent.findFirst({
-                where: {
-                  entityId: order.id,
-                  // Cualquier rastro de ESTE cobro (late_settlement, settlement_mismatch, insufficient_inventory…): el que
-                  // dejó `markOrderPendingRefund` al mandar la orden a devolución.
-                  metadata: { path: ['externalId'], equals: externalId },
-                },
-                select: { id: true },
-              });
+              // Cualquier rastro de ESTE cobro (late_settlement, settlement_mismatch, insufficient_inventory…): el que dejó
+              // `markOrderPendingRefund` al mandar la orden a devolución.
+              const seen = await this.hasRefundTrace(tx, order.id, externalId);
               if (!seen) {
                 await this.audit.log({
                   action: 'payment.duplicate_settlement',
@@ -1383,6 +1421,7 @@ export class PaymentService {
                  SELECT id FROM "Ticket"
                   WHERE "eventId" = ${order.eventId}
                     AND "offerId" = ${offerId}
+                    AND "seatId" IS NULL
                     AND status = 'HELD'::"TicketStatus"
                   ORDER BY id
                   LIMIT 1
@@ -2521,6 +2560,8 @@ export class PaymentService {
       'payment.duplicate_settlement',
       'order.insufficient_inventory',
       'order.settlement_failed',
+      // El cobro lanzó un error y NO sabemos si se hizo: revisarlo en la pasarela antes de devolver o volver a cobrar.
+      'order.capture_uncertain',
     ];
     if (params.action && !KNOWN_ACTIONS.includes(params.action)) {
       throw new BadRequestException(`action debe ser una de: ${KNOWN_ACTIONS.join(', ')}`);

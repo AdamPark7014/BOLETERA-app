@@ -24,21 +24,23 @@ describe('withDbRetry · reintento acotado de la transacción de la base', () =>
       isRetryableDbConflict(new Error('ERROR: could not serialize access due to read/write'))
     ).toBe(true);
     expect(isRetryableDbConflict(new Error('ERROR: deadlock detected'))).toBe(true);
-    // Un error de negocio, una llave repetida o un tiempo agotado NO se repiten.
+    // Un error de negocio o una llave repetida NO se repiten.
     expect(isRetryableDbConflict(new Error('No queda inventario'))).toBe(false);
     expect(
       isRetryableDbConflict(
         new Prisma.PrismaClientKnownRequestError('Unique', { code: 'P2002', clientVersion: 'test' })
       )
     ).toBe(false);
-    expect(
-      isRetryableDbConflict(
-        new Prisma.PrismaClientKnownRequestError('Timeout', {
-          code: 'P2028',
-          clientVersion: 'test',
-        })
-      )
-    ).toBe(false);
+  });
+
+  it('la transacción que Prisma cierra por tiempo (P2028) o sin conexión libre del pool (P2024) también se repite', () => {
+    for (const code of ['P2028', 'P2024']) {
+      expect(
+        isRetryableDbConflict(
+          new Prisma.PrismaClientKnownRequestError('Timeout', { code, clientVersion: 'test' })
+        )
+      ).toBe(true);
+    }
   });
 
   it('un interbloqueo se repite y la segunda vez sale', async () => {

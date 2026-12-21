@@ -544,6 +544,52 @@ export class InventoryService {
       throw new BadRequestException(`quantity must be between 1 and ${maxPerHold}`);
     }
 
+    // Apartar por CANTIDAD en una zona con asientos numerados (tiendas y apps ya publicadas, taquilla, cortesías): el
+    // apartado general solo toca boletos SIN asiento (otro comprador pudo elegir ese asiento), así que aquí se reparte
+    // con el mismo «mejor lugar» del mapa, que solo toma asientos libres. No se rechaza: la venta sigue funcionando y
+    // la respuesta lleva `seats`. Va ANTES de reservar cupo: el apartado por asientos ya lo reserva él.
+    if (!seatIds?.length && dto.offerId && (await this.shouldDistributeBySeats(dto, quantity))) {
+      const result = await this.createBestAvailableHold({
+        eventId: dto.eventId,
+        offerId: dto.offerId,
+        quantity,
+        maxQuantity: maxPerHold,
+        sessionId: dto.sessionId,
+        userId: dto.userId,
+        channel,
+        cashierId: dto.cashierId,
+        skipSessionLimit: dto.skipSessionLimit,
+        accessCode: dto.accessCode,
+        // Sin llave: esta llamada ya corre dentro de la protección de `createHold`, que la guarda abajo con la huella
+        // de lo que se pidió (cantidad), no con los asientos que salieron.
+      }).catch(async (error: unknown) => {
+        // Mismo error que daba el apartado por cantidad cuando no alcanza (409 «Only N of M»): la web saca de ahí el
+        // «Solo quedan N» y la taquilla (Android/iOS) solo reconoce «ocupado» con 409. No se cambia el contrato.
+        if (
+          error instanceof BadRequestException &&
+          /Not enough tickets available/.test(error.message)
+        ) {
+          const free = await this.prisma.ticket.count({
+            where: {
+              eventId: dto.eventId,
+              offerId: dto.offerId,
+              seatId: { not: null },
+              status: TicketStatus.AVAILABLE,
+            },
+          });
+          throw new ConflictException(
+            `Only ${free} of ${quantity} tickets available for this offer`
+          );
+        }
+        throw error;
+      });
+      if (idempotencyKey) {
+        const left = Math.max(1, Math.ceil((result.expiresAt.getTime() - Date.now()) / 1000));
+        await this.persistIdempotentHold(dto, idempotencyKey, result, left);
+      }
+      return result;
+    }
+
     // Se reserva cupo de sesión ANTES de tocar la BD; todo lo que venga después
     // va dentro del try para devolverlo si la reserva no llega a cuajar.
     // La ventana de venta se comprueba ANTES de tocar inventario: apartar fuera
@@ -763,6 +809,41 @@ export class InventoryService {
    * UPDATE SKIP LOCKED LIMIT n): las transacciones concurrentes se reparten
    * filas distintas sin bloquearse entre sí.
    */
+  /**
+   * ¿Esta petición por cantidad debe repartirse en asientos? Solo cuando la oferta NO tiene boletos sin asiento libres
+   * suficientes y SÍ tiene asientos libres. Decide con el dato del boleto (`seatId`), no con el nombre ni el tipo de
+   * zona: una oferta de admisión general, una pista, un evento sin plano o un recinto importado sin nivel ni tipo en sus
+   * secciones tienen boletos sin asiento y se venden por cantidad como siempre. Si no hay asientos libres, tampoco se
+   * reparte (el apartado general dirá cuántos quedan).
+   */
+  private async shouldDistributeBySeats(
+    dto: { eventId: string; offerId?: string },
+    quantity: number
+  ): Promise<boolean> {
+    const seatless = await this.prisma.ticket.findMany({
+      where: {
+        eventId: dto.eventId,
+        offerId: dto.offerId,
+        seatId: null,
+        status: TicketStatus.AVAILABLE,
+      },
+      select: { id: true },
+      // El cuerpo llega sin validar: «2» como texto no puede romper la consulta.
+      take: Math.max(1, Math.trunc(Number(quantity)) || 1),
+    });
+    if (seatless.length >= quantity) return false;
+    const seated = await this.prisma.ticket.findFirst({
+      where: {
+        eventId: dto.eventId,
+        offerId: dto.offerId,
+        seatId: { not: null },
+        status: TicketStatus.AVAILABLE,
+      },
+      select: { id: true },
+    });
+    return !!seated;
+  }
+
   private async createGeneralAdmissionHold(
     dto: { eventId: string; userId?: string; sessionId?: string; cashierId?: string },
     offerId: string,
@@ -780,6 +861,7 @@ export class InventoryService {
              SELECT id FROM "Ticket"
               WHERE "eventId" = ${dto.eventId}
                 AND "offerId" = ${offerId}
+                AND "seatId" IS NULL
                 AND status = 'AVAILABLE'::"TicketStatus"
               ORDER BY id
                 FOR UPDATE SKIP LOCKED
@@ -960,8 +1042,10 @@ export class InventoryService {
     skipSessionLimit?: boolean;
     idempotencyKey?: string;
     accessCode?: string;
+    /** Tope de cantidad; 12 por omisión (el «mejor lugar» de la web). El apartado por cantidad en zona numerada manda el suyo. */
+    maxQuantity?: number;
   }) {
-    const quantity = Math.min(Math.max(dto.quantity || 1, 1), 12);
+    const quantity = Math.min(Math.max(dto.quantity || 1, 1), dto.maxQuantity ?? 12);
     const offer = await this.prisma.offer.findFirst({
       where: { id: dto.offerId, eventId: dto.eventId, isAvailable: true },
     });
@@ -1237,6 +1321,7 @@ export class InventoryService {
          SELECT id FROM "Ticket"
           WHERE "eventId" = ${hold.eventId}
             AND "offerId" = ${hold.offerId}
+            AND "seatId" IS NULL
             AND status = 'HELD'::"TicketStatus"
           ORDER BY "updatedAt" ASC
             FOR UPDATE SKIP LOCKED
