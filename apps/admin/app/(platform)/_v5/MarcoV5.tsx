@@ -151,7 +151,45 @@ function Campana({ token, role }: { token: string | null; role: string | null })
   );
 }
 
+/**
+ * En el teléfono la barra superior solo dice el título de la pantalla cuando el h1 grande de la página ya salió
+ * de la vista; antes lo repetiría justo debajo. Sin h1 en la página, el título queda siempre.
+ */
+function useTituloVisible(): boolean {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const main = document.getElementById('contenido-frame');
+    if (!main) return;
+    let io: IntersectionObserver | null = null;
+    let actual: Element | null | undefined;
+    const enlazar = () => {
+      const h1 = main.querySelector('h1');
+      if (h1 === actual) return;
+      actual = h1;
+      io?.disconnect();
+      io = null;
+      if (!h1) {
+        setVisible(true);
+        return;
+      }
+      io = new IntersectionObserver(([e]) => setVisible(!e!.isIntersecting), {
+        rootMargin: '-64px 0px 0px 0px',
+      });
+      io.observe(h1);
+    };
+    enlazar();
+    const mo = new MutationObserver(enlazar);
+    mo.observe(main, { childList: true, subtree: true });
+    return () => {
+      io?.disconnect();
+      mo.disconnect();
+    };
+  }, []);
+  return visible;
+}
+
 export function MarcoV5(p: MarcoV5Props) {
+  const tituloVisible = useTituloVisible();
   const { tema, alternar } = useTemaV5();
   const org = useNombreOrganizacion(p.token, p.organizationId);
   const [buscaMovil, setBuscaMovil] = useState(false);
@@ -310,7 +348,12 @@ export function MarcoV5(p: MarcoV5Props) {
             >
               <V4Icon name="magnifying-glass" size={20} />
             </button>
-            <h2 className={s.titulo}>{p.titulo}</h2>
+            <h2
+              className={tituloVisible ? `${s.titulo} ${s.tituloOn}` : s.titulo}
+              aria-hidden={tituloVisible ? undefined : true}
+            >
+              {p.titulo}
+            </h2>
             <div className={s.cmdk} role="search" data-abierto={buscaMovil ? 'true' : undefined}>
               <V4Icon name="magnifying-glass" size={18} />
               <input

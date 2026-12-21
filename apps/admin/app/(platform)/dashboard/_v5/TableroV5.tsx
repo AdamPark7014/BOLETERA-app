@@ -301,19 +301,22 @@ function VentasCard({
         </p>
         {data.chartQuery.isPending && data.chartData.length === 0 ? (
           <V4Skeleton height={280} radius={14} />
-        ) : vacio ? (
-          <p className={s.sinDatos}>Aún no hay ventas en este periodo.</p>
         ) : (
-          <GraficaVentas
-            datos={data.chartData}
-            previo={data.comparisonData}
-            etiquetaActual={hoy ? 'Hoy' : 'Periodo'}
-            etiquetaPrevio={hoy ? 'Ayer' : 'Periodo previo'}
-            unidad={unidad}
-            descripcion={`Ventas acumuladas ${hoy ? 'de hoy' : rango.label.toLowerCase()}: ${pesos(data.stats.total)}${
-              data.stats.peakLabel ? `; mejor ${unidad}: ${data.stats.peakLabel}` : ''
-            }.`}
-          />
+          <div className={vacio ? s.ventasVacia : undefined}>
+            {vacio ? (
+              <p className={s.ventasVaciaTexto}>Aún no hay ventas en este periodo.</p>
+            ) : null}
+            <GraficaVentas
+              datos={data.chartData}
+              previo={data.comparisonData}
+              etiquetaActual={hoy ? 'Hoy' : 'Periodo'}
+              etiquetaPrevio={hoy ? 'Ayer' : 'Periodo previo'}
+              unidad={unidad}
+              descripcion={`Ventas acumuladas ${hoy ? 'de hoy' : rango.label.toLowerCase()}: ${pesos(data.stats.total)}${
+                data.stats.peakLabel ? `; mejor ${unidad}: ${data.stats.peakLabel}` : ''
+              }.`}
+            />
+          </div>
         )}
       </V4CardBody>
       <dl className={s.tres}>

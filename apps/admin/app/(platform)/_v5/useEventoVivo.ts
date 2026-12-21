@@ -30,6 +30,8 @@ export type EventoVivo = {
   /** Suma de lo cobrado por canal (la misma cuenta de la ficha del evento); `null` si el API no la trae. */
   ingresos: number | null;
   mapa: SeatMapData | null;
+  /** `true` cuando ya se sabe si el recinto tiene plano (el plano grande tarda unos segundos en llegar). */
+  mapaListo: boolean;
   /** Estado de cada butaca por `seatId` en MAYÚSCULAS (`SOLD`, `AVAILABLE`…); `null` mientras se lee. */
   estados: Record<string, string> | null;
 };
@@ -44,6 +46,7 @@ const VACIO: EventoVivo = {
   pct: 0,
   ingresos: null,
   mapa: null,
+  mapaListo: false,
   estados: null,
 };
 
@@ -104,34 +107,43 @@ export function useEventoVivo(token: string | null, eventId: string | null): Eve
         pct: total > 0 ? Math.min(100, (vendidos / total) * 100) : 0,
         ingresos,
         mapa: null,
+        mapaListo: false,
         estados: null,
       });
 
+      const cargarEstados = async (): Promise<Record<string, string>> => {
+        const estados: Record<string, string> = {};
+        let cursor: string | null = null;
+        for (let pagina = 0; pagina < 40 && vivo; pagina += 1) {
+          const qs = new URLSearchParams({ limit: '5000' });
+          if (cursor) qs.set('cursor', cursor);
+          const res: PaginaButacas = await adminApi<PaginaButacas>(
+            `/inventory/${eventId}/seats?${qs.toString()}`,
+            token,
+            { silent: true }
+          );
+          for (const it of res.items ?? []) {
+            if (it.seatId && it.status) estados[it.seatId] = it.status.toUpperCase();
+          }
+          cursor = res.nextCursor ?? null;
+          if (!cursor) break;
+        }
+        return estados;
+      };
+      // El plano (varios MB) y el estado de cada butaca se piden a la vez: tardan lo del más lento, no la suma.
+      const pEstados = cargarEstados().catch(() => null);
       const crudo = await adminApi<unknown>(`/inventory/${eventId}/map`, token, {
         silent: true,
       }).catch(() => null);
-      if (!vivo || !crudo) return;
-      const mapa = normalizeSeatMap(crudo);
-      if (!mapa.sections.some((s) => s.seats.length > 0)) return;
-      setDatos((d) => ({ ...d, mapa }));
-
-      const estados: Record<string, string> = {};
-      let cursor: string | null = null;
-      for (let pagina = 0; pagina < 60 && vivo; pagina += 1) {
-        const qs = new URLSearchParams({ limit: '1000' });
-        if (cursor) qs.set('cursor', cursor);
-        const res: PaginaButacas = await adminApi<PaginaButacas>(
-          `/inventory/${eventId}/seats?${qs.toString()}`,
-          token,
-          { silent: true }
-        );
-        for (const it of res.items ?? []) {
-          if (it.seatId && it.status) estados[it.seatId] = it.status.toUpperCase();
-        }
-        cursor = res.nextCursor ?? null;
-        if (!cursor) break;
+      if (!vivo) return;
+      const mapa = crudo ? normalizeSeatMap(crudo) : null;
+      if (!mapa || !mapa.sections.some((sec) => sec.seats.length > 0)) {
+        setDatos((d) => ({ ...d, mapaListo: true }));
+        return;
       }
-      if (vivo) setDatos((d) => ({ ...d, estados }));
+      setDatos((d) => ({ ...d, mapa, mapaListo: true }));
+      const estados = await pEstados;
+      if (vivo && estados) setDatos((d) => ({ ...d, estados }));
     })().catch(() => {
       if (vivo) setDatos({ ...VACIO, estado: 'error' });
     });

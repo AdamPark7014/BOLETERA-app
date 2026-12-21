@@ -74,6 +74,10 @@ export function PanelOcupacion({ vivo, matiz, maxZonas, sinEncabezado, className
         </div>
       ) : cargando ? (
         <div className={s.esqueleto} aria-hidden="true" />
+      ) : !vivo.mapaListo ? (
+        <div className={s.esqueleto} role="status" aria-label="Leyendo el plano del recinto">
+          <span>Leyendo el plano…</span>
+        </div>
       ) : zonas.length === 0 ? (
         <p className={s.vacio}>Este evento aún no tiene zonas a la venta.</p>
       ) : null}
@@ -84,7 +88,7 @@ export function PanelOcupacion({ vivo, matiz, maxZonas, sinEncabezado, className
             <li key={z.id} className={s.zona}>
               <span className={s.zonaNombre}>
                 <i style={{ background: rampaOcupacion(matiz, z.pct / 100) }} />
-                {z.nombre}
+                <span title={z.nombre}>{z.nombre}</span>
               </span>
               <b className={s.zonaPct}>{pctTexto(z.pct)} %</b>
               <span className={s.zonaPista}>
