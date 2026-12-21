@@ -80,6 +80,8 @@ export type ArtFocal = {
   x: number;
   y: number;
   face: Box | null;
+  /** Cabeza de cada persona visible (solo cuando hay 2 o más): para no tapar ni cortar a nadie del grupo. */
+  faces?: Box[];
   subject: Box | null;
   /** Quién lo decidió: la IA, el algoritmo de atención o el promotor arrastrando el punto. */
   by: 'ia' | 'atencion' | 'promotor' | 'centro';

@@ -29,6 +29,8 @@ export type VariantSpec = {
   titledFaceFraction?: number;
   /** De qué lado va el texto en la versión con título. */
   textSide: 'bottom' | 'left';
+  /** Foto de grupo en un cuadro angosto: se recorta a las personas principales a toda la altura, sin cortar a nadie. */
+  groupCrop?: boolean;
 };
 
 export const VARIANTS: VariantSpec[] = [
@@ -82,6 +84,7 @@ export const VARIANTS: VariantSpec[] = [
     faceFraction: 0.46,
     titledFaceFraction: 0.46,
     textSide: 'bottom',
+    groupCrop: true,
   },
   {
     name: 'tablet',
@@ -160,6 +163,100 @@ export function keepBox(focal: ArtFocal): Box | null {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Cabezas de todos los que salen (la del protagonista si es el único). */
+export function headsOf(focal: ArtFocal): Box[] {
+  if (focal.faces && focal.faces.length >= 2) return focal.faces;
+  return focal.face ? [focal.face] : [];
+}
+
+/**
+ * ¿Es foto de grupo? Dos o más cabezas de tamaño parecido (una persona al fondo, mucho más chica que el
+ * protagonista, no vuelve «de grupo» un retrato).
+ */
+export function isGroupShot(focal: ArtFocal): boolean {
+  const heads = headsOf(focal);
+  if (heads.length < 2) return false;
+  const widest = Math.max(...heads.map((h) => h.w));
+  return heads.filter((h) => h.w >= widest * 0.6).length >= 2;
+}
+
+/**
+ * Recorte de una foto de grupo: la ventana más grande con la proporción `ratio`, puesta donde queden completas
+ * la cabeza del protagonista y las de quienes están a su lado, sin dejar a nadie cortado por el borde.
+ * Una cabeza o está entera adentro o está entera afuera. Solo mueve la ventana a lo ancho; arriba y abajo
+ * sigue lo que haría `planCover`.
+ */
+export function planGroupCover(
+  src: { width: number; height: number },
+  focal: ArtFocal,
+  ratio: number,
+  focus: { x: number; y: number },
+  options: { text?: Box | null; faceFraction?: number } = {}
+): Rect {
+  const base = planCover(src, focal, ratio, focus, options);
+  const heads = headsOf(focal);
+  if (!isGroupShot(focal) || base.width >= src.width - 2) return base;
+  const main = focal.face;
+  const rects = heads.map((h) => boxToRect(h, src));
+  const mainRect = main ? boxToRect(main, src) : null;
+  // El protagonista es la cabeza de la lista más cercana a su caja (la IA no repite las cajas al número).
+  let mainIdx = -1;
+  if (mainRect) {
+    let nearest = Infinity;
+    rects.forEach((r, i) => {
+      const d = Math.hypot(
+        r.left + r.width / 2 - (mainRect.left + mainRect.width / 2),
+        r.top + r.height / 2 - (mainRect.top + mainRect.height / 2)
+      );
+      if (d < nearest) {
+        nearest = d;
+        mainIdx = i;
+      }
+    });
+  }
+  const margin = (r: Rect) => r.width * 0.12;
+  let best = base;
+  let bestScore = -Infinity;
+  const steps = 60;
+  for (let i = 0; i <= steps; i++) {
+    const left = Math.round(((src.width - base.width) * i) / steps);
+    const win: Rect = { ...base, left };
+    let score = 0;
+    let insideSpan: [number, number] | null = null;
+    rects.forEach((r, idx) => {
+      const m = margin(r);
+      const x0 = r.left - m;
+      const x1 = r.left + r.width + m;
+      const overlapsX = x1 > win.left && x0 < win.left + win.width;
+      const insideX = x0 >= win.left && x1 <= win.left + win.width;
+      const insideY = r.top >= win.top && r.top + r.height <= win.top + win.height;
+      const isMain = idx === mainIdx;
+      const dist = mainRect
+        ? Math.abs(r.left + r.width / 2 - (mainRect.left + mainRect.width / 2))
+        : 0;
+      const weight = isMain ? 6 : 1.5 / (1 + dist / (base.width * 0.5));
+      if (insideX && insideY) {
+        score += weight;
+        insideSpan = insideSpan
+          ? [Math.min(insideSpan[0], r.left), Math.max(insideSpan[1], r.left + r.width)]
+          : [r.left, r.left + r.width];
+      } else if (overlapsX) {
+        score -= weight * 4;
+      }
+    });
+    // A igualdad, el grupo que queda adentro va al centro de la ventana.
+    if (insideSpan) {
+      const mid = (insideSpan[0] + insideSpan[1]) / 2;
+      score -= (Math.abs(mid - (win.left + win.width / 2)) / win.width) * 0.8;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = win;
+    }
+  }
+  return best;
+}
 
 /**
  * Recorte de la foto (en píxeles de la foto) con la proporción `ratio`, lo más grande posible, con el

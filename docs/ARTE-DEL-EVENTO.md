@@ -402,6 +402,17 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
 - **Entre varias fotos con licencia abierta elige la que mejor se va a ver**: resolución útil (lado menor frente a
   ~1200 px), nitidez, ruido y luz en el sujeto. Baja a lo más cuatro; la primera de la lista solo cede su lugar si otra
   la supera por un margen claro. La calificación queda en el panel (`source.quality`), no se publica.
+- **Fotos de grupo** (obra, banda): la IA entrega la cabeza de cada persona (`focal.faces`, solo si hay dos o más de
+  tamaño parecido). El texto nunca cae sobre una cabeza (ni la del protagonista ni las demás) y ninguna cabeza queda
+  cortada por el borde. En el celular (9:19.5) se recorta a las personas principales a toda la altura en vez de
+  encoger al grupo; en la web 16:9 con título a la izquierda la foto se corre a la derecha del texto y el fondo se
+  prolonga hacia la izquierda.
+- **Sin foto de nadie** (`source.kind = 'tipografia'`, `permission = 'ninguna'`): se dibuja un escenario con luz de
+  escenario, profundidad y el color del género (latino, rock, jazz, electrónica, regional, pop, clásica, teatro,
+  comedia, deporte, familiar, conferencia, cine), sin fotos ni letras. La semilla (id y título) hace que dos eventos
+  del mismo género salgan distintos y que el mismo evento salga siempre igual. `eventHue` sigue el color del género.
+- **Las variantes limpias (`clean`) nunca traen título pintado**: web y apps ponen su propio texto sobre ellas. Solo
+  `card`, `poster`, `phone` y `web` tienen versión `titled` (el cartel con letras), y es aparte.
 - **La foto no se retoca.** Solo si la cara está muy oscura (mediana < 0.16, no toda la imagen: un concierto debe verse
   oscuro) se sube la exposición hasta ×1.2 con el mismo factor en los tres canales, y se descarta si quema canales o
   cambia el tono de piel. `source.jpg` conserva siempre el original.

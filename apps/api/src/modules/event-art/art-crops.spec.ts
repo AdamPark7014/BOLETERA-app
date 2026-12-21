@@ -5,8 +5,10 @@ import {
   boxToRect,
   cutsText,
   intersects,
+  isGroupShot,
   keepBox,
   planCover,
+  planGroupCover,
   planMode,
   usableWidths,
 } from './art-crops';
@@ -111,5 +113,60 @@ describe('art-crops', () => {
     const web = VARIANTS.find((v) => v.name === 'web')!;
     expect(usableWidths(web, 1300).every((w) => w <= 1300)).toBe(true);
     expect(usableWidths(web, 100)).toEqual([100]);
+  });
+
+  describe('fotos de grupo', () => {
+    const src = { width: 2500, height: 1870 };
+    const heads = [
+      { x: 0.225, y: 0.17, w: 0.065, h: 0.1 },
+      { x: 0.34, y: 0.115, w: 0.08, h: 0.095 },
+      { x: 0.52, y: 0.105, w: 0.075, h: 0.11 },
+      { x: 0.685, y: 0.145, w: 0.08, h: 0.11 },
+      { x: 0.805, y: 0.105, w: 0.085, h: 0.14 },
+    ];
+    const focal: ArtFocal = {
+      x: 0.38,
+      y: 0.165,
+      face: heads[1],
+      faces: heads,
+      subject: { x: 0.2, y: 0.1, w: 0.7, h: 0.88 },
+      by: 'ia',
+    };
+
+    it('una persona al fondo, mucho más chica que el protagonista, no vuelve de grupo un retrato', () => {
+      const portrait: ArtFocal = {
+        ...focal,
+        face: { x: 0.4, y: 0.1, w: 0.2, h: 0.2 },
+        faces: [
+          { x: 0.4, y: 0.1, w: 0.2, h: 0.2 },
+          { x: 0.8, y: 0.3, w: 0.05, h: 0.07 },
+        ],
+      };
+      expect(isGroupShot(portrait)).toBe(false);
+      expect(isGroupShot(focal)).toBe(true);
+    });
+
+    it('la ventana nunca deja una cabeza a medias: entera adentro o entera afuera, y el protagonista adentro', () => {
+      for (const ratio of [9 / 19.5, 3 / 4, 4 / 5, 1, 0.83]) {
+        const win = planGroupCover(src, focal, ratio, { x: 0.5, y: 0.3 });
+        expect(win.width).toBeGreaterThan(0);
+        for (const h of heads) {
+          const r = boxToRect(h, src);
+          const overlaps = r.left + r.width > win.left && r.left < win.left + win.width;
+          const inside = r.left >= win.left && r.left + r.width <= win.left + win.width;
+          expect(!overlaps || inside).toBe(true);
+        }
+        const main = boxToRect(heads[1], src);
+        expect(main.left).toBeGreaterThanOrEqual(win.left);
+        expect(main.left + main.width).toBeLessThanOrEqual(win.left + win.width);
+      }
+    });
+
+    it('en el celular la ventana es a toda la altura y deja a las personas principales grandes', () => {
+      const phone = VARIANTS.find((v) => v.name === 'phone')!;
+      const win = planGroupCover(src, focal, phone.ratio, phone.focus);
+      expect(win.height).toBe(src.height);
+      expect(planMode(src, win, phone).mode).toBe('recorte');
+    });
   });
 });

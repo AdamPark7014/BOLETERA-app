@@ -419,7 +419,10 @@ export class EventArtService {
     for (const o of offered) this.candidates.set(o.id, o);
 
     // 5. Nada seguro: fondo de la marca con la tipografía del evento (y las opciones, por si el promotor elige).
-    const fb = await fallbackArt(event.category);
+    const fb = await fallbackArt(event.category, {
+      text: event.title,
+      seed: `${event.id}|${event.title}`,
+    });
     return {
       source: fb.source,
       sourceInfo: {

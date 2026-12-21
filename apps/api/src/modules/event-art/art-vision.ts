@@ -41,6 +41,7 @@ const SCHEMA = {
     'people',
     'hasFace',
     'face',
+    'faces',
     'subjectBox',
     'hasText',
     'textBox',
@@ -54,6 +55,7 @@ const SCHEMA = {
     people: { type: 'integer' },
     hasFace: { type: 'boolean' },
     face: BOX,
+    faces: { type: 'array', items: BOX },
     subjectBox: BOX,
     hasText: { type: 'boolean' },
     textBox: BOX,
@@ -83,6 +85,7 @@ Coordenadas: fracciones de la imagen COMPLETA, de 0 a 1, con el origen arriba a 
 - subject: persona (un solo protagonista), grupo (banda o varias personas), equipo (deporte), obra (cartel o escena de teatro), logo (marca o escudo sobre fondo plano), escena (recinto o público sin protagonista), objeto, otro.
 - people: cuántas personas se ven con claridad.
 - hasFace / face: la caja de la CABEZA del protagonista (cabello a barbilla, no el torso). Si hay varias personas, la del protagonista o la más grande. Sin cara visible: hasFace false y face con ceros.
+- faces: la caja de la CABEZA de cada persona que se ve con claridad (hasta 8, de izquierda a derecha), incluida la del protagonista. Lista vacía si no hay caras.
 - subjectBox: la caja del sujeto principal completo (persona entera visible, grupo, escudo). Debe contener a face.
 - hasText: true si la imagen trae letras legibles como parte del diseño (portada de disco con el nombre, cartel con título, logotipo con palabras). Un sello de agua pequeño o texto en el fondo del escenario NO cuenta.
 - textBox: la caja que abarca TODAS esas letras (con ceros si hasText es false).
@@ -117,6 +120,7 @@ type RawVision = {
   people: number;
   hasFace: boolean;
   face: Box;
+  faces?: Box[];
   subjectBox: Box;
   hasText: boolean;
   textBox: Box;
@@ -142,6 +146,8 @@ export function interpretVision(raw: RawVision): ArtVisionResult {
     };
   }
   const focal = focalFrom(face, subject, 'ia');
+  const heads = headsFrom(raw.faces, face);
+  if (heads.length >= 2) focal.faces = heads;
   return {
     analysis: {
       subject: raw.subject,
@@ -156,6 +162,22 @@ export function interpretVision(raw: RawVision): ArtVisionResult {
     },
     focal,
   };
+}
+
+/** Cabezas de todos los que salen: cajas válidas, sin repetir, con la del protagonista incluida. Máximo 8. */
+export function headsFrom(faces: Box[] | undefined, main: Box | null): Box[] {
+  const heads: Box[] = [];
+  const overlaps = (a: Box, b: Box) => {
+    const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+    const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return w > 0 && h > 0 && (w * h) / Math.min(a.w * a.h, b.w * b.h) > 0.5;
+  };
+  for (const raw of faces ?? []) {
+    const box = sanitizeBox(raw, { maxArea: 0.3 });
+    if (box && !heads.some((h) => overlaps(h, box))) heads.push(box);
+  }
+  if (main && !heads.some((h) => overlaps(h, main))) heads.push(main);
+  return heads.sort((a, b) => a.x - b.x).slice(0, 8);
 }
 
 export function focalFrom(face: Box | null, subject: Box | null, by: ArtFocal['by']): ArtFocal {

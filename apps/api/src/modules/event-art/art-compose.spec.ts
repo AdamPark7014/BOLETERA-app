@@ -291,3 +291,139 @@ describe('art-compose', () => {
     expect(r.photo.width).toBeGreaterThan(0);
   });
 });
+
+/**
+ * Foto de grupo horizontal (obra de teatro): cinco personas de pie en fila, con la cabeza a distinta altura.
+ * Las cajas de las cabezas son las que daría la IA.
+ */
+async function groupPhoto(width = 2500, height = 1870) {
+  const heads = [
+    { x: 0.225, y: 0.17, w: 0.065, h: 0.1 },
+    { x: 0.34, y: 0.115, w: 0.08, h: 0.095 },
+    { x: 0.52, y: 0.105, w: 0.075, h: 0.11 },
+    { x: 0.685, y: 0.145, w: 0.08, h: 0.11 },
+    { x: 0.805, y: 0.105, w: 0.085, h: 0.14 },
+  ];
+  const people = heads
+    .map((h) => {
+      const cx = (h.x + h.w / 2) * width;
+      const top = (h.y + h.h) * height;
+      return `<rect x="${cx - h.w * width * 0.9}" y="${top}" width="${h.w * width * 1.8}" height="${height - top}" fill="#d8d2c4"/>
+        <ellipse cx="${cx}" cy="${(h.y + h.h / 2) * height}" rx="${(h.w * width) / 2}" ry="${(h.h * height) / 2}" fill="#d9a183"/>`;
+    })
+    .join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+    <rect width="${width}" height="${height}" fill="#0f1b3d"/>${people}</svg>`;
+  const src = await normalizeSource(
+    await sharp(Buffer.from(svg)).jpeg({ quality: 92 }).toBuffer(),
+    {
+      minSide: 300,
+    }
+  );
+  const palette = await computePalette(src.buffer);
+  const main = heads[1];
+  const focal: ArtFocal = {
+    x: main.x + main.w / 2,
+    y: main.y + main.h / 2,
+    face: main,
+    faces: heads,
+    subject: { x: 0.2, y: 0.1, w: 0.7, h: 0.88 },
+    by: 'ia',
+  };
+  const analysis: ArtAnalysis = {
+    subject: 'grupo',
+    people: 5,
+    hasText: false,
+    textBox: null,
+    freeZone: 'top',
+    icon: 'theater',
+    eventKind: 'teatro',
+    usable: true,
+    by: 'ia',
+  };
+  return { src, palette, focal, analysis };
+}
+
+describe('art-compose: foto de grupo', () => {
+  jest.setTimeout(120000);
+  const titledInfo: PosterInfo = {
+    ...info,
+    title: 'Mamma Mia!',
+    headliner: undefined,
+    category: 'THEATER',
+  };
+
+  it('en ningún formato con texto una cabeza queda bajo las letras o la etiqueta, y ninguna queda cortada por el borde', async () => {
+    const ctx = await groupPhoto();
+    for (const spec of VARIANTS) {
+      for (const kind of ['clean', 'titled'] as const) {
+        if (kind === 'titled' && !spec.titled) continue;
+        const r = await renderVariant(ctx, spec, kind, kind === 'titled' ? titledInfo : undefined);
+        const frame = { left: 0, top: 0, width: r.width, height: r.height };
+        const heads = r.heads ?? [];
+        expect(heads).toHaveLength(5);
+        const visible = heads.filter((h) => intersects(h, frame));
+        expect(visible.length).toBeGreaterThanOrEqual(2);
+        for (const h of visible) {
+          // Entera adentro: ni un borde la corta.
+          expect(h.left).toBeGreaterThanOrEqual(-2);
+          expect(h.top).toBeGreaterThanOrEqual(-2);
+          expect(h.left + h.width).toBeLessThanOrEqual(r.width + 2);
+          expect(h.top + h.height).toBeLessThanOrEqual(r.height + 2);
+          if (r.text)
+            expect({ spec: spec.name, hit: intersects(h, r.text) }).toEqual({
+              spec: spec.name,
+              hit: false,
+            });
+        }
+      }
+    }
+  });
+
+  it('las cabezas que se informan caen sobre las caras de verdad (el mapa de coordenadas es correcto)', async () => {
+    const ctx = await groupPhoto();
+    for (const name of ['phone', 'web', 'card'] as const) {
+      const spec = VARIANTS.find((v) => v.name === name)!;
+      const r = await renderVariant(ctx, spec, 'clean');
+      const at = await pixelsOf(r.jpeg);
+      const frame = { left: 0, top: 0, width: r.width, height: r.height };
+      for (const h of (r.heads ?? []).filter((x) => intersects(x, frame))) {
+        const p = at(h.left + h.width / 2, h.top + h.height / 2);
+        expect(skinLike(p)).toBe(true);
+      }
+    }
+  });
+
+  it('celular: foto de grupo horizontal se recorta a las personas principales a toda la altura, sin encoger al grupo', async () => {
+    const ctx = await groupPhoto();
+    const phone = VARIANTS.find((v) => v.name === 'phone')!;
+    const r = await renderVariant(ctx, phone, 'titled', titledInfo);
+    expect(r.mode).toBe('recorte');
+    expect(r.layout).toBe('completa');
+    const frame = { left: 0, top: 0, width: r.width, height: r.height };
+    const visible = (r.heads ?? []).filter((h) => intersects(h, frame));
+    expect(visible.length).toBeGreaterThanOrEqual(2);
+    expect(visible.length).toBeLessThanOrEqual(3);
+    // Se ven grandes: cada cabeza ocupa al menos el 14 % del ancho (antes eran manchas del 7 %).
+    for (const h of visible) expect(h.width / r.width).toBeGreaterThan(0.14);
+    // La foto llena todo el cuadro: no hay bandas.
+    expect(r.photo).toEqual({ left: 0, top: 0, width: r.width, height: r.height });
+  });
+
+  it('web con texto a la izquierda: la foto se corre a la derecha del texto y el fondo se prolonga a la izquierda', async () => {
+    const ctx = await groupPhoto();
+    const web = VARIANTS.find((v) => v.name === 'web')!;
+    const r = await renderVariant(ctx, web, 'titled', titledInfo);
+    expect(r.layout).toBe('derecha');
+    expect(r.photo.left).toBeGreaterThanOrEqual((r.text?.left ?? 0) + (r.text?.width ?? 0));
+    expect(r.photo.left + r.photo.width).toBe(r.width);
+    const frame = { left: 0, top: 0, width: r.width, height: r.height };
+    const visible = (r.heads ?? []).filter((h) => intersects(h, frame));
+    expect(visible.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/** Tono de piel de las cabezas de prueba (#d9a183), con holgura por la compresión y el degradado. */
+function skinLike(p: { r: number; g: number; b: number }) {
+  return p.r > 170 && p.r - p.b > 40 && p.r > p.g && p.g > p.b;
+}

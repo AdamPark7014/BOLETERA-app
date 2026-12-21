@@ -15,9 +15,12 @@ import {
   MAX_UPSCALE,
   boxToRect,
   cutsText,
+  headsOf,
   intersects,
+  isGroupShot,
   keepBox,
   planCover,
+  planGroupCover,
   planMode,
   type Rect,
   type VariantSpec,
@@ -50,6 +53,8 @@ export type RenderedVariant = {
   layout: 'completa' | 'arriba' | 'derecha' | 'ajustada';
   /** Zona de la cara y zona del texto, en píxeles del archivo (para comprobar que no se tocan). */
   face?: Rect;
+  /** La cabeza de cada persona que sale en la foto, en píxeles del archivo (las que quedaron fuera del recorte salen fuera del cuadro). */
+  heads?: Rect[];
   text?: Rect;
   /** Dónde quedó la foto dentro del cuadro. */
   photo: Rect;
@@ -588,7 +593,22 @@ export async function renderVariant(
   const faceFraction = titled ? spec.titledFaceFraction : spec.faceFraction;
 
   const printed = ctx.analysis.hasText ? ctx.analysis.textBox : null;
-  const fullCover = planCover(src, focal, spec.ratio, focus, { faceFraction, text: printed });
+  const heads = headsOf(focal);
+  // Foto de grupo: no se encoge al grupo ni se corta a nadie; se recortan a las personas principales.
+  const isGroup = isGroupShot(focal) && !printed;
+  const coverOf = (ratio: number, at: { x: number; y: number }, useFraction: boolean): Rect => {
+    const fraction = useFraction && !spec.groupCrop ? faceFraction : undefined;
+    if (isGroup)
+      return planGroupCover(src, focal, ratio, at, { text: printed, faceFraction: fraction });
+    return planCover(
+      src,
+      focal,
+      ratio,
+      at,
+      useFraction ? { faceFraction, text: printed } : { text: printed }
+    );
+  };
+  const fullCover = coverOf(spec.ratio, focus, true);
   const plan = planMode(src, fullCover, spec, { cutsText: cutsText(src, fullCover, printed) });
   const W = plan.width;
   const H = plan.height;
@@ -635,8 +655,15 @@ export async function renderVariant(
     if (!f || !textRect) return false;
     // Contra el texto choca la cabeza (cabello a barbilla); la zona amplia solo sirve para no cortarla.
     const head = faceIn(p, focal.face ?? keep) ?? f;
+    // En un grupo, ninguna cabeza visible puede quedar bajo el texto o la etiqueta de la marca.
+    const others = heads
+      .map((h) => faceIn(p, h))
+      .filter((r): r is Rect => Boolean(r))
+      .filter((r) => intersects(r, { left: 0, top: 0, width: W, height: H }));
     return (
       intersects(head, textRect) ||
+      others.some((r) => intersects(r, textRect)) ||
+      others.some((r) => Boolean(block?.mast && intersects(shrunk(r, 0.2), block.mast))) ||
       // La etiqueta de la marca es chica: solo importa si cae sobre el núcleo de la cara, no sobre el margen.
       Boolean(block?.mast && intersects(shrunk(head, 0.2), block.mast)) ||
       // La cara tampoco puede quedar cortada por el borde del cuadro.
@@ -662,13 +689,7 @@ export async function renderVariant(
         .map(
           (y): Placement => ({
             ...full,
-            crop: planCover(
-              src,
-              focal,
-              spec.ratio,
-              { x: focus.x, y },
-              { faceFraction, text: printed }
-            ),
+            crop: coverOf(spec.ratio, { x: focus.x, y }, true),
           })
         )
         .filter((p) => !cutsText(src, p.crop, printed))
@@ -681,26 +702,57 @@ export async function renderVariant(
 
   function splitPlacement(): Placement {
     if (spec.textSide === 'left') {
-      const region: Rect = titled
-        ? { left: Math.round(W * 0.4), top: 0, width: W - Math.round(W * 0.4), height: H }
-        : { left: 0, top: 0, width: W, height: H };
-      const cover = planCover(
-        src,
-        focal,
-        region.width / region.height,
-        { x: 0.5, y: focus.y },
-        { text: printed }
+      /** Foto a la derecha del texto (y el fondo prolongado a la izquierda), con la región que empieza en `from`. */
+      const rightOf = (from: number): Placement => {
+        const region: Rect = titled
+          ? { left: from, top: 0, width: W - from, height: H }
+          : { left: 0, top: 0, width: W, height: H };
+        const cover = isGroup
+          ? planGroupCover(
+              src,
+              focal,
+              region.width / region.height,
+              { x: 0.5, y: focus.y },
+              {
+                text: printed,
+              }
+            )
+          : planCover(
+              src,
+              focal,
+              region.width / region.height,
+              { x: 0.5, y: focus.y },
+              {
+                text: printed,
+              }
+            );
+        const fill = cover.width * MAX_UPSCALE >= region.width && !cutsText(src, cover, printed);
+        return fill && plan.mode === 'recorte'
+          ? { region, crop: cover, layout: 'derecha', needsBackground: titled }
+          : fitPlacement(src, focal, region, {
+              x: titled ? 0.5 : focus.x,
+              y: 0,
+              vertical: 'top',
+            });
+      };
+      if (!titled || !textRect) return rightOf(Math.round(W * 0.4));
+      // La foto empieza donde termina el texto; si aun así una cabeza cae bajo las letras, se corre más a la derecha.
+      const start = Math.max(
+        Math.round(W * 0.4),
+        textRect.left + textRect.width + Math.round(W * 0.02)
       );
-      const fill = cover.width * MAX_UPSCALE >= region.width && !cutsText(src, cover, printed);
-      return fill && plan.mode === 'recorte'
-        ? { region, crop: cover, layout: 'derecha', needsBackground: titled }
-        : fitPlacement(src, focal, region, { x: titled ? 0.5 : focus.x, y: 0, vertical: 'top' });
+      let tried = rightOf(start);
+      for (const extra of [0, 0.05, 0.1]) {
+        tried = rightOf(Math.min(Math.round(W * 0.62), start + Math.round(W * extra)));
+        if (!blocked(tried)) break;
+      }
+      return tried;
     }
     const regionH = titled
       ? clamp(Math.round((textRect?.top ?? H * 0.62) + H * 0.1), Math.round(H * 0.4), H)
       : H;
     const region: Rect = { left: 0, top: 0, width: W, height: regionH };
-    const cover = planCover(
+    const cover = (isGroup ? planGroupCover : planCover)(
       src,
       focal,
       W / regionH,
@@ -775,6 +827,7 @@ export async function renderVariant(
     layout: placement.layout,
     // La cara en sí (la zona de cuidado, con aire alrededor, es la que decide el acomodo).
     face: faceIn(placement, focal.face),
+    heads: heads.map((h) => faceIn(placement, h)).filter((r): r is Rect => Boolean(r)),
     text: textRect,
     photo: placement.region,
     focal: focalIn(placement),

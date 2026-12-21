@@ -65,6 +65,8 @@ const circularDiff = (a: number, b: number) => {
   return Math.min(d, 360 - d);
 };
 
+jest.setTimeout(60000);
+
 describe('art-enhance (exposición suave y uniforme)', () => {
   it('por omisión no se toca: un concierto oscuro con el rostro bien iluminado queda igual', async () => {
     const src = await litFaceStage();

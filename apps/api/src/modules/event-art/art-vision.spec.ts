@@ -1,4 +1,4 @@
-import { attentionFocal, focalFrom, interpretVision, sanitizeBox } from './art-vision';
+import { attentionFocal, focalFrom, headsFrom, interpretVision, sanitizeBox } from './art-vision';
 
 import sharp from 'sharp';
 
@@ -83,5 +83,43 @@ describe('art-vision', () => {
     expect(r.focal.by).toBe('atencion');
     expect(r.focal.x).toBeLessThan(0.45);
     expect(r.focal.y).toBeLessThan(0.4);
+  });
+
+  it('las cabezas de un grupo: cajas válidas, sin repetir, ordenadas de izquierda a derecha y con el protagonista incluido', () => {
+    const main = { x: 0.34, y: 0.12, w: 0.08, h: 0.1 };
+    const heads = headsFrom(
+      [
+        { x: 0.6, y: 0.1, w: 0.07, h: 0.1 },
+        { x: 0.2, y: 0.17, w: 0.06, h: 0.1 },
+        { x: 0.2, y: 0.17, w: 0.06, h: 0.1 },
+        { x: 0, y: 0, w: 0, h: 0 },
+        { x: 0.1, y: 0.1, w: 0.9, h: 0.9 },
+      ],
+      main
+    );
+    expect(heads.map((h) => h.x)).toEqual([0.2, 0.34, 0.6]);
+    expect(headsFrom(undefined, null)).toEqual([]);
+    expect(
+      headsFrom(
+        Array.from({ length: 12 }, (_, i) => ({ x: i * 0.08, y: 0.2, w: 0.05, h: 0.08 })),
+        null
+      )
+    ).toHaveLength(8);
+  });
+
+  it('solo se guardan las cabezas (faces) si hay dos o más; con una sola queda la cara de siempre', () => {
+    const group = interpretVision({
+      ...base,
+      people: 3,
+      faces: [
+        { x: 0.1, y: 0.2, w: 0.07, h: 0.1 },
+        { x: 0.4, y: 0.1, w: 0.2, h: 0.2 },
+        { x: 0.7, y: 0.18, w: 0.08, h: 0.1 },
+      ],
+    });
+    expect(group.focal.faces).toHaveLength(3);
+    const solo = interpretVision({ ...base, faces: [{ x: 0.4, y: 0.1, w: 0.2, h: 0.2 }] });
+    expect(solo.focal.faces).toBeUndefined();
+    expect(interpretVision({ ...base }).focal.faces).toBeUndefined();
   });
 });

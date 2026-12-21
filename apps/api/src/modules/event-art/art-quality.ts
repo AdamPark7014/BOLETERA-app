@@ -113,7 +113,9 @@ export async function measureQuality(image: SourceImage): Promise<ArtQuality> {
   let faceLuma: number | null = null;
   try {
     const attention = await attentionFocal(image);
-    const box: Box | null = attention.focal.face ?? attention.focal.subject;
+    // Sin cara ni sujeto claro, la zona central (donde cae casi siempre lo importante).
+    const box: Box = attention.focal.face ??
+      attention.focal.subject ?? { x: 0.2, y: 0.1, w: 0.6, h: 0.7 };
     faceLuma = await medianLuma(image.buffer, box);
   } catch {
     faceLuma = null;
