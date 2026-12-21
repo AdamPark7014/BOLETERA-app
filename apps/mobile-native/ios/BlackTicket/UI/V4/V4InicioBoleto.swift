@@ -146,6 +146,8 @@ struct V4InicioBoleto: View {
 struct V4TarjetaConBoleto: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoDeLetra
+    /// Lo que la tarjeta crece (o cede) sobre los 396 pt del teléfono vertical: 474 en tablet vertical, ~440 en tablet horizontal.
+    @Environment(\.v4AltoExtraHeroe) private var altoExtra
     let funcion: V4FuncionConBoleto
     let sobretitulo: String
     let fecha: String
@@ -236,7 +238,7 @@ struct V4TarjetaConBoleto: View {
     // MARK: Parte de arriba
 
     /// La cabeza mide lo que falta para que la tarjeta llegue a los 396 pt de la maqueta (247 con tres celdas y el pie en una fila).
-    private var alturaMinimaDeLaCabeza: CGFloat { pieAnchoCompleto ? 208 : 247 }
+    private var alturaMinimaDeLaCabeza: CGFloat { max(150, (pieAnchoCompleto ? 208 : 247) + altoExtra) }
 
     private var superior: some View {
         ZStack(alignment: .bottomTrailing) {

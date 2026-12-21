@@ -46,11 +46,31 @@ struct CompradorRaizView: View {
     var body: some View {
         GeometryReader { (geo: GeometryProxy) in
             let total: MedidasBT = MedidasBT(geo, claseRegular: claseHorizontal == .regular)
-            let panel: MedidasBT = CompradorMedidas.panel(de: total, tamano: tamano)
+            // Con ancho de sobra (tablet, teléfono acostado) el riel flotante del sistema v4; el de siempre queda para la piel anterior.
+            let rielV4: Bool = total.usaRiel && piel.v2
+            let acostado: Bool = V4RielMedidas.esTelefonoAcostado(alto: total.alto)
+            let panel: MedidasBT = rielV4
+                ? MedidasBT(
+                    ancho: max(0, total.ancho - V4RielMedidas.ocupado(acostado: acostado)), alto: total.alto,
+                    claseRegular: total.claseRegular)
+                : CompradorMedidas.panel(de: total, tamano: tamano)
             let proximos: Int = CompradorLogica.boletosProximos(nav.carteras, ahora: Date())
             let hayBoletoHoy: Bool = !CompradorLogica.boletosDeHoy(nav.carteras, ahora: Date()).isEmpty
             HStack(spacing: 0) {
-                if total.usaRiel {
+                if rielV4 {
+                    V4Riel(
+                        seleccion: pestanaElegida, proximos: proximos, puntoEnBoletos: hayBoletoHoy,
+                        acostado: acostado,
+                        alto: total.alto
+                            - V4RielMedidas.margenSuperior(acostado: acostado) - V4RielMedidas.margenInferior(acostado: acostado)
+                    )
+                    .padding(.leading, V4RielMedidas.aire)
+                    .padding(.trailing, V4RielMedidas.aire)
+                    .padding(.top, V4RielMedidas.margenSuperior(acostado: acostado))
+                    .padding(.bottom, V4RielMedidas.margenInferior(acostado: acostado))
+                    .frame(maxHeight: .infinity)
+                    .background((fondoDeBarra ?? piel.v4.bg).ignoresSafeArea(edges: .vertical))
+                } else if total.usaRiel {
                     CompradorRiel(
                         seleccion: pestanaElegida,
                         proximos: proximos,

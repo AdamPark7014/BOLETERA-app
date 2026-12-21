@@ -503,9 +503,54 @@ enum V4Imagen {
     }
 }
 
+// MARK: Disposición
+
+private struct V4AltoExtraHeroeKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// Cuánto crece la tarjeta del boleto de Inicio sobre su alto de teléfono vertical (396 pt). Negativo = cede.
+    var v4AltoExtraHeroe: CGFloat {
+        get { self[V4AltoExtraHeroeKey.self] }
+        set { self[V4AltoExtraHeroeKey.self] = newValue }
+    }
+}
+
+/// Cómo se reparte Inicio según el panel (maquetas 90): una columna en teléfono vertical, una columna más ancha en tablet vertical y dos
+/// paneles —el boleto a la izquierda, la cartelera a la derecha— en tablet horizontal y teléfono acostado.
+enum V4DisposicionInicio: Equatable {
+    case telefono
+    case tableta
+    case dosPaneles(acostado: Bool)
+
+    static func para(ancho: CGFloat, alto: CGFloat) -> V4DisposicionInicio {
+        if ancho < 600 { return .telefono }
+        if Adaptable.dosPaneles(ancho: ancho, alto: alto) { return .dosPaneles(acostado: alto < 600) }
+        return .tableta
+    }
+
+    var esDosPaneles: Bool {
+        if case .dosPaneles = self { return true }
+        return false
+    }
+
+    /// La tarjeta del boleto: 474 pt en tablet vertical, 440 en tablet horizontal y 358 en teléfono acostado (cabe sin desplazar).
+    var altoExtraDelHeroe: CGFloat {
+        switch self {
+        case .telefono: return 0
+        case .tableta: return 78
+        case .dosPaneles(let acostado): return acostado ? -38 : 44
+        }
+    }
+
+    /// El ancho de la columna de una sola pieza en tablet vertical: 704 pt centrada, sin estirarse.
+    static let columnaDeTableta: CGFloat = 704
+}
+
 // MARK: Pantalla
 
-/// Inicio v4 (teléfono vertical). Lo monta `InicioContenido`, que conserva la hoja de ciudades y los modelos.
+/// Inicio v4. Lo monta `InicioContenido`, que conserva la hoja de ciudades y los modelos.
 struct V4InicioContenido: View {
     @Environment(\.piel) private var piel
     @Environment(\.displayScale) private var escala
@@ -516,24 +561,180 @@ struct V4InicioContenido: View {
     @Binding var filtro: CompradorFiltroInicio
     var aviso: String? = nil
     var elegirCiudad: () -> Void = {}
+    /// Jalar para actualizar en el panel de la cartelera (solo con dos paneles: ahí cada panel se desplaza solo).
+    var alRefrescar: (() async -> Void)? = nil
 
     /// Un teléfono vertical usa esta pantalla; con más ancho sigue la portada de siempre.
     static func aplica(ancho: CGFloat) -> Bool { ancho < 600 }
 
     var body: some View {
+        let disposicion: V4DisposicionInicio = V4DisposicionInicio.para(ancho: medidas.ancho, alto: medidas.alto)
+        switch disposicion {
+        case .telefono:
+            telefono
+        case .tableta:
+            tableta
+        case .dosPaneles(let acostado):
+            dosPaneles(acostado: acostado)
+        }
+    }
+
+    // MARK: Tablet vertical
+
+    /// Una columna de 704 pt centrada: el saludo, el boleto (474 pt), los accesos, las categorías y «Esta semana» en tres carteles.
+    private var tableta: some View {
         let c: V4Colores = piel.v4
         let ahora: Date = Date()
         let ciudades: [String] = CompradorLogica.ciudadesPresentes(eventos)
         let base: [EventoCatalogo] = CompradorLogica.filtrarInicio(eventos, filtro, ahora: ahora)
-        VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+        let columna: CGFloat = min(medidas.ancho, V4DisposicionInicio.columnaDeTableta)
+        return VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+            VStack(alignment: .leading, spacing: V4Espacio.s5) {
+                cabecera(ciudades: ciudades, c, conLogo: false)
+                saludo(ahora: ahora, c)
+            }
+            .padding(.horizontal, V4Espacio.margen)
+            avisoDeSenal
+            tarjetaPrincipal(ahora: ahora)
+                .padding(.horizontal, V4Espacio.margen)
+            if filtro.hayFiltros {
+                categorias(c)
+                resultados(base, ahora: ahora, c)
+                    .padding(.horizontal, V4Espacio.margen)
+            } else {
+                let s: V4SeccionesInicio = V4InicioLogica.secciones(base, ahora: ahora)
+                franja(s, ahora: ahora, ancho: columna, visibles: 3)
+                categorias(c)
+                if !s.resto.isEmpty {
+                    listaPlana(titulo: "Más eventos", eventos: s.resto, ahora: ahora)
+                        .padding(.horizontal, V4Espacio.margen)
+                }
+            }
+        }
+        .frame(maxWidth: columna, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .environment(\.medidasComprador, MedidasBT(ancho: columna, alto: medidas.alto, claseRegular: medidas.claseRegular))
+        .environment(\.v4AltoExtraHeroe, V4DisposicionInicio.tableta.altoExtraDelHeroe)
+        .environment(\.v4Tinte, V4Tinte(oscuro: c.oscuro))
+    }
+
+    // MARK: Dos paneles
+
+    /// Tablet horizontal y teléfono acostado: el boleto a la izquierda y la cartelera a la derecha, cada panel con su propio desplazamiento.
+    /// En el teléfono acostado no hay saludo (el alto no alcanza) y la ciudad y la lupa van sobre la cartelera.
+    private func dosPaneles(acostado: Bool) -> some View {
+        let c: V4Colores = piel.v4
+        let ahora: Date = Date()
+        let ciudades: [String] = CompradorLogica.ciudadesPresentes(eventos)
+        let base: [EventoCatalogo] = CompradorLogica.filtrarInicio(eventos, filtro, ahora: ahora)
+        let total: CGFloat = min(medidas.ancho, Adaptable.anchoContenido)
+        let izquierdo: CGFloat = (total * (acostado ? 0.42 : 0.46)).rounded()
+        let derecho: CGFloat = max(0, total - izquierdo)
+        let disposicion: V4DisposicionInicio = .dosPaneles(acostado: acostado)
+        let s: V4SeccionesInicio = V4InicioLogica.secciones(base, ahora: ahora)
+        return HStack(alignment: .top, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: V4Espacio.s5) {
+                    if !acostado {
+                        cabecera(ciudades: ciudades, c, conLogo: false, conBuscar: false)
+                        saludo(ahora: ahora, c)
+                    }
+                    avisoDeSenal
+                    tarjetaPrincipal(ahora: ahora)
+                }
+                .padding(.horizontal, V4Espacio.margen)
+                .padding(.vertical, V4Espacio.s2)
+                .padding(.bottom, V4Espacio.s6)
+            }
+            .scrollIndicators(.hidden)
+            .environment(\.medidasComprador, MedidasBT(ancho: izquierdo, alto: medidas.alto, claseRegular: medidas.claseRegular))
+            .environment(\.v4AltoExtraHeroe, disposicion.altoExtraDelHeroe)
+            .frame(width: izquierdo)
+            ScrollView {
+                VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                    if acostado {
+                        cabecera(ciudades: ciudades, c, conLogo: false)
+                    }
+                    if filtro.hayFiltros {
+                        if !acostado {
+                            HStack { Spacer(minLength: 0); botonBuscar }
+                        }
+                        resultados(base, ahora: ahora, c)
+                    } else {
+                        columnaDeLaCartelera(s, ahora: ahora, conBuscar: !acostado)
+                        if !acostado {
+                            categorias(c)
+                                .padding(.horizontal, -V4Espacio.margen)
+                        }
+                    }
+                }
+                .padding(.horizontal, V4Espacio.margen)
+                .padding(.vertical, V4Espacio.s2)
+                .padding(.bottom, V4Espacio.s6)
+            }
+            .scrollIndicators(.hidden)
+            .refreshable { await alRefrescar?() }
+            .frame(width: derecho)
+        }
+        .frame(width: total, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .frame(height: medidas.alto, alignment: .top)
+        .environment(\.v4Tinte, V4Tinte(oscuro: c.oscuro))
+    }
+
+    /// «Esta semana» (o «Próximos eventos») como una pila de tarjetas con cartel; con la lupa a la derecha del título en tablet.
+    private func columnaDeLaCartelera(_ s: V4SeccionesInicio, ahora: Date, conBuscar: Bool) -> some View {
+        let verTodo: (() -> Void)? = s.esSemana ? { withAnimation(V4Mov.suave) { filtro.estaSemana = true } } : nil
+        return VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+            HStack(alignment: .center, spacing: V4Espacio.s3) {
+                V4TituloSeccion(
+                    titulo: s.tituloFranja,
+                    accionTitulo: s.esSemana ? "Ver todo" : nil,
+                    accion: verTodo)
+                if conBuscar { botonBuscar }
+            }
+            LazyVStack(spacing: V4Espacio.s3) {
+                ForEach(s.franja + s.resto) { (evento: EventoCatalogo) in
+                    V4Tarjeta(relleno: V4Espacio.s2, radio: V4Radio.xl) {
+                        V4FilaEvento(evento: evento, ahora: ahora)
+                            .padding(.horizontal, V4Espacio.s2)
+                    }
+                }
+            }
+        }
+    }
+
+    private var botonBuscar: some View {
+        V4BotonRedondo(glifo: "magnifying-glass", etiqueta: "Buscar", lado: V4Espacio.toque) {
+            nav.pestana = .buscar
+        }
+    }
+
+    @ViewBuilder
+    private var avisoDeSenal: some View {
+        if let aviso {
+            V4LineaSinSenal(texto: aviso)
+                .padding(.horizontal, V4Espacio.margen)
+        }
+    }
+
+    // MARK: Teléfono vertical
+
+    private var telefono: some View {
+        let c: V4Colores = piel.v4
+        let ahora: Date = Date()
+        let ciudades: [String] = CompradorLogica.ciudadesPresentes(eventos)
+        let base: [EventoCatalogo] = CompradorLogica.filtrarInicio(eventos, filtro, ahora: ahora)
+        return VStack(alignment: .leading, spacing: V4Espacio.seccion) {
             VStack(alignment: .leading, spacing: V4Espacio.s5) {
                 cabecera(ciudades: ciudades, c)
                 saludo(ahora: ahora, c)
             }
             .padding(.horizontal, V4Espacio.margen)
             if let aviso {
-                BannerAviso(texto: aviso, tipo: .aviso)
+                V4LineaSinSenal(texto: aviso)
                     .padding(.horizontal, V4Espacio.margen)
+                    .padding(.top, -V4Espacio.s3)
             }
             tarjetaPrincipal(ahora: ahora)
                 .padding(.horizontal, V4Espacio.margen)
@@ -543,7 +744,7 @@ struct V4InicioContenido: View {
                     .padding(.horizontal, V4Espacio.margen)
             } else {
                 let s: V4SeccionesInicio = V4InicioLogica.secciones(base, ahora: ahora)
-                franja(s, ahora: ahora)
+                franja(s, ahora: ahora, ancho: medidas.ancho)
                 if !s.resto.isEmpty {
                     listaPlana(titulo: "Más eventos", eventos: s.resto, ahora: ahora)
                         .padding(.horizontal, V4Espacio.margen)
@@ -555,12 +756,14 @@ struct V4InicioContenido: View {
 
     // MARK: Cabecera
 
-    private func cabecera(ciudades: [String], _ c: V4Colores) -> some View {
+    private func cabecera(ciudades: [String], _ c: V4Colores, conLogo: Bool = true, conBuscar: Bool = true) -> some View {
         let ciudad: String = filtro.ciudad ?? ciudades.first ?? "Todas las ciudades"
         let varias: Bool = ciudades.count > 1
         return HStack(spacing: V4Espacio.s3) {
-            LogoMarca(lado: 44)
-                .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 4)
+            if conLogo {
+                LogoMarca(lado: 44)
+                    .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 4)
+            }
             Button {
                 if varias { elegirCiudad() }
             } label: {
@@ -587,9 +790,7 @@ struct V4InicioContenido: View {
             .accessibilityLabel("Ciudad: \(ciudad)")
             .accessibilityHint(varias ? "Cambia la ciudad" : "")
             Spacer(minLength: 0)
-            V4BotonRedondo(glifo: "magnifying-glass", etiqueta: "Buscar", lado: V4Espacio.toque) {
-                nav.pestana = .buscar
-            }
+            if conBuscar { botonBuscar }
         }
     }
 
@@ -659,9 +860,12 @@ struct V4InicioContenido: View {
     // MARK: Franja y lista
 
     @ViewBuilder
-    private func franja(_ s: V4SeccionesInicio, ahora: Date) -> some View {
+    private func franja(_ s: V4SeccionesInicio, ahora: Date, ancho columna: CGFloat, visibles: Int? = nil) -> some View {
         if !s.franja.isEmpty {
-            let ancho: CGFloat = min(280, ((medidas.ancho - 2 * V4Espacio.margen) * 0.72).rounded())
+            let util: CGFloat = columna - 2 * V4Espacio.margen
+            let ancho: CGFloat = visibles.map { (n: Int) -> CGFloat in
+                ((util - CGFloat(n - 1) * V4Espacio.s3) / CGFloat(n)).rounded(.down)
+            } ?? min(280, (util * 0.72).rounded())
             let verTodo: (() -> Void)? = s.esSemana ? { withAnimation(V4Mov.suave) { filtro.estaSemana = true } } : nil
             VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
                 V4TituloSeccion(
@@ -700,12 +904,13 @@ struct V4InicioContenido: View {
             V4TituloSeccion(titulo: CompradorLogica.tituloLista(filtro))
             filtrosActivos(c)
             if lista.isEmpty {
-                V4Vacio(
-                    glifo: "magnifying-glass", titulo: "No hay eventos con esos filtros",
-                    detalle: "Prueba con otra ciudad o categoría.", accionTitulo: "Quitar filtros"
-                ) {
-                    withAnimation(V4Mov.suave) { filtro = CompradorFiltroInicio() }
-                }
+                V4EstadoPantalla(
+                    clave: "buscar", glifo: "magnifying-glass", color: V4Modulos.azul,
+                    titulo: "No hay eventos con esos filtros",
+                    detalle: "Prueba con otra ciudad o categoría.",
+                    accionTitulo: "Quitar filtros",
+                    accion: { withAnimation(V4Mov.suave) { filtro = CompradorFiltroInicio() } }
+                )
             } else {
                 V4ListaDeEventos(eventos: lista, ahora: ahora)
             }

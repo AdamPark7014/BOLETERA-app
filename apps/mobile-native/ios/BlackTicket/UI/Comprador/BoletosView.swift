@@ -446,7 +446,7 @@ extension BoletosView {
         return ScrollView {
             VStack(alignment: .leading, spacing: V4Espacio.seccion) {
                 encabezadoV4(c)
-                avisos
+                avisosV4
                 cuerpoV4(c)
             }
             .padding(.horizontal, V4Espacio.margen)
@@ -481,7 +481,10 @@ extension BoletosView {
                     V4BotonReventa { ruta.append(.reventa) }
                 }
             }
-            if let subtitulo = EncabezadoBoletosRonda8.subtitulo(sinBoletos: sinBoletosGuardados) {
+            // Sin señal: la línea ámbar ocupa el lugar del subtítulo y dice qué se está viendo (las copias guardadas).
+            if let copia = modelo.avisoCopia {
+                V4LineaSinSenal(texto: copia)
+            } else if let subtitulo = EncabezadoBoletosRonda8.subtitulo(sinBoletos: sinBoletosGuardados) {
                 Text(subtitulo)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx3)
@@ -491,20 +494,31 @@ extension BoletosView {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Los avisos de v4: el de las copias guardadas va debajo del título; aquí el error de actualizar y el de la orden.
+    @ViewBuilder
+    fileprivate var avisosV4: some View {
+        if let problema = modelo.errorRefresco {
+            V4PagoAviso(texto: "No pudimos actualizar tus boletos. \(problema)", tono: .error)
+        }
+        if let aviso = modelo.avisoOrden {
+            V4PagoAviso(texto: aviso, tono: .aviso)
+        }
+    }
+
     @ViewBuilder
     private func cuerpoV4(_ c: V4Colores) -> some View {
         switch modelo.estado {
         case .inicial, .cargando:
-            CompradorEsqueletoBoletos()
+            V4EsqueletoBoletos()
         case .fallo(let mensaje, let sinSenal):
-            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
+            V4EstadoError(mensaje: mensaje, sinSenal: sinSenal) {
                 Task { await cargar(abrirOrden: false) }
             }
             V4SinCuentaTarjeta { agregandoCodigo = true }
         case .listo(let carteras):
             if carteras.isEmpty {
-                V4Vacio(
-                    glifo: "ticket",
+                V4EstadoPantalla(
+                    clave: "boletos", glifo: "ticket", color: V4Modulos.firma,
                     titulo: "Todavía no hay boletos aquí",
                     detalle: "Cuando compres un boleto lo verás en esta pestaña, con su QR listo para la puerta.",
                     accionTitulo: "Ver cartelera",

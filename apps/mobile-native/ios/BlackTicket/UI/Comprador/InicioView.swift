@@ -86,8 +86,14 @@ struct InicioView: View {
     }
 
     /// Teléfono vertical con el sistema v2: Inicio se ve en el sistema v4 (maqueta 01).
-    private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && eventosEnDosPaneles == nil
+    /// Con el sistema v2 Inicio es siempre v4: teléfono vertical, tablet vertical y dos paneles (tablet horizontal, teléfono acostado).
+    private var usaV4: Bool { piel.v2 }
+
+    /// Con dos paneles v4 cada panel se desplaza solo; no va dentro de otro `ScrollView`.
+    private var v4EnDosPaneles: [EventoCatalogo]? {
+        guard usaV4, V4DisposicionInicio.para(ancho: medidas.ancho, alto: medidas.alto).esDosPaneles else { return nil }
+        guard case .listo(let eventos) = modelo.estado, !eventos.isEmpty else { return nil }
+        return eventos
     }
 
     /// El fondo de la pantalla: el v4 en teléfono vertical y el de siempre en iPad y con el teléfono acostado.
@@ -99,6 +105,7 @@ struct InicioView: View {
     private var eventosEnDosPaneles: [EventoCatalogo]? {
         // Dos paneles solo en un teléfono acostado: en iPad apaisado el cartel a toda la altura era un póster vertical
         // gigante (COMP-R6-01); ahí va el cartel ancho arriba y las listas en tres columnas.
+        guard !piel.v2 else { return nil }
         guard InicioDisposicionRonda8.usaDosPaneles(ancho: medidas.ancho, alto: medidas.alto) else { return nil }
         guard case .listo(let eventos) = modelo.estado, !eventos.isEmpty else { return nil }
         return eventos
@@ -106,7 +113,16 @@ struct InicioView: View {
 
     @ViewBuilder
     private var pagina: some View {
-        if let eventos = eventosEnDosPaneles {
+        if let eventos = v4EnDosPaneles {
+            InicioContenido(
+                eventos: eventos,
+                filtro: $modelo.filtro,
+                boletosDeHoy: boletosDeHoy,
+                abrirBoletos: abrirBoletosDeHoy,
+                aviso: modelo.aviso,
+                alRefrescar: { await refrescar() }
+            )
+        } else if let eventos = eventosEnDosPaneles {
             dosPaneles(eventos)
         } else {
             ScrollView {
@@ -202,24 +218,53 @@ struct InicioView: View {
     private var cuerpo: some View {
         switch modelo.estado {
         case .inicial, .cargando:
-            CompradorEsqueletoInicio()
-                .padding(.horizontal, Esp.margen)
+            if usaV4 {
+                V4EsqueletoInicio()
+                    .padding(.horizontal, V4Espacio.margen)
+                    .frame(maxWidth: V4DisposicionInicio.columnaDeTableta)
+                    .frame(maxWidth: .infinity)
+            } else {
+                CompradorEsqueletoInicio()
+                    .padding(.horizontal, Esp.margen)
+            }
         case .fallo(let mensaje, let sinSenal):
-            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
-                Task { await modelo.cargar(api: sesion.comprador) }
-            })
-            .padding(.horizontal, Esp.margen)
+            if usaV4 {
+                V4EstadoError(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
+                    Task { await modelo.cargar(api: sesion.comprador) }
+                })
+                .padding(.horizontal, V4Espacio.margen)
+                .frame(maxWidth: V4DisposicionInicio.columnaDeTableta)
+                .frame(maxWidth: .infinity)
+            } else {
+                EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
+                    Task { await modelo.cargar(api: sesion.comprador) }
+                })
+                .padding(.horizontal, Esp.margen)
+            }
         case .listo(let eventos):
             if eventos.isEmpty {
-                EstadoVacioView(
-                    icono: "ticket.fill",
-                    titulo: "Aún no hay eventos",
-                    detalle: "Vuelve pronto: aquí aparecen los próximos eventos con boletos.",
-                    color: BtAccion.marca,
-                    accionTitulo: "Actualizar",
-                    accion: { Task { await modelo.cargar(api: sesion.comprador) } }
-                )
-                .padding(.horizontal, Esp.margen)
+                if usaV4 {
+                    V4EstadoPantalla(
+                        clave: "calendario", glifo: "calendar-dots", color: V4Modulos.coral,
+                        titulo: "Aún no hay eventos",
+                        detalle: "Vuelve pronto: aquí aparecen los próximos eventos con boletos.",
+                        accionTitulo: "Actualizar", accionGlifo: "arrow-clockwise",
+                        accion: { Task { await modelo.cargar(api: sesion.comprador) } }
+                    )
+                    .padding(.horizontal, V4Espacio.margen)
+                    .frame(maxWidth: V4DisposicionInicio.columnaDeTableta)
+                    .frame(maxWidth: .infinity)
+                } else {
+                    EstadoVacioView(
+                        icono: "ticket.fill",
+                        titulo: "Aún no hay eventos",
+                        detalle: "Vuelve pronto: aquí aparecen los próximos eventos con boletos.",
+                        color: BtAccion.marca,
+                        accionTitulo: "Actualizar",
+                        accion: { Task { await modelo.cargar(api: sesion.comprador) } }
+                    )
+                    .padding(.horizontal, Esp.margen)
+                }
             } else {
                 InicioContenido(
                     eventos: eventos,
@@ -293,6 +338,8 @@ struct InicioContenido: View {
     var altoHeroePanel: CGFloat? = nil
     /// El aviso de «se muestra la cartelera de la última vez»: la pantalla v4 lo pinta debajo del saludo.
     var aviso: String? = nil
+    /// Jalar para actualizar cuando la pantalla v4 se desplaza por paneles.
+    var alRefrescar: (() async -> Void)? = nil
     @State private var eligiendoCiudad = false
     @State private var paginaHeroe: String?
 
@@ -302,7 +349,7 @@ struct InicioContenido: View {
 
     /// Maqueta 01: en teléfono vertical con el sistema v2 (una sola columna): un evento principal, fichas y una lista plana.
     /// En iPad y con el teléfono acostado sigue la portada de siempre (héroe, carriles y columnas).
-    private var enMaqueta: Bool { piel.v2 && modo == .unico && anchoDelPanel < 600 }
+    private var enMaqueta: Bool { piel.v2 && modo == .unico }
 
     var body: some View {
         let ahora = Date()
@@ -315,7 +362,7 @@ struct InicioContenido: View {
             } else if enMaqueta {
                 V4InicioContenido(
                     eventos: eventos, filtro: $filtro, aviso: aviso,
-                    elegirCiudad: { eligiendoCiudad = true })
+                    elegirCiudad: { eligiendoCiudad = true }, alRefrescar: alRefrescar)
             } else if piel.v2 {
                 // v2: primero lo que se compra (el héroe), luego el boleto de hoy, los chips y los carriles.
                 if modo == .unico && !filtro.hayFiltros {
