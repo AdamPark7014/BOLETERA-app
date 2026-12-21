@@ -20,7 +20,12 @@ import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { enviarOrden } from '@/lib/tienda/reintento-orden';
 import { peekGuestSessionId } from '@/components/seatmap/session';
 import { decidirOrdenRepetida } from '@/lib/tienda/orden-repetida';
-import { destinoDeCompra } from '@/lib/tienda/conflicto-orden';
+import {
+  ACCION_ACCESO_OCUPADO_REVISAR,
+  ORDER_ACCESS_BUSY,
+  destinoAccesoOcupado,
+  destinoDeCompra,
+} from '@/lib/tienda/conflicto-orden';
 import {
   orderPath,
   readStoredOrderAccessToken,
@@ -280,6 +285,11 @@ function CheckoutForm() {
   );
   /** Los lugares los tiene otra compra que no es de este comprador: lo único que se puede hacer es elegir otros. */
   const [eligeOtros, setEligeOtros] = useState(false);
+  // 409 `ORDER_ACCESS_BUSY`: hay un intento anterior en curso que pudo haber cobrado. Lleva a Mis boletos (o a la orden
+  // si el API la nombra) y deja «Revisar otra vez» con la misma llave; nunca afirma que no hubo cobro.
+  const [accesoOcupado, setAccesoOcupado] = useState<{ href: string; etiqueta: string } | null>(
+    null
+  );
   const failureRef = useRef<HTMLDivElement>(null);
   // En el teléfono el aviso queda al final de la página y el botón de pagar va fijo abajo: sin esto, un error
   // del servidor no se ve (el botón solo vuelve a decir «Pagar»).
@@ -599,6 +609,7 @@ function CheckoutForm() {
     setFailure(null);
     setCompraEnProceso(null);
     setEligeOtros(false);
+    setAccesoOcupado(null);
     try {
       // Reconsulta del precio pegada al cobro: entre que se pintó el resumen y
       // este clic pudo cambiar el precio dinámico o caducar la promoción.
@@ -707,6 +718,15 @@ function CheckoutForm() {
           setPriceChange({ from: conflicto.esperado, to: conflicto.total });
           setQuotedTotal(conflicto.total);
           setTotalServidor(conflicto.total);
+          return false;
+        }
+        if (conflicto?.codigo === ORDER_ACCESS_BUSY) {
+          // Si el API nombra la orden en curso y trae su credencial, se guarda antes de llevar a ella.
+          if (conflicto.retomar?.accessToken) {
+            saveOrderAccessToken(conflicto.retomar.publicId, conflicto.retomar.accessToken);
+          }
+          setAccesoOcupado(destinoAccesoOcupado(conflicto.retomar, orderPath));
+          setFailure(info);
           return false;
         }
         if (conflicto?.codigo === 'HOLDS_IN_ANOTHER_ORDER') {
@@ -1335,6 +1355,20 @@ function CheckoutForm() {
                         Continuar mi compra
                       </Link>
                     )
+                  ) : accesoOcupado ? (
+                    <>
+                      <Link href={accesoOcupado.href} className={p.alertaLink}>
+                        {accesoOcupado.etiqueta}
+                      </Link>
+                      <button
+                        type="button"
+                        className={p.alertaLink}
+                        disabled={loading}
+                        onClick={() => void pay()}
+                      >
+                        {ACCION_ACCESO_OCUPADO_REVISAR}
+                      </button>
+                    </>
                   ) : eligeOtros ? (
                     <button type="button" className={p.alertaLink} onClick={elegirOtros}>
                       Elegir otros

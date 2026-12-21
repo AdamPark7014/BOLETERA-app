@@ -4,6 +4,7 @@ import {
   HOLDS_IN_ANOTHER_ORDER,
   ORDER_ACCESS_BUSY,
   ORDER_TOTAL_CHANGED,
+  destinoAccesoOcupado,
   destinoDeCompra,
   interpretarConflictoOrden,
 } from './conflicto-orden.ts';
@@ -163,6 +164,27 @@ test('una dirección que no es http(s) nunca se usa como enlace', () => {
 test('acceso de la orden ocupado: se reconoce por su código y no es un lugar perdido', () => {
   assert.deepEqual(
     interpretarConflictoOrden({ statusCode: 409, code: ORDER_ACCESS_BUSY, message: 'ocupada' }),
-    { codigo: ORDER_ACCESS_BUSY }
+    { codigo: ORDER_ACCESS_BUSY, retomar: null }
   );
+});
+
+test('acceso ocupado SIN resume: el aviso lleva a Mis boletos, no al pago', () => {
+  const r = interpretarConflictoOrden({ statusCode: 409, code: ORDER_ACCESS_BUSY });
+  assert.ok(r && r.codigo === ORDER_ACCESS_BUSY);
+  assert.deepEqual(destinoAccesoOcupado(r.retomar, ruta), {
+    href: '/cuenta',
+    etiqueta: 'Ir a Mis boletos',
+  });
+});
+
+test('acceso ocupado CON resume: el aviso lleva a la orden (con su token) y nunca a /pago', () => {
+  const r = interpretarConflictoOrden({
+    statusCode: 409,
+    code: ORDER_ACCESS_BUSY,
+    resume: { publicId: 'BT-77', accessToken: 'tok' },
+  });
+  assert.ok(r && r.codigo === ORDER_ACCESS_BUSY && r.retomar);
+  const destino = destinoAccesoOcupado(r.retomar, ruta);
+  assert.deepEqual(destino, { href: '/orders/BT-77?t=tok', etiqueta: 'Ver mi compra' });
+  assert.ok(!destino.href.includes('/pago'));
 });

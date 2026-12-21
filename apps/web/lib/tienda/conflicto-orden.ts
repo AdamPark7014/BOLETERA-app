@@ -13,6 +13,17 @@ export const ORDER_TOTAL_CHANGED = 'ORDER_TOTAL_CHANGED';
 /** La credencial de la orden la usa otro intento a la vez: se repite sola (`reintento-orden.ts`); si sigue, se avisa. */
 export const ORDER_ACCESS_BUSY = 'ORDER_ACCESS_BUSY';
 
+/**
+ * Con `ORDER_ACCESS_BUSY` hay un intento anterior EN CURSO y ese intento pudo haber cobrado: el cliente no sabe qué
+ * pasó con él. Por eso nunca se dice «no se te cobró»: solo que sigue en proceso y que se revise antes de pagar otra
+ * vez. (Regla de la tienda: «no hubo cobro» solo se afirma cuando el servidor lo confirma: orden FAILED, sin orden…)
+ */
+export const TEXTO_ACCESO_OCUPADO =
+  'Tu compra anterior sigue en proceso. Revisa Mis boletos antes de volver a pagar.';
+export const ACCION_ACCESO_OCUPADO_REVISAR = 'Revisar otra vez';
+export const ACCION_ACCESO_OCUPADO_BOLETOS = 'Ir a Mis boletos';
+export const ACCION_ACCESO_OCUPADO_ORDEN = 'Ver mi compra';
+
 export type RetomarOrden = {
   publicId: string;
   status?: string;
@@ -30,7 +41,7 @@ export type RetomarOrden = {
 export type ConflictoOrden =
   | { codigo: typeof HOLDS_IN_ANOTHER_ORDER; retomar: RetomarOrden | null }
   | { codigo: typeof ORDER_TOTAL_CHANGED; esperado: number; total: number; moneda?: string }
-  | { codigo: typeof ORDER_ACCESS_BUSY };
+  | { codigo: typeof ORDER_ACCESS_BUSY; retomar: RetomarOrden | null };
 
 function objeto(valor: unknown): Record<string, unknown> | null {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor)
@@ -48,39 +59,41 @@ function monto(valor: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** La orden propia que el API deja retomar (`resume`); `null` si no viene o no dice cuál es. */
+function leerRetomar(valor: unknown): RetomarOrden | null {
+  const resume = objeto(valor);
+  const publicId = texto(resume?.publicId);
+  if (!resume || !publicId) return null;
+  const accion = objeto(resume.paymentAction);
+  const meta = objeto(accion?.metadata);
+  return {
+    publicId,
+    status: texto(resume.status),
+    accessToken: texto(resume.accessToken),
+    deviceToken: texto(resume.deviceToken),
+    expiresAt: texto(resume.expiresAt),
+    ...(accion
+      ? {
+          paymentAction: {
+            gateway: texto(accion.gateway),
+            redirectUrl: texto(accion.redirectUrl),
+            reference: texto(accion.reference),
+            ...(meta
+              ? { metadata: { clabe: texto(meta.clabe), concept: texto(meta.concept) } }
+              : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 /** Lee el cuerpo ya convertido de un 409. `null` = no es uno de estos dos casos (se sigue con el error genérico). */
 export function interpretarConflictoOrden(cuerpo: unknown): ConflictoOrden | null {
   const body = objeto(cuerpo);
   if (!body) return null;
 
   if (body.code === HOLDS_IN_ANOTHER_ORDER) {
-    const resume = objeto(body.resume);
-    const publicId = texto(resume?.publicId);
-    if (!resume || !publicId) return { codigo: HOLDS_IN_ANOTHER_ORDER, retomar: null };
-    const accion = objeto(resume.paymentAction);
-    const meta = objeto(accion?.metadata);
-    return {
-      codigo: HOLDS_IN_ANOTHER_ORDER,
-      retomar: {
-        publicId,
-        status: texto(resume.status),
-        accessToken: texto(resume.accessToken),
-        deviceToken: texto(resume.deviceToken),
-        expiresAt: texto(resume.expiresAt),
-        ...(accion
-          ? {
-              paymentAction: {
-                gateway: texto(accion.gateway),
-                redirectUrl: texto(accion.redirectUrl),
-                reference: texto(accion.reference),
-                ...(meta
-                  ? { metadata: { clabe: texto(meta.clabe), concept: texto(meta.concept) } }
-                  : {}),
-              },
-            }
-          : {}),
-      },
-    };
+    return { codigo: HOLDS_IN_ANOTHER_ORDER, retomar: leerRetomar(body.resume) };
   }
 
   if (body.code === ORDER_TOTAL_CHANGED) {
@@ -91,7 +104,10 @@ export function interpretarConflictoOrden(cuerpo: unknown): ConflictoOrden | nul
     return { codigo: ORDER_TOTAL_CHANGED, esperado, total, moneda: texto(body.currency) };
   }
 
-  if (body.code === ORDER_ACCESS_BUSY) return { codigo: ORDER_ACCESS_BUSY };
+  // Si el API nombra la orden en curso (`resume`), el aviso lleva a ella; si no, a Mis boletos.
+  if (body.code === ORDER_ACCESS_BUSY) {
+    return { codigo: ORDER_ACCESS_BUSY, retomar: leerRetomar(body.resume) };
+  }
 
   return null;
 }
@@ -134,4 +150,22 @@ export function destinoDeCompra(
     };
   }
   return { href: ruta(orden.publicId, orden.accessToken), externo: false };
+}
+
+/**
+ * A dónde lleva el aviso de «compra anterior en proceso»: a la orden misma si el API la nombró (`resume`), y si no, a
+ * Mis boletos (`/cuenta`), donde queda cualquier compra que sí se cobró. Nunca a la pantalla de pago: ahí es donde
+ * se vuelve a cobrar.
+ */
+export function destinoAccesoOcupado(
+  retomar: RetomarOrden | null,
+  ruta: (publicId: string, token: string | undefined) => string
+): { href: string; etiqueta: string } {
+  if (retomar) {
+    return {
+      href: ruta(retomar.publicId, retomar.accessToken),
+      etiqueta: ACCION_ACCESO_OCUPADO_ORDEN,
+    };
+  }
+  return { href: '/cuenta', etiqueta: ACCION_ACCESO_OCUPADO_BOLETOS };
 }

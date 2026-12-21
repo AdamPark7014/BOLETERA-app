@@ -12,6 +12,7 @@ import { mensajeEnEspanol } from './api-message';
 import {
   HOLDS_IN_ANOTHER_ORDER,
   ORDER_ACCESS_BUSY,
+  TEXTO_ACCESO_OCUPADO,
   interpretarConflictoOrden,
   type ConflictoOrden,
 } from './tienda/conflicto-orden.ts';
@@ -107,7 +108,8 @@ export async function readApiError(
       };
     }
     if (conflicto.codigo === ORDER_ACCESS_BUSY) {
-      // La orden sigue en pie y los lugares también: se repitió sola y no cedió. Nada se cobró ni se perdió.
+      // Hay un intento anterior en curso y pudo haber cobrado: no se afirma nada sobre el cobro y los lugares no se
+      // sueltan (siguen siendo de esa compra).
       return {
         status: 409,
         kind: 'conflict',
@@ -115,8 +117,7 @@ export async function readApiError(
         conflicto,
         needsNewHold: false,
         raw,
-        message:
-          'Estamos terminando tu intento anterior. Espera unos segundos y toca pagar otra vez; no se te ha cobrado nada.',
+        message: TEXTO_ACCESO_OCUPADO,
       };
     }
     return {
@@ -152,7 +153,7 @@ export async function readApiError(
       needsNewHold: true,
       raw,
       message:
-        'Tus lugares ya no están reservados: la reserva expiró o alguien más los tomó. Vuelve al evento y elige de nuevo — no se te cobró nada.',
+        'Tus lugares ya no están reservados: la reserva expiró o alguien más los tomó. Vuelve al evento y elige de nuevo.',
     };
   }
 
@@ -185,7 +186,7 @@ export async function readApiError(
         kind: 'credential',
         raw,
         message:
-          'No pudimos validar esta compra. Escríbenos desde el correo del comprador para revisarla; no se realizó ningún cargo.',
+          'No pudimos validar esta compra. Escríbenos desde el correo del comprador para revisarla.',
       };
     }
     return {

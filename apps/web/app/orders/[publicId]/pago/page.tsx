@@ -199,6 +199,13 @@ function PagoContent() {
   const concept = meta?.concept || meta?.reference || conceptParam || ref;
   const reference = meta?.reference || orderMeta?.pendingPayment?.reference || ref || publicId;
   const isDemoFlow = demo || gatewayDemo || meta?.demo === true;
+  // «No se realizó ningún cargo» solo si lo confirma el servidor (pasarela demo, orden fallida o cancelada); el
+  // `?result=cancel` lo compone la vuelta del banco y no prueba nada sobre el cobro.
+  const cargoDescartado =
+    gatewayDemo ||
+    meta?.demo === true ||
+    orderMeta?.status === 'FAILED' ||
+    orderMeta?.status === 'CANCELLED';
   const embedUrl = isDeferred ? null : embeddablePaymentUrl(meta?.redirectUrl);
 
   /** Pregunta por el pago incrustado; al aprobarse pasa a los boletos. */
@@ -254,8 +261,10 @@ function PagoContent() {
           <div className={styles.empty}>
             <h1>Pago cancelado</h1>
             <p>
-              No se realizó ningún cargo{isDemoFlow ? ' (demo)' : ' en Banorte'}. Tus lugares siguen
-              apartados un rato más
+              {cargoDescartado
+                ? `No se realizó ningún cargo${gatewayDemo || meta?.demo === true ? ' (demo)' : ' en Banorte'}. `
+                : 'Cancelaste el pago desde el banco; todavía no confirmamos que no se haya cobrado. Revisa el estado de la orden antes de intentarlo de nuevo. '}
+              Tus lugares siguen apartados un rato más
               {isDemoFlow
                 ? '; puedes intentarlo de nuevo.'
                 : '; vuelve al evento si quieres elegirlos de nuevo.'}
