@@ -225,10 +225,13 @@
   }
 }
 @media (max-width: 720px) {
-  // Más bajo que antes (270): con el título grande y los botones de Apple y Google, el formulario ya no cabe en una pantalla,
-  // y así «Entrar» y «Entrar con un código al correo» quedan sobre la barra de abajo en un teléfono de 844 px de alto.
+  // El arte toma lo que sobra de la pantalla. Cuentas en 390×844: encabezado 64 + arte + formulario ≈ 622 px, y la barra de
+  // abajo empieza en 764 (844 - 68 - 12). Con 24 px de aire, «Continuar con Google» queda entero sobre la barra y el arte
+  // mide ≈ 118 px. En una pantalla más baja el arte se queda en 112 px y el resto corre con la página (el botón cortado por
+  // la barra deja ver que sigue abajo); en una más alta crece hasta 190 px.
   .lgArt {
-    height: 210px;
+    --art-h: clamp(112px, calc(100svh - 726px), 190px);
+    height: var(--art-h);
   }
   .lgn .lgArt::after {
     height: 18%;
@@ -236,20 +239,21 @@
   .lgCol img {
     object-position: 50% 12%;
   }
+  // Las fichas siguen la altura del arte con las mismas proporciones de siempre (130, 180, 124 y 96 px con 210 de alto).
   .lgCol .c1 {
-    width: 130px;
+    width: calc(var(--art-h) * 0.62);
     top: 9%;
   }
   .lgCol img.hor.c1 {
-    width: 180px;
+    width: calc(var(--art-h) * 0.857);
   }
   .lgCol img.hor.c2,
   .lgCol img.hor.c3 {
-    width: 124px;
+    width: calc(var(--art-h) * 0.59);
   }
   .lgCol .c2,
   .lgCol .c3 {
-    width: 96px;
+    width: calc(var(--art-h) * 0.457);
     top: 34%;
   }
   .lgCol .c2 {
@@ -262,11 +266,22 @@
     display: none;
   }
   .lgF {
-    padding: 30px var(--bt-gut) 40px;
+    padding: 24px var(--bt-gut) 40px;
     align-items: start;
   }
   .lgIn h1 {
-    margin-bottom: 28px;
+    margin-bottom: 24px;
+  }
+  .lgFm {
+    gap: 16px;
+  }
+  // Apple y Google a 48 px (el canon pide 44 como mínimo) y más juntos: así caben sobre la barra junto con «Entrar».
+  .soc {
+    gap: 10px;
+  }
+  .soc button.socApple,
+  .soc button.socGoogle {
+    height: 48px;
   }
 }
 .lgArt::after {

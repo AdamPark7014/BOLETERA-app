@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 10:24 (México) · claude-code (tienda web, ronda 9b) · Entrar en 390×844: Apple y Google ya no quedan tapados por la barra de abajo
+
+- **Pedido del coordinador:** «que el botón de Google y Apple no quede medio tapado por la barra en 390×844; si no cabe, que la página deje ver que sigue abajo o reduce más el arte». Solo código; sin navegador hasta que el de Visor 3D lo suelte.
+- **Cuentas (390×844, entrar):** encabezado 64 + arte + formulario ≈ 622 px; la barra de abajo empieza en 764. Con 24 px de aire el arte mide ≈ 118 px: `--art-h: clamp(112px, calc(100svh - 726px), 190px)` en `app/login/login.module.scss` (antes 210 fijo, con lo que Google quedaba a medias bajo la barra). En una pantalla más baja el arte se queda en 112 px y el resto corre con la página (el botón cortado por la barra deja ver que sigue); en una más alta crece hasta 190 px.
+- **Fichas del collage** siguen la altura del arte con las mismas proporciones (0.62, 0.857, 0.59 y 0.457 de `--art-h`).
+- **Formulario en el teléfono:** relleno de arriba 24 (antes 30), título con 24 de margen (antes 28), separación del formulario 16 (antes 20), Apple y Google a 48 px (canon: mínimo 44) y 10 px entre ellos. Escritorio sin cambios.
+- **Verificación:** prettier y compilación de SCSS limpias; **sin captura**, pendiente de mi turno de navegador: medir con `ronda9.mjs` (`entrar-social` a 390×844, que guarda la primera pantalla) que el borde de Google queda por encima de la barra y mirar también 360×740 y 844×390.
+- **Pendiente:** capturas, títulos y capataz (corto y matriz completa, con las pantallas con sesión) cuando a4438d57f77dc1f32 suelte el navegador; después va ad4ee25b56c40ea25.
+
 ## 21-12-2026, 10:35 (México) · claude-code (Android operación) · Pago mixto: el servidor reparte la venta en todas las lecturas (API, taquilla web, panel, Android)
 
 - **Pedido del coordinador (main), «encargo chico, de dinero»:** `recentSales` mandaba `paymentMethod: CASH` en ventas mixtas y las partes solo vivían en `posOps.paymentParts`; Android e iPhone lo tapaban con una marca local, así que en otro aparato la venta decía «Efectivo». Buscar el mismo hueco en el resto de rutas, dar el dato del servidor primero en Android y que la taquilla web diga «Mixto · $50 efectivo + $450 tarjeta». Sin cambiar cómo se guarda la orden; nada a producción.
