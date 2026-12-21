@@ -332,3 +332,88 @@ export function reviewActionLabel(
   if (conflict?.kind === 'TOTAL_CHANGED') return `Confirmar ${money(conflict.total)} y enviar`;
   return 'Ya la resolví';
 }
+
+// ---------------------------------------------------------------------------
+// Qué hacer con cada conflicto
+// ---------------------------------------------------------------------------
+
+/** Lo que el cajero tenía armado al cobrar: con eso se reparte lo cobrado y se reenvía. */
+export interface SaleSnapshot {
+  tender: SaleTender;
+  /** El total que veía en pantalla (en mixto, el completo). */
+  expectedTotal: number;
+  /** Solo en mixto: lo que ya cobró la terminal con tarjeta. En tarjeta es `expectedTotal`. */
+  cardAmount?: number;
+  /** El efectivo que recibió (efectivo y mixto). */
+  cashReceived?: number;
+}
+
+export type ConflictPlan =
+  /** Preguntar antes de cobrar: «Antes… Ahora…». */
+  | { type: 'ASK_TOTAL'; prompt: TotalChangedPrompt; conflict: TotalChangedConflict }
+  /** Pantalla completa «Devuelve $X al cliente»: sin vendido, sin boletos, sin impresión. */
+  | { type: 'SHOW_REFUND'; refund: PendingRefund }
+  /** La venta sigue armada; la siguiente vez va con una `clientSaleId` nueva. */
+  | { type: 'RETRY_NEW_SALE'; notice: string; terminalAlreadyCharged: boolean };
+
+export function planForConflict(
+  conflict: CheckoutConflict,
+  sale: SaleSnapshot,
+  nowIso: string,
+  money: Money = defaultMoney
+): ConflictPlan {
+  if (conflict.kind === 'TOTAL_CHANGED') {
+    return {
+      type: 'ASK_TOTAL',
+      conflict,
+      prompt: totalChangedPrompt(
+        {
+          tender: sale.tender,
+          expectedTotal: conflict.expectedTotal,
+          total: conflict.total,
+          cardAmount: sale.cardAmount,
+        },
+        money
+      ),
+    };
+  }
+  if (conflict.kind === 'REFUND_REQUIRED') {
+    return {
+      type: 'SHOW_REFUND',
+      refund: pendingRefundFromConflict(conflict, sale.tender, sale.cardAmount, nowIso),
+    };
+  }
+  return {
+    type: 'RETRY_NEW_SALE',
+    notice: orderFailedNotice(sale.tender),
+    terminalAlreadyCharged: sale.tender !== 'CASH',
+  };
+}
+
+/**
+ * El cajero confirmó el total nuevo: lo que se reenvía. La `clientSaleId` es la misma (la orden no se creó). En mixto la
+ * tarjeta queda como estaba y el efectivo sube a `total − tarjeta`; el efectivo recibido sube lo que haga falta para cubrirlo.
+ */
+export function retryAfterTotalConfirmed(
+  sale: SaleSnapshot,
+  conflict: TotalChangedConflict
+): {
+  expectedTotal: number;
+  cashDue: number | null;
+  cashReceived: number | null;
+  cardAmount: number | null;
+} {
+  const total = conflict.total;
+  if (sale.tender === 'CARD') {
+    return { expectedTotal: total, cashDue: null, cashReceived: null, cardAmount: total };
+  }
+  const card = sale.tender === 'MIXED' ? round2(Math.min(total, sale.cardAmount ?? 0)) : 0;
+  const cashDue = round2(total - card);
+  const cashReceived = round2(Math.max(sale.cashReceived ?? 0, cashDue));
+  return {
+    expectedTotal: total,
+    cashDue,
+    cashReceived,
+    cardAmount: sale.tender === 'MIXED' ? card : null,
+  };
+}
