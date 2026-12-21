@@ -11,6 +11,7 @@ El MISMO visor de la web (`packages/venue-3d`, React Three Fiber) empaquetado en
 | Se verifica con | `pnpm run visor3d:movil:check` (falla si lo versionado no es lo que saldría de generar ahora) |
 | Pruebas sin navegador | `node --test apps/mobile-native/visor3d/pruebas/` |
 | Pruebas en Chrome (SwiftShader) | `node apps/mobile-native/visor3d/pruebas/robustez.mjs` (contexto perdido, worker, letra) y `…/mandos.mjs` (mandos 1.2) |
+| Presupuesto de dibujo (triángulos, llamadas, shaders, texturas) | `node apps/mobile-native/visor3d/pruebas/presupuesto.mjs` (cuenta las llamadas de WebGL por dentro; los fps son de software, solo para comparar) |
 | Bundles que usan las apps | `android/app/src/main/assets/visor3d/` y `ios/Resources/Visor3D/` (iguales byte a byte) |
 
 El puente habla en español y es el MISMO en las dos plataformas. La app manda **comandos** (`window.btVisor.…`, texto de JS) y la página
