@@ -174,7 +174,7 @@ internal fun PanelDeAbajo(contenido: @Composable androidx.compose.foundation.lay
     val base = if (enHoja) {
         Modifier.fillMaxWidth().padding(top = 10.dp).clip(forma).background(c.card).border(1.dp, c.line, forma).padding(horizontal = V4Dim.Pad)
     } else {
-        Modifier.fillMaxWidth().padding(end = V4Dim.Pad)
+        Modifier.fillMaxWidth().padding(end = V4Dim.Pad, top = 12.dp)
     }
     Column(base.padding(top = if (enHoja) 10.dp else 0.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (enHoja) Box(Modifier.align(Alignment.CenterHorizontally).size(width = 44.dp, height = 4.dp).clip(CircleShape).background(c.line2))
