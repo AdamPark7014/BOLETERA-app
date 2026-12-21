@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 23:05 (México) · claude-code (coordinación en la laptop) · Tres direcciones de diseño para que Adam elija; compra, cupón y entregas
+
+- **Palabras de Adam:** 21:18, eligió «Sí, con las tres» sobre la maqueta. 21:26, «Me vas enseñando». 21:40, al ver la galería: «Aún les faltan pero demasiado demasiado rediseña en general conserva doorados y eso pero aún no me convence el diseño de nada nada». La maqueta quedó descartada y el aspecto, en pausa; lo funcional sigue.
+- **Tres direcciones nuevas**, 12 pantallas cada una, revisadas a ojo: A Escenario (recinto 3D a oscuras), B Objeto (boleto negro mate grabado), C Galería (clara). Fuentes, notas y PNG en `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\direcciones\{a-escenario,b-objeto,c-galeria}`; encargo en `direcciones\ENCARGO.md`. Galería privada: https://claude.ai/artifact/AK8WHh7wXBnjzKAt2kre2T (se regenera con `avance\direcciones.py`). Recomendé A con el boleto y la cartera de B. **Adam no ha elegido: no programar aspecto hasta que lo haga.** Flojo: 03 de B; el visor necesita encender zona y acercarse a sección.
+- **API (sin publicar):** `282c8b4f` la respuesta de crear orden ya no trae las huellas de su enlace y un cupón vencido lo dice; `74e3f6cc` `willcall/lookup` sin texto lista lo pendiente de las próximas funciones de la organización, y la taquilla web abre con eso (pruebas en verde, sin verla en pantalla).
+- **Tienda:** `9748a4e1` QR en la orden pagada, reintento tras pago cancelado y foto del evento en el carrito. Cobros de prueba con tarjeta, SPEI y OXXO, cupón, fila, transferencia y reventa cuadran con la base; un rechazo real del banco no se pudo probar (pasarela demo).
+- **Producción sin cambios:** sigue `4052255e`, con la falla del QR de boletos transferidos. Falta el sí de Adam para publicar.
+- **Pendiente de API:** el boleto revendido sale de la orden del vendedor sin marca (`orders.service.ts`, `listForUser`); la orden enseña menos boletos que su total.
+
 ## 20-12-2026, 22:45 (México) · claude-code (agente «iPhone comprador») · Rediseño 01-04 del comprador (pausado), 3D que ya no se queda negro, cupón en el pago y arreglos de la ronda 1 de capturas
 
 - **Decisiones de Adam (vía coordinador):** rediseño de las pantallas del comprador aprobado («Sí, con las tres») y después **EN PAUSA** («no le convence»); sigue lo funcional. Lo ya subido no se revirtió.
