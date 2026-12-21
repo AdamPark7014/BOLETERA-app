@@ -96,6 +96,8 @@ enum TaquillaAjustesReglas {
             }
             if api.codigo == 403 {
                 let servidor: String = (api.mensajeServidor ?? "").lowercased()
+                // Tras 5 fallos seguidos el API bloquea el PIN 15 minutos: se dice tal cual para que no sigan probando.
+                if servidor.contains("demasiados intentos") { return api.mensajeServidor ?? api.mensaje }
                 if servidor.contains("pin") { return "El PIN actual no es correcto." }
                 return "Tu cuenta no puede cambiar esto. Pídeselo a un administrador."
             }

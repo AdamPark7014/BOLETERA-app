@@ -63,6 +63,24 @@ final class TaquillaAjustesCajaTests: XCTestCase {
         XCTAssertNil(primero["currentPin"], "sin PIN anterior no viaja `currentPin`")
     }
 
+    func testElAvisoDistingueElPinMalPuestoDelBloqueoPorIntentos() {
+        func fallo(_ codigo: Int, _ servidor: String?) -> ApiError {
+            return ApiError(
+                codigo: codigo, mensaje: "mensaje", mensajeServidor: servidor, razon: nil, codigoError: nil,
+                reintentarEnSegundos: nil, cuerpo: nil
+            )
+        }
+        XCTAssertEqual(TaquillaAjustesReglas.aviso(ApiError.sinConexion), "Sin señal. No se guardó nada: revisa la conexión e inténtalo otra vez.")
+        XCTAssertEqual(TaquillaAjustesReglas.aviso(fallo(403, "PIN de gerente inválido")), "El PIN actual no es correcto.")
+        let bloqueo = "Demasiados intentos con el PIN de gerente. Espera 15 minutos o pide al administrador que lo cambie."
+        XCTAssertEqual(TaquillaAjustesReglas.aviso(fallo(403, bloqueo)), bloqueo, "un bloqueo no se presenta como PIN mal escrito")
+        XCTAssertEqual(
+            TaquillaAjustesReglas.aviso(fallo(403, "Forbidden resource")),
+            "Tu cuenta no puede cambiar esto. Pídeselo a un administrador."
+        )
+        XCTAssertEqual(TaquillaAjustesReglas.aviso(fallo(401, nil)), "Tu sesión venció. Entra otra vez.")
+    }
+
     func testElUmbralSeEscribeSinCeroDeMas() {
         XCTAssertEqual(TaquillaAjustesReglas.textoDeUmbral(50), "50")
         XCTAssertEqual(TaquillaAjustesReglas.textoDeUmbral(50.5), "50.5")
