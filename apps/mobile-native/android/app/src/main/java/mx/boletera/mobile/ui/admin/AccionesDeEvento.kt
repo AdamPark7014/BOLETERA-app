@@ -103,17 +103,21 @@ internal fun AccionesDeEvento(
         )
         V4GrupoAdmin(
             titulo = "Reportes",
-            filas = listOf(
+            filas = listOfNotNull(
                 DatosFila(
                     "Estado de cuenta", Ph.Receipt,
                     if (gestion.completo) "Lo que le toca al promotor" else "Lo que te toca de este evento",
                     onClick = { abierta = HojaDeEvento.CUENTA },
                 ),
-                DatosFila(
-                    "Exportar", Ph.Export,
-                    if (gestion.completo) "Ventas, estado de cuenta y analítica" else "Ventas y estado de cuenta",
-                    onClick = { abierta = HojaDeEvento.EXPORTAR },
-                ),
+                // El Promotor ya tiene «Ventas en CSV» en Ventas y «Compartir el estado de cuenta» dentro del estado de cuenta: la
+                // hoja «Exportar» hacía lo mismo. Solo el equipo la usa (suma la analítica).
+                if (gestion.completo) {
+                    DatosFila(
+                        "Exportar", Ph.Export,
+                        "Ventas, estado de cuenta y analítica",
+                        onClick = { abierta = HojaDeEvento.EXPORTAR },
+                    )
+                } else null,
             ),
         )
     }
