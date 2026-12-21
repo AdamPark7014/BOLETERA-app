@@ -13,6 +13,34 @@
   background: rgba(225, 29, 72, 0.18);
   border: 1px solid rgba(225, 29, 72, 0.45);
   border-radius: var(--bl-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bl-space-3);
+
+  button {
+    flex: none;
+    min-height: 40px;
+    padding: 0 var(--bl-space-4);
+    border-radius: var(--bl-radius-md);
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}
+
+.connNote {
+  margin: var(--bl-space-0);
+  padding: var(--bl-space-2) var(--bl-space-3);
+  font-size: var(--bl-text-xs);
+  font-weight: 600;
+  color: var(--bl-gray-300, #cbd5e1);
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: var(--bl-radius-md);
 }
 
 .toolbar {

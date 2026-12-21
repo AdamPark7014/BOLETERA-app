@@ -73,10 +73,29 @@
   margin-bottom: 16px;
 }
 
+.resultHead > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.resultHead > :last-child:not(div) {
+  flex: none;
+}
+
 .resultTitle {
   margin: 0;
   font: var(--title);
   color: var(--text);
+  overflow-wrap: anywhere;
+
+  /* Nombres de función larguísimos no deben comerse el teléfono ni empujar el estado fuera de la tarjeta. */
+  @media (max-width: 640px) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
 }
 
 .resultMeta,
@@ -226,4 +245,93 @@
   gap: 4px;
   font: var(--body-sm);
   color: var(--text-tertiary);
+}
+
+// Ventas de este turno: tocar una abre su orden. Sirve para reimprimir, anular o mandar el boleto sin teclear folios.
+.recent {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  button {
+    width: 100%;
+    min-height: 64px;
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'when event total'
+      'when meta total';
+    align-items: center;
+    column-gap: 16px;
+    padding: 10px 16px;
+    border-radius: var(--r-m);
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--ink-raised);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gold, #a68a6b);
+      outline-offset: 2px;
+    }
+
+    strong {
+      grid-area: total;
+      font-size: 20px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 640px) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'when total'
+        'event total'
+        'meta total';
+    }
+  }
+}
+
+.recentTitle {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.recentWhen {
+  grid-area: when;
+  font-size: 16px;
+  color: var(--text-secondary);
+}
+
+.recentEvent {
+  grid-area: event;
+  font-size: 18px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recentMeta {
+  grid-area: meta;
+  font-size: 16px;
+  color: var(--text-secondary);
 }

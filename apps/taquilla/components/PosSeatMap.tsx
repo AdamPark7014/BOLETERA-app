@@ -80,6 +80,9 @@ export function PosSeatMap({
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   const [connError, setConnError] = useState<string | null>(null);
+  /** Hasta que llega el primer barrido no se sabe qué lugares están vendidos: no se deja elegir ninguno. */
+  const [statusReady, setStatusReady] = useState(false);
+  const [sweepTry, setSweepTry] = useState(0);
   const [levelFilter, setLevelFilter] = useState<string | 'ALL'>('ALL');
   const [heatMode, setHeatMode] = useState<HeatMode>('off');
   const [showEgress, setShowEgress] = useState(false);
@@ -364,17 +367,23 @@ export function PosSeatMap({
   useEffect(() => {
     if (!eventId) return undefined;
     const signal = { cancelled: false };
+    if (sweepTry === 0) {
+      // Otra función: lo que se sabía de la anterior no vale.
+      setStatusReady(false);
+      setStatusBySeat({});
+    }
 
     const sweep = () => {
       loadSeatStatuses(eventId, signal)
         .then((statuses) => {
           if (signal.cancelled) return;
           setStatusBySeat(statuses);
+          setStatusReady(true);
           setConnError(null);
         })
         .catch((err: unknown) => {
           if (!signal.cancelled) {
-            setConnError(friendlyError(err, 'Sin disponibilidad'));
+            setConnError(friendlyError(err, 'No se pudo cargar la disponibilidad del plano.'));
           }
         });
     };
@@ -405,7 +414,7 @@ export function PosSeatMap({
       unsubscribe();
       clearInterval(poll);
     };
-  }, [eventId]);
+  }, [eventId, sweepTry]);
 
   function seatFill(seatId: string, color: string) {
     const st = statusBySeat[seatId];
@@ -445,7 +454,18 @@ export function PosSeatMap({
     <div className={big ? `${styles.wrap} ${styles.wrapBig}` : styles.wrap}>
       {connError && (
         <p className={styles.connError} role="alert">
-          {connError}
+          <span>
+            {connError}
+            {statusReady ? '' : ' Sin esos datos no se puede elegir lugar.'}
+          </span>
+          <button type="button" onClick={() => setSweepTry((n) => n + 1)}>
+            Reintentar
+          </button>
+        </p>
+      )}
+      {!statusReady && !connError && (
+        <p className={styles.connNote} role="status">
+          Cargando lugares disponibles…
         </p>
       )}
       <div className={styles.toolbar}>
@@ -598,7 +618,7 @@ export function PosSeatMap({
               onToggleSeat={(id) => {
                 const seat = seats.find((x) => x.id === id);
                 const st = statusBySeat[id];
-                if (!seat || !isSellable(st) || st === 'held') return;
+                if (!seat || !statusReady || !isSellable(st) || st === 'held') return;
                 onToggle(id, seat.offerId);
               }}
               stage={map.venue?.stage}
@@ -930,7 +950,8 @@ export function PosSeatMap({
                 const blocked = Boolean(s.visibility?.blocked);
                 const price = typeof s.price === 'number' ? s.price : 0;
                 const overBudget = priceCap != null && price > priceCap;
-                const disabled = !isSellable(st) || st === 'held' || blocked || overBudget;
+                const disabled =
+                  !statusReady || !isSellable(st) || st === 'held' || blocked || overBudget;
                 const viewScore = sightlineBySeat?.get(s.id);
                 const fill = blocked
                   ? '#1B1B1E'

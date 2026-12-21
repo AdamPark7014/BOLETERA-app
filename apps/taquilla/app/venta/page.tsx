@@ -35,15 +35,16 @@ import {
   clearSaleDraft,
   createBestAvailableHold,
   createPosHold,
-  ensurePosSession,
   fetchReceipt,
   getCashierId,
   getSaleDraft,
+  getSessionId,
+  NoShiftError,
   posCheckout,
   printReceipt,
   releasePosHolds,
+  requirePosSession,
   reserveLocalQuota,
-  resolveOrgId,
   saveLastReceipt,
   saveSaleDraft,
   syncInventoryCache,
@@ -95,6 +96,22 @@ type PendingAuth = null | 'COMP' | 'DISCOUNT';
 
 const QTY_TYPING_WINDOW_MS = 900;
 const EVENTS_CACHE_KEY = 'boletera_pos_events';
+/** Con más secciones que esto, la lista se agrupa y se puede filtrar por familia (Cielo, General, Oro…). */
+const ZONE_GROUP_FROM = 12;
+
+/** «1 libre», «2 libres». */
+function libres(n: number) {
+  return `${n} ${n === 1 ? 'libre' : 'libres'}`;
+}
+
+/** Familia de una sección: «Cielo 301» → «Cielo», «Nivel 300 · 310» → «Nivel», «Palcos primeros · Centro» → «Palcos primeros». */
+function zoneFamily(name: string): string {
+  const head = name
+    .split(' · ')[0]
+    .replace(/\s+\d+$/, '')
+    .trim();
+  return head || name;
+}
 
 function VentaFlow() {
   const router = useRouter();
@@ -148,6 +165,12 @@ function VentaFlow() {
   const [releaseAsk, setReleaseAsk] = useState(false);
   /** Cambio del último cobro: se queda a la vista hasta la siguiente venta. */
   const [lastChange, setLastChange] = useState<number | null>(null);
+  /** Familia de secciones elegida en la lista larga (vacío = todas). */
+  const [zoneGroup, setZoneGroup] = useState('');
+  /** Comprador de la última venta: sirve para entregar por correo/WhatsApp sin teclearlo otra vez. */
+  const [lastBuyer, setLastBuyer] = useState<{ email?: string; phone?: string } | undefined>();
+  /** Sin turno abierto (p. ej. tras cerrar el corte): no se vende hasta abrir uno con su fondo. */
+  const [noShift, setNoShift] = useState(false);
 
   const holdRef = useRef<string[]>([]);
   /**
@@ -168,6 +191,7 @@ function VentaFlow() {
   // --- sesión / red -------------------------------------------------------
   useEffect(() => {
     if (!getTaquillaToken()) router.replace('/login');
+    else setNoShift(!getSessionId());
   }, [router]);
 
   useEffect(() => {
@@ -235,6 +259,29 @@ function VentaFlow() {
   const offer = useMemo(
     () => offers.find((o) => o.id === offerId) ?? offers[0] ?? null,
     [offers, offerId]
+  );
+
+  // Recintos grandes traen decenas de secciones: se agrupan por familia y se filtran con una fila de botones.
+  const zoneFamilies = useMemo(() => {
+    if (offers.length <= ZONE_GROUP_FROM) return [];
+    const map = new Map<string, { name: string; count: number; min: number; max: number }>();
+    for (const o of offers) {
+      const name = zoneFamily(o.name || o.zone || 'General');
+      const price = Number(o.basePrice) || 0;
+      const row = map.get(name) ?? { name, count: 0, min: price, max: price };
+      row.count += 1;
+      row.min = Math.min(row.min, price);
+      row.max = Math.max(row.max, price);
+      map.set(name, row);
+    }
+    return map.size > 1 ? [...map.values()] : [];
+  }, [offers]);
+  const zoneList = useMemo(
+    () =>
+      zoneGroup
+        ? offers.filter((o) => zoneFamily(o.name || o.zone || 'General') === zoneGroup)
+        : offers,
+    [offers, zoneGroup]
   );
 
   // La zona la fija el catálogo, nunca la URL: el precio no puede venir de un
@@ -463,6 +510,7 @@ function VentaFlow() {
       setLastChange(null);
       setChargedLine(null);
       setEventId(row.id);
+      setZoneGroup('');
       const list = sellableOffersSorted(row.offers);
       setOfferId(list[0]?.id ?? '');
       setSelectedSeats([]);
@@ -592,7 +640,7 @@ function VentaFlow() {
     const clientSaleId = crypto.randomUUID();
 
     try {
-      const { terminalId, sessionId } = await ensurePosSession(resolveOrgId(), getCashierId());
+      const { terminalId, sessionId } = requirePosSession();
 
       let holds = holdRef.current;
       if (seatMode && !holds.length && selectedSeats.length) {
@@ -671,6 +719,15 @@ function VentaFlow() {
       const folio = rec?.receiptNumber || result.publicId;
       const change = method === 'CASH' || method === 'MIXED' ? finalCash.change : 0;
       clearSaleDraft();
+      // Los datos del comprador son de esta venta: la siguiente persona de la fila no hereda nombre ni correo.
+      setLastBuyer({
+        email: buyerEmail.trim() || undefined,
+        phone: buyerPhone.trim() || undefined,
+      });
+      setBuyerName('');
+      setBuyerEmail('');
+      setBuyerPhone('');
+      setBuyerOpen(false);
       setStage('DONE');
       setChargedLine(folio ? `Cobrado · ${folio}` : 'Cobrado');
       setLastChange(method === 'CASH' || method === 'MIXED' ? change : null);
@@ -686,6 +743,11 @@ function VentaFlow() {
         showToast(`El total final fue ${money(realTotal)}. Revisa el cambio.`);
       }
     } catch (err) {
+      if (err instanceof NoShiftError) {
+        setNoShift(true);
+        showToast(err.message);
+        return;
+      }
       if (!navigator.onLine) {
         const needed = seatMode ? selectedSeats.length : qty;
         if (!reserveLocalQuota(eventId, needed || 1)) {
@@ -693,7 +755,7 @@ function VentaFlow() {
           return;
         }
         try {
-          const { terminalId, sessionId } = await ensurePosSession(resolveOrgId(), getCashierId());
+          const { terminalId, sessionId } = requirePosSession();
           const offlineMethod = method === 'COMP' || method === 'MIXED' ? 'CASH' : method;
           const payload: OfflinePosPayload = {
             type: 'pos',
@@ -724,7 +786,13 @@ function VentaFlow() {
           };
           await enqueueSale(payload);
           clearSaleDraft();
-          showToast('No se guardó en el servidor. Quedó en la cola.');
+          showToast(
+            'Sin red: la venta quedó guardada en esta caja y se sube sola al volver la red.'
+          );
+          setBuyerName('');
+          setBuyerEmail('');
+          setBuyerPhone('');
+          setBuyerOpen(false);
           reset('En cola');
           setLastChange(null);
         } catch {
@@ -857,7 +925,7 @@ function VentaFlow() {
           match: (e) => digitPressed(e) != null,
           run: (e) => {
             const n = digitPressed(e);
-            const target = n ? offers[n - 1] : undefined;
+            const target = n ? zoneList[n - 1] : undefined;
             if (target) selectOffer(target.id);
           },
         },
@@ -866,7 +934,7 @@ function VentaFlow() {
           label: 'Primera zona',
           whileTyping: true,
           match: (e) => e.key === 'Enter',
-          run: () => offers[0] && selectOffer(offers[0].id),
+          run: () => zoneList[0] && selectOffer(zoneList[0].id),
         },
         {
           keys: 'Esc',
@@ -1056,7 +1124,7 @@ function VentaFlow() {
     stage,
     filter,
     filteredEvents,
-    offers,
+    zoneList,
     seatMode,
     hasMap,
     pickSeats,
@@ -1085,7 +1153,7 @@ function VentaFlow() {
   async function reserveSelection() {
     if (!offer || !selectedSeats.length) return;
     try {
-      const { sessionId } = await ensurePosSession(resolveOrgId(), getCashierId());
+      const { sessionId } = requirePosSession();
       const hold = await createPosHold({
         sessionId,
         eventId,
@@ -1096,14 +1164,17 @@ function VentaFlow() {
       setHoldExpiresAt(new Date(hold.expiresAt).getTime());
       showToast(`${hold.holdIds.length} lugares apartados`);
     } catch (err) {
-      showToast(friendlyError(err, 'No se pudieron apartar'));
+      if (err instanceof NoShiftError) setNoShift(true);
+      showToast(
+        err instanceof NoShiftError ? err.message : friendlyError(err, 'No se pudieron apartar')
+      );
     }
   }
 
   async function holdBestAvailable() {
     if (!offer) return;
     try {
-      const { sessionId } = await ensurePosSession(resolveOrgId(), getCashierId());
+      const { sessionId } = requirePosSession();
       const hold = await createBestAvailableHold({
         sessionId,
         eventId,
@@ -1115,7 +1186,12 @@ function VentaFlow() {
       setHoldExpiresAt(new Date(hold.expiresAt).getTime());
       showToast(`${hold.holdIds.length} lugares juntos apartados`);
     } catch (err) {
-      showToast(friendlyError(err, 'Sin lugares juntos disponibles'));
+      if (err instanceof NoShiftError) setNoShift(true);
+      showToast(
+        err instanceof NoShiftError
+          ? err.message
+          : friendlyError(err, 'Sin lugares juntos disponibles')
+      );
     }
   }
 
@@ -1202,9 +1278,20 @@ function VentaFlow() {
               Sin red. La venta queda guardada en este equipo y el folio dirá «En cola».
             </p>
           ) : null}
+          {noShift ? (
+            <div className={styles.noShift} role="alert">
+              <span>
+                <strong>No hay turno abierto.</strong> Abre turno con tu fondo antes de vender: así
+                el corte cuadra.
+              </span>
+              <button type="button" onClick={() => router.push('/login')}>
+                Abrir turno
+              </button>
+            </div>
+          ) : null}
 
           {stage === 'DONE' && receipt ? (
-            <PrintableReceipt receipt={receipt} onClose={() => reset()} />
+            <PrintableReceipt receipt={receipt} onClose={() => reset()} buyer={lastBuyer} />
           ) : null}
 
           {(stage === 'EVENT' || (stage === 'DONE' && !receipt)) && (
@@ -1276,6 +1363,11 @@ function VentaFlow() {
                       {pickSeats ? 'Por cantidad' : 'Elegir en mapa'}
                     </button>
                   ) : null}
+                  {stage !== 'ZONE' && offers.length > ZONE_GROUP_FROM && !seatMode ? (
+                    <button type="button" className={styles.pill} onClick={back}>
+                      Cambiar sección
+                    </button>
+                  ) : null}
                   {stage !== 'ZONE' ? (
                     <button
                       type="button"
@@ -1292,42 +1384,77 @@ function VentaFlow() {
               {offers.length === 0 ? (
                 <p className={styles.empty}>Esta función no tiene boletos para taquilla.</p>
               ) : seatMode ? null : (
-                <ul className={styles.sections}>
-                  {offers.map((o, i) => {
-                    const soldOut = o.remainingQuantity === 0;
-                    const on = stage !== 'ZONE' && o.id === offer?.id;
-                    return (
-                      <li key={o.id}>
+                <>
+                  {zoneFamilies.length > 0 && stage === 'ZONE' ? (
+                    <div className={styles.zoneChips} role="group" aria-label="Tipo de sección">
+                      <button
+                        type="button"
+                        className={zoneGroup === '' ? styles.chipOn : styles.chip}
+                        aria-pressed={zoneGroup === ''}
+                        onClick={() => setZoneGroup('')}
+                      >
+                        Todas <small>{offers.length}</small>
+                      </button>
+                      {zoneFamilies.map((f) => (
                         <button
+                          key={f.name}
                           type="button"
-                          className={
-                            soldOut ? styles.sectionOut : on ? styles.sectionOn : styles.section
-                          }
-                          disabled={soldOut || o.isAvailable === false}
-                          aria-pressed={on}
-                          onClick={() => selectOffer(o.id)}
+                          className={zoneGroup === f.name ? styles.chipOn : styles.chip}
+                          aria-pressed={zoneGroup === f.name}
+                          onClick={() => setZoneGroup(zoneGroup === f.name ? '' : f.name)}
                         >
-                          <span className={styles.sectionName}>{offerName(o)}</span>
-                          {i < 9 ? <kbd>{i + 1}</kbd> : null}
-                          {soldOut ? (
-                            <span className={styles.sectionMeta}>Agotada</span>
-                          ) : (
-                            <span className={styles.sectionFoot}>
-                              <span className={styles.sectionPrice}>
-                                {formatTicketAmount(Number(o.basePrice))}
-                              </span>
-                              <span className={styles.sectionMeta}>
-                                {o.remainingQuantity != null
-                                  ? `${o.remainingQuantity} libres`
-                                  : 'En venta'}
-                              </span>
-                            </span>
-                          )}
+                          {f.name}{' '}
+                          <small>
+                            {f.min === f.max
+                              ? formatTicketAmount(f.min).replace(/\.00$/, '')
+                              : `desde ${formatTicketAmount(f.min).replace(/\.00$/, '')}`}
+                          </small>
                         </button>
-                      </li>
-                    );
-                  })}
-                </ul>
+                      ))}
+                    </div>
+                  ) : null}
+                  <ul className={styles.sections}>
+                    {(stage === 'ZONE'
+                      ? zoneList
+                      : offers.length > ZONE_GROUP_FROM
+                        ? offers.filter((o) => o.id === offer?.id)
+                        : offers
+                    ).map((o, i) => {
+                      const soldOut = o.remainingQuantity === 0;
+                      const on = stage !== 'ZONE' && o.id === offer?.id;
+                      return (
+                        <li key={o.id}>
+                          <button
+                            type="button"
+                            className={
+                              soldOut ? styles.sectionOut : on ? styles.sectionOn : styles.section
+                            }
+                            disabled={soldOut || o.isAvailable === false}
+                            aria-pressed={on}
+                            onClick={() => selectOffer(o.id)}
+                          >
+                            <span className={styles.sectionName}>{offerName(o)}</span>
+                            {stage === 'ZONE' && i < 9 ? <kbd>{i + 1}</kbd> : null}
+                            {soldOut ? (
+                              <span className={styles.sectionMeta}>Agotada</span>
+                            ) : (
+                              <span className={styles.sectionFoot}>
+                                <span className={styles.sectionPrice}>
+                                  {formatTicketAmount(Number(o.basePrice))}
+                                </span>
+                                <span className={styles.sectionMeta}>
+                                  {o.remainingQuantity != null
+                                    ? libres(o.remainingQuantity)
+                                    : 'En venta'}
+                                </span>
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
 
               {buyerOpen && stage !== 'ZONE' ? (
@@ -1389,7 +1516,7 @@ function VentaFlow() {
                       {holdExpiresAt && ttlLeft > 0
                         ? `${holdIds.length} lugares juntos apartados · ${Math.floor(ttlLeft / 60)}:${String(ttlLeft % 60).padStart(2, '0')}`
                         : offer?.remainingQuantity != null
-                          ? `${offer.remainingQuantity} libres en la sección`
+                          ? `${libres(offer.remainingQuantity)} en la sección`
                           : null}
                     </small>
                   </div>
@@ -1516,7 +1643,7 @@ function VentaFlow() {
           aria-label="Cobro"
           data-compact={inSale && (method === 'CASH' || method === 'MIXED') ? 'true' : undefined}
         >
-          <div className={styles.orderHead}>
+          <div className={chargedLine && !inSale ? styles.orderHeadDone : styles.orderHead}>
             <span className={styles.label}>
               {method === 'COMP' && inSale
                 ? 'Cortesía'
@@ -1547,8 +1674,13 @@ function VentaFlow() {
               ) : null}
             </div>
           ) : (
-            /* Sin venta en curso: los tres pasos de la venta, con el actual encendido (antes, una frase gris). */
-            <ol className={styles.steps} aria-label="Pasos de la venta">
+            /* Sin venta en curso: los tres pasos de la venta, con el actual encendido (antes, una frase gris).
+               Recién cobrada una venta los pasos no dicen nada y le quitan lugar al cambio: se ocultan. */
+            <ol
+              className={chargedLine ? `${styles.steps} ${styles.stepsHidden}` : styles.steps}
+              aria-label="Pasos de la venta"
+              aria-hidden={chargedLine ? true : undefined}
+            >
               {[
                 { key: 'EVENT', n: 1, title: 'Función', hint: 'Tócala o usa su número' },
                 { key: 'ZONE', n: 2, title: 'Sección o asientos', hint: 'En el plano o la lista' },
@@ -1712,12 +1844,16 @@ function VentaFlow() {
 
           {!inSale ? (
             <div className={styles.idle}>
-              {lastChange != null ? (
+              {lastChange != null && lastChange > 0 ? (
                 <div className={styles.lastChange} role="status">
                   <span>Cambio a entregar</span>
                   <strong>{formatTicketAmount(lastChange)}</strong>
-                  {lastChange > 0 ? <small>{changeBreakdownLabel(lastChange)}</small> : null}
+                  <small>{changeBreakdownLabel(lastChange)}</small>
                 </div>
+              ) : lastChange === 0 ? (
+                <p className={styles.noChange} role="status">
+                  Sin cambio que dar
+                </p>
               ) : (
                 <span aria-hidden="true" />
               )}

@@ -1,7 +1,7 @@
 'use client';
 
 import { friendlyError } from '@/lib/errors';
-import { formatTime as uiTime } from '@boletera/ui';
+import { formatDateTime, formatTicketAmount, formatTime as uiTime } from '@boletera/ui';
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BrandLogo, Field, StageArt, TicketButton } from '@boletera/ui';
@@ -12,7 +12,7 @@ import {
   loginRequest,
   saveTaquillaSession,
 } from '@/lib/auth';
-import { getSessionId, openShift } from '@/lib/pos';
+import { fetchSessionSummary, getSessionId, openShift } from '@/lib/pos';
 import styles from './login.module.scss';
 
 export default function TaquillaLoginPage() {
@@ -29,6 +29,12 @@ export default function TaquillaLoginPage() {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [alreadyOpen, setAlreadyOpen] = useState(false);
   const [cashierLabel, setCashierLabel] = useState('');
+  /** El API devolvió un turno que ya estaba abierto: el fondo escrito no se aplicó y hay que decirlo. */
+  const [resumed, setResumed] = useState<{
+    openingCash: number;
+    typed: number;
+    startedAt: string | null;
+  } | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -97,12 +103,24 @@ export default function TaquillaLoginPage() {
       }
 
       const float = Number(openingCash);
-      await openShift({
+      const typed = Number.isFinite(float) && float >= 0 ? float : 0;
+      const shift = await openShift({
         organizationId: user.organizationId,
         cashierId: user.id,
-        openingCash: Number.isFinite(float) && float >= 0 ? float : 0,
+        openingCash: typed,
         forceNew: false,
       });
+
+      if (shift.resumed) {
+        // Ya había un turno abierto (quizá de otro día): no se entra callado con un fondo distinto al escrito.
+        const info = await fetchSessionSummary(shift.sessionId).catch(() => null);
+        setResumed({
+          openingCash: shift.openingCash,
+          typed,
+          startedAt: info?.startTime ?? shift.startedAt ?? null,
+        });
+        return;
+      }
 
       router.replace('/venta');
     } catch (err) {
@@ -132,8 +150,37 @@ export default function TaquillaLoginPage() {
         <StageArt seed="taquilla-black-ticket" />
       </div>
       <form className={styles.column} onSubmit={(e) => void submit(e)}>
-        <h1>{alreadyOpen ? 'Turno abierto' : 'Abrir turno'}</h1>
-        {alreadyOpen ? (
+        <h1>{alreadyOpen || resumed ? 'Turno abierto' : 'Abrir turno'}</h1>
+        {resumed ? (
+          <div className={styles.resumed} role="alert">
+            <p>
+              <strong>Ya tenías un turno abierto</strong>
+              {resumed.startedAt ? ` desde ${formatDateTime(resumed.startedAt)}` : ''}, con fondo de{' '}
+              {formatTicketAmount(resumed.openingCash)}.
+            </p>
+            {Math.abs(resumed.openingCash - resumed.typed) > 0.005 ? (
+              <p>
+                El fondo que escribiste ({formatTicketAmount(resumed.typed)}) no se aplicó. Si ese
+                turno ya terminó, ciérralo en el corte y abre uno nuevo.
+              </p>
+            ) : (
+              <p>Si ese turno ya terminó, ciérralo en el corte y abre uno nuevo.</p>
+            )}
+            <div className={styles.resumedActions}>
+              <TicketButton type="button" fullWidth onClick={() => router.replace('/venta')}>
+                Seguir con este turno
+              </TicketButton>
+              <TicketButton
+                type="button"
+                variant="secondary"
+                fullWidth
+                onClick={() => router.replace('/corte')}
+              >
+                Ir al corte
+              </TicketButton>
+            </div>
+          </div>
+        ) : alreadyOpen ? (
           <p className={styles.read}>{cashierLabel || 'Cajero'} · fondo en esta terminal</p>
         ) : (
           <>
@@ -179,9 +226,11 @@ export default function TaquillaLoginPage() {
         {sessionExpired ? <p className={styles.error}>La sesión expiró. Vuelve a entrar.</p> : null}
         {error ? <p className={styles.error}>{error}</p> : null}
 
-        <TicketButton type="submit" fullWidth disabled={loading}>
-          {loading ? 'Abriendo turno' : alreadyOpen ? 'Entrar al turno' : 'Abrir turno'}
-        </TicketButton>
+        {resumed ? null : (
+          <TicketButton type="submit" fullWidth disabled={loading}>
+            {loading ? 'Abriendo turno' : alreadyOpen ? 'Entrar al turno' : 'Abrir turno'}
+          </TicketButton>
+        )}
       </form>
     </main>
   );

@@ -13,6 +13,7 @@ import { labelPaymentParts } from './cash';
 import { availableByOffer, fetchAvailability } from './inventory';
 import { saveOfflineQuota } from './offline-catalog';
 import { buildEscPosReceipt, printEscPos, printViaSerial } from './thermal';
+import { seatTextOr } from './seat-label';
 
 const TERMINAL_KEY = 'boletera_terminal_id';
 const SESSION_KEY = 'boletera_pos_session';
@@ -197,7 +198,40 @@ export function clearSaleDraft() {
 // Turno
 // ---------------------------------------------------------------------------
 
-export async function ensurePosSession(organizationId: string, cashierId: string, openingCash = 0) {
+/** Error que se lanza cuando se intenta vender sin turno abierto (p. ej. tras cerrar el corte). */
+export class NoShiftError extends Error {
+  constructor() {
+    super('No hay turno abierto. Abre turno con tu fondo para vender.');
+    this.name = 'NoShiftError';
+  }
+}
+
+/**
+ * Turno abierto o error. Las pantallas de venta usan esto en lugar de `ensurePosSession`: así, tras cerrar el corte,
+ * un toque perdido en «Venta» no abre otro turno en silencio con fondo $0 y las ventas no caen en un corte sin fondo.
+ * Solo el inicio de sesión (que pide el fondo) abre turnos.
+ */
+export function requirePosSession(): { terminalId: string; sessionId: string } {
+  const terminalId = getTerminalId();
+  const sessionId = getSessionId();
+  if (!terminalId || !sessionId) throw new NoShiftError();
+  return { terminalId, sessionId };
+}
+
+export type PosSessionInfo = {
+  terminalId: string;
+  sessionId: string;
+  /** `true` cuando el API devolvió un turno que ya estaba abierto (el fondo escrito no se aplicó). */
+  resumed: boolean;
+  openingCash: number;
+  startedAt?: string;
+};
+
+export async function ensurePosSession(
+  organizationId: string,
+  cashierId: string,
+  openingCash = 0
+): Promise<PosSessionInfo> {
   let terminalId = getTerminalId();
   if (!terminalId) {
     const terminal = await apiJson<{ id: string }>('/taquilla/terminal/init-org', {
@@ -213,21 +247,29 @@ export async function ensurePosSession(organizationId: string, cashierId: string
   }
 
   let sessionId = getSessionId();
+  let resumed = false;
+  let startedAt: string | undefined;
+  let effectiveOpening = getOpeningCash();
   if (!sessionId) {
-    const session = await apiJson<{ sessionId: string; openingCash?: number }>(
-      '/taquilla/session/start',
-      {
-        method: 'POST',
-        body: JSON.stringify({ terminalId, cashierId, openingCash }),
-      }
-    );
+    const session = await apiJson<{
+      sessionId: string;
+      openingCash?: number;
+      resumed?: boolean;
+      startedAt?: string;
+    }>('/taquilla/session/start', {
+      method: 'POST',
+      body: JSON.stringify({ terminalId, cashierId, openingCash }),
+    });
     sessionId = session.sessionId;
+    resumed = Boolean(session.resumed);
+    startedAt = session.startedAt;
+    effectiveOpening = Number(session.openingCash ?? openingCash);
     localStorage.setItem(SESSION_KEY, sessionId);
-    setOpeningCash(Number(session.openingCash ?? openingCash));
+    setOpeningCash(effectiveOpening);
   }
 
   setCashierId(cashierId);
-  return { terminalId: terminalId, sessionId: sessionId };
+  return { terminalId, sessionId, resumed, openingCash: effectiveOpening, startedAt };
 }
 
 export async function openShift(opts: {
@@ -446,7 +488,7 @@ export async function printReceipt(receipt: PosReceipt) {
     `TOTAL: $${receipt.total.toFixed(2)}`,
     ...receiptPaymentLines(receipt),
     '',
-    ...receipt.ticketCodes.map((t) => `${t.seatInfo} · ${t.barcode}`),
+    ...receipt.ticketCodes.map((t) => `${seatTextOr(t.seatInfo, 'Boleto')} · ${t.barcode}`),
     '',
     'Gracias por su compra',
   ];
@@ -467,7 +509,10 @@ export function printBrowserReceipt(receipt: PosReceipt) {
     ? `Mixto · ${labelPaymentParts(receipt.paymentParts)}`
     : (PAYMENT_LABEL[receipt.paymentMethod] ?? receipt.paymentMethod);
   const tickets = receipt.ticketCodes
-    .map((t) => `<div class="r-line">${escapeHtml(t.seatInfo)} · ${escapeHtml(t.barcode)}</div>`)
+    .map(
+      (t) =>
+        `<div class="r-line">${escapeHtml(seatTextOr(t.seatInfo, 'Boleto'))} · ${escapeHtml(t.barcode)}</div>`
+    )
     .join('');
   root.innerHTML = `
     <div class="r-org">${escapeHtml(getOrgName() || 'Black Ticket')}</div>
@@ -647,7 +692,7 @@ export function voidOrder(orderId: string, reason: string, managerPin?: string) 
   });
 }
 
-export function exchangeOrder(params: {
+export async function exchangeOrder(params: {
   orderId: string;
   newOfferId?: string;
   newSeatIds?: string[];
@@ -655,17 +700,16 @@ export function exchangeOrder(params: {
   paymentMethod: 'CASH' | 'CARD';
   managerPin?: string;
 }) {
-  return ensurePosSession(resolveOrgId(), getCashierId()).then(({ terminalId, sessionId }) =>
-    apiJson<{ delta?: number; publicId?: string }>('/taquilla/exchange', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...params,
-        terminalId,
-        sessionId,
-        cashierId: getCashierId(),
-      }),
-    })
-  );
+  const { terminalId, sessionId } = requirePosSession();
+  return apiJson<{ delta?: number; publicId?: string }>('/taquilla/exchange', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...params,
+      terminalId,
+      sessionId,
+      cashierId: getCashierId(),
+    }),
+  });
 }
 
 // ---------------------------------------------------------------------------

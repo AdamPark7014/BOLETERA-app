@@ -12,6 +12,12 @@ export function friendlyError(err: unknown, fallback: string, notFound?: string)
     if ((err.status === 404 || err.status === 400) && notFound) return notFound;
     if (err.status === 401) return 'Tu sesión terminó. Vuelve a entrar.';
     if (err.status === 403) return 'Tu cuenta no puede hacer esto. Pide ayuda a tu gerente.';
+    if (err.status === 429) {
+      // El API a veces explica el tope en español («Espera un minuto…»): ese texto vale más que el genérico.
+      return err.message && SPANISH.test(err.message) && !/^(HTTP|Too Many)/i.test(err.message)
+        ? err.message
+        : 'Hay muchas peticiones seguidas. Espera unos segundos e intenta de nuevo.';
+    }
     if (err.status >= 500) return 'El servidor no respondió. Intenta de nuevo en un momento.';
     if (err.message && SPANISH.test(err.message) && !/^HTTP \d+/.test(err.message)) {
       return err.message;

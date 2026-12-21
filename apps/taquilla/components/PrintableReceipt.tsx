@@ -4,11 +4,15 @@ import type { PosReceipt } from '@/lib/pos';
 import { printBrowserReceipt } from '@/lib/pos';
 import { labelPaymentParts } from '@/lib/cash';
 import { formatTicketAmount, formatDateTime } from '@boletera/ui';
+import { seatTextOr } from '@/lib/seat-label';
+import { SendTickets } from './SendTickets';
 import styles from './PrintableReceipt.module.scss';
 
 type Props = {
   receipt: PosReceipt;
   onClose?: () => void;
+  /** Lo capturado en la venta, para no volver a teclearlo al entregar por correo o WhatsApp. */
+  buyer?: { email?: string; phone?: string };
 };
 
 const METHOD_LABEL: Record<string, string> = {
@@ -25,7 +29,8 @@ function paymentLabel(receipt: PosReceipt): string {
   return METHOD_LABEL[receipt.paymentMethod] ?? receipt.paymentMethod;
 }
 
-export function PrintableReceipt({ receipt, onClose }: Props) {
+export function PrintableReceipt({ receipt, onClose, buyer }: Props) {
+  const change = receipt.changeGiven ?? 0;
   return (
     <>
       <div id="bt-receipt-print" className={styles.printRoot} aria-hidden="true" />
@@ -69,9 +74,9 @@ export function PrintableReceipt({ receipt, onClose }: Props) {
               <span>Recibido</span>
               <span>{formatTicketAmount(receipt.cashReceived)}</span>
             </div>
-            <div className={styles.line}>
-              <span>Cambio</span>
-              <span>{formatTicketAmount(receipt.changeGiven ?? 0)}</span>
+            <div className={change > 0 ? `${styles.line} ${styles.changeDue}` : styles.line}>
+              <span>{change > 0 ? 'Cambio a entregar' : 'Cambio'}</span>
+              <span>{formatTicketAmount(change)}</span>
             </div>
           </>
         ) : null}
@@ -80,10 +85,19 @@ export function PrintableReceipt({ receipt, onClose }: Props) {
           <ul className={styles.tickets}>
             {receipt.ticketCodes.map((t) => (
               <li key={t.barcode}>
-                {t.seatInfo} · {t.barcode}
+                {seatTextOr(t.seatInfo, 'Boleto')} · {t.barcode}
               </li>
             ))}
           </ul>
+        ) : null}
+
+        {receipt.orderId ? (
+          <SendTickets
+            orderId={receipt.orderId}
+            eventTitle={receipt.eventName}
+            initialEmail={buyer?.email}
+            initialPhone={buyer?.phone}
+          />
         ) : null}
 
         <div className={styles.actions}>

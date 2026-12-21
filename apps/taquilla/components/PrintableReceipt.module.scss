@@ -35,6 +35,18 @@
   color: var(--text, #fff);
 }
 
+.changeDue {
+  padding: 10px 14px;
+  margin: 2px -14px;
+  border-radius: 12px;
+  background: var(--ok-wash, rgba(76, 195, 138, 0.1));
+  border: 1px solid var(--ok, #4cc38a);
+  color: var(--ok, #4cc38a);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 .total {
   display: flex;
   justify-content: space-between;

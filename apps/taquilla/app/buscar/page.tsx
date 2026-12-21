@@ -3,19 +3,25 @@
 import { friendlyError } from '@/lib/errors';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Field, NamedStatus, TicketButton, formatTicketAmount } from '@boletera/ui';
+import { Field, NamedStatus, TicketButton, formatDateTime, formatTicketAmount } from '@boletera/ui';
 import { getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
+import { SendTickets } from '@/components/SendTickets';
+import { seatText } from '@/lib/seat-label';
 import type { Hotkey } from '@/lib/hotkeys';
 import { money } from '@/lib/cash';
 import {
+  NoShiftError,
   exchangeOrder,
   fetchReceipt,
+  fetchSessionSummary,
+  getSessionId,
   getTerminalId,
   printReceipt,
   scanTicket,
   voidOrder,
+  type SessionSummary,
 } from '@/lib/pos';
 import styles from './buscar.module.scss';
 
@@ -36,11 +42,13 @@ type ScanResult = {
 type Prompt = null | 'VOID' | 'EXCHANGE';
 
 /** Solo los estados que el lenguaje ya nombra; el resto se lee tal cual en mono. */
-function namedStatus(status: string): 'cobrado' | 'reembolsado' | null {
+function namedStatus(status: string): 'cobrado' | null {
   if (status === 'COMPLETED') return 'cobrado';
-  if (status === 'REFUNDED') return 'reembolsado';
   return null;
 }
+
+/** Una orden anulada o reembolsada ya no vale: no se reimprime ni se entrega. */
+const DEAD_STATUSES = new Set(['REFUNDED', 'CANCELLED', 'VOID', 'VOIDED', 'EXPIRED']);
 
 function StatusMark({ status }: { status: string }) {
   const named = namedStatus(status);
@@ -57,7 +65,7 @@ function statusLabel(status: string) {
     COMPLETED: 'Cobrada',
     PENDING: 'Pendiente',
     CANCELLED: 'Anulada',
-    REFUNDED: 'Reembolsada',
+    REFUNDED: 'Anulada',
     SOLD: 'Vendido',
     USED: 'Ya entró',
     SCANNED: 'Ya entró',
@@ -81,14 +89,14 @@ function methodLabel(method: string) {
   return names[method] ?? method;
 }
 
-/** «Preferente Oeste-A-1» → «Preferente Oeste · Fila A · Asiento 1»; «GA» → «General». */
-function seatLabel(raw: string) {
-  if (!raw || raw === 'ORDER') return null;
-  if (raw === 'GA') return 'General';
-  const parts = raw.split('-');
-  if (parts.length === 3) return `${parts[0]} · Fila ${parts[1]} · Asiento ${parts[2]}`;
-  return parts.join(' · ');
-}
+/** «Preferente Oeste-A-1» → «Preferente Oeste · Fila A · Asiento 1»; «Boleto General-GA-9» → «Boleto General · Entrada general». */
+const seatLabel = seatText;
+
+const METHOD_SHORT: Record<string, string> = {
+  CASH: 'Efectivo',
+  CARD: 'Tarjeta',
+  COMP: 'Cortesía',
+};
 
 export default function BuscarPage() {
   const router = useRouter();
@@ -98,6 +106,7 @@ export default function BuscarPage() {
   const [error, setError] = useState('');
   const [prompt, setPrompt] = useState<Prompt>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [recent, setRecent] = useState<SessionSummary['recentSales']>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const buffer = useRef('');
   const lastKey = useRef(0);
@@ -110,6 +119,18 @@ export default function BuscarPage() {
   useEffect(() => {
     if (!getTaquillaToken()) router.replace('/login');
   }, [router]);
+
+  // Ventas del turno: tocar una abre su orden (reimprimir, anular, entregar) sin teclear folios.
+  const loadRecent = useCallback(() => {
+    const sessionId = getSessionId();
+    if (!sessionId || !navigator.onLine) return;
+    fetchSessionSummary(sessionId)
+      .then((data) => setRecent((data.recentSales ?? []).slice(0, 8)))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    loadRecent();
+  }, [loadRecent]);
 
   const runLookup = useCallback(async (code: string) => {
     setLoading(true);
@@ -177,11 +198,16 @@ export default function BuscarPage() {
       await voidOrder(result.orderId, 'Anulación desde taquilla', pin);
       setPrompt(null);
       showToast('Venta anulada y registrada en el corte');
+      // La barra de arriba y la lista de ventas se ponen al día en el momento, no a los 30 s.
+      window.dispatchEvent(new Event('bt-shift-refresh'));
+      loadRecent();
       // Se relee del API: antes sólo cambiaba la etiqueta de la orden y los
       // boletos seguían diciendo SOLD aunque ya estaban liberados.
       void runLookup(result.publicId || result.orderId);
     } catch (err) {
-      showToast(friendlyError(err, 'No se pudo anular.'));
+      showToast(
+        err instanceof NoShiftError ? err.message : friendlyError(err, 'No se pudo anular.')
+      );
     }
   }
 
@@ -198,6 +224,8 @@ export default function BuscarPage() {
       showToast(
         `Cambio realizado${data.publicId ? ` · nuevo folio ${data.publicId}` : ''} · diferencia ${money(Number(data.delta ?? 0))}`
       );
+      window.dispatchEvent(new Event('bt-shift-refresh'));
+      loadRecent();
       // Muestra la orden NUEVA (sus boletos son los que valen en la puerta).
       if (data.publicId) {
         setQuery(data.publicId);
@@ -206,7 +234,11 @@ export default function BuscarPage() {
         void runLookup(result.publicId || result.orderId);
       }
     } catch (err) {
-      showToast(friendlyError(err, 'No se pudo hacer el cambio.'));
+      showToast(
+        err instanceof NoShiftError
+          ? err.message
+          : friendlyError(err, 'No se pudo hacer el cambio.')
+      );
     }
   }
 
@@ -251,6 +283,7 @@ export default function BuscarPage() {
   );
 
   const canOperate = result?.orderId && result.status === 'COMPLETED';
+  const isDead = Boolean(result && DEAD_STATUSES.has(result.status));
 
   return (
     <PosShell
@@ -350,7 +383,7 @@ export default function BuscarPage() {
           )}
 
           <div className={styles.actions}>
-            {result.orderId && (
+            {result.orderId && !isDead && (
               <TicketButton onClick={() => void reprint()}>Reimprimir</TicketButton>
             )}
             {canOperate && (
@@ -365,7 +398,19 @@ export default function BuscarPage() {
             )}
           </div>
 
-          <p className={styles.note}>Anular y cambiar piden PIN de gerente.</p>
+          {canOperate && result?.orderId ? (
+            <SendTickets
+              orderId={result.orderId}
+              eventTitle={result.eventTitle ?? 'tu evento'}
+              heading="Entregar al comprador"
+            />
+          ) : null}
+
+          {canOperate ? (
+            <p className={styles.note}>Anular y cambiar piden PIN de gerente.</p>
+          ) : isDead ? (
+            <p className={styles.note}>Esta orden ya está anulada: sus boletos no valen.</p>
+          ) : null}
         </section>
       )}
 
@@ -374,9 +419,39 @@ export default function BuscarPage() {
           <p className={styles.emptyTitle}>Busca un boleto o una orden</p>
           <p className={styles.note}>
             Escanea el QR o escribe el folio de la orden o el código del boleto. Desde el resultado
-            puedes reimprimir, anular o cambiar boletos.
+            puedes reimprimir, anular, cambiar boletos o mandarlos por correo o WhatsApp.
           </p>
         </div>
+      )}
+
+      {recent.length > 0 && (
+        <section className={styles.recent} aria-label="Ventas de este turno">
+          <h2 className={styles.recentTitle}>Ventas de este turno</h2>
+          <ul>
+            {recent.map((sale) => (
+              <li key={sale.orderId}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery(sale.publicId);
+                    void runLookup(sale.publicId);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  <span className={styles.recentWhen}>{formatDateTime(sale.createdAt)}</span>
+                  <span className={styles.recentEvent}>{sale.eventTitle}</span>
+                  <span className={styles.recentMeta}>
+                    {sale.quantity} {sale.quantity === 1 ? 'boleto' : 'boletos'} ·{' '}
+                    {sale.isComp
+                      ? 'Cortesía'
+                      : (METHOD_SHORT[sale.paymentMethod] ?? sale.paymentMethod)}
+                  </span>
+                  <strong>{formatTicketAmount(sale.total)}</strong>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <ManagerPinDialog

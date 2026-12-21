@@ -253,7 +253,17 @@ export async function apiFetch(
     return rawFetch(path, { ...init, headers });
   };
 
-  const res = await send();
+  let res = await send();
+  // Una lectura que topa con el límite del API (429) se repite sola, con la espera que pide `Retry-After`
+  // (máximo 4 s, dos intentos). Solo lecturas: repetir un cobro podría duplicarlo.
+  const isRead = !init.method || init.method.toUpperCase() === 'GET';
+  for (let attempt = 0; isRead && res.status === 429 && attempt < 2; attempt += 1) {
+    const asked = Number(res.headers.get('Retry-After'));
+    const waitMs =
+      Number.isFinite(asked) && asked > 0 ? Math.min(asked, 4) * 1000 : 800 * (attempt + 1);
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    res = await send();
+  }
   if (res.status !== 401) return res;
   if (opts.reauth === false) return res;
   // Sólo se puede reintentar si el cuerpo es reproducible (todas nuestras
