@@ -403,7 +403,7 @@ describe('ArtSearch: qué se aplica solo y qué se ofrece', () => {
     data: [{ id: 1, name, picture_xl: pic(), nb_fan, link: 'https://www.deezer.com/artist/1' }],
   });
 
-  it('con Commons vacío cae al perfil de Deezer y ofrece la portada del disco', async () => {
+  it('con Commons vacío el perfil de Deezer y la portada del disco solo se ofrecen (sin permiso claro no se elige solo)', async () => {
     const search = new ArtSearch(
       [new CommonsSource(), new DeezerSource(), new ItunesSource()],
       io([
@@ -424,8 +424,8 @@ describe('ArtSearch: qué se aplica solo y qué se ofrece', () => {
       ])
     );
     const r = await search.find(q('Daniel Boaventura'));
-    expect(r.auto?.source).toBe('deezer');
-    expect(r.offered.map((c) => c.source)).toEqual(['itunes']);
+    expect(r.auto).toBeNull();
+    expect(r.offered.map((c) => c.source)).toEqual(['deezer', 'itunes']);
   });
 
   it('un nombre dudoso no se aplica: solo se ofrece', async () => {
@@ -451,7 +451,8 @@ describe('ArtSearch: qué se aplica solo y qué se ofrece', () => {
       io([['api.deezer.com', deezer(5000)]])
     );
     const r = await search.find(q('Daniel Boaventura'));
-    expect(r.auto?.source).toBe('deezer');
+    expect(r.auto).toBeNull();
+    expect(r.offered.map((c) => c.source)).toEqual(['deezer']);
     expect(r.notes.join(' ')).toContain('commons: no respondió (boom)');
   });
 

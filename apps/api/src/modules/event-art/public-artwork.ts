@@ -5,12 +5,20 @@
  * imágenes que se ofrecieron y no se eligieron, la caja de texto…). Toda respuesta pública pasa por aquí:
  * nunca se devuelve el JSON guardado tal cual.
  */
-import { ART_VARIANT_NAMES, type ArtVariantName, type Artwork } from './art-types';
+import {
+  ART_VARIANT_NAMES,
+  permissionOf,
+  type ArtPermission,
+  type ArtVariantName,
+  type Artwork,
+} from './art-types';
 import { BRAND_HUE, hueOfHex } from './image-io';
 
 export type PublicArtworkSource = {
   kind: Artwork['source']['kind'];
   label: string;
+  /** Con qué permiso se usa la imagen (abierta, propia, promotor-confirma o ninguna). */
+  permission: ArtPermission;
   author?: string;
   license?: string;
   licenseUrl?: string;
@@ -88,6 +96,7 @@ export function publicArtwork(raw: unknown): PublicArtwork | null {
     source: {
       kind: a.source.kind,
       label: a.source.label,
+      permission: permissionOf(a.source),
       author: a.source.author,
       license: a.source.license,
       licenseUrl: a.source.licenseUrl,

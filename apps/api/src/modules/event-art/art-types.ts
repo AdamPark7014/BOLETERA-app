@@ -21,6 +21,16 @@ export type ArtSourceKind =
   /** Nada que mostrar: fondo de la marca con la tipografía del evento. */
   | 'tipografia';
 
+/**
+ * Con qué permiso se usa la imagen:
+ *  - abierta: licencia abierta verificada (Commons); se muestra el crédito que pida la licencia.
+ *  - propia: la subió el promotor (él responde por los derechos).
+ *  - promotor-confirma: viene de una fuente sin licencia abierta (Deezer, Apple Music) y el promotor confirmó
+ *    que tiene permiso al elegirla.
+ *  - ninguna: no hay foto de nadie (fondo de la marca con la tipografía).
+ */
+export type ArtPermission = 'abierta' | 'propia' | 'promotor-confirma' | 'ninguna';
+
 export type ArtConfidence = 'subida' | 'exacta' | 'alta' | 'duda' | 'ninguna';
 
 export type ArtSourceInfo = {
@@ -30,6 +40,8 @@ export type ArtSourceInfo = {
   /** Nombre con el que coincidió la búsqueda («Daniel Boaventura»). */
   matchedName?: string;
   confidence: ArtConfidence;
+  /** Ausente en los juegos hechos antes de esta regla: se deduce del origen (`permissionOf`). */
+  permission?: ArtPermission;
   author?: string;
   license?: string;
   licenseUrl?: string;
@@ -43,7 +55,25 @@ export type ArtSourceInfo = {
   width: number;
   height: number;
   at: string;
+  /** Solo si se eligió entre varias con permiso: cómo midió cada criterio (panel; no se publica). */
+  quality?: { score: number; minSide: number; sharpness: number; noise: number; light: number };
 };
+
+/** Permiso de un juego de arte, también para los guardados antes de que existiera el campo. */
+export function permissionOf(info: Pick<ArtSourceInfo, 'kind' | 'permission'>): ArtPermission {
+  if (info.permission) return info.permission;
+  switch (info.kind) {
+    case 'commons':
+      return 'abierta';
+    case 'promotor':
+      return 'propia';
+    case 'deezer':
+    case 'itunes':
+      return 'promotor-confirma';
+    default:
+      return 'ninguna';
+  }
+}
 
 export type ArtFocal = {
   /** Punto que nunca se debe cortar: la cara, o el centro del sujeto. 0 a 1. */
@@ -160,6 +190,8 @@ export type ArtCandidateView = {
   license?: string;
   credit: string;
   ambiguous?: boolean;
+  /** `abierta`: se aplica con un toque. `sin-confirmar`: el promotor debe confirmar que tiene permiso. */
+  permission: 'abierta' | 'sin-confirmar';
 };
 
 export type Artwork = {
@@ -172,6 +204,8 @@ export type Artwork = {
   palette: ArtPalette;
   analysis: ArtAnalysis;
   variants: Record<ArtVariantName, ArtVariant>;
+  /** Si el rostro estaba muy oscuro y se subió la exposición (máx. ×1.2): mediana de luminosidad del rostro antes y después, y el factor. Solo del panel. */
+  enhance?: { before: number; after: number; gain: number };
   /** Resumen de lo que se buscó (artista, título, categoría): si no cambia, no se vuelve a buscar ni a interpretar. */
   inputKey?: string;
   /** Plantilla de URL para cualquier ancho: `{id}/{name}.{ext}?w={w}`. */

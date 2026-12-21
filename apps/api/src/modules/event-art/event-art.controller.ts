@@ -91,7 +91,7 @@ export class EventArtController {
   async apply(
     @CurrentUser('organizationId') orgId: string,
     @Param('id') id: string,
-    @Body() body: { candidateId?: string; upload?: ArtUpload }
+    @Body() body: { candidateId?: string; upload?: ArtUpload; confirmRights?: boolean }
   ) {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
     const upload = body?.upload ? decodeUpload(body.upload) : null;
@@ -102,10 +102,13 @@ export class EventArtController {
     const result = await this.art.buildForEvent(orgId, id, {
       upload: upload ?? undefined,
       candidateId: upload ? undefined : body.candidateId,
+      confirmRights: body?.confirmRights === true,
       force: true,
     });
     if (result.notes.some((n) => n.startsWith('No se encontró')))
       throw new NotFoundException('Evento no encontrado');
+    const needsRights = result.notes.find((n) => n.startsWith('Falta confirmar el permiso'));
+    if (needsRights) throw new BadRequestException(needsRights);
     return { ok: Boolean(result.artwork), artwork: result.artwork, notes: result.notes };
   }
 

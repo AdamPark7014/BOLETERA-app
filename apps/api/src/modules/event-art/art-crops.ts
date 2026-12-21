@@ -25,6 +25,8 @@ export type VariantSpec = {
   titledFocus: { x: number; y: number };
   /** Si es mayor que 0, el recorte se cierra hasta que la cara ocupe esa fracción del ancho (icono). */
   faceFraction?: number;
+  /** Lo mismo para la versión con título (el celular acerca el retrato: cara y torso llenan el tercio de arriba). */
+  titledFaceFraction?: number;
   /** De qué lado va el texto en la versión con título. */
   textSide: 'bottom' | 'left';
 };
@@ -77,6 +79,8 @@ export const VARIANTS: VariantSpec[] = [
     titled: true,
     focus: { x: 0.5, y: 0.36 },
     titledFocus: { x: 0.5, y: 0.3 },
+    faceFraction: 0.46,
+    titledFaceFraction: 0.46,
     textSide: 'bottom',
   },
   {

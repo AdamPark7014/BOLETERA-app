@@ -32,6 +32,15 @@ export type ArtCandidate = {
   credit: string;
 };
 
+/**
+ * ¿Esta imagen se puede usar sin preguntar? Solo con licencia abierta verificada (Wikimedia Commons).
+ * Un perfil de Deezer o una portada de Apple Music se ven oficiales pero no traen permiso de reutilización:
+ * nunca se eligen solas, solo se ofrecen, y el promotor tiene que confirmar que puede usarlas.
+ */
+export function hasOpenLicense(c: Pick<ArtCandidate, 'source' | 'license'>): boolean {
+  return c.source === 'commons' && Boolean(c.license);
+}
+
 /** Lo único que una fuente necesita del mundo: pedir un JSON. Se cambia por uno falso en las pruebas. */
 export type ArtIO = {
   json<T>(url: string): Promise<T>;

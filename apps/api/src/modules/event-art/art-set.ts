@@ -6,6 +6,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { renderVariant } from './art-compose';
+import { enhanceExposure, wantsEnhance } from './art-enhance';
 import type { PosterInfo } from './art-copy';
 import { VARIANTS, type VariantSpec } from './art-crops';
 import { ART_URL_PREFIX, artDir, artUrl, newSetId, pruneSets } from './art-store';
@@ -71,8 +72,23 @@ export async function buildArtSet(input: BuildSetInput): Promise<Artwork> {
   const out = join(dir, setId);
   await mkdir(out, { recursive: true });
   const palette = input.palette ?? (await computePalette(input.source.buffer));
+  // Por omisión la foto no se toca. Solo si el ROSTRO está muy oscuro se sube hasta ×1.2 (el original se guarda
+  // intacto); si algo se quema o la piel cambia de tono, enhanceExposure devuelve la original.
+  let renderSource = input.source;
+  let enhance: Artwork['enhance'];
+  if (wantsEnhance(input.sourceInfo.kind, input.analysis)) {
+    const enhanced = await enhanceExposure(input.source, input.focal.face).catch(() => null);
+    if (enhanced?.applied) {
+      renderSource = enhanced.image;
+      enhance = {
+        before: Math.round(enhanced.before * 1000) / 1000,
+        after: Math.round(enhanced.after * 1000) / 1000,
+        gain: enhanced.gain,
+      };
+    }
+  }
   const ctx = {
-    src: input.source,
+    src: renderSource,
     focal: input.focal,
     palette,
     analysis: input.analysis,
@@ -114,6 +130,7 @@ export async function buildArtSet(input: BuildSetInput): Promise<Artwork> {
     palette,
     analysis: input.analysis,
     variants,
+    ...(enhance ? { enhance } : {}),
     ...(input.inputKey ? { inputKey: input.inputKey } : {}),
     urlTemplate: `${ART_URL_PREFIX}/{id}/{name}.{ext}?w={w}`,
     ...(input.offered?.length ? { offered: input.offered } : {}),

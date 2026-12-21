@@ -292,11 +292,90 @@ describe('EventArtService', () => {
       buffer: await photo(),
       contentType: 'image/jpeg',
     });
-    const applied = await service.buildForEvent('org1', event.id, {
+    const sinConfirmar = await service.buildForEvent('org1', event.id, {
       candidateId: 'deezer-9',
       force: true,
     });
+    expect(sinConfirmar.artwork).toBeNull();
+    expect(sinConfirmar.notes.join(' ')).toMatch(/^Falta confirmar el permiso/);
+
+    const applied = await service.buildForEvent('org1', event.id, {
+      candidateId: 'deezer-9',
+      confirmRights: true,
+      force: true,
+    });
     expect(applied.artwork!.source.kind).toBe('deezer');
+    expect(applied.artwork!.source.permission).toBe('promotor-confirma');
+    expect(r!.views[0].permission).toBe('sin-confirmar');
+  });
+
+  it('una opción con licencia abierta se aplica con un toque y queda marcada como permiso abierto', async () => {
+    const event = makeEvent();
+    const { service, find } = setup(event);
+    find.mockResolvedValue({
+      auto: null,
+      eligible: [],
+      offered: [candidate({ id: 'commons-7' })],
+      notes: [],
+    });
+    await service.searchForEvent('org1', event.id);
+    (safeGetImage as jest.Mock).mockResolvedValue({
+      buffer: await photo(),
+      contentType: 'image/jpeg',
+    });
+    const applied = await service.buildForEvent('org1', event.id, {
+      candidateId: 'commons-7',
+      force: true,
+    });
+    expect(applied.artwork!.source.permission).toBe('abierta');
+  });
+
+  it('con varias fotos de licencia abierta elige la de mejor calidad, y la primera si ninguna gana por margen', async () => {
+    const event = makeEvent();
+    const { service, find } = setup(event);
+    const first = candidate({
+      id: 'commons-chica',
+      imageUrl: 'https://upload.wikimedia.org/chica.jpg',
+    });
+    const second = candidate({
+      id: 'commons-grande',
+      imageUrl: 'https://upload.wikimedia.org/grande.jpg',
+    });
+    find.mockResolvedValue({
+      auto: first,
+      eligible: [first, second],
+      offered: [second],
+      notes: [],
+    });
+    const chica = await photo(640, 800);
+    const grande = await photo(1800, 2400);
+    (safeGetImage as jest.Mock).mockImplementation(async (url: string) => ({
+      buffer: url.includes('grande') ? grande : chica,
+      contentType: 'image/jpeg',
+    }));
+    const r = await service.buildForEvent('org1', event.id);
+    expect(r.artwork!.source.pageUrl).toBeDefined();
+    expect(r.artwork!.source.width).toBeGreaterThanOrEqual(1800);
+    expect(r.artwork!.source.quality?.minSide).toBeGreaterThanOrEqual(1800);
+    // la que no se usó sigue ofrecida
+    expect(r.artwork!.offered?.map((o) => o.id)).toEqual(['commons-chica']);
+
+    // Dos imágenes iguales: no hay margen, se queda la primera (el orden de siempre).
+    const iguales = await photo(1200, 1600);
+    (safeGetImage as jest.Mock).mockImplementation(async () => ({
+      buffer: iguales,
+      contentType: 'image/jpeg',
+    }));
+    const event2 = makeEvent({ id: 'cmevent0002abcdefghij' });
+    const { service: s2, find: find2 } = setup(event2);
+    find2.mockResolvedValue({
+      auto: first,
+      eligible: [first, second],
+      offered: [second],
+      notes: [],
+    });
+    const r2 = await s2.buildForEvent('org1', event2.id);
+    expect(r2.artwork!.offered?.map((o) => o.id)).toEqual(['commons-grande']);
   });
 
   it('un evento de otra organización no existe para el servicio', async () => {

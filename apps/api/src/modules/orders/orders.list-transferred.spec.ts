@@ -18,6 +18,7 @@ it('un boleto transferido va marcado, sin código y sin decir de quién es', asy
             id: 'o1',
             organizationId: 'org',
             buyerEmail: 'A@x.test',
+            event: { id: 'e1', title: 'Evento', artwork: null },
             refunds: [],
             items: [
               {

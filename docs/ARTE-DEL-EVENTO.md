@@ -55,6 +55,7 @@ type PublicArtwork = {
   source: {
     kind: 'promotor' | 'commons' | 'deezer' | 'itunes' | 'recinto' | 'tipografia';
     label: string;         // 'Foto con licencia abierta (Wikimedia Commons)'
+    permission: 'abierta' | 'propia' | 'promotor-confirma' | 'ninguna'; // con qué permiso se usa (ver §11)
     author?: string; license?: string; licenseUrl?: string; pageUrl?: string;
     attributionRequired: boolean;
     credit: string;        // texto listo para mostrar; '' si no hace falta
@@ -159,6 +160,7 @@ Detalle del evento (`GET /discovery/events/:slug`), recortado a dos de los siete
   "source": {
     "kind": "commons",
     "label": "Foto con licencia abierta (Wikimedia Commons)",
+    "permission": "abierta",
     "author": "Naty Tôrres",
     "license": "CC BY 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
@@ -390,8 +392,19 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
 - Al crear un artista, o al renombrarlo, igual. Una imagen externa que el promotor pegó a mano (`image`) no se descarga
   ni se pisa sola.
 - Prioridad de la imagen: lo que sube el promotor, luego foto con licencia abierta (Wikimedia Commons), luego perfil
-  oficial (Deezer), luego portada de disco (Apple Music). Un nombre que comparten varios artistas no se aplica solo: se
-  ofrece en el panel para que el promotor elija.
+  oficial (Deezer), luego portada de disco (Apple Music).
+- **Una imagen sin permiso claro nunca se elige sola.** Solo la licencia abierta (Commons) se aplica sin preguntar, y
+  solo si el nombre coincide exacto y no hay homónimos. Deezer y Apple Music se ofrecen en el panel marcadas
+  `permission: 'sin-confirmar'`; para aplicarlas, el promotor confirma que tiene permiso
+  (`apply { candidateId, confirmRights: true }`; sin eso responde 400 «Falta confirmar el permiso…»). El juego
+  resultante queda con `source.permission = 'promotor-confirma'`. Lo que sube el promotor queda `'propia'`; el
+  respaldo tipográfico `'ninguna'`. Un nombre que comparten varios artistas tampoco se aplica solo.
+- **Entre varias fotos con licencia abierta elige la que mejor se va a ver**: resolución útil (lado menor frente a
+  ~1200 px), nitidez, ruido y luz en el sujeto. Baja a lo más cuatro; la primera de la lista solo cede su lugar si otra
+  la supera por un margen claro. La calificación queda en el panel (`source.quality`), no se publica.
+- **La foto no se retoca.** Solo si la cara está muy oscura (mediana < 0.16, no toda la imagen: un concierto debe verse
+  oscuro) se sube la exposición hasta ×1.2 con el mismo factor en los tres canales, y se descarta si quema canales o
+  cambia el tono de piel. `source.jpg` conserva siempre el original.
 
 ## 12. Panel (con sesión de PROMOTER, ADMIN o SUPER_ADMIN)
 
@@ -400,12 +413,12 @@ Estas rutas devuelven el `artwork` guardado completo (con `offered` y `inputKey`
 | Ruta | Cuerpo | Respuesta |
 |---|---|---|
 | `GET /events/:id/artwork` | | `{ artwork }` (`null` si aún no hay) |
-| `POST /events/:id/artwork/search` | `{ name? }` (sin nombre busca el del evento) | `{ candidates, notes }`; cada candidata: `{ id, kind, label, matchedName, confidence, previewUrl, width, height, author?, license?, credit, ambiguous? }` |
-| `POST /events/:id/artwork/apply` | `{ candidateId }` o `{ upload }` | `{ ok, artwork, notes }` |
+| `POST /events/:id/artwork/search` | `{ name? }` (sin nombre busca el del evento) | `{ candidates, notes }`; cada candidata: `{ id, kind, label, matchedName, confidence, previewUrl, width, height, author?, license?, credit, ambiguous?, permission: 'abierta' \| 'sin-confirmar' }` |
+| `POST /events/:id/artwork/apply` | `{ candidateId, confirmRights? }` o `{ upload }` (`confirmRights: true` es obligatorio si la candidata es `sin-confirmar`) | `{ ok, artwork, notes }` |
 | `PUT /events/:id/artwork/focal` | `{ x, y }` (0 a 1 sobre la foto original) | `{ ok, artwork, notes }` (rehace los siete tamaños con la misma imagen) |
 | `POST /events/:id/artwork/rebuild` | | `{ ok, artwork, notes }` (vuelve a buscar e interpretar) |
 
-- `upload` = `{ data: <base64>, mime: 'image/jpeg' | 'image/png' | 'image/webp' }`, hasta 8 MB. Si el cartel trae fecha
+- `upload` = `{ data: <base64>, mediaType: 'image/jpeg' | 'image/png' | 'image/webp' }`, hasta 8 MB. Si el cartel trae fecha
   y lugar impresos, no se le escribe encima.
 - `candidates[].ambiguous = true`: varios artistas se llaman igual; mostrar la advertencia y no aplicar sin que el
   promotor lo elija. `previewUrl` es de un servicio externo (Deezer, Apple, Wikimedia): solo para la vista previa del panel.

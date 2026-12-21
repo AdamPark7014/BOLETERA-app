@@ -81,6 +81,7 @@ function artwork(over: Partial<Artwork> = {}): Artwork {
         confidence: 'duda',
         previewUrl: 'https://cdn-images.dzcdn.net/a.jpg',
         credit: '',
+        permission: 'sin-confirmar',
       },
     ],
     ...over,

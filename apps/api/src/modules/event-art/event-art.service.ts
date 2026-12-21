@@ -1,18 +1,19 @@
 import { createHash } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ArtSearch, subjectKindOf, type ArtSearchResult } from './art-search';
 import { fallbackArt } from './art-fallback';
 import { buildArtSet, legacyImages } from './art-set';
 import { ART_URL_PREFIX, readSource } from './art-store';
+import { measureQuality, pickBest, type ArtQuality } from './art-quality';
 import { ArtVision, type ArtVisionResult } from './art-vision';
 import type { ArtCandidateView, ArtFocal, ArtSourceInfo, Artwork, Box } from './art-types';
 import type { PosterInfo } from './art-copy';
 import { ImageRejected, normalizeSource, type SourceImage } from './image-io';
 import { searchNamesFor } from './name-match';
 import { safeGetImage } from './safe-fetch';
-import type { ArtCandidate } from './sources/types';
+import { hasOpenLicense, type ArtCandidate } from './sources/types';
 import { TtlCache } from './ttl-cache';
 
 const MEXICO = 'America/Mexico_City';
@@ -27,6 +28,11 @@ export type BuildOptions = {
   upload?: Buffer;
   /** Una de las opciones que ofreció la búsqueda. */
   candidateId?: string;
+  /**
+   * El promotor confirma que tiene permiso de usar la imagen. Obligatorio para las opciones sin licencia
+   * abierta (Deezer, Apple Music): esas nunca se aplican sin esta confirmación.
+   */
+  confirmRights?: boolean;
   /** Rehacer con la misma imagen y la misma interpretación (cambió la fecha, el recinto o el punto focal). */
   reuse?: boolean;
   /** Un punto focal nuevo (0 a 1) puesto por el promotor. */
@@ -70,6 +76,7 @@ function candidateView(c: ArtCandidate): ArtCandidateView {
     license: c.license,
     credit: c.credit,
     ambiguous: c.ambiguous || undefined,
+    permission: hasOpenLicense(c) ? 'abierta' : 'sin-confirmar',
   };
 }
 
@@ -155,7 +162,7 @@ export class EventArtService {
   private async findCandidates(event: EventRow, typedName?: string): Promise<ArtSearchResult> {
     const headliner = event.artists.find((a) => a.role === 'HEADLINER')?.artist.name;
     const kind = subjectKindOf(event.category);
-    const merged: ArtSearchResult = { auto: null, offered: [], notes: [] };
+    const merged: ArtSearchResult = { auto: null, eligible: [], offered: [], notes: [] };
     // «Buscar otra» con un nombre escrito por el promotor: se busca ese y no el del evento.
     const typed = typedName?.replace(/\s+/g, ' ').trim().slice(0, 80);
     const names =
@@ -165,7 +172,10 @@ export class EventArtService {
     for (const name of names) {
       const r = await this.search.find({ name, kind, minSide: MIN_SIDE });
       merged.notes.push(...r.notes);
-      if (!merged.auto && r.auto) merged.auto = r.auto;
+      if (!merged.auto && r.auto) {
+        merged.auto = r.auto;
+        merged.eligible = r.eligible ?? [r.auto];
+      }
       for (const c of r.offered)
         if (!merged.offered.some((o) => o.id === c.id)) merged.offered.push(c);
       if (merged.auto) break;
@@ -282,9 +292,11 @@ export class EventArtService {
     } catch (error) {
       this.logger.warn(`Arte del evento ${eventId}: ${(error as Error).message}`);
       notes.push(
-        error instanceof ImageRejected
-          ? `La imagen no sirvió: ${error.message}.`
-          : 'No se pudo generar el arte del evento; puedes subirlo después.'
+        error instanceof BadRequestException
+          ? error.message
+          : error instanceof ImageRejected
+            ? `La imagen no sirvió: ${error.message}.`
+            : 'No se pudo generar el arte del evento; puedes subirlo después.'
       );
       return { artwork: null, notes };
     }
@@ -316,6 +328,7 @@ export class EventArtService {
           kind: 'promotor',
           label: 'Cartel o foto del promotor',
           confidence: 'subida',
+          permission: 'propia',
           attributionRequired: false,
           credit: '',
           width: source.width,
@@ -331,10 +344,19 @@ export class EventArtService {
     if (options.candidateId) {
       const candidate = this.candidates.get(options.candidateId);
       if (!candidate) throw new Error('Esa opción ya venció; busca de nuevo.');
+      if (!hasOpenLicense(candidate) && !options.confirmRights) {
+        throw new BadRequestException(
+          'Falta confirmar el permiso: esta imagen no trae licencia abierta; confirma que tienes permiso de usarla (confirmRights).'
+        );
+      }
       const source = await this.download(candidate);
       return {
         source,
-        sourceInfo: this.infoOf(candidate, source),
+        sourceInfo: this.infoOf(
+          candidate,
+          source,
+          hasOpenLicense(candidate) ? 'abierta' : 'promotor-confirma'
+        ),
         vision: await analyze(source),
         offered: current?.offered,
         reused: false,
@@ -367,24 +389,31 @@ export class EventArtService {
       };
     }
 
-    // 4. Lo mejor que haya en internet con licencia o perfil oficial.
+    // 4. Lo mejor que haya en internet CON LICENCIA ABIERTA (lo demás solo se ofrece, nunca se elige solo).
     const found = await this.findCandidates(event);
     notes.push(...found.notes.filter((n) => /error|falló|tiempo/i.test(n)));
     const offered = [...found.offered];
     if (found.auto) {
-      const c = found.auto;
       try {
-        const source = await this.download(c);
-        for (const o of [c, ...offered]) this.candidates.set(o.id, o);
+        const chosen = await this.chooseByQuality(
+          found.eligible.length ? found.eligible : [found.auto]
+        );
+        const c = chosen.candidate;
+        for (const o of [c, ...found.eligible.filter((e) => e !== c), ...offered]) {
+          this.candidates.set(o.id, o);
+        }
+        // Las otras con permiso y lo que solo se ofrece (sin repetir las que ya están en la primera lista).
+        const rest = found.eligible.filter((e) => e !== c);
+        const others = offered.filter((o) => !found.eligible.includes(o));
         return {
-          source,
-          sourceInfo: this.infoOf(c, source),
-          vision: await analyze(source),
-          offered: offered.slice(0, 8).map(candidateView),
+          source: chosen.source,
+          sourceInfo: { ...this.infoOf(c, chosen.source, 'abierta'), quality: chosen.quality },
+          vision: await analyze(chosen.source),
+          offered: [...rest, ...others].slice(0, 8).map(candidateView),
           reused: false,
         };
       } catch (error) {
-        notes.push(`No se pudo usar ${c.sourceLabel}: ${(error as Error).message}`);
+        notes.push(`No se pudo usar ${found.auto.sourceLabel}: ${(error as Error).message}`);
       }
     }
     for (const o of offered) this.candidates.set(o.id, o);
@@ -397,6 +426,7 @@ export class EventArtService {
         kind: 'tipografia',
         label: 'Fondo de la marca con la tipografía del evento',
         confidence: 'ninguna',
+        permission: 'ninguna',
         attributionRequired: false,
         credit: '',
         width: fb.source.width,
@@ -414,12 +444,43 @@ export class EventArtService {
     return normalizeSource(buffer, { minSide: MIN_SIDE });
   }
 
-  private infoOf(candidate: ArtCandidate, source: SourceImage): ArtSourceInfo {
+  /**
+   * Entre las imágenes con permiso claro, la que mejor se va a ver. La primera de la lista (la que manda por
+   * orden de fuente) solo cede su lugar si otra gana por un margen claro. Descarga a lo más cuatro, una a la
+   * vez (cuida la memoria); si una no baja o no sirve, se sigue con las demás.
+   */
+  private async chooseByQuality(
+    eligible: ArtCandidate[]
+  ): Promise<{ candidate: ArtCandidate; source: SourceImage; quality: ArtQuality | undefined }> {
+    const measured: { candidate: ArtCandidate; source: SourceImage; quality: ArtQuality }[] = [];
+    let firstError: Error | null = null;
+    for (const candidate of eligible.slice(0, 4)) {
+      try {
+        const source = await this.download(candidate);
+        measured.push({ candidate, source, quality: await measureQuality(source) });
+      } catch (error) {
+        firstError ??= error as Error;
+        this.logger.warn(`Candidata ${candidate.id} descartada: ${(error as Error).message}`);
+      }
+      if (eligible.length === 1) break;
+    }
+    if (measured.length === 0) throw firstError ?? new Error('ninguna imagen sirvió');
+    // Con una sola candidata no hay nada que comparar: no se guarda una calificación sin sentido.
+    if (measured.length === 1) return { ...measured[0], quality: undefined };
+    return measured[pickBest(measured)];
+  }
+
+  private infoOf(
+    candidate: ArtCandidate,
+    source: SourceImage,
+    permission: ArtSourceInfo['permission']
+  ): ArtSourceInfo {
     return {
       kind: candidate.source,
       label: candidate.sourceLabel,
       matchedName: candidate.matchedName,
       confidence: candidate.verdict,
+      permission,
       author: candidate.author,
       license: candidate.license,
       licenseUrl: candidate.licenseUrl,
@@ -476,7 +537,7 @@ export class EventArtService {
       const artwork = await buildArtSet({
         ownerId: artist.id,
         source,
-        sourceInfo: this.infoOf(result.auto, source),
+        sourceInfo: this.infoOf(result.auto, source, 'abierta'),
         analysis: vision.analysis,
         focal: vision.focal,
         info: null,

@@ -4,7 +4,8 @@
  *
  * Prioridad (Adam): lo que sube el promotor (no pasa por aquí) > licencia abierta > perfil oficial de un
  * servicio de música > portada de disco. Solo se aplica solo lo que coincide por nombre exacto (o casi),
- * sin homónimos; todo lo dudoso se ofrece y el promotor decide con un toque.
+ * sin homónimos y con licencia abierta; todo lo demás (dudoso o sin permiso claro) se ofrece y el promotor
+ * decide con un toque, confirmando que tiene permiso cuando la imagen no trae licencia abierta.
  */
 import { Logger } from '@nestjs/common';
 import { isConfident, normalizeName } from './name-match';
@@ -13,7 +14,14 @@ import { TtlCache } from './ttl-cache';
 import { CommonsSource } from './sources/commons.source';
 import { DeezerSource } from './sources/deezer.source';
 import { ItunesSource } from './sources/itunes.source';
-import type { ArtCandidate, ArtIO, ArtQuery, ArtSource, ArtSubjectKind } from './sources/types';
+import {
+  hasOpenLicense,
+  type ArtCandidate,
+  type ArtIO,
+  type ArtQuery,
+  type ArtSource,
+  type ArtSubjectKind,
+} from './sources/types';
 
 export function subjectKindOf(category: string | null | undefined): ArtSubjectKind {
   switch (category) {
@@ -33,8 +41,13 @@ export function subjectKindOf(category: string | null | undefined): ArtSubjectKi
 }
 
 export type ArtSearchResult = {
-  /** Lo que se puede aplicar sin preguntar; null = nada seguro. */
+  /** Lo que se puede aplicar sin preguntar (nombre exacto, sin homónimos Y licencia abierta); null = nada seguro. */
   auto: ArtCandidate | null;
+  /**
+   * Todas las que cumplen lo mismo que `auto` (la primera es `auto`). Entre ellas se puede elegir por calidad;
+   * nunca entra una imagen sin permiso claro.
+   */
+  eligible: ArtCandidate[];
   /** Lo demás: homónimos, nombres parecidos, portadas de disco. */
   offered: ArtCandidate[];
   /** Qué pasó con cada fuente (para la bitácora y el panel). */
@@ -149,8 +162,11 @@ export class ArtSearch {
     for (const c of all) {
       if (c.source === 'itunes' && shared.has(normalizeName(c.matchedName))) c.ambiguous = true;
     }
-    const auto = all.find((c) => isConfident(c.verdict) && !c.ambiguous) ?? null;
+    // Regla de Adam: una imagen sin permiso claro nunca se elige sola. Deezer y Apple Music se ofrecen y el
+    // promotor confirma que puede usarlas; solo la licencia abierta se aplica sin preguntar.
+    const eligible = all.filter((c) => isConfident(c.verdict) && !c.ambiguous && hasOpenLicense(c));
+    const auto = eligible[0] ?? null;
     const offered = all.filter((c) => c !== auto).slice(0, 8);
-    return { auto, offered, notes };
+    return { auto, eligible, offered, notes };
   }
 }

@@ -23,8 +23,16 @@ import {
   type VariantSpec,
 } from './art-crops';
 import { posterTexts, type PosterInfo, type PosterTexts } from './art-copy';
+import { skinness } from './art-enhance';
 import { capHeight, fitBlock, measureText, textPath } from './art-text';
-import { BRAND_CHAMPAGNE, luminance, shadeColor, textAccent, type SourceImage } from './image-io';
+import {
+  BRAND_CHAMPAGNE,
+  luminance,
+  mix,
+  shadeColor,
+  textAccent,
+  type SourceImage,
+} from './image-io';
 
 export type RenderContext = {
   src: SourceImage;
@@ -395,8 +403,51 @@ function fitPlacement(
 }
 
 /**
- * El fondo de una composición: el color oscuro del propio arte con un resplandor suave del color dominante
- * detrás de la foto. Liso y limpio; la foto se funde con él por los bordes.
+ * El color del fondo REAL de un retrato: lo que hay arriba y a los lados (el telón azul de un estudio), sin piel
+ * ni ropa clara. Es la mediana de esos píxeles, así una mancha suelta no la mueve. Si el fondo no es liso
+ * (una foto de escenario, una calle) no hay un color que prolongar y devuelve null.
+ */
+export async function portraitBackdrop(
+  buffer: Buffer
+): Promise<{ r: number; g: number; b: number } | null> {
+  const sharp = (await import('sharp')).default;
+  const { data, info } = await sharp(buffer)
+    .flatten({ background: '#000000' })
+    .resize(64, 64, { fit: 'inside' })
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const rs: number[] = [];
+  const gs: number[] = [];
+  const bs: number[] = [];
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      const top = y < info.height * 0.14;
+      const side = (x < info.width * 0.09 || x > info.width * 0.91) && y < info.height * 0.6;
+      if (!top && !side) continue;
+      const i = (y * info.width + x) * 3;
+      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      if (skinness(r, g, b) > 0.2 || lum > 0.85) continue;
+      rs.push(r);
+      gs.push(g);
+      bs.push(b);
+    }
+  }
+  if (rs.length < 40) return null;
+  const median = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)];
+  const c = { r: median(rs), g: median(gs), b: median(bs) };
+  // ¿Liso? La desviación media de esos píxeles respecto a la mediana debe ser chica.
+  let dev = 0;
+  for (let i = 0; i < rs.length; i++)
+    dev += (Math.abs(rs[i] - c.r) + Math.abs(gs[i] - c.g) + Math.abs(bs[i] - c.b)) / 3;
+  return dev / rs.length <= 22 ? c : null;
+}
+
+/**
+ * El fondo de una composición (la foto no llena el cuadro): prolonga el fondo real del retrato con un
+ * degradado limpio que se oscurece hacia las orillas. Solo lleva el color del telón: nunca la ropa ni la piel,
+ * ni rasgos de la foto. Si el fondo no es liso, queda un degradado neutro del color oscuro del arte.
  */
 async function backgroundLayer(
   ctx: RenderContext,
@@ -407,14 +458,17 @@ async function backgroundLayer(
 ): Promise<Buffer> {
   const sharp = (await import('sharp')).default;
   const { region } = placement;
-  const glow = ctx.palette.dominant;
+  const bd = await portraitBackdrop(ctx.src.buffer);
   const cx = Math.round(region.left + region.width / 2);
-  const cy = Math.round(region.top + region.height * 0.45);
-  const r = Math.round(Math.max(region.width, region.height) * 0.85);
+  const cy = Math.round(region.top + region.height * 0.4);
+  const r = Math.round(Math.max(W, H) * 0.9);
+  const color = bd ? `rgb(${bd.r},${bd.g},${bd.b})` : mix(shade, '#ffffff', 0.08);
+  const edge = bd ? 0.4 : 0.0;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>
     <radialGradient id="r" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${r}">
-      <stop offset="0" stop-color="${glow}" stop-opacity="0.9"/>
-      <stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs>
+      <stop offset="0" stop-color="${color}" stop-opacity="1"/>
+      <stop offset="0.55" stop-color="${color}" stop-opacity="${bd ? 0.9 : 0.7}"/>
+      <stop offset="1" stop-color="${color}" stop-opacity="${edge}"/></radialGradient></defs>
     <rect width="${W}" height="${H}" fill="${shade}"/><rect width="${W}" height="${H}" fill="url(#r)"/></svg>`;
   return sharp(Buffer.from(svg)).jpeg({ quality: 94, chromaSubsampling: '4:4:4' }).toBuffer();
 }
@@ -508,6 +562,16 @@ async function renderLogo(
   };
 }
 
+/** Rectángulo reducido `by` (0 a 0.5) por cada lado. */
+function shrunk(r: Rect, by: number): Rect {
+  return {
+    left: r.left + r.width * by,
+    top: r.top + r.height * by,
+    width: r.width * (1 - 2 * by),
+    height: r.height * (1 - 2 * by),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Variante completa
 
@@ -521,7 +585,7 @@ export async function renderVariant(
   const { src, focal } = ctx;
   const titled = kind === 'titled' && Boolean(info);
   const focus = titled ? spec.titledFocus : spec.focus;
-  const faceFraction = titled ? undefined : spec.faceFraction;
+  const faceFraction = titled ? spec.titledFaceFraction : spec.faceFraction;
 
   const printed = ctx.analysis.hasText ? ctx.analysis.textBox : null;
   const fullCover = planCover(src, focal, spec.ratio, focus, { faceFraction, text: printed });
@@ -569,9 +633,12 @@ export async function renderVariant(
   const blocked = (p: Placement): boolean => {
     const f = faceIn(p);
     if (!f || !textRect) return false;
+    // Contra el texto choca la cabeza (cabello a barbilla); la zona amplia solo sirve para no cortarla.
+    const head = faceIn(p, focal.face ?? keep) ?? f;
     return (
-      intersects(f, textRect) ||
-      Boolean(block?.mast && intersects(f, block.mast)) ||
+      intersects(head, textRect) ||
+      // La etiqueta de la marca es chica: solo importa si cae sobre el núcleo de la cara, no sobre el margen.
+      Boolean(block?.mast && intersects(shrunk(head, 0.2), block.mast)) ||
       // La cara tampoco puede quedar cortada por el borde del cuadro.
       f.left < -1 ||
       f.top < -1 ||
@@ -595,7 +662,13 @@ export async function renderVariant(
         .map(
           (y): Placement => ({
             ...full,
-            crop: planCover(src, focal, spec.ratio, { x: focus.x, y }, { text: printed }),
+            crop: planCover(
+              src,
+              focal,
+              spec.ratio,
+              { x: focus.x, y },
+              { faceFraction, text: printed }
+            ),
           })
         )
         .filter((p) => !cutsText(src, p.crop, printed))
