@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from capturas_lib import Paso, Pantalla, ahora, log, nz, sh  # noqa: E402
+from capturas_lib import Paso, Pantalla, TelefonoMuerto, ahora, log, nz, sh  # noqa: E402
 
 CLAVE = os.environ.get("BT_CLAVE", "")
 DOMINIO = os.environ.get("CI_SEED_DOMINIO", "ci.example.com")
@@ -454,12 +454,13 @@ def compra(p: Pantalla) -> None:
         else:
             p.omitir("compra-pago-cupon", "no vi «¿Tienes un código de descuento?» en el pago", p.pantallazo())
         p.volcar()
-        if not p.hay("Transferencia SPEI"):
+        if not p.hay(["SPEI", "Transferencia SPEI"]):
             p.subir(0.4)
             p.volcar()
-        if p.tocar("Transferencia SPEI", t=8):
+        # Desde el pago nuevo la opción se llama «SPEI» (antes «Transferencia SPEI»).
+        if p.tocar("SPEI", t=8, exacto=True) or p.tocar("Transferencia SPEI", t=4):
             time.sleep(1)
-            p.captura("compra-pago-spei", ["Generar referencia", "Transferencia SPEI"], t=10)
+            p.captura("compra-pago-spei", ["Generar referencia"], t=10)
         p.ocultar_teclado()
         if not p.tocar(["Generar referencia"], t=10):
             p.bajar(0.5)
@@ -1221,6 +1222,9 @@ def main() -> int:
     reloj.start()
     try:
         PERFILES[perfil](p)
+    except TelefonoMuerto as e:
+        log("FIN: el teléfono dejó de contestar:", e)
+        p.notas.append(f"El emulador dejó de contestar a adb en pleno recorrido ({e}); se cortó para no gastar el runner.")
     except Exception as e:  # noqa: BLE001
         log("FIN CON ERROR:", repr(e))
         p.notas.append(f"El perfil terminó con error: {e!r}")

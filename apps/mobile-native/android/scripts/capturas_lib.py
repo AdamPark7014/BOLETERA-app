@@ -261,6 +261,8 @@ def _como_lista(q):
 class Pantalla:
     """Un teléfono (emulador) y el perfil que se está fotografiando."""
 
+    muertos = 0  # volcados seguidos sin jerarquía con `adb shell` mudo (ver `volcar`)
+
     def __init__(self, perfil: str, salida: str, depurar: str):
         self.perfil = perfil
         self.salida = salida
@@ -353,6 +355,15 @@ class Pantalla:
                         return self.volcar(intentos, _dialogos + 1)
                     return True
             time.sleep(0.7 + 0.2 * i)
+        # Sin jerarquía: ¿el teléfono sigue contestando? Tres volcados seguidos fallidos con `adb shell` mudo = emulador muerto
+        # (pasó en comprador y compra de la corrida 50734216304: 70 minutos de runner mirando un teléfono que ya no existía).
+        if "vivo" in sh("echo vivo", timeout=10):
+            self.muertos = 0
+        else:
+            self.muertos += 1
+            log(f"  el teléfono no contesta a adb shell ({self.muertos}/3)")
+            if self.muertos >= 3:
+                raise TelefonoMuerto("el emulador dejó de contestar a adb")
         return False
 
     def _despertar_telefono(self) -> None:
@@ -820,6 +831,13 @@ class Pantalla:
                     f.write(x + "\n")
 
 
+class TelefonoMuerto(BaseException):
+    """El emulador ya no contesta a `adb shell` (se congeló o `adb` lo perdió): seguir solo gasta minutos del runner.
+
+    Hereda de BaseException para que ningún `except Exception` de un paso la trague; `main()` la atrapa y escribe el resumen.
+    """
+
+
 class Paso:
     """`with Paso(p, 'nombre', recuperar):` captura cualquier error, lo anota y recupera la pantalla."""
 
@@ -839,7 +857,7 @@ class Paso:
     def __exit__(self, tipo, valor, tb):
         if tipo is None:
             return False
-        if tipo is KeyboardInterrupt:
+        if tipo is KeyboardInterrupt or (isinstance(tipo, type) and issubclass(tipo, TelefonoMuerto)):
             return False
         detalle = "".join(traceback.format_exception(tipo, valor, tb))[-900:]
         log(f"ERROR en {self.nombre}: {valor}")
