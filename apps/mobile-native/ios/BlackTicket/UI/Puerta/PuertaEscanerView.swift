@@ -452,11 +452,17 @@ struct PuertaEscanerView: View {
             }
             // La tarjeta se desplaza si no cabe (letra grande); «Ir a Buscar» queda FUERA del desplazamiento, siempre a la
             // vista y tocable (PU3-02).
+            // Con el aviso «Entrada marcada · Deshacer» arriba sobra menos altura y la segunda frase quedaba cortada por el borde
+            // (capturas iPhone, ronda 1): se prueban tres versiones, de la completa a la mínima, y se queda la primera que cabe
+            // ENTERA. Con letra grande no se ponen ícono ni segunda frase (PU3-02).
+            let completa: Bool = !Adaptable.esLetraGrande(tamanoDeLetra)
             ViewThatFits(in: .vertical) {
-                tarjetaSinCamara.frame(maxHeight: .infinity)
+                tarjetaSinCamara(conIcono: completa, segundaFrase: completa).frame(maxHeight: .infinity)
+                tarjetaSinCamara(conIcono: false, segundaFrase: completa).frame(maxHeight: .infinity)
+                tarjetaSinCamara(conIcono: false, segundaFrase: false).frame(maxHeight: .infinity)
                 // Si no cabe, se desplaza y lo dice: indicador visible y un desvanecido abajo (el mismo de las hojas con scroll)
                 // para que no parezca cortada a media frase. El aire de abajo deja leer lo último sin que lo tape el degradado.
-                ScrollView { tarjetaSinCamara.padding(.bottom, Esp.l) }
+                ScrollView { tarjetaSinCamara(conIcono: false, segundaFrase: false).padding(.bottom, Esp.l) }
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicators(.visible)
                     .overlay(alignment: .bottom) {
@@ -488,8 +494,8 @@ struct PuertaEscanerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var tarjetaSinCamara: some View {
-        SinCamaraPuertaView()
+    private func tarjetaSinCamara(conIcono: Bool = true, segundaFrase: Bool = true) -> some View {
+        SinCamaraPuertaView(conIcono: conIcono, segundaFrase: segundaFrase)
             #if DEBUG
             // El campo de demostración sale con una pulsación larga sobre la tarjeta (en el simulador no hay cámara).
             .onLongPressGesture { alternarDemo() }
@@ -1042,11 +1048,22 @@ private struct SinPermisoCamaraPuertaView: View {
 private struct SinCamaraPuertaView: View {
     @Environment(\.piel) var piel
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
+    /// Con el ícono y con la segunda frase («Mientras tanto…»). El que arma la pantalla prueba tres versiones, de la completa a la
+    /// mínima, y deja la primera que cabe ENTERA (ver `zonaSinCamara`).
+    var conIcono: Bool = true
+    var segundaFrase: Bool = true
 
     var body: some View {
+        contenido(conIcono: conIcono, segundaFrase: segundaFrase)
+        .tarjeta(piel, relleno: EscanerSinCamaraR9.relleno(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)))
+        .frame(maxWidth: 520)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("puerta.sinCamara")
+    }
+
+    private func contenido(conIcono: Bool, segundaFrase: Bool) -> some View {
         VStack(spacing: Esp.m) {
-            // Con letra grande el ícono se quita: el espacio es para que el texto se lea completo (PU3-02).
-            if !Adaptable.esLetraGrande(tamanoDeLetra) {
+            if conIcono {
                 Image(systemName: "video.slash.fill")
                     .font(.system(size: 44, weight: .semibold))
                     .foregroundStyle(ColoresPuerta.buscar)
@@ -1063,8 +1080,8 @@ private struct SinCamaraPuertaView: View {
                 .accessibilityIdentifier("puerta.sinCamara.titulo")
             VStack(spacing: Esp.mini) {
                 Text("Este equipo no tiene cámara disponible o está en uso.")
-                // Con letra grande esta frase se quita: el botón «Ir a Buscar» de abajo ya lo dice y no cabe sin cortarse.
-                if !Adaptable.esLetraGrande(tamanoDeLetra) {
+                // La segunda frase se quita cuando no cabe: el botón «Ir a Buscar» de abajo ya lo dice.
+                if segundaFrase {
                     Text("Mientras tanto, deja pasar a mano desde Buscar.")
                 }
             }
@@ -1076,9 +1093,5 @@ private struct SinCamaraPuertaView: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .tarjeta(piel, relleno: EscanerSinCamaraR9.relleno(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)))
-        .frame(maxWidth: 520)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("puerta.sinCamara")
     }
 }

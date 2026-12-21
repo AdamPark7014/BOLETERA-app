@@ -179,6 +179,14 @@ struct VeredictoPuertaView: View {
         .frame(maxWidth: .infinity)
     }
 
+    private func tamanoDelDetalle(_ familia: FamiliaVeredicto) -> CGFloat {
+        switch familia {
+        case .pideId: return 32
+        case .rechazo, .repite: return 28
+        case .pase: return 22
+        }
+    }
+
     /// Todo lo que va debajo de la palabra (con aire a los lados: la palabra sí llega al 88 % del ancho).
     private func textosDeApoyo(_ a: AspectoVeredicto, _ col: BtVeredictoColor) -> some View {
         VStack(spacing: Esp.s) {
@@ -236,7 +244,9 @@ struct VeredictoPuertaView: View {
             }
             if let detalle = a.detalle {
                 Text(detalle)
-                    .font(letraV2(20, .semibold))
+                    // Lo que se lee a un metro: la orden de PIDE ID (32), el motivo de un rechazo o aviso (28). En un pase el detalle
+                    // es de apoyo (22). Antes todo iba a 20 pt en una pantalla con media altura vacía (capturas iPhone, ronda 1).
+                    .font(letraV2(tamanoDelDetalle(a.familia), a.familia == .pase ? .semibold : .bold))
                     .foregroundStyle(col.letra)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -244,7 +254,7 @@ struct VeredictoPuertaView: View {
             }
             if let consejo = a.consejo {
                 Text(consejo)
-                    .font(letraV2(18, .regular))
+                    .font(letraV2(a.familia == .pideId ? 20 : 24, .regular))
                     .foregroundStyle(col.letra)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

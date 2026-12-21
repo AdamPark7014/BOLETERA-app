@@ -357,6 +357,12 @@ final class AdminR8ChipsYBusquedaTests: XCTestCase {
         XCTAssertLessThanOrEqual(AdminChipsR8.anchoDelDegradado, Esp.margen)
     }
 
+    func testElBordeDondeSigueLaFilaSeDesvaneceMasAnchoQueElDelPrincipio() {
+        // Con 14 pt el último chip parecía recortado a media palabra: el final avisa «hay más» con más desvanecido.
+        XCTAssertGreaterThan(AdminChipsR8.anchoDelDegradadoFinal, AdminChipsR8.anchoDelDegradado)
+        XCTAssertGreaterThanOrEqual(AdminChipsR8.anchoDelDegradadoFinal, 2 * Esp.m)
+    }
+
     func testLaBusquedaSoloLlevaUnaXYSoloConTexto() {
         XCTAssertFalse(AdminBusquedaR8.muestraBorrar(texto: ""))
         XCTAssertTrue(AdminBusquedaR8.muestraBorrar(texto: "a"))

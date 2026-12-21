@@ -121,7 +121,7 @@ struct AdminDesvanecidoDeBordes: View {
             Rectangle().fill(Color.black)
             LinearGradient(
                 colors: [Color.black, Color.black.opacity(0)], startPoint: .leading, endPoint: .trailing)
-                .frame(width: AdminChipsR8.anchoDelDegradado)
+                .frame(width: AdminChipsR8.anchoDelDegradadoFinal)
         }
     }
 }

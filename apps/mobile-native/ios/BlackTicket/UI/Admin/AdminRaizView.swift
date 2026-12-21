@@ -202,7 +202,8 @@ struct AdminRaizView: View {
                     eventos: eventos,
                     enfocarBusqueda: $enfocarBusqueda,
                     dosPaneles: AdminTabletaR8.usaDosPaneles(destino: .ordenes, ancho: medidas.ancho, alto: medidas.alto),
-                    anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho))
+                    anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho),
+                    tituloAfuera: NegSeccionOrdenes.deRol(rol).count > 1)
             }
         case .reportes:
             NegReportesView()

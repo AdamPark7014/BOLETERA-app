@@ -337,6 +337,11 @@ struct HojaCodigoManualPuertaView: View {
 
 // MARK: Deshacer una entrada (P4)
 
+/// La altura mínima de la tarjeta de deshacer: el botón «Deshacer» (48) más el aire de arriba y de abajo.
+enum TarjetaDeshacerMedidas {
+    static let altoMinimo: CGFloat = Alto.toque + Esp.s * 2
+}
+
 /// «Entrada marcada · Deshacer»: queda a la vista unos segundos después de cada entrada, para corregir un error al momento.
 /// Si ya pasó, la fila del historial lo sigue ofreciendo mientras el API lo permita (10 min).
 @MainActor
@@ -436,7 +441,9 @@ struct BarraDeshacerPuertaView: View {
         contenido()
             .padding(.horizontal, Esp.m)
             .padding(.vertical, Esp.s)
-            .frame(maxWidth: .infinity, minHeight: Alto.boton)
+            // Misma altura mínima en los dos estados (el aviso de una línea y la barra con el botón): antes uno medía 56 y el otro
+            // 64 y, al pasar de «Entrada marcada · Deshacer» al aviso, todo lo de abajo saltaba 8 pt (capturas iPhone, ronda 1).
+            .frame(maxWidth: .infinity, minHeight: TarjetaDeshacerMedidas.altoMinimo)
             .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
             .shadow(color: Color.black.opacity(0.25), radius: 12, x: 0, y: 4)

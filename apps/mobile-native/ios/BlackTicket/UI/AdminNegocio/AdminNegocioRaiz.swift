@@ -65,11 +65,26 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if disponibles.count > 1 {
-                NegChips(opciones: disponibles, elegido: seccionVigente, titulo: { (s: NegSeccionOrdenes) -> String in s.titulo }) {
-                    (s: NegSeccionOrdenes) in seccion = s
+                VStack(alignment: .leading, spacing: 0) {
+                    // El título de la pestaña, como «EVENTOS» u «HOY»: Reembolsos y Compradores ya traen el suyo debajo.
+                    if seccionVigente == .ordenes {
+                        Text("ÓRDENES")
+                            .font(Tipografia.titulo(26))
+                            .foregroundStyle(piel.tinta)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .padding(.horizontal, Esp.margen)
+                            .padding(.top, Esp.s)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("admin.ordenes.titulo")
+                    }
+                    NegChips(opciones: disponibles, elegido: seccionVigente, titulo: { (s: NegSeccionOrdenes) -> String in s.titulo }) {
+                        (s: NegSeccionOrdenes) in seccion = s
+                    }
+                    .padding(.vertical, Esp.s)
                 }
-                .padding(.vertical, Esp.s)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(piel.fondo)
             }
         }

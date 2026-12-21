@@ -429,6 +429,21 @@ final class PuertaV2AspectoTests: XCTestCase {
         XCTAssertEqual(aspecto.sonido, .aviso)
     }
 
+    func testPideIdDiceLaOrdenCortaYElPorQueDebajo() {
+        let aspecto = ConstructorDeAspecto.de(veredicto(.pase(.entrada, PuertaV2Ayuda.boleto()), sinRed: true, firma: false))
+        XCTAssertEqual(aspecto.detalle, "Pide su identificación", "la orden va corta y grande")
+        let porQue = aspecto.consejo ?? ""
+        XCTAssertTrue(porQue.hasPrefix("Pasa según la lista del teléfono"), porQue)
+        XCTAssertTrue(porQue.hasSuffix("No se pudo comprobar el código."), porQue)
+        XCTAssertFalse(porQue.contains("pide su identificación"), "la orden no se repite")
+    }
+
+    func testElPorQueNoInventaNadaSiLaExplicacionCambia() {
+        XCTAssertNil(ConstructorDeAspecto.porQueSePideIdentificacion(nil))
+        XCTAssertNil(ConstructorDeAspecto.porQueSePideIdentificacion("  "))
+        XCTAssertEqual(ConstructorDeAspecto.porQueSePideIdentificacion("Otra cosa."), "Otra cosa.")
+    }
+
     func testYaEntroDiceLaHoraYLaPuertaDeLaPrimeraLectura() {
         let primera: Int64 = 1_766_000_000_000
         let rechazo = RechazoPuerta(

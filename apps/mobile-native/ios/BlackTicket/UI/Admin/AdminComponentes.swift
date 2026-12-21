@@ -179,6 +179,8 @@ struct AdminTituloBarra: ViewModifier {
     let titulo: String
     /// En el centro (hojas con botones a los lados, como «Filtros») o a la izquierda (las pestañas del admin).
     var centrado = false
+    /// El título lo dibuja otra pieza (la pantalla va dentro de otra que ya trae su encabezado): aquí solo se quita la barra.
+    var fueraDeLaBarra = false
 
     private var texto: some View {
         Text(titulo.uppercased())
@@ -206,7 +208,16 @@ struct AdminTituloBarra: ViewModifier {
         }
     }
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if fueraDeLaBarra {
+            content.toolbar(.hidden, for: .navigationBar)
+        } else {
+            barraConTitulo(content)
+        }
+    }
+
+    private func barraConTitulo(_ content: Content) -> some View {
         content
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -231,8 +242,8 @@ struct AdminTituloBarra: ViewModifier {
 
 extension View {
     /// Título de pantalla con la letra de la marca, en la barra superior (a la izquierda; `centrado` para las hojas).
-    func adminTituloBarra(_ titulo: String, centrado: Bool = false) -> some View {
-        modifier(AdminTituloBarra(titulo: titulo, centrado: centrado))
+    func adminTituloBarra(_ titulo: String, centrado: Bool = false, fueraDeLaBarra: Bool = false) -> some View {
+        modifier(AdminTituloBarra(titulo: titulo, centrado: centrado, fueraDeLaBarra: fueraDeLaBarra))
     }
 }
 

@@ -17,6 +17,9 @@ struct AdminOrdenesView: View {
     var dosPaneles = false
     /// Ancho de la lista cuando hay dos paneles (la raíz lo calcula con `AdminTabletaR8.anchoLista`).
     var anchoLista: CGFloat = AdminDisposicion.anchoLista
+    /// El título «ÓRDENES» lo pone la pieza de afuera (la que lleva Órdenes · Reembolsos · Compradores): con esas secciones
+    /// encima, la barra de esta pantalla no se dibujaba y la pestaña quedaba sin título, a diferencia de «EVENTOS».
+    var tituloAfuera = false
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
@@ -100,7 +103,7 @@ struct AdminOrdenesView: View {
                 cuerpo
             }
             .background(piel.fondo.ignoresSafeArea())
-            .adminTituloBarra("Órdenes")
+            .adminTituloBarra("Órdenes", fueraDeLaBarra: tituloAfuera)
             .task(id: modelo.consulta) {
                 await modelo.alCambiarConsulta(api: api)
             }
@@ -180,7 +183,8 @@ struct AdminOrdenesView: View {
                     HStack(spacing: Esp.s) {
                         contenidoDeChips
                     }
-                    .padding(.horizontal, Esp.margen)
+                    .padding(.leading, Esp.margen)
+                    .padding(.trailing, AdminChipsR8.anchoDelDegradadoFinal)
                     .padding(.vertical, Esp.s + AdminChipsR8.aireVertical)
                 }
                 .mask { AdminDesvanecidoDeBordes() }
@@ -1025,9 +1029,13 @@ struct AdminOrdenReembolsoAccion: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
+            // Aparte de las acciones de siempre (Escribir, Reenviar, Copiar folio): una raya y 24 pt de aire, y en texto rojo,
+            // no una pastilla roja de ancho completo pegada a ellas cuando se llega al final (capturas iPhone, ronda 1).
+            Divider().overlay(piel.borde)
             AdminSeccionTitulo(titulo: "Reembolso")
+                .padding(.top, Esp.s)
             BotonBT(
-                titulo: "Solicitar reembolso", estilo: .secundario, icono: "arrow.uturn.backward",
+                titulo: "Solicitar reembolso", estilo: .texto, icono: "arrow.uturn.backward",
                 cargando: cargando, peligro: true, accion: solicitar)
                 .disabled(deshabilitado)
             Text("Antes de enviarla te pedimos confirmar. El dinero se devuelve desde el portal de pagos.")
@@ -1035,6 +1043,7 @@ struct AdminOrdenReembolsoAccion: View {
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.leading)
         }
+        .padding(.top, Esp.l)
     }
 }
 
@@ -1047,9 +1056,11 @@ struct AdminOrdenCancelarAccion: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
+            Divider().overlay(piel.borde)
             AdminSeccionTitulo(titulo: "Cancelar")
+                .padding(.top, Esp.s)
             BotonBT(
-                titulo: "Cancelar la orden", estilo: .secundario, icono: "ph_x_circle",
+                titulo: "Cancelar la orden", estilo: .texto, icono: "ph_x_circle",
                 cargando: cargando, peligro: true, accion: solicitar)
                 .disabled(deshabilitado)
             Text("La orden no se cobró: al cancelarla, sus boletos quedan libres. Si ya se pagó, pide el reembolso.")
@@ -1057,6 +1068,7 @@ struct AdminOrdenCancelarAccion: View {
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.leading)
         }
+        .padding(.top, Esp.l)
     }
 }
 

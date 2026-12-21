@@ -48,3 +48,16 @@ final class AdminHoyAlertasTests: XCTestCase {
         XCTAssertEqual(AdminHoyV2Vista.textoSinPendientes(hayAlertas: true), "Sin órdenes por atender")
     }
 }
+
+final class AdminHoyGraficaAltoTests: XCTestCase {
+    func testConUnaODosLecturasLaLineaOcupaPoco() {
+        XCTAssertEqual(AdminHoyV2Vista.altoDeLaGrafica(puntosDeHoy: 0), 72)
+        XCTAssertEqual(AdminHoyV2Vista.altoDeLaGrafica(puntosDeHoy: 1), 72)
+        XCTAssertEqual(AdminHoyV2Vista.altoDeLaGrafica(puntosDeHoy: 2), 72)
+    }
+
+    func testConMasLecturasCreceParaPoderLeerse() {
+        XCTAssertEqual(AdminHoyV2Vista.altoDeLaGrafica(puntosDeHoy: 3), 140)
+        XCTAssertEqual(AdminHoyV2Vista.altoDeLaGrafica(puntosDeHoy: 20), 140)
+    }
+}

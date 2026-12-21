@@ -476,8 +476,10 @@ enum ConstructorDeAspecto {
             filaYAsiento: hayLugar && partes.count > 1 ? partes.dropFirst().joined(separator: " · ") : nil,
             tipoDeBoleto: sinSenal ? nil : vacio(boleto.tipo),
             franja: franja,
-            detalle: presentacion?.explicacion,
-            consejo: nil,
+            // PIDE ID: la orden va CORTA y grande («Pide su identificación», legible a un metro) y lo que pasó, debajo y más chico.
+            // Antes era un párrafo de 4 renglones a 20 pt (capturas iPhone, ronda 1). La explicación completa sigue en `PresentacionPase`.
+            detalle: sinComprobar ? textoPideIdentificacion : presentacion?.explicacion,
+            consejo: sinComprobar ? porQueSePideIdentificacion(presentacion?.explicacion) : nil,
             codigo: sinSenal && !codigoLegible.isEmpty ? "Boleto " + codigoLegible : nil,
             cuando: nil,
             puertaDeLaPrimera: nil,
@@ -487,6 +489,17 @@ enum ConstructorDeAspecto {
             haptico: sinComprobar ? .aviso : .pase,
             sonido: sinComprobar ? .aviso : .pase
         )
+    }
+
+    static let textoPideIdentificacion = "Pide su identificación"
+
+    /// «Pasa según la lista del teléfono de las 8:08 p. m. No se pudo comprobar el código: si dudas, pide su identificación.» →
+    /// «Pasa según la lista del teléfono de las 8:08 p. m. No se pudo comprobar el código.» (la orden ya va en grande arriba).
+    static func porQueSePideIdentificacion(_ explicacion: String?) -> String? {
+        guard let explicacion = vacio(explicacion) else { return nil }
+        let cola = ": si dudas, pide su identificación."
+        if explicacion.hasSuffix(cola) { return String(explicacion.dropLast(cola.count)) + "." }
+        return explicacion
     }
 
     private static func aspectoDeRechazo(_ rechazo: RechazoPuerta, puertas: [PuertaDeAcceso], ahoraMs: Int64) -> AspectoVeredicto {

@@ -25,6 +25,12 @@ enum AdminHoyV2Vista {
         hayAlertas ? "Sin órdenes por atender" : "Todo al corriente"
     }
 
+    /// Alto de la línea de «Vendido hoy». Con una o dos lecturas el día es casi un escalón plano: 140 pt de línea sin
+    /// nada que leer se llevaban el 40 % de la pantalla (capturas iPhone, ronda 1); ahí queda en 72 y crece con los datos.
+    static func altoDeLaGrafica(puntosDeHoy: Int) -> CGFloat {
+        puntosDeHoy <= 2 ? 72 : 140
+    }
+
     /// «1 boleto», «12 boletos».
     static func boletos(_ cantidad: Int) -> String {
         cantidad == 1 ? "1 boleto" : "\(Formato.entero(cantidad)) boletos"
@@ -565,7 +571,7 @@ struct AdminHeroHoy: View {
                 }
             }
             .chartXSelection(value: $horaElegida)
-            .frame(height: 140)
+            .frame(height: AdminHoyV2Vista.altoDeLaGrafica(puntosDeHoy: hoy.count))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Ventas acumuladas de hoy contra ayer")
             .accessibilityValue(resumenAccesible)

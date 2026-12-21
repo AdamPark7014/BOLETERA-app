@@ -231,6 +231,9 @@ enum AdminChipsR8 {
 
     /// Ancho del desvanecido de cada borde de la fila que se desliza: cabe dentro del margen de 16 pt de la pantalla.
     static let anchoDelDegradado: CGFloat = Esp.m - 2
+    /// El borde derecho (donde sigue la fila) se desvanece más ancho: con 14 pt el último chip parecía recortado y no
+    /// «hay más» (capturas iPhone, ronda 1). La fila deja ese mismo aire al final para que, al llegar, el último chip no se apague.
+    static let anchoDelDegradadoFinal: CGFloat = Esp.l + Esp.s
     /// Aire arriba y abajo de la fila para que el filo de 2 pt del chip activo no se recorte.
     static let aireVertical: CGFloat = 2
 }
