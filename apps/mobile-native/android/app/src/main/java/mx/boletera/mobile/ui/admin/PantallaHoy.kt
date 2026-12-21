@@ -481,7 +481,7 @@ private fun MosaicoDeCifras(t: TableroHoy, abrir: (FiltroOrdenes) -> Unit) {
     val cobradasHoy = FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0)
     val cifras = buildList {
         if (!t.sinVentas) {
-            add(CifraDelMosaico("Ticket promedio", if (t.ordenesHoy > 0) FormatoEquipo.pesos(t.ticketPromedio, 0) else "–", cobradasHoy))
+            add(CifraDelMosaico("Promedio por orden", if (t.ordenesHoy > 0) FormatoEquipo.pesos(t.ticketPromedio, 0) else "–", cobradasHoy))
             // Neto = ventas − comisión − reembolsos de hoy.
             t.neto?.let { add(CifraDelMosaico("Neto", FormatoEquipo.pesos(it, 0), cobradasHoy, "Sin comisión ni reembolsos")) }
         }

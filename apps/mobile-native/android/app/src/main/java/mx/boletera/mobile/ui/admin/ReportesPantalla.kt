@@ -43,6 +43,7 @@ import mx.boletera.mobile.data.diasDelPeriodo
 import mx.boletera.mobile.data.nombreArchivoAnalitica
 import mx.boletera.mobile.data.nombreDeArchivoDeReporte
 import mx.boletera.mobile.data.puedeElegirOrganizacion
+import mx.boletera.mobile.data.ritmoSeDice
 import mx.boletera.mobile.data.textoDeCambio
 import mx.boletera.mobile.data.puedeVerConciliacion
 import mx.boletera.mobile.data.puedeVerLiquidaciones
@@ -219,7 +220,7 @@ private fun ResumenDeVentas(r: ReporteDeVentas, periodo: PeriodoReporte, dias: L
         },
     )
     DosColumnas(
-        izquierda = { m -> CifraDeReporte("Boleto promedio", FormatoEquipo.pesos(r.kpi("averageTicketPrice")?.valor ?: 0.0), m) },
+        izquierda = { m -> CifraDeReporte("Promedio por orden", FormatoEquipo.pesos(r.kpi("averageTicketPrice")?.valor ?: 0.0), m) },
         derecha = { m -> CifraDeReporte("Ventas netas", FormatoEquipo.pesos(r.kpi("netRevenue")?.valor ?: 0.0), m) },
     )
     // Si la proyección no pasa de lo ya vendido (el periodo terminó, o va justo al ritmo) no agrega nada: no se enseña.
@@ -263,7 +264,7 @@ private fun OcupacionPorEvento(carga: Carga<List<RitmoEvento>>, eventos: List<Ri
                             Cifra(FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(ev.ocupacionPct)), 20.sp, piel.tinta)
                         }
                         Spacer(Modifier.height(Esp.S))
-                        BarraRitmo(ev.avance, ev.ritmoEsperado.toFloat().takeIf { it > 0f && it < 1f }, colorDeRiesgo(ev.riesgo))
+                        BarraRitmo(ev.avance, ev.ritmoEsperado.toFloat().takeIf { it > 0f && it < 1f && ritmoSeDice(ev.ritmoEsperado, ev.terminado, ev.vendidos, ev.capacidad) }, colorDeRiesgo(ev.riesgo))
                         Spacer(Modifier.height(Esp.Mini))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Texto(
@@ -273,7 +274,9 @@ private fun OcupacionPorEvento(carga: Carga<List<RitmoEvento>>, eventos: List<Ri
                                 color = piel.tintaSuave,
                                 maxLineas = 2,
                             )
-                            EtiquetaDeRiesgo(ev.riesgo)
+                            // «Al corriente» solo cuando compara algo (ver ritmoSeDice): agotado dice «Agotado» y sin meta de fecha, nada.
+                            if (ritmoSeDice(ev.ritmoEsperado, ev.terminado, ev.vendidos, ev.capacidad)) EtiquetaDeRiesgo(ev.riesgo)
+                            else if (!ev.terminado && ev.vendidos >= ev.capacidad) Etiquetita("Agotado", piel.exito)
                         }
                     }
                 }

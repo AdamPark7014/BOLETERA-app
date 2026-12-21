@@ -195,7 +195,7 @@ private val ETIQUETAS_DE_KPI = mapOf(
     "grossRevenue" to "Ventas brutas",
     "netRevenue" to "Ventas netas",
     "ticketsSold" to "Boletos vendidos",
-    "averageTicketPrice" to "Boleto promedio",
+    "averageTicketPrice" to "Promedio por orden",
     "conversionRate" to "Conversión",
     "ordersCompleted" to "Órdenes",
 )

@@ -101,7 +101,9 @@ internal fun EventosPantalla(
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         TopBarBT("Eventos") {
             if (onCalendario != null) BotonDeIcono(Ph.CalendarBlank, "Ver el calendario", onCalendario)
-            if (onCrear != null) BotonBT("Crear", onCrear, icono = Ph.Plus, anchoCompleto = false)
+            // La barra corre sus acciones 12 dp a la derecha (el ícono tiene 12 dp de aire propio); un botón en pastilla no tiene ese aire
+            // y se salía del margen hasta rozar el borde de la pantalla (capturas reales de Android): se le devuelve el aire.
+            if (onCrear != null) BotonBT("Crear", onCrear, Modifier.padding(end = 12.dp), icono = Ph.Plus, anchoCompleto = false)
         }
         Spacer(Modifier.height(Esp.S))
         PullTodo(
