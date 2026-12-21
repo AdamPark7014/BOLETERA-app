@@ -82,9 +82,12 @@ struct CompraReclamo: Decodable, Equatable {
     let eventoId: String?
     /// Cuándo empieza el evento (`event.startsAt`), para decir el día y la hora en el aviso.
     let inicioEvento: String?
+    /// Cuánto dura el turno de compra en segundos (`claimWindowSeconds`), para dibujar el reloj contra la ventana real. `nil` si el
+    /// API no lo manda (versiones viejas): el reloj usa lo que quedaba al abrir la pantalla.
+    let ventanaSegundos: Int?
 
     enum CodingKeys: String, CodingKey {
-        case event, eventTitle, eventId, quantity, facePrice, email, claimExpiresAt, expiresAt, offerId, status
+        case event, eventTitle, eventId, quantity, facePrice, email, claimExpiresAt, expiresAt, offerId, status, claimWindowSeconds
     }
 
     private struct EventoMin: Decodable {
@@ -109,7 +112,7 @@ struct CompraReclamo: Decodable, Equatable {
     init(
         tituloEvento: String, slugEvento: String?, imagenEvento: String?, cantidad: Int,
         precio: Double?, correoOculto: String?, venceEn: String?, ofertaId: String?, estado: String?,
-        eventoId: String? = nil, inicioEvento: String? = nil
+        eventoId: String? = nil, inicioEvento: String? = nil, ventanaSegundos: Int? = nil
     ) {
         self.tituloEvento = tituloEvento
         self.slugEvento = slugEvento
@@ -122,6 +125,7 @@ struct CompraReclamo: Decodable, Equatable {
         self.estado = estado
         self.eventoId = eventoId
         self.inicioEvento = inicioEvento
+        self.ventanaSegundos = ventanaSegundos
     }
 
     init(from decoder: Decoder) throws {
@@ -140,7 +144,8 @@ struct CompraReclamo: Decodable, Equatable {
             ofertaId: c.texto(.offerId),
             estado: c.texto(.status),
             eventoId: c.texto(.eventId) ?? evento?.id,
-            inicioEvento: evento?.startsAt
+            inicioEvento: evento?.startsAt,
+            ventanaSegundos: c.entero(.claimWindowSeconds).flatMap { (n: Int) -> Int? in n > 0 ? n : nil }
         )
     }
 }

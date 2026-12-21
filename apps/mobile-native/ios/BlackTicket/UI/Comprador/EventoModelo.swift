@@ -33,6 +33,9 @@ final class EventoModelo {
     var cantidad = 1
     var codigo = ""
     var mejorLugar = true
+    /// La persona acaba de apuntarse a la lista de espera desde esta ficha (la hoja de «Avisarme» terminó bien). Solo vive mientras la
+    /// ficha está abierta: el API no dice si una persona ya estaba en la lista.
+    var apuntadoEnLaLista = false
 
     // Fila virtual
     private(set) var fila: EventoFase = .libre

@@ -89,7 +89,10 @@ struct ReclamoEsperaView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Esp.m) {
-                    EncabezadoPantalla(titulo: "Lista de espera", subtitulo: "Se liberó un lugar para ti")
+                    // Con el sistema v4 el título va en la barra de la hoja y el encabezado grande no se repite (maquetas 88 y 89).
+                    if !piel.v2 {
+                        EncabezadoPantalla(titulo: "Lista de espera", subtitulo: "Se liberó un lugar para ti")
+                    }
                     cuerpo
                 }
                 .padding(Esp.margen)
@@ -97,11 +100,12 @@ struct ReclamoEsperaView: View {
                 .compradorAnchoLegible(Adaptable.anchoForma)
             }
             .refreshable { await modelo.cargar(token: token, api: sesion.comprador) }
-            .background(piel.fondo.ignoresSafeArea())
+            .background((piel.v2 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
             // «Comprar ahora» queda fijo abajo: con letra grande o con el teléfono acostado ya no baja del pliegue (COMP-R4-05).
             .safeAreaInset(edge: .bottom, spacing: 0) { accionAnclada }
+            .navigationTitle(piel.v2 ? "Lista de espera" : "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(piel.fondo, for: .navigationBar)
+            .toolbarBackground(piel.v2 ? piel.v4.bg : piel.fondo, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Cerrar") { cerrar() }
@@ -130,19 +134,32 @@ struct ReclamoEsperaView: View {
         case .inicial, .cargando:
             EstadoCargandoView(texto: "Abriendo tu lugar…")
         case .fallo:
-            FallaEsperaView(
-                falla: modelo.falla ?? .otra,
-                reintentar: { Task { await modelo.cargar(token: token, api: sesion.comprador) } },
-                verCartelera: { irACartelera() }
-            )
+            if piel.v2, modelo.falla == .vencida {
+                // El turno ya venció cuando se abrió el enlace (400): «Tu tiempo terminó» con lo que dice el API.
+                VStack(spacing: V4Espacio.s4) {
+                    V4EsperaVencida(titulo: "Tu tiempo terminó", detalle: FallaEspera.vencida.detalle)
+                    V4Boton(titulo: "Ver cartelera", glifo: "ticket", estilo: .principal) { irACartelera() }
+                        .accessibilityIdentifier("espera.ver-cartelera")
+                }
+            } else {
+                FallaEsperaView(
+                    falla: modelo.falla ?? .otra,
+                    reintentar: { Task { await modelo.cargar(token: token, api: sesion.comprador) } },
+                    verCartelera: { irACartelera() }
+                )
+            }
         case .listo(let reclamo):
-            ReclamoContenido(
-                reclamo: reclamo,
-                segundos: modelo.segundos,
-                comprar: { (destino: String) in destinoElegido = destino },
-                verCartelera: { irACartelera() },
-                botonAnclado: true
-            )
+            if piel.v2 {
+                V4ReclamoContenido(reclamo: reclamo, segundos: modelo.segundos)
+            } else {
+                ReclamoContenido(
+                    reclamo: reclamo,
+                    segundos: modelo.segundos,
+                    comprar: { (destino: String) in destinoElegido = destino },
+                    verCartelera: { irACartelera() },
+                    botonAnclado: true
+                )
+            }
         }
     }
 
@@ -150,17 +167,30 @@ struct ReclamoEsperaView: View {
     @ViewBuilder
     private var accionAnclada: some View {
         if let reclamo = modelo.estado.valor {
-            ReclamoAccion(
-                reclamo: reclamo,
-                segundos: modelo.segundos,
-                comprar: { (destino: String) in destinoElegido = destino },
-                verCartelera: { irACartelera() }
-            )
-            .padding(.horizontal, Esp.margen)
-            .padding(.vertical, Esp.s)
-            .compradorAnchoLegible(Adaptable.anchoForma)
-            .background(piel.fondo.ignoresSafeArea(edges: .bottom))
-            .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
+            if piel.v2 {
+                V4ReclamoAcciones(
+                    reclamo: reclamo,
+                    segundos: modelo.segundos,
+                    comprar: { (destino: String) in destinoElegido = destino },
+                    verCartelera: { irACartelera() }
+                )
+                .padding(.horizontal, Esp.margen)
+                .padding(.vertical, Esp.s)
+                .compradorAnchoLegible(Adaptable.anchoForma)
+                .background(piel.v4.bg.ignoresSafeArea(edges: .bottom))
+            } else {
+                ReclamoAccion(
+                    reclamo: reclamo,
+                    segundos: modelo.segundos,
+                    comprar: { (destino: String) in destinoElegido = destino },
+                    verCartelera: { irACartelera() }
+                )
+                .padding(.horizontal, Esp.margen)
+                .padding(.vertical, Esp.s)
+                .compradorAnchoLegible(Adaptable.anchoForma)
+                .background(piel.fondo.ignoresSafeArea(edges: .bottom))
+                .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
+            }
         }
     }
 

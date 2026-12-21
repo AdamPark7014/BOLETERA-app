@@ -648,6 +648,8 @@ struct V4EventoBarraAccion: View {
     /// que quepa en la altura en reposo de la hoja.
     var embebida = false
     @State private var verDesglose = false
+    /// El desglose desplegado sobre el botón de comprar (maqueta 85); dentro de la hoja del mapa sigue siendo una hoja.
+    @State private var desgloseAbierto = false
 
     var body: some View {
         if case .libre = modelo.fila {
@@ -737,9 +739,11 @@ struct V4EventoBarraAccion: View {
         let desde: Double? = CarteleraLogica.estaAgotado(evento) || evento.minPriceAllIn <= 0 ? nil : evento.minPriceAllIn
         let apoyo: (arriba: String, abajo: String?)? = FichaTresD.apoyoDeElegir(zonaAgotada: modelo.zonaAgotadaTocada, desde: desde)
         // Dentro de la hoja del mapa ya se está eligiendo: el botón no repite «Elegir lugares», pide la zona y se apaga hasta que haya una.
-        let yaEligiendo: Bool = embebida && modelo.zonaAgotadaTocada == nil
+        // Sin mapa del recinto (maqueta 83) la lista de zonas ya está en la pantalla: el botón pide una zona y se apaga hasta que haya una.
+        let sinMapa: Bool = !embebida && modelo.mapaUi.fase == .sinMapa
+        let yaEligiendo: Bool = (embebida || sinMapa) && modelo.zonaAgotadaTocada == nil
         let titulo: String = yaEligiendo ? "Elige una zona" : FichaTresD.botonDeElegir(zonaAgotada: modelo.zonaAgotadaTocada)
-        if let apoyo {
+        if let apoyo, !sinMapa {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: V4Espacio.s3) {
                     apoyoDePrecio(apoyo, c)
@@ -789,15 +793,38 @@ struct V4EventoBarraAccion: View {
         let lugares: String? = modelo.asientosElegidos.isEmpty ? nil : SeleccionAsientos.resumen(modelo.asientosElegidos)
         let apoyo: String = CompradorLogica.apoyoDeCompra(cantidad: cantidad, zona: zonaRotulo, asientos: lugares)
         let lineaApoyo: String = TextoBarraMapa.linea(cantidad: cantidad, zona: zonaRotulo, asientos: modelo.asientosElegidos)
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: V4Espacio.s3) {
-                totalYApoyo(total: total, lineaApoyo: lineaApoyo, apoyo: apoyo, c)
-                comprar(ancho: false)
+        if embebida {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: V4Espacio.s3) {
+                    totalYApoyo(total: total, lineaApoyo: lineaApoyo, apoyo: apoyo, c)
+                    comprar(ancho: false)
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                    totalYApoyo(total: total, lineaApoyo: lineaApoyo, apoyo: apoyo, c)
+                    comprar(ancho: true)
+                }
             }
-            VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                totalYApoyo(total: total, lineaApoyo: lineaApoyo, apoyo: apoyo, c)
-                comprar(ancho: true)
+        } else {
+            // Maquetas 84 y 85: «2 boletos · Preferente» con «Ver desglose», el desglose desplegado encima y un solo botón con el total.
+            VStack(spacing: V4Espacio.s3) {
+                if desgloseAbierto {
+                    V4DesgloseEnLinea(lineas: CompradorLogica.lineasDesglose(oferta, cantidad: cantidad))
+                        .transition(.opacity)
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: V4Espacio.s2) {
+                        resumenDeLaCompra(lineaApoyo, apoyo: apoyo, total: total, c)
+                        Spacer(minLength: V4Espacio.s2)
+                        botonDesglose(c)
+                    }
+                    VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                        resumenDeLaCompra(lineaApoyo, apoyo: apoyo, total: total, c)
+                        botonDesglose(c)
+                    }
+                }
+                comprar(ancho: true, titulo: "Comprar · " + CompraTextos.boletos(cantidad) + " · " + PrecioFicha.texto(total))
             }
+            .animation(V4Mov.suave, value: desgloseAbierto)
         }
         if modelo.apartando {
             Text("Apartando tus lugares. A veces verificamos que eres una persona; tarda un momento.")
@@ -805,6 +832,37 @@ struct V4EventoBarraAccion: View {
                 .foregroundStyle(c.tx2)
                 .multilineTextAlignment(.center)
         }
+    }
+
+    private func resumenDeLaCompra(_ lineaApoyo: String, apoyo: String, total: Double, _ c: V4Colores) -> some View {
+        Text(lineaApoyo)
+            .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
+            .foregroundStyle(c.tx2)
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(CompradorLogica.etiquetaDelTotal(total: total, apoyo: apoyo))
+    }
+
+    private func botonDesglose(_ c: V4Colores) -> some View {
+        Button {
+            Haptica.toque(.light)
+            desgloseAbierto.toggle()
+        } label: {
+            HStack(spacing: V4Espacio.s1) {
+                Text(desgloseAbierto ? "Ocultar desglose" : "Ver desglose")
+                    .font(V4Rol.etiqueta.font)
+                V4Glifo("caret-down", .regular, tam: 14)
+                    .rotationEffect(.degrees(desgloseAbierto ? 180 : 0))
+            }
+            .foregroundStyle(c.goldText)
+            .frame(minHeight: V4Espacio.toque)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.97))
+        .accessibilityValue(desgloseAbierto ? "Abierto" : "Cerrado")
+        .accessibilityHint("Muestra de qué se compone el precio")
+        .accessibilityIdentifier("ficha.ver-desglose")
     }
 
     private func totalYApoyo(total: Double, lineaApoyo: String, apoyo: String, _ c: V4Colores) -> some View {
@@ -836,9 +894,9 @@ struct V4EventoBarraAccion: View {
         .accessibilityHint("Muestra de qué se compone el precio")
     }
 
-    private func comprar(ancho: Bool) -> some View {
+    private func comprar(ancho: Bool, titulo: String = "Comprar") -> some View {
         V4Boton(
-            titulo: modelo.apartando ? "Apartando…" : "Comprar", glifo: "ticket",
+            titulo: modelo.apartando ? "Apartando…" : titulo, glifo: "ticket",
             estilo: .principal, ancho: ancho, cargando: modelo.apartando
         ) {
             Task { await modelo.apartar(api: sesion.comprador) }
@@ -877,5 +935,55 @@ struct V4EventoBarraAccion: View {
         }
         .multilineTextAlignment(.leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+
+// MARK: Desglose desplegado
+
+/// El desglose del precio dentro de la barra de compra (maqueta 85): «2 boletos × $700.00», cargo por servicio, IVA y el total, con las
+/// mismas líneas que la hoja de siempre.
+struct V4DesgloseEnLinea: View {
+    @Environment(\.piel) private var piel
+    let lineas: [CompradorLineaDesglose]
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        VStack(spacing: V4Espacio.s2) {
+            ForEach(0..<lineas.count, id: \.self) { (posicion: Int) in
+                let linea: CompradorLineaDesglose = lineas[posicion]
+                if linea.esTotal {
+                    Rectangle().fill(c.line).frame(height: 1)
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(linea.etiqueta)
+                            .font(linea.esTotal ? V4Rol.fuerte.font : Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
+                            .foregroundStyle(linea.esTotal ? c.tx : c.tx2)
+                        Spacer(minLength: V4Espacio.s3)
+                        valor(linea, c)
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(linea.etiqueta)
+                            .font(linea.esTotal ? V4Rol.fuerte.font : Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
+                            .foregroundStyle(linea.esTotal ? c.tx : c.tx2)
+                        valor(linea, c)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(V4Espacio.s3)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(c.bg2))
+    }
+
+    private func valor(_ linea: CompradorLineaDesglose, _ c: V4Colores) -> some View {
+        Text(linea.valor)
+            .font(linea.esTotal ? V4Rol.cifraS.font : Font.custom(V4Fuente.medium, size: 15, relativeTo: .subheadline))
+            .foregroundStyle(c.tx)
+            .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

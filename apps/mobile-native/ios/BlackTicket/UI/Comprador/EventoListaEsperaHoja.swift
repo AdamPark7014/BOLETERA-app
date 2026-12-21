@@ -55,6 +55,8 @@ struct EventoListaEsperaHoja: View {
     let evento: EventoCatalogo
     let oferta: Oferta?
     let cantidad: Int
+    /// Se llama una vez cuando el API ya apuntó a la persona (la ficha cambia su tarjeta de «Agotado» por «Te apuntamos»).
+    var alApuntarse: () -> Void = {}
 
     private var apoyo: Font { Tipografia.texto(TabletaRonda8.apoyo(ancho: anchoMedido)) }
 
@@ -93,6 +95,9 @@ struct EventoListaEsperaHoja: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .onAppear { modelo.preparar(correoInicial: sesion.usuario?.email) }
+        .onChange(of: modelo.listo) { _, listo in
+            if listo { alApuntarse() }
+        }
     }
 
     private var encabezado: some View {

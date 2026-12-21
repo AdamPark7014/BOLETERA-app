@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 struct EventoZonasView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Tinte) private var tinte
     @Environment(\.dynamicTypeSize) private var tamano
     @Bindable var modelo: EventoModelo
     let evento: EventoCatalogo
@@ -32,13 +33,17 @@ struct EventoZonasView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
-            Text("Zonas")
-                .font(Tipo.subtitulo)
-                .foregroundStyle(piel.tinta)
-                .accessibilityAddTraits(.isHeader)
+            encabezado
             if evento.offers.isEmpty {
                 sinZonas
             } else {
+                if piel.v2, hayDisponibles, altoMapa == nil, !mapaAparte {
+                    // Sin mapa (maqueta 83): el aviso de los precios va bajo el título, antes de la lista.
+                    Text("Los precios ya incluyen cargos e impuestos.")
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if hayDisponibles, altoMapa != nil || mapaAparte {
                     // El recinto va arriba de la lista: se ve dónde está cada zona antes de elegir. El aviso de qué tocar es UNO
                     // solo y vive bajo el mapa (`HintDelMapa`); aquí solo lo de los precios (MAPA-R6-04).
@@ -53,7 +58,7 @@ struct EventoZonasView: View {
                     }
                 }
                 zonas
-                if CompraZonas.hayDescuentos(evento) {
+                if CompraZonas.hayDescuentos(evento), !(piel.v2 && hayDisponibles && modelo.ofertaElegida != nil) {
                     BannerAviso(
                         texto: "Hay precio con descuento para algunos boletos. Eliges cuántos al pagar.",
                         tipo: .info
@@ -70,6 +75,18 @@ struct EventoZonasView: View {
         .sensoryFeedback(.selection, trigger: modelo.ofertaId)
         .onAppear { abrirNivelElegido() }
         .onChange(of: modelo.ofertaId) { _, _ in abrirNivelElegido() }
+    }
+
+    /// «Elige tu zona» sin mapa (maqueta 83); con el mapa de la ficha encima, «Zonas» como siempre. El texto «Zonas» sigue siendo el
+    /// identificador de la sección.
+    @ViewBuilder
+    private var encabezado: some View {
+        let sinMapa: Bool = altoMapa == nil && !mapaAparte
+        Text(piel.v2 && sinMapa && hayDisponibles ? "Elige tu zona" : "Zonas")
+            .font(Tipo.subtitulo)
+            .foregroundStyle(piel.tinta)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("Zonas")
     }
 
     // MARK: Zonas por nivel
@@ -182,7 +199,20 @@ struct EventoZonasView: View {
         .tarjeta(piel)
     }
 
+    @ViewBuilder
     private var todoAgotado: some View {
+        if piel.v2 {
+            V4EventoAgotado(
+                evento: evento,
+                enLista: modelo.apuntadoEnLaLista,
+                pedirEspera: { pedirEspera(nil) }
+            )
+        } else {
+            todoAgotadoClasico
+        }
+    }
+
+    private var todoAgotadoClasico: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
             // COMP-R5-01: el texto de la etiqueta a 4.5:1 como en la cartelera (antes ≈3:1).
             InsigniaLegible(texto: "Agotado", hex: piel.hex.peligro, tamano: 14)
@@ -201,6 +231,12 @@ struct EventoZonasView: View {
     @ViewBuilder
     private var seleccion: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
+            if piel.v2 {
+                Text("Tus boletos")
+                    .font(Tipo.subtitulo)
+                    .foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if modelo.asientosElegidos.isEmpty {
                 cantidad
                 // Un solo camino a los lugares (MAPA-R5-02): el botón «Elegir asientos» y, aparte, el enlace «Mejor lugar
@@ -220,7 +256,67 @@ struct EventoZonasView: View {
     }
 
     /// «Elegir asientos» (lleva el mapa a los asientos de la zona) y el enlace «Mejor lugar disponible» (sin tocar el mapa).
+    @ViewBuilder
     private var caminoDeAsientos: some View {
+        if piel.v2 {
+            dondeTeSientas
+        } else {
+            caminoDeAsientosClasico
+        }
+    }
+
+    /// «¿Dónde te sientas?» (maqueta 84): «Mejor lugar» (lo que pasa si no se elige nada) o «Elegir asientos», que abre el mapa. Con la
+    /// tarjeta de la zona a la vista (iPad) el botón ya vive ahí y aquí solo queda la frase.
+    private var dondeTeSientas: some View {
+        let hayTarjeta: Bool = modelo.ofertaId.map { (id: String) -> Bool in tarjetaMuestraLaZona(id) } ?? false
+        return VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            Text("¿Dónde te sientas?")
+                .font(Tipo.subtitulo)
+                .foregroundStyle(piel.tinta)
+                .accessibilityAddTraits(.isHeader)
+            V4Tarjeta(relleno: V4Espacio.s3) {
+                VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                    if !hayTarjeta {
+                        // Dos botones con su id de siempre (las pruebas de capturas tocan `ficha.elegirAsientos` por su centro).
+                        HStack(spacing: V4Espacio.s1) {
+                            opcionDeAsiento("Mejor lugar", activa: modelo.mejorLugar, id: "ficha.mejorLugar") {
+                                modelo.mejorLugar = true
+                            }
+                            opcionDeAsiento("Elegir asientos", activa: false, id: "ficha.elegirAsientos") {
+                                modelo.pedirAsientosEnElMapa()
+                            }
+                        }
+                        .padding(V4Espacio.s1)
+                        .background(Capsule(style: .continuous).fill(piel.v4.bg2))
+                    }
+                    Text("Si no eliges asientos, te damos los mejores lugares juntos que haya.")
+                        .font(Tipo.secundario)
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, V4Espacio.s1)
+                }
+            }
+        }
+    }
+
+    private func opcionDeAsiento(_ titulo: String, activa: Bool, id: String, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Text(titulo)
+                .font(V4Rol.etiqueta.font)
+                .foregroundStyle(activa ? piel.v4.onInk : piel.v4.tx)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.horizontal, V4Espacio.s2)
+                .background(Capsule(style: .continuous).fill(activa ? piel.v4.ink : Color.clear))
+                .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.97))
+        .accessibilityAddTraits(activa ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
+    private var caminoDeAsientosClasico: some View {
         VStack(spacing: Esp.s) {
             // Con la tarjeta de la zona a la vista (iPad), su botón ya lleva a los asientos: aquí no se repite.
             if !(modelo.ofertaId.map { (id: String) -> Bool in tarjetaMuestraLaZona(id) } ?? false) {
@@ -249,7 +345,7 @@ struct EventoZonasView: View {
         let disposicion: AnyLayout = CompradorMedidas.filaOColumna(
             apilar: Adaptable.esLetraGrande(tamano), horizontal: .leading, vertical: .center, espacio: Esp.m
         )
-        disposicion {
+        let fila = disposicion {
             VStack(alignment: .leading, spacing: Esp.mini) {
                 Text("Cantidad")
                     .font(Tipo.cuerpoSemi)
@@ -273,8 +369,30 @@ struct EventoZonasView: View {
                 }
             }
         }
-        .tarjeta(piel)
-        .sensoryFeedback(.selection, trigger: modelo.cantidad)
+        if piel.v2 {
+            // Maqueta 84: la cantidad y, debajo, el aviso de los precios con descuento dentro de la misma tarjeta.
+            V4Tarjeta(relleno: V4Espacio.s4) {
+                VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                    fila
+                    if CompraZonas.hayDescuentos(evento) {
+                        HStack(alignment: .top, spacing: V4Espacio.s2) {
+                            V4Glifo("info", .relleno, tam: 18)
+                                .foregroundStyle(piel.v4.warn)
+                                .accessibilityHidden(true)
+                            Text("Hay precio con descuento para algunos boletos. Eliges cuántos al pagar.")
+                                .font(Tipo.secundario)
+                                .foregroundStyle(piel.tintaSuave)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+            .sensoryFeedback(.selection, trigger: modelo.cantidad)
+        } else {
+            fila
+                .tarjeta(piel)
+                .sensoryFeedback(.selection, trigger: modelo.cantidad)
+        }
     }
 
     private func botonCantidad(
@@ -284,12 +402,21 @@ struct EventoZonasView: View {
         accion: @escaping () -> Void
     ) -> some View {
         Button(action: accion) {
-            IconoBT(simbolo, tam: 20)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(habilitado ? piel.acento : piel.tintaSuave.opacity(0.5))
-                .frame(width: 44, height: 44)
-                .overlay(Circle().stroke(habilitado ? piel.acento : piel.borde, lineWidth: 1.5))
-                .contentShape(Circle())
+            if piel.v2 {
+                IconoBT(simbolo, tam: 20)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(habilitado ? piel.v4.tx : piel.v4.tx3)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(piel.v4.bg2))
+                    .contentShape(Circle())
+            } else {
+                IconoBT(simbolo, tam: 20)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(habilitado ? piel.acento : piel.tintaSuave.opacity(0.5))
+                    .frame(width: 44, height: 44)
+                    .overlay(Circle().stroke(habilitado ? piel.acento : piel.borde, lineWidth: 1.5))
+                    .contentShape(Circle())
+            }
         }
         .buttonStyle(EstiloPresionado())
         .disabled(!habilitado)
@@ -306,10 +433,10 @@ struct EventoZonasView: View {
                 HStack(spacing: Esp.s) {
                     IconoBT("key.fill", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(piel.acento)
-                    Text("¿Tienes un código?")
+                        .foregroundStyle(piel.v2 ? piel.v4.goldText : piel.acento)
+                    Text(piel.v2 ? "¿Tienes un código de preventa?" : "¿Tienes un código?")
                         .font(Tipo.cuerpoSemi)
-                        .foregroundStyle(piel.tinta)
+                        .foregroundStyle(piel.v2 ? piel.v4.goldText : piel.tinta)
                     Spacer(minLength: Esp.s)
                     IconoBT(abierto ? "chevron.up" : "chevron.down", tam: 15)
                         .font(.system(size: 14, weight: .semibold))
@@ -403,6 +530,7 @@ struct EventoNivelGrupo<Contenido: View>: View {
 /// Una zona que se puede elegir: borde dorado de 2 pt, palomita y fondo dorado suave cuando es la elegida.
 struct EventoZonaFila: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Tinte) private var tinte
     @Environment(\.dynamicTypeSize) private var tamano
     let evento: EventoCatalogo
     let zona: CompradorZona
@@ -419,8 +547,11 @@ struct EventoZonaFila: View {
     @State private var anchoDeLaFila: CGFloat = 0
 
     private var oferta: Oferta { zona.oferta }
-    private var radio: CGFloat { dentroDeNivel ? Radio.boton : Radio.tarjeta }
-    private var base: Color { dentroDeNivel ? piel.fondo : piel.superficie }
+    private var radio: CGFloat { piel.v2 ? V4Radio.md : (dentroDeNivel ? Radio.boton : Radio.tarjeta) }
+    private var base: Color { piel.v2 ? (dentroDeNivel ? piel.v4.bg : piel.v4.card) : (dentroDeNivel ? piel.fondo : piel.superficie) }
+    /// El color de la barra de la izquierda (maqueta 83): el de la zona en el mapa o, sin mapa, el del evento.
+    private var colorDeLaBarra: Color { colorDeZona ?? tinte.ev }
+    private var acentoDeSeleccion: Color { piel.v2 ? tinte.ev : piel.acento }
 
     var body: some View {
         if oferta.agotada {
@@ -439,7 +570,8 @@ struct EventoZonaFila: View {
             .padding(Esp.m)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(base, in: RoundedRectangle(cornerRadius: radio, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radio, style: .continuous).stroke(piel.borde, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: radio, style: .continuous).stroke(piel.v2 ? piel.v4.line : piel.borde, lineWidth: 1))
+            .overlay(alignment: .leading) { barraDeZona }
         } else {
             Button(action: elegir) {
                 contenido
@@ -450,20 +582,33 @@ struct EventoZonaFila: View {
                             RoundedRectangle(cornerRadius: radio, style: .continuous).fill(base)
                             if seleccionada {
                                 RoundedRectangle(cornerRadius: radio, style: .continuous)
-                                    .fill(piel.acento.opacity(0.12))
+                                    .fill(piel.v2 ? tinte.evSoft : piel.acento.opacity(0.12))
                             }
                         }
                     }
                     .overlay(
                         RoundedRectangle(cornerRadius: radio, style: .continuous)
-                            .stroke(seleccionada ? piel.acento : piel.borde, lineWidth: seleccionada ? 2 : 1)
+                            .stroke(seleccionada ? acentoDeSeleccion : (piel.v2 ? piel.v4.line : piel.borde), lineWidth: seleccionada ? 2 : 1)
                     )
+                    .overlay(alignment: .leading) { barraDeZona }
                     .contentShape(RoundedRectangle(cornerRadius: radio, style: .continuous))
             }
             .buttonStyle(EstiloPresionado())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(etiquetaAccesible)
             .accessibilityAddTraits(seleccionada ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+        }
+    }
+
+    /// La barra de color de la izquierda: solo en el sistema v4, apagada si la zona se agotó.
+    @ViewBuilder
+    private var barraDeZona: some View {
+        if piel.v2 {
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(oferta.agotada ? piel.v4.tx3 : colorDeLaBarra)
+                .frame(width: 4)
+                .padding(.vertical, 14)
+                .accessibilityHidden(true)
         }
     }
 
@@ -494,12 +639,12 @@ struct EventoZonaFila: View {
         HStack(alignment: .top, spacing: Esp.m) {
             IconoBT(seleccionada && !oferta.agotada ? "checkmark.circle.fill" : "circle", tam: 24)
                 .font(.system(size: 22))
-                .foregroundStyle(seleccionada && !oferta.agotada ? piel.acento : piel.tintaSuave.opacity(0.6))
+                .foregroundStyle(seleccionada && !oferta.agotada ? acentoDeSeleccion : (piel.v2 ? piel.v4.tx3 : piel.tintaSuave.opacity(0.6)))
                 .accessibilityHidden(true)
             disposicion {
                 VStack(alignment: .leading, spacing: Esp.mini) {
                     HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
-                        if let colorDeZona {
+                        if let colorDeZona, !piel.v2 {
                             Circle()
                                 .fill(colorDeZona)
                                 .frame(width: 12, height: 12)
@@ -571,7 +716,7 @@ struct EventoZonaFila: View {
         VStack(alignment: grande || precioAbajo ? .leading : .trailing, spacing: 2) {
             Text(PrecioFicha.texto(oferta.allInPrice))
                 .font(Tipografia.cifra(20))
-                .foregroundStyle(piel.acento)
+                .foregroundStyle(piel.v2 ? piel.v4.tx : piel.acento)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
             Text(PrecioEnTarjetaDeZona.etiqueta)

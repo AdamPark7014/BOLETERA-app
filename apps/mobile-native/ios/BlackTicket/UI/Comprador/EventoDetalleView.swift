@@ -301,7 +301,10 @@ struct EventoContenido: View {
         }
         .refreshable { await modelo.cargar(api: sesion.comprador) }
         .sheet(item: $espera) { (peticion: EsperaPeticion) in
-            EventoListaEsperaHoja(evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad)
+            EventoListaEsperaHoja(
+                evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad,
+                alApuntarse: { modelo.apuntadoEnLaLista = true }
+            )
         }
         // Mientras la pantalla completa está abierta, el visor 3D de la ficha se suelta; al volver se arma de nuevo, con un control NUEVO.
         // `onDismiss` avisa cuando la pantalla completa YA terminó de irse: el visor de la ficha nace con su tamaño real y no a mitad de la
@@ -1311,7 +1314,35 @@ struct EventoReventa: View {
     let evento: EventoCatalogo
 
     var body: some View {
-        if evento.allowResale {
+        if evento.allowResale, piel.v2, V4EsperaLogica.todoAgotado(evento) {
+            // Con todo agotado, la invitación a la reventa ya va en la tarjeta de «Agotado» (maqueta 86): aquí no se repite.
+            EmptyView()
+        } else if evento.allowResale, piel.v2 {
+            NavigationLink {
+                ReventaView(eventId: evento.id, tituloEvento: evento.title)
+            } label: {
+                V4Tarjeta(relleno: V4Espacio.s3) {
+                    HStack(spacing: V4Espacio.s3) {
+                        V4IconoModulo("reventa", lado: 40)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Comprar en reventa")
+                                .font(V4Rol.fuerte.font)
+                                .foregroundStyle(piel.v4.tx)
+                            Text("Boletos de otros compradores, verificados, con QR nuevo al comprar.")
+                                .font(Font.custom(V4Fuente.regular, size: 14, relativeTo: .footnote))
+                                .foregroundStyle(piel.v4.tx2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        V4Glifo("caret-right", .regular, tam: 16)
+                            .foregroundStyle(piel.v4.tx3)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: V4Espacio.toque)
+                }
+            }
+            .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
+        } else if evento.allowResale {
             NavigationLink {
                 ReventaView(eventId: evento.id, tituloEvento: evento.title)
             } label: {
