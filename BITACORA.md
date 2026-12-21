@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 12:10 (México) · claude-code (tienda web, Evento y Elegir lugares) · Hallazgos del capataz a 360 corregidos (`24ff9b3f`); falta medir en navegador
+
+- **Qué cambió (solo `apps/web/app/events/[slug]/lugares.module.scss` y `ficha.module.scss`):** el botón de zonas del teléfono ya no corta el nombre con «…» (baja a dos renglones) y responde al tocarlo (`:active`; sin movimiento con movimiento reducido); el subtítulo de Elegir lugares y su nota pasan de 14 a 16 px como el resto del sitio; en «Acerca del evento» del teléfono, Puertas, Clasificación, Género y Edad van en dos columnas.
+- **Origen:** informe del capataz `C:\dev\datos\capataz\black-ticket-tienda-comprador-r1\2026-12-21_1131\INFORME.md` (parcial: 360 y 1536 claro).
+- **No se tocó `imagen-se-funde`:** en gran-gala con `?comprar=1` es un falso positivo de tiempos (la ficha se desmonta al pasar a Lugares después de que el capataz lista las imágenes); en la ficha real el desvanecido de la foto es la portada aprobada (ESTILO §2). Se prueba con un filo muy tenue en el turno de navegador; si no da 10, la excepción es de Adam.
+- **Verificación:** prettier y sass sin errores. NO se vio en navegador (pendiente mi turno); no se volvió a correr el capataz.
+- **Paridad (Web / API / Android / iOS):** Web hecho (sin medir) · API no aplica · Android no aplica (solo estilos de la tienda web) · iOS no aplica.
+- **Referencias: ninguna aplica** (arreglos de estilos con hallazgos del capataz).
+
 ## 21-12-2026, 11:40 (México) · claude-code (iPhone administración v4, tanda única de Crear evento y Recintos) · Zonas de pie con su aforo, cupo que falta dicho, rótulos fuera del plano, hora en la zona del evento y cartel sin nada encima del artista (código en main, sin publicar; revisado en capturas)
 
 - **Pedido de la coordinación (tanda única tras las capturas 50810680516):** corregir Crear evento y Recintos frente a las láminas 110-138 en iPhone y iPad con UN build y UNA corrida de capturas. Mismos permisos de siempre: solo presentación, sin tocar `UI/Comprador`, `UI/Comun` ni `FormatoComun.swift`.
