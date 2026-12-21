@@ -27,7 +27,7 @@ import {
   type Rect,
   type VariantSpec,
 } from './art-crops';
-import { posterTexts, type PosterInfo, type PosterTexts } from './art-copy';
+import { compactPlace, posterTexts, type PosterInfo, type PosterTexts } from './art-copy';
 import { skinness } from './art-enhance';
 import { capHeight, fitBlock, measureText, textPath } from './art-text';
 import {
@@ -144,6 +144,11 @@ export function buildTextBlock(
     );
     r.gap = Math.round(26 * u);
     rows.push(r);
+    // El acento de una mayúscula («MÉXICO», «ÁFRICA») sube por encima de la altura de las letras: sin este aire
+    // se encima con el rótulo de arriba.
+    if (/[ÁÀÂÄÉÈÊËÍÌÎÏÓÒÔÖÚÙÛÜÑ]/.test(fit.lines[0] ?? '')) {
+      kicker.gap += Math.round(fit.size * 0.24);
+    }
   }
 
   // Gira o subtítulo.
@@ -226,14 +231,18 @@ export function buildTextBlock(
     r.gap = 0;
     rows.push(r);
   } else {
+    // Hora en su renglón y el recinto debajo, con la ciudad abreviada («CDMX»); el lugar nunca se parte en tres líneas:
+    // primero se intenta en un solo renglón (más chico) y solo si no cabe, en dos.
     const size = Math.round(30 * u);
     const timeRow = lineRows([texts.time], { ...placeStyle, size }, 0, WHITE, 0.82);
     timeRow.gap = Math.round(10 * u);
     rows.push(timeRow);
-    const fit = fitBlock(texts.place, 'medium', contentW, {
+    const place = compactPlace(texts.place);
+    const oneLine = measureText(place, { ...placeStyle, size: minPlace }) <= contentW;
+    const fit = fitBlock(place, 'medium', contentW, {
       maxSize: size,
       minSize: minPlace,
-      maxLines: 2,
+      maxLines: oneLine ? 1 : 2,
       tracking: placeStyle.tracking,
       leading: 1.4,
     });
@@ -755,7 +764,16 @@ export async function renderVariant(
       : planCover(src, focal, ratio, at, how);
   };
   const fullCover = coverOf(spec.ratio, focus, true);
-  const plan = planMode(src, fullCover, spec, { cutsText: cutsText(src, fullCover, printed) });
+  // Un retrato cuya cabeza ya toca el borde de arriba de la propia foto no da aire arriba en un cuadro de cartel
+  // (el cabello pegado o cortado): se compone, con la foto un poco más abajo sobre su fondo.
+  const thinHead =
+    spec.name !== 'icon' && !isGroup && Boolean(focal.face) && focal.face!.y < 0.12 * focal.face!.h;
+  // En los cuadros altos se fuerza la composición solo si el recorte ya no puede subir más; en los anchos la foto
+  // compuesta (la que lleva texto a un lado) baja por su cuenta, sin forzar la composición.
+  const noHeadroom = thinHead && spec.textSide === 'bottom' && fullCover.top <= 1;
+  const plan = planMode(src, fullCover, spec, {
+    cutsText: cutsText(src, fullCover, printed) || noHeadroom,
+  });
   const W = plan.width;
   const H = plan.height;
 
@@ -852,9 +870,12 @@ export async function renderVariant(
     if (spec.textSide === 'left') {
       /** Foto a la derecha del texto (y el fondo prolongado a la izquierda), con la región que empieza en `from`. */
       const rightOf = (from: number): Placement => {
+        // Con la cabeza pegada al borde de arriba de la foto, la foto baja un poco y el fondo llena el hueco.
         const region: Rect = titled
           ? { left: from, top: 0, width: W - from, height: H }
           : { left: 0, top: 0, width: W, height: H };
+        const padTop = thinHead ? Math.round(H * 0.05) : 0;
+        const box: Rect = { ...region, top: padTop, height: H - padTop };
         const cover = isGroup
           ? planGroupCover(
               src,
@@ -877,7 +898,7 @@ export async function renderVariant(
         const fill = cover.width * MAX_UPSCALE >= region.width && !cutsText(src, cover, printed);
         return fill && plan.mode === 'recorte'
           ? { region, crop: cover, layout: 'derecha', needsBackground: titled }
-          : fitPlacement(src, focal, region, {
+          : fitPlacement(src, focal, box, {
               // Sin título la foto va al centro del cuadro: ahí no hay texto a un lado que le quite el lugar.
               x: 0.5,
               y: 0,
@@ -900,22 +921,24 @@ export async function renderVariant(
     const regionH = titled
       ? clamp(Math.round((textRect?.top ?? H * 0.62) + H * 0.1), Math.round(H * 0.4), H)
       : H;
-    const region: Rect = { left: 0, top: 0, width: W, height: regionH };
+    // Cabeza pegada al borde de arriba de la propia foto: la foto baja un poco y el hueco de arriba lo llena el fondo.
+    const topPad = noHeadroom ? Math.round(H * 0.06) : 0;
+    const region: Rect = { left: 0, top: topPad, width: W, height: regionH - topPad };
     const cover = (isGroup ? planGroupCover : planCover)(
       src,
       focal,
-      W / regionH,
+      W / region.height,
       { x: 0.5, y: Math.max(0.3, focus.y) },
       { text: printed }
     );
     const fill = cover.width * MAX_UPSCALE >= W && !cutsText(src, cover, printed);
     return fill && plan.mode === 'recorte'
-      ? { region, crop: cover, layout: 'arriba', needsBackground: regionH < H }
+      ? { region, crop: cover, layout: 'arriba', needsBackground: region.height < H }
       : fitPlacement(
           src,
           focal,
           // Foto compuesta: se acomoda arriba del texto, ni pegada al borde ni perdida en el fondo.
-          { ...region, height: titled ? regionH : Math.round(H * 0.8) },
+          { ...region, height: titled ? region.height : Math.round(H * 0.8) - topPad },
           { x: 0.5, y: 0, vertical: 'upper' }
         );
   }

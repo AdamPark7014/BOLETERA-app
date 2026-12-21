@@ -257,6 +257,36 @@ describe('art-compose', () => {
     }
   });
 
+  it('una mayúscula con acento en el primer renglón del nombre no se encima con el rótulo de arriba', () => {
+    const wide = VARIANTS.find((v) => v.name === 'web')!;
+    const W = 1920;
+    const H = Math.round(W / wide.ratio);
+    const base = {
+      ...posterTexts(info),
+      kicker: 'DEPORTES',
+      subtitle: 'AMISTOSO',
+      guests: undefined,
+    };
+    const plain = buildTextBlock(
+      { ...base, headline: 'MEXICO VS ESTADOS UNIDOS' },
+      wide,
+      W,
+      H,
+      '#A68A6B',
+      false
+    );
+    const accented = buildTextBlock(
+      { ...base, headline: 'MÉXICO VS ESTADOS UNIDOS' },
+      wide,
+      W,
+      H,
+      '#A68A6B',
+      false
+    );
+    // El bloque con acento es más alto (el aire extra que le deja el acento arriba).
+    expect(accented.rect.height).toBeGreaterThan(plain.rect.height + 15);
+  });
+
   it('un logo con transparencia se compone sobre fondo liso, sin recortarlo', async () => {
     const png = await sharp({
       create: { width: 500, height: 500, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
@@ -548,6 +578,26 @@ describe('art-compose: nada oscurece una cabeza', () => {
     expect(Math.max(...l, ...r)).toBeLessThan(150); // oscuro: nunca compite con la foto
     const corner = await px(5, 5);
     expect(corner[0] + corner[1] + corner[2]).toBeLessThan(l[0] + l[1] + l[2]); // las orillas se oscurecen
+  });
+
+  it('un retrato con la cabeza pegada al borde de arriba se compone para dejarle aire en tarjeta y cartel', async () => {
+    const card = VARIANTS.find((v) => v.name === 'card')!;
+    const poster = VARIANTS.find((v) => v.name === 'poster')!;
+    // Cara grande cuyo cabello ya toca el borde de arriba de la propia foto (el caso de Alejandro Fernández).
+    const tight = await fixture(750, 1080, { x: 0.27, y: 0.03, w: 0.52, h: 0.52 });
+    const ctx = { ...tight, analysis: tight.analysis };
+    const web = VARIANTS.find((v) => v.name === 'web')!;
+    const tablet = VARIANTS.find((v) => v.name === 'tablet')!;
+    for (const spec of [card, poster, web, tablet]) {
+      const r = await renderVariant(ctx, spec, 'titled', info);
+      expect(r.mode).toBe('compuesto');
+      // La foto ya no empieza pegada al borde de arriba: queda aire sobre el cabello.
+      expect(r.photo!.top).toBeGreaterThan(r.height * 0.025);
+    }
+    // El mismo tamaño con aire de sobra arriba sigue siendo un recorte.
+    const roomy = await fixture(750, 1080, { x: 0.35, y: 0.2, w: 0.3, h: 0.25 });
+    const r2 = await renderVariant({ ...roomy, analysis: roomy.analysis }, card, 'titled', info);
+    expect(r2.mode).toBe('recorte');
   });
 
   it('el degradado de abajo arranca antes para cubrir lo que asoma junto al título, sin subir hasta una cabeza', () => {
