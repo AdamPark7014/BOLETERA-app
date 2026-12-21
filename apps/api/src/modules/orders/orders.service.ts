@@ -72,6 +72,13 @@ import type { OrderRequester } from './orders.dto';
 import { DEVICE_REQUIRED_CODE, issueDeviceToken, verifyDeviceToken } from './order-device';
 import { maskClabe } from './clabe';
 import { HoldsClaimedError, claimHolds, holdsInAnotherOrder } from './hold-claim';
+import {
+  holdIdsOfIntents,
+  normalizeEmail,
+  paymentActionFromIntent,
+  requestedHoldIds,
+  sameHoldSet,
+} from './order-resume';
 import { walletTicketFields } from './ticket-wallet-fields';
 
 initDefaultProviders();
@@ -208,6 +215,34 @@ function withoutAccessHashes<
   return safe;
 }
 
+/** Lo que hace falta de una orden para retomarla. */
+type ReplayableOrder = {
+  id: string;
+  publicId: string;
+  status: OrderStatus;
+  userId: string | null;
+  buyerEmail: string;
+  totalAmount: unknown;
+  subtotal: unknown;
+  fees: unknown;
+  taxAmount: unknown;
+  currency: unknown;
+  expiresAt: unknown;
+  accessTokenHash: string | null;
+  accessTokenAt: Date | null;
+  accessTokenPrevHash?: string | null;
+};
+
+/** Con qué se demuestra que quien pide es el dueño, y qué lugares pide. */
+type ResumeRequest = {
+  untrustedRequest?: boolean;
+  actorUserId?: string;
+  guestSessionId?: string;
+  buyerEmail: string;
+  holdIds?: string[];
+  items?: { holdIds: string[] }[];
+};
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -262,13 +297,18 @@ export class OrdersService {
      * de gerente en su propio controller, así que no se re-autorizan aquí.
      */
     untrustedRequest?: boolean;
+    /**
+     * Id de la sesión de invitado FIRMADA (header `x-session-id`, verificada en el controlador; nunca del cuerpo). Solo
+     * sirve para demostrar que quien pide es quien apartó los lugares al retomar una orden; ver order-resume.ts.
+     */
+    guestSessionId?: string;
   }) {
     const idempotencyKey = dto.idempotencyKey?.trim() || undefined;
     const clientSaleId = this.resolveClientSaleId(dto.posOps);
     const buyerName = dto.buyerName?.trim() || 'Cliente';
     if (idempotencyKey) {
       const replay = await this.findByIdempotencyKey(idempotencyKey);
-      if (replay) return replay;
+      if (replay) return this.replayResponse(replay, dto);
     }
 
     const event = await this.prisma.event.findUnique({
@@ -285,7 +325,7 @@ export class OrdersService {
     // dedupe key. Checked before holds so a replay does not burn inventory.
     if (clientSaleId) {
       const replay = await this.findByClientSaleId(event.organizationId, clientSaleId);
-      if (replay) return replay;
+      if (replay) return this.replayResponse(replay, dto);
     }
 
     const lineGroups = await this.resolveOrderLines(dto);
@@ -704,6 +744,9 @@ export class OrdersService {
     // Se devuelve una sola vez, en la respuesta de creación; en BD solo el hash.
     const accessToken = randomBytes(32).toString('base64url');
 
+    // Órdenes propias, PENDING y sin cobro iniciado que ocupan estos lugares: se reemplazan en la misma transacción.
+    const replaceable = await this.replaceableRivals(dto, holdIds);
+
     const openOrder = () =>
       this.prisma.$transaction(
         async (tx) => {
@@ -760,7 +803,14 @@ export class OrdersService {
 
           // Reclamo atómico de los apartados: si otra orden PENDING ya los tiene, esta transacción se
           // deshace entera (409) y no se llega a ninguna pasarela. Ver hold-claim.ts.
-          await claimHolds(tx, { orderId: created.id, eventId: event.id, holdIds });
+          await claimHolds(tx, {
+            orderId: created.id,
+            eventId: event.id,
+            holdIds,
+            replace: replaceable.size
+              ? (t, liveIds) => this.replacePendingOrders(t, liveIds, replaceable, created)
+              : undefined,
+          });
 
           // El intent se persiste también en la rama síncrona: antes solo
           // existía en la asíncrona, así que un reintento con la misma clave
@@ -824,10 +874,10 @@ export class OrdersService {
         const replay =
           (idempotencyKey ? await this.findByIdempotencyKey(idempotencyKey) : null) ||
           (clientSaleId ? await this.findByClientSaleId(event.organizationId, clientSaleId) : null);
-        if (replay) return replay;
+        if (replay) return this.replayResponse(replay, dto);
         throw new ConflictException('Ya existe una orden en curso con esa clave de idempotencia');
       }
-      if (e instanceof HoldsClaimedError) throw holdsInAnotherOrder();
+      if (e instanceof HoldsClaimedError) throw await this.conflictForHolds(e.rivalOrderId, dto);
       throw e;
     }
 
@@ -957,6 +1007,9 @@ export class OrdersService {
           metadata: {
             ...intentMetadata,
             intentId: intent.intentId,
+            // Para poder rehacer `paymentAction` al retomar la orden (order-resume.ts).
+            ...(intent.redirectUrl ? { redirectUrl: intent.redirectUrl } : {}),
+            ...(intent.reference ? { reference: intent.reference } : {}),
             ...(intent.metadata as object),
           },
         },
@@ -1240,6 +1293,256 @@ export class OrdersService {
     return this.prisma.order.findUnique({
       where: { id: existing.orderId },
       include: { items: { include: { tickets: true } }, payment: true },
+    });
+  }
+
+  /**
+   * Respuesta a una llave repetida. El `accessToken` solo existe en claro al crear, así que antes un reintento (el
+   * mismo comprador tras perder la respuesta, otra pestaña) recibía la orden pelada y no podía seguir; además la fila
+   * completa salía con la huella del enlace y los boletos de quien supiera la llave.
+   *
+   * - Llamador interno (taquilla): la orden de siempre, sin las huellas del enlace.
+   * - Petición pública con prueba de que es el mismo comprador: la misma respuesta que la creación, con credencial
+   *   nueva y cómo seguir pagando (`resumeForBuyer`).
+   * - Petición pública sin prueba (p. ej. solo conoce la llave): lo mínimo para saber en qué quedó, sin credencial.
+   */
+  private async replayResponse<T extends ReplayableOrder>(order: T, dto: ResumeRequest) {
+    if (!dto.untrustedRequest) return withoutAccessHashes(order);
+    const resumed = await this.resumeForBuyer(order, dto);
+    if (resumed) return resumed;
+    return {
+      id: order.id,
+      publicId: order.publicId,
+      status: order.status,
+      totalAmount: order.totalAmount,
+      subtotal: order.subtotal,
+      fees: order.fees,
+      taxAmount: order.taxAmount,
+      currency: order.currency,
+      expiresAt: order.expiresAt,
+      replayed: true,
+    };
+  }
+
+  /**
+   * ¿Quien pide es el dueño? Cuenta (la de la orden o la del mismo correo), o sesión de invitado firmada que apartó
+   * estos lugares MÁS el mismo correo. Conocer la llave de idempotencia, los ids de los lugares o el correo no basta.
+   */
+  private async isSameBuyer(order: ReplayableOrder, holdIds: string[], dto: ResumeRequest) {
+    if (dto.actorUserId) {
+      try {
+        await this.assertOrderAccess(order, { userId: dto.actorUserId });
+        return true;
+      } catch (e) {
+        if (!(e instanceof ForbiddenException)) throw e;
+      }
+    }
+    if (!dto.guestSessionId || !holdIds.length) return false;
+    if (normalizeEmail(dto.buyerEmail) !== normalizeEmail(order.buyerEmail)) return false;
+    const holds = await this.prisma.seatHold.findMany({
+      where: { id: { in: holdIds } },
+      select: { id: true, sessionId: true },
+    });
+    return (
+      holds.length === holdIds.length && holds.every((h) => h.sessionId === dto.guestSessionId)
+    );
+  }
+
+  /**
+   * Retoma una orden PENDING (o ya pagada) del mismo comprador: credencial NUEVA (rotación, la anterior vale 24 h),
+   * pase de este navegador y, si sigue esperando pago, cómo seguir. Misma forma que la respuesta de creación.
+   * `null` si no es la misma compra o no se comprobó que sea el dueño.
+   */
+  private async resumeForBuyer(
+    order: ReplayableOrder,
+    dto: ResumeRequest,
+    // La llave repetida exige la MISMA compra; el 409 de lugares ocupados solo exige que sea SU orden en curso.
+    opts: { sameHolds: boolean } = { sameHolds: true }
+  ) {
+    if (!dto.actorUserId && !dto.guestSessionId) return null; // sin nada con qué probarlo, ni se consulta
+    if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.COMPLETED) return null;
+    const intents = await this.prisma.paymentIntent.findMany({
+      where: { orderId: order.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    const orderHoldIds = holdIdsOfIntents(intents);
+    if (opts.sameHolds && !sameHoldSet(orderHoldIds, requestedHoldIds(dto))) return null;
+    if (!(await this.isSameBuyer(order, orderHoldIds, dto))) return null;
+
+    const { accessToken } = await this.mintShareLink(order.id);
+    const full = await this.prisma.order.findUnique({
+      where: { id: order.id },
+      include: { items: true, event: true },
+    });
+    if (!full) return null;
+    const open = intents.find((i) => paymentActionFromIntent(i));
+    const paymentAction =
+      order.status === OrderStatus.PENDING && open ? paymentActionFromIntent(open) : undefined;
+    return {
+      ...withoutAccessHashes(full),
+      accessToken,
+      deviceToken: issueDeviceToken(order.id).deviceToken,
+      ...(paymentAction ? { paymentAction } : {}),
+    };
+  }
+
+  /**
+   * ¿El comprador ya empezó a pagar esta orden? Lo que se VE en la base: un cobro completo, o una referencia/enlace de
+   * Banorte ya entregado (SPEI/OXXO/3DS: el dinero puede estar en camino aunque la pasarela aún no avise).
+   */
+  private paymentStartedInDb(
+    order: { paymentId: string | null },
+    intents: Array<{
+      provider: PaymentGateway;
+      status: PaymentStatus;
+      externalId: string | null;
+      metadata: unknown;
+    }>
+  ) {
+    if (order.paymentId) return true;
+    return intents.some((i) => {
+      if (i.status === PaymentStatus.COMPLETED) return true;
+      if (i.status !== PaymentStatus.PENDING || i.provider !== PaymentGateway.BANORTE) return false;
+      const meta = (i.metadata as { reference?: unknown; redirectUrl?: unknown } | null) ?? {};
+      return Boolean(meta.reference || meta.redirectUrl || i.externalId);
+    });
+  }
+
+  /**
+   * ANTES de la transacción (hay red): de las órdenes PENDING que ocupan estos lugares, cuáles se pueden reemplazar.
+   * Todas las condiciones juntas: (1) la orden es SUYA (misma prueba que retomar, sobre todos sus lugares); (2) en la
+   * base no hay cobro iniciado (`paymentStartedInDb`); (3) si es CentumPay, la pasarela dice que esa venta NO está
+   * pagada. Si no se puede comprobar (la pasarela no responde), NO se reemplaza: 409 con cómo retomarla.
+   * La transacción vuelve a comprobar (2) bajo candado; lo que aquí no se pueda verificar jamás se reemplaza.
+   */
+  private async replaceableRivals(dto: ResumeRequest, holdIds: string[]): Promise<Set<string>> {
+    const none = new Set<string>();
+    if (!dto.untrustedRequest || (!dto.actorUserId && !dto.guestSessionId) || !holdIds.length) {
+      return none;
+    }
+    const claimed = await this.prisma.seatHold.findMany({
+      where: { id: { in: holdIds }, orderId: { not: null } },
+      select: { orderId: true },
+    });
+    const ids = [...new Set(claimed.map((h) => h.orderId).filter((o): o is string => !!o))];
+    if (!ids.length) return none;
+    const rivals = await this.prisma.order.findMany({
+      where: { id: { in: ids }, status: OrderStatus.PENDING, paymentId: null },
+    });
+    const verified = new Set<string>();
+    for (const rival of rivals) {
+      if (!isWebLikeChannel(rival.channel)) continue; // una venta de taquilla no se reemplaza desde el comprador
+      const intents = await this.prisma.paymentIntent.findMany({ where: { orderId: rival.id } });
+      if (this.paymentStartedInDb(rival, intents)) continue;
+      const rivalHolds = holdIdsOfIntents([...intents].sort((a, b) => +b.createdAt - +a.createdAt));
+      if (!(await this.isSameBuyer(rival, [...new Set([...holdIds, ...rivalHolds])], dto)))
+        continue;
+      if (!(await this.centumNotPaid(intents))) continue;
+      verified.add(rival.id);
+    }
+    return verified;
+  }
+
+  /** CentumPay: ninguna de sus ventas abiertas está pagada. Sin respuesta de la pasarela = no comprobado = false. */
+  private async centumNotPaid(
+    intents: Array<{
+      provider: PaymentGateway;
+      status: PaymentStatus;
+      externalId: string | null;
+      metadata: unknown;
+    }>
+  ) {
+    for (const intent of intents) {
+      if (intent.provider !== PaymentGateway.CENTUMPAY || intent.status !== PaymentStatus.PENDING)
+        continue;
+      if (!intent.externalId) continue; // la venta nunca llegó a crearse en la pasarela: no hay nada que cobrar
+      const accountId = (intent.metadata as { gatewayAccountId?: unknown } | null)
+        ?.gatewayAccountId;
+      if (!this.gateways || typeof accountId !== 'string') return false;
+      try {
+        const found = await this.gateways.accountForWebhook(accountId);
+        if (!found) return false;
+        const result = await this.gateways.provider.capture(
+          intent.externalId,
+          undefined,
+          found.account
+        );
+        if (result.success) return false; // ya la pagaron: el cobro existe, la orden no se toca
+      } catch {
+        return false; // no se pudo verificar: se protege el dinero, no el trámite
+      }
+    }
+    return true;
+  }
+
+  /**
+   * DENTRO de la transacción de la orden nueva: cancela las órdenes PENDING verificadas por `replaceableRivals`, con
+   * candado de fila y la comprobación de «sin cobro iniciado» repetida. Sus intents NO se tocan: si el comprador paga
+   * esa venta vieja de todos modos, la conciliación la encuentra, `completeOrder` ve la orden CANCELLED y la deja en
+   * PENDING_REFUND con `payment.late_settlement` (dinero a devolver, con rastro, nunca perdido).
+   */
+  private async replacePendingOrders(
+    tx: Prisma.TransactionClient,
+    liveIds: string[],
+    verified: Set<string>,
+    replacedBy: { id: string; publicId: string }
+  ) {
+    if (!liveIds.every((id) => verified.has(id))) return false;
+    await tx.$queryRaw`SELECT id FROM "Order" WHERE id IN (${Prisma.join(liveIds)}) ORDER BY id FOR UPDATE`;
+    const orders = await tx.order.findMany({ where: { id: { in: liveIds } } });
+    const intents = await tx.paymentIntent.findMany({ where: { orderId: { in: liveIds } } });
+    for (const o of orders) {
+      if (o.status !== OrderStatus.PENDING) return false;
+      if (
+        this.paymentStartedInDb(
+          o,
+          intents.filter((i) => i.orderId === o.id)
+        )
+      )
+        return false;
+    }
+    const cancelled = await tx.order.updateMany({
+      where: { id: { in: liveIds }, status: OrderStatus.PENDING, paymentId: null },
+      data: { status: OrderStatus.CANCELLED },
+    });
+    if (cancelled.count !== liveIds.length) return false;
+    for (const o of orders) {
+      await tx.auditEvent.create({
+        data: {
+          action: 'order.replaced',
+          entityType: 'Order',
+          entityId: o.id,
+          organizationId: o.organizationId,
+          metadata: {
+            publicId: o.publicId,
+            replacedByOrderId: replacedBy.id,
+            replacedByPublicId: replacedBy.publicId,
+            previousTotal: Number(o.totalAmount),
+            reason: 'buyer_changed_payment',
+            note: 'Cancelada porque el mismo comprador la reabrió con otro método, meses o cupón. Si llega un pago a esta orden queda en PENDING_REFUND (payment.late_settlement).',
+          },
+        },
+      });
+    }
+    return true;
+  }
+
+  /**
+   * 409 de «esos lugares ya están en otra orden». A quien se comprueba que es el dueño de esa orden se le da con qué
+   * retomarla (`resume`); a cualquier otro, solo que elija otros lugares: nada de la orden ajena.
+   */
+  private async conflictForHolds(rivalOrderId: string, dto: ResumeRequest) {
+    if (!dto.actorUserId && !dto.guestSessionId) return holdsInAnotherOrder();
+    const rival = await this.prisma.order.findUnique({ where: { id: rivalOrderId } });
+    const resumed = rival ? await this.resumeForBuyer(rival, dto, { sameHolds: false }) : null;
+    if (!resumed) return holdsInAnotherOrder();
+    return holdsInAnotherOrder({
+      publicId: resumed.publicId,
+      status: resumed.status,
+      expiresAt: resumed.expiresAt,
+      accessToken: resumed.accessToken,
+      deviceToken: resumed.deviceToken,
+      ...(resumed.paymentAction ? { paymentAction: resumed.paymentAction } : {}),
     });
   }
 

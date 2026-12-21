@@ -45,7 +45,7 @@ function build(opts: {
     },
     order: {
       updateMany: jest.fn(async (_args: { where: unknown; data: unknown }) => ({ count: 1 })),
-      findFirst: jest.fn(async () => opts.rivalOrder ?? null),
+      findMany: jest.fn(async () => (opts.rivalOrder ? [{ id: opts.rivalOrder.id }] : [])),
     },
     paymentIntent: {
       updateMany: jest.fn(),

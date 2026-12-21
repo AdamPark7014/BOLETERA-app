@@ -48,9 +48,11 @@ function fakeTx(opts: { holds: Hold[]; orders?: Array<{ id: string; status: stri
       ),
     },
     order: {
-      findFirst: jest.fn(
-        async ({ where }: { where: { id: { in: string[] }; status: string } }) =>
-          orders.find((o) => where.id.in.includes(o.id) && o.status === where.status) ?? null
+      findMany: jest.fn(async ({ where }: { where: { id: { in: string[] }; status: string } }) =>
+        orders
+          .filter((o) => where.id.in.includes(o.id) && o.status === where.status)
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map((o) => ({ id: o.id }))
       ),
     },
   };
@@ -120,7 +122,7 @@ describe('claimHolds', () => {
     });
     await call(tx, ['a'], 'o2');
     expect(holds[0].orderId).toBe('o2');
-    expect(tx.order.findFirst).not.toHaveBeenCalled();
+    expect(tx.order.findMany).not.toHaveBeenCalled();
   });
 
   it('apartado vencido, liberado o convertido: no se reclama (hay que elegir de nuevo)', async () => {

@@ -145,6 +145,8 @@ async function bootstrap() {
       'X-Forwarded-For',
       // Pase del teléfono confirmado para ver los boletos (orders/order-device.ts).
       'X-Bt-Device',
+      // Sesión de invitado firmada: prueba de quién retoma una orden (orders/order-resume.ts).
+      'X-Session-Id',
     ],
   });
 

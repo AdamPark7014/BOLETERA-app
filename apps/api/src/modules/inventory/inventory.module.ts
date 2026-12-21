@@ -29,6 +29,8 @@ import { OnsaleOpsController } from './onsale-ops.controller';
     OnsaleOpsService,
   ],
   exports: [
+    // OrdersController verifica la sesión de invitado FIRMADA para comprobar que quien retoma una orden es su dueño.
+    GuestSessionService,
     WaitingRoomService,
     InventoryService,
     BuyerRiskService,

@@ -22,6 +22,7 @@ import type { Response } from 'express';
 import { parseSalesChannel } from '../../common/sales-channel';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
+import { GuestSessionService } from '../inventory/guest-session.service';
 import { PaymentService } from '../payment/payment.service';
 import { BuyerSelfServiceService } from './buyer-self-service.service';
 import { CreateOrderDto, RefundPayoutClabeDto, type OrderRequester } from './orders.dto';
@@ -42,8 +43,24 @@ export class OrdersController {
     private orders: OrdersService,
     private selfService: BuyerSelfServiceService,
     private payments: PaymentService,
-    private devices: OrderDeviceService
+    private devices: OrderDeviceService,
+    private guests: GuestSessionService
   ) {}
+
+  /**
+   * Sesión de invitado FIRMADA del header `x-session-id` (la misma con la que se apartaron los lugares). Una sesión
+   * ausente, sin firma (un id elegido por el cliente) o inválida no prueba nada: no rompe la compra, solo no sirve
+   * para retomar una orden (ver order-resume.ts).
+   */
+  private signedGuestSession(raw?: string): string | undefined {
+    if (!raw) return undefined;
+    try {
+      const verified = this.guests.verify(raw);
+      return verified?.signed ? verified.id : undefined;
+    } catch {
+      return undefined; // firma falsa o vencida: sin prueba, no es un error de la compra
+    }
+  }
 
   @Post()
   @UseGuards(OptionalJwtAuthGuard)
@@ -52,7 +69,8 @@ export class OrdersController {
     @Request() req: OptionalAuthRequest,
     @Headers('x-channel') channelHeader?: string,
     @Headers('idempotency-key') idempotencyKey?: string,
-    @Headers('x-forwarded-for') forwardedFor?: string
+    @Headers('x-forwarded-for') forwardedFor?: string,
+    @Headers('x-session-id') sessionHeader?: string
   ) {
     // `x-channel` es telemetría, no autorización: el servicio degrada a WEB si
     // no hay personal autenticado detrás. El cajero sale del token, así que
@@ -65,6 +83,7 @@ export class OrdersController {
       actorRole: req.user?.role,
       channel: requestedChannel,
       untrustedRequest: true,
+      guestSessionId: this.signedGuestSession(sessionHeader),
       idempotencyKey,
       ipAddress: forwardedFor?.split(',')[0]?.trim(),
     });

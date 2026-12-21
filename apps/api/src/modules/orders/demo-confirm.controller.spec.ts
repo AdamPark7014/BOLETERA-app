@@ -36,6 +36,7 @@ describe('POST /orders/:publicId/demo-confirm', () => {
       orders as unknown as OrdersService,
       {} as BuyerSelfServiceService,
       payments as unknown as PaymentService,
+      {} as never,
       {} as never
     );
     return { controller, payments, orders };

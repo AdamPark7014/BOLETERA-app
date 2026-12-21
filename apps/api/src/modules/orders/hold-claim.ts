@@ -14,7 +14,10 @@ import { HoldStatus, OrderStatus, Prisma } from '@prisma/client';
  * El reclamo vale solo mientras la orden que lo hizo siga PENDING:
  *  - pago rechazado (FAILED), orden cancelada o vencida: otra orden puede tomarlos (otra tarjeta, otra compra);
  *  - hold vencido, liberado o convertido: ya no es ACTIVE, nada que reclamar;
- *  - la misma orden puede volver a reclamarlos (reintento de tarjeta, mismo hold).
+ *  - la misma orden puede volver a reclamarlos (reintento de tarjeta, mismo hold);
+ *  - el comprador que cambia método, meses o cupón con los mismos lugares no se queda atrapado hasta el vencimiento:
+ *    `replace` (ver `OrdersService.replacePendingOrders`) cancela la orden vieja EN ESTA transacción, solo si se
+ *    comprobó que es suya y que no hay pago en curso ni capturado; si no, 409.
  */
 
 /** Código estable del 409: web y apps deciden por él, no por el texto. */
@@ -52,7 +55,16 @@ export function holdsInAnotherOrder(resume?: Record<string, unknown>) {
  */
 export async function claimHolds(
   tx: Prisma.TransactionClient,
-  p: { orderId: string; eventId: string; holdIds: string[] }
+  p: {
+    orderId: string;
+    eventId: string;
+    holdIds: string[];
+    /**
+     * Órdenes PENDING que ocupan estos lugares: devuelve `true` si las canceló todas dentro de esta transacción.
+     * Sin esto (o con `false`) el reclamo falla con 409.
+     */
+    replace?: (tx: Prisma.TransactionClient, liveOrderIds: string[]) => Promise<boolean>;
+  }
 ): Promise<void> {
   const ids = [...new Set(p.holdIds)].sort();
   if (!ids.length) return;
@@ -72,11 +84,20 @@ export async function claimHolds(
     ...new Set(rows.map((r) => r.orderId).filter((o): o is string => !!o && o !== p.orderId)),
   ];
   if (rivals.length) {
-    const live = await tx.order.findFirst({
+    const live = await tx.order.findMany({
       where: { id: { in: rivals }, status: OrderStatus.PENDING },
       select: { id: true },
+      orderBy: { id: 'asc' },
     });
-    if (live) throw new HoldsClaimedError(live.id);
+    if (live.length) {
+      const replaced = p.replace
+        ? await p.replace(
+            tx,
+            live.map((o) => o.id)
+          )
+        : false;
+      if (!replaced) throw new HoldsClaimedError(live[0]!.id);
+    }
   }
   await tx.seatHold.updateMany({ where: { id: { in: ids } }, data: { orderId: p.orderId } });
 }
