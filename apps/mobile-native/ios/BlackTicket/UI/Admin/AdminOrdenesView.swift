@@ -1038,6 +1038,8 @@ struct AdminOrdenReembolsoAccion: View {
                 titulo: "Solicitar reembolso", estilo: .texto, icono: "arrow.uturn.backward",
                 cargando: cargando, peligro: true, accion: solicitar)
                 .disabled(deshabilitado)
+                // El estilo de texto no se apaga solo al deshabilitarse: se atenúa a mano (salvo mientras gira).
+                .opacity(deshabilitado && !cargando ? 0.5 : 1)
             Text("Antes de enviarla te pedimos confirmar. El dinero se devuelve desde el portal de pagos.")
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.tintaSuave)
@@ -1063,6 +1065,7 @@ struct AdminOrdenCancelarAccion: View {
                 titulo: "Cancelar la orden", estilo: .texto, icono: "ph_x_circle",
                 cargando: cargando, peligro: true, accion: solicitar)
                 .disabled(deshabilitado)
+                .opacity(deshabilitado && !cargando ? 0.5 : 1)
             Text("La orden no se cobró: al cancelarla, sus boletos quedan libres. Si ya se pagó, pide el reembolso.")
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.tintaSuave)

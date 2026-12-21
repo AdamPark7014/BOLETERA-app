@@ -23,6 +23,8 @@ struct TaquillaCorteView: View {
     /// La venta cuyas acciones se están viendo. Salen en una hoja de acciones al pie, no en un menú que se abre encima de la fila
     /// y tapa lo que se quiere leer (capturas iPhone, ronda 1).
     @State private var ventaConAcciones: TaquillaVentaReciente?
+    /// Aparte de la venta: al cerrarse la hoja la venta se queda, y el título no parpadea a «Esta venta».
+    @State private var accionesVisibles = false
 
     /// Cambia cuando cambia la cuenta o el turno: el ciclo de refresco vuelve a empezar.
     private var claveTarea: String {
@@ -76,10 +78,7 @@ struct TaquillaCorteView: View {
         .hojaDarBoleto($boletoParaDar, servicio: caja.servicio, terminalId: caja.terminal?.id)
         .confirmationDialog(
             TaquillaCorteV2.tituloDeAcciones(ventaConAcciones, hora: ventaConAcciones.map { (v: TaquillaVentaReciente) -> String in Formato.hora(iso: v.creada) }),
-            isPresented: Binding<Bool>(
-                get: { ventaConAcciones != nil },
-                set: { (visible: Bool) in if !visible { ventaConAcciones = nil } }
-            ),
+            isPresented: $accionesVisibles,
             titleVisibility: .visible,
             presenting: ventaConAcciones
         ) { (venta: TaquillaVentaReciente) in
@@ -547,6 +546,7 @@ struct TaquillaCorteView: View {
     private func menuDeVenta(_ venta: TaquillaVentaReciente, colores: BtColores) -> some View {
         Button {
             ventaConAcciones = venta
+            accionesVisibles = true
         } label: {
             IconoBT("ph_dots_three_vertical", tam: 24)
                 .foregroundStyle(colores.text2)
@@ -632,7 +632,7 @@ extension Text {
     }
 }
 
-/// Botón de una acción final y neutra («Cerrar caja»): superficie 4 con letra clara. No usa el oro (que es de la acción
+/// Botón de una acción final y neutra («Cerrar caja»): pastilla clara con letra oscura (ver `TaquillaEstiloNeutro`). No usa el oro (que es de la acción
 /// principal de cada pantalla), ni el verde (que dice «bien») ni el rojo (que dice «peligro»). Apagado se ve como contorno
 /// con letra apagada, nunca como un relleno gris que parezca roto.
 @MainActor
@@ -653,7 +653,8 @@ struct TaquillaBotonNeutro: View {
         } label: {
             HStack(spacing: BtEspacio.s2) {
                 if cargando {
-                    ProgressView().tint(colores.text1)
+                    // La pastilla es clara (`text1`): el giro va oscuro, no claro sobre claro.
+                    ProgressView().tint(colores.canvas)
                 } else if let icono {
                     IconoBT(icono, tam: 20)
                 }
