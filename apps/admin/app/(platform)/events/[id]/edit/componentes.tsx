@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type FocusEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -147,7 +148,7 @@ export type EstadoBarra = {
  */
 export function BarraAccion({ estado, children }: { estado: EstadoBarra; children: ReactNode }) {
   return (
-    <div className={own.barra}>
+    <div className={own.barra} data-barra-accion="">
       <p
         className={own.barraEstado}
         data-tono={estado.tono}
@@ -162,6 +163,26 @@ export function BarraAccion({ estado, children }: { estado: EstadoBarra; childre
       <div className={own.barraAcciones}>{children}</div>
     </div>
   );
+}
+
+/**
+ * Al enfocar un campo, que no quede debajo de la barra pegada (con el teclado del teléfono abierto la pantalla es
+ * baja): sube la página lo justo para que termine 12 px arriba de la barra, sin sacar su inicio de la vista.
+ * Va en `onFocusCapture` de la página; las pestañas de Artistas y Tipos quedan cubiertas porque cuelgan de ella.
+ */
+export function campoSobreLaBarra(evento: FocusEvent<HTMLElement>) {
+  const campo = evento.target;
+  if (!campo.matches('input, select, textarea')) return;
+  // Un cuadro después: el teclado todavía está acomodando el visor.
+  window.requestAnimationFrame(() => {
+    const barra = document.querySelector<HTMLElement>('[data-barra-accion]');
+    if (!barra || !campo.isConnected) return;
+    const b = barra.getBoundingClientRect();
+    const c = campo.getBoundingClientRect();
+    if (b.height === 0 || c.height === 0) return;
+    const sube = Math.min(c.bottom - (b.top - 12), c.top - 8);
+    if (c.top < b.bottom && sube > 0) window.scrollBy({ top: sube, behavior: 'auto' });
+  });
 }
 
 /** Diálogo nativo (`<dialog>`): capa superior, foco atrapado y Escape cierran sin código extra. */

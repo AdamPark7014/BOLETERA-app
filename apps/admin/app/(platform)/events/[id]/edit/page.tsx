@@ -47,6 +47,7 @@ import {
   Dialogo,
   FilaInterruptor,
   Tarjeta,
+  campoSobreLaBarra,
   useBordesDeTira,
   type EstadoBarra,
 } from './componentes';
@@ -688,7 +689,7 @@ function EditBody() {
   const imagenActual = readString(eventRow.bannerImage) ?? readString(eventRow.image);
 
   return (
-    <div className={own.pagina}>
+    <div className={own.pagina} onFocusCapture={campoSobreLaBarra}>
       <CabezaEdicion
         event={hub.event}
         eventId={id}

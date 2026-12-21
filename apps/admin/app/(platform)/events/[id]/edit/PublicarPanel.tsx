@@ -50,7 +50,8 @@ function checkTarget(
 function plainDetail(check: PublishCheck): string | undefined {
   if (!check.detail) return undefined;
   if (/[A-Z]{3,}_[A-Z_]{3,}|metadata\./.test(check.detail)) return undefined;
-  return check.detail;
+  // El servidor nombra el campo técnico; para quien edita es la explicación de la pestaña Datos.
+  return check.detail.replace(/\s*\(capacityExplanation\)/, ' en la pestaña Datos');
 }
 
 function plainMessage(check: PublishCheck): string {

@@ -5,14 +5,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { V4Button } from '@boletera/ui';
 import { Dialogo } from './componentes';
 
+type Destino = { tipo: 'enlace'; href: string } | { tipo: 'atras' };
+
 /**
- * Avisa antes de perder lo que se tecleó y no se guardó: al cerrar o recargar la pestaña (aviso del navegador) y al
- * tocar cualquier enlace del panel que saque de esta pantalla (cuadro propio con «Seguir editando» / «Salir sin guardar»).
+ * Avisa antes de perder lo que se tecleó y no se guardó: al cerrar o recargar la pestaña (aviso del navegador), al
+ * tocar cualquier enlace del panel que saque de esta pantalla y al volver con «atrás» (cuadro propio con
+ * «Seguir editando» / «Salir sin guardar»).
  */
 export function useAvisoSalida(hayCambios: boolean) {
   const router = useRouter();
-  const [destino, setDestino] = useState<string | null>(null);
+  const [destino, setDestino] = useState<Destino | null>(null);
   const liberado = useRef(false);
+  // Entrada de historial que se agrega una sola vez para poder atajar «atrás» (queda en la misma dirección).
+  const centinela = useRef(false);
 
   useEffect(() => {
     if (!hayCambios) return;
@@ -46,12 +51,24 @@ export function useAvisoSalida(hayCambios: boolean) {
       if (url.pathname === window.location.pathname) return;
       evento.preventDefault();
       evento.stopPropagation();
-      setDestino(`${url.pathname}${url.search}${url.hash}`);
+      setDestino({ tipo: 'enlace', href: `${url.pathname}${url.search}${url.hash}` });
+    };
+    // «Atrás»: el navegador retrocede a la copia de esta misma pantalla; se vuelve a poner el centinela y se pregunta.
+    if (!centinela.current) {
+      centinela.current = true;
+      window.history.pushState(window.history.state, '', window.location.href);
+    }
+    const alVolver = () => {
+      if (liberado.current) return;
+      window.history.pushState(window.history.state, '', window.location.href);
+      setDestino({ tipo: 'atras' });
     };
     window.addEventListener('beforeunload', antesDeCerrar);
+    window.addEventListener('popstate', alVolver);
     document.addEventListener('click', alTocar, true);
     return () => {
       window.removeEventListener('beforeunload', antesDeCerrar);
+      window.removeEventListener('popstate', alVolver);
       document.removeEventListener('click', alTocar, true);
     };
   }, [hayCambios]);
@@ -61,7 +78,9 @@ export function useAvisoSalida(hayCambios: boolean) {
     const adonde = destino;
     liberado.current = true;
     setDestino(null);
-    if (adonde) router.push(adonde);
+    if (adonde?.tipo === 'enlace') router.push(adonde.href);
+    // Dos pasos atrás: el centinela y la copia de esta pantalla.
+    else if (adonde?.tipo === 'atras') window.history.go(centinela.current ? -2 : -1);
   }, [destino, router]);
 
   const dialogo =

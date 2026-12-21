@@ -1061,6 +1061,22 @@
   .cabezaAcciones {
     justify-content: flex-start;
   }
+  // Desde aquí el marco pone la barra de módulos abajo (tablet y teléfono): la acción va justo encima.
+  .barra {
+    bottom: 80px;
+  }
+  .pagina :is(input, select, textarea, button, a) {
+    scroll-margin-bottom: 210px;
+  }
+}
+// Teléfono acostado: la barra de módulos del marco se compacta y la nuestra baja con ella.
+@media (max-width: 1100px) and (max-height: 500px) {
+  .barra {
+    bottom: 62px;
+  }
+  .pagina :is(input, select, textarea, button, a) {
+    scroll-margin-bottom: 190px;
+  }
 }
 @media (max-width: 720px) {
   .pagina {
@@ -1125,9 +1141,8 @@
       justify-self: start;
     }
   }
-  // Sobre la barra de abajo del teléfono, con la acción a todo lo ancho que deje el texto.
+  // La acción ocupa todo el ancho que deje el texto.
   .barra {
-    bottom: 76px;
     padding: 12px 16px;
   }
   .barraAcciones {
