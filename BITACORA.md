@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 01:15 (México) · claude-code (capturas iPhone) · Ola 6: 4 corridas de capturas con el flujo actual del 3D, Editar evento, Equipo, Sala y Accesos
+
+- **Qué:** capturador `8d02a1cb` corrido sobre main `815e4ce9`, variante «noche», cuatro corridas en éxito: comprador 50738953912 (46 PNG), compra 50738963332 (6), admin+promotor 50738973287 (88), taquilla 50738983121 (37). PNG en `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\ios-ronda1\w6-*`; defectos en `LISTA.md` (OLA 6).
+- **Lo importante:** «Editar evento» ya no cierra la sesión del Admin; el 3D dibuja en ficha, mapa completo, con asiento y desde el asiento; al cerrar el mapa la ficha no vuelve a dibujar el 3D (cae al cartel con aviso); la hoja con total y «Comprar» no reaparece tras «Vista general»; textos y botones tapados por la barra inferior en pago y taquilla.
+- **Pendiente:** arreglar lo anterior en la app; huecos del capturador (`desde-tu-asiento-siguiente`/`mirar-atras`, `cobro-exito*`) para la próxima corrida. No se lanzaron más corridas (orden de coordinación).
+
 ## 21-12-2026, 00:15 (México) · claude-code (coordinación en la laptop) · Diseño nuevo de apps y web enseñado a Adam; 3D en tiempo real en rehechura
 
 - **Enseñado (no programado):** galería privada «Black Ticket · diseño nuevo» con 8 pantallas de apps, iconos por módulo, tienda, panel y taquilla, claro y oscuro, y Boaventura antes y ahora. Fuentes en `apps-2026-12-20\sistema-v4\` (apps, `tokens.css`, `SISTEMA.md`) y `apps-2026-12-20\web-v4\`; la galería se genera con `avance\v4.py`. Autocalificación: cerca de 8/10.
