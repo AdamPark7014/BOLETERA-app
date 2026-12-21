@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Interfaz de TAQUILLA (punto de venta en caja): Vender, Entregar, Corte y Perfil.
 ///
-/// La raíz de la app la pone con `.conPiel(.taquilla)` (la piel ámbar de antes); esta capa la cambia por la v2 (Noche por
-/// omisión, Marfil si se elige: `conPielDeTaquilla`), igual que la Puerta. La raíz de la app no se toca.
+/// Esta capa le pone su piel (Marfil por omisión, Noche si se eligió: `conPielDeTaquilla`). La raíz de la app ya no le pone una piel
+/// fija (la ámbar y oscura de antes): con ella el reloj de la barra de estado salía blanco sobre el fondo marfil.
 @MainActor
 struct TaquillaRaizView: View {
     init() {}

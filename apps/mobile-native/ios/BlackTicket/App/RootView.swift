@@ -82,7 +82,9 @@ struct RootView: View {
             // El promotor se pone su piel v4 (Marfil/Noche/Automática, `conPielDePromotor()`): una piel fija aquí no le dejaba seguir al teléfono.
             PromotorRaizView()
         case .taquilla:
-            TaquillaRaizView().conPiel(.taquilla)
+            // La taquilla se pone sola su piel (Marfil por omisión, Noche si se eligió: `conPielDeTaquilla()` en `TaquillaRaizView`).
+            // Con una piel fija aquí, que es la ámbar y oscura de antes, el reloj de la barra de estado salía blanco sobre el fondo marfil.
+            TaquillaRaizView()
         case .puerta:
             PuertaRaizView().conPiel(.puerta)
         }
