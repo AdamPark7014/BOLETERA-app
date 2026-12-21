@@ -74,6 +74,7 @@ import mx.boletera.mobile.ui.mapa.FaseMapa
 import mx.boletera.mobile.ui.mapa.MapaUi
 import mx.boletera.mobile.ui.comprador.BarraComprador
 import mx.boletera.mobile.ui.comprador.RielComprador
+import mx.boletera.mobile.ui.comprador.urlImagen
 import mx.boletera.mobile.ui.comprador.boletosDeHoy
 import mx.boletera.mobile.ui.comprador.quitarChip
 import mx.boletera.mobile.ui.comprador.recientesCon
@@ -91,6 +92,7 @@ import mx.boletera.mobile.ui.v4.V4PerfilCartel
 import mx.boletera.mobile.ui.v4.V4PerfilLogica
 import mx.boletera.mobile.ui.v4.V4PerfilScreen
 import mx.boletera.mobile.ui.v4.V4CartelDeReventa
+import mx.boletera.mobile.ui.v4.V4EntradaComprador
 import mx.boletera.mobile.ui.v4.V4HojaDeTransferencia
 import mx.boletera.mobile.ui.v4.V4TransferenciasScreen
 import mx.boletera.mobile.ui.v4.V4ResultadoDePago
@@ -222,6 +224,11 @@ private fun RaizApp(initialIntent: Intent?) {
     val avisoContrasenaQuitada by vm.avisoContrasenaQuitada.collectAsState()
     val vencida by vm.sesionVencida.collectAsState()
     val codigo by vm.codigo.collectAsState()
+    // Los carteles de la cartelera real para la portada de Entrar (la cartelera es pública: llega antes de entrar).
+    val catalogoDeEntrada by vm.catalogo.collectAsState()
+    val cartelesDeEntrada = remember(catalogoDeEntrada.events) {
+        catalogoDeEntrada.events.mapNotNull { urlImagen(it.image, BuildConfig.WEB_BASE_URL, 480) }.distinct().take(9)
+    }
     val olvideEnviado by vm.olvideEnviado.collectAsState()
     // El arranque con la placa se ve una vez por apertura, solo si no hay sesión (con sesión se abre directo en la app).
     var arranqueVisto by rememberSaveable { mutableStateOf(false) }
@@ -270,7 +277,8 @@ private fun RaizApp(initialIntent: Intent?) {
             } else if (!arranqueVisto && codigo.pendiente == null && vencida == null) {
                 SplashMarca { arranqueVisto = true }
             } else {
-                EntradaComprador(
+                V4EntradaComprador(
+                    carteles = cartelesDeEntrada,
                     ui = authUi,
                     codigo = codigo,
                     olvideEnviado = olvideEnviado,

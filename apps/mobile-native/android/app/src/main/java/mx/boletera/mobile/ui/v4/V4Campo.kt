@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.VisualTransformation
@@ -46,6 +48,12 @@ fun V4Campo(
     acciones: KeyboardActions = KeyboardActions.Default,
     transformacion: VisualTransformation = VisualTransformation.None,
     fin: (@Composable () -> Unit)? = null,
+    /** Para llevar el foco al campo desde fuera (el primero con falta, al tocar el botón). */
+    enfoque: FocusRequester? = null,
+    /** Se llama al salir del campo: quien llama marca «ya lo tocó» y recién entonces enseña el error. */
+    alPerderEnfoque: (() -> Unit)? = null,
+    /** Frase de apoyo bajo el campo; con un error, el error la reemplaza. */
+    ayuda: String? = null,
 ) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
@@ -63,7 +71,13 @@ fun V4Campo(
             keyboardOptions = teclado,
             keyboardActions = acciones,
             visualTransformation = transformacion,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { enfocado = it.isFocused },
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (enfoque != null) Modifier.focusRequester(enfoque) else Modifier)
+                .onFocusChanged {
+                    if (enfocado && !it.isFocused) alPerderEnfoque?.invoke()
+                    enfocado = it.isFocused
+                },
             decorationBox = { interno ->
                 val borde = when {
                     error != null -> c.bad
@@ -89,5 +103,6 @@ fun V4Campo(
             },
         )
         if (error != null) Text(error, color = c.bad, style = V4Letra.Meta, modifier = Modifier.padding(top = 6.dp))
+        else if (ayuda != null) Text(ayuda, color = c.tx3, style = V4Letra.Meta, modifier = Modifier.padding(top = 6.dp))
     }
 }

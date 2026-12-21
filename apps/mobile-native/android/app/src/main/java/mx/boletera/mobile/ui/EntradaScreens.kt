@@ -658,7 +658,7 @@ private fun PantallaCrear(
 
 /** Reloj de la pantalla: se relee cada segundo para las cuentas regresivas. */
 @Composable
-private fun ahoraCadaSegundo(): Long {
+internal fun ahoraCadaSegundo(): Long {
     val ahora by produceState(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
@@ -669,7 +669,7 @@ private fun ahoraCadaSegundo(): Long {
 }
 
 /** Abre la app de correo (no un destinatario): el usuario va a leer el código. */
-private fun abrirApp(contexto: android.content.Context) {
+internal fun abrirApp(contexto: android.content.Context) {
     val intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { contexto.startActivity(intent) }
@@ -982,4 +982,4 @@ private fun PantallaSesionVencida(
 }
 
 /** Color estable por correo para el avatar de la sesión vencida (los mismos tonos del perfil). */
-private fun colorDeCorreo(correo: String): Color = colorDeAvatar(correo.lowercase().hashCode())
+internal fun colorDeCorreo(correo: String): Color = colorDeAvatar(correo.lowercase().hashCode())
