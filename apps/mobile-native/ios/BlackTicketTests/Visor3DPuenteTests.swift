@@ -149,6 +149,38 @@ final class Visor3DPuenteTests: XCTestCase {
         XCTAssertEqual(PuenteVisor3D.jsCargar, "btVisor.cargarJson(json)")
         XCTAssertEqual(PuenteVisor3D.jsRecentrar, "btVisor.recentrar()")
         XCTAssertEqual(PuenteVisor3D.jsMirarAtras, "btVisor.mirarAtras()")
+        XCTAssertEqual(PuenteVisor3D.jsIrAlVecino(-1), "btVisor.irAlVecino(-1)")
+        XCTAssertEqual(PuenteVisor3D.jsIrAlVecino(1), "btVisor.irAlVecino(1)")
+        XCTAssertEqual(PuenteVisor3D.jsIrAlVecino(5), "btVisor.irAlVecino(1)", "Cualquier paso positivo es «siguiente»")
+        XCTAssertEqual(PuenteVisor3D.jsIrAlVecino(-3), "btVisor.irAlVecino(-1)")
+    }
+
+    func testLeeLosVecinosLibresDelAsiento() {
+        XCTAssertEqual(
+            PuenteVisor3D.leerEvento(#"{"tipo":"vecinos","asientoId":"B-2","anterior":"B-1","siguiente":null}"#),
+            .vecinos(asientoId: "B-2", anterior: "B-1", siguiente: nil)
+        )
+        XCTAssertEqual(
+            PuenteVisor3D.leerEvento(#"{"tipo":"vecinos","asientoId":"B-2","anterior":null,"siguiente":"B-5"}"#),
+            .vecinos(asientoId: "B-2", anterior: nil, siguiente: "B-5")
+        )
+        XCTAssertNil(PuenteVisor3D.leerEvento(#"{"tipo":"vecinos","anterior":"B-1"}"#), "Sin asiento no hay a quién ponerle vecinos")
+    }
+
+    @MainActor
+    func testLosVecinosLlegadosDeLaPaginaSeGuardanYSeSueltanAlCambiarDeAsiento() {
+        let control = ControlVisor3D()
+        control.recibir(.modo(.seat, asientoId: "B-2"))
+        control.recibir(.vecinos(asientoId: "B-2", anterior: "B-1", siguiente: "B-5"))
+        XCTAssertEqual(control.vecinos, VecinosVisor3D(asientoId: "B-2", anterior: "B-1", siguiente: "B-5"))
+        // La página mueve la vista al vecino: hasta que mande los nuevos, los de antes no valen.
+        control.recibir(.modo(.seat, asientoId: "B-5"))
+        XCTAssertNil(control.vecinos)
+        control.recibir(.vecinos(asientoId: "B-5", anterior: "B-2", siguiente: nil))
+        XCTAssertEqual(control.vecinos?.siguiente, nil)
+        XCTAssertEqual(control.vecinos?.anterior, "B-2")
+        control.recibir(.modo(.orbit, asientoId: nil))
+        XCTAssertNil(control.vecinos, "Fuera de «Desde tu asiento» no hay vecinos")
     }
 
     func testLosNumerosSalenComoEnAndroid() {

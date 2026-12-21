@@ -63,6 +63,11 @@ export type EventoVisor =
       seleccionado: boolean;
     }
   | { tipo: 'modo'; modo: Modo; asientoId: string | null }
+  /**
+   * En «Desde tu asiento»: los asientos LIBRES de al lado en la misma fila (el anterior y el siguiente; `null` = ya no hay de ese
+   * lado). Sale con cada cambio de asiento, así la app enciende o apaga «Asiento anterior / siguiente» sin preguntar.
+   */
+  | { tipo: 'vecinos'; asientoId: string; anterior: string | null; siguiente: string | null }
   | { tipo: 'calidad'; calidad: Calidad; motivo: 'automatica' | 'app' }
   | { tipo: 'error'; codigo: string; mensaje: string }
   | { tipo: 'sinWebGL'; motivo: string }
@@ -71,4 +76,4 @@ export type EventoVisor =
   /** El lienzo tiene píxeles con luz por primera vez: ya se ve algo (a diferencia de `listo`, que solo dice que hay lienzo). */
   | { tipo: 'primerCuadro'; ms: number; detalle: string };
 
-export const VERSION_PUENTE = '1.0.0';
+export const VERSION_PUENTE = '1.1.0';

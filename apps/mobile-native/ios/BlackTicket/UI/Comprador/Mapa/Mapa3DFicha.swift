@@ -247,15 +247,6 @@ extension EventoModelo {
         )
     }
 
-    /// El asiento de al lado en su fila (`paso` −1 anterior, +1 siguiente), para pasar de uno a otro en «Desde tu asiento».
-    func vecinoDeAsiento(_ id: String, paso: Int) -> String? {
-        guard let sitio = ubicarAsiento(id), let zonas = zonasMapa,
-              let a = zonas.zonas[sitio.zona].seccion.asientos else { return nil }
-        guard let j = VecinosDeAsiento.vecino(filas: a.filas, numeros: a.numeros, palcos: a.palcos, desde: sitio.indice, paso: paso),
-              j >= 0, j < a.ids.count else { return nil }
-        return a.ids[j]
-    }
-
     /// Abre el 3D (plano → 3D). `desdeAsiento` entra directo a esa butaca.
     func abrir3D(api: ApiComprador, oscuro: Bool, desdeAsiento: String? = nil) {
         vista3D.abrir(
@@ -379,7 +370,6 @@ struct Mapa3DDeFicha: View {
         let alEvento: (EventoVisor3D) -> Void = { (e: EventoVisor3D) in modelo.atender3D(e) }
         let alSalirAlPlano: () -> Void = { vista.elegirPlano() }
         let alFallar: (String, String) -> Void = { (codigo: String, _: String) in vista.caerAlPlano(codigo: codigo) }
-        let vecino: (String, Int) -> String? = { (actual: String, paso: Int) -> String? in modelo.vecinoDeAsiento(actual, paso: paso) }
         let gestos: GestosVisor3D = alto == nil ? .siempre : .tocarParaExplorar
         let conAsientos: Bool = !modelo.asientosElegidos.isEmpty
         var visor = Visor3D(datos: datos, control: vista.control)
@@ -389,7 +379,6 @@ struct Mapa3DDeFicha: View {
         visor.pausado = !visible
         visor.alSalirAlPlano = alSalirAlPlano
         visor.alFallar = alFallar
-        visor.vecinoDeAsiento = vecino
         return visor
     }
 

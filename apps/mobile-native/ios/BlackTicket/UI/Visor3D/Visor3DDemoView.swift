@@ -56,6 +56,7 @@ struct Visor3DDemoView: View {
         case let .listo(asientos, zonas, calidad, ms): return "Listo: \(asientos) asientos, \(zonas) zonas, calidad \(calidad.rawValue), \(ms) ms"
         case let .calidad(calidad, automatica): return "Calidad: \(calidad.rawValue)\(automatica ? " (bajó sola)" : "")"
         case let .modo(modo, _): return "Modo: \(modo.rawValue)"
+        case let .vecinos(_, anterior, siguiente): return "Vecinos libres: \(anterior == nil ? "no" : "sí") / \(siguiente == nil ? "no" : "sí")"
         case let .error(codigo, mensaje): return "Error \(codigo): \(mensaje)"
         case let .sinWebGL(motivo): return "Sin WebGL: \(motivo)"
         case let .puente(version): return "Puente \(version)"

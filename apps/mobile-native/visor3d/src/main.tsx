@@ -10,7 +10,7 @@
 import './diagnostico';
 import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Venue3DViewer } from '@boletera/venue-3d';
+import { Venue3DViewer, findAvailableNeighbor } from '@boletera/venue-3d';
 import { configureTextBuilder } from 'troika-three-text';
 import fuenteRotulos from '../fuentes/Archivo-SemiBold-latin.ttf';
 import './pagina.css';
@@ -147,6 +147,29 @@ export interface BtVisor {
   recentrar(): void;
   /** En la vista desde el asiento: voltea hacia atrás (el mismo botón de la web, ya sin su barra). */
   mirarAtras(): void;
+  /**
+   * El id del asiento LIBRE más cercano al de ahora en su fila (`paso` −1 anterior, +1 siguiente), saltando lo vendido, apartado o
+   * bloqueado; `null` si ya no hay de ese lado. `desde` (opcional): otro asiento de partida (por omisión, el de «Desde tu asiento»).
+   * No mueve nada: solo contesta. Los asientos que la persona ya eligió cuentan como libres.
+   */
+  vecinoDisponible(paso: number, desde?: string | null): string | null;
+  /** Pasa la vista «Desde tu asiento» al vecino libre de `paso` (ver `vecinoDisponible`). `true` si se movió; con `false` no pasa nada. */
+  irAlVecino(paso: number): boolean;
+}
+
+/** Contesta qué asientos libres tiene al lado `id` (lo que la app necesita para encender o apagar sus dos botones). */
+function vecinosDe(id: string): { anterior: string | null; siguiente: string | null } {
+  const asientos = estado.preparado?.asientos ?? [];
+  return {
+    anterior: findAvailableNeighbor(asientos, id, -1, estado.seleccion),
+    siguiente: findAvailableNeighbor(asientos, id, 1, estado.seleccion),
+  };
+}
+
+/** Avisa a la app cuáles son los vecinos libres del asiento desde el que se mira (solo en «Desde tu asiento»). */
+function avisarVecinos(): void {
+  if (estado.modo !== 'seat' || !estado.asientoId) return;
+  emitir({ tipo: 'vecinos', asientoId: estado.asientoId, ...vecinosDe(estado.asientoId) });
 }
 
 const btVisor: BtVisor = {
@@ -169,6 +192,7 @@ const btVisor: BtVisor = {
     }
     poner({ modo, asientoId: id });
     emitir({ tipo: 'modo', modo, asientoId: id });
+    avisarVecinos();
   },
   resaltarZona: (id) => reprepararConLoDeAhora({ zonaResaltada: id }),
   calidad(calidad) {
@@ -189,6 +213,22 @@ const btVisor: BtVisor = {
       "[data-chrome='off'] > [role='toolbar'] button"
     );
     boton?.click();
+  },
+  vecinoDisponible(paso, desde) {
+    const id = desde ?? estado.asientoId;
+    if (!id || !estado.preparado) return null;
+    return findAvailableNeighbor(estado.preparado.asientos, id, paso, estado.seleccion);
+  },
+  irAlVecino(paso) {
+    const destino = btVisor.vecinoDisponible(paso);
+    if (!destino || estado.modo !== 'seat') {
+      avisarVecinos();
+      return false;
+    }
+    poner({ asientoId: destino });
+    emitir({ tipo: 'modo', modo: 'seat', asientoId: destino });
+    avisarVecinos();
+    return true;
   },
 };
 

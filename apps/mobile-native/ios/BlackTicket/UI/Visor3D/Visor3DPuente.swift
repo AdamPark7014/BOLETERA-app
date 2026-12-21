@@ -174,6 +174,9 @@ enum EventoVisor3D: Equatable {
     /// `zonaId` es el id de la oferta de su zona (o de la sección si no hay oferta); `seleccionado` es cómo queda el asiento.
     case asientoTocado(id: String, etiqueta: String, fila: String, zonaId: String, zona: String, precio: Double?, seleccionado: Bool)
     case modo(ModoVisor3D, asientoId: String?)
+    /// En «Desde tu asiento»: los asientos LIBRES de al lado en la misma fila (`nil` = ya no hay de ese lado). Sale con cada cambio de
+    /// asiento: la barra enciende o apaga «Asiento anterior / siguiente» con esto, sin recalcular nada en la app.
+    case vecinos(asientoId: String, anterior: String?, siguiente: String?)
     /// Cambió la calidad: la pidió la app o el visor la bajó solo porque el teléfono no daba los cuadros.
     case calidad(CalidadVisor3D, automatica: Bool)
     case error(codigo: String, mensaje: String)
@@ -249,6 +252,8 @@ enum PuenteVisor3D {
     static func jsSeleccion(_ ids: [String]) -> String { "btVisor.seleccion(\(lista(ids)))" }
     static let jsRecentrar = "btVisor.recentrar()"
     static let jsMirarAtras = "btVisor.mirarAtras()"
+    /// Pasa «Desde tu asiento» al asiento LIBRE de al lado (`paso` −1 anterior, +1 siguiente): lo salta lo vendido o apartado.
+    static func jsIrAlVecino(_ paso: Int) -> String { "btVisor.irAlVecino(\(paso < 0 ? -1 : 1))" }
 
     // MARK: Eventos
 
@@ -289,6 +294,10 @@ enum PuenteVisor3D {
         case "modo":
             guard let modo = ModoVisor3D(rawValue: cadena(o, "modo")) else { return nil }
             return .modo(modo, asientoId: o["asientoId"] as? String)
+        case "vecinos":
+            let id = cadena(o, "asientoId")
+            guard !id.isEmpty else { return nil }
+            return .vecinos(asientoId: id, anterior: o["anterior"] as? String, siguiente: o["siguiente"] as? String)
         case "calidad":
             guard let c = CalidadVisor3D(rawValue: cadena(o, "calidad")) else { return nil }
             return .calidad(c, automatica: cadena(o, "motivo") == "automatica")

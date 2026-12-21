@@ -20,6 +20,13 @@ enum FaseVisor3D: Equatable {
     case fallo(codigo: String, mensaje: String)
 }
 
+/// Los asientos libres de al lado del que se mira en «Desde tu asiento».
+struct VecinosVisor3D: Equatable {
+    let asientoId: String
+    let anterior: String?
+    let siguiente: String?
+}
+
 enum GestosVisor3D {
     /// El visor se queda con el arrastre y el pellizco (pantalla completa, hoja del mapa).
     case siempre
@@ -33,6 +40,8 @@ final class ControlVisor3D: ObservableObject {
     @Published private(set) var fase: FaseVisor3D = .cargando
     @Published private(set) var modo: ModoVisor3D = .orbit
     @Published private(set) var asientoId: String?
+    /// Los asientos libres de al lado del de «Desde tu asiento» (lo dice la página con cada cambio); `nil` fuera de esa vista o mientras llega.
+    @Published private(set) var vecinos: VecinosVisor3D?
     @Published private(set) var calidad: CalidadVisor3D = .media
     @Published private(set) var capa: CapaVisor3D = .zonas
     /// Sube con cada «reintentar»: la vista web se arma de nuevo.
@@ -54,6 +63,7 @@ final class ControlVisor3D: ObservableObject {
     func verDesdeAsiento(_ asientoId: String) {
         modo = .seat
         self.asientoId = asientoId
+        vecinos = nil
         ejecutar(PuenteVisor3D.jsModo(.seat, asientoId: asientoId))
     }
 
@@ -61,8 +71,13 @@ final class ControlVisor3D: ObservableObject {
     func verRecinto() {
         modo = .orbit
         asientoId = nil
+        vecinos = nil
         ejecutar(PuenteVisor3D.jsModo(.orbit, asientoId: nil))
     }
+
+    /// «Asiento anterior» (−1) o «siguiente» (+1) en «Desde tu asiento»: el asiento LIBRE de al lado en la misma fila. La página mueve
+    /// la cámara y avisa el asiento nuevo y sus vecinos; no se cambia nada aquí hasta que lo diga.
+    func irAlVecino(_ paso: Int) { ejecutar(PuenteVisor3D.jsIrAlVecino(paso)) }
 
     func resaltarZona(_ id: String?) { ejecutar(PuenteVisor3D.jsResaltarZona(id)) }
 
@@ -165,7 +180,10 @@ final class ControlVisor3D: ObservableObject {
             DiagnosticoVisor3D.compartido.anotar("[app] la página avisó listo: \(asientos) asientos, \(zonas) zonas, calidad \(calidad.rawValue), \(ms) ms")
         case let .modo(modo, asientoId):
             self.modo = modo
+            if self.asientoId != asientoId || modo != .seat { vecinos = nil }
             self.asientoId = asientoId
+        case let .vecinos(asientoId, anterior, siguiente):
+            vecinos = VecinosVisor3D(asientoId: asientoId, anterior: anterior, siguiente: siguiente)
         case let .calidad(calidad, _):
             self.calidad = calidad
         case let .error(codigo, mensaje):
@@ -221,9 +239,6 @@ struct Visor3D: View {
     /// La salida al plano cuando el 3D no abre o tarda: SIN pintar el segmentado «Plano · 3D» (la pantalla dueña ya lo tiene
     /// arriba del visor, como la ficha). Si `alVerPlano` existe, ese manda.
     var alSalirAlPlano: (() -> Void)? = nil
-    /// En «Desde tu asiento»: el id del asiento vecino en la misma fila (`paso` = −1 anterior, +1 siguiente), o `nil` si ya
-    /// no hay. Con él, la barra del visor ofrece «Asiento anterior» y «Asiento siguiente».
-    var vecinoDeAsiento: ((_ actual: String, _ paso: Int) -> String?)? = nil
     /// Si no es `nil`, la pantalla dueña se encarga del fallo: cuando el 3D no abre o se ve en negro, este se llama (con el código y el
     /// mensaje del fallo) y ella pasa sola al plano con un aviso; el visor no pinta su propio respaldo.
     var alFallar: ((_ codigo: String, _ mensaje: String) -> Void)? = nil
@@ -255,8 +270,7 @@ struct Visor3D: View {
                     puedeVerDesdeAsiento: (puedeVerDesdeAsiento ?? !datos.seleccion.isEmpty) || ultimoAsiento != nil || control.modo == .seat,
                     alVerDesdeAsiento: {
                         if let id = control.asientoId ?? ultimoAsiento ?? datos.seleccion.last { control.verDesdeAsiento(id) }
-                    },
-                    vecino: vecinoDeAsiento
+                    }
                 )
             }
         }
@@ -522,7 +536,6 @@ private struct BarraVisor3D: View {
     let alSoltar: () -> Void
     let puedeVerDesdeAsiento: Bool
     let alVerDesdeAsiento: () -> Void
-    let vecino: ((String, Int) -> String?)?
 
     var body: some View {
         Group {
@@ -555,14 +568,13 @@ private struct BarraVisor3D: View {
                         PildoraVidrio(titulo: "Vista general", icono: "ph_map_trifold", colores: colores, activa: true)
                     }
                     .buttonStyle(.plain)
-                    if let vecino, let actual = control.asientoId {
-                        let anterior = vecino(actual, -1)
-                        let siguiente = vecino(actual, 1)
-                        BotonRedondoVidrio(icono: "ph_caret_left", descripcion: "Asiento anterior", colores: colores, habilitado: anterior != nil) {
-                            if let anterior { control.verDesdeAsiento(anterior) }
+                    // Los vecinos son LIBRES (los vendidos o apartados se saltan) y los calcula la página, igual que en Android.
+                    if let v = control.vecinos, v.asientoId == control.asientoId {
+                        BotonRedondoVidrio(icono: "ph_caret_left", descripcion: "Asiento libre anterior", colores: colores, habilitado: v.anterior != nil) {
+                            control.irAlVecino(-1)
                         }
-                        BotonRedondoVidrio(icono: "ph_caret_right", descripcion: "Asiento siguiente", colores: colores, habilitado: siguiente != nil) {
-                            if let siguiente { control.verDesdeAsiento(siguiente) }
+                        BotonRedondoVidrio(icono: "ph_caret_right", descripcion: "Asiento libre siguiente", colores: colores, habilitado: v.siguiente != nil) {
+                            control.irAlVecino(1)
                         }
                     }
                     BotonRedondoVidrio(icono: "ph_arrow_u_up_left", descripcion: "Mirar atrás", colores: colores) { control.mirarAtras() }

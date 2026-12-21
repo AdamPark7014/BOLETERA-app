@@ -12,3 +12,5 @@ export {
   sectionColor,
 } from './bowlLayout';
 export type { BowlSeat, LaidOutSeat, SectionPlate, LayoutSceneExtras } from './bowlLayout';
+export { findAvailableNeighbor, seatNumber } from './seatNeighbor';
+export type { SeatNeighborInput } from './seatNeighbor';
