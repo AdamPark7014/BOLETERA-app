@@ -3,6 +3,32 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 20:30 (México) · claude-code (agente «acceso») · Google y Apple en las apps según lo que dice el servidor; baja de cuenta sin callejón; Entrar legible en Marfil y con letra grande
+
+Encargo del coordinador (Adam: «intenté entrar con google y falló bien raro»). Producción ya tiene `GOOGLE_CLIENT_IDS` y `APPLE_AUDIENCES`, pero su API es
+una versión anterior que NO manda `social` en `/app/config`: la regla quedó así (corregida por el coordinador a las 20:15): `false` = el botón se esconde,
+`true` = sale, SIN el dato (servidor anterior, respuesta rara o sin red) = sale, y si el intento responde 503 `SOCIAL_LOGIN_NOT_CONFIGURED` se esconde en esa
+sesión y se dice «Entra con tu correo: te mandamos un código». Sin señal = sale con el aviso normal de sin conexión.
+- **API** (`07117d77`): `GET /app/config` suma `social: { google, apple }` (solo booleanos, nunca identificadores) según las audiencias configuradas
+  (`isSocialProviderConfigured` en `auth/social-token.verifier.ts`; `app-config.ts`). Pruebas `app-config/acceso-social.spec.ts` (64 pruebas con los
+  vecinos, tipos y lint limpios). SIN publicar: producción corre una API anterior que no lo manda y las apps ya lo toleran.
+- **iOS** (`07117d77`, `ea201d42`): `DisponibilidadSocial` (UI/Auth/ProveedoresSociales.swift) guarda lo último que dijo el servidor y reintenta a los 3 y 8 s; el
+  botón de Apple ya no sale «siempre»; sin botones tampoco hay «o» ni hueco; el 503 esconde el botón y ofrece el correo. Eliminar cuenta: si el proveedor con
+  que entró no está, ofrece el código al correo (antes «solo soporte»). **Cambio de prueba deliberado:** dos pruebas de `EliminarCuentaTests` que exigían
+  «solo soporte» ahora exigen «código al correo». Nuevas: `AccesoSocialDisponibleTests`. Además, `AuthFlujoView` fuerza la piel Noche: con Marfil elegido el
+  título y los textos de Entrar caían oscuros sobre el fondo negro (capturas `antes-ios`, letra máxima Marfil).
+- **Android** (`07117d77`, `ea201d42`): `ConfigSocial`/`parseConfigSocial`/`googleVisible`/`RecuerdoSocial` (data/VersionDeApp.kt), `AppViewModel` lee `social` de
+  `app/config` con reintentos y recuerda lo último; `BajaCuentaViewModel` lo lee al abrir la hoja; Google no atendido en la baja pasa a «código al correo»
+  (`FlujoBaja.alGoogleNoDisponible`, `actualizarGoogleDisponible`), nuevo `ResultadoGoogle.Falla.noAtendido`; mensajes de Google «Entra con tu correo».
+  `MarcoEntrada` (Entrar del comprador): con letra grande o poco alto toda la página se desplaza y el botón ya no queda fijo tapando el correo.
+  Pruebas nuevas `AccesoSocialDisponibleTest` (21 casos).
+- **PASO 0:** `.github/workflows/android-build.yml` (`aee0cf13`, luego `4a6be8c6`: una corrida por commit para que los agentes no se cancelen entre sí; igual en
+  `ios-build.yml`, `ea201d42`). Corrida Android verde: 50713861441 (compila y pasa las pruebas unitarias en `4a6be8c6`); la de `ea201d42` es 50714409470.
+- iOS: corrida `ios-build.yml` de `ea201d42` = 50714425179 (macOS, ~45 min); sin ella no se sabe si el Swift nuevo compila. La anterior 50713512681 se cancelaron entre agentes.
+- **Pendiente / no probado:** nada se vio en pantalla (sin Mac ni emulador): Entrar en Marfil, el botón fijo en Android con letra 2.0, la hoja de baja con Google
+  escondido. Falta configurar la pantalla de consentimiento de Google (sigue en «Prueba») y probar con una cuenta real en un teléfono. Apple 4.8: si se ofrece
+  Google debe ofrecerse Apple; producción ya tiene las dos variables. Publicar la API con `social` queda para el siguiente lote con el sí de Adam.
+
 ## 20-12-2026, 20:05 (México) · claude-code · prioridad: las apps; Google y Apple diagnosticados; segunda pasada de las webs (sin publicar)
 
 Adam (19:41): «métele mucho a las apps… en diseño y en funciones son un menos 10 de 10… todo encimado, todo feo, sin mapas 3D… intenté entrar con
