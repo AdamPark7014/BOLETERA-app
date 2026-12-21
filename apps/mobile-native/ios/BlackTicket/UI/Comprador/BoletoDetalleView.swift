@@ -76,6 +76,13 @@ struct BoletoDetalleView: View {
     private var usaV4: Bool {
         piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && !enHorizontal && !Adaptable.esLetraGrande(tamano)
     }
+    /// El diseño v4 en tableta y con el teléfono acostado (maqueta 93): el boleto a la izquierda; a la derecha, los boletos de la compra,
+    /// las acciones y los datos. Letra de accesibilidad: la pantalla de siempre.
+    private var usaV4Ancho: Bool {
+        piel.v2 && !Adaptable.esLetraGrande(tamano) && !(V4InicioContenido.aplica(ancho: medidas.ancho) && !enHorizontal)
+    }
+    /// Cualquiera de los dos v4: la barra del sistema se esconde y el fondo es el del sistema nuevo.
+    private var conCromoV4: Bool { usaV4 || usaV4Ancho }
     private var ladoDelCodigo: CGFloat { enHorizontal ? 150 : (piel.v2 ? 300 : 240) }
 
     init(modelo: BoletosModelo, eventoId: String, boletoInicial: String? = nil, accionInicial: AccionAlAbrirBoleto? = nil) {
@@ -110,7 +117,13 @@ struct BoletoDetalleView: View {
     var body: some View {
         Group {
             if let cartera {
-                if usaV4 { contenidoV4(cartera) } else { contenido(cartera) }
+                if usaV4 {
+                    contenidoV4(cartera)
+                } else if usaV4Ancho {
+                    contenidoV4Ancho(cartera)
+                } else {
+                    contenido(cartera)
+                }
             } else {
                 EstadoVacioView(
                     icono: "ticket.fill",
@@ -123,10 +136,10 @@ struct BoletoDetalleView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
+        .background((conCromoV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
         // v4: la barra de arriba es propia (atrás, «Boleto 1 de 2» y su zona); se esconde la del sistema y se conserva el gesto de volver.
-        .toolbar((usaV4 && cartera != nil) ? Visibility.hidden : Visibility.visible, for: .navigationBar)
-        .background { if usaV4 { HabilitarGestoDeVolver() } }
+        .toolbar((conCromoV4 && cartera != nil) ? Visibility.hidden : Visibility.visible, for: .navigationBar)
+        .background { if conCromoV4 { HabilitarGestoDeVolver() } }
         // El boleto va a pantalla completa (el QR en la fila de la puerta): sin la barra de pestañas de abajo.
         .ocultaBarraInferior()
         // El nombre del evento ya va grande en la cabecera (en vertical): la barra solo dice qué pantalla es (COMP-08);
@@ -1079,5 +1092,218 @@ extension BoletoDetalleView {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: Diseño v4 en tableta y con el teléfono acostado (maqueta 93)
+
+extension BoletoDetalleView {
+    func contenidoV4Ancho(_ cartera: Wallet) -> some View {
+        let lista: [WalletTicket] = boletos
+        let actual: Int = lista.firstIndex(where: { (b: WalletTicket) -> Bool in b.id == seleccion }) ?? 0
+        let subtitulo: String = boletoActual.map { (b: WalletTicket) -> String in
+            V4BoletoLogica.ubicacionCorta(celdas: CompradorBoletosLogica.celdas(de: b), respaldo: b.ubicacion)
+        } ?? ""
+        let derecha: CGFloat = min(max(medidas.ancho * 0.44, 380), 520)
+        let izquierda: CGFloat = max(280, medidas.ancho - derecha - 2 * V4Espacio.margen - V4Espacio.s5)
+        return HStack(alignment: .top, spacing: V4Espacio.s5) {
+            ScrollView {
+                if let boleto = boletoActual {
+                    tarjetaV4(boleto, cartera, ancho: min(izquierda, 460))
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, V4Espacio.s6)
+                }
+            }
+            .scrollIndicators(.hidden)
+            .frame(maxWidth: .infinity)
+            VStack(spacing: 0) {
+                V4BoletoBarra(
+                    titulo: BoletoLegible.titulo(numero: actual + 1, de: lista.count), subtitulo: subtitulo,
+                    alVolver: { cerrar() })
+                ScrollView {
+                    VStack(spacing: V4Espacio.s4) {
+                        if let boleto = boletoActual {
+                            avisos(boleto, cartera)
+                            if lista.count > 1 {
+                                listaDeBoletosV4(lista)
+                            }
+                            accionesAnchoV4(boleto, cartera)
+                            V4BoletoDetalles(boleto: boleto, folio: boleto.orderPublicId)
+                        }
+                    }
+                    .padding(.top, V4Espacio.s2)
+                    .padding(.bottom, V4Espacio.s8)
+                }
+                .scrollIndicators(.hidden)
+            }
+            .frame(width: derecha)
+        }
+        .padding(.horizontal, V4Espacio.margen)
+        .padding(.top, V4Espacio.s2)
+    }
+
+    /// La tarjeta del boleto elegido (la misma del carrusel del teléfono), al ancho que dé el panel.
+    private func tarjetaV4(_ boleto: WalletTicket, _ cartera: Wallet, ancho: CGFloat) -> some View {
+        let evento: WalletEvent = cartera.event
+        let ficha: EventoCatalogo? = V4InicioLogica.evento(id: evento.id, en: modelo.catalogo)
+        let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone)
+        let respaldo: String? = ficha?.image ?? modelo.imagen(de: evento)
+        let modo: V4PortadaModo = V4InicioBoletoLogica.modoDePortada(artwork: ficha?.artwork, imagen: respaldo)
+        let fuente: V4ArteFuente = fuenteDeLaPortadaV4(ficha, respaldo: respaldo, modo: modo)
+        let credito: V4CreditoDeArte? = {
+            guard modo == .foto, let texto = ficha?.artwork?.creditoVisible else { return nil }
+            return V4CreditoDeArte(texto: texto, url: ficha?.artwork?.enlaceDelCredito)
+        }()
+        return V4BoletoTarjeta(
+            datos: V4BoletoDatos(
+                boleto: boleto, eventId: evento.id, titulo: evento.title,
+                fecha: V4InicioBoletoLogica.fechaYHora(Formato.fecha(evento.startsAt), zona: zona),
+                recinto: CompradorLogica.recintoCorto(evento.venue), modo: modo, fuente: fuente, glifo: V4Imagen.glifo(ficha),
+                credito: credito, celdas: CompradorBoletosLogica.celdas(de: boleto), ubicacion: boleto.ubicacion,
+                titular: titular(de: boleto), sincronizada: modelo.sincronizada,
+                alEditarTitular: accionEditarTitular(boleto, cartera)),
+            ancho: ancho
+        )
+    }
+
+    /// «Boletos de esta compra»: uno por fila, con su zona, fila y asiento y a nombre de quién está. El que se toca pasa a la tarjeta.
+    private func listaDeBoletosV4(_ lista: [WalletTicket]) -> some View {
+        let c: V4Colores = piel.v4
+        return V4Tarjeta(relleno: V4Espacio.s4) {
+            VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                Text("Boletos de esta compra")
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx2)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(lista.enumerated()), id: \.element.id) { (indice: Int, boleto: WalletTicket) in
+                    let celdas: [CeldaBoleto] = CompradorBoletosLogica.celdas(de: boleto)
+                    let asiento: String? = celdas.first(where: { (celda: CeldaBoleto) -> Bool in celda.etiqueta == "Asiento" })?.valor
+                    let ubicacion: String = V4BoletoLogica.ubicacionCorta(celdas: celdas, respaldo: boleto.ubicacion)
+                    let detalle: String = asiento.map { (a: String) -> String in ubicacion + " · Asiento " + a } ?? ubicacion
+                    let elegido: Bool = boleto.id == seleccion
+                    Button {
+                        Haptica.toque(.light)
+                        seleccion = boleto.id
+                    } label: {
+                        HStack(spacing: V4Espacio.s3) {
+                            V4Glifo("qr-code", .relleno, tam: 22)
+                                .foregroundStyle(c.onInk)
+                                .frame(width: 48, height: 48)
+                                .background(RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous).fill(c.ink))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(BoletoLegible.titulo(numero: indice + 1, de: lista.count))
+                                    .font(V4Rol.fuerte.font)
+                                    .foregroundStyle(c.tx)
+                                Text(detalle)
+                                    .font(V4Rol.meta.font)
+                                    .foregroundStyle(c.tx2)
+                                    .lineLimit(2)
+                            }
+                            Spacer(minLength: V4Espacio.s2)
+                            Text(titular(de: boleto))
+                                .font(V4Rol.meta.font)
+                                .foregroundStyle(c.tx3)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .padding(V4Espacio.s2)
+                        .frame(maxWidth: .infinity, minHeight: V4Espacio.toque + V4Espacio.s2, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(elegido ? c.bg2 : Color.clear))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
+                                .strokeBorder(elegido ? c.goldText : Color.clear, lineWidth: 1.5)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
+                    }
+                    .buttonStyle(V4EstiloPulsado())
+                    .accessibilityLabel(BoletoLegible.titulo(numero: indice + 1, de: lista.count) + ", " + detalle)
+                    .accessibilityAddTraits(elegido ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    /// Transferir y Reventa en píldoras que se reparten el ancho, y debajo, en una lista, lo que en el teléfono va en «Más» (repartir,
+    /// calendario, reenviar, PDF). Mismas reglas y mismas hojas que `accionesV4`.
+    private func accionesAnchoV4(_ boleto: WalletTicket, _ cartera: Wallet) -> some View {
+        let c: V4Colores = piel.v4
+        let activo: Bool = boleto.esUtilizable
+        let permitido: PermisoTransferir = permiso(de: boleto)
+        let resumen = BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion)
+        let yaPaso: Bool = CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt)
+        let folio: String? = boleto.orderPublicId
+        let paraCalendario: EventoParaCalendario? = (activo && !yaPaso) ? RecordatoriosLogica.paraCalendario(cartera.event) : nil
+        let repartibles: [BoletoParaRepartir] = yaPaso ? [] : boletosParaRepartir()
+        return VStack(spacing: V4Espacio.s3) {
+            HStack(spacing: V4Espacio.s3) {
+                Button {
+                    Haptica.toque(.light)
+                    hoja = .transferir(resumen)
+                } label: {
+                    V4PildoraDeAccion(titulo: "Transferir", clave: "transferencias", glifo: "arrows-left-right", color: V4Modulos.turquesa, ajuste: .flexible)
+                }
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.96))
+                .disabled(!activo || permitido != .permitida)
+                .accessibilityLabel("Transferir")
+                Button {
+                    Haptica.toque(.light)
+                    hoja = .reventa(resumen)
+                } label: {
+                    V4PildoraDeAccion(titulo: "Reventa", clave: "reventa", glifo: "tag", color: V4Modulos.esmeralda, ajuste: .flexible)
+                }
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.96))
+                .disabled(!activo || yaPaso || estaOfrecido(permitido))
+                .accessibilityLabel("Poner en reventa")
+            }
+            if activo && (repartibles.count >= 2 || paraCalendario != nil || folio != nil) {
+                V4Tarjeta(relleno: 0) {
+                    VStack(spacing: 0) {
+                        if repartibles.count >= 2 {
+                            filaDeListaV4("Repartir boletos", glifo: "users", peso: .relleno, c) {
+                                hoja = .repartir(evento: cartera.event.title, boletos: repartibles)
+                            }
+                        }
+                        if let eventoCal = paraCalendario {
+                            filaDeListaV4("Añadir al calendario", glifo: "calendar-plus", peso: .relleno, c) {
+                                hoja = .calendario(eventoCal)
+                            }
+                        }
+                        if let folio {
+                            filaDeListaV4("Reenviar boletos", glifo: "paper-plane-tilt", peso: .relleno, c) {
+                                hoja = .reenviar(folio: folio, evento: cartera.event.title)
+                            }
+                            filaDeListaV4("Descargar PDF", glifo: "download-simple", peso: .regular, c) {
+                                descargarPdf(folio)
+                            }
+                            .disabled(extras.preparandoPdf)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func filaDeListaV4(_ titulo: String, glifo: String, peso: V4Peso, _ c: V4Colores, _ accion: @escaping () -> Void) -> some View {
+        Button {
+            Haptica.toque(.light)
+            accion()
+        } label: {
+            HStack(spacing: V4Espacio.s3) {
+                V4Glifo(glifo, peso, tam: 22)
+                    .foregroundStyle(c.tx)
+                    .frame(width: 28)
+                Text(titulo)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                Spacer(minLength: V4Espacio.s2)
+                V4Glifo("caret-right", .regular, tam: 16)
+                    .foregroundStyle(c.tx3)
+            }
+            .padding(.horizontal, V4Espacio.s4)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(V4EstiloPulsado())
+        .accessibilityLabel(titulo)
     }
 }
