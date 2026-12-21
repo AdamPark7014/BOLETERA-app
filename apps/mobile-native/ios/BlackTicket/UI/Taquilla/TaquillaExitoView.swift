@@ -8,8 +8,8 @@ import SwiftUI
 /// Jerarquía v2 (04-taquilla-puerta §4.10):
 ///  1º el cambio (72 pt, verde) o, si no hay cambio, el total cobrado; 2º la línea «Cobrado · 2 boletos · Efectivo» y el folio;
 ///  3º «Nueva venta» (64 pt, principal). Debajo, lo que se hace con los boletos de ESTA venta, en segundo plano:
-///  «Entregar boletos» (los entrega ahora, sin buscar la orden), «Dar el boleto» (T1: WhatsApp o correo y QR) y «Anular venta»
-///  (T3: PIN del gerente), que es un texto discreto.
+///  «Mandar el boleto por WhatsApp o correo» (T1, botón tonal; VoiceOver sigue diciendo «Dar el boleto»), «Ya se los entregué en
+///  mano» (registra la entrega sin buscar la orden; texto) y «Anular venta» (T3: PIN del gerente), que es un texto discreto.
 ///
 /// T5: si la venta se hizo sin señal, la pantalla dice «Venta guardada»: el total es estimado, no hay folio todavía y los
 /// boletos se dan cuando el servidor la reciba (la cola la manda sola). No hay «Entregar», «Dar el boleto» ni «Anular».
@@ -383,19 +383,33 @@ struct TaquillaExitoView: View {
     private var accionesSecundarias: some View {
         if puedeEntregar || puedeDarElBoleto {
             VStack(spacing: BtEspacio.s2) {
-                if puedeEntregar {
-                    TaquillaEntregarBoton(titulo: TaquillaTextos.entregarBoletos, icono: "ph_package", tipo: .secundario) {
-                        entregarAhora()
-                    }
-                    .frame(maxWidth: TaquillaMostrador.anchoBoton)
-                    .accessibilityIdentifier("taquilla.exito.entregar")
-                }
+                // Dos cosas distintas, dichas distinto: MANDAR el boleto digital (WhatsApp, correo o QR) es el botón de relleno; MARCAR
+                // que ya se entregó en mano es una acción de texto. Antes eran dos botones de borde casi iguales.
                 if puedeDarElBoleto {
-                    TaquillaEntregarBoton(titulo: "Dar el boleto", icono: "ph_export", tipo: .tonal) {
+                    TaquillaEntregarBoton(titulo: "Mandar el boleto por WhatsApp o correo", icono: "ph_export", tipo: .tonal) {
                         darElBoleto()
                     }
                     .frame(maxWidth: TaquillaMostrador.anchoBoton)
                     .accessibilityIdentifier("taquilla.exito.dar-boleto")
+                    .accessibilityLabel("Dar el boleto")
+                    .accessibilityHint("Abre el boleto para mandarlo por WhatsApp o correo, o enseñar su QR")
+                }
+                if puedeEntregar && puedeDarElBoleto {
+                    BotonTexto(titulo: "Ya se los entregué en mano", tamano: 17) {
+                        entregarAhora()
+                    }
+                    .accessibilityIdentifier("taquilla.exito.entregar")
+                    .accessibilityLabel(TaquillaTextos.entregarBoletos)
+                    .accessibilityHint("Registra que los boletos de esta venta ya se entregaron")
+                } else if puedeEntregar {
+                    // Sin boleto digital que mandar, entregar es la única acción: va de relleno, no de texto.
+                    TaquillaEntregarBoton(titulo: "Ya se los entregué en mano", icono: "ph_package", tipo: .tonal) {
+                        entregarAhora()
+                    }
+                    .frame(maxWidth: TaquillaMostrador.anchoBoton)
+                    .accessibilityIdentifier("taquilla.exito.entregar")
+                    .accessibilityLabel(TaquillaTextos.entregarBoletos)
+                    .accessibilityHint("Registra que los boletos de esta venta ya se entregaron")
                 }
                 if puedeAnular {
                     BotonTexto(titulo: "Anular venta", color: piel.peligro, tamano: 17) {

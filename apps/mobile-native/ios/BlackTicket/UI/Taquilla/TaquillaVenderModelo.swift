@@ -425,8 +425,22 @@ final class TaquillaVenderModelo {
         guard let c = caja, c.abierta, let f = funcion, let o = oferta, !o.agotada else { return false }
         if c.sinSenal || funcionesDeCopia || cotizacionEstimada { return false }
         if cobrando || hayCobroSinConfirmar || cobrado != nil { return false }
-        if plano.sinPlano && plano.eventId == f.id { return false }
-        return true
+        // Solo se ofrece cuando ya se leyó el plano de ESTA función y trae asientos numerados: una zona general, un evento sin
+        // plano o un plano que aún no llega no enseñan un botón que abre una pantalla vacía.
+        guard plano.eventId == f.id else { return false }
+        // Si el plano no se pudo leer (señal débil) el botón sigue: la hoja trae «Reintentar» y no se pierde la venta por asiento.
+        if plano.fallo != nil { return true }
+        guard plano.hayPlano else { return false }
+        return plano.mapaUi.mapa?.tieneAsientos ?? false
+    }
+
+    /// Lee el plano de la función elegida en segundo plano, para saber si se puede elegir asiento ANTES de ofrecerlo.
+    /// Sin caja abierta, sin señal o con las funciones de copia no se pide nada (el plano viene del servidor).
+    func precargarPlano() {
+        guard let c = caja, c.abierta, let f = funcion, let servicio = c.servicio else { return }
+        if c.sinSenal || funcionesDeCopia { return }
+        if plano.eventId == f.id && (plano.hayPlano || plano.sinPlano) { return }
+        plano.abrir(eventId: f.id, ofertas: f.ofertas, ofertaId: ofertaId, elegidos: asientos, servicio: servicio)
     }
 
     /// Prepara el plano de la función con la zona elegida y los asientos que ya hay, antes de enseñar la hoja.

@@ -101,11 +101,12 @@ enum AdminEstadoRitmoLogica {
         case .alCorriente:
             let adelanto: Double = real - esperado
             if adelanto >= AdminEtiquetaDeEvento.adelantoMinimo {
-                let puntos: Int = Formato.pct(real * 100) - Formato.pct(esperado * 100)
-                let texto: String = puntos == 1 ? "1 punto" : "\(max(0, puntos)) puntos"
+                // Con las dos cifras a la vista se entiende solo: lo que lleva y lo que sería normal llevar a esta fecha.
+                let lleva: Int = Formato.pct(real * 100)
+                let normal: Int = Formato.pct(esperado * 100)
                 return AdminEstadoRitmo(
                     texto: "Adelantado", tono: .exito, icono: "arrow.up.right.circle.fill",
-                    explicacion: "Va \(texto) arriba del ritmo esperado por la fecha.")
+                    explicacion: "Ya vendió el \(lleva) %; a esta fecha lo normal es \(normal) %.")
             }
             return nil
         case .vigilar:

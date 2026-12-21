@@ -154,6 +154,8 @@ final class AdminEstadoRitmoTests: XCTestCase {
         let adelantado = estado(vendidos: 70, capacidad: 100, riesgo: .alCorriente, real: 0.70, esperado: 0.40)
         XCTAssertEqual(adelantado?.texto, "Adelantado")
         XCTAssertEqual(adelantado?.tono, .exito)
+        // «Adelantado» se explica con las dos cifras (lo que lleva y lo normal a esta fecha), no con «puntos arriba del ritmo».
+        XCTAssertEqual(adelantado?.explicacion, "Ya vendió el 70 %; a esta fecha lo normal es 40 %.")
         XCTAssertNil(estado(vendidos: 45, capacidad: 100, riesgo: .alCorriente, real: 0.45, esperado: 0.40))
     }
 

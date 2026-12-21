@@ -88,8 +88,9 @@ struct TaquillaContenedorView: View {
         .hojaEleccion($eligiendoTema, titulo: "Tema de la taquilla", opciones: TaquillaTema.opciones) { (opcion: OpcionHoja) in
             TaquillaTema.elegir(opcion)
         }
-        .sheet(isPresented: abrirCajaPedida, onDismiss: { avisarTurnoRetomado() }) { hojaAbrirCaja }
-        .sheet(item: retomadoPedido) { retomado in hojaRetomado(retomado) }
+        // Abrir caja y retomar un turno son pasos de trabajo, no avisos: van a pantalla completa (sin el fondo gris de una hoja).
+        .fullScreenCover(isPresented: abrirCajaPedida, onDismiss: { avisarTurnoRetomado() }) { hojaAbrirCaja }
+        .fullScreenCover(item: retomadoPedido) { retomado in hojaRetomado(retomado) }
         // «Cerrar ese turno y abrir uno nuevo»: se pasa a Corte, que abre el cierre.
         .onChange(of: caja.cierreRetomadoPendiente) { _, pendiente in
             if pendiente { seleccion = "corte" }

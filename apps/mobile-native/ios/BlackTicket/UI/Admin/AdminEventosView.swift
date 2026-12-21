@@ -516,6 +516,7 @@ struct AdminEventoDetalleView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            encabezadoDeHoja
             filaFija
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -543,31 +544,42 @@ struct AdminEventoDetalleView: View {
         })
     }
 
-    // MARK: Fila fija: pestañas y cerrar
+    // MARK: Encabezado, pestañas y cerrar
 
-    /// Una sola fila que no se desplaza: las pestañas (la activa prendida) y, en la hoja, cerrar. Con letra grande las
+    /// En la hoja, lo primero que se ve es QUÉ evento es: el título y «cerrar». Antes las pestañas iban arriba del título y la
+    /// hoja se leía al revés (pestañas flotando sobre un título que se desplazaba).
+    @ViewBuilder private var encabezadoDeHoja: some View {
+        if !incrustado {
+            HStack(alignment: .center, spacing: Esp.s) {
+                Text(AdminTextoSinCortes.sinHuerfano(ficha.titulo))
+                    .font(Tipografia.texto(20, .bold))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(Adaptable.esLetraGrande(tamanoLetra) ? nil : 2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                AdminBotonCerrar()
+            }
+            .padding(.leading, Esp.margen)
+            .padding(.trailing, Esp.s)
+            .padding(.top, Esp.m)
+            .padding(.bottom, Esp.mini)
+        }
+    }
+
+    /// Una sola fila que no se desplaza: las pestañas (la activa prendida), bajo el título. Con letra grande las
     /// píldoras toman el ancho de su texto completo y la fila se desplaza de lado: nada se parte ni se corta (ADM-R3-01).
     @ViewBuilder private var filaFija: some View {
-        if !incrustado || pestanas.count > 1 {
-            HStack(alignment: .center, spacing: Esp.s) {
-                if pestanas.count > 1 {
-                    // La barra pone sus propios márgenes (16 a la izquierda; a la derecha, 16 si no hay botón de cerrar):
-                    // la fila que se desplaza no recorta el filo de la píldora activa ni corta la siguiente de golpe.
-                    AdminPestanasEventoBarra(
-                        pestanas: pestanas, activa: pestanaActiva, margenFinal: incrustado ? Esp.margen : 0
-                    ) { (pestana: AdminSeccionEvento) in
-                        elegida = pestana
-                    }
-                } else {
-                    Spacer(minLength: 0)
-                }
-                if !incrustado {
-                    AdminBotonCerrar()
-                        .padding(.trailing, Esp.s)
-                }
+        if pestanas.count > 1 {
+            // La barra pone sus propios márgenes (16 a cada lado): la fila que se desplaza no recorta el filo de la píldora
+            // activa ni corta la siguiente de golpe.
+            AdminPestanasEventoBarra(
+                pestanas: pestanas, activa: pestanaActiva, margenFinal: Esp.margen
+            ) { (pestana: AdminSeccionEvento) in
+                elegida = pestana
             }
             .frame(minHeight: Alto.toque)
-            .padding(.top, incrustado ? 0 : Esp.m)
         }
     }
 
@@ -619,12 +631,15 @@ struct AdminEventoDetalleView: View {
 
     private var datosDeLaCabecera: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(AdminTextoSinCortes.sinHuerfano(ficha.titulo))
-                .font(Tipografia.texto(24, .bold))
-                .foregroundStyle(piel.tinta)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            // En la hoja el título ya va arriba, fijo, junto a «cerrar»; aquí solo en el panel de la tableta.
+            if incrustado {
+                Text(AdminTextoSinCortes.sinHuerfano(ficha.titulo))
+                    .font(Tipografia.texto(24, .bold))
+                    .foregroundStyle(piel.tinta)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if let etiqueta = etiquetaCabecera {
                 AdminEtiquetita(
                     texto: etiqueta.texto,

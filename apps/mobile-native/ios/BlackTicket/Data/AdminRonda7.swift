@@ -352,7 +352,7 @@ enum AdminRitmoPieR7 {
 
     /// Lo que quiere decir cada estado, dicho una sola vez al pie de la sección (antes se repetía en cada fila).
     private static let significados: [(String, String)] = [
-        ("Adelantado", "va por encima del ritmo esperado por la fecha."),
+        ("Adelantado", "vende más rápido de lo normal para los días que faltan."),
         ("Agotado", "se vendieron todos los boletos a la venta."),
         ("Vigilar", "va un poco abajo del ritmo esperado; conviene vigilarlo."),
         ("Atrasado", "va abajo del ritmo esperado por la fecha."),

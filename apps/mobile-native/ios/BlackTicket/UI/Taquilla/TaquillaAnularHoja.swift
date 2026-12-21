@@ -220,7 +220,8 @@ private struct TaquillaHojaAnularModificador: ViewModifier {
     let alAnular: (TaquillaAnulada) -> Void
 
     func body(content: Content) -> some View {
-        content.sheet(item: $venta) { (item: TaquillaVentaParaAnular) in
+        // Pantalla completa: anular pide el PIN del gerente y no se hace con una hoja a medias (ni con la agarradera encima del título).
+        content.fullScreenCover(item: $venta) { (item: TaquillaVentaParaAnular) in
             TaquillaAnularHoja(venta: item, servicio: servicio, sessionId: sessionId, alAnular: alAnular)
                 .taquillaHoja(piel)
         }

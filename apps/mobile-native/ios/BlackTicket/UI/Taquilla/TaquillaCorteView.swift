@@ -56,10 +56,11 @@ struct TaquillaCorteView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: claveTarea) { await refrescar() }
-        .sheet(item: cierrePedido, onDismiss: { modelo.descartarCierre() }) { (base: TaquillaBaseCierre) in
+        // Cerrar la caja y retirar efectivo se hacen contando dinero con el teclado: pantalla completa, sin fondo gris detrás.
+        .fullScreenCover(item: cierrePedido, onDismiss: { modelo.descartarCierre() }) { (base: TaquillaBaseCierre) in
             hojaCierre(base)
         }
-        .sheet(isPresented: $mostrarRetiro) { hojaRetiro }
+        .fullScreenCover(isPresented: $mostrarRetiro) { hojaRetiro }
         // T3: tras anular, el corte se vuelve a pedir (la venta anulada ya no cuenta ni aparece).
         .hojaAnularVenta(
             $ventaParaAnular,
@@ -432,12 +433,13 @@ struct TaquillaCorteView: View {
     private func panelDeAcciones(_ r: TaquillaResumen, dosPaneles: Bool) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s6) {
             // TQ3-11: con letra grande el texto baja a dos renglones y necesita más alto para no tocar el borde.
-            BotonSecundario(
+            // Tonal (relleno suave, sin contorno gris), como el resto de los botones secundarios de la taquilla.
+            TaquillaEntregarBoton(
                 // TQ3-11: «Retirar efectivo» cabe en un renglón con letra grande; «de la caja» sobraba.
                 titulo: "Retirar efectivo",
                 icono: "ph_download_simple",
-                alto: Adaptable.esLetraGrande(tamanoLetra) ? 88 : BtTamano.botonQuiosco,
-                tamano: 19
+                tipo: .tonal,
+                alto: Adaptable.esLetraGrande(tamanoLetra) ? 88 : BtTamano.botonQuiosco
             ) {
                 modelo.empezarRetiro()
                 mostrarRetiro = true

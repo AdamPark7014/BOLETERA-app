@@ -103,12 +103,15 @@ struct TaquillaSelloTotalVista: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // Es una constancia, no la noticia: el ícono va en verde y la frase en tinta suave y de un tamaño menor, para que el
+            // total, lo recibido y el cambio pesen más que ella.
             Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 15))
                 .foregroundStyle(piel.exito)
                 .accessibilityHidden(true)
             Text(texto)
-                .font(Tipografia.texto(16, .semibold))
-                .foregroundStyle(piel.exito)
+                .font(Tipografia.texto(15))
+                .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -150,11 +153,12 @@ struct TaquillaApartadoLinea: View {
     private func fila(icono: String, texto: String, color: Color) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: icono)
+                .font(.system(size: 15))
                 .foregroundStyle(color)
                 .accessibilityHidden(true)
             Text(texto)
-                .font(Tipografia.texto(16, .semibold))
-                .foregroundStyle(color)
+                .font(Tipografia.texto(15))
+                .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

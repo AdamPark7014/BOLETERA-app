@@ -46,11 +46,22 @@ struct TaquillaVenderView: View {
         .task(id: (caja.turno?.sessionId ?? "") + "|" + (modelo.cobrado?.orderId ?? "")) {
             if caja.abierta { await corte?.cargar() }
         }
+        // Elegir la función es una lista corta: sigue siendo una hoja. Cobrar, autorizar, los datos del comprador y el plano de
+        // asientos son pasos de trabajo: van a pantalla completa, sin el fondo gris de una hoja detrás.
         .sheet(isPresented: $mostrarFunciones) { hojaFunciones }
-        .sheet(isPresented: $mostrarComprador) { hojaComprador }
-        .sheet(isPresented: $mostrarCobro, onDismiss: { modelo.alCerrarCobro() }) { hojaCobro }
-        .sheet(item: $autorizar) { tipo in hojaAutorizar(tipo) }
-        .sheet(isPresented: $mostrarAsientos) { hojaAsientos }
+        .fullScreenCover(isPresented: $mostrarComprador) { hojaComprador }
+        .fullScreenCover(isPresented: $mostrarCobro, onDismiss: { modelo.alCerrarCobro() }) { hojaCobro }
+        .fullScreenCover(item: $autorizar) { tipo in hojaAutorizar(tipo) }
+        .fullScreenCover(isPresented: $mostrarAsientos) { hojaAsientos }
+        // El plano de asientos se lee al elegir la función, no al tocar «Elegir asiento»: así el botón solo sale si el evento
+        // de verdad tiene asientos numerados (antes salía siempre y abría una pantalla vacía).
+        .task(id: claveDelPlano) { modelo.precargarPlano() }
+    }
+
+    /// Cambia cuando hay otra función, se abre o se cierra la caja o cambia la señal: se vuelve a preguntar si hay plano.
+    private var claveDelPlano: String {
+        let f: String = modelo.funcion?.id ?? ""
+        return f + "|" + (caja.abierta ? "1" : "0") + "|" + (caja.sinSenal ? "0" : "1")
     }
 
     /// Las funciones a la venta, solo si la caja está abierta y ya cargaron; si no, la pantalla muestra su estado.
@@ -547,7 +558,7 @@ struct TaquillaVenderView: View {
     }
 
     private var botonCambiarAsientos: some View {
-        BotonSecundario(titulo: "Cambiar asientos", icono: "pencil", alto: 56, tamano: 17) {
+        TaquillaEntregarBoton(titulo: "Cambiar asientos", icono: "pencil", tipo: .tonal, alto: 56) {
             modelo.abrirPlano()
             mostrarAsientos = true
         }

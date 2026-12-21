@@ -661,7 +661,7 @@ struct TaquillaAbrirCajaView: View {
             .accessibilityLabel(etiquetaDelBoton)
             .accessibilityIdentifier("taquilla.abrir-caja.abrir")
             if !otroMonto {
-                BotonSecundario(titulo: TaquillaCorteV2.textoOtroMonto, alto: 56, tamano: 17) {
+                TaquillaEntregarBoton(titulo: TaquillaCorteV2.textoOtroMonto, tipo: .tonal, alto: 56) {
                     elegirOtroMonto()
                 }
                 .disabled(caja.abriendo)

@@ -249,7 +249,11 @@ struct TaquillaCobroHoja: View {
     private func bloqueEfectivo(bajo: Bool) -> some View {
         // TQ4-05: con «Otro monto» y nada escrito, lo recibido es $0 y se dice «Faltan $…», no «Cambio $0.00».
         let cambio = TaquillaDinero.calcularCambioVista(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto)
-        let tamano: CGFloat = bajo ? 32 : 44
+        // Lo que manda es el CAMBIO (lo único que se le dice al cliente): la cifra más grande de la hoja. Lo recibido, que ya
+        // sabe quien cobra porque lo acaba de teclear, queda un paso más chico. Antes las dos pesaban igual y la frase verde de
+        // «Total confirmado» les ganaba la atención.
+        let tamanoRecibido: CGFloat = bajo ? 26 : 32
+        let tamanoCambio: CGFloat = bajo ? 44 : 56
         return VStack(alignment: .leading, spacing: 8) {
             fichasDeEfectivo(alto: bajo ? 48 : 64, compactas: bajo, acotada: true)
             HStack(alignment: .top, spacing: 12) {
@@ -258,16 +262,17 @@ struct TaquillaCobroHoja: View {
                         .font(Tipografia.texto(17, .semibold))
                         .foregroundStyle(piel.tintaSuave)
                     Text(TaquillaDinero.montoTecleado(recibidoTexto))
-                        .font(Tipografia.cifra(tamano))
-                        .foregroundStyle(piel.tinta)
+                        .font(Tipografia.cifra(tamanoRecibido))
+                        .foregroundStyle(piel.tintaSuave)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .accessibilityLabel("Recibido: \(recibidoTexto.isEmpty ? "cero" : recibidoTexto) pesos")
                         .accessibilityIdentifier(TaquillaIdsR8.cobroRecibido)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                filaCambio(cambio, tamano: tamano)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // El cambio toma el ancho que pide (a la derecha); lo recibido se queda con lo que sobra.
+                filaCambio(cambio, tamano: tamanoCambio)
+                    .layoutPriority(1)
             }
             .tarjeta(piel, relleno: bajo ? 12 : 16)
         }

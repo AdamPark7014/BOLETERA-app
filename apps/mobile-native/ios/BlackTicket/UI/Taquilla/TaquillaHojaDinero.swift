@@ -310,8 +310,8 @@ struct TaquillaTituloHoja: View {
 
 // MARK: Cancelar
 
-/// «Cancelar» de las hojas de la taquilla (TQ5-06): un botón con borde y zona táctil de 48 pt a la vista, el mismo
-/// tratamiento que el «Cancelar» de abajo de la confirmación de entrega (`BotonSecundario`). Antes era texto suelto.
+/// «Cancelar» de las hojas de la taquilla (TQ5-06): una pastilla tonal (relleno suave, sin contorno gris) y zona táctil de
+/// 48 pt a la vista. Es secundaria: no compite con el título ni con el botón principal de la pantalla.
 @MainActor
 struct TaquillaBotonCancelar: View {
     @Environment(\.piel) private var piel
@@ -322,17 +322,14 @@ struct TaquillaBotonCancelar: View {
     var body: some View {
         Button(action: accion) {
             Text(titulo)
-                .font(Tipografia.texto(17, .bold))
+                .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, Esp.m)
                 .frame(minHeight: TaquillaQuiosco.toqueMinimo)
-                .background(
-                    RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
-                        .stroke(piel.bordeControl, lineWidth: 1.5)
-                )
-                .contentShape(Rectangle())
+                .background(piel.bt.surface4, in: Capsule())
+                .contentShape(Capsule())
                 .opacity(habilitado ? 1 : 0.55)
         }
         .buttonStyle(EstiloPresionado())

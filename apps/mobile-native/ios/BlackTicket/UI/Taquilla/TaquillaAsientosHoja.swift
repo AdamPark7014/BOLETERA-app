@@ -72,7 +72,7 @@ struct TaquillaAsientosHoja: View {
         if let fallo = modelo.fallo {
             VStack(alignment: .leading, spacing: 12) {
                 BannerAviso(texto: fallo, tipo: .aviso, tamano: 17)
-                BotonSecundario(titulo: "Reintentar", icono: "arrow.clockwise", alto: 56, tamano: 17) {
+                TaquillaEntregarBoton(titulo: "Reintentar", icono: "arrow.clockwise", tipo: .tonal, alto: 56) {
                     modelo.reintentar()
                 }
                 .accessibilityIdentifier("taquilla.asientos.reintentar")
