@@ -1,4 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { Logger } from '@nestjs/common';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { getProvider, initDefaultProviders } from '@boletera/payments';
 import { InventoryService } from '../inventory/inventory.service';
 import { PaymentService } from '../payment/payment.service';
@@ -1362,6 +1363,322 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       const { service } = makeService();
       const order = await create(service, online(s, key('k-tot-5'), { expectedTotal: 999 }));
       expect(order.status).toBe('PENDING');
+    });
+  });
+
+  /** Evento con DOS ofertas (A y B) y, por orden, un apartado en cada una (boleto HELD + hold ACTIVE, 1 a 1). */
+  async function seedCross(orderCount: number) {
+    const s = await seed(0);
+    const offerB = await prisma.offer.create({
+      data: {
+        eventId: s.event.id,
+        name: 'VIP',
+        zone: 'VIP',
+        basePrice: '100.00',
+        totalQuantity: 50,
+        remainingQuantity: 50,
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 30 * 86_400_000),
+      },
+    });
+    const mk = async (offerId: string, tag: string) => {
+      await prisma.ticket.create({
+        data: { code: `${s.event.slug}-${tag}`, eventId: s.event.id, offerId, status: 'HELD' },
+      });
+      const hold = await prisma.seatHold.create({
+        data: {
+          eventId: s.event.id,
+          offerId,
+          quantity: 1,
+          expiresAt: new Date(Date.now() + 10 * 60_000),
+          quotedSubtotal: '100.00',
+          quotedFees: '15.00',
+          quotedTaxes: '2.40',
+          quotedTotal: '117.40',
+        },
+      });
+      return hold.id;
+    };
+    const holds: Array<{ a: string; b: string }> = [];
+    for (let i = 0; i < orderCount; i += 1) {
+      // Las órdenes impares crean primero el apartado de B: el id (y el orden físico en que la base los devuelve) queda
+      // en orden CRUZADO respecto de las pares, que es lo que desordenaba la liquidación.
+      if (i % 2 === 1) {
+        const b = await mk(offerB.id, `b${i}`);
+        holds.push({ a: await mk(s.offer.id, `a${i}`), b });
+      } else {
+        holds.push({ a: await mk(s.offer.id, `a${i}`), b: await mk(offerB.id, `b${i}`) });
+      }
+    }
+    return { ...s, offerA: s.offer, offerB, holds };
+  }
+
+  /** Venta de taquilla con partidas EXPLÍCITAS (el orden de `items` es el orden en que se liquida). */
+  function counterItems(
+    s: { event: { id: string } },
+    key: string,
+    items: Array<{ offerId: string; holdIds: string[] }>
+  ) {
+    return {
+      eventId: s.event.id,
+      items,
+      ...buyer(`${s.event.id}-${key}`),
+      paymentMethod: 'CASH',
+      channel: 'TAQUILLA' as never,
+      idempotencyKey: key,
+    };
+  }
+
+  /** Candado de fila sobre las dos ofertas, como el de una venta que ya las está actualizando. */
+  async function holdingOfferLocks(offerIds: string[], whileHeld: () => Promise<void>) {
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Offer" WHERE id IN (${Prisma.join(offerIds)}) FOR NO KEY UPDATE`;
+        await whileHeld();
+      },
+      { timeout: 30_000 }
+    );
+  }
+
+  describe('liquidación con el dinero ya cobrado: ofertas cruzadas, lugares perdidos y reintento de la base', () => {
+    const retryWarnings = (spy: jest.SpyInstance) =>
+      spy.mock.calls.filter((c) => String(c[0]).includes('la base abortó la transacción'));
+
+    it('taquilla: dos ventas de las mismas ofertas en orden CRUZADO (A,B contra B,A) no se interbloquean', async () => {
+      const s = await seedCross(2);
+      const { service } = makeService();
+      const warn = jest.spyOn(Logger.prototype, 'warn');
+      try {
+        let both!: Promise<Created[]>;
+        await holdingOfferLocks([s.offerA.id, s.offerB.id], async () => {
+          both = Promise.all([
+            create(
+              service,
+              counterItems(s, key('k-cross-1'), [
+                { offerId: s.offerA.id, holdIds: [s.holds[0].a] },
+                { offerId: s.offerB.id, holdIds: [s.holds[0].b] },
+              ])
+            ),
+            create(
+              service,
+              counterItems(s, key('k-cross-2'), [
+                { offerId: s.offerB.id, holdIds: [s.holds[1].b] },
+                { offerId: s.offerA.id, holdIds: [s.holds[1].a] },
+              ])
+            ),
+          ]);
+          // Las dos llegan a actualizar ofertas y esperan el candado: se sueltan JUNTAS.
+          await waitUntilBlocked(2);
+        });
+        const [x, y] = await both;
+        expect([x.status, y.status]).toEqual(['COMPLETED', 'COMPLETED']);
+        expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(
+          4
+        );
+        // El orden fijo EVITA el interbloqueo: no hizo falta ni un solo reintento de la base.
+        expect(retryWarnings(warn)).toHaveLength(0);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('en línea (aviso de pago): dos órdenes de las mismas ofertas en orden cruzado tampoco se interbloquean', async () => {
+      const s = await seedCross(2);
+      const { service, gateways } = makeService();
+      const first = await create(
+        service,
+        online(s, key('k-xweb-1'), {
+          holdIds: undefined,
+          items: [
+            { offerId: s.offerA.id, holdIds: [s.holds[0].a] },
+            { offerId: s.offerB.id, holdIds: [s.holds[0].b] },
+          ],
+        })
+      );
+      const second = await create(
+        service,
+        online(s, key('k-xweb-2'), {
+          holdIds: undefined,
+          items: [
+            { offerId: s.offerB.id, holdIds: [s.holds[1].b] },
+            { offerId: s.offerA.id, holdIds: [s.holds[1].a] },
+          ],
+        })
+      );
+      const payments = makePayments(gateways);
+      const warn = jest.spyOn(Logger.prototype, 'warn');
+      try {
+        let both!: Promise<unknown[]>;
+        await holdingOfferLocks([s.offerA.id, s.offerB.id], async () => {
+          both = Promise.all(
+            [first, second].map((o) =>
+              payments.completeOrder(o.id, `ci-${o.id}`, { amount: 234.8, currency: 'MXN' })
+            )
+          );
+          await waitUntilBlocked(2);
+        });
+        await both;
+        const rows = await prisma.order.findMany({ where: { id: { in: [first.id, second.id] } } });
+        expect(rows.map((o) => o.status)).toEqual(['COMPLETED', 'COMPLETED']);
+        expect(retryWarnings(warn)).toHaveLength(0);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('un interbloqueo pasajero de la base se reintenta: la venta sale y el cobro NO se repite', async () => {
+      const s = await seed(1);
+      const { service } = makeService();
+      const cash = getProvider('cash', 'TAQUILLA' as never);
+      const capture = jest.spyOn(cash, 'capture');
+      const claim = jest
+        .spyOn(
+          service as unknown as { claimGeneralAdmissionTicket: () => Promise<void> },
+          'claimGeneralAdmissionTicket'
+        )
+        .mockRejectedValueOnce(
+          new Prisma.PrismaClientKnownRequestError('deadlock', {
+            code: 'P2034',
+            clientVersion: 'test',
+          })
+        );
+      try {
+        const sale = await create(service, counter(s, key('k-retry-ok')));
+        expect(sale.status).toBe('COMPLETED');
+        expect(claim).toHaveBeenCalledTimes(2); // un intento abortado y el que salió
+        expect(capture).toHaveBeenCalledTimes(1); // el cobro, una sola vez
+        expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(
+          1
+        );
+      } finally {
+        claim.mockRestore();
+        capture.mockRestore();
+      }
+    });
+
+    it('si la base sigue fallando tras los reintentos: orden «por devolver» con rastro, mensaje claro y sin segundo cobro', async () => {
+      const s = await seed(1);
+      const { service } = makeService();
+      const cash = getProvider('cash', 'TAQUILLA' as never);
+      const capture = jest.spyOn(cash, 'capture');
+      const deadlock = () =>
+        new Prisma.PrismaClientKnownRequestError('deadlock', {
+          code: 'P2034',
+          clientVersion: 'test',
+        });
+      const claim = jest
+        .spyOn(
+          service as unknown as { claimGeneralAdmissionTicket: () => Promise<void> },
+          'claimGeneralAdmissionTicket'
+        )
+        .mockImplementation(async () => {
+          throw deadlock();
+        });
+      try {
+        const err = await create(service, counter(s, key('k-retry-bad'))).catch((e) => e);
+        expect(err).toMatchObject({ status: 409 });
+        expect(err.getResponse()).toMatchObject({
+          code: 'SETTLEMENT_REFUND_REQUIRED',
+          refundAmount: 117.4,
+          currency: 'MXN',
+          paymentMethod: 'CASH',
+        });
+        // Al cajero se le dice qué hacer con el dinero.
+        expect(err.getResponse().message).toMatch(/Devuelve .*117\.40.* en efectivo/);
+        expect(claim).toHaveBeenCalledTimes(3); // acotado
+        expect(capture).toHaveBeenCalledTimes(1); // nunca se vuelve a cobrar
+
+        const order = await prisma.order.findFirstOrThrow({ where: { eventId: s.event.id } });
+        expect(order.status).toBe('PENDING_REFUND');
+        const intent = await prisma.paymentIntent.findFirstOrThrow({
+          where: { orderId: order.id },
+        });
+        expect(intent.status).toBe('COMPLETED'); // el dinero SÍ entró y el intent lo dice
+        const trace = await prisma.auditEvent.findFirstOrThrow({
+          where: { entityId: order.id, action: 'order.settlement_failed' },
+        });
+        expect(trace.metadata).toMatchObject({ refundRequired: true, reasonCode: 'technical' });
+        expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(
+          0
+        );
+
+        // La misma llave vuelve a decir «por devolver», no «vendido».
+        const again = await create(service, counter(s, key('k-retry-bad'))).catch((e) => e);
+        expect(again.getResponse()).toMatchObject({ code: 'SETTLEMENT_REFUND_REQUIRED' });
+        expect(capture).toHaveBeenCalledTimes(1);
+      } finally {
+        claim.mockRestore();
+        capture.mockRestore();
+      }
+    });
+
+    it('un apartado que venció y se soltó mientras cobraba el proveedor NO le quita el boleto a otra orden', async () => {
+      const s = await seed(2); // holds h0 (esta venta) y h1 (otra orden, aún apartado)
+      const { service } = makeService();
+      const cash = getProvider('cash', 'TAQUILLA' as never);
+      const realCapture = cash.capture.bind(cash);
+      const capture = jest.spyOn(cash, 'capture').mockImplementationOnce(async (...args) => {
+        // Entre abrir la venta y liquidar: el barrido soltó el apartado de ESTA venta.
+        await prisma.seatHold.update({ where: { id: s.holdIds[0] }, data: { status: 'EXPIRED' } });
+        const mine = await prisma.ticket.findFirstOrThrow({
+          where: { eventId: s.event.id, offerId: s.offer.id, status: 'HELD' },
+          orderBy: { code: 'asc' },
+        });
+        await prisma.ticket.update({ where: { id: mine.id }, data: { status: 'AVAILABLE' } });
+        return realCapture(...args);
+      });
+      try {
+        const err = await create(service, {
+          ...counter(s, key('k-lost-hold')),
+          holdIds: [s.holdIds[0]],
+        }).catch((e) => e);
+        expect(err.getResponse()).toMatchObject({
+          code: 'SETTLEMENT_REFUND_REQUIRED',
+          reason: 'holds_lost',
+        });
+        const order = await prisma.order.findFirstOrThrow({ where: { eventId: s.event.id } });
+        expect(order.status).toBe('PENDING_REFUND');
+        // El boleto apartado de la OTRA orden sigue apartado: no se vendió a esta.
+        expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(
+          0
+        );
+        expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'HELD' } })).toBe(
+          1
+        );
+        expect(
+          await prisma.seatHold.findUniqueOrThrow({ where: { id: s.holdIds[1] } })
+        ).toMatchObject({
+          status: 'ACTIVE',
+        });
+      } finally {
+        capture.mockRestore();
+      }
+    });
+
+    it('si la orden se canceló mientras cobraba el proveedor, el dinero queda «por devolver», no perdido', async () => {
+      const s = await seed(1);
+      const { service } = makeService();
+      const cash = getProvider('cash', 'TAQUILLA' as never);
+      const realCapture = cash.capture.bind(cash);
+      const capture = jest.spyOn(cash, 'capture').mockImplementationOnce(async (...args) => {
+        await prisma.order.updateMany({
+          where: { eventId: s.event.id },
+          data: { status: 'CANCELLED' },
+        });
+        return realCapture(...args);
+      });
+      try {
+        const err = await create(service, counter(s, key('k-cancel-mid'))).catch((e) => e);
+        expect(err.getResponse()).toMatchObject({
+          code: 'SETTLEMENT_REFUND_REQUIRED',
+          reason: 'order_not_pending',
+        });
+        expect(
+          (await prisma.order.findFirstOrThrow({ where: { eventId: s.event.id } })).status
+        ).toBe('PENDING_REFUND');
+      } finally {
+        capture.mockRestore();
+      }
     });
   });
 });

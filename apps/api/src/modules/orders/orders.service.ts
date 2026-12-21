@@ -40,6 +40,7 @@ import type { PaymentProvider, SalesChannelType } from '@boletera/payments';
 import QRCode from 'qrcode';
 import { AuditService } from '../../common/audit.service';
 import { isWebLikeChannel } from '../../common/sales-channel';
+import { withDbRetry } from '../../common/db-retry';
 import { isKnownAffiliateRef, normalizeAffiliateRef } from '../../common/affiliate-ref';
 import { isDeferredMethod, paymentDeadline } from '../../common/payment-window';
 import { resolveInstallments } from '../../common/msi';
@@ -251,6 +252,49 @@ type ResumeRequest = {
   holdIds?: string[];
   items?: { holdIds: string[] }[];
 };
+
+/**
+ * 409 «por devolver»: el cobro entró y los boletos no se pudieron emitir. El texto es lo que debe ver quien cobró (en
+ * efectivo, que devuelva el dinero); `code` y `refundAmount` son para que la pantalla lo destaque.
+ */
+function refundRequiredConflict(p: {
+  publicId: string;
+  totalAmount: number;
+  currency: string;
+  paymentMethod: string;
+  reason: string;
+}) {
+  const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: p.currency }).format(
+    p.totalAmount
+  );
+  const cash = p.paymentMethod.toUpperCase() === 'CASH';
+  return new ConflictException({
+    statusCode: 409,
+    code: 'SETTLEMENT_REFUND_REQUIRED',
+    message: cash
+      ? `No se pudieron emitir los boletos. Devuelve ${money} en efectivo al cliente: la venta ${p.publicId} quedó marcada «por devolver».`
+      : `No se pudieron emitir los boletos. El cobro de ${money} quedó marcado «por devolver» (${p.publicId}).`,
+    publicId: p.publicId,
+    refundAmount: p.totalAmount,
+    currency: p.currency,
+    paymentMethod: p.paymentMethod,
+    reason: p.reason,
+  });
+}
+
+/**
+ * La liquidación de una venta YA cobrada no pudo emitir los boletos (el lugar se perdió, la orden dejó de estar pendiente…).
+ * No es un fallo técnico: el dinero entró y no hay a qué atarlo, así que la orden pasa a «por devolver» con rastro.
+ */
+class SettlementUnavailableError extends Error {
+  constructor(
+    readonly reason: string,
+    message: string,
+    readonly detail: Record<string, unknown> = {}
+  ) {
+    super(message);
+  }
+}
 
 @Injectable()
 export class OrdersService {
@@ -1173,120 +1217,168 @@ export class OrdersService {
       throw new BadRequestException(capture.error ?? 'Payment capture failed');
     }
 
-    // --- Paso 3: liquidación, otra transacción corta.
+    // --- Paso 3: liquidación, otra transacción corta. El dinero YA está capturado: la transacción se repite si Postgres la
+    // aborta por interbloqueo o serialización (se repite SOLO la base, nunca el cobro) y, si aun así no se pudo emitir,
+    // la orden queda «por devolver» con rastro, nunca PENDING sin que nadie lo vea.
+    let settlementError: unknown;
     try {
-      await this.prisma.$transaction(
-        async (tx) => {
-          // Candado de los lugares por id (el mismo orden que `claimHolds` y `completeOrder`) antes de convertirlos uno
-          // por uno: en otro orden, esta liquidación con el dinero ya capturado podía interbloquearse con otra orden que
-          // reclama lugares en común y quedar «cobrado sin boleto».
-          if (holdIds.length) {
-            await tx.$queryRaw`SELECT id FROM "SeatHold" WHERE id IN (${Prisma.join(
-              [...holdIds].sort()
-            )}) ORDER BY id FOR UPDATE`;
-          }
-          const payment = await tx.payment.create({
-            data: {
-              gateway: providerGateway,
-              externalId: capture.externalId,
-              status: PaymentStatus.COMPLETED,
-              amount: totalAmount,
-              currency: event.currency,
-              method: payMethodEnum,
-              processedAt: new Date(),
-              metadata: { pricingRules: appliedRules as object[] },
-            },
-          });
-
-          await tx.order.update({
-            where: { id: order.id },
-            data: {
-              status: OrderStatus.COMPLETED,
-              paymentId: payment.id,
-              completedAt: new Date(),
-            },
-          });
-
-          await tx.paymentIntent.update({
-            where: { id: intentRow.id },
-            data: { status: PaymentStatus.COMPLETED, externalId: capture.externalId },
-          });
-
-          // Varias partidas por zona (general y tipos): cada boleto va a la que aún no está llena.
-          const pickItem = makeOrderItemPicker(order.items);
-          for (const line of pricedLines) {
-            for (const hold of line.holds) {
-              const orderItem = pickItem(line.offerId);
-              if (!orderItem) continue;
-              // El hold pudo caducar mientras el proveedor cobraba; el estado
-              // del boleto es el guard real, así que aquí no se aborta.
-              await tx.seatHold.updateMany({
-                where: { id: hold.id, status: HoldStatus.ACTIVE },
-                data: { status: HoldStatus.CONVERTED },
+      await withDbRetry(
+        () =>
+          this.prisma.$transaction(
+            async (tx) => {
+              // Mismo orden de candados que `completeOrder`, el reemplazo y `claimHolds`: primero la orden, luego los lugares
+              // por id. En otro orden esta liquidación podía interbloquearse con otra y quedar «cobrado sin boleto».
+              await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
+              const current = await tx.order.findUnique({
+                where: { id: order.id },
+                select: { status: true },
               });
-              if (hold.seatId) {
-                // Sin `status: HELD` en el where esto reescribía boletos ya
-                // vendidos a otro comprador, borrándole el código (F1-02b).
-                const claimed = await tx.ticket.updateMany({
-                  where: {
-                    eventId: dto.eventId,
-                    seatId: hold.seatId,
-                    status: TicketStatus.HELD,
-                  },
-                  data: {
-                    status: TicketStatus.SOLD,
-                    buyerEmail: dto.buyerEmail,
-                    buyerName,
-                    code: generateTicketCode(),
-                    orderItemId: orderItem.id,
-                  },
+              if (current?.status !== OrderStatus.PENDING) {
+                throw new SettlementUnavailableError(
+                  'order_not_pending',
+                  `La orden ${publicId} ya no estaba pendiente (${current?.status ?? 'inexistente'}) cuando se registró el cobro`
+                );
+              }
+              if (holdIds.length) {
+                await tx.$queryRaw`SELECT id FROM "SeatHold" WHERE id IN (${Prisma.join(
+                  [...holdIds].sort()
+                )}) ORDER BY id FOR UPDATE`;
+                // Con el candado ya tomado: cada lugar tiene que seguir apartado Y ser de ESTA orden. Un apartado que venció y
+                // se soltó mientras cobraba el proveedor, o que otra orden ya reclamó, no se convierte: antes esta venta
+                // tomaba «cualquier boleto HELD» de la oferta, o el asiento ya reapartado, y se lo quitaba a otra orden.
+                const live = await tx.seatHold.findMany({
+                  where: { id: { in: holdIds } },
+                  select: { id: true, status: true, orderId: true },
                 });
-                if (claimed.count !== 1) {
-                  throw new ConflictException(
-                    `El boleto del asiento ${hold.seatId} ya no está disponible`
+                const byId = new Map(live.map((h) => [h.id, h]));
+                const lost = holdIds.filter((id) => {
+                  const h = byId.get(id);
+                  return !h || h.status !== HoldStatus.ACTIVE || h.orderId !== order.id;
+                });
+                if (lost.length) {
+                  throw new SettlementUnavailableError(
+                    'holds_lost',
+                    `${lost.length} de ${holdIds.length} lugares ya no estaban apartados para la orden ${publicId}`,
+                    { lostHoldIds: lost }
                   );
                 }
-              } else {
-                await this.claimGeneralAdmissionTicket(tx, {
-                  eventId: dto.eventId,
-                  offerId: line.offerId,
-                  orderItemId: orderItem.id,
-                  buyerEmail: dto.buyerEmail,
-                  buyerName,
+              }
+              const payment = await tx.payment.create({
+                data: {
+                  gateway: providerGateway,
+                  externalId: capture.externalId,
+                  status: PaymentStatus.COMPLETED,
+                  amount: totalAmount,
+                  currency: event.currency,
+                  method: payMethodEnum,
+                  processedAt: new Date(),
+                  metadata: { pricingRules: appliedRules as object[] },
+                },
+              });
+
+              await tx.order.update({
+                where: { id: order.id },
+                data: {
+                  status: OrderStatus.COMPLETED,
+                  paymentId: payment.id,
+                  completedAt: new Date(),
+                },
+              });
+
+              await tx.paymentIntent.update({
+                where: { id: intentRow.id },
+                data: { status: PaymentStatus.COMPLETED, externalId: capture.externalId },
+              });
+
+              // Varias partidas por zona (general y tipos): cada boleto va a la que aún no está llena.
+              const pickItem = makeOrderItemPicker(order.items);
+              // Siempre por oferta (y por id): dos ventas de las mismas ofertas en otro orden se bloqueaban a medias
+              // (A→B contra B→A) y Postgres abortaba una, con el dinero ya capturado.
+              const orderedLines = [...pricedLines].sort((a, b) =>
+                a.offerId < b.offerId ? -1 : a.offerId > b.offerId ? 1 : 0
+              );
+              for (const line of orderedLines) {
+                for (const hold of [...line.holds].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+                  const orderItem = pickItem(line.offerId);
+                  if (!orderItem) continue;
+                  // El hold pudo caducar mientras el proveedor cobraba; el estado
+                  // del boleto es el guard real, así que aquí no se aborta.
+                  await tx.seatHold.updateMany({
+                    where: { id: hold.id, status: HoldStatus.ACTIVE },
+                    data: { status: HoldStatus.CONVERTED },
+                  });
+                  if (hold.seatId) {
+                    // Sin `status: HELD` en el where esto reescribía boletos ya
+                    // vendidos a otro comprador, borrándole el código (F1-02b).
+                    const claimed = await tx.ticket.updateMany({
+                      where: {
+                        eventId: dto.eventId,
+                        seatId: hold.seatId,
+                        status: TicketStatus.HELD,
+                      },
+                      data: {
+                        status: TicketStatus.SOLD,
+                        buyerEmail: dto.buyerEmail,
+                        buyerName,
+                        code: generateTicketCode(),
+                        orderItemId: orderItem.id,
+                      },
+                    });
+                    if (claimed.count !== 1) {
+                      throw new SettlementUnavailableError(
+                        'seat_unavailable',
+                        `El boleto del asiento ${hold.seatId} ya no está disponible`,
+                        { holdId: hold.id, seatId: hold.seatId }
+                      );
+                    }
+                  } else {
+                    await this.claimGeneralAdmissionTicket(tx, {
+                      eventId: dto.eventId,
+                      offerId: line.offerId,
+                      orderItemId: orderItem.id,
+                      buyerEmail: dto.buyerEmail,
+                      buyerName,
+                    });
+                  }
+                }
+                await tx.offer.update({
+                  where: { id: line.offerId },
+                  data: {
+                    soldQuantity: { increment: line.quantity },
+                    remainingQuantity: { decrement: line.quantity },
+                  },
                 });
               }
-            }
-            await tx.offer.update({
-              where: { id: line.offerId },
-              data: {
-                soldQuantity: { increment: line.quantity },
-                remainingQuantity: { decrement: line.quantity },
-              },
-            });
-          }
-        },
-        { timeout: DB_TX_TIMEOUT_MS }
+            },
+            { timeout: DB_TX_TIMEOUT_MS }
+          ),
+        {
+          onRetry: (attempt, error) =>
+            this.logger.warn(
+              `Liquidación de ${publicId}: la base abortó la transacción (${error instanceof Error ? error.message : error}); reintento ${attempt}. El cobro NO se repite.`
+            ),
+        }
       );
     } catch (e) {
-      // El dinero ya está capturado: el intent se queda PENDING y este evento
-      // es el rastro que necesita el reconciliador. Nunca cobro sin registro.
-      await this.audit.log({
-        action: 'order.settlement_failed',
-        entityType: 'Order',
-        entityId: order.id,
+      settlementError = e;
+    }
+    if (settlementError !== undefined) {
+      // Devuelve solo si la orden SÍ quedó completada pese al error (p. ej. se perdió la conexión justo al confirmar);
+      // en cualquier otro caso lanza el 409 «por devolver» (o el error original si ni eso se pudo registrar).
+      await this.recordRefundRequiredAfterCapture({
+        order: { id: order.id, publicId },
+        intentId: intentRow.id,
         organizationId: event.organizationId,
         userId,
-        metadata: {
-          publicId,
-          channel,
-          totalAmount,
-          gateway: providerGateway,
-          externalId: capture.externalId,
-          reason: e instanceof Error ? e.message : String(e),
-        },
+        channel,
+        totalAmount,
+        currency: String(event.currency),
+        paymentMethod: String(method),
+        gateway: String(providerGateway),
+        externalId: capture.externalId ?? intent.intentId,
+        error: settlementError,
         ipAddress: dto.ipAddress,
       });
-      throw e;
     }
 
     await this.audit.log({
@@ -1370,7 +1462,119 @@ export class OrdersService {
        )
       RETURNING id`;
     if (claimed.length === 1) return;
-    throw new ConflictException('Ya no hay boletos disponibles para esa oferta');
+    throw new SettlementUnavailableError(
+      'no_inventory',
+      'Ya no hay boletos disponibles para esa oferta',
+      { offerId: params.offerId }
+    );
+  }
+
+  /**
+   * El dinero ya se cobró y la liquidación no pudo emitir (se perdió el lugar, o falló tras agotar los reintentos). La
+   * orden pasa a PENDING_REFUND en UNA transacción con su rastro (`order.settlement_failed`, que la conciliación ya
+   * lista) y el cobro queda registrado en su intent: ni el barrido de órdenes vencidas ni un reintento pueden soltar los
+   * lugares ni dejarla «pendiente» sin que nadie lo vea. Condicional al estado: una orden que SÍ se completó no se toca.
+   * No cobra nada: nunca llama a la pasarela.
+   *
+   * Si la orden resultó COMPLETED devuelve y la venta sigue normal; si no, lanza 409 `SETTLEMENT_REFUND_REQUIRED` con el
+   * mensaje que debe ver el cajero (en efectivo: devolver el dinero).
+   */
+  private async recordRefundRequiredAfterCapture(p: {
+    order: { id: string; publicId: string };
+    intentId: string;
+    organizationId: string;
+    userId?: string;
+    channel: unknown;
+    totalAmount: number;
+    currency: string;
+    paymentMethod: string;
+    gateway: string;
+    externalId: string;
+    error: unknown;
+    ipAddress?: string;
+  }): Promise<void> {
+    const unavailable = p.error instanceof SettlementUnavailableError ? p.error : null;
+    const reason = unavailable?.reason ?? 'technical';
+    const detail = p.error instanceof Error ? p.error.message : String(p.error);
+    let outcome: 'completed' | 'refund';
+    try {
+      outcome = await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${p.order.id} FOR UPDATE`;
+        const current = await tx.order.findUnique({
+          where: { id: p.order.id },
+          select: { status: true },
+        });
+        if (current?.status === OrderStatus.COMPLETED) return 'completed' as const;
+        await tx.order.updateMany({
+          where: {
+            id: p.order.id,
+            status: { in: [OrderStatus.PENDING, OrderStatus.FAILED, OrderStatus.CANCELLED] },
+          },
+          data: { status: OrderStatus.PENDING_REFUND },
+        });
+        // El dinero SÍ se capturó: el intent lo dice (nadie lo reintenta ni lo da por fallido).
+        await tx.paymentIntent.update({
+          where: { id: p.intentId },
+          data: { status: PaymentStatus.COMPLETED, externalId: p.externalId },
+        });
+        await tx.auditEvent.create({
+          data: {
+            action: 'order.settlement_failed',
+            entityType: 'Order',
+            entityId: p.order.id,
+            organizationId: p.organizationId,
+            userId: p.userId ?? null,
+            ipAddress: p.ipAddress ?? null,
+            metadata: {
+              publicId: p.order.publicId,
+              channel: String(p.channel),
+              totalAmount: p.totalAmount,
+              gateway: p.gateway,
+              externalId: p.externalId,
+              reason: detail,
+              reasonCode: reason,
+              refundRequired: true,
+              ...(unavailable?.detail ?? {}),
+            },
+          },
+        });
+        return 'refund' as const;
+      });
+    } catch (cleanup) {
+      // Ni siquiera se pudo dejar la marca: queda el error original y, al menos, el registro en bitácora/auditoría.
+      this.logger.error(
+        `Cobro ${p.externalId} de la orden ${p.order.publicId} sin emitir y sin poder marcarla por devolver: ${
+          cleanup instanceof Error ? cleanup.message : cleanup
+        }`
+      );
+      await this.audit
+        .log({
+          action: 'order.settlement_failed',
+          entityType: 'Order',
+          entityId: p.order.id,
+          organizationId: p.organizationId,
+          userId: p.userId,
+          metadata: {
+            publicId: p.order.publicId,
+            totalAmount: p.totalAmount,
+            externalId: p.externalId,
+            reason: detail,
+            reasonCode: reason,
+            refundRequired: true,
+          },
+          ipAddress: p.ipAddress,
+        })
+        .catch(() => undefined);
+      throw p.error;
+    }
+    if (outcome === 'completed') return;
+    throw refundRequiredConflict({
+      publicId: p.order.publicId,
+      totalAmount: p.totalAmount,
+      currency: p.currency,
+      paymentMethod: p.paymentMethod,
+      reason,
+    });
   }
 
   /** Rol efectivo del actor: el JWT solo trae `sub`, así que se lee de BD. */
@@ -1406,6 +1610,17 @@ export class OrdersService {
    * - Petición pública sin prueba (p. ej. solo conoce la llave): lo mínimo para saber en qué quedó, sin credencial.
    */
   private async replayResponse<T extends ReplayableOrder>(order: T, dto: ResumeRequest) {
+    // Una venta cobrada que no se pudo emitir NO se «repite» como si hubiera salido: quien reintenta con la misma llave
+    // (la cola sin señal de la taquilla, otra pestaña) vuelve a recibir el aviso de devolver el dinero.
+    if (order.status === OrderStatus.PENDING_REFUND) {
+      throw refundRequiredConflict({
+        publicId: order.publicId,
+        totalAmount: roundMoney(Number(order.totalAmount)),
+        currency: String(order.currency),
+        paymentMethod: String((order as { paymentMethod?: unknown }).paymentMethod ?? ''),
+        reason: 'replay',
+      });
+    }
     // La llave repetida devuelve la orden de entonces: si el comprador acaba de aprobar un total menor, no se le
     // deja seguir con ella sin que lo confirme (ver order-total.ts). Para cambiarla, llave nueva (reemplaza la vieja).
     if (
