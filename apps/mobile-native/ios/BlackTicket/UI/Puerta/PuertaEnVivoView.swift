@@ -17,6 +17,9 @@ import SwiftUI
 struct PuertaEnVivoView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
+    /// Teléfono acostado: poco alto. El aro y las dos tarjetas van lado a lado en vez de uno sobre otro.
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
 
     var body: some View {
         NavigationStack {
@@ -61,8 +64,17 @@ struct PuertaEnVivoView: View {
                     BannerAviso(texto: "Sin actualizar: \(aviso) Se muestran las últimas cifras.", tipo: .aviso, tamano: 16)
                 }
                 EnvioEnVivoPuerta(modelo: modelo)
-                AnilloEnVivoPuerta(cifras: cifras)
-                CifrasEnVivoPuerta(cifras: cifras)
+                if claseVertical == .compact && !Adaptable.esLetraGrande(tamanoDeLetra) {
+                    HStack(alignment: .top, spacing: 16) {
+                        AnilloEnVivoPuerta(cifras: cifras, compacto: true)
+                            .frame(maxWidth: .infinity)
+                        CifrasEnVivoPuerta(cifras: cifras, apilado: true)
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    AnilloEnVivoPuerta(cifras: cifras)
+                    CifrasEnVivoPuerta(cifras: cifras)
+                }
                 // PU3-13: sin entradas en 10 minutos no hay gráfica vacía (un solo mensaje), y sin desglose no hay tarjeta de relleno.
                 if datos.hayMovimientoReciente {
                     GraficaEnVivoPuerta(datos: datos)
@@ -121,6 +133,8 @@ struct PuertaEnVivoView: View {
 @MainActor
 private struct AnilloEnVivoPuerta: View {
     let cifras: CifrasEnVivo
+    /// Teléfono acostado: aro y letras más chicos.
+    var compacto = false
     @Environment(\.piel) var piel
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
@@ -130,7 +144,7 @@ private struct AnilloEnVivoPuerta: View {
 
     /// El anillo crece con la letra (hasta el tope de las barras) y la cifra del centro se mide contra el hueco de adentro.
     private var diametroDelAnillo: CGFloat {
-        AnilloEnVivoR9.diametro(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) * 1.55
+        AnilloEnVivoR9.diametro(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) * (compacto ? 1.2 : 1.55)
     }
 
     private var anillo: some View {
@@ -147,12 +161,12 @@ private struct AnilloEnVivoPuerta: View {
                 .rotationEffect(.degrees(-90))
             VStack(spacing: 0) {
                 Text("Dentro ahora")
-                    .font(V4Taq.texto(17))
+                    .font(V4Taq.texto(compacto ? 14 : 17))
                     .foregroundStyle(c.tx2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(Formato.entero(cifras.dentro))
-                    .font(V4Taq.cifra(64))
+                    .font(V4Taq.cifra(compacto ? 44 : 64))
                     .foregroundStyle(c.tx)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -252,6 +266,8 @@ private struct CifraPuerta: View {
 @MainActor
 private struct CifrasEnVivoPuerta: View {
     let cifras: CifrasEnVivo
+    /// Teléfono acostado: las dos tarjetas una sobre otra, junto al aro.
+    var apilado = false
 
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoDeLetra
@@ -267,7 +283,7 @@ private struct CifrasEnVivoPuerta: View {
             nota: EnVivoPuerta.rotulo(cifras.sinConfirmar.salidas)
         )
         // Letra grande: una tarjeta por renglón; ninguna cifra ni etiqueta se aprieta (PU-08).
-        if Adaptable.esLetraGrande(tamanoDeLetra) {
+        if Adaptable.esLetraGrande(tamanoDeLetra) || apilado {
             VStack(spacing: V4Espacio.s3) { faltan; salieron }
         } else {
             HStack(spacing: V4Espacio.s3) { faltan; salieron }
