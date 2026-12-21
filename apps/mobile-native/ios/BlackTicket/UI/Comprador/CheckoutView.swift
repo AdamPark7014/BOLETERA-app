@@ -6,6 +6,10 @@ import SwiftUI
 struct CheckoutView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
+    @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamano
+    @Environment(\.dismiss) private var cerrar
     @State private var modelo: CheckoutModelo
 
     /// Se creó la orden: la ficha olvida los lugares apartados (ya están en la orden).
@@ -27,38 +31,98 @@ struct CheckoutView: View {
         self.alVencer = alVencer
     }
 
+    /// El pago v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue el de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamano)
+    }
+
     var body: some View {
+        marco
+            .onAppear { modelo.prellenar(usuario: sesion.usuario) }
+            // Con `id`, el reloj arranca otra vez si la orden se descarta (pago fallido) y se vuelve a editar.
+            .task(id: modelo.orden?.publicId) { await modelo.correrReloj() }
+            .task(id: modelo.claveCotizacion) { await modelo.cotizar(api: sesion.comprador) }
+            .onChange(of: modelo.orden?.publicId) { (_: String?, nuevo: String?) in
+                if nuevo != nil { alCrearOrden() }
+            }
+            .sheet(
+                isPresented: $modelo.mostrarBanco,
+                onDismiss: { Task { await modelo.bancoCerrado(api: sesion.comprador) } }
+            ) {
+                CheckoutBancoHoja(url: modelo.urlBanco)
+            }
+    }
+
+    // MARK: Marco
+
+    /// La pantalla con sus barras: la de siempre o la v4 (barra propia arriba, sin la del sistema).
+    private var marco: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                contenido
+            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s3 : Esp.m) {
+                if usaV4 { contenidoV4 } else { contenido }
             }
             // El pago es una columna centrada de 640 pt: en iPad y en iPhone acostado no se estira de lado a lado.
             .compradorAnchoLegible(Adaptable.anchoForma)
-            .padding(Esp.margen)
-            .padding(.bottom, Esp.l)
+            .padding(usaV4 ? V4Espacio.margen : Esp.margen)
+            .padding(.top, usaV4 ? V4Espacio.s1 : 0)
+            .padding(.bottom, usaV4 ? V4Espacio.s6 : Esp.l)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(piel.fondo.ignoresSafeArea())
+        .scrollIndicators(usaV4 ? .hidden : .automatic)
+        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
         // El pago va a pantalla completa: la barra de «Pagar» queda sola abajo, sin la de pestañas.
         .ocultaBarraInferior()
         .navigationTitle("Pago")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(piel.fondo, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        .toolbar(usaV4 ? Visibility.hidden : Visibility.visible, for: .navigationBar)
+        // Confirmado el pago ya no se vuelve al formulario: ni flecha ni gesto.
+        .background { if usaV4 && modelo.fase != .pagado { HabilitarGestoDeVolver() } }
         .navigationBarBackButtonHidden(modelo.fase == .pagado)
-        .safeAreaInset(edge: .bottom, spacing: 0) { barraPago }
-        .onAppear { modelo.prellenar(usuario: sesion.usuario) }
-        // Con `id`, el reloj arranca otra vez si la orden se descarta (pago fallido) y se vuelve a editar.
-        .task(id: modelo.orden?.publicId) { await modelo.correrReloj() }
-        .task(id: modelo.claveCotizacion) { await modelo.cotizar(api: sesion.comprador) }
-        .onChange(of: modelo.orden?.publicId) { (_: String?, nuevo: String?) in
-            if nuevo != nil { alCrearOrden() }
+        .safeAreaInset(edge: .top, spacing: 0) { barraSuperiorV4 }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if usaV4 { barraPagoV4 } else { barraPago } }
+    }
+
+    // MARK: v4
+
+    @ViewBuilder
+    private var barraSuperiorV4: some View {
+        if usaV4 && modelo.fase != .pagado {
+            let reloj: V4PagoRelojEstado = V4PagoLogica.reloj(
+                segundos: modelo.segundos, vencido: modelo.vencido, hayOrden: modelo.orden != nil)
+            V4PagoBarra(titulo: "Pago", reloj: reloj, alVolver: { cerrar() })
         }
-        .sheet(
-            isPresented: $modelo.mostrarBanco,
-            onDismiss: { Task { await modelo.bancoCerrado(api: sesion.comprador) } }
-        ) {
-            CheckoutBancoHoja(url: modelo.urlBanco)
+    }
+
+    /// Contenido por fase con el diseño v4; el pago confirmado conserva `CheckoutPagado`.
+    @ViewBuilder
+    private var contenidoV4: some View {
+        switch modelo.fase {
+        case .editando:
+            V4PagoFormulario(modelo: modelo)
+        case .verificando:
+            V4PagoEvento(modelo: modelo)
+            EstadoCargandoView(texto: "Revisando tu pago…")
+        case .pendiente:
+            V4PagoEvento(modelo: modelo)
+            V4PagoPendiente(modelo: modelo)
+        case .referencia:
+            V4PagoEvento(modelo: modelo)
+            V4PagoReferencia(modelo: modelo, alTerminar: alTerminar)
+        case .pagado:
+            CheckoutPagado(modelo: modelo, alTerminar: alTerminar)
+        }
+    }
+
+    @ViewBuilder
+    private var barraPagoV4: some View {
+        if modelo.fase == .editando {
+            V4PagoBarraInferior(
+                modelo: modelo,
+                alVencer: alVencer,
+                alPagar: { Task { await modelo.pagar(api: sesion.comprador) } }
+            )
         }
     }
 

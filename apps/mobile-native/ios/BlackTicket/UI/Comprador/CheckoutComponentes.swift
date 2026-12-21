@@ -691,11 +691,37 @@ struct CheckoutPagado: View {
     @Environment(\.piel) private var piel
     // En una hoja (lista de espera) no llega `medidasComprador` y vale un iPhone vertical: el margen sale en 0.
     @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamano
     let modelo: CheckoutModelo
     let alTerminar: () -> Void
 
+    /// La compra terminada v4 (teléfono vertical, letra normal): el boleto como protagonista.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamano)
+    }
+
     var body: some View {
-        if piel.v2 { v2 } else { clasica }
+        if usaV4 { v4 } else if piel.v2 { v2 } else { clasica }
+    }
+
+    private var v4: some View {
+        V4CompraContenido(
+            modelo: modelo,
+            resumen: resumen,
+            hayCuenta: sesion.usuario != nil,
+            alVerBoletos: {
+                let folio: String? = modelo.orden?.publicId
+                alTerminar()
+                nav?.irABoletos(abrirOrden: folio)
+                cerrarHoja?()
+            },
+            alSeguir: {
+                alTerminar()
+                cerrarHoja?()
+            }
+        )
+        .padding(.top, V4Espacio.s2)
     }
 
     /// Lo comprado: evento, cuándo y dónde, boletos y lugares, total (el del servidor) y folio.

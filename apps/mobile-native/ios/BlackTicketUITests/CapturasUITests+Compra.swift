@@ -123,6 +123,9 @@ extension CapturasUITests {
         pausa(1.2)
         subirAlInicio(2)
         capturar("compra-pago", nota: "método \(metodoDeCompra), datos precargados y modo demostración")
+        desplazar(1)
+        capturarSiCambio("compra-pago-abajo", motivo: "El pago cabe en una pantalla: bajar no cambió nada")
+        subirAlInicio(2)
 
         // 5. «Pagar $…» / «Generar referencia»: crea la orden PENDIENTE.
         let limitePagar = Date().addingTimeInterval(20)

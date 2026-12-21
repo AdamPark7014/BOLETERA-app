@@ -206,11 +206,28 @@ struct BotonAgregarAlCalendario: View {
     let apartado: CompraApartado
     let resumen: ResumenDeConfirmacion
     let folio: String?
+    /// La compra terminada v4: el botón tonal del sistema nuevo.
+    var v4 = false
     @State private var archivo: URL?
 
     var body: some View {
         Group {
-            if let archivo {
+            if let archivo, v4 {
+                let c: V4Colores = piel.v4
+                ShareLink(item: archivo) {
+                    HStack(spacing: V4Espacio.s2) {
+                        V4Glifo("calendar-plus", .relleno, tam: 20)
+                        Text("Agregar al calendario").font(V4Rol.fuerte.font)
+                    }
+                    .foregroundStyle(c.tx)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(Capsule(style: .continuous).fill(c.bg2))
+                    .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
+                .accessibilityLabel("Agregar el evento al calendario")
+                .accessibilityIdentifier("checkout.calendario")
+            } else if let archivo {
                 ShareLink(item: archivo) {
                     HStack(spacing: Esp.s) {
                         IconoBT("ph_calendar_plus", tam: BtTamano.iconoFila)

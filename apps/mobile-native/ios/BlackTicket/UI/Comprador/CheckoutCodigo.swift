@@ -8,10 +8,21 @@ struct CheckoutCodigo: View {
     @Environment(\.piel) private var piel
     @Environment(SessionStore.self) private var sesion
     @Bindable var modelo: CheckoutModelo
+    /// El pago v4: la misma lógica dentro de una tarjeta del sistema nuevo.
+    var v4 = false
     @State private var abierto = false
     @State private var texto = ""
 
     var body: some View {
+        if v4 {
+            V4Tarjeta(relleno: V4Espacio.s2) { contenido }
+                .disabled(modelo.vencido)
+        } else {
+            contenido
+        }
+    }
+
+    private var contenido: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
             if let codigo = modelo.codigoPromo {
                 aplicado(codigo)
@@ -21,29 +32,56 @@ struct CheckoutCodigo: View {
                 invitacion
             }
             if modelo.codigoPromo == nil, let aviso = modelo.avisoCodigo {
-                BannerAviso(texto: aviso, tipo: .aviso)
-                    .accessibilityIdentifier("checkout.codigo-aviso")
+                if v4 {
+                    V4PagoAviso(texto: aviso, tono: .aviso)
+                        .accessibilityIdentifier("checkout.codigo-aviso")
+                } else {
+                    BannerAviso(texto: aviso, tipo: .aviso)
+                        .accessibilityIdentifier("checkout.codigo-aviso")
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .disabled(modelo.vencido)
+        .disabled(v4 ? false : modelo.vencido)
     }
 
     // MARK: Piezas
 
+    @ViewBuilder
     private var invitacion: some View {
-        Button {
-            abierto = true
-        } label: {
-            Text("¿Tienes un código de descuento?")
-                .font(Tipografia.texto(15, .semibold))
-                .foregroundStyle(piel.acento)
-                .frame(minHeight: Alto.toque, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        if v4 {
+            let c: V4Colores = piel.v4
+            Button {
+                abierto = true
+            } label: {
+                HStack(spacing: V4Espacio.s3) {
+                    V4Glifo("tag", .regular, tam: 22).foregroundStyle(c.tx2)
+                    Text("¿Tienes un código de descuento?")
+                        .font(V4Rol.fuerte.font)
+                        .foregroundStyle(c.tx)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    V4Glifo("caret-right", .regular, tam: 18).foregroundStyle(c.tx3)
+                }
+                .padding(.horizontal, V4Espacio.s2)
+                .frame(minHeight: V4Espacio.toque)
                 .contentShape(Rectangle())
+            }
+            .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
+            .accessibilityIdentifier("checkout.codigo-abrir")
+        } else {
+            Button {
+                abierto = true
+            } label: {
+                Text("¿Tienes un código de descuento?")
+                    .font(Tipografia.texto(15, .semibold))
+                    .foregroundStyle(piel.acento)
+                    .frame(minHeight: Alto.toque, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityIdentifier("checkout.codigo-abrir")
         }
-        .buttonStyle(EstiloPresionado())
-        .accessibilityIdentifier("checkout.codigo-abrir")
     }
 
     private var campo: some View {
@@ -87,8 +125,8 @@ struct CheckoutCodigo: View {
 
     private func mensaje(_ codigo: String) -> some View {
         Text(CuponPagoLogica.textoAplicado(codigo))
-            .font(Tipografia.texto(15, .semibold))
-            .foregroundStyle(piel.acento)
+            .font(v4 ? V4Rol.fuerte.font : Tipografia.texto(15, .semibold))
+            .foregroundStyle(v4 ? piel.v4.ok : piel.acento)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("checkout.codigo-aplicado")
@@ -100,8 +138,8 @@ struct CheckoutCodigo: View {
             modelo.quitarCodigo()
         } label: {
             Text("Quitar")
-                .font(Tipografia.texto(15, .semibold))
-                .foregroundStyle(piel.tintaSuave)
+                .font(v4 ? V4Rol.fuerte.font : Tipografia.texto(15, .semibold))
+                .foregroundStyle(v4 ? piel.v4.tx2 : piel.tintaSuave)
                 .frame(minWidth: Alto.toque, minHeight: Alto.toque)
                 .contentShape(Rectangle())
         }
