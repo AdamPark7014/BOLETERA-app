@@ -167,13 +167,17 @@ enum TiposComprador {
     }
 
     /// Cuerpo de `POST pricing/calculate-cart` para una zona con su elección de tipos.
-    static func cuerpoCotizacion(eventId: String, offerId: String, cantidad: Int, seleccion: [String: Int]) -> [String: Any] {
+    /// Con `promocion` (un cupón ya validado) va como `promotionCode`; el servidor devuelve el total con su descuento.
+    static func cuerpoCotizacion(
+        eventId: String, offerId: String, cantidad: Int, seleccion: [String: Int], promocion: String? = nil
+    ) -> [String: Any] {
         var cuerpo: [String: Any] = [
             "eventId": eventId,
             "items": [["offerId": offerId, "quantity": cantidad]],
         ]
         let tipos = lineas(offerId: offerId, seleccion: seleccion)
         if !tipos.isEmpty { cuerpo["buyerTypes"] = json(tipos) }
+        if let codigo = CuponLogica.limpio(promocion) { cuerpo["promotionCode"] = codigo }
         return cuerpo
     }
 }

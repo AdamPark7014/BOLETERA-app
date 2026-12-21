@@ -68,9 +68,34 @@ struct ApiComprador {
 
     /// Total que cobrará el servidor para una zona. Con una combinación que no vale responde 400 con el
     /// motivo en español (llega en `ApiError.mensaje`).
-    func cotizar(eventId: String, offerId: String, cantidad: Int, seleccion: [String: Int] = [:]) async throws -> CotizacionCarrito {
-        let cuerpo = TiposComprador.cuerpoCotizacion(eventId: eventId, offerId: offerId, cantidad: cantidad, seleccion: seleccion)
+    func cotizar(
+        eventId: String, offerId: String, cantidad: Int, seleccion: [String: Int] = [:], promocion: String? = nil
+    ) async throws -> CotizacionCarrito {
+        let cuerpo = TiposComprador.cuerpoCotizacion(
+            eventId: eventId, offerId: offerId, cantidad: cantidad, seleccion: seleccion, promocion: promocion
+        )
         return try await api.post("pricing/calculate-cart", json: cuerpo, auth: false, como: CotizacionCarrito.self)
+    }
+
+    /// ¿Aplica este cupón a este evento? (`POST campaigns/validate-code`). El servidor contesta 200 con `valid:false` cuando el
+    /// código no existe, venció o no aplica: eso es `.noAplica`, no «aplicado». Sin señal sube el error. Gemela de
+    /// `validarCodigo` de Android (`BuyerApi.kt`).
+    func validarCodigo(_ codigo: String, eventId: String, correo: String) async throws -> ResultadoCodigo {
+        let correoLimpio = correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cuerpo: [String: Any] = [
+            "code": codigo.trimmingCharacters(in: .whitespacesAndNewlines),
+            "eventId": eventId,
+            "userId": correoLimpio.isEmpty ? "guest" : correoLimpio,
+        ]
+        do {
+            let datos = try await api.post("campaigns/validate-code", json: cuerpo, auth: false)
+            return CuponLogica.leerValidacion(codigo: codigo, respuestaOk: true, cuerpo: datos)
+        } catch let e as ApiError {
+            if (400...499).contains(e.codigo), e.codigo != 401, e.codigo != 429 {
+                return CuponLogica.leerValidacion(codigo: codigo, respuestaOk: false, cuerpo: e.cuerpo)
+            }
+            throw e
+        }
     }
 
     // MARK: Apartar lugares
@@ -179,6 +204,8 @@ struct ApiComprador {
         metodo: String,
         mensualidades: Int?,
         tipos: [LineaTipoComprador],
+        /// Cupón ya validado con `validarCodigo`; el servidor lo vuelve a revisar al crear la orden.
+        promocion: String? = nil,
         llaveIdempotencia: String
     ) async throws -> OrdenCreada {
         var cuerpo: [String: Any] = [
@@ -194,6 +221,7 @@ struct ApiComprador {
         if let celular = celular?.trimmingCharacters(in: .whitespacesAndNewlines), !celular.isEmpty {
             cuerpo["buyerPhone"] = celular
         }
+        if let codigo = CuponLogica.limpio(promocion) { cuerpo["promotionCode"] = codigo }
         if metodo == "CARD", let n = mensualidades, n > 1 { cuerpo["installments"] = n }
         let datos = try await api.post("orders", json: cuerpo, auth: api.tieneSesion, idempotencia: llaveIdempotencia)
         return try api.decodificar(OrdenCreada.self, de: datos)

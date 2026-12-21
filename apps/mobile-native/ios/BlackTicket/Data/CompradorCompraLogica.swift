@@ -508,13 +508,15 @@ struct CompraLlaveIntento {
         tipos: [LineaTipoComprador],
         nombre: String,
         correo: String,
-        celular: String
+        celular: String,
+        /// El cupón es parte de lo que se compra: con otro cupón es otro intento (otro total), no la misma orden.
+        promocion: String? = nil
     ) -> String {
         let lugares = holdIds.sorted().joined(separator: ",")
         let tiposTexto = tipos
             .map { (t: LineaTipoComprador) -> String in "\(t.buyerTypeId):\(t.offerId):\(t.quantity)" }
             .joined(separator: ",")
-        let partes: [String] = [
+        var partes: [String] = [
             lugares,
             metodo.uppercased(),
             String(mensualidades ?? 1),
@@ -523,6 +525,7 @@ struct CompraLlaveIntento {
             correo.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
             celular.trimmingCharacters(in: .whitespacesAndNewlines),
         ]
+        if let codigo = CuponLogica.limpio(promocion) { partes.append(codigo.uppercased()) }
         return partes.joined(separator: "|")
     }
 }
