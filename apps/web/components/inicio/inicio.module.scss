@@ -1969,13 +1969,13 @@
   aspect-ratio: 9 / 19.2;
   border-radius: 44px;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 30%);
+  // Marco claro de 3 px y sombra fuerte: se lee como una segunda foto puesta delante de la sala, aunque tengan los mismos colores.
+  border: 3px solid rgb(250 247 241 / 96%);
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 75%),
-    0 0 0 2px rgb(10 10 14 / 70%),
-    0 50px 90px -20px rgb(0 0 0 / 90%),
-    0 0 0 8px rgb(255 255 255 / 4%),
-    0 0 80px -10px rgb(216 195 163 / 35%);
+    0 0 0 1px rgb(10 10 14 / 85%),
+    0 40px 64px -12px rgb(0 0 0 / 92%),
+    0 14px 26px -8px rgb(0 0 0 / 70%),
+    0 0 90px -10px rgb(216 195 163 / 30%);
 
   img {
     width: 100%;
@@ -2948,6 +2948,24 @@
     height: 52px;
   }
 
+  // Los días van en una sola fila que se desliza hasta el borde de la pantalla: ninguno queda solo en un segundo renglón.
+  .days {
+    flex-wrap: nowrap;
+    align-self: stretch;
+    margin-inline: calc(var(--bt-gut) * -1);
+    padding-inline: var(--bt-gut);
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex: 0 0 auto;
+    }
+  }
+
   .cats {
     flex-wrap: nowrap;
     justify-content: flex-start;
@@ -2991,8 +3009,8 @@
   // Cartel casi cuadrado en el teléfono: la tira entera mide menos de la mitad de la pantalla y no se desliza sin querer
   // al bajar la página.
   .prow .poster {
-    flex: 0 0 max(74vw, 320px);
-    max-width: 340px;
+    // El segundo cartel asoma 72 px: se nota que la tira se desliza y se ve su aro completo.
+    flex: 0 0 clamp(248px, calc(100vw - var(--bt-gut) - 88px), 340px);
     aspect-ratio: 16 / 17;
     box-shadow: 0 10px 14px -10px rgb(10 10 14 / 50%);
 
@@ -3243,6 +3261,88 @@
 
 // ------------------------------------------------------------------ movimiento reducido
 // Teléfono de lado (844×390): el héroe mide la pantalla, sin riel ni boleto, para que el título se vea al abrir.
+// Héroe del teléfono (de pie): la foto va arriba con la figura hasta la cintura y una orilla recta de 1 px; el chip, el título,
+// la fecha y los botones van debajo, sobre una base sólida. Nada de texto encima del artista. El alto del héroe es el de la
+// diapositiva más alta (todas comparten la misma celda), con el mismo mínimo de antes para que el buscador siga sobre la barra.
+@media (max-width: 720px) and (min-height: 561px) {
+  .hero {
+    height: auto;
+    min-height: max(calc(100svh - 168px), 600px);
+  }
+
+  .slides {
+    position: relative;
+    inset: auto;
+    display: grid;
+    min-height: inherit;
+  }
+
+  .slide {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .plate {
+    position: relative;
+    inset: auto;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: clamp(220px, calc(100svh - 560px), 300px);
+    aspect-ratio: auto;
+    transform: none;
+    translate: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+
+    // La orilla recta de la foto: una línea clara de 1 px sobre la base del texto.
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      z-index: 1;
+      height: 1px;
+      background: rgb(255 255 255 / 26%);
+      pointer-events: none;
+    }
+  }
+
+  .plateFilo {
+    display: none;
+  }
+
+  .plateImg {
+    position: absolute;
+    inset: 0;
+    translate: none;
+  }
+
+  .shade {
+    background: linear-gradient(180deg, rgb(6 6 10 / 62%) 0, rgb(6 6 10 / 0%) 96px);
+  }
+
+  .info {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 16px 20px 80px;
+    translate: none;
+    background: hsl(var(--ev-h) calc(34% * var(--k)) 7%);
+  }
+
+  .eyebrow {
+    margin-bottom: 8px;
+  }
+
+  .chapters {
+    bottom: 28px;
+  }
+}
+
 @media (max-height: 560px) and (orientation: landscape) {
   .hero {
     height: max(100svh, 340px);
