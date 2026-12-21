@@ -1087,14 +1087,16 @@ private fun V4FichaAncha(
         } else {
             val tabletaH = forma == V4Forma.TABLET_H
             val cartelALaIzquierda = !tabletaH || hayVentaEspecial
+            // Sin mapa el cartel no necesita el 62 %: la columna de la derecha lleva las zonas, la cantidad y el botón, y se le da más sitio.
+            val pesoCartel = if (tabletaH) (if (contenidoSinMapa != null) 0.46f else 0.62f) else 0.36f
             Row(
                 Modifier.fillMaxSize().statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                Box(Modifier.weight(if (tabletaH) 0.62f else 0.36f).fillMaxHeight().navigationBarsPadding().padding(bottom = 12.dp)) {
+                Box(Modifier.weight(pesoCartel).fillMaxHeight().navigationBarsPadding().padding(bottom = 12.dp)) {
                     if (cartelALaIzquierda) cartel(Modifier.fillMaxSize()) else plano(Modifier.fillMaxSize(), false)
                 }
-                Column(Modifier.weight(if (tabletaH) 0.38f else 0.64f).fillMaxHeight()) {
+                Column(Modifier.weight(1f - pesoCartel).fillMaxHeight()) {
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
