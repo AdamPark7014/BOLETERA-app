@@ -215,4 +215,27 @@ class V4AdminLogicaTest {
         assertEquals(listOf("Taquilla"), v4LineaDeOrden("Taquilla", " ", ""))
         assertTrue(v4LineaDeOrden("", "", null).isEmpty())
     }
+
+    @Test
+    fun elRitmoDeUnEventoTieneSuTono() {
+        assertEquals(V4Tono.Info, v4TonoDeRiesgo(Riesgo.AL_CORRIENTE))
+        assertEquals(V4Tono.Atencion, v4TonoDeRiesgo(Riesgo.VIGILAR))
+        assertEquals(V4Tono.Error, v4TonoDeRiesgo(Riesgo.EN_RIESGO))
+        assertEquals(V4Tono.Error, v4TonoDeRiesgo(Riesgo.CRITICO))
+    }
+
+    @Test
+    fun elPorcentajeDeUnCanalNuncaDiceCeroDeAlgoQueExiste() {
+        assertEquals("<1 %", v4TextoDePorcentaje(0.3, 120.0))
+        assertEquals("0 %", v4TextoDePorcentaje(0.0, 0.0))
+        assertEquals("46 %", v4TextoDePorcentaje(46.2, 581600.0))
+    }
+
+    @Test
+    fun elProgresoDeUnaMetaSinMetaEsNuloYNuncaPasaDeUno() {
+        assertNull(v4ProgresoDeMeta(500.0, null))
+        assertNull(v4ProgresoDeMeta(500.0, 0.0))
+        assertEquals(0.5f, v4ProgresoDeMeta(500.0, 1000.0)!!, 0.0001f)
+        assertEquals(1f, v4ProgresoDeMeta(2000.0, 1000.0)!!, 0.0001f)
+    }
 }

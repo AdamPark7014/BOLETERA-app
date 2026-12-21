@@ -411,7 +411,7 @@ internal fun V4PosterConFecha(
 ) {
     val forma = RoundedCornerShape(14.dp)
     val diaMes = FormatoEquipo.diaYMes(empieza)
-    Box(modifier.size(ancho, alto).clip(forma).background(Color(0xFF0B0B0F))) {
+    Box(modifier.size(ancho, alto).clip(forma).background(V4Negro)) {
         V4ImagenEvento(url, titulo, Modifier.fillMaxSize(), anchoPx = 360, tituloDeRespaldo = false)
         if (url.isNullOrBlank()) {
             Text(

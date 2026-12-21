@@ -73,11 +73,13 @@ internal fun V4TileDeGlifo(@DrawableRes glifo: Int, color: Color, modifier: Modi
 /** Píldora de estado sobre una foto o una tarjeta oscura: punto y palabra del tono, fondo sólido (foto) o translúcido (tarjeta). */
 @Composable
 internal fun V4PildoraSobreOscuro(texto: String, tono: V4Tono, solida: Boolean, modifier: Modifier = Modifier) {
+    // Los tonos de la paleta Noche (la píldora siempre va sobre una foto o una tarjeta oscura): sólida con letra negra o translúcida.
+    val n = V4Paleta.Noche
     val (fondo, letra) = when (tono) {
-        V4Tono.Ok -> if (solida) Color(0xFF30C75E) to Color(0xFF042B12) else Color(0xFF30C75E).copy(alpha = 0.18f) to Color(0xFF4FE283)
-        V4Tono.Info -> if (solida) Color(0xFF8DB3FF) to Color(0xFF0A1C3D) else Color(0xFF8DB3FF).copy(alpha = 0.18f) to Color(0xFF9CC0FF)
-        V4Tono.Atencion -> if (solida) Color(0xFFF5B83D) to Color(0xFF3A2500) else Color(0xFFF5B83D).copy(alpha = 0.18f) to Color(0xFFFFCB6B)
-        V4Tono.Error -> if (solida) Color(0xFFFF6B5E) to Color(0xFF3A0B07) else Color(0xFFFF6B5E).copy(alpha = 0.18f) to Color(0xFFFF9B8F)
+        V4Tono.Ok -> if (solida) n.ok to V4Negro else n.okBg to n.ok
+        V4Tono.Info -> if (solida) n.info to V4Negro else n.infoBg to n.info
+        V4Tono.Atencion -> if (solida) n.warn to V4Negro else n.warnBg to n.warn
+        V4Tono.Error -> if (solida) n.bad to V4Negro else n.badBg to n.bad
         V4Tono.Neutro -> if (solida) Color.White.copy(alpha = 0.22f) to Color.White else Color.White.copy(alpha = 0.12f) to Color.White.copy(alpha = 0.85f)
     }
     Row(
@@ -115,7 +117,7 @@ internal fun V4CabeceraDeEvento(
 ) {
     val t = LocalV4Tinte.current
     val forma = RoundedCornerShape(30.dp)
-    val fondo = lerp(Color(0xFF07080C), t.evDeep, 0.30f)
+    val fondo = lerp(V4Negro, t.evDeep, 0.30f)
     Box(modifier.fillMaxWidth().clip(forma).background(fondo)) {
         Box(Modifier.matchParentSize()) {
             V4ImagenEvento(
@@ -252,7 +254,7 @@ private fun TarjetaDeBoletos(
 ) {
     val t = r.totales
     val forma = RoundedCornerShape(V4Dim.RXl)
-    val negro = Color(0xFF0A0A0D)
+    val negro = V4Negro
     val champana = V4Oro.C300
     val atrasada = ev.ritmo?.takeIf { it.enAlerta && ev.ritmoDice && it.puntosDeAtraso > 0 }
     val porcentaje = t.porcentajeVendido

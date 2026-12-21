@@ -39,7 +39,7 @@ internal fun v4TonoDeEtiqueta(e: EtiquetaEvento): V4Tono = when (e.tono) {
 }
 
 /** Un matiz estable (0 a 359) sacado de un texto: el color del avatar de una orden sin foto, siempre el mismo para el mismo evento. */
-internal fun v4MatizDe(clave: String): Float = ((clave.hashCode().toLong() and 0x7fffffffL) % 360L).toFloat()
+internal fun v4MatizDe(clave: String): Float = ((clave.hashCode().toLong() and Int.MAX_VALUE.toLong()) % 360L).toFloat()
 
 /**
  * Dinero corto para el eje de una gráfica: «$850», «$12.5 k», «$242 k», «$1.3 M». Sin decimales cuando ya son tres cifras.
@@ -184,3 +184,24 @@ internal fun v4TonoDeOrden(estado: String): V4Tono = when (estado) {
 /** Las partes de la línea de abajo de una orden («Web · hoy 9:36 p. m. · 2 boletos»): las que no hay no dejan puntos sueltos. */
 internal fun v4LineaDeOrden(canal: String, cuando: String, boletos: String?): List<String> =
     listOf(canal, cuando, boletos.orEmpty()).map { it.trim() }.filter { it.isNotEmpty() }
+
+// ───────────────────────── Reportes ─────────────────────────
+
+/** El color de la píldora de ritmo de un evento: Al corriente en azul, Vigilar en ámbar, Atrasado y Muy atrasado en rojo. */
+internal fun v4TonoDeRiesgo(riesgo: Riesgo): V4Tono = when (riesgo) {
+    Riesgo.AL_CORRIENTE -> V4Tono.Info
+    Riesgo.VIGILAR -> V4Tono.Atencion
+    Riesgo.EN_RIESGO, Riesgo.CRITICO -> V4Tono.Error
+}
+
+/** «46 %» de una parte del reparto; «<1 %» cuando hubo ventas pero no llegan a 1 %, para no decir «0 %» de algo que existe. */
+internal fun v4TextoDePorcentaje(porcentaje: Double, valor: Double): String {
+    val pct = Math.round(porcentaje).toInt()
+    return if (valor > 0.0 && pct == 0) "<1 %" else FormatoEquipo.pctTexto(pct)
+}
+
+/** Cuánto va de una meta (0 a 1); null si el evento no tiene meta (o es cero): no se pinta un anillo sin sentido. */
+internal fun v4ProgresoDeMeta(valor: Double, meta: Double?): Float? {
+    if (meta == null || meta <= 0.0) return null
+    return (valor / meta).coerceIn(0.0, 1.0).toFloat()
+}
