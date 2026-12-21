@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -85,6 +86,28 @@ internal object V4AdminGl {
     val TendenciaBaja: Int get() = R.drawable.v4a_gl_trend_down_bold
     val Candado: Int get() = R.drawable.v4a_gl_lock_regular
     val Embudo: Int get() = R.drawable.v4a_gl_funnel_regular
+    val PuertaRelleno: Int get() = R.drawable.v4a_gl_door_fill
+    val Dolar: Int get() = R.drawable.v4a_gl_currency_dollar_bold
+    val OctagonoRelleno: Int get() = R.drawable.v4a_gl_warning_octagon_fill
+    val Difundir: Int get() = R.drawable.v4a_gl_broadcast_regular
+    val Copiar: Int get() = R.drawable.v4a_gl_copy_regular
+    val Prohibir: Int get() = R.drawable.v4a_gl_prohibit_regular
+    val Imagen: Int get() = R.drawable.v4a_gl_image_regular
+    val Artista: Int get() = R.drawable.v4a_gl_microphone_stage_regular
+    val Compradores: Int get() = R.drawable.v4a_gl_users_three_regular
+    val Etiqueta: Int get() = R.drawable.v4a_gl_tag_regular
+    val Documento: Int get() = R.drawable.v4a_gl_file_text_regular
+    val Escudo: Int get() = R.drawable.v4a_gl_shield_check_regular
+    val Rayo: Int get() = R.drawable.v4a_gl_lightning_regular
+    val Datos: Int get() = R.drawable.v4a_gl_note_pencil_regular
+    val Canales: Int get() = R.drawable.v4a_gl_share_network_regular
+    val Palomita: Int get() = R.drawable.v4a_gl_check_bold
+    val Boleto: Int get() = R.drawable.v4a_gl_ticket_regular
+    val Reloj: Int get() = R.drawable.v4a_gl_clock_regular
+    val Sello: Int get() = R.drawable.v4a_gl_seal_check_fill
+    val Ajustes: Int get() = R.drawable.v4a_gl_sliders_horizontal_regular
+    val Pin: Int get() = R.drawable.v4a_gl_map_pin_regular
+    val AvisoRelleno: Int get() = R.drawable.v4a_gl_warning_fill
 }
 
 // ───────────────────────── Navegación ─────────────────────────
@@ -241,7 +264,10 @@ internal fun V4ChipFiltro(
     val forma = RoundedCornerShape(50)
     val letra = if (activo) c.onInk else c.tx
     Box(
-        modifier.heightIn(min = V4Dim.Tap).clip(forma).clickable(role = Role.Button, onClick = onClick),
+        modifier
+            .heightIn(min = V4Dim.Tap)
+            .clip(forma)
+            .selectable(selected = activo, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(

@@ -40,6 +40,16 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4AvisoDeActualizacion
+import mx.boletera.mobile.ui.v4.V4CabeceraDeEvento
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4ErrorAdmin
+import mx.boletera.mobile.ui.v4.V4Esqueleto
+import mx.boletera.mobile.ui.v4.V4PestanasDeEvento
+import mx.boletera.mobile.ui.v4.V4ResumenDeEvento
+import mx.boletera.mobile.ui.v4.V4Tema
+import mx.boletera.mobile.ui.v4.rememberMatizDeArte
 
 private enum class Seccion(val etiqueta: String) { RESUMEN("Resumen"), ZONAS("Zonas"), DIAS("Días"), DINERO("Dinero"), GESTIONAR("Gestionar") }
 
@@ -91,15 +101,15 @@ internal fun EventoDetalle(
     /** Operación de venta, meta, cupones, lista de espera, estado de cuenta y exportar; sin esto la pestaña «Gestionar» no sale. */
     gestion: GestionDeEvento? = null,
 ) {
-    val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
     val lista = rememberLazyListState()
-    val densidad = LocalDensity.current
     val ahora = System.currentTimeMillis()
     val dato = (resumen.estado as? EstadoCarga.Listo)?.dato
     val titulo = dato?.titulo ?: base?.titulo ?: ritmo?.titulo ?: "Evento"
     val empieza = dato?.empieza ?: base?.empieza ?: ritmo?.empieza
     val lugar = dato?.lugar ?: base?.lugar.orEmpty()
+    val imagen = dato?.imagen ?: base?.imagen
+    val estadoDelEvento = dato?.estado ?: base?.estado ?: ritmo?.estado
     val cuando = listOf(FormatoEquipo.fechaEvento(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
         .filter { it.isNotBlank() }.joinToString(" · ")
     val sinOrdenes = dato != null && dato.totales.ordenes == 0
@@ -110,94 +120,66 @@ internal fun EventoDetalle(
     // también «Dinero del evento», ADM-A4-18).
     var elegida by rememberSaveable { mutableIntStateOf(0) }
     val activa = elegida.coerceIn(0, (secciones.size - 1).coerceAtLeast(0))
-    // Con letra 2.0 los títulos se acomodan en cuatro líneas y la póster pasa arriba del título.
-    val letraGrande = densidad.fontScale > 1.3f
-    val chips: @Composable () -> Unit = {
-        secciones.forEachIndexed { i, sec ->
-            ChipFiltro(sec.etiqueta, activo = i == activa, onClick = {
-                elegida = i
-                scope.launch { lista.scrollToItem(0) }
-            })
-        }
-    }
+    // El color del evento sale de su arte: la cabecera, el anillo y los acentos lo llevan.
+    val matiz = rememberMatizDeArte(imagen)
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        // Solo «volver» arriba: el título del evento va primero y las pestañas, justo debajo de él (antes iban arriba del título y la
-        // última se cortaba en el borde). Sin flecha (panel de tableta) no se dibuja una fila vacía.
-        if (mostrarVolver) Row(
-            Modifier.fillMaxWidth().heightIn(min = Alto.Fila),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .padding(start = Esp.S)
-                    .size(Alto.Toque)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = "Volver a $volverA", onClick = onVolver),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a $volverA", tint = piel.tinta, modifier = Modifier.size(24.dp))
-            }
-        }
-
+    // Diseño v4 (`ui/v4/V4AdminEvento.kt`): cabecera de arte, pestañas en pastilla y la tarjeta oscura del Resumen.
+    V4Tema(matiz = matiz, columna = false) {
+        val c = LocalV4.current
         LazyColumn(
             state = lista,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = Esp.L),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "cabecera") {
-                val imagen = dato?.imagen ?: base?.imagen
-                val textos: @Composable (Modifier) -> Unit = { modificador ->
-                    Column(modificador, verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-                        Cifra(titulo, 28.sp, piel.tinta, maxLineas = if (letraGrande) 4 else 3, peso = FontWeight.SemiBold)
-                        if (cuando.isNotBlank()) Texto(cuando, tam = 14.sp, color = piel.tintaSuave, maxLineas = 3)
-                        if (lugar.isNotBlank()) Texto(lugar, tam = 14.sp, color = piel.tintaSuave, maxLineas = 3)
-                    }
-                }
-                // El póster del evento a la izquierda; con letra grande arriba, para que el título tenga todo el ancho.
-                if (letraGrande) {
-                    Column(Modifier.padding(horizontal = Esp.Margen), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
-                        PosterDeEvento(imagen, titulo, empieza, ancho = 96.dp)
-                        textos(Modifier.fillMaxWidth())
-                    }
-                } else {
-                    Row(Modifier.padding(horizontal = Esp.Margen), horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
-                        PosterDeEvento(imagen, titulo, empieza, ancho = 96.dp)
-                        textos(Modifier.weight(1f))
-                    }
-                }
+                V4CabeceraDeEvento(
+                    titulo = titulo,
+                    cuando = cuando,
+                    lugar = lugar,
+                    imagen = imagen,
+                    estado = estadoDelEvento,
+                    mostrarVolver = mostrarVolver,
+                    volverA = volverA,
+                    onVolver = onVolver,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
             }
             if (secciones.isNotEmpty()) {
-                // Las pestañas se quedan pegadas arriba al bajar; en renglones (nunca una fila que se corta) para que se vean todas.
+                // Las pestañas se quedan pegadas arriba al bajar; corren de lado cuando no caben.
                 stickyHeader(key = "pestanas") {
-                    FlowRow(
-                        Modifier.fillMaxWidth().background(piel.fondo).padding(horizontal = Esp.Margen, vertical = Esp.S),
-                        horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                        verticalArrangement = Arrangement.spacedBy(Esp.S),
-                    ) { chips() }
+                    Box(Modifier.fillMaxWidth().background(c.bg).padding(vertical = 4.dp)) {
+                        V4PestanasDeEvento(
+                            etiquetas = secciones.map { it.etiqueta },
+                            activa = activa,
+                            onElegir = {
+                                elegida = it
+                                scope.launch { lista.scrollToItem(0) }
+                            },
+                        )
+                    }
                 }
             }
             when (val e = resumen.estado) {
                 EstadoCarga.Cargando -> {
-                    item { Esqueleto(Modifier.padding(horizontal = Esp.Margen).fillMaxWidth().height(192.dp), RoundedCornerShape(Radio.Tarjeta), oscuro = true) }
-                    item { Esqueleto(Modifier.padding(horizontal = Esp.Margen).fillMaxWidth().height(256.dp), RoundedCornerShape(Radio.Tarjeta)) }
+                    item(key = "cargando-1") { V4Esqueleto(Modifier.padding(horizontal = V4Dim.Pad).fillMaxWidth().height(280.dp), V4Dim.RXl) }
+                    item(key = "cargando-2") { V4Esqueleto(Modifier.padding(horizontal = V4Dim.Pad).fillMaxWidth().height(120.dp), V4Dim.RLg) }
                 }
-                is EstadoCarga.Fallo -> item {
-                    EstadoError(e.error, alReintentar = { scope.launch { resumen.cargar(conIndicador = true) } })
+                is EstadoCarga.Fallo -> item(key = "error") {
+                    V4ErrorAdmin(e.error, { scope.launch { resumen.cargar(conIndicador = true) } }, Modifier.padding(horizontal = V4Dim.Pad))
                 }
                 is EstadoCarga.Listo -> {
                     val r = e.dato
                     secciones.getOrNull(activa)?.let { sec ->
                         item(key = sec.name) {
                             Column(
-                                Modifier.padding(horizontal = Esp.Margen),
-                                verticalArrangement = if (sec == Seccion.RESUMEN) Arrangement.spacedBy(Esp.S) else Arrangement.Top,
+                                Modifier.padding(horizontal = V4Dim.Pad),
+                                verticalArrangement = if (sec == Seccion.RESUMEN) Arrangement.spacedBy(12.dp) else Arrangement.Top,
                             ) {
                                 when (sec) {
                                     Seccion.RESUMEN -> {
-                                        e.aviso?.let { AvisoDeActualizacion(it, e.actualizadoMs) }
-                                        TarjetaResumen(r, ritmo, onVerOrdenes = { onVerOrdenes(r) })
+                                        e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
+                                        V4ResumenDeEvento(r, ritmo, onVerOrdenes = { onVerOrdenes(r) })
                                     }
                                     Seccion.ZONAS -> SeccionZonas(r, onZona = { z -> onVerOrdenesDeZona(r, z) })
                                     Seccion.DIAS -> SeccionDias(r)
@@ -222,101 +204,6 @@ private fun seccionesDelEvento(sinOrdenes: Boolean, conDinero: Boolean, conGesti
     if (!sinOrdenes) add(Seccion.DIAS)
     if (conDinero) add(Seccion.DINERO)
     if (conGestion) add(Seccion.GESTIONAR)
-}
-
-/** La tarjeta negra del evento: boletos vendidos del aforo, avance contra lo esperado y lo cobrado explicado. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TarjetaResumen(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: () -> Unit) {
-    val piel = LocalPiel.current
-    val t = r.totales
-    val forma = RoundedCornerShape(Radio.Tarjeta)
-    val color = ritmo?.let { colorDeRiesgo(it.riesgo) } ?: MoradoEventos
-    // El ritmo solo se dice cuando compara algo: sin meta de fecha («Esperado 0 %»), con el evento agotado o ya terminado no hay
-    // contra qué medir y «Al corriente» sería relleno (capturas reales de Android).
-    val conRitmo = ritmo != null && ritmoSeDice(ritmo.ritmoEsperado, ritmo.terminado, t.vendidos, t.capacidad)
-    val agotado = t.capacidad > 0 && t.vendidos >= t.capacidad
-    val esperado = ritmo?.ritmoEsperado?.toFloat()?.takeIf { conRitmo }
-    val apagado = piel.sobreDestacado.copy(alpha = 0.72f)
-    val avance = if (t.capacidad <= 0) 0f else (t.vendidos.toFloat() / t.capacidad).coerceIn(0f, 1f)
-    Column(Modifier.fillMaxWidth().background(piel.destacado, forma).padding(Esp.L)) {
-        // Con letra 2.0 el chip no cabe junto al rótulo: pasa a su propio renglón entero (antes quedaba «Atrasad», ADM-A4-05).
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Esp.Mini),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Texto("Boletos vendidos", tam = 14.sp, color = Marca_Dorado, peso = FontWeight.SemiBold)
-            if (ritmo != null && conRitmo) EtiquetaDeRiesgo(ritmo.riesgo, sobreOscuro = true)
-            else if (agotado && ritmo?.terminado != true) Etiquetita("Agotado", piel.exito, sobreOscuro = true)
-            else Etiquetita(etiquetaEstadoEvento(r.estado), colorDeEstado(r.estado), sobreOscuro = true)
-        }
-        Row(Modifier.padding(top = Esp.Mini), verticalAlignment = Alignment.Bottom) {
-            Cifra(FormatoEquipo.entero(t.vendidos), 48.sp, androidx.compose.ui.graphics.Color.White)
-            Spacer(Modifier.width(Esp.S))
-            Texto(
-                "de ${FormatoEquipo.entero(t.capacidad)} del aforo",
-                color = piel.sobreDestacado,
-                modifier = Modifier.padding(bottom = Esp.S),
-                tabular = true,
-            )
-        }
-        Spacer(Modifier.height(Esp.S))
-        BarraRitmo(avance, esperado, color)
-        Spacer(Modifier.height(Esp.Mini))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Texto("${FormatoEquipo.pctTexto(t.porcentajeVendido)} vendido", tam = 14.sp, color = piel.sobreDestacado, tabular = true)
-            if (ritmo != null && conRitmo) {
-                Texto("Esperado ${FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(ritmo.ritmoEsperado * 100.0))}", tam = 14.sp, color = apagado, tabular = true)
-            }
-        }
-        // «Al corriente» ya lo dice la etiqueta de arriba: la frase solo habla cuando hay atraso que explicar.
-        if (ritmo != null && conRitmo && ritmo.enAlerta && ritmo.puntosDeAtraso > 0) {
-            Texto(
-                "Va ${ritmo.puntosDeAtraso} puntos abajo del ritmo esperado por la fecha.",
-                tam = 14.sp,
-                color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.padding(top = Esp.S),
-            )
-        }
-        // El camino a las órdenes de este evento va arriba, junto al avance: no hay que bajar hasta el final de la tarjeta.
-        if (t.ordenes > 0) {
-            Spacer(Modifier.height(Esp.M))
-            BotonSobreOscuro("Ver ${cuantos(t.ordenes, "orden", "órdenes")}", onVerOrdenes)
-        }
-        Spacer(Modifier.height(Esp.M))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(piel.sobreDestacado.copy(alpha = 0.18f)))
-        Spacer(Modifier.height(Esp.S))
-        DatoOscuro("Disponibles", FormatoEquipo.entero(t.disponibles))
-        if (t.retenidos > 0) DatoOscuro("Apartados (en compra)", FormatoEquipo.entero(t.retenidos))
-        DatoOscuro("Ya entraron", FormatoEquipo.entero(t.adentro))
-        // Sin órdenes no hay cifra que poner en «Cobrado»: solo la frase de abajo, una vez.
-        if (t.ordenes > 0) DatoOscuro("Cobrado por órdenes", FormatoEquipo.pesos(t.ingresoBoletos))
-        val nota = notaDeDinero(r)
-        if (nota != null) Texto(nota, tam = 14.sp, color = apagado, modifier = Modifier.padding(top = Esp.Mini))
-    }
-}
-
-/**
- * Botón de contorno para la tarjeta negra: el secundario de siempre usa tinta oscura y ahí no se lee.
- * Mismo alto de toque y forma que `BotonBT`; el texto va en blanco y el borde en el tono apagado de la tarjeta.
- */
-@Composable
-private fun BotonSobreOscuro(texto: String, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(Radio.Boton)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = Alto.Toque)
-            .clip(forma)
-            .border(1.dp, piel.sobreDestacado.copy(alpha = 0.55f), forma)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Esp.L, vertical = Esp.S),
-        contentAlignment = Alignment.Center,
-    ) {
-        Texto(texto, color = Color.White, peso = FontWeight.SemiBold)
-    }
 }
 
 /**
@@ -370,19 +257,6 @@ internal fun avisoZonasSinOrden(zonas: List<ZonaResumen>): String? {
     if (n == 0) return null
     return if (n == 1) "1 zona con boletos vendidos no tiene orden ligada, por eso no muestra monto."
     else "$n zonas con boletos vendidos no tienen orden ligada, por eso no muestran monto."
-}
-
-/** El oro de la tarjeta negra del resumen: del tema vivo, no de un `val` que se queda con el del primer arranque. */
-private val Marca_Dorado: Color
-    @Composable get() = mx.boletera.mobile.ui.Marca.Dorado
-
-@Composable
-private fun DatoOscuro(etiqueta: String, valor: String) {
-    val piel = LocalPiel.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Texto(etiqueta, color = piel.sobreDestacado.copy(alpha = 0.72f), modifier = Modifier.weight(1f).padding(end = Esp.M))
-        Texto(valor, color = androidx.compose.ui.graphics.Color.White, peso = FontWeight.SemiBold, tabular = true, maxLineas = 1)
-    }
 }
 
 // ───────────────────────── Zonas ─────────────────────────

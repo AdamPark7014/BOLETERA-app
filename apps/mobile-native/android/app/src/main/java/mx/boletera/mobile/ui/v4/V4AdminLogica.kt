@@ -5,7 +5,10 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.SeccionDeOrdenes
 import mx.boletera.mobile.data.SentidoDelta
+import java.text.Normalizer
+import mx.boletera.mobile.data.separarPorFecha
 import mx.boletera.mobile.ui.admin.EtiquetaEvento
+import mx.boletera.mobile.ui.admin.EventoVista
 import mx.boletera.mobile.ui.admin.TonoEtiqueta
 
 /*
@@ -124,3 +127,60 @@ internal fun v4CanalDeOrden(clave: String): String? = when (clave) {
     "taquilla" -> "TAQUILLA"
     else -> null
 }
+
+// ───────────────────────── Lista de eventos ─────────────────────────
+
+/** Los cuatro filtros de la lista de Eventos. */
+internal enum class V4VistaDeEventos(val etiqueta: String) {
+    TODOS("Todos"),
+    PROXIMOS("Próximos"),
+    ATRASADOS("Atrasados"),
+    PASADOS("Pasados"),
+}
+
+/** Lo que enseña la lista de Eventos ya separado: los que vienen (a la venta), los borradores (aparte) y los pasados. */
+internal data class V4ListaDeEventos(
+    val proximos: List<EventoVista>,
+    val borradores: List<EventoVista>,
+    val pasados: List<EventoVista>,
+) {
+    val vacia: Boolean get() = proximos.isEmpty() && borradores.isEmpty() && pasados.isEmpty()
+}
+
+private fun sinAcentos(s: String): String =
+    Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+/**
+ * Busca por título o sede (sin acentos ni mayúsculas) y separa por fecha: un borrador no está a la venta y va aparte; «Atrasados»
+ * solo deja los que van en riesgo; «Pasados» solo los que ya fueron. Es la misma regla que tenía la lista anterior.
+ */
+internal fun v4FiltrarEventos(todos: List<EventoVista>, texto: String, vista: V4VistaDeEventos, ahora: Long): V4ListaDeEventos {
+    val q = sinAcentos(texto.trim())
+    val buscados = if (q.isEmpty()) todos else todos.filter { sinAcentos(it.titulo).contains(q) || sinAcentos(it.lugar).contains(q) }
+    val (proximosYBorradores, pasados) = separarPorFecha(buscados, ahora, { it.empieza }, { it.terminado })
+    val borradores = proximosYBorradores.filter { it.estado == "DRAFT" }
+    val proximos = proximosYBorradores.filter { it.estado != "DRAFT" }
+    return V4ListaDeEventos(
+        proximos = when (vista) {
+            V4VistaDeEventos.TODOS, V4VistaDeEventos.PROXIMOS -> proximos
+            V4VistaDeEventos.ATRASADOS -> proximos.filter { it.riesgo == Riesgo.EN_RIESGO || it.riesgo == Riesgo.CRITICO }
+            V4VistaDeEventos.PASADOS -> emptyList()
+        },
+        borradores = if (vista == V4VistaDeEventos.TODOS || vista == V4VistaDeEventos.PROXIMOS) borradores else emptyList(),
+        pasados = if (vista == V4VistaDeEventos.TODOS || vista == V4VistaDeEventos.PASADOS) pasados else emptyList(),
+    )
+}
+
+// ───────────────────────── Órdenes ─────────────────────────
+
+/** El color de la píldora de una orden: Completada en verde, Pendiente de pago o reembolso parcial en ámbar, Por reembolsar o fallida en rojo. */
+internal fun v4TonoDeOrden(estado: String): V4Tono = when (estado) {
+    "COMPLETED" -> V4Tono.Ok
+    "PENDING", "PARTIALLY_REFUNDED" -> V4Tono.Atencion
+    "PENDING_REFUND", "FAILED", "CANCELLED" -> V4Tono.Error
+    else -> V4Tono.Neutro
+}
+
+/** Las partes de la línea de abajo de una orden («Web · hoy 9:36 p. m. · 2 boletos»): las que no hay no dejan puntos sueltos. */
+internal fun v4LineaDeOrden(canal: String, cuando: String, boletos: String?): List<String> =
+    listOf(canal, cuando, boletos.orEmpty()).map { it.trim() }.filter { it.isNotEmpty() }

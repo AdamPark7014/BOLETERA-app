@@ -70,6 +70,7 @@ import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.v4.V4
 import mx.boletera.mobile.ui.v4.V4BarraDeAdmin
+import mx.boletera.mobile.ui.v4.V4CabeceraDeOrdenes
 import mx.boletera.mobile.ui.v4.V4Paleta
 import mx.boletera.mobile.ui.v4.v4PestanaDeRuta
 import mx.boletera.mobile.ui.v4.v4PestanasDeAdmin
@@ -216,7 +217,7 @@ private fun AdminRaiz(
     val seccionesOrdenes = remember(rol) { seccionesDeOrdenes(rol) }
     val seccionActualOrdenes = if (seccionDeOrdenes in seccionesOrdenes) seccionDeOrdenes else seccionesOrdenes.firstOrNull() ?: SeccionDeOrdenes.ORDENES
     val cabeceraOrdenes: @Composable () -> Unit = {
-        CabeceraDeOrdenes(seccionesOrdenes, seccionActualOrdenes) { seccionDeOrdenes = it }
+        V4CabeceraDeOrdenes(seccionesOrdenes, seccionActualOrdenes, { seccionDeOrdenes = it })
     }
     // Recintos y mapas va encima de todo (tapa la barra de abajo); se abre desde el Perfil y desde crear o editar un evento.
     var verRecintos by rememberSaveable { mutableStateOf(false) }

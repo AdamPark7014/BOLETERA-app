@@ -1,10 +1,12 @@
 package mx.boletera.mobile.ui.v4
 
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.RitmoEvento
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.SeccionDeOrdenes
 import mx.boletera.mobile.data.SentidoDelta
 import mx.boletera.mobile.ui.admin.EtiquetaEvento
+import mx.boletera.mobile.ui.admin.EventoVista
 import mx.boletera.mobile.ui.admin.TonoEtiqueta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -146,5 +148,71 @@ class V4AdminLogicaTest {
         assertEquals("MOBILE", v4CanalDeOrden("app"))
         assertEquals("TAQUILLA", v4CanalDeOrden("taquilla"))
         assertNull(v4CanalDeOrden("other"))
+    }
+
+    // ───── Lista de eventos ─────
+
+    // 20 de febrero de 2027, 12:00 en México.
+    private val ahora = FormatoEquipo.parseInstante("2027-02-20T18:00:00Z")!!
+
+    private fun ritmo(id: String, riesgo: Riesgo) = RitmoEvento(id, "E$id", "SCHEDULED", null, 10, 100, 20, 20.0, 1000.0, 0.2, 0.6, riesgo)
+
+    private fun evento(id: String, titulo: String, empieza: String?, estado: String = "SCHEDULED", lugar: String = "Teatro", riesgo: Riesgo? = null) =
+        EventoVista(id, titulo, null, empieza, estado, lugar, 20, 100, riesgo?.let { ritmo(id, it) })
+
+    private val catalogo = listOf(
+        evento("a", "Noche de Stand Up", "2027-03-12T02:30:00Z", lugar = "Teatro de la Ciudad", riesgo = Riesgo.EN_RIESGO),
+        evento("b", "Ópera Prima", "2027-02-25T02:30:00Z", lugar = "Auditorio Nacional", riesgo = Riesgo.AL_CORRIENTE),
+        evento("c", "Borrador sin fecha", null, estado = "DRAFT"),
+        evento("d", "Concierto de enero", "2027-01-10T02:30:00Z", estado = "COMPLETED"),
+    )
+
+    @Test
+    fun todosSeparaProximosBorradoresYPasadosEnOrden() {
+        val l = v4FiltrarEventos(catalogo, "", V4VistaDeEventos.TODOS, ahora)
+        assertEquals(listOf("b", "a"), l.proximos.map { it.id })
+        assertEquals(listOf("c"), l.borradores.map { it.id })
+        assertEquals(listOf("d"), l.pasados.map { it.id })
+    }
+
+    @Test
+    fun atrasadosSoloDejaLosQueVanEnRiesgo() {
+        val l = v4FiltrarEventos(catalogo, "", V4VistaDeEventos.ATRASADOS, ahora)
+        assertEquals(listOf("a"), l.proximos.map { it.id })
+        assertTrue(l.borradores.isEmpty())
+        assertTrue(l.pasados.isEmpty())
+    }
+
+    @Test
+    fun pasadosSoloDejaLosQueYaFueron() {
+        val l = v4FiltrarEventos(catalogo, "", V4VistaDeEventos.PASADOS, ahora)
+        assertTrue(l.proximos.isEmpty())
+        assertEquals(listOf("d"), l.pasados.map { it.id })
+    }
+
+    @Test
+    fun laBusquedaIgnoraAcentosMayusculasYBuscaEnLaSede() {
+        assertEquals(listOf("b"), v4FiltrarEventos(catalogo, "opera", V4VistaDeEventos.TODOS, ahora).proximos.map { it.id })
+        assertEquals(listOf("a"), v4FiltrarEventos(catalogo, "  CIUDAD ", V4VistaDeEventos.TODOS, ahora).proximos.map { it.id })
+        assertTrue(v4FiltrarEventos(catalogo, "zzz", V4VistaDeEventos.TODOS, ahora).vacia)
+    }
+
+    @Test
+    fun elTonoDeUnaOrdenSigueSuEstado() {
+        assertEquals(V4Tono.Ok, v4TonoDeOrden("COMPLETED"))
+        assertEquals(V4Tono.Atencion, v4TonoDeOrden("PENDING"))
+        assertEquals(V4Tono.Atencion, v4TonoDeOrden("PARTIALLY_REFUNDED"))
+        assertEquals(V4Tono.Error, v4TonoDeOrden("PENDING_REFUND"))
+        assertEquals(V4Tono.Error, v4TonoDeOrden("FAILED"))
+        assertEquals(V4Tono.Neutro, v4TonoDeOrden("REFUNDED"))
+        assertEquals(V4Tono.Neutro, v4TonoDeOrden("ALGO_NUEVO"))
+    }
+
+    @Test
+    fun laLineaDeUnaOrdenNoDejaPuntosSueltos() {
+        assertEquals(listOf("Web", "hoy 9:36 p. m.", "2 boletos"), v4LineaDeOrden("Web", "hoy 9:36 p. m.", "2 boletos"))
+        assertEquals(listOf("App", "ayer 8:00 p. m."), v4LineaDeOrden("App", "ayer 8:00 p. m.", null))
+        assertEquals(listOf("Taquilla"), v4LineaDeOrden("Taquilla", " ", ""))
+        assertTrue(v4LineaDeOrden("", "", null).isEmpty())
     }
 }

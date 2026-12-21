@@ -74,10 +74,10 @@ internal sealed interface EstadoOrdenes {
     data class Fallo(val error: ErrorEquipo) : EstadoOrdenes
 }
 
-private const val FECHA_HOY = "hoy"
-private const val FECHA_AYER = "ayer"
-private const val FECHA_7 = "7"
-private const val FECHA_30 = "30"
+internal const val FECHA_HOY = "hoy"
+internal const val FECHA_AYER = "ayer"
+internal const val FECHA_7 = "7"
+internal const val FECHA_30 = "30"
 
 /** Un filtro de fecha de la lista: de las 00:00 de México de hace `dias` días hasta hoy (o solo ese día). */
 internal fun filtroDeFecha(clave: String?, ahora: Long, base: FiltroOrdenes): FiltroOrdenes = when (clave) {
@@ -100,7 +100,7 @@ internal fun claveDeFecha(f: FiltroOrdenes, ahora: Long): String? {
     }
 }
 
-private fun etiquetaDeFecha(clave: String?): String = when (clave) {
+internal fun etiquetaDeFecha(clave: String?): String = when (clave) {
     FECHA_HOY -> "Hoy"
     FECHA_AYER -> "Ayer"
     FECHA_7 -> "Últimos 7 días"
@@ -238,13 +238,11 @@ internal class ListaOrdenes(
     }
 }
 
-private enum class Hoja { ESTADO, CANAL, EVENTO, FECHA }
-
 /**
  * Órdenes: abre con «Últimas órdenes», sin pedir que escribas nada. Arriba el buscador (folio, nombre o
  * correo) y los filtros (estado, canal, evento, fecha). Cada orden se abre con su detalle y sus acciones.
+ * Diseño v4 en `ui/v4/V4AdminOrdenes.kt`; la lista, los filtros y la paginación son `ListaOrdenes`.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun OrdenesPantalla(
     lista: ListaOrdenes,
@@ -255,261 +253,7 @@ internal fun OrdenesPantalla(
     /** El encabezado de la pestaña (título y secciones Órdenes · Reembolsos · Compradores); null = solo el título «Órdenes». */
     cabecera: (@Composable () -> Unit)? = null,
 ) {
-    val piel = LocalPiel.current
-    val scope = rememberCoroutineScope()
-    val foco = LocalFocusManager.current
-    val enfoque = remember { FocusRequester() }
-    val estadoLista = rememberLazyListState()
-    var hoja by rememberSaveable { mutableStateOf<Hoja?>(null) }
-    var abierta by remember { mutableStateOf<OrdenAdmin?>(null) }
-    val ahora = System.currentTimeMillis()
-    val f = lista.filtro
-
-    // Carga al abrir y cada vez que cambia el filtro; al volver a la pestaña refresca sin esqueleto.
-    LaunchedEffect(f) { lista.cargar() }
-    // El texto pasa al filtro medio segundo después de dejar de teclear.
-    LaunchedEffect(lista.texto) {
-        val t = lista.texto.trim()
-        if (t != f.texto) {
-            delay(500)
-            lista.aplicar(lista.filtro.copy(texto = t))
-        }
-    }
-    LaunchedEffect(lista.pedidoDeEnfoque) {
-        if (lista.pedidoDeEnfoque > 0) {
-            delay(150)
-            runCatching { enfoque.requestFocus() }
-        }
-    }
-    // Pide la página siguiente cuando se llega casi al final.
-    val casiAlFinal by remember {
-        derivedStateOf {
-            val ultimo = estadoLista.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            ultimo >= estadoLista.layoutInfo.totalItemsCount - 4
-        }
-    }
-    LaunchedEffect(casiAlFinal, lista.hayMas, lista.ordenes.size) {
-        if (casiAlFinal && lista.hayMas && !lista.falloMas) lista.masResultados()
-    }
-
-    val eventoElegido = eventos.firstOrNull { it.id == f.eventoId }
-    val claveFecha = claveDeFecha(f, ahora)
-    val altoBajo = LocalConfiguration.current.screenHeightDp < 480
-    // Los cuatro filtros no caben en una fila de teléfono (el último, «Fecha», salía cortado): pasan a un segundo renglón. Con
-    // dos renglones el bloque fijo se come casi un tercio de una pantalla chica: ahí se va con la lista (BuscadorFijo).
-    val buscadorFijo = BuscadorFijo.sePuedeFijar(LocalConfiguration.current.screenHeightDp)
-
-    Row(Modifier.fillMaxSize().background(piel.fondo)) {
-    Column(Modifier.weight(if (enPanel) 0.5f else 1f).fillMaxHeight()) {
-        PullTodo(
-            refrescando = lista.refrescando,
-            alJalar = { scope.launch { lista.cargar(conIndicador = true) } },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            LazyColumn(
-                state = estadoLista,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = Esp.Margen, end = Esp.Margen, bottom = Esp.S),
-                verticalArrangement = Arrangement.spacedBy(Esp.S),
-            ) {
-                // El título se va con el desplazamiento; solo el buscador y los filtros se quedan fijos
-                // (antes el encabezado completo comía el 28 % de la pantalla).
-                item(key = "barra") { if (cabecera != null) cabecera() else TopBarBT("Órdenes", margen = 0.dp) }
-                val buscador: @Composable () -> Unit = {
-                    Column(Modifier.fillMaxWidth().background(piel.fondo)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-                            CampoBT(
-                                valor = lista.texto,
-                                onCambio = { lista.texto = it },
-                                etiqueta = "Folio, nombre o correo",
-                                teclado = KeyboardOptions(imeAction = ImeAction.Search),
-                                acciones = KeyboardActions(onSearch = { foco.clearFocus() }),
-                                enfoque = enfoque,
-                                iconoInicial = Icons.Outlined.Search,
-                            )
-                            FilaDeChips(envolver = true) {
-                                ChipFiltro(
-                                    f.estado?.let { etiquetaEstadoOrden(it) } ?: "Estado",
-                                    activo = f.estado != null, onClick = { hoja = Hoja.ESTADO }, desplegable = true,
-                                )
-                                ChipFiltro(
-                                    f.canal?.let { etiquetaCanal(it) } ?: "Canal",
-                                    activo = f.canal != null, onClick = { hoja = Hoja.CANAL }, desplegable = true,
-                                )
-                                ChipFiltro(
-                                    f.eventoId?.let { eventoElegido?.titulo?.take(22) ?: "Un evento" } ?: "Evento",
-                                    activo = f.eventoId != null, onClick = { hoja = Hoja.EVENTO }, desplegable = true,
-                                )
-                                ChipFiltro(
-                                    if (f.desdeMs != null || f.hastaMs != null) etiquetaDeFecha(claveFecha).let { if (it == "Fecha") "Fechas" else it } else "Fecha",
-                                    activo = f.desdeMs != null || f.hastaMs != null, onClick = { hoja = Hoja.FECHA }, desplegable = true,
-                                )
-                                if (f.zonaId != null) {
-                                    ChipFiltro(
-                                        "Zona: ${lista.zonaNombre ?: "elegida"}",
-                                        activo = true,
-                                        onClick = { lista.aplicar(f.copy(zonaId = null)) },
-                                    )
-                                }
-                                if (f.hayFiltros) {
-                                    ChipFiltro("Quitar filtros", activo = false, onClick = { lista.quitarFiltros() })
-                                }
-                            }
-                        }
-                        // Un degradado corto: el texto de la lista se desvanece al pasar bajo el buscador en vez de cortarse.
-                        Box(
-                            Modifier.fillMaxWidth().height(Esp.S)
-                                .background(Brush.verticalGradient(listOf(piel.fondo, piel.fondo.copy(alpha = 0f)))),
-                        )
-                    }
-                }
-                // Teléfono acostado: buscador y filtros se van con la lista; fijos ocupaban ~55 % del alto y dejaban ver una sola
-                // tarjeta (ADM-A4-08). En vertical y en tableta se quedan fijos.
-                if (altoBajo || !buscadorFijo) item(key = "buscador") { buscador() } else stickyHeader(key = "buscador") { buscador() }
-                when (val e = lista.estado) {
-                    EstadoOrdenes.Cargando -> items(6) {
-                        Esqueleto(Modifier.fillMaxWidth().height(88.dp), RoundedCornerShape(Radio.Tarjeta))
-                    }
-                    is EstadoOrdenes.Fallo -> item {
-                        EstadoError(e.error, alReintentar = { scope.launch { lista.cargar(conIndicador = true) } })
-                    }
-                    is EstadoOrdenes.Listo -> {
-                        item(key = "titulo") {
-                            Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-                                e.aviso?.let { AvisoDeActualizacion(it, e.actualizadoMs) }
-                                if (lista.zonaSinFiltrar) {
-                                    Texto(
-                                        "Todavía no se puede filtrar por zona: se ven las órdenes de todo el evento.",
-                                        tam = 14.sp,
-                                        color = piel.tintaSuave,
-                                    )
-                                }
-                                // Sin filas el «0 órdenes» repetía el mensaje de vacío de abajo (A6-ADM-18).
-                                if (lista.ordenes.isNotEmpty()) {
-                                    TituloSeccion(if (f.hayFiltros) cuantos(lista.ordenes.size, "orden", "órdenes") + if (lista.hayMas) " o más" else "" else "Últimas órdenes")
-                                }
-                            }
-                        }
-                        if (lista.ordenes.isEmpty()) {
-                            item(key = "vacio") {
-                                val vacio = mensajeDeOrdenesVacias(f)
-                                Carta {
-                                    EstadoVacio(
-                                        icono = if (f.hayFiltros) Icons.Outlined.SearchOff else Icons.AutoMirrored.Outlined.ReceiptLong,
-                                        titulo = vacio.first,
-                                        frase = vacio.second,
-                                        color = AzulOrdenes,
-                                        acciones = if (f.hayFiltros) {
-                                            { BotonBT(textoParaQuitarFiltros(f), { lista.quitarFiltros() }, anchoCompleto = false) }
-                                        } else null,
-                                    )
-                                }
-                            }
-                        } else {
-                            items(lista.ordenes, key = { it.id }) { o ->
-                                FilaOrden(o, estadoYaFiltrado = f.estado) { abierta = o }
-                            }
-                            if (lista.cargandoMas) {
-                                item(key = "cargando-mas") {
-                                    Esqueleto(Modifier.fillMaxWidth().height(88.dp), RoundedCornerShape(Radio.Tarjeta))
-                                }
-                            } else if (lista.falloMas) {
-                                item(key = "fallo-mas") {
-                                    BotonBT(
-                                        "No se pudo cargar más. Reintentar",
-                                        { scope.launch { lista.masResultados() } },
-                                        estilo = EstiloBoton.Secundario,
-                                    )
-                                }
-                            } else if (lista.hayMas) {
-                                item(key = "ver-mas") {
-                                    BotonBT("Ver más órdenes", { scope.launch { lista.masResultados() } }, estilo = EstiloBoton.Secundario)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (enPanel) {
-        Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
-        Box(Modifier.weight(0.5f).fillMaxHeight()) {
-            val o = abierta
-            if (o != null) {
-                key(o.id) {
-                    DetalleOrden(
-                        orden = o,
-                        admin = lista.api,
-                        rol = rol,
-                        alSinSesion = lista.alSinSesion,
-                        alCambiar = { scope.launch { lista.cargar() } },
-                        onCerrar = { abierta = null },
-                        enPanel = true,
-                    )
-                }
-            } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    EstadoVacio(
-                        icono = Icons.Outlined.TouchApp,
-                        titulo = "Elige una orden",
-                        frase = "Toca una de la lista para ver a quién se vendió, qué boletos lleva y qué puedes hacer con ella.",
-                        color = piel.tinta,
-                    )
-                }
-            }
-        }
-    }
-    }
-
-    when (hoja) {
-        Hoja.ESTADO -> EleccionBT(
-            titulo = "Estado de la orden",
-            opciones = listOf(OpcionHoja("Todas", elegida = f.estado == null, clave = "")) +
-                ESTADOS_DE_ORDEN.map { OpcionHoja(etiquetaEstadoOrden(it), elegida = f.estado == it, clave = it) },
-            onElegir = { lista.aplicar(f.copy(estado = it.clave.ifEmpty { null })) },
-            onCerrar = { hoja = null },
-        )
-        Hoja.CANAL -> EleccionBT(
-            titulo = "Canal de venta",
-            opciones = listOf(OpcionHoja("Todos", elegida = f.canal == null, clave = "")) +
-                listOf("WEB", "MOBILE", "TAQUILLA", "PROMOTER", "COURTESY").filter { it in CANALES_DE_ORDEN }
-                    .map { OpcionHoja(etiquetaCanal(it), elegida = f.canal == it, clave = it) },
-            onElegir = { lista.aplicar(f.copy(canal = it.clave.ifEmpty { null })) },
-            onCerrar = { hoja = null },
-        )
-        Hoja.FECHA -> EleccionBT(
-            titulo = "Fecha de la orden",
-            opciones = listOf(
-                OpcionHoja("Cualquier fecha", elegida = f.desdeMs == null && f.hastaMs == null, clave = ""),
-                OpcionHoja("Hoy", elegida = claveFecha == FECHA_HOY, clave = FECHA_HOY),
-                OpcionHoja("Ayer", elegida = claveFecha == FECHA_AYER, clave = FECHA_AYER),
-                OpcionHoja("Últimos 7 días", elegida = claveFecha == FECHA_7, clave = FECHA_7),
-                OpcionHoja("Últimos 30 días", elegida = claveFecha == FECHA_30, clave = FECHA_30),
-            ),
-            onElegir = { lista.aplicar(filtroDeFecha(it.clave.ifEmpty { null }, System.currentTimeMillis(), lista.filtro)) },
-            onCerrar = { hoja = null },
-        )
-        Hoja.EVENTO -> HojaDeEventos(
-            eventos = eventos,
-            elegido = f.eventoId,
-            onElegir = { id -> lista.aplicar(f.copy(eventoId = id, zonaId = if (id == f.eventoId) f.zonaId else null)) },
-            onCerrar = { hoja = null },
-        )
-        null -> Unit
-    }
-
-    if (!enPanel) abierta?.let { o ->
-        DetalleOrden(
-            orden = o,
-            admin = lista.api,
-            rol = rol,
-            alSinSesion = lista.alSinSesion,
-            alCambiar = { scope.launch { lista.cargar() } },
-            onCerrar = { abierta = null },
-        )
-    }
+    OrdenesV4(lista, eventos, rol, enPanel, cabecera)
 }
 
 /** Lo que dice la lista cuando no hay órdenes: nunca culpa a «los filtros» cuando lo que no apareció fue un texto. */
@@ -536,62 +280,6 @@ internal fun mensajeDeOrdenesVacias(f: FiltroOrdenes): Pair<String, String> {
 /** «2 boletos»; null cuando la orden no trae partidas (órdenes sembradas o importadas): no se dice «0 boletos» de una orden cobrada. */
 internal fun textoBoletosDeOrden(boletos: Int): String? = if (boletos > 0) FormatoEquipo.boletos(boletos) else null
 
-/** Una orden: quién, de qué evento, cuándo y por dónde compró, folio y su estado. */
-@Composable
-private fun FilaOrden(o: OrdenAdmin, estadoYaFiltrado: String? = null, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(Radio.Tarjeta)
-    val letraGrande = LocalDensity.current.fontScale > LETRA_GRANDE
-    val cuando = listOf(
-        FormatoEquipo.fechaHora(o.creada),
-        etiquetaCanal(o.canal),
-        textoBoletosDeOrden(o.boletos).orEmpty(),
-    ).filter { it.isNotBlank() }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(piel.superficie, forma)
-            .border(1.dp, piel.borde, forma)
-            .clip(forma)
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 88.dp)
-            .padding(horizontal = Esp.M, vertical = Esp.S + 4.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        // Las iniciales de quien compró: la lista se reconoce a golpe de vista sin leer cada renglón.
-        if (!letraGrande) {
-            Box(
-                Modifier.size(40.dp).background(AzulOrdenes.copy(alpha = 0.14f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Cifra(inicialesDe(o.comprador, o.correo.takeIf { !o.sinCorreoReal }), 16.sp, colorDeTextoSobreTinte(AzulOrdenes, piel.oscura))
-            }
-            Spacer(Modifier.width(Esp.S + 4.dp))
-        }
-        // Renglones enteros: ninguno comparte fila con otro que le quite espacio, ni con la letra grande.
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                Texto(o.titulo, peso = FontWeight.SemiBold, maxLineas = 2, modifier = Modifier.weight(1f))
-                Texto(FormatoEquipo.pesos(o.total), peso = FontWeight.Bold, tabular = true, maxLineas = 1)
-            }
-            if (o.evento.isNotBlank()) Texto(o.evento, tam = 14.sp, color = piel.tintaSuave, maxLineas = if (letraGrande) 3 else 1)
-            if (cuando.isNotEmpty()) {
-                Texto(unirSinPartir(cuando.flatMap { it.split(" · ") }), tam = 14.sp, color = piel.tintaSuave, maxLineas = 3, tabular = true)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                Texto(o.folio, tam = 13.sp, color = piel.tintaSuave, maxLineas = 2, tabular = true, modifier = Modifier.weight(1f))
-                // Un correo de relleno de taquilla no es de nadie: se marca para que no se intente escribirle (ola 3, syntheticEmail).
-                if (o.sinCorreoReal) Etiquetita("Sin correo", piel.tintaSuave)
-                // Todas las órdenes dicen su estado, no solo las que no están completadas: se distinguen a simple vista.
-                // Con el filtro de estado puesto, el chip ya lo dice: repetirlo en cada renglón era ruido (chip, título y etiqueta).
-                if (!BuscadorFijo.estadoRepetido(estadoYaFiltrado, o.estado)) {
-                    Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
-                }
-            }
-        }
-    }
-}
-
 /** Reglas del bloque de búsqueda y filtros de Órdenes (puras, para probarlas sin pantalla). */
 internal object BuscadorFijo {
     /** Alto mínimo (dp) para que el bloque de dos renglones se quede fijo arriba; más bajo se desplaza con la lista. */
@@ -612,56 +300,5 @@ internal fun colorDeEstadoOrden(estado: String): Color {
         "PENDING", "PENDING_REFUND", "PARTIALLY_REFUNDED" -> piel.aviso
         "FAILED", "CANCELLED" -> piel.peligro
         else -> piel.tintaSuave
-    }
-}
-
-/** Los eventos para filtrar: una lista que sí hace scroll (hay decenas) con «Todos los eventos» arriba. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HojaDeEventos(
-    eventos: List<EventoLista>,
-    elegido: String?,
-    onElegir: (String?) -> Unit,
-    onCerrar: () -> Unit,
-) {
-    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val alcance = rememberCoroutineScope()
-    fun elegir(id: String?) {
-        alcance.launch { estado.hide() }.invokeOnCompletion { onElegir(id) }
-    }
-    HojaBT(onCerrar = onCerrar, estado = estado) {
-        Texto(
-            "Evento",
-            tam = 20.sp,
-            peso = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = Esp.Margen).padding(bottom = Esp.S),
-        )
-        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = Esp.L)) {
-            item {
-                FilaHoja("Todos los eventos", null, elegido == null) { elegir(null) }
-            }
-            items(eventos, key = { it.id }) { ev ->
-                FilaHoja(ev.titulo, FormatoEquipo.fechaEvento(ev.empieza).ifBlank { null }, elegido == ev.id) { elegir(ev.id) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilaHoja(titulo: String, detalle: String?, elegida: Boolean, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = Alto.Fila)
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = Esp.Margen, vertical = Esp.S),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Texto(titulo, maxLineas = 2, peso = if (elegida) FontWeight.Bold else FontWeight.Normal)
-            if (detalle != null) Texto(detalle, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
-        }
-        if (elegida) Texto("✓", color = piel.acento, peso = FontWeight.Bold)
     }
 }
