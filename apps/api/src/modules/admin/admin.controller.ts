@@ -267,6 +267,22 @@ export class AdminController {
     return this.admin.salesReport(scopeOf(req), from, to);
   }
 
+  /**
+   * Venta por día de México (barras de Reportes). Mismos roles y misma organización que `reports/sales`: la suma de
+   * los días es ese total. `?days=7|30|90` (30 por omisión) o `?from=&to=` como en `reports/sales` (máximo 92 días).
+   */
+  @Get('reports/sales-daily')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @ApiOperation({ summary: 'Venta por día (hora de México): neto y órdenes, con días en cero' })
+  salesDaily(
+    @Request() req: { user: { organizationId?: string } },
+    @Query('days') days?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string
+  ) {
+    return this.admin.salesByDay(scopeOf(req), { days, from, to });
+  }
+
   @Post('venues/suggest-layout')
   @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
   suggestLayout(@Body() body: { venueId: string; planDescription: string }) {

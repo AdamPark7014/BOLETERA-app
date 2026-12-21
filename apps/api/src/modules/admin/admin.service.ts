@@ -10,7 +10,13 @@ import {
 } from '@nestjs/common';
 import { AuditService } from '../../common/audit.service';
 import { mexicoBound, mexicoDayStart } from '../../common/mexico-time';
-import { SOLD_ORDERS, soldAtWhere } from '../../common/sales';
+import { SOLD_ORDERS, SOLD_ORDER_STATUS_SQL, soldAtWhere } from '../../common/sales';
+import {
+  assembleSalesDaily,
+  resolveSalesDailyWindow,
+  type SalesDailyDbRow,
+  type SalesDailyQuery,
+} from '../../common/sales-by-day';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { NotificationService } from '../notification/notification.service';
@@ -1044,6 +1050,50 @@ export class AdminService {
       _sum: { totalAmount: true },
       _count: true,
     });
+  }
+
+  /**
+   * Venta por día de México para las barras de Reportes (`GET admin/reports/sales-daily`).
+   *
+   * Misma cuenta que `salesReport`: órdenes COMPLETED o PARTIALLY_REFUNDED por la fecha del pago (la de creación solo si
+   * no hay pago), de UNA organización. La suma de `amount` de los días es el total del corte por canal de la misma
+   * ventana. Se agrupa en Postgres (una fila por día, no una por orden), con los índices
+   * `(organizationId, status, completedAt|createdAt)`, y la ventana no pasa de 92 días. El día de México es el instante
+   * menos 6 h (México no tiene horario de verano; igual que `mexicoDayStart`). Las columnas son `timestamp` en UTC y
+   * Prisma manda las fechas como `timestamptz`: se convierten a UTC «sin zona» para comparar sin depender de la zona
+   * de la sesión de Postgres (en una base en hora de México, o en cualquier otra, el corte de venta se corría horas).
+   */
+  async salesByDay(orgId: string, query: SalesDailyQuery = {}, now = new Date()) {
+    // SUPER_ADMIN sin organización (y sin `?organizationId=`) llega aquí con `undefined`: no se adivina de quién es
+    // la venta, se pide (con NULL la consulta devolvía ceros sin avisar).
+    if (!orgId) {
+      throw new BadRequestException('Elige una organización para ver su venta por día.');
+    }
+    const window = resolveSalesDailyWindow(query, now);
+    const rows = await this.prisma.$queryRaw<SalesDailyDbRow[]>`
+      SELECT to_char(date_trunc('day', COALESCE(o."completedAt", o."createdAt") - interval '6 hours'), 'YYYY-MM-DD') AS day,
+             COUNT(*)::int AS orders,
+             COALESCE(SUM(ROUND(o."totalAmount" * 100)), 0)::bigint AS gross_cents,
+             COALESCE(SUM(ROUND(o."commissionAmount" * 100)), 0)::bigint AS commission_cents,
+             COALESCE(SUM(refunded.cents), 0)::bigint AS refund_cents
+      FROM "Order" o
+      LEFT JOIN LATERAL (
+        SELECT SUM(ROUND(rf."amount" * 100)) AS cents
+        FROM "Refund" rf
+        WHERE rf."orderId" = o.id AND rf."status" = 'COMPLETED'
+      ) refunded ON true
+      WHERE o."organizationId" = ${orgId}
+        AND o."status" IN (${SOLD_ORDER_STATUS_SQL})
+        AND (
+          (o."completedAt" >= ${window.start}::timestamptz AT TIME ZONE 'UTC'
+            AND o."completedAt" <= ${window.end}::timestamptz AT TIME ZONE 'UTC')
+          OR (o."completedAt" IS NULL
+            AND o."createdAt" >= ${window.start}::timestamptz AT TIME ZONE 'UTC'
+            AND o."createdAt" <= ${window.end}::timestamptz AT TIME ZONE 'UTC')
+        )
+      GROUP BY 1
+      ORDER BY 1`;
+    return assembleSalesDaily(rows, window);
   }
 
   // ==================== AI LAYOUT SUGGESTION ====================
