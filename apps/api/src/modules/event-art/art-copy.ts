@@ -105,8 +105,31 @@ function redundantSubtitle(subtitle: string, headline: string, kicker: string): 
   return ['concierto', 'en concierto', 'en vivo', 'live'].includes(s);
 }
 
+/** «ESTADIO CIUDAD DE LOS DEPORTES · CIUDAD DE MÉXICO» → «… · CDMX», para los bloques angostos. */
+export function compactPlace(place: string): string {
+  return place.replace(/CIUDAD DE M[ÉE]XICO$/i, 'CDMX');
+}
+
+/** ¿El título del evento empieza con ese nombre (sin importar acentos ni mayúsculas)? */
+function titleStartsWith(title: string, name: string): boolean {
+  const nh = normalizeName(name);
+  if (!nh) return false;
+  const clean = cleanSubjectName(title);
+  for (let k = Math.max(1, name.length - 3); k <= Math.min(clean.length, name.length + 3); k++) {
+    if (normalizeName(clean.slice(0, k)) === nh) return true;
+  }
+  return false;
+}
+
 export function posterTexts(info: PosterInfo): PosterTexts {
-  const headline = cleanSubjectName(info.headliner || info.title.split(/\s[·|–—-]\s|:\s/)[0]);
+  // El título grande es el del evento, tal como lo escribió el promotor: el artista principal solo se usa si el
+  // título empieza con su nombre (Daniel Boaventura · En Casa Tour). Un partido o un evento con otro nombre
+  // («México vs Estados Unidos · Amistoso») no cambia su título por el del equipo o el artista de la foto.
+  const fromTitle = info.title.split(/\s[·|–—-]\s|:\s/)[0];
+  const headliner = info.headliner?.trim();
+  const headline = cleanSubjectName(
+    headliner && titleStartsWith(info.title, headliner) ? headliner : fromTitle
+  );
   const subtitle = subtitleOf({ title: info.title, headliner: headline });
   const { day, time } = posterDate(info.startsAt, info.timeZone);
   const support = (info.support ?? []).filter(Boolean).slice(0, 3);

@@ -11,7 +11,7 @@ import { ArtVision, type ArtVisionResult } from './art-vision';
 import type { ArtCandidateView, ArtFocal, ArtSourceInfo, Artwork, Box } from './art-types';
 import type { PosterInfo } from './art-copy';
 import { ImageRejected, normalizeSource, type SourceImage } from './image-io';
-import { searchNamesFor } from './name-match';
+import { isVersusTitle, searchNamesFor } from './name-match';
 import { safeGetImage } from './safe-fetch';
 import { hasOpenLicense, type ArtCandidate } from './sources/types';
 import { TtlCache } from './ttl-cache';
@@ -165,6 +165,13 @@ export class EventArtService {
     const merged: ArtSearchResult = { auto: null, eligible: [], offered: [], notes: [] };
     // «Buscar otra» con un nombre escrito por el promotor: se busca ese y no el del evento.
     const typed = typedName?.replace(/\s+/g, ' ').trim().slice(0, 80);
+    // Un partido («A vs B»): la foto de uno de los dos no es la del evento; escenario con los dos nombres.
+    if (!typed && isVersusTitle(event.title)) {
+      merged.notes.push(
+        'Partido (A vs B): no se busca foto; arte de escenario con los dos nombres.'
+      );
+      return merged;
+    }
     const names =
       typed && typed.length >= 2
         ? [typed]

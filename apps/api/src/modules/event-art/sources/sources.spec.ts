@@ -372,6 +372,58 @@ describe('Wikidata + Commons', () => {
     expect(out[0].imageUrl).toContain('Principal');
   });
 
+  it('nunca usa banderas, escudos ni logotipos, ni siquiera si Wikidata los da como imagen principal', async () => {
+    const main = (v: string) => ({ mainsnak: { datavalue: { value: v } } });
+    const fake = io([
+      [
+        'wbsearchentities',
+        {
+          search: [
+            {
+              id: 'Q9',
+              label: 'selección de fútbol de México',
+              description: 'equipo nacional de fútbol de México',
+              match: { type: 'label', text: 'selección de fútbol de México' },
+            },
+          ],
+        },
+      ],
+      [
+        'wbgetentities',
+        {
+          entities: {
+            Q9: {
+              sitelinks: { a: {}, b: {}, c: {}, d: {}, e: {}, f: {} },
+              claims: {
+                P18: [
+                  main('Flag of Mexico.svg'),
+                  main('Mexico team crest.jpg'),
+                  main('Escudo de la Federación.png'),
+                  main('Seleccion mexicana celebrando.jpg'),
+                ],
+              },
+            },
+          },
+        },
+      ],
+      [
+        'titles=',
+        {
+          query: {
+            pages: {
+              a: file('File:Flag of Mexico.svg', 2400, 1371, 'Public domain'),
+              b: file('File:Mexico team crest.jpg', 2000, 2000, 'Public domain'),
+              c: file('File:Escudo de la Federación.png', 2000, 2000, 'Public domain'),
+              d: file('File:Seleccion mexicana celebrando.jpg', 3000, 2000, 'CC BY 2.0'),
+            },
+          },
+        },
+      ],
+    ]);
+    const out = await src.search(q('selección de fútbol de México', 'deporte'), fake);
+    expect(out.map((c) => c.imageUrl)).toEqual([expect.stringContaining('celebrando')]);
+  });
+
   it('sin P373 usa la categoría que lleva el nombre de la persona (Daniel Boaventura)', async () => {
     const fake = io([
       ['wbsearchentities', { search: [wdSearch.search[0]] }],

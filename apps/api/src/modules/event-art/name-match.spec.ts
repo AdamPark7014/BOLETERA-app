@@ -1,4 +1,10 @@
-import { cleanSubjectName, isConfident, matchName, searchNamesFor } from './name-match';
+import {
+  cleanSubjectName,
+  isConfident,
+  isVersusTitle,
+  matchName,
+  searchNamesFor,
+} from './name-match';
 
 describe('coincidencia de nombres (un homónimo no entra solo)', () => {
   it('el mismo nombre, sin acentos ni mayúsculas, es exacta', () => {
@@ -55,5 +61,17 @@ describe('coincidencia de nombres (un homónimo no entra solo)', () => {
       'Pumas UNAM',
     ]);
     expect(searchNamesFor({ title: 'Tigres contra Rayados · Clásico Regio' })[0]).toBe('Tigres');
+  });
+
+  it('un enfrentamiento («A vs B», «A contra B») se reconoce; un artista o una obra no', () => {
+    expect(isVersusTitle('México vs Estados Unidos · Amistoso')).toBe(true);
+    expect(isVersusTitle('Club América vs Pumas UNAM')).toBe(true);
+    expect(isVersusTitle('Tigres contra Rayados · Clásico Regio')).toBe(true);
+    expect(isVersusTitle('Pumas v. América')).toBe(true);
+    expect(isVersusTitle('Daniel Boaventura · En Casa Tour')).toBe(false);
+    expect(isVersusTitle('Mamma Mia!')).toBe(false);
+    // «vs» dentro de otra palabra o solo en el subtítulo no cuenta.
+    expect(isVersusTitle('Advs Rock Fest')).toBe(false);
+    expect(isVersusTitle('Gran Final · Tigres vs Rayados')).toBe(false);
   });
 });

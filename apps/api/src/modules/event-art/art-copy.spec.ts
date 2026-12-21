@@ -1,4 +1,4 @@
-import { posterDate, posterTexts, subtitleOf } from './art-copy';
+import { compactPlace, posterDate, posterTexts, subtitleOf } from './art-copy';
 
 describe('art-copy', () => {
   it('quita al artista y la marca de prueba del renglón de abajo', () => {
@@ -24,6 +24,40 @@ describe('art-copy', () => {
         headliner: 'Alejandro Fernandez',
       })
     ).toBe('Hecho en México');
+  });
+
+  it('el título grande es el del evento tal como lo escribió el promotor, aunque haya un artista ligado', () => {
+    const base = {
+      startsAt: new Date('2027-03-20T02:30:00Z'),
+      timeZone: 'America/Mexico_City',
+      venueName: 'Estadio Ciudad de los Deportes',
+      city: 'Ciudad de México',
+      category: 'SPORTS',
+    };
+    // El «artista» (la selección) no está en el título: el título manda y el resto va de subtítulo.
+    const partido = posterTexts({
+      ...base,
+      title: 'México vs Estados Unidos · Amistoso',
+      headliner: 'Selección de fútbol de México',
+    });
+    expect(partido.headline).toBe('MÉXICO VS ESTADOS UNIDOS');
+    expect(partido.subtitle).toBe('AMISTOSO');
+    // Si el título empieza con el artista, sigue como siempre.
+    const concierto = posterTexts({
+      ...base,
+      category: 'MUSIC',
+      title: 'Daniel Boaventura · En Casa Tour',
+      headliner: 'Daniel Boaventura',
+    });
+    expect(concierto.headline).toBe('DANIEL BOAVENTURA');
+    expect(concierto.subtitle).toBe('EN CASA TOUR');
+  });
+
+  it('la ciudad de México se abrevia solo para los bloques angostos', () => {
+    expect(compactPlace('ESTADIO CIUDAD DE LOS DEPORTES · CIUDAD DE MÉXICO')).toBe(
+      'ESTADIO CIUDAD DE LOS DEPORTES · CDMX'
+    );
+    expect(compactPlace('TEATRO DE LA CIUDAD · PUEBLA')).toBe('TEATRO DE LA CIUDAD · PUEBLA');
   });
 
   it('da la fecha y la hora en la zona del recinto, no en la del servidor', () => {

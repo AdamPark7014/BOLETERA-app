@@ -192,6 +192,23 @@ describe('EventArtService', () => {
     expect(safeGetImage).not.toHaveBeenCalled();
   });
 
+  it('un partido («A vs B») no busca foto de ninguno de los dos: escenario con los dos nombres', async () => {
+    const event = makeEvent({
+      title: 'México vs Estados Unidos · Amistoso',
+      category: 'SPORTS',
+      artists: [],
+    });
+    const { service, find } = setup(event);
+    const r = await service.buildForEvent('org1', event.id);
+    expect(find).not.toHaveBeenCalled();
+    expect(safeGetImage).not.toHaveBeenCalled();
+    expect(r.artwork!.source.kind).toBe('tipografia');
+    // Si el promotor escribe un nombre en «Buscar otra», eso sí se busca.
+    find.mockResolvedValue({ auto: null, offered: [], notes: [] });
+    await service.searchForEvent('org1', event.id, 'Selección Mexicana');
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+
   it('si la descarga falla, el evento igual queda con arte decente', async () => {
     const event = makeEvent();
     const { service, find } = setup(event);

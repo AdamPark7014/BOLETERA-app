@@ -74,6 +74,16 @@ export function cleanSubjectName(title: string): string {
  * Nombres que se prueban al buscar arte de un evento, del más específico al menos: primero el artista
  * principal, luego el título hasta el primer separador («Daniel Boaventura · En Casa Tour» → «Daniel Boaventura»).
  */
+/**
+ * «Club América vs Pumas UNAM», «México v. Estados Unidos», «A contra B»: un partido o enfrentamiento. La foto de
+ * uno de los dos no es la del evento (y sus escudos y banderas no se usan), así que ahí no se busca foto: el
+ * arte es un escenario con los dos nombres.
+ */
+export function isVersusTitle(title: string): boolean {
+  const head = cleanSubjectName(title).split(/\s[·|–—-]\s|:\s|\s\/\s/)[0];
+  return /\s+(?:vs\.?|v\.|contra)\s+/i.test(head);
+}
+
 export function searchNamesFor(input: { headliner?: string | null; title: string }): string[] {
   const out: string[] = [];
   const push = (name: string | undefined | null) => {

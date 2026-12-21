@@ -57,6 +57,13 @@ const LICENSE_OPEN =
 const LICENSE_CLOSED = /(\bNC\b|-NC|\bND\b|-ND|fair use|non-free|all rights reserved)/i;
 const BAD_TITLE =
   /\b(signature|firma|autograph|map|mapa|flag|bandera|coat of arms|escudo|stadium|estadio|tomb|grave)\b/i;
+/**
+ * Banderas, escudos nacionales, escudos de equipos y ligas, sellos y logotipos: los símbolos patrios tienen su
+ * propia ley en México y un archivo de dominio público no la quita; los escudos de clubes y ligas son marcas.
+ * Nunca se eligen solos ni se ofrecen, ni siquiera si Wikidata los da como imagen principal del tema.
+ */
+const EMBLEM_TITLE =
+  /\b(flag|flags|bandera|banderas|coat[ _-]of[ _-]arms|arms of|escudo|escudos|emblem|emblema|crest|badge|insignia|seal|sello|logo|logos|logotipo|shield|himno|blas[oó]n|banner of)\b/i;
 
 export function isOpenLicense(short: string | undefined): boolean {
   if (!short) return false;
@@ -153,8 +160,11 @@ export class CommonsSource implements ArtSource {
       const meta = info.extmetadata ?? {};
       const license = stripHtml(meta.LicenseShortName?.value);
       if (!isOpenLicense(license)) continue;
+      if (EMBLEM_TITLE.test(page.title)) continue;
       if (BAD_TITLE.test(page.title) && !main.has(page.title)) continue;
       const isSvg = info.mime === 'image/svg+xml';
+      // Un dibujo vectorial de un equipo, una liga o un país es un escudo o una bandera, no una foto.
+      if (isSvg && query.kind === 'deporte') continue;
       const okMime = ['image/jpeg', 'image/png', 'image/webp'].includes(info.mime) || isSvg;
       if (!okMime) continue;
       const w = isSvg ? (info.thumbwidth ?? 0) : info.width;
