@@ -916,6 +916,16 @@ def escribir_bajo_etiqueta(p, etiqueta: str, texto: str) -> bool:
     rotulo = p.buscar_bajando(etiqueta, max_pasos=6, exacto=True)
     if rotulo is None:
         return False
+    # El campo no puede quedar en la franja de abajo (pie fijo y barra del sistema): se sube hasta que la etiqueta esté en la mitad de arriba.
+    for _ in range(3):
+        if rotulo.cy < 0.5 * p.H:
+            break
+        p.bajar(0.3)
+        p.volcar()
+        nuevos = p.buscar(etiqueta, exacto=True)
+        if not nuevos:
+            return False
+        rotulo = nuevos[0]
     p.volcar()
     debajo = [c for c in p.campos() if c.t >= rotulo.t]
     if not debajo:
@@ -925,9 +935,12 @@ def escribir_bajo_etiqueta(p, etiqueta: str, texto: str) -> bool:
 
 def crear_evento_con_ia(p) -> None:
     """Camino «Con IA»: atajo Escribir, la frase, el borrador y sus tarjetas. Vuelve a «¿Cómo lo quieres armar?»."""
-    if not p.tocar("Escribir", t=8, exacto=True):
+    # En el teléfono acostado los atajos de «Con IA» quedan bajo el texto: se baja hasta verlos.
+    atajo = p.buscar_bajando("Escribir", max_pasos=5, exacto=True)
+    if atajo is None:
         p.omitir("crear-ia-escribir", "no vi el atajo «Escribir»", p.pantallazo())
         return
+    p.tocar_nodo(atajo)
     time.sleep(1.0)
     p.volcar()
     campos = p.campos()
