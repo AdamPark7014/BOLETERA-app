@@ -197,13 +197,20 @@ def salir_de_pagina_completa(p: Pantalla) -> None:
         time.sleep(1.2)
 
 
+def _cerrar_turno(p: Pantalla) -> list:
+    """Los «Cerrar turno» a la vista, de arriba abajo: en la hoja de cierre el título va primero y el botón al final. El botón es un
+    contenedor tocable con un texto hijo que NO sale como tocable en uiautomator, así que se toca el texto (cae dentro del botón)."""
+    return sorted(p.buscar("Cerrar turno", exacto=True), key=lambda n: n.cy)
+
+
 def pestana(p: Pantalla, nombre: str, marcadores=None, t: float = 25) -> bool:
     # Teléfono vertical: la barra de abajo. Tableta y teléfono acostado: el riel flotante de la izquierda (diseños 94 y 95); ahí el título
-    # de la cabecera también dice «Entregar» o «Corte», así que solo cuenta lo que se puede tocar (el título no lo es).
+    # de la cabecera también dice «Entregar» o «Corte»: el riel pone el nombre en la descripción (el título es solo texto), y su nodo
+    # NO sale como «clickable» en uiautomator (Role.Tab con selectable), por eso no se filtra por `clic`.
     p.volcar()
     n = None
     if not p.buscar(nombre, **BARRA):
-        rail = p.buscar(nombre, xmax=0.2, clic=True)
+        rail = p.buscar(nombre, xmax=0.2, campo="desc")
         if rail:
             p.tocar_nodo(rail[0])
             n = rail[0]
@@ -1243,7 +1250,7 @@ def taquilla(p: Pantalla) -> None:
         p.captura("corte-abajo", ["Últimas ventas", "Cerrar turno", "Retirar efectivo"], t=10)
         # solo se ABRE la hoja de cierre y se cancela: NO se cierra el turno
         p.volcar()
-        cerrar = p.buscar("Cerrar turno", clic=True)
+        cerrar = _cerrar_turno(p)
         if cerrar:
             p.tocar_nodo(cerrar[0])
             p.captura("corte-cerrar-turno-hoja", ["Efectivo contado", "Debe haber en caja"], t=15)
@@ -1288,7 +1295,7 @@ def taquilla(p: Pantalla) -> None:
         time.sleep(2)
         p.al_final()
         p.volcar()
-        cerrar = p.buscar("Cerrar turno", clic=True)
+        cerrar = _cerrar_turno(p)
         if not cerrar:
             raise RuntimeError("no vi el botón «Cerrar turno» del Corte")
         p.tocar_nodo(cerrar[0])
@@ -1316,7 +1323,7 @@ def taquilla(p: Pantalla) -> None:
             time.sleep(0.3)
         time.sleep(0.8)
         p.volcar()
-        boton = [n for n in p.buscar("Cerrar turno", clic=True)]
+        boton = _cerrar_turno(p)
         if not boton:
             raise RuntimeError("no vi el botón «Cerrar turno» de la hoja")
         p.tocar_nodo(boton[-1])

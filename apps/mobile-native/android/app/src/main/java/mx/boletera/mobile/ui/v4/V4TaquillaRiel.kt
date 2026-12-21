@@ -67,7 +67,7 @@ fun V4RielFlotante(
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         ) {
             Column(
                 Modifier
@@ -75,7 +75,7 @@ fun V4RielFlotante(
                     .width(if (compacto) 80.dp else 92.dp)
                     .v4Sombra(2, forma)
                     .clip(forma)
-                    .background(c.glass)
+                    .background(c.card)
                     .border(1.dp, if (c.oscuro) c.line2 else c.glassLine, forma)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 6.dp, vertical = if (compacto) 8.dp else 14.dp)

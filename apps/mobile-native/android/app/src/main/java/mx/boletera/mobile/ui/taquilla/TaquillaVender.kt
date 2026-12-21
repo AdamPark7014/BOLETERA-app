@@ -739,8 +739,14 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, onOpciones: ((
                             BotonMas(activa = cortesia || vm.codigoPromo.isNotBlank(), onClick = onOpciones ?: {})
                             Spacer(Modifier.width(10.dp))
                         }
-                        Column(Modifier.weight(if (alLado) 0.9f else 1f)) {
-                            Texto(resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre), color = piel.tintaSuave, maxLineas = if (letraGrande) 1 else 2)
+                        // Con «Más» (teléfono acostado) el pie es angosto: el resumen va en una línea y «Cobrar» cede ancho.
+                        Column(Modifier.weight(if (alLado) (if (hayMas) 1.25f else 0.9f) else 1f)) {
+                            Texto(
+                                // Acostado la zona ya se lee arriba, en la cabeza de la venta: aquí solo cuántos boletos.
+                                if (hayMas) "${vm.cantidad} ${if (vm.cantidad == 1) "boleto" else "boletos"}" else resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre),
+                                color = piel.tintaSuave,
+                                maxLineas = if (letraGrande || hayMas) 1 else 2,
+                            )
                             Row(
                                 Modifier
                                     .heightIn(min = 44.dp)
@@ -769,7 +775,7 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, onOpciones: ((
                         }
                         if (alLado) {
                             Spacer(Modifier.width(12.dp))
-                            boton(Modifier.weight(1f))
+                            boton(Modifier.weight(if (hayMas) 0.8f else 1f))
                         }
                     }
                     if (verDesglose && desglose != null) {
