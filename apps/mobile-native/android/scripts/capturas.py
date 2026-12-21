@@ -911,6 +911,18 @@ def cerrar_teclado(p) -> None:
         time.sleep(0.8)
 
 
+def escribir_bajo_etiqueta(p, etiqueta: str, texto: str) -> bool:
+    """Escribe en el campo que está justo debajo de `etiqueta`, bajando hasta verlo (teléfono acostado: caben pocos campos a la vez)."""
+    rotulo = p.buscar_bajando(etiqueta, max_pasos=6, exacto=True)
+    if rotulo is None:
+        return False
+    p.volcar()
+    debajo = [c for c in p.campos() if c.t >= rotulo.t]
+    if not debajo:
+        return False
+    return p.escribir(min(debajo, key=lambda c: c.t), texto)
+
+
 def crear_evento_con_ia(p) -> None:
     """Camino «Con IA»: atajo Escribir, la frase, el borrador y sus tarjetas. Vuelve a «¿Cómo lo quieres armar?»."""
     if not p.tocar("Escribir", t=8, exacto=True):
@@ -981,6 +993,8 @@ def crear_evento_paso_a_paso(p) -> None:
         if filas:
             p.tocar_nodo(filas[0])
             time.sleep(1.0)
+    # Con el recinto elegido, el enlace al mapa queda debajo: se baja hasta verlo.
+    p.buscar_bajando(re.compile(r"mapa del recinto"), max_pasos=4)
     p.captura("crear-evento-fecha-recinto", ["Ver o editar el mapa del recinto", "Crear el mapa del recinto", "Elegir recinto"], t=10)
     if not p.tocar("Siguiente", t=8, exacto=True):
         p.omitir("crear-evento-zonas", "no vi «Siguiente» en el paso 2", p.pantallazo())
@@ -988,7 +1002,13 @@ def crear_evento_paso_a_paso(p) -> None:
     p.captura("crear-evento-zonas", ["Paso 3 de 4", "Zonas y precios"], t=15)
     p.volcar()
     campos = p.campos()
-    if len(campos) >= 3:
+    if os.environ.get("PANTALLA") == "telefono-h":
+        # Teléfono acostado: el precio y el cupo quedan debajo del nombre, fuera de la primera pantalla.
+        if escribir_bajo_etiqueta(p, "Precio (MXN)", "500"):
+            escribir_bajo_etiqueta(p, "Cupo", "100")
+        cerrar_teclado(p)
+        p.al_inicio(max_pasos=10)
+    elif len(campos) >= 3:
         p.escribir(campos[1], "500")
         # Al escribir el precio puede aparecer un aviso y mover los campos: se vuelve a leer la pantalla antes del cupo.
         p.volcar()
