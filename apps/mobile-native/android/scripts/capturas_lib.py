@@ -329,8 +329,16 @@ class Pantalla:
 
     # ------------------------------------------------------------------ jerarquía
     def volcar(self, intentos: int = 8, _dialogos: int = 0) -> bool:
+        inicio = ahora()
         for i in range(intentos):
-            salida = sh("uiautomator dump /sdcard/bt_ui.xml", timeout=45)
+            # Una sola jerarquía no puede comerse minutos: con el teléfono atascado la primera corrida pasó de 80 minutos.
+            if i >= 2 and ahora() - inicio > 40:
+                log("volcar: la jerarquía no sale (teléfono atascado); se sigue sin ella")
+                break
+            salida = sh("uiautomator dump /sdcard/bt_ui.xml", timeout=25)
+            if "dumped" not in salida:
+                # el uiautomator que se quedó colgado en el teléfono se mata para que no se amontonen
+                sh("pkill -f uiautomator", timeout=10)
             if "dumped" in salida:
                 xml = adb("exec-out", "cat", "/sdcard/bt_ui.xml", binario=True).decode("utf-8", "replace")
                 if "<hierarchy" in xml:
@@ -803,6 +811,12 @@ class Paso:
 
     def __enter__(self):
         log(f"--- {self.nombre}")
+        try:
+            carga = sh("cat /proc/loadavg", timeout=8).split()[:3]
+            libre = [l for l in sh("cat /proc/meminfo", timeout=8).splitlines() if l.startswith(("MemAvailable", "MemFree"))]
+            log(f"    teléfono: carga {carga}, {' '.join(x.split()[1] + ' kB' for x in libre[:2])}")
+        except Exception:  # noqa: BLE001
+            pass
         return self
 
     def __exit__(self, tipo, valor, tb):

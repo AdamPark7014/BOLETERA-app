@@ -1012,9 +1012,25 @@ def main() -> int:
     salida = os.environ.get("OUT_DIR", "build/capturas")
     depurar = os.environ.get("DBG_DIR", "build/debug")
     p = Pantalla(perfil, salida, depurar)
-    minutos = float(os.environ.get("TIEMPO_MAX_MIN", "75"))
+    minutos = float(os.environ.get("TIEMPO_MAX_MIN", "55"))
     p.limite = ahora() + minutos * 60
     log(f"perfil {perfil}: pantalla {p.W}x{p.H}, límite {minutos:.0f} min")
+
+    # Vigilante: pase lo que pase con el teléfono, a los `minutos` + 6 se escribe el resumen y se sale. Sin esto, un emulador
+    # atascado dejó dos perfiles de la primera corrida más de 80 minutos sin decir nada.
+    import threading
+
+    def _vigilante() -> None:
+        log("VIGILANTE: se acabó el tiempo; se escribe el resumen y se sale")
+        try:
+            p.notas.append("El vigilante cortó el recorrido: el teléfono se atascó o el guion pasó del tiempo.")
+            p.escribir_resumen()
+        finally:
+            os._exit(0)
+
+    reloj = threading.Timer(minutos * 60 + 6 * 60, _vigilante)
+    reloj.daemon = True
+    reloj.start()
     try:
         PERFILES[perfil](p)
     except Exception as e:  # noqa: BLE001
