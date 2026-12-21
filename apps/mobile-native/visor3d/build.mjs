@@ -9,6 +9,7 @@
  *
  *   node build.mjs           genera y copia
  *   node build.mjs --check   falla si lo versionado no es lo que saldría de generar ahora (CI)
+ *   node build.mjs --salida <carpeta>   arma el visor solo en esa carpeta (capturas y pruebas)
  *
  * No instala nada: usa el esbuild que ya trae el monorepo (node_modules/.pnpm/esbuild@…) y las librerías de
  * `packages/venue-3d/node_modules` (three, @react-three/*, postprocessing, react).
@@ -30,10 +31,19 @@ const aqui = dirname(fileURLToPath(import.meta.url));
 const raiz = resolve(aqui, '../../..');
 const check = process.argv.includes('--check');
 
-const salidas = [
-  resolve(raiz, 'apps/mobile-native/android/app/src/main/assets/visor3d'),
-  resolve(raiz, 'apps/mobile-native/ios/Resources/Visor3D'),
-];
+// `--salida <carpeta>`: arma el visor solo ahí (para capturas y pruebas) y no toca lo versionado de las apps.
+const iSalida = process.argv.indexOf('--salida');
+const salidaLibre = iSalida > 0 ? resolve(process.argv[iSalida + 1] ?? '') : null;
+if (salidaLibre && check) {
+  console.error('--salida y --check no se combinan.');
+  process.exit(2);
+}
+const salidas = salidaLibre
+  ? [salidaLibre]
+  : [
+      resolve(raiz, 'apps/mobile-native/android/app/src/main/assets/visor3d'),
+      resolve(raiz, 'apps/mobile-native/ios/Resources/Visor3D'),
+    ];
 
 function cargarEsbuild() {
   const intentos = [];

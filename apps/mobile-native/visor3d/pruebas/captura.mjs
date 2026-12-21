@@ -110,8 +110,8 @@ async function foto(nombre) {
 
 let t0 = Date.now();
 await pagina.evaluate(
-  ([d, c]) => window.btVisor.cargar({ ...d, tema: 'noche', calidad: c }),
-  [datos, calidad]
+  ([d, c, l]) => window.btVisor.cargar({ ...d, tema: 'noche', calidad: c, ligero: l }),
+  [datos, calidad, process.argv.includes('--ligero')]
 );
 await esperar('listo');
 const listo = (await pagina.evaluate(() => window.__btEventos)).find((e) => e.tipo === 'listo');

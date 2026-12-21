@@ -1,0 +1,385 @@
+'use client';
+
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import * as THREE from 'three';
+import type { LaidOutSeat } from './bowlLayout';
+import { butacaAlta, butacaBaja, butacaMedia } from './butaca';
+import { conResplandor, normalTela } from './materiales';
+import { seatInstanceColor, type SeatLook } from './InstancedSeats';
+
+/** Distancias (en metros) a las que cambia el detalle. */
+const CERCA_M = 15;
+const MEDIA_M = 48;
+
+/** Tapiz de fábrica del recinto: vino para teatro y concierto, azul noche para arenas y deportes. */
+export type TapizBase = 'vino' | 'azul';
+const BASES: Record<TapizBase, string> = { vino: '#6a1c30', azul: '#1f3358' };
+
+const _frustum = new THREE.Frustum();
+const _pv = new THREE.Matrix4();
+const _sphere = new THREE.Sphere();
+const _o = new THREE.Object3D();
+const _zona = new THREE.Color();
+
+const ocupado = (s: LaidOutSeat) => s.status === 'sold' || s.status === 'held';
+const deshabilitado = (s: LaidOutSeat) =>
+  ocupado(s) || s.status === 'blocked' || Boolean(s.visibility?.blocked);
+
+/**
+ * Del color de la zona al del tapiz. La butaca es una sola, la de fábrica del recinto: la zona se comunica con un velo leve
+ * sobre ese tapiz (y con el filo de color de cada escalón y la etiqueta), no pintando la butaca de naranja.
+ *  - libre: tapiz de fábrica con 20 % del tono de su zona;
+ *  - ocupada: la misma butaca, con el asiento plegado (otra malla) y 45 % menos luz;
+ *  - elegida: champaña (y se ilumina aparte).
+ */
+function tapizar(c: THREE.Color, base: TapizBase, ocupada: boolean, elegida: boolean) {
+  if (elegida) {
+    c.set('#f1dba6');
+    return;
+  }
+  _zona.copy(c);
+  c.set(BASES[base]);
+  c.lerp(_zona, 0.2);
+  if (ocupada) c.multiplyScalar(0.55);
+}
+
+export type ButacasProps = {
+  seats: LaidOutSeat[];
+  /** Unidades del mundo por metro. */
+  m: number;
+  selectedIds: Set<string>;
+  heatBySeat?: Map<string, string> | null;
+  onToggleSeat?: (id: string) => void;
+  onHoverSeat: (seat: LaidOutSeat | null) => void;
+  focusIds?: ReadonlySet<string> | null;
+  dimAmount?: number;
+  look?: SeatLook;
+  tapiz?: TapizBase;
+  quality: 'low' | 'medium' | 'high';
+  /** Estático: calcula una vez el detalle (para capturas y pruebas). */
+  congelar?: boolean;
+};
+
+interface Cubeta {
+  mesh: THREE.InstancedMesh;
+  ids: Int32Array;
+  n: number;
+}
+
+function nuevaCubeta(
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  cap: number,
+  centro: THREE.Vector3,
+  radio: number
+): Cubeta {
+  const c = Math.max(1, cap);
+  const mesh = new THREE.InstancedMesh(geo, mat, c);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c * 3), 3);
+  mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  mesh.boundingSphere = new THREE.Sphere(centro.clone(), radio);
+  mesh.boundingBox = new THREE.Box3().setFromCenterAndSize(
+    centro,
+    new THREE.Vector3(radio * 2, radio * 2, radio * 2)
+  );
+  return { mesh, ids: new Int32Array(c), n: 0 };
+}
+
+/**
+ * Butacas con niveles de detalle por distancia y descarte por cuadro de vista. Una butaca cercana es una pieza con forma real
+ * (respaldo curvo, cojín, brazos, tela con relieve); de lejos, dos cajas. Todo está instanciado: el costo por cuadro es el número
+ * de llamadas de dibujo (≈ 8), no el de butacas.
+ */
+export function Butacas({
+  seats,
+  m,
+  selectedIds,
+  heatBySeat,
+  onToggleSeat,
+  onHoverSeat,
+  focusIds = null,
+  dimAmount = 0,
+  look,
+  tapiz = 'vino',
+  quality,
+  congelar = false,
+}: ButacasProps) {
+  const real = useMemo(() => seats.filter((s) => !s.decorative), [seats]);
+  const n = real.length;
+
+  // Matrices fijas por butaca.
+  const estatico = useMemo(() => {
+    const mats = new Float32Array(n * 16);
+    for (let i = 0; i < n; i++) {
+      const s = real[i]!;
+      _o.position.set(s.px, s.py, s.pz);
+      _o.rotation.set(s.rotX ?? 0, s.rotY, s.rotZ ?? 0);
+      _o.scale.set(m, m, m);
+      _o.updateMatrix();
+      _o.matrix.toArray(mats, i * 16);
+    }
+    return mats;
+  }, [real, n, m]);
+
+  const centro = useMemo(() => {
+    const b = new THREE.Box3();
+    for (const s of real) b.expandByPoint(_o.position.set(s.px, s.py, s.pz));
+    const c = b.getCenter(new THREE.Vector3());
+    const r = Math.max(1, b.getSize(new THREE.Vector3()).length() / 2 + 2);
+    return { c, r };
+  }, [real]);
+
+  // Color de tapiz por butaca (se recalcula con selección, calor y enfoque).
+  const colores = useMemo(() => {
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const s = real[i]!;
+      const dim = focusIds && dimAmount > 0 && !focusIds.has(s.id) ? dimAmount : 0;
+      const c = seatInstanceColor(s, selectedIds.has(s.id), heatBySeat?.get(s.id), look, dim);
+      if (heatBySeat?.get(s.id) || dim > 0) {
+        // Capas de datos y enfoque: se respeta el color pedido, solo que como tapiz (sin brillo de pintura).
+        if (!selectedIds.has(s.id)) c.multiplyScalar(0.8);
+      } else tapizar(c, tapiz, ocupado(s), selectedIds.has(s.id));
+      arr[i * 3] = c.r;
+      arr[i * 3 + 1] = c.g;
+      arr[i * 3 + 2] = c.b;
+    }
+    return arr;
+  }, [real, n, selectedIds, heatBySeat, focusIds, dimAmount, tapiz, look?.taken, look?.selected, look?.dimTo]);
+
+  // Materiales.
+  const recursos = useMemo(() => {
+    const normal = normalTela();
+    // Trama fina: la tela real tiene hilos de ~2 mm; de lejos no se ve, de cerca es un grano sutil, no una cuadrícula.
+    normal.repeat.set(9, 9);
+    const base = { vertexColors: true, metalness: 0 } as const;
+    const tapizMat = conResplandor(
+      new THREE.MeshStandardMaterial({
+        ...base,
+        roughness: 0.84,
+        normalMap: normal,
+        normalScale: new THREE.Vector2(0.28, 0.28),
+      })
+    );
+    const tapizSel = conResplandor(
+      new THREE.MeshStandardMaterial({
+        ...base,
+        roughness: 0.55,
+        normalMap: normal,
+        normalScale: new THREE.Vector2(0.2, 0.2),
+        emissive: '#e8c887',
+        emissiveIntensity: 0.55,
+      })
+    );
+    const liso = conResplandor(new THREE.MeshStandardMaterial({ ...base, roughness: 0.88 }));
+    const estructura = conResplandor(
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        color: '#2a2b2f',
+        roughness: 0.42,
+        metalness: 0.65,
+      })
+    );
+    return { normal, tapizMat, tapizSel, liso, estructura };
+  }, []);
+  useEffect(
+    () => () => {
+      recursos.normal.dispose();
+      recursos.tapizMat.dispose();
+      recursos.tapizSel.dispose();
+      recursos.liso.dispose();
+      recursos.estructura.dispose();
+    },
+    [recursos]
+  );
+
+  // Mallas por nivel de detalle.
+  const mallas = useMemo(() => {
+    const alta = butacaAlta(false);
+    const plegada = butacaAlta(true);
+    const cerca = Math.min(n, quality === 'low' ? 1400 : 3200);
+    const medio = Math.min(n, quality === 'low' ? 5000 : 9000);
+    const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, cap: number) =>
+      nuevaCubeta(geo, mat, cap, centro.c, centro.r);
+    return {
+      altaTapiz: mk(alta.tapiz, recursos.tapizMat, cerca),
+      altaPleg: mk(plegada.tapiz, recursos.tapizMat, cerca),
+      altaEstructura: mk(alta.estructura, recursos.estructura, cerca),
+      media: mk(butacaMedia(), recursos.liso, medio),
+      baja: mk(butacaBaja(), recursos.liso, n),
+      selTapiz: mk(alta.tapiz, recursos.tapizSel, 64),
+      selEstructura: mk(alta.estructura, recursos.estructura, 64),
+    };
+  }, [n, quality, centro, recursos]);
+  useEffect(
+    () => () => {
+      for (const c of Object.values(mallas)) c.mesh.dispose();
+    },
+    [mallas]
+  );
+
+  const sucio = useRef(true);
+  useLayoutEffect(() => {
+    sucio.current = true;
+  }, [estatico, colores, mallas, selectedIds]);
+
+  const camUlt = useRef({ p: new THREE.Vector3(1e9, 0, 0), q: new THREE.Quaternion(), fov: 0 });
+  const ultimoMs = useRef(0);
+
+  const poner = (c: Cubeta, k: number, i: number) => {
+    const o = k * 16;
+    const a = c.mesh.instanceMatrix.array as Float32Array;
+    const so = i * 16;
+    for (let t = 0; t < 16; t++) a[o + t] = estatico[so + t]!;
+    const ca = c.mesh.instanceColor!.array as Float32Array;
+    ca[k * 3] = colores[i * 3]!;
+    ca[k * 3 + 1] = colores[i * 3 + 1]!;
+    ca[k * 3 + 2] = colores[i * 3 + 2]!;
+    c.ids[k] = i;
+  };
+
+  const reordenar = (cam: THREE.Camera) => {
+    const cercaM2 = CERCA_M * m * (CERCA_M * m);
+    const mediaM2 = MEDIA_M * m * (MEDIA_M * m);
+    cam.updateMatrixWorld();
+    _pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    _frustum.setFromProjectionMatrix(_pv);
+    const { altaTapiz, altaPleg, altaEstructura, media, baja, selTapiz, selEstructura } = mallas;
+    let nA = 0;
+    let nP = 0;
+    let nM = 0;
+    let nB = 0;
+    let nS = 0;
+    const capA = altaTapiz.mesh.instanceMatrix.count;
+    const capM = media.mesh.instanceMatrix.count;
+    const cx = cam.position.x;
+    const cy = cam.position.y;
+    const cz = cam.position.z;
+    for (let i = 0; i < n; i++) {
+      const o = i * 16;
+      const x = estatico[o + 12]!;
+      const y = estatico[o + 13]!;
+      const z = estatico[o + 14]!;
+      const s = real[i]!;
+      _sphere.center.set(x, y + 0.5 * m, z);
+      _sphere.radius = 0.9 * m;
+      if (!_frustum.intersectsSphere(_sphere)) continue;
+      if (selectedIds.has(s.id) && nS < 64) {
+        poner(selTapiz, nS, i);
+        poner(selEstructura, nS, i);
+        nS += 1;
+        continue;
+      }
+      const dx = x - cx;
+      const dy = y - cy;
+      const dz = z - cz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < cercaM2 && nA + nP < capA) {
+        if (ocupado(s)) {
+          poner(altaPleg, nP, i);
+          nP += 1;
+        } else {
+          poner(altaTapiz, nA, i);
+          nA += 1;
+        }
+        // La estructura es la misma, plegada o no: se llena en el mismo orden.
+        poner(altaEstructura, nA + nP - 1, i);
+      } else if (d2 < mediaM2 && nM < capM) {
+        poner(media, nM, i);
+        nM += 1;
+      } else {
+        poner(baja, nB, i);
+        nB += 1;
+      }
+    }
+    for (const [c, k] of [
+      [altaTapiz, nA],
+      [altaPleg, nP],
+      [altaEstructura, nA + nP],
+      [media, nM],
+      [baja, nB],
+      [selTapiz, nS],
+      [selEstructura, nS],
+    ] as const) {
+      c.mesh.count = k;
+      c.n = k;
+      c.mesh.instanceMatrix.needsUpdate = true;
+      c.mesh.instanceColor!.needsUpdate = true;
+    }
+    if (typeof window !== 'undefined')
+      (window as unknown as { __btButacas?: unknown }).__btButacas = {
+        cerca: nA + nP,
+        media: nM,
+        lejos: nB,
+      };
+  };
+
+  useFrame(({ camera: cam }) => {
+    const u = camUlt.current;
+    const persp = cam as THREE.PerspectiveCamera;
+    const mov =
+      u.p.distanceToSquared(cam.position) > (0.004 * m) ** 2 ||
+      u.q.angleTo(cam.quaternion) > 0.002 ||
+      Math.abs(u.fov - persp.fov) > 0.05;
+    const ahora = performance.now();
+    if (!sucio.current && (!mov || congelar)) return;
+    // Mientras la cámara se mueve se reordena como mucho cada 60 ms.
+    if (!sucio.current && ahora - ultimoMs.current < 60) return;
+    ultimoMs.current = ahora;
+    sucio.current = false;
+    u.p.copy(cam.position);
+    u.q.copy(cam.quaternion);
+    u.fov = persp.fov;
+    reordenar(cam);
+  });
+
+  // Toque y paso del puntero sobre las butacas cercanas y medias.
+  const alClic = (cub: Cubeta) => (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (e.delta > 6) return;
+    const k = e.instanceId;
+    if (k == null || k < 0 || k >= cub.n) return;
+    const s = real[cub.ids[k]!];
+    if (!s || deshabilitado(s)) return;
+    onToggleSeat?.(s.id);
+  };
+  const alSobre = (cub: Cubeta) => (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    const k = e.instanceId;
+    if (k == null || k < 0 || k >= cub.n) return;
+    const s = real[cub.ids[k]!];
+    if (!s || deshabilitado(s)) {
+      onHoverSeat(null);
+      return;
+    }
+    onHoverSeat(s);
+    document.body.style.cursor = 'pointer';
+  };
+  const alSalir = () => {
+    onHoverSeat(null);
+    document.body.style.cursor = 'auto';
+  };
+  const sinRayo = () => null;
+
+  const tocable = (c: Cubeta) => ({
+    object: c.mesh,
+    onClick: alClic(c),
+    onPointerOver: alSobre(c),
+    onPointerOut: alSalir,
+  });
+  return (
+    <group>
+      <primitive {...tocable(mallas.altaTapiz)} />
+      <primitive object={mallas.altaPleg.mesh} raycast={sinRayo} />
+      <primitive object={mallas.altaEstructura.mesh} raycast={sinRayo} />
+      <primitive {...tocable(mallas.media)} />
+      <primitive object={mallas.baja.mesh} raycast={sinRayo} />
+      <primitive {...tocable(mallas.selTapiz)} />
+      <primitive object={mallas.selEstructura.mesh} raycast={sinRayo} />
+    </group>
+  );
+}

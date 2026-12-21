@@ -10,6 +10,13 @@
  *   contexto-vuelve   el sistema le quita el contexto WebGL a la escena y lo devuelve al segundo: el visor sigue y dibuja
  *   contexto-rearma   se lo quita y no lo devuelve, pero se puede crear uno nuevo: el visor arma la escena de nuevo y dibuja
  *   contexto-perdido  se lo quita y ya no se puede crear ninguno: la app tiene que enterarse (`error contexto-perdido`) y caer al plano
+ *   oculto-pierde     la página queda oculta (la app abre el mapa completo encima de la portada: sin cuadros) y pierde el contexto; al
+ *                     volver a verse NO debe haber avisado error, debe rearmar la escena sin bajar de calidad y volver a avisar `listo`
+ *   ligero-auto       Chrome con SwiftShader (GPU por software, como un emulador sin aceleración): el visor elige SOLO el nivel ligero
+ *                     (avisa `calidad baja` automática), dibuja a densidad 1 y, quieto, deja de gastar GPU; al tocar vuelve a dibujar
+ *   ligero-fuera      en ligero, con el lienzo fuera de pantalla no dibuja aunque lo toquen; al volver, dibuja
+ *   ligero-contexto   en ligero, si el sistema le quita el contexto y lo devuelve, vuelve a dibujar
+ *   oculto-vuelve     igual, pero el sistema devuelve el contexto con la página oculta: al volver a verse dibuja y vuelve a avisar `listo`
  *
  *   node pruebas/robustez.mjs [carpeta del bundle] [--solo nombre,nombre] [--vista 390x844] [--captura carpeta]
  *
@@ -75,6 +82,27 @@ function romper(caso) {
       return original.call(this, tipo, ...resto);
     };
   }
+  if (caso === 'oculto-pierde' || caso === 'oculto-vuelve') {
+    // Página oculta: sin cuadros (como un WKWebView tapado por otra pantalla), `visibilityState` en «hidden» y su evento.
+    window.__oculto = false;
+    const pendientes = [];
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (cb) => {
+      if (window.__oculto) {
+        pendientes.push(cb);
+        return 0;
+      }
+      return raf(cb);
+    };
+    window.__poner = (oculto) => {
+      window.__oculto = oculto;
+      const estado = oculto ? 'hidden' : 'visible';
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => estado });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculto });
+      document.dispatchEvent(new Event('visibilitychange'));
+      if (!oculto) for (const cb of pendientes.splice(0)) raf(cb);
+    };
+  }
   if (caso === 'worker-lanza') {
     window.Worker = function () {
       throw new Error('Worker bloqueado (prueba)');
@@ -105,6 +133,11 @@ const CASOS = {
   'contexto-vuelve': { espera: 'sigue' },
   'contexto-rearma': { espera: 'rearma' },
   'contexto-perdido': { espera: 'avisa' },
+  'oculto-pierde': { espera: 'oculto-pierde' },
+  'oculto-vuelve': { espera: 'oculto-vuelve' },
+  'ligero-auto': { espera: 'ligero-auto' },
+  'ligero-fuera': { espera: 'ligero-fuera' },
+  'ligero-contexto': { espera: 'ligero-contexto' },
 };
 
 const srv = await servir({ '/': bundle });
@@ -129,7 +162,10 @@ async function probar(caso) {
   });
   await pagina.goto(`${srv.url}/index.html`);
   await pagina.waitForFunction(() => window.btVisor && window.__btEventos?.some((e) => e.tipo === 'puente'));
-  await pagina.evaluate((d) => window.btVisor.cargar({ ...d, tema: 'noche', calidad: 'media' }), datos);
+  // Los casos de contexto/página oculta prueban el visor completo: el nivel ligero se prohíbe (Chrome con SwiftShader lo elegiría solo).
+  // Los casos `ligero-*` lo dejan elegir solo, que es lo que pasa en un emulador sin GPU.
+  const ligero = caso.startsWith('ligero') ? undefined : false;
+  await pagina.evaluate((d) => window.btVisor.cargar({ ...d, tema: 'noche', calidad: 'media', ligero: d.__ligero }), { ...datos, __ligero: ligero });
   const tipos = () => pagina.evaluate(() => (window.__btEventos ?? []).map((e) => e.tipo + (e.codigo ? `:${e.codigo}` : '')));
   const dibujos = () => pagina.evaluate(() => window.__dibujosPrueba);
 
@@ -146,7 +182,123 @@ async function probar(caso) {
   if (lienzo.startsWith('300x150')) fallos.push(`el lienzo se quedó en 300x150 (${lienzo})`);
 
   let nota = '';
-  if (espera === 'sigue' || espera === 'rearma' || espera === 'avisa') {
+  if (espera.startsWith('ligero')) {
+    const eventos = () => pagina.evaluate(() => window.__btEventos ?? []);
+    const toca = (n, cada) =>
+      pagina.evaluate(
+        ([n, cada]) =>
+          new Promise((ok) => {
+            const c = document.querySelector('canvas');
+            let i = 0;
+            const id = setInterval(() => {
+              c?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 100 + i, clientY: 300 }));
+              if (++i >= n) {
+                clearInterval(id);
+                ok();
+              }
+            }, cada);
+          }),
+        [n, cada]
+      );
+    const ev = await eventos();
+    const avisoCalidad = ev.find((e) => e.tipo === 'calidad' && e.motivo === 'automatica' && e.calidad === 'baja');
+    if (!avisoCalidad) fallos.push('no avisó «calidad baja» automática al elegir el nivel ligero');
+    // Densidad de píxeles 1: con deviceScaleFactor 2 el lienzo mide lo mismo en px que en css.
+    const medidas = await pagina.evaluate(() => {
+      const c = document.querySelector('canvas');
+      return { w: c.width, cw: c.clientWidth };
+    });
+    if (medidas.w > medidas.cw * 1.05) fallos.push(`el lienzo no va a densidad 1 (${medidas.w} px para ${medidas.cw} css)`);
+    // La ventana inicial de cuadros (6 s) y el vuelo de arranque terminan; después, quieto.
+    await pagina.waitForTimeout(9000);
+    if (espera === 'ligero-auto') {
+      const a = await dibujos();
+      await pagina.waitForTimeout(2000);
+      const b = await dibujos();
+      nota = `quieto: ${b - a} dibujos en 2 s`;
+      if (b - a > 40) fallos.push(`quieto sigue dibujando sin parar (${nota})`);
+      const c0 = await dibujos();
+      await toca(10, 60);
+      await pagina.waitForTimeout(400);
+      const c1 = await dibujos();
+      nota += `; al tocar: ${c1 - c0}`;
+      if (c1 - c0 < 20) fallos.push(`no volvió a dibujar al tocar (${nota})`);
+    } else if (espera === 'ligero-fuera') {
+      await pagina.evaluate(() => {
+        document.getElementById('raiz').style.transform = 'translateY(300vh)';
+      });
+      await pagina.waitForTimeout(1500);
+      const a = await dibujos();
+      await toca(12, 70);
+      await pagina.waitForTimeout(500);
+      const b = await dibujos();
+      nota = `fuera de pantalla: ${b - a} dibujos tras tocarlo`;
+      if (b - a > 12) fallos.push(`fuera de pantalla sigue dibujando (${nota})`);
+      await pagina.evaluate(() => {
+        document.getElementById('raiz').style.transform = '';
+      });
+      await pagina.waitForTimeout(800);
+      const c = await dibujos();
+      await toca(6, 60);
+      await pagina.waitForTimeout(600);
+      const d2 = await dibujos();
+      nota += `; al volver: ${d2 - c}`;
+      if (d2 - c < 10) fallos.push(`no reanudó el dibujo al volver a pantalla (${nota})`);
+    } else {
+      const a = await dibujos();
+      await pagina.evaluate(() => {
+        const c = document.querySelector('canvas');
+        const gl = c.getContext('webgl2') ?? c.getContext('webgl');
+        window.__perder = gl.getExtension('WEBGL_lose_context');
+        window.__perder.loseContext();
+      });
+      await pagina.waitForTimeout(800);
+      await pagina.evaluate(() => window.__perder.restoreContext());
+      await pagina.waitForTimeout(5000);
+      const b = await dibujos();
+      const t = await tipos();
+      nota = `dibujos ${a} → ${b}`;
+      if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error que tira el 3D: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+      if (b <= a + 15) fallos.push(`no volvió a dibujar tras recuperar el contexto (${nota})`);
+    }
+    const t = await tipos();
+    if (t.some((x) => FATALES.test(x))) fallos.push(`errores graves: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+  } else if (espera === 'oculto-pierde' || espera === 'oculto-vuelve') {
+    const antes = await dibujos();
+    const listosAntes = (await tipos()).filter((x) => x === 'listo').length;
+    // Con SwiftShader el vigilante de cuadros por segundo puede bajar la calidad por su cuenta: solo cuenta lo que pase al ocultarse.
+    const calidadesAntes = (await tipos()).filter((x) => x === 'calidad').length;
+    await pagina.evaluate(() => {
+      window.__poner(true);
+      const c = document.querySelector('canvas');
+      const gl = c.getContext('webgl2') ?? c.getContext('webgl');
+      window.__perder = gl.getExtension('WEBGL_lose_context');
+      window.__perder.loseContext();
+    });
+    if (espera === 'oculto-vuelve') {
+      await pagina.waitForTimeout(500);
+      await pagina.evaluate(() => window.__perder.restoreContext());
+    }
+    // Más que los dos plazos de recuperación (1,2 s y 4,5 s): con la página oculta no deben contar.
+    await pagina.waitForTimeout(6500);
+    let t = await tipos();
+    if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error estando la página oculta: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+    await pagina.evaluate(() => window.__poner(false));
+    await pagina.waitForTimeout(6000);
+    t = await tipos();
+    const despues = await dibujos();
+    const listosDespues = t.filter((x) => x === 'listo').length;
+    nota = `dibujos ${antes} → ${despues}; listo ${listosAntes} → ${listosDespues}`;
+    if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error que tira el 3D al volver a verse: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+    if (despues <= antes + 20) fallos.push(`no volvió a dibujar al volver a verse (${nota})`);
+    if (listosDespues <= listosAntes) fallos.push(`no volvió a avisar «listo» por el puente (${nota})`);
+    if (t.filter((x) => x === 'calidad').length > calidadesAntes + 1) fallos.push('bajó de calidad por haber estado oculta (no es falta de memoria)');
+    const perdido = await pagina.evaluate(() => {
+      const c = document.querySelector('canvas');
+      return !c || (c.getContext('webgl2') ?? c.getContext('webgl'))?.isContextLost();
+    });
+    if (perdido) fallos.push('el lienzo que quedó sigue perdido o no hay lienzo');
+  } else if (espera === 'sigue' || espera === 'rearma' || espera === 'avisa') {
     const antes = await dibujos();
     await pagina.evaluate((sinNuevos) => {
       const c = document.querySelector('canvas');
@@ -177,8 +329,17 @@ async function probar(caso) {
       if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error que tira el 3D aunque el sistema devolvió el contexto: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
       if (despues <= antes + 20) fallos.push(`no volvió a dibujar tras recuperar el contexto (${nota})`);
     } else {
-      await pagina.waitForTimeout(4500);
+      // El aviso llega a los 4,5 s de la pérdida: se espera con margen (con un plazo fijo igual al del visor la prueba era una carrera).
+      const t0 = Date.now();
+      await pagina
+        .waitForFunction(
+          () => window.__btEventos?.some((e) => e.tipo === 'error' && (e.codigo === 'contexto-perdido' || e.codigo === 'contexto-no-creado')),
+          null,
+          { timeout: 9000 }
+        )
+        .catch(() => {});
       const t = await tipos();
+      nota = `aviso tras ${Date.now() - t0} ms`;
       if (!t.some((x) => x === 'error:contexto-perdido' || x === 'error:contexto-no-creado'))
         fallos.push('no avisó contexto-perdido con el contexto perdido para siempre');
     }

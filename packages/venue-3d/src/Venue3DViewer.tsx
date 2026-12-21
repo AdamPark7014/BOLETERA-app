@@ -26,6 +26,11 @@ import { VenueArchitecture, venueBounds, type VenueBounds } from './VenueArchite
 import { ConcertStage } from './ConcertStage';
 import { SportsCourt } from './SportsCourt';
 import { SceneEffects } from './SceneEffects';
+import { ApagarFuera, Demanda } from './Demanda';
+import { Gradas } from './Gradas';
+import { Butacas } from './Butacas';
+import { Resplandor, EntornoRecinto, FondoDegradado } from './Ambiente';
+import { EtiquetasHtml } from './EtiquetasHtml';
 import { detectQuality, prefersReducedMotion, type RenderQuality } from './quality';
 import { TAKEN_GRAY, InstancedSeats } from './InstancedSeats';
 import {
@@ -224,6 +229,17 @@ export interface Venue3DViewerProps {
    * en la pantalla (hasta ~36 px), así en un teléfono no hay que acertarle a una butaca de 3 px.
    */
   onPickZoneSeat?: (seatId: string) => void;
+  /**
+   * Dibujo realista (gradería continua, butacas con forma, público creíble, luz y cámara nuevas). Apagado por omisión: sin él, el
+   * visor se ve exactamente como siempre.
+   */
+  realista?: boolean;
+  /**
+   * Nivel ligero, para GPU débil o por software (emulador, teléfonos viejos): densidad de píxeles 1, sin antialias, sombras,
+   * efectos ni entorno, escena quieta sin animaciones, dibujo bajo demanda (solo cuando algo cambia) y apagado al salir de
+   * pantalla. Manda sobre `realista`. Lo elige la app móvil sola al detectar la GPU.
+   */
+  ligero?: boolean;
 }
 
 function resolveHeatDefault(heatDefault?: boolean | Venue3DHeatMode): Venue3DHeatMode {
@@ -612,6 +628,12 @@ function SelectedMarkers({
 }
 
 const MIN_CAM_Y = 3.4;
+function luminancia(hex: string): number {
+  const c = new THREE.Color(hex);
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+/** Base que `projectTo3D` le suma a toda la altura de las butacas. */
+const PROJECTION_FLOOR = 0.16;
 
 /**
  * Encuadre inicial de la vista «Libre»: el recinto llena el cuadro. Antes la cámara y el punto de mira eran fijos y el
@@ -623,11 +645,12 @@ function overviewFrame(
   aspect: number,
   seats: ReadonlyArray<{ pz: number }>,
   stageZ: number,
-  phone = false
+  phone = false,
+  realista = false
 ) {
   const audienceZ = seats.length ? seats.reduce((sum, seat) => sum + seat.pz, 0) / seats.length : 0;
   const side = stageZ - audienceZ > b.rz * 0.25 ? -1 : 1;
-  if (phone && aspect < 0.9) return phoneOverviewFrame(b, aspect, side);
+  if (phone && aspect < 0.9) return phoneOverviewFrame(b, aspect, side, realista);
   // En un cuadro angosto (teléfono) se aleja lo justo para que no se corten las alas del recinto.
   const narrow = Math.min(2.2, Math.max(1, 1.5 / Math.max(0.4, aspect)));
   const reach = Math.max(b.rx * 1.02, b.rz * 1.15, 4) * narrow;
@@ -652,18 +675,46 @@ const PHONE_ELEVATION = (58 * Math.PI) / 180;
 const PHONE_FILL = 0.9;
 const PHONE_LIFT = 0.07;
 
-function phoneOverviewFrame(b: VenueBounds, aspect: number, side: number) {
+function phoneOverviewFrame(b: VenueBounds, aspect: number, side: number, realista = false) {
+  if (realista) return phoneOverviewFrameRealista(b, aspect, side);
+  const ELEV = PHONE_ELEVATION;
+  const FILL = PHONE_FILL;
+  const LIFT = PHONE_LIFT;
   const tanV = Math.tan(PHONE_FOV_V / 2);
   const tanH = tanV * Math.max(0.3, aspect);
-  const distance = Math.max((b.rx * PHONE_FILL) / tanH, b.top * 3, 6);
+  const distance = Math.max((b.rx * FILL) / tanH, b.top * 3, 6);
   const baseY = b.top * 0.25;
-  // Bajar la imagen un `PHONE_LIFT` de la altura: el punto de mira se corre hacia el fondo, sobre el piso.
-  const shift = (PHONE_LIFT * 2 * distance * tanV) / Math.sin(PHONE_ELEVATION);
+  // Bajar la imagen un `LIFT` de la altura: el punto de mira se corre hacia el fondo, sobre el piso.
+  const shift = (LIFT * 2 * distance * tanV) / Math.sin(ELEV);
   const target: [number, number, number] = [b.cx, baseY, b.cz - side * shift];
   const eye: [number, number, number] = [
     b.cx,
-    baseY + Math.max(MIN_CAM_Y, distance * Math.sin(PHONE_ELEVATION)),
-    target[2] + side * distance * Math.cos(PHONE_ELEVATION),
+    baseY + Math.max(MIN_CAM_Y, distance * Math.sin(ELEV)),
+    target[2] + side * distance * Math.cos(ELEV),
+  ];
+  return { target, eye, distance };
+}
+
+/**
+ * Teléfono en vertical, dibujo realista: cámara de tres cuartos (≈ 36°), nunca cenital. Si el recinto es más ancho que hondo se
+ * mira de lado, con el eje largo a lo alto de la pantalla, para que llene el ancho y más de la mitad del alto (de frente, una
+ * sala de 13 × 9 deja el 70 % del cuadro vacío).
+ */
+function phoneOverviewFrameRealista(b: VenueBounds, aspect: number, side: number) {
+  // Escenario arriba y de frente: cámara de tres cuartos desde atrás y arriba. Llena por altura (≈ 56 % del cuadro); lo que
+  // sobra de ancho se recorta en las alas y se recorre con el dedo.
+  const ELEV = (40 * Math.PI) / 180;
+  const tanV = Math.tan(PHONE_FOV_V / 2);
+  const tanH = tanV * Math.max(0.3, aspect);
+  const dAncho = b.rx / tanH;
+  const dAlto = (2 * b.rz * Math.sin(ELEV) + b.top * Math.cos(ELEV)) / (2 * tanV * 0.56);
+  const distance = Math.max(Math.min(dAncho, Math.max(dAlto, dAncho * 0.5)), b.top * 3, 6);
+  const baseY = b.top * 0.2;
+  const target: [number, number, number] = [b.cx, baseY, b.cz];
+  const eye: [number, number, number] = [
+    b.cx,
+    baseY + Math.max(MIN_CAM_Y, distance * Math.sin(ELEV)),
+    b.cz + side * distance * Math.cos(ELEV),
   ];
   return { target, eye, distance };
 }
@@ -673,22 +724,44 @@ function ConstrainedOrbit({
   distance,
   autoOrbit,
   onUserInteract,
+  realista = false,
+  limite,
 }: {
   target: [number, number, number];
   distance: number;
   autoOrbit: boolean;
   onUserInteract: () => void;
+  /** Cámara humana: inercia, zoom hacia donde apunta el dedo, paneo con dos dedos y topes suaves. */
+  realista?: boolean;
+  limite?: VenueBounds;
 }) {
   // `any` here: drei's OrbitControls imperative handle type doesn't line up cleanly
   // with the minimal {object, update} shape this clamp actually needs.
   const ref = useRef<any>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
 
   useFrame(() => {
-    const ctrl = ref.current as { object: { position: { y: number } }; update: () => void } | null;
+    const ctrl = ref.current as {
+      object: { position: { y: number } };
+      target: THREE.Vector3;
+      update: () => void;
+    } | null;
     if (!ctrl) return;
     const cam = ctrl.object;
-    if (cam.position.y < MIN_CAM_Y) {
-      cam.position.y = MIN_CAM_Y;
+    if (realista && limite) {
+      // Tope suave: el punto de mira no se sale del recinto (se le jala de vuelta, no se corta de golpe).
+      const t = ctrl.target;
+      const ex = (t.x - limite.cx) / Math.max(1e-3, limite.rx * 0.9);
+      const ez = (t.z - limite.cz) / Math.max(1e-3, limite.rz * 0.9);
+      const r = Math.hypot(ex, ez);
+      if (r > 1) {
+        const k = 1 / r + (1 - 1 / r) * 0.82;
+        t.x = limite.cx + (t.x - limite.cx) * k;
+        t.z = limite.cz + (t.z - limite.cz) * k;
+      }
+      t.y = Math.min(Math.max(t.y, 0), limite.top);
+    }
+    if (cam.position.y < (realista ? 0.6 : MIN_CAM_Y)) {
+      cam.position.y = realista ? 0.6 : MIN_CAM_Y;
       ctrl.update();
     }
   });
@@ -696,11 +769,13 @@ function ConstrainedOrbit({
   return (
     <OrbitControls
       ref={ref}
-      enablePan={false}
+      enablePan={realista}
+      zoomToCursor={realista}
+      screenSpacePanning
       // Stay above the horizon so we never look under the floor.
       minPolarAngle={0.55}
       maxPolarAngle={Math.PI / 2.35}
-      minDistance={Math.max(3, distance * 0.35)}
+      minDistance={realista ? Math.max(1.2, distance * 0.08) : Math.max(3, distance * 0.35)}
       maxDistance={distance * 1.35}
       target={target}
       enableDamping
@@ -930,7 +1005,12 @@ function Scene({
   eyeHeight = 1.2,
   stageLook,
   onPickSeat,
+  realista = false,
+  ligero = false,
 }: {
+  realista?: boolean;
+  /** Nivel ligero (GPU débil): sin sombras de contacto, efectos ni entorno; dibujo bajo demanda. */
+  ligero?: boolean;
   cameraCommand?: Venue3DCameraCommand | null;
   onCameraArrive?: Venue3DViewerProps['onCameraArrive'];
   focusIds?: ReadonlySet<string> | null;
@@ -962,6 +1042,7 @@ function Scene({
   stagePose?: {
     x: number;
     y: number;
+    height?: number;
     z: number;
     width: number;
     depth: number;
@@ -1025,13 +1106,20 @@ function Scene({
         canvasAspect,
         venueSeats,
         stagePose?.z ?? stageZ,
-        phoneFraming
+        phoneFraming,
+        realista
       ),
-    [venueSeats, stagePose, stageZ, canvasAspect, phoneFraming]
+    [venueSeats, stagePose, stageZ, canvasAspect, phoneFraming, realista]
   );
 
   // ── Orden de cámara (v1.2): el destino sale de la geometría ya colocada; la cámara vuela desde donde esté ahora. ──
   const seatSizeUnit = (seatSize ?? 0.3) / 0.3;
+  const metro = (seatSize ?? 0.3) / 0.5;
+  const bounds0 = useMemo(
+    () =>
+      venueBounds(venueSeats, stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }),
+    [venueSeats, stagePose, stageZ]
+  );
   const commandPose = useMemo((): {
     shot: CameraShot;
     pose: CameraPose;
@@ -1162,14 +1250,35 @@ function Scene({
         ? selectedSeat
         : cameraShot?.key.startsWith('asiento')
   );
-  const L = theme.light;
+  // Realista: la luz de la sala la dan el resplandor del escenario y el entorno; las luces generales solo rellenan.
+  const L = realista
+    ? {
+        ...theme.light,
+        ambient: theme.light.ambient * 0.34,
+        ambientSeat: theme.light.ambientSeat * 0.4,
+        sun: { ...theme.light.sun, intensity: theme.light.sun.intensity * 0.5 },
+        fill: { ...theme.light.fill, intensity: theme.light.fill.intensity * 0.5 },
+        hemisphere: {
+          ...theme.light.hemisphere,
+          intensity: theme.light.hemisphere.intensity * 0.4,
+          intensitySeat: theme.light.hemisphere.intensitySeat * 0.45,
+        },
+      }
+    : theme.light;
 
   return (
     <>
       <PoseTracker data={tracked} />
-      <color attach="background" args={[theme.background]} />
+      <color attach="background" args={[realista ? (luminancia(theme.background) < 0.3 ? '#1a1c22' : '#eceef0') : theme.background]} />
+      {realista ? (
+        <FondoDegradado
+          arriba={luminancia(theme.background) < 0.3 ? '#0c0e13' : '#e4e6ea'}
+          abajo={luminancia(theme.background) < 0.3 ? '#2c2f37' : '#f4f5f6'}
+          radio={120}
+        />
+      ) : null}
       {/* Humo de concierto: lo lejano se funde en penumbra cálida. */}
-      {theme.fog ? (
+      {theme.fog && !realista ? (
         <fog attach="fog" args={[theme.fog.color, theme.fog.near, theme.fog.far]} />
       ) : null}
       {/* Desde un asiento el recinto se ve de adentro y de lejos: un poco más de luz de relleno (sin sumar luces, que
@@ -1180,7 +1289,7 @@ function Scene({
         position={[6, 18, 9]}
         intensity={L.sun.intensity}
         color={L.sun.color}
-        castShadow={quality !== 'low' && L.sun.shadows}
+        castShadow={!realista && quality !== 'low' && L.sun.shadows}
         shadow-mapSize={quality === 'high' ? [2048, 2048] : [1024, 1024]}
         shadow-bias={-0.0004}
       />
@@ -1191,7 +1300,21 @@ function Scene({
         groundColor={fromSeat ? L.hemisphere.groundSeat : L.hemisphere.ground}
       />
 
+      {realista ? (
+        <Resplandor
+          x={stagePose?.x ?? 0}
+          y={stageKind === 'field' ? 10 * metro : (stagePose?.height ?? 0.2) + 2.2 * metro}
+          z={stagePose?.z ?? stageZ}
+          color={stageKind === 'field' ? '#fff6e6' : '#ffe6c8'}
+          colorB={stageKind === 'field' ? '#e3ecff' : '#8a97ff'}
+          radio={Math.max(bounds0.rx, bounds0.rz) * (stageKind === 'field' ? 2.0 : 0.95)}
+          intensidad={stageKind === 'field' ? 0.6 : 0.8}
+          sala={luminancia(theme.background) < 0.3 ? (stageKind === 'field' ? 0.5 : 0.32) : 0}
+          animar={animate}
+        />
+      ) : null}
       <VenueArchitecture
+        realista={realista}
         seats={venueSeats}
         stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
         quality={quality}
@@ -1217,7 +1340,8 @@ function Scene({
           unit={(seatSize ?? 0.3) / 0.3}
           quality={quality}
           animate={animate}
-          showLabel={mode !== 'seat' && !cameraShot?.key.startsWith('asiento')}
+          sobrio={realista}
+          showLabel={!realista && mode !== 'seat' && !cameraShot?.key.startsWith('asiento')}
         />
       )}
       <GeometryOverlays
@@ -1231,26 +1355,61 @@ function Scene({
       <EgressPathOverlays overlay={egressOverlay} highlightSection={highlightEgressSection} />
       {/* Una sola malla por pieza (asiento, respaldo, grada) para miles de butacas; antes era un
           componente por butaca y un recinto de 7,500 trababa el teléfono. */}
-      <InstancedSeats
-        seats={seats}
-        selectedIds={selectedIds}
-        heatBySeat={heatBySeat}
-        onToggleSeat={onToggleSeat}
-        onHoverSeat={onHoverSeat}
-        seatSize={seatSize}
-        phones={concertMood}
-        focusIds={focusIds}
-        dimAmount={dimAmount}
-        look={{
-          taken: theme.materials.taken,
-          selected: theme.materials.selected,
-          dimTo: theme.materials.dimTo,
-        }}
-      />
+      {realista ? (
+        <>
+          <Gradas seats={seats} m={metro} seatSize={seatSize ?? 0.3} />
+          <Butacas
+            seats={seats}
+            m={metro}
+            selectedIds={selectedIds}
+            heatBySeat={heatBySeat}
+            onToggleSeat={onToggleSeat}
+            onHoverSeat={onHoverSeat}
+            focusIds={focusIds}
+            dimAmount={dimAmount}
+            look={{
+              taken: theme.materials.taken,
+              selected: theme.materials.selected,
+              dimTo: theme.materials.dimTo,
+            }}
+            tapiz={stageKind === 'field' ? 'azul' : 'vino'}
+            quality={quality}
+          />
+        </>
+      ) : (
+        <InstancedSeats
+          seats={seats}
+          selectedIds={selectedIds}
+          heatBySeat={heatBySeat}
+          onToggleSeat={onToggleSeat}
+          onHoverSeat={onHoverSeat}
+          seatSize={seatSize}
+          phones={concertMood}
+          focusIds={focusIds}
+          dimAmount={dimAmount}
+          look={{
+            taken: theme.materials.taken,
+            selected: theme.materials.selected,
+            dimTo: theme.materials.dimTo,
+          }}
+        />
+      )}
       {onPickSeat ? <SeatPicker seats={seats} onPick={onPickSeat} /> : null}
       <SelectedMarkers seats={seats} selectedIds={selectedIds} seatSize={seatSize} />
       {mode !== 'seat' && !cameraShot?.key.startsWith('asiento') ? (
-        <SectionNameLabels seats={seats} seatSize={seatSize} />
+        realista ? (
+          <EtiquetasHtml
+            seats={seats}
+            distanciaRef={overview.distance}
+            escenario={
+              stagePose
+                ? { x: stagePose.x, y: (stagePose.height ?? 0.2) + 0.5 * metro, z: stagePose.z }
+                : null
+            }
+          />
+        ) : (
+          <SectionNameLabels seats={seats} seatSize={seatSize} />
+        )
       ) : null}
       {gaZones && gaZones.length > 0 && toWorld ? (
         <StandingCrowd
@@ -1258,22 +1417,37 @@ function Scene({
           toWorld={toWorld}
           unit={(seatSize ?? 0.3) / 0.3}
           stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
-          maxPeople={quality === 'low' ? 1500 : quality === 'medium' ? 4000 : 6000}
+          maxPeople={ligero ? 600 : quality === 'low' ? 1500 : quality === 'medium' ? 4000 : 6000}
           occupancyColor={occupancyMode ? occupancyColor : undefined}
           phones={concertMood}
           onPickZone={onPickGaZone}
         />
       ) : null}
-      {quality !== 'high' && (
+      {quality !== 'high' && !ligero && (
         <ContactShadows position={[0, 0, 0]} opacity={0.5} scale={30} blur={2.6} far={14} />
       )}
-      <SceneEffects
-        quality={quality}
-        effects={isNightEffects(theme.effects) ? undefined : theme.effects}
+      {ligero ? null : (
+        <SceneEffects
+          quality={quality}
+          effects={isNightEffects(theme.effects) ? undefined : theme.effects}
+        />
+      )}
+      <Demanda
+        activo={ligero}
+        senal={`${mode}|${cameraCommand?.token ?? ''}|${cameraShot?.key ?? ''}|${turnToken}|${focusIds?.size ?? 0}|${selectedIds.size}`}
       />
+      <ApagarFuera activo={ligero} />
 
       {/* Reflejos sin descargar nada: antes el preset «city» bajaba un HDR de GitHub en cada visita
           (y si no llegaba, la escena se quedaba en blanco). Luces de estudio hechas aquí. */}
+      {ligero ? null : realista ? (
+        <EntornoRecinto
+          stage={{ x: stagePose?.x ?? 0, y: stagePose?.height ?? 0.2, z: stagePose?.z ?? stageZ }}
+          radio={Math.max(bounds0.rx, bounds0.rz)}
+          noche={luminancia(theme.background) < 0.3}
+          intensidad={0.55}
+        />
+      ) : (
       <Environment resolution={64} frames={1}>
         <Lightformer
           form="rect"
@@ -1297,6 +1471,7 @@ function Scene({
           scale={[6, 2, 1]}
         />
       </Environment>
+      )}
 
       {commandPose ? (
         <ShotCamera
@@ -1312,6 +1487,8 @@ function Scene({
           reduceMotion={reduceMotion}
           onArrived={arrived}
           minOrbitDistance={Math.max(1.2, 4 * commandPose.unit)}
+          realista={realista}
+          metro={metro}
         />
       ) : mode === 'seat' && selectedSeat ? (
         <ShotCamera
@@ -1322,6 +1499,8 @@ function Scene({
           look="first"
           turnToken={turnToken}
           onUserInteract={onUserInteract}
+          realista={realista}
+          metro={metro}
         />
       ) : cameraShot ? (
         <ShotCamera
@@ -1333,15 +1512,25 @@ function Scene({
           look={cameraShot.key.startsWith('asiento') ? 'first' : 'orbit'}
           turnToken={turnToken}
           onUserInteract={onUserInteract}
+          realista={realista}
+          metro={metro}
         />
       ) : (
         <>
-          <PerspectiveCamera makeDefault position={overview.eye} fov={40} />
+          <PerspectiveCamera
+            makeDefault
+            position={overview.eye}
+            fov={40}
+            near={realista ? 0.012 : undefined}
+            far={realista ? 160 : undefined}
+          />
           <ConstrainedOrbit
             target={overview.target}
             distance={overview.distance}
             autoOrbit={autoOrbit}
             onUserInteract={onUserInteract}
+            realista={realista}
+            limite={bounds0}
           />
         </>
       )}
@@ -1382,7 +1571,11 @@ export function Venue3DViewer({
   sceneTheme,
   reducedMotion,
   onPickZoneSeat,
+  realista: realistaProp = false,
+  ligero = false,
 }: Venue3DViewerProps) {
+  // El ligero manda: sin el dibujo realista (que cuesta más) ni sus efectos.
+  const realista = realistaProp && !ligero;
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [quality, setQuality] = useState<RenderQuality>('medium');
@@ -1473,7 +1666,7 @@ export function Venue3DViewer({
           ? s.color || sectionColor(s.section || String(i))
           : toneZoneColor(s.color || sectionColor(s.section || String(i))),
     }));
-    return layoutSeatsAuto(enriched, {
+    const colocado = layoutSeatsAuto(enriched, {
       mode: 'published',
       stage,
       aisles: aislesProp,
@@ -1483,7 +1676,16 @@ export function Venue3DViewer({
       furniture: furnitureProp,
       focusPoints: focusPointsProp,
     });
+    if (!realista) return colocado;
+    // La proyección sube todo 0.16 sobre el piso (una base de la maqueta): en el dibujo realista el piso de la sala queda en 0.
+    return {
+      ...colocado,
+      seats: colocado.seats.map((s) =>
+        s.decorative ? s : { ...s, py: Math.max(0, s.py - PROJECTION_FLOOR) }
+      ),
+    };
   }, [
+    realista,
     seats,
     stage,
     aislesProp,
@@ -1510,7 +1712,9 @@ export function Venue3DViewer({
   // Tamaño real de una butaca en la escena y altura de los ojos sentado (≈ 1.15 m), para que la
   // vista desde el asiento salga a la altura de una persona en cualquier recinto.
   const seatSize = layout.seatSize ?? 0.3;
-  const eyeHeight = Math.min(1.2, Math.max(0.12, seatSize * 3.6));
+  // Realista: ojos de una persona sentada a 1.20 m sobre su escalón (la butaca real mide ≈ 0.5 m de paso).
+  const metro = seatSize / 0.5;
+  const eyeHeight = realista ? 1.2 * metro : Math.min(1.2, Math.max(0.12, seatSize * 3.6));
 
   const laidOut = useMemo(() => {
     if (levelFilter === 'ALL') return laidOutAll;
@@ -1944,13 +2148,16 @@ export function Venue3DViewer({
       </div>
       <div className={styles.canvas}>
         <Canvas
-          shadows={quality !== 'low'}
-          dpr={quality === 'high' ? [1, 2] : [1, 1.5]}
+          frameloop={ligero ? 'demand' : 'always'}
+          shadows={!realista && !ligero && quality !== 'low'}
+          dpr={ligero ? 1 : realista ? [1, 3] : quality === 'high' ? [1, 2] : [1, 1.5]}
+          camera={realista ? { fov: 40, near: 0.012, far: 160, position: [0, 6, 10] } : undefined}
           gl={{
-            antialias: false,
+            antialias: realista,
             alpha: false,
-            powerPreference: 'high-performance',
-            toneMapping: THREE.NoToneMapping,
+            powerPreference: ligero ? 'low-power' : 'high-performance',
+            toneMapping: realista && quality !== 'high' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping,
+            toneMappingExposure: realista ? (luminancia(theme.background) < 0.3 ? 1.15 : 0.95) : 1,
           }}
         >
           <Scene
@@ -1973,13 +2180,14 @@ export function Venue3DViewer({
             mode={mode}
             selectedSeat={seatTarget}
             seatLookAt={selectedSeat ? undefined : seatLookAt}
-            autoOrbit={autoOrbit && selectedIds.length === 0}
+            autoOrbit={autoOrbit && selectedIds.length === 0 && !ligero}
             onUserInteract={() => setAutoOrbit(false)}
             cameraShot={cameraShot}
             firstPersonFov={firstPersonFov}
             seatSize={seatSize}
             quality={quality}
-            animate={animate}
+            animate={animate && !ligero}
+            ligero={ligero}
             venueSeats={laidOutAll}
             gaZones={gaZonesShown}
             toWorld={toWorld}
@@ -1998,6 +2206,7 @@ export function Venue3DViewer({
             eyeHeight={eyeHeight}
             stageLook={seatLookAt}
             onPickSeat={pickZoneSeat}
+            realista={realista}
           />
         </Canvas>
 

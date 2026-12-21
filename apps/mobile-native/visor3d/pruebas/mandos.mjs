@@ -105,7 +105,8 @@ async function abrir(prefijo, d = datos, vista = { width: 390, height: 844 }) {
   await pagina.waitForFunction(
     () => window.btVisor && window.__btEventos?.some((e) => e.tipo === 'puente')
   );
-  await pagina.evaluate((x) => window.btVisor.cargar(x), d);
+  // Sin `--ligero` el visor corre completo aunque Chrome dibuje por software (SwiftShader): lo que se prueba son los mandos, no el nivel.
+  await pagina.evaluate((x) => window.btVisor.cargar(x), { ...d, ligero: process.argv.includes('--ligero') });
   await pagina.waitForFunction(
     () => window.__btEventos?.some((e) => e.tipo === 'primerCuadro'),
     null,

@@ -18,7 +18,7 @@ export type StagePose = {
 };
 
 /** Pantalla LED: se dibuja en el navegador y se anima a 15 cuadros por segundo. */
-function useLedTexture(animate: boolean) {
+function useLedTexture(animate: boolean, sobrio = false) {
   const state = useMemo(() => {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
@@ -35,6 +35,35 @@ function useLedTexture(animate: boolean) {
     const { ctx: g, tex } = state;
     const W = 512;
     const H = 256;
+    if (sobrio) {
+      // Telón y pantalla de reposo: fondo profundo con luces de barrido suaves, sin orbe ni barras (ahí va el arte del evento).
+      const bgS = g.createLinearGradient(0, 0, 0, H);
+      bgS.addColorStop(0, '#0d0a12');
+      bgS.addColorStop(1, '#1d1626');
+      g.fillStyle = bgS;
+      g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const cx = W * (0.2 + 0.3 * i) + Math.sin(t * 0.35 + i * 2) * W * 0.06;
+        const beam = g.createLinearGradient(cx, 0, cx, H);
+        beam.addColorStop(0, 'rgba(200,180,255,0.20)');
+        beam.addColorStop(1, 'rgba(200,180,255,0)');
+        g.fillStyle = beam;
+        g.beginPath();
+        g.moveTo(cx - 6, 0);
+        g.lineTo(cx + 6, 0);
+        g.lineTo(cx + 70, H);
+        g.lineTo(cx - 70, H);
+        g.closePath();
+        g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = 'rgba(0,0,0,0.32)';
+      for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+      for (let x = 0; x < W; x += 4) g.fillRect(x, 0, 1, H);
+      tex.needsUpdate = true;
+      return;
+    }
     const bg = g.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, '#07060a');
     bg.addColorStop(1, '#140c06');
@@ -294,7 +323,10 @@ export function ConcertStage({
   showLabel = true,
   quality,
   animate,
+  sobrio = false,
 }: {
+  /** Pantalla y luces sobrias (sin orbe ni barras); la luz sobre el público la da el resplandor de la escena. */
+  sobrio?: boolean;
   pose?: StagePose;
   z?: number;
   unit?: number;
@@ -313,7 +345,7 @@ export function ConcertStage({
   const screenH = Math.max(3.6 * u, width * 0.42);
   const screenW = width * 0.96;
   const trussY = deck + screenH + width * 0.08;
-  const led = useLedTexture(animate);
+  const led = useLedTexture(animate, sobrio);
   const truss = useMemo(() => {
     const t = trussTexture();
     if (t) t.repeat.set(Math.round(width * 4), 1);
@@ -454,6 +486,7 @@ export function ConcertStage({
         shadow-mapSize={[1024, 1024]}
       />
       {/* La pantalla ilumina de verdad a las primeras filas. */}
+      {!sobrio ? (
       <pointLight
         ref={ledLight}
         position={[0, deck + screenH * 0.5, depth * 0.2]}
@@ -462,6 +495,7 @@ export function ConcertStage({
         distance={width * 3.2}
         decay={1.6}
       />
+      ) : null}
 
       {showLabel && (
         <Billboard position={[0, trussY + 0.3 * u, 0]} follow>

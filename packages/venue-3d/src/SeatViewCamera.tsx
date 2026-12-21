@@ -10,6 +10,14 @@ function easeInOutCubic(t: number) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
+/** Arranque suave, crucero y frenada larga: se siente el peso de la cámara (quíntica de Perlin). */
+function smootherstep(t: number) {
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+/** Lo que dura asentarse en la butaca al llegar (realista). */
+const SETTLE_MS = 420;
+
 function prefersReducedMotion() {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -27,7 +35,13 @@ export function SeatViewCamera({
   onArrive,
   from,
   reduceMotion,
+  realista = false,
+  metro = 1,
 }: {
+  /** Vuelo en arco por encima de las gradas, frenada larga y un leve asentarse al llegar. Apagado por omisión. */
+  realista?: boolean;
+  /** Unidades del mundo por metro (para la escala del arco y del asentarse). */
+  metro?: number;
   target: Point;
   lookAt?: Point;
   durationMs?: number;
@@ -41,7 +55,7 @@ export function SeatViewCamera({
   /** `true` salta sin volar; `false` vuela aunque el sistema pida menos movimiento; sin él, lo que diga el sistema. */
   reduceMotion?: boolean;
 }) {
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
   const fromRef = useRef(from);
   fromRef.current = from;
   const startFov = useRef(fov);
@@ -52,6 +66,8 @@ export function SeatViewCamera({
   const endLook = useRef(new THREE.Vector3());
   const lookScratch = useRef(new THREE.Vector3());
   const startedAt = useRef(0);
+  const settleAt = useRef(0);
+  const control = useRef(new THREE.Vector3());
   const flying = useRef(false);
   const arrived = useRef(false);
   const onArriveRef = useRef(onArrive);
@@ -96,9 +112,18 @@ export function SeatViewCamera({
       return;
     }
 
+    // Arco: el punto de control sube sobre el tramo, así la cámara pasa por arriba de las gradas y cae sobre el asiento.
+    const largo = startPos.current.distanceTo(endPos.current);
+    control.current
+      .copy(startPos.current)
+      .lerp(endPos.current, 0.62)
+      .add(new THREE.Vector3(0, Math.max(1.2 * metro, largo * 0.38), 0));
+    settleAt.current = 0;
     startedAt.current = performance.now();
     flying.current = true;
     arrived.current = false;
+    // Con el dibujo bajo demanda (nivel ligero) el vuelo pide sus propios cuadros: arranca aquí y sigue en `useFrame`.
+    invalidate();
   }, [
     camera,
     target.x,
@@ -110,15 +135,45 @@ export function SeatViewCamera({
     durationMs,
     fov,
     reduceMotion,
+    invalidate,
   ]);
 
   useFrame(() => {
+    if (flying.current || settleAt.current > 0) invalidate();
+    // Asentarse: el ojo baja unos centímetros y vuelve, como quien se sienta.
+    if (!flying.current && settleAt.current > 0) {
+      const k = Math.min(1, (performance.now() - settleAt.current) / SETTLE_MS);
+      const dy = -0.055 * metro * Math.sin(Math.PI * k) * (1 - 0.35 * k);
+      camera.position.set(endPos.current.x, endPos.current.y + dy, endPos.current.z);
+      if (k >= 1) {
+        settleAt.current = 0;
+        camera.position.copy(endPos.current);
+        if (!arrived.current) {
+          arrived.current = true;
+          onArriveRef.current?.();
+        }
+      }
+      return;
+    }
     if (!flying.current) return;
     const elapsed = performance.now() - startedAt.current;
     const t = Math.min(1, elapsed / Math.max(1, durationMs));
-    const e = easeInOutCubic(t);
-    camera.position.lerpVectors(startPos.current, endPos.current, e);
-    lookScratch.current.lerpVectors(startLook.current, endLook.current, e);
+    const e = realista ? smootherstep(t) : easeInOutCubic(t);
+    if (realista) {
+      const u = 1 - e;
+      const c = control.current;
+      camera.position.set(
+        u * u * startPos.current.x + 2 * u * e * c.x + e * e * endPos.current.x,
+        u * u * startPos.current.y + 2 * u * e * c.y + e * e * endPos.current.y,
+        u * u * startPos.current.z + 2 * u * e * c.z + e * e * endPos.current.z
+      );
+    } else camera.position.lerpVectors(startPos.current, endPos.current, e);
+    // La mirada va un poco por delante del cuerpo: gira antes de que la cámara llegue.
+    lookScratch.current.lerpVectors(
+      startLook.current,
+      endLook.current,
+      realista ? smootherstep(Math.min(1, t * 1.18)) : e
+    );
     camera.lookAt(lookScratch.current);
     const persp = camera as THREE.PerspectiveCamera;
     if (startFov.current !== endFov.current && typeof persp.fov === 'number') {
@@ -129,6 +184,10 @@ export function SeatViewCamera({
       flying.current = false;
       camera.position.copy(endPos.current);
       camera.lookAt(endLook.current);
+      if (realista) {
+        settleAt.current = performance.now();
+        return;
+      }
       if (!arrived.current) {
         arrived.current = true;
         onArriveRef.current?.();

@@ -8,6 +8,7 @@
  */
 // El diagnóstico va primero: envuelve `getContext` y el dibujo antes de que three.js los use.
 import { dibujosHechos } from './diagnostico';
+import { motivoGpuDebil, perfilDe, type PerfilGpu } from './gpu';
 import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -73,6 +74,10 @@ interface Estado {
   toque: ToqueVisor;
   /** `true`/`false` lo fija la app; `null` = lo que diga el sistema. */
   movimientoReducido: boolean | null;
+  /** Dibujo realista del recinto (gradería, butacas con forma, público, luz). Apagado por omisión. */
+  realista: boolean;
+  /** Nivel ligero (GPU débil o por software): ver `DatosVisor.ligero`. */
+  ligero: boolean;
 }
 
 let estado: Estado = {
@@ -95,6 +100,8 @@ let estado: Estado = {
   ocultar: { mast: false, scoreboard: false, nearHoop: false },
   toque: 'asiento',
   movimientoReducido: null,
+  realista: false,
+  ligero: false,
 };
 const oyentes = new Set<() => void>();
 const suscribir = (f: () => void) => {
@@ -108,6 +115,8 @@ function poner(parcial: Partial<Estado>): void {
 }
 
 let inicio = 0;
+/** Lo que dice la GPU del teléfono (se lee al arrancar, con la sonda de WebGL). */
+let perfilGpu: PerfilGpu = { renderer: null, memoriaGb: null };
 /** Calidad con la que cargó el visor: si el teléfono no da los cuadros, se baja un nivel y se avisa a la app. */
 const SIGUIENTE_MAS_BAJA: Record<Calidad, Calidad | null> = {
   alta: 'media',
@@ -123,11 +132,30 @@ function cargar(datos: DatosVisor): void {
     const preparado = preparar(datos, paleta, zonaResaltada);
     const modo = datos.modo ?? 'orbit';
     const seleccion = datos.seleccion ?? [];
+    // Nivel ligero: lo pide la app, o el visor lo decide solo (GPU por software o de gama baja, o ya se vio lento antes).
+    const motivoLigero =
+      datos.ligero === true
+        ? 'lo pidió la app'
+        : datos.ligero === false
+          ? null
+          : estado.ligero
+            ? 'ya se había visto lento'
+            : motivoGpuDebil(perfilGpu);
+    const ligero = motivoLigero !== null;
+    const calidadPedida = datos.calidad ?? estado.calidad;
+    // El ligero va con la calidad más baja: la app se entera por el mismo aviso de siempre (`calidad`, motivo automática).
+    const calidad: Calidad = ligero ? 'baja' : calidadPedida;
+    if (ligero && !estado.ligero)
+      emitir({ tipo: 'diagnostico', texto: `nivel ligero: ${motivoLigero}` });
+    if (ligero && datos.ligero !== true && calidad !== calidadPedida)
+      emitir({ tipo: 'calidad', calidad, motivo: 'automatica' });
     poner({
       datos,
       preparado,
       tema: datos.tema ?? estado.tema,
-      calidad: datos.calidad ?? estado.calidad,
+      calidad,
+      ligero,
+      realista: datos.realista ?? false,
       modo,
       asientoId:
         modo === 'seat' ? (datos.asientoId ?? seleccion[seleccion.length - 1] ?? null) : null,
@@ -491,6 +519,24 @@ function curarLienzoSinMedir(): void {
   }, 1000);
 }
 
+/** Ya se avisó `listo` alguna vez: sirve para saber si al volver a verse hay que volver a avisarlo. */
+let listoDicho = false;
+
+/**
+ * Avisa `listo` por el puente. NO da por terminada la recuperación del contexto: `listo` solo dice que hay lienzo y que el reloj de
+ * cuadros corre; que de verdad dibuja lo confirma el plazo de rendirse (`armarPlazos`) o la vuelta del contexto.
+ */
+function avisarListo(): void {
+  listoDicho = true;
+  emitir({
+    tipo: 'listo',
+    asientos: estado.preparado?.asientos.length ?? 0,
+    zonas: estado.preparado?.zonasCantidad ?? 0,
+    calidad: estado.calidad,
+    ms: Math.round(performance.now() - inicio),
+  });
+}
+
 /** Avisa `listo` cuando el lienzo ya pintó sus primeros cuadros y cuida los cuadros por segundo. */
 function useVigilante(generacion: number, hayDatos: boolean): void {
   useEffect(() => {
@@ -514,13 +560,7 @@ function useVigilante(generacion: number, hayDatos: boolean): void {
         if (cuadros >= 3) {
           despertarLienzo();
           window.setTimeout(despertarLienzo, 1500);
-          emitir({
-            tipo: 'listo',
-            asientos: estado.preparado?.asientos.length ?? 0,
-            zonas: estado.preparado?.zonasCantidad ?? 0,
-            calidad: estado.calidad,
-            ms: Math.round(performance.now() - inicio),
-          });
+          avisarListo();
           fase = 'midiendo';
           cuadros = 0;
           t0 = t;
@@ -538,6 +578,8 @@ function useVigilante(generacion: number, hayDatos: boolean): void {
           if (fps < 24 && menor) {
             poner({ calidad: menor });
             emitir({ tipo: 'calidad', calidad: menor, motivo: 'automatica' });
+          } else if (fps < 24 && !estado.ligero) {
+            pasarALigero(`${Math.round(fps)} cuadros/s con la calidad más baja`);
           }
           return;
         }
@@ -618,10 +660,12 @@ function Visor() {
     <Frontera key={e.generacion}>
       <Venue3DViewer
         // Cambiar de «orbit» a «seat» remonta el visor: cámara y teclas de asiento arrancan limpias.
-        key={`${e.generacion}-${e.modo}`}
+        key={`${e.generacion}-${e.modo}-${e.realista ? 'r' : 'c'}-${e.ligero ? 'l' : 'n'}`}
         mode={e.modo}
         chrome={false}
         phoneFraming
+        realista={e.realista && !e.ligero}
+        ligero={e.ligero}
         height={altoPx}
         currency={e.moneda}
         quality={NIVEL[e.calidad]}
@@ -674,6 +718,7 @@ function hayWebGL(): string | null {
     const c = document.createElement('canvas');
     const gl = c.getContext('webgl2') ?? c.getContext('webgl');
     if (!gl) return 'Este teléfono no ofrece WebGL.';
+    perfilGpu = perfilDe(gl);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return null;
   } catch (err) {
@@ -695,8 +740,12 @@ const ESPERA_RENDIRSE_MS = 4500;
 const MAX_PERDIDAS = 3;
 let perdidas = 0;
 let recuperandoContexto = false;
+/** El contexto se perdió con la página oculta (la app abrió otra pantalla encima): no es falta de memoria de esta escena. */
+let perdidoEnSegundoPlano = false;
 let plazoRearmar: number | undefined;
 let plazoRendirse: number | undefined;
+
+const visible = () => document.visibilityState === 'visible';
 
 /** ¿Algún lienzo de la escena (los que están en el documento) tiene el contexto perdido ahora mismo? */
 function lienzoPerdido(): boolean {
@@ -710,38 +759,54 @@ function lienzoPerdido(): boolean {
   });
 }
 
+/** Ya en la calidad más baja y aún lento (o sin memoria): se pasa al nivel ligero, que remonta la escena. */
+function pasarALigero(motivo: string): void {
+  if (estado.ligero) return;
+  poner({ ligero: true, generacion: estado.generacion + 1 });
+  emitir({ tipo: 'diagnostico', texto: `nivel ligero: ${motivo}` });
+}
+
 function bajarCalidadPorMemoria(): void {
   const menor = SIGUIENTE_MAS_BAJA[estado.calidad];
-  if (!menor) return;
+  if (!menor) {
+    pasarALigero('sin memoria gráfica con la calidad más baja');
+    return;
+  }
   poner({ calidad: menor });
   emitir({ tipo: 'calidad', calidad: menor, motivo: 'automatica' });
 }
 
-function alPerderseElContexto(): void {
-  if (recuperandoContexto) return;
-  recuperandoContexto = true;
-  perdidas += 1;
-  if (perdidas > MAX_PERDIDAS) {
-    emitir({
-      tipo: 'error',
-      codigo: 'contexto-perdido',
-      mensaje: 'El teléfono liberó la memoria gráfica varias veces.',
-    });
-    return;
-  }
-  const dibujosAntes = dibujosHechos();
+/** La escena volvió a dibujar: se acabó la recuperación y las pérdidas vuelven a contar desde cero. */
+function recuperado(): void {
+  recuperandoContexto = false;
+  perdidoEnSegundoPlano = false;
+  perdidas = 0;
   window.clearTimeout(plazoRearmar);
   window.clearTimeout(plazoRendirse);
+}
+
+/**
+ * Los plazos solo corren con la página VISIBLE. Con la página oculta (la app abrió el mapa completo encima de la portada, o se fue
+ * a segundo plano) el sistema detiene los cuadros: contar ese tiempo como «no dibuja» daba el error `contexto-perdido` y la app
+ * caía al plano aunque la escena estuviera bien al volver. Al volver a verse se arma de nuevo el plazo.
+ */
+function armarPlazos(): void {
+  window.clearTimeout(plazoRearmar);
+  window.clearTimeout(plazoRendirse);
+  if (!visible()) return;
+  const dibujosAntes = dibujosHechos();
   plazoRearmar = window.setTimeout(() => {
-    if (!recuperandoContexto) return;
-    const menor = SIGUIENTE_MAS_BAJA[estado.calidad];
+    if (!recuperandoContexto || !visible()) return;
+    // Un teléfono sin memoria baja de calidad; uno que solo tuvo la página oculta, no.
+    const menor = perdidoEnSegundoPlano ? null : SIGUIENTE_MAS_BAJA[estado.calidad];
     poner({ generacion: estado.generacion + 1, ...(menor ? { calidad: menor } : {}) });
     if (menor) emitir({ tipo: 'calidad', calidad: menor, motivo: 'automatica' });
+    else if (!perdidoEnSegundoPlano) pasarALigero('sin memoria gráfica con la calidad más baja');
   }, ESPERA_REARMAR_MS);
   plazoRendirse = window.setTimeout(() => {
-    if (!recuperandoContexto) return;
+    if (!recuperandoContexto || !visible()) return;
     if (!lienzoPerdido() && dibujosHechos() > dibujosAntes + 30) {
-      recuperandoContexto = false;
+      recuperado();
       return;
     }
     emitir({
@@ -750,6 +815,63 @@ function alPerderseElContexto(): void {
       mensaje: 'El teléfono liberó la memoria gráfica.',
     });
   }, ESPERA_RENDIRSE_MS);
+}
+
+function alPerderseElContexto(enSegundoPlano = !visible()): void {
+  if (recuperandoContexto) return;
+  recuperandoContexto = true;
+  perdidoEnSegundoPlano = enSegundoPlano;
+  // Solo cuentan las pérdidas con la página a la vista: ocultar la portada no es falta de memoria.
+  if (!enSegundoPlano) perdidas += 1;
+  if (perdidas > MAX_PERDIDAS) {
+    emitir({
+      tipo: 'error',
+      codigo: 'contexto-perdido',
+      mensaje: 'El teléfono liberó la memoria gráfica varias veces.',
+    });
+    return;
+  }
+  armarPlazos();
+}
+
+/** Tras volver a verse (o tras recuperar el contexto): tres cuadros con imagen y se vuelve a avisar `listo` por el puente. */
+let reanudando = false;
+function reanudar(): void {
+  if (reanudando || !listoDicho) return;
+  reanudando = true;
+  let cuadros = 0;
+  const paso = () => {
+    if (!visible()) {
+      reanudando = false;
+      return;
+    }
+    cuadros += 1;
+    if (cuadros < 3) {
+      requestAnimationFrame(paso);
+      return;
+    }
+    reanudando = false;
+    if (lienzoPerdido()) return;
+    despertarLienzo();
+    avisarListo();
+  };
+  requestAnimationFrame(paso);
+}
+
+/** La página volvió a verse (la app cerró lo que tenía encima o regresó de segundo plano). */
+function alVolverASeVer(): void {
+  if (!visible()) return;
+  if (recuperandoContexto) {
+    armarPlazos();
+    return;
+  }
+  // iOS no siempre avisa de la pérdida (ni de la vuelta) con la página oculta: se revisa el lienzo al volver.
+  if (lienzoPerdido()) {
+    alPerderseElContexto(true);
+    armarPlazos();
+    return;
+  }
+  reanudar();
 }
 
 document.addEventListener(
@@ -764,13 +886,18 @@ document.addEventListener(
   'webglcontextrestored',
   () => {
     if (!recuperandoContexto) return;
+    const enSegundoPlano = perdidoEnSegundoPlano;
     window.clearTimeout(plazoRearmar);
     window.clearTimeout(plazoRendirse);
     recuperandoContexto = false;
-    bajarCalidadPorMemoria();
+    if (!enSegundoPlano) bajarCalidadPorMemoria();
+    perdidoEnSegundoPlano = false;
+    reanudar();
   },
   true
 );
+document.addEventListener('visibilitychange', alVolverASeVer);
+window.addEventListener('pageshow', alVolverASeVer);
 window.addEventListener('error', (ev) => {
   emitir({ tipo: 'error', codigo: 'js', mensaje: String(ev.message || 'Error en la página') });
 });

@@ -6,6 +6,7 @@ import { MeshReflectorMaterial, Text } from '@react-three/drei';
 import * as THREE from 'three';
 import type { LaidOutSeat } from './bowlLayout';
 import type { RenderQuality } from './quality';
+import { conResplandor, maderaListones } from './materiales';
 
 export type VenueBounds = {
   cx: number;
@@ -96,6 +97,25 @@ function floorFadeTexture(): THREE.CanvasTexture | null {
   g.fillRect(0, 0, 128, 128);
   _floorFadeTex = new THREE.CanvasTexture(c);
   return _floorFadeTex;
+}
+
+let _floorEdgeTex: THREE.CanvasTexture | null = null;
+/** Piso realista: opaco casi hasta el muro y se desvanece en la orilla (sin un borde duro de plato). */
+function floorEdgeTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  if (_floorEdgeTex) return _floorEdgeTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.8, '#ffffff');
+  grad.addColorStop(0.985, '#000000');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  _floorEdgeTex = new THREE.CanvasTexture(c);
+  return _floorEdgeTex;
 }
 
 let _ribbonTex: THREE.CanvasTexture | null = null;
@@ -238,7 +258,9 @@ export function VenueArchitecture({
   stage,
   quality,
   look,
+  realista = false,
 }: {
+  realista?: boolean;
   seats: LaidOutSeat[];
   stage?: { x: number; z: number };
   quality: RenderQuality;
@@ -248,7 +270,7 @@ export function VenueArchitecture({
   const floorColor = look ? look.floor : '#18171b';
   const wallColor = look ? look.wall : '#9a96a0';
   const showRoof = look ? look.roof : true;
-  const showHouseLights = look ? look.houseLights : true;
+  const showHouseLights = look ? look.houseLights && !realista : true;
   const b = useMemo(() => venueBounds(seats, stage), [seats, stage]);
   const wallH = b.top + Math.max(2, (b.rx + b.rz) * 0.14);
   const roofY = wallH;
@@ -263,7 +285,46 @@ export function VenueArchitecture({
     if (t) t.repeat.set(-Math.max(2, Math.round((b.rx + b.rz) / 2.2)), 1);
     return t;
   }, [b]);
-  const floorFade = useMemo(() => floorFadeTexture(), []);
+  const floorFade = useMemo(() => (realista ? floorEdgeTexture() : floorFadeTexture()), [realista]);
+  // Realista: piso y muro reciben el resplandor del escenario y reflejan el entorno del recinto.
+  const pisoReal = useMemo(
+    () =>
+      realista && floorColor
+        ? conResplandor(
+            new THREE.MeshStandardMaterial({
+              color: new THREE.Color(floorColor).lerp(new THREE.Color('#4a4f5c'), 0.55),
+              roughness: 0.38,
+              metalness: 0.12,
+              transparent: true,
+              alphaMap: floorFade ?? undefined,
+            }),
+            { ruido: 0.08, ruidoEscala: 0.9, resplandor: 0.9 }
+          )
+        : null,
+    [realista, floorColor, floorFade]
+  );
+  const madera = useMemo(() => {
+    if (!realista) return null;
+    const t = maderaListones();
+    if (t) t.repeat.set(Math.round((b.rx + b.rz) * 4.5), Math.max(1, Math.round(wallH / 2.4)));
+    return t;
+  }, [realista, b, wallH]);
+  const muroReal = useMemo(
+    () =>
+      realista && wallColor
+        ? conResplandor(
+            new THREE.MeshStandardMaterial({
+              map: madera ?? panel ?? undefined,
+              color: '#ffffff',
+              roughness: 0.62,
+              metalness: 0.02,
+              side: THREE.BackSide,
+            }),
+            { resplandor: 1.6 }
+          )
+        : null,
+    [realista, wallColor, panel, madera]
+  );
   const ribbonY = b.top + 0.55;
   const ribbonH = Math.max(0.16, (b.rx + b.rz) * 0.012);
   const exitSigns = useMemo(() => {
@@ -299,9 +360,20 @@ export function VenueArchitecture({
     <group>
       {/* Piso: concreto pulido con reflejo suave de las luces del escenario. */}
       {floorColor ? (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[b.cx, -0.02, b.cz]} receiveShadow>
-          <planeGeometry args={[b.rx * 4, b.rz * 4]} />
-          {quality === 'high' ? (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[b.cx, -0.02, b.cz]}
+          scale={realista ? [b.rx * 1.02, b.rz * 1.02, 1] : undefined}
+          receiveShadow
+        >
+          {pisoReal ? (
+            <circleGeometry args={[1, 64]} />
+          ) : (
+            <planeGeometry args={[b.rx * 4, b.rz * 4]} />
+          )}
+          {pisoReal ? (
+            <primitive object={pisoReal} attach="material" />
+          ) : quality === 'high' ? (
             <MeshReflectorMaterial
               resolution={512}
               blur={[320, 90]}
@@ -331,18 +403,22 @@ export function VenueArchitecture({
       {wallColor ? (
         <mesh position={[b.cx, wallH / 2 - 0.02, b.cz]} scale={[b.rx, 1, b.rz]}>
           <cylinderGeometry args={[1, 1, wallH, 96, 1, true]} />
-          <meshStandardMaterial
-            map={panel ?? undefined}
-            color={wallColor}
-            roughness={0.9}
-            metalness={0.05}
-            side={THREE.BackSide}
-          />
+          {muroReal ? (
+            <primitive object={muroReal} attach="material" />
+          ) : (
+            <meshStandardMaterial
+              map={panel ?? undefined}
+              color={wallColor}
+              roughness={0.9}
+              metalness={0.05}
+              side={THREE.BackSide}
+            />
+          )}
         </mesh>
       ) : null}
 
-      {/* Cinta LED de la marca sobre la última fila. */}
-      {wallColor ? (
+      {/* Cinta LED de la marca sobre la última fila (en el dibujo realista no va: el muro de madera queda limpio). */}
+      {wallColor && !realista ? (
         <mesh position={[b.cx, ribbonY, b.cz]} scale={[b.rx * 0.992, 1, b.rz * 0.992]}>
           <cylinderGeometry args={[1, 1, ribbonH, 128, 1, true]} />
           <meshStandardMaterial

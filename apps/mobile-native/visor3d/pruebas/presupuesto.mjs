@@ -172,7 +172,8 @@ async function medir(nombre, datos, despues) {
   await pagina.waitForFunction(
     () => window.btVisor && window.__btEventos?.some((e) => e.tipo === 'puente')
   );
-  await pagina.evaluate((x) => window.btVisor.cargar(x), datos);
+  // El presupuesto es el del teléfono bueno: sin `--ligero` se prohíbe el nivel ligero aunque Chrome dibuje por software.
+  await pagina.evaluate((x) => window.btVisor.cargar(x), { ...datos, ligero: process.argv.includes('--ligero') });
   await pagina.waitForFunction(
     () => window.__btEventos?.some((e) => e.tipo === 'primerCuadro'),
     null,

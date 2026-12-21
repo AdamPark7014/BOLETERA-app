@@ -46,6 +46,13 @@ export interface DatosVisor {
   capa?: Capa;
   /** Zona a resaltar al abrir (id de oferta, de sección o `zone`). */
   zonaResaltada?: string | null;
+  /** Dibujo realista del recinto (gradería, butacas con forma, público, luz). Apagado por omisión: sin él, todo se ve como antes. */
+  realista?: boolean;
+  /**
+   * Nivel ligero: densidad de píxeles 1, sin efectos, dibujo solo cuando algo cambia y apagado al salir de pantalla. Sin este campo el
+   * visor lo decide solo según la GPU (por software o de gama baja → ligero); `false` lo prohíbe, `true` lo fuerza.
+   */
+  ligero?: boolean;
 }
 
 /** A dónde se manda la cámara (`btVisor.camara`). */

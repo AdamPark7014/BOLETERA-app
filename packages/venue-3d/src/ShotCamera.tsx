@@ -39,7 +39,11 @@ export function ShotCamera({
   reduceMotion,
   onArrived,
   minOrbitDistance = 4,
+  realista = false,
+  metro = 1,
 }: {
+  realista?: boolean;
+  metro?: number;
   target: Point;
   lookAt?: Point;
   fov?: number;
@@ -55,7 +59,7 @@ export function ShotCamera({
   /** Lo más cerca que se puede acercar en `orbit` (por omisión 4). */
   minOrbitDistance?: number;
 }) {
-  const { camera, size } = useThree();
+  const { camera, size, invalidate } = useThree();
   // El encuadre del asiento se calcula para un cuadro de 1.6:1. En el teléfono (cuadro angosto) ese mismo ángulo
   // cortaba el escenario a los lados: se abre lo necesario para que quepa igual de ancho.
   const aspect = size.width / Math.max(1, size.height);
@@ -109,12 +113,14 @@ export function ShotCamera({
       ctrl.target.z - ctrl.object.position.z
     );
     turn.current = { from, to: from + Math.PI, at: performance.now() };
-  }, [turnToken, look]);
+    invalidate();
+  }, [turnToken, look, invalidate]);
 
   useFrame(() => {
     const t = turn.current;
     const ctrl = ref.current;
     if (!t || !ctrl) return;
+    invalidate();
     const k = Math.min(1, (performance.now() - t.at) / TURN_MS);
     const angle = t.from + (t.to - t.from) * easeInOutCubic(k);
     const eye = ctrl.object.position as THREE.Vector3;
@@ -136,6 +142,8 @@ export function ShotCamera({
         onArrive={onArrive}
         from={from}
         reduceMotion={reduceMotion}
+        realista={realista}
+        metro={metro}
       />
       {orbitTarget ? (
         look === 'first' ? (
