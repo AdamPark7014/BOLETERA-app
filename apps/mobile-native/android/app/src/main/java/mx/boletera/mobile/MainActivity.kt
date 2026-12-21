@@ -343,6 +343,8 @@ private fun RaizApp(initialIntent: Intent?) {
 private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val ctx = LocalContext.current
     val nav = rememberNavController()
+    // La compra que se abre al entrar a «Mis compras» desde el aviso de «compra en proceso» del pago; se suelta al salir de ahí.
+    var folioDeCompraAbierta by remember { mutableStateOf<String?>(null) }
     // Compras, transferencias y datos de la cuenta: un solo cliente por pantalla abierta, con la sesión del teléfono.
     val cuentaApi = remember(vm) { CuentaApi(vm.api) }
     // Los recordatorios (un día y dos horas antes) se ajustan solos cada vez que la cartera cambia.
@@ -747,6 +749,16 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 error = chk.error,
                                 conflicto = chk.conflicto,
                                 onContinuarCompra = vm::continuarCompraEnCurso,
+                                onRevisarCompra = { id ->
+                                    // Un intento anterior pudo cobrar: se va a ver esa compra (o a Mis boletos), nunca otra vez a pagar.
+                                    if (id != null) {
+                                        folioDeCompraAbierta = id
+                                        nav.navigate("compras")
+                                    } else {
+                                        vm.cargarCartera()
+                                        irATab(Tab.Boletos.route)
+                                    }
+                                },
                                 lastOrder = chk.lastOrder,
                                 onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
                                 onVolver = { nav.popBackStack() },
@@ -789,6 +801,16 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             error = chk.error,
                             conflicto = chk.conflicto,
                             onContinuarCompra = vm::continuarCompraEnCurso,
+                            onRevisarCompra = { id ->
+                                // Un intento anterior pudo cobrar: se va a ver esa compra (o a Mis boletos), nunca otra vez a pagar.
+                                if (id != null) {
+                                    folioDeCompraAbierta = id
+                                    nav.navigate("compras")
+                                } else {
+                                    vm.cargarCartera()
+                                    irATab(Tab.Boletos.route)
+                                }
+                            },
                             lastOrder = chk.lastOrder,
                             onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
                             onVolver = { nav.popBackStack() },
@@ -959,10 +981,12 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 )
             }
             composable("compras") {
+                DisposableEffect(Unit) { onDispose { folioDeCompraAbierta = null } }
                 V4MisComprasScreen(
                     cuenta = cuentaApi,
                     onVolver = { nav.popBackStack() },
                     onVerBoletos = { irATab(Tab.Boletos.route) },
+                    folioInicial = folioDeCompraAbierta,
                 )
             }
             composable("transferencias") {

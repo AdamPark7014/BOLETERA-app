@@ -17,6 +17,9 @@ const val ORDER_TOTAL_CHANGED = "ORDER_TOTAL_CHANGED"
 /** 409 `ORDER_ACCESS_BUSY`: el API está atendiendo esa misma orden en otra petición; se reintenta en ~1 s con la MISMA llave. */
 const val ORDER_ACCESS_BUSY = "ORDER_ACCESS_BUSY"
 
+/** El texto fijo de «compra en proceso» (igual que la web, `lib/tienda/conflicto-orden.ts`): no promete nada del dinero. */
+const val TEXTO_COMPRA_EN_PROCESO = "Tu compra anterior sigue en proceso. Revisa Mis boletos antes de volver a pagar."
+
 /** La compra propia que sigue en curso. Se retoma como si se acabara de crear: banco, referencia SPEI u OXXO. */
 data class OrdenARetomar(
     val publicId: String,
@@ -31,6 +34,12 @@ sealed interface ConflictoDeOrden {
     data class LugaresEnOtraOrden(val retomar: OrdenARetomar?) : ConflictoDeOrden
 
     data class TotalCambio(val esperado: Double, val total: Double, val moneda: String?) : ConflictoDeOrden
+
+    /**
+     * `ORDER_ACCESS_BUSY` agotados los reintentos: hay un intento anterior en curso que PUDO haber cobrado. Nunca se dice «no se cobró».
+     * `publicId` = la orden (`resume.publicId`) si el API la manda; sin ella se va a Mis boletos.
+     */
+    data class CompraEnProceso(val publicId: String?) : ConflictoDeOrden
 }
 
 private fun JSONObject.textoDeConflicto(clave: String): String? = optStringOrNull(clave)?.trim()?.takeIf { it.isNotEmpty() }
@@ -84,6 +93,8 @@ fun interpretarConflictoDeOrden(codigoHttp: Int, cuerpo: String?): ConflictoDeOr
             // Sin los dos importes no se puede enseñar «antes y ahora»: queda el error genérico, que tampoco cobra.
             if (esperado == null || total == null) null else ConflictoDeOrden.TotalCambio(esperado, total, o.textoDeConflicto("currency"))
         }
+        // Con los reintentos ya agotados (ver `reintentandoSiOcupada`): lo anterior sigue en curso y puede haber cobrado.
+        ORDER_ACCESS_BUSY -> ConflictoDeOrden.CompraEnProceso(o.optJSONObject("resume")?.textoDeConflicto("publicId"))
         else -> null
     }
 }

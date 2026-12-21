@@ -155,4 +155,15 @@ class V4ReventaLogicaTest {
         )
         assertNull(V4ReventaLogica.digitoDeControl("123"))
     }
+
+    @Test
+    fun noSeCobroNadaSoloConElServidorDiciendoFailedOCancelled() {
+        assertTrue(V4ReventaLogica.mensajeDePagoFallido("FAILED").contains("No se cobró nada"))
+        assertTrue(V4ReventaLogica.mensajeDePagoFallido("cancelled").contains("No se cobró nada"))
+        listOf("EXPIRED", "PENDING", "", null).forEach {
+            val m = V4ReventaLogica.mensajeDePagoFallido(it)
+            assertFalse(m, m.contains("cobró"))
+            assertTrue(m.contains("Revisa Mis boletos"))
+        }
+    }
 }

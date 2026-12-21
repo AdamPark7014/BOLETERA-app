@@ -887,7 +887,7 @@ private fun V4HojaDeCompra(
                 V4PasoDeCompra.Fallo -> {
                     V4ResultadoDeHoja(
                         V4Gl.WarningOctagonFill, V4Tono.Error, "No se pudo comprar",
-                        mensajeLegible(compra.error ?: V4ReventaLogica.MENSAJE_PAGO_FALLIDO),
+                        mensajeLegible(compra.error ?: V4ReventaLogica.mensajeDePagoFallido(compra.checkout?.status)),
                     )
                     V4Boton("Intentar de nuevo", onReintentar)
                     V4Boton("Cerrar", onCerrar, estilo = V4EstiloBoton.Texto, alto = V4Dim.Tap)

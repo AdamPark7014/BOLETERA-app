@@ -121,6 +121,15 @@ object V4ReventaLogica {
     /** El mensaje de un pago que no se completó, cuando el servidor no mandó uno propio. */
     const val MENSAJE_PAGO_FALLIDO = "El pago no se completó. No se cobró nada. Puedes intentarlo de nuevo."
 
+    /** Sin confirmación del servidor (ni FAILED ni CANCELLED) no se promete nada del dinero. */
+    const val MENSAJE_PAGO_SIN_CONFIRMAR = "El pago no se completó. Revisa Mis boletos antes de volver a pagar."
+
+    /** «No se cobró nada» solo cuando el servidor lo confirma: la orden quedó FAILED o CANCELLED. */
+    fun mensajeDePagoFallido(estadoDelPago: String?): String = when (estadoDelPago.orEmpty().trim().uppercase(Locale.ROOT)) {
+        "FAILED", "CANCELLED" -> MENSAJE_PAGO_FALLIDO
+        else -> MENSAJE_PAGO_SIN_CONFIRMAR
+    }
+
     /** Lo que se dice cuando el servidor empezó la compra pero no mandó la página de pago. */
     const val MENSAJE_SIN_PAGINA_DE_PAGO = "El servidor no mandó la página de pago. Inténtalo de nuevo en un momento."
 

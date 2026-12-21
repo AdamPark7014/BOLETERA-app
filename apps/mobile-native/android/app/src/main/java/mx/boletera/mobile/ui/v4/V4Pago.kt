@@ -136,6 +136,8 @@ fun V4PagoScreen(
     conflicto: ConflictoDeOrden? = null,
     /** «Continuar mi compra»: retoma la orden propia que el servidor devolvió en el 409. */
     onContinuarCompra: () -> Unit = {},
+    /** «Ver mi compra» (con la orden) o «Ir a Mis boletos» del aviso de compra en proceso: nunca vuelve a la pantalla de pago. */
+    onRevisarCompra: (publicId: String?) -> Unit = {},
     eventDetail: String = "",
     eventId: String? = null,
     codigoPromo: String? = null,
@@ -336,6 +338,7 @@ fun V4PagoScreen(
                 fallo = conflicto?.let { avisoDeConflicto(it) { monto -> precio(monto) } } ?: avisoDeFalloDePago(error),
                 onVolver = onVolver,
                 onContinuarCompra = onContinuarCompra,
+                onRevisarCompra = onRevisarCompra,
                 onPagar = {
                     val ahoraMs = System.currentTimeMillis()
                     if (!listoParaPagar || toqueRepetido(ahoraMs, ultimoToque)) return@V4PagoPie
@@ -1101,6 +1104,7 @@ private fun V4PagoPie(
     fallo: AvisoDePago?,
     onVolver: () -> Unit,
     onContinuarCompra: () -> Unit,
+    onRevisarCompra: (String?) -> Unit,
     onPagar: () -> Unit,
 ) {
     val c = LocalV4.current
@@ -1140,6 +1144,10 @@ private fun V4PagoPie(
                     }
                     if (fallo.elegirDeNuevo) {
                         V4Boton(fallo.etiquetaElegir, onClick = onVolver, estilo = V4EstiloBoton.Secundario, alto = V4Dim.Tap)
+                    }
+                    if (fallo.compraEnProceso) {
+                        V4Boton(fallo.etiquetaRevisar, onClick = { onRevisarCompra(fallo.publicIdDeCompra) }, alto = V4Dim.Tap)
+                        V4Boton(fallo.etiquetaOtraVez, onClick = onPagar, estilo = V4EstiloBoton.Secundario, alto = V4Dim.Tap)
                     }
                 }
             }

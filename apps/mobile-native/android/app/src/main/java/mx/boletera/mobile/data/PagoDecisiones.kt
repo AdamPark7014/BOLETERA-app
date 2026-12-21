@@ -114,17 +114,26 @@ fun toqueRepetido(ahoraMs: Long, ultimoToqueMs: Long?, ventanaMs: Long = 2_000L)
 
 /* ── Cuando el pago falla ── */
 
-enum class CausaDePago { APARTADO_VENCIDO, TARJETA_RECHAZADA, SIN_SENAL, SESION, LUGARES_EN_OTRA_ORDEN, COMPRA_EN_CURSO, TOTAL_CAMBIO, OTRA }
+enum class CausaDePago { APARTADO_VENCIDO, TARJETA_RECHAZADA, SIN_SENAL, SESION, LUGARES_EN_OTRA_ORDEN, COMPRA_EN_CURSO, COMPRA_EN_PROCESO, TOTAL_CAMBIO, OTRA }
 
 /**
  * Lo que se le dice a la persona y qué sigue. `elegirDeNuevo` = el camino es volver a elegir lugares, no reintentar;
  * `continuarCompra` = una compra propia sigue en curso y se retoma; `soloAviso` = no es una falla (el total cambió): se ve en
  * amarillo y el mismo botón de pagar confirma.
  */
-data class AvisoDePago(val causa: CausaDePago, val titulo: String, val detalle: String) {
+data class AvisoDePago(val causa: CausaDePago, val titulo: String, val detalle: String, val publicIdDeCompra: String? = null) {
     val elegirDeNuevo: Boolean get() = causa == CausaDePago.APARTADO_VENCIDO || causa == CausaDePago.LUGARES_EN_OTRA_ORDEN
     val continuarCompra: Boolean get() = causa == CausaDePago.COMPRA_EN_CURSO
     val soloAviso: Boolean get() = causa == CausaDePago.TOTAL_CAMBIO
+
+    /** Un intento anterior sigue en curso y pudo cobrar: se manda a revisar, nunca a la pantalla de pago ni a elegir lugares. */
+    val compraEnProceso: Boolean get() = causa == CausaDePago.COMPRA_EN_PROCESO
+
+    /** Botón principal de «compra en proceso»: la orden si se conoce, si no Mis boletos. */
+    val etiquetaRevisar: String get() = if (publicIdDeCompra != null) "Ver mi compra" else "Ir a Mis boletos"
+
+    /** Botón secundario: repite el pago con la misma llave de idempotencia (no crea otra orden). */
+    val etiquetaOtraVez: String get() = "Revisar otra vez"
 
     /** El texto del botón que lleva a elegir lugares. */
     val etiquetaElegir: String get() = if (causa == CausaDePago.LUGARES_EN_OTRA_ORDEN) "Elegir otros lugares" else "Elegir lugares de nuevo"
@@ -141,6 +150,8 @@ fun avisoDeConflicto(c: ConflictoDeOrden, dinero: (Double) -> String): AvisoDePa
         } else {
             AvisoDePago(CausaDePago.LUGARES_EN_OTRA_ORDEN, "Alguien más está comprando estos lugares", "Elige otros para continuar.")
         }
+    is ConflictoDeOrden.CompraEnProceso ->
+        AvisoDePago(CausaDePago.COMPRA_EN_PROCESO, "Tu compra sigue en proceso", TEXTO_COMPRA_EN_PROCESO, c.publicId)
     is ConflictoDeOrden.TotalCambio ->
         AvisoDePago(
             CausaDePago.TOTAL_CAMBIO,
@@ -171,7 +182,8 @@ fun avisoDeFalloDePago(error: String?): AvisoDePago? {
             AvisoDePago(
                 CausaDePago.TARJETA_RECHAZADA,
                 "El banco no aceptó la tarjeta",
-                "Prueba con otra tarjeta o paga con transferencia SPEI. No se hizo ningún cargo.",
+                // Sin «no se hizo ningún cargo»: el texto del error no confirma el estado de la orden.
+                "Prueba con otra tarjeta o paga con transferencia SPEI.",
             )
         "sin conexi" in m || "sin señal" in m || "unable to resolve" in m || "timeout" in m || "timed out" in m ||
             "failed to connect" in m || "network" in m || "unreachable" in m ->

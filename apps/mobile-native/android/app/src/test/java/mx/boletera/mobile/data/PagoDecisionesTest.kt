@@ -176,12 +176,13 @@ class PagoDecisionesTest {
     }
 
     @Test
-    fun laTarjetaRechazadaOfreceOtroCaminoYDiceQueNoHuboCargo() {
+    fun laTarjetaRechazadaOfreceOtroCaminoSinPrometerQueNoHuboCargo() {
         val a = avisoDeFalloDePago("El banco rechazó la tarjeta.")!!
         assertEquals(CausaDePago.TARJETA_RECHAZADA, a.causa)
         assertFalse(a.elegirDeNuevo)
         assertTrue("SPEI" in a.detalle)
-        assertTrue("ningún cargo" in a.detalle)
+        // El texto del error no confirma el estado de la orden: no se promete nada del dinero.
+        assertFalse("ningún cargo" in a.detalle)
         assertEquals(CausaDePago.TARJETA_RECHAZADA, avisoDeFalloDePago("Fondos insuficientes")!!.causa)
     }
 

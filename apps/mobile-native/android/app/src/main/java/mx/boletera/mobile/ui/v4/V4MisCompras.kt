@@ -166,10 +166,12 @@ fun V4MisComprasScreen(
     cuenta: CuentaApi,
     onVolver: () -> Unit,
     onVerBoletos: () -> Unit,
+    /** Abre directo el detalle de esa compra (viene de «Ver mi compra» en la pantalla de pago). */
+    folioInicial: String? = null,
 ) {
     var carga by remember { mutableStateOf(Carga<List<Compra>>()) }
     var recargas by remember { mutableIntStateOf(0) }
-    var abierta by rememberSaveable { mutableStateOf<String?>(null) }
+    var abierta by rememberSaveable { mutableStateOf(folioInicial) }
     // «Ahora» se toma al cargar la lista: decide qué compras sin pagar siguen apartadas.
     var ahora by remember { mutableStateOf(System.currentTimeMillis()) }
 
@@ -397,7 +399,9 @@ private fun V4DetalleDeCompra(
             }
             if (estado == EstadoDeCompra.Vencida || (estado == EstadoDeCompra.Fallida && !compra.sigueApartada(ahora))) {
                 Text(
-                    "Se acabó el tiempo para pagar y tus lugares se liberaron. Si todavía los quieres, elígelos otra vez en el evento. No te cobramos nada.",
+                    // «No te cobramos nada» solo si el servidor dice FAILED; «vencida» se deduce con el reloj del teléfono y no lo confirma.
+                    "Se acabó el tiempo para pagar y tus lugares se liberaron. Si todavía los quieres, elígelos otra vez en el evento. " +
+                        if (estado == EstadoDeCompra.Fallida) "No te cobramos nada." else "Si ya pagaste, revisa Mis boletos.",
                     color = c.tx2,
                     style = V4Letra.Body,
                 )

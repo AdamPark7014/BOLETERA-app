@@ -101,8 +101,33 @@ class ConflictoOrdenTest {
         assertFalse(esOrdenOcupada(500, """{"code":"ORDER_ACCESS_BUSY"}"""))
         assertFalse(esOrdenOcupada(409, null))
         assertFalse(esOrdenOcupada(409, "no es json"))
-        // No es de los dos conflictos que se le enseñan a la persona: el reintento lo resuelve sin ruido.
-        assertNull(interpretarConflictoDeOrden(409, """{"code":"ORDER_ACCESS_BUSY"}"""))
+    }
+
+    @Test
+    fun ordenOcupadaAgotadosLosReintentosDiceElTextoFijoYManda_aRevisarNoAPagar() {
+        // Sin la orden en el cuerpo: «Ir a Mis boletos».
+        val sinOrden = interpretarConflictoDeOrden(409, """{"statusCode":409,"code":"ORDER_ACCESS_BUSY"}""") as ConflictoDeOrden.CompraEnProceso
+        assertNull(sinOrden.publicId)
+        val a = avisoDeConflicto(sinOrden) { "$it" }
+        assertEquals(CausaDePago.COMPRA_EN_PROCESO, a.causa)
+        assertEquals("Tu compra anterior sigue en proceso. Revisa Mis boletos antes de volver a pagar.", a.detalle)
+        assertEquals(TEXTO_COMPRA_EN_PROCESO, a.detalle)
+        assertTrue(a.compraEnProceso)
+        assertEquals("Ir a Mis boletos", a.etiquetaRevisar)
+        assertEquals("Revisar otra vez", a.etiquetaOtraVez)
+        // No pasa por «apartado vencido»: no manda a elegir lugares, no se retoma ninguna orden y no es un aviso de total.
+        assertFalse(a.elegirDeNuevo)
+        assertFalse(a.continuarCompra)
+        assertFalse(a.soloAviso)
+        // Nunca promete nada del dinero.
+        assertFalse(a.titulo.contains("cobr", ignoreCase = true) || a.detalle.contains("cobr", ignoreCase = true) || a.detalle.contains("cargo", ignoreCase = true))
+        // Con la orden en `resume.publicId`: «Ver mi compra» a esa orden.
+        val conOrden = interpretarConflictoDeOrden(409, """{"code":"ORDER_ACCESS_BUSY","resume":{"publicId":"BT-77"}}""") as ConflictoDeOrden.CompraEnProceso
+        assertEquals("BT-77", conOrden.publicId)
+        val b = avisoDeConflicto(conOrden) { "$it" }
+        assertEquals("Ver mi compra", b.etiquetaRevisar)
+        assertEquals("BT-77", b.publicIdDeCompra)
+        assertEquals(TEXTO_COMPRA_EN_PROCESO, b.detalle)
     }
 
     @Test
