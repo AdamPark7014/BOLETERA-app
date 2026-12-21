@@ -36,8 +36,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.data.FaseDelShow
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.Hora12
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.data.enModoDiaDelShow
 import mx.boletera.mobile.data.faseDelShow
 import mx.boletera.mobile.data.intervaloDeLaCuenta
@@ -89,9 +91,12 @@ fun FranjaDelShow(evento: WalletEvent, boleto: WalletTicket, modifier: Modifier 
     val cuenta = textoCuentaRegresiva(resto) ?: "Ya empezó"
     val acceso = lineaDeAcceso(
         fase,
-        puertas?.takeIf { it < inicio }?.let { FormatoEquipo.horaMx(it) },
-        FormatoEquipo.horaMx(inicio),
-    )
+        puertas?.takeIf { it < inicio }?.let { Hora12.formato(it, ZonaDelEvento.zona(evento.timezone)) },
+        Hora12.formato(inicio, ZonaDelEvento.zona(evento.timezone)),
+    )?.let { linea ->
+        val zona = ZonaDelEvento.etiqueta(evento.timezone, inicio)
+        if (zona != null && linea.any { it.isDigit() }) "$linea · $zona" else linea
+    }
     val modoShow = enModoDiaDelShow(fase)
     val puerta = boleto.gate?.takeIf { it.isNotBlank() }
     val lugar = evento.venue?.takeIf { it.isNotBlank() }

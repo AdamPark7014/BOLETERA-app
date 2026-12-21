@@ -70,6 +70,8 @@ data class FechaEvento(
     /** «Nueva fecha», «Última fecha»…; null = sin marca. */
     val marca: String?,
     val agotada: Boolean,
+    /** Zona horaria del recinto de esa fecha; null = Ciudad de México (cada fecha puede estar en otra ciudad). */
+    val timezone: String? = null,
 )
 
 data class OfferCard(
@@ -152,6 +154,8 @@ data class ResaleListing(
     val precioOriginal: Double? = null,
     /** Cuándo empieza el evento (ISO), para la línea de fecha de la tarjeta. */
     val eventoInicio: String? = null,
+    /** `event.timezone` (IANA) del anuncio; null = Ciudad de México. */
+    val eventoZona: String? = null,
 )
 
 data class ResaleCheckout(
@@ -816,6 +820,7 @@ fun parseResaleListings(raw: String): List<ResaleListing> {
             fee = numeroOpcional(o, "fee"),
             precioOriginal = o.optJSONObject("priceComparison")?.let { numeroOpcional(it, "originalPrice") },
             eventoInicio = (event ?: ticket?.optJSONObject("event"))?.optStringOrNull("startsAt"),
+            eventoZona = (event ?: ticket?.optJSONObject("event"))?.optStringOrNull("timezone"),
         )
     }
 }
@@ -836,6 +841,8 @@ data class VentaReventa(
     val precioPedido: Double? = null,
     /** Lo que recibe quien vende (`payout.amount`), si ya hay depósito. */
     val neto: Double? = null,
+    /** `event.timezone` (IANA); null = Ciudad de México. */
+    val eventoZona: String? = null,
 )
 
 /** `GET resale/mine`: arreglo pelón de anuncios con `event`, `seat` y `payout`. */
@@ -862,6 +869,7 @@ fun parseVentasReventa(arr: JSONArray?): List<VentaReventa> {
             lugar = o.optStringOrNull("seat"),
             precioPedido = if (o.has("askingPrice")) o.optDouble("askingPrice").takeIf { !it.isNaN() } else null,
             neto = payout?.let { numeroOpcional(it, "amount") },
+            eventoZona = evento?.optStringOrNull("timezone"),
         )
     }
 }

@@ -76,6 +76,8 @@ data class WalletEvent(
     val image: String? = null,
     /** El `artwork` del API tal como llegó (texto JSON): se guarda con la cartera para que el Inicio tenga foto aun sin señal. */
     val artworkJson: String? = null,
+    /** Zona horaria del recinto (`America/Cancun`…); null = Ciudad de México. La hora del boleto es la de ese recinto. */
+    val timezone: String? = null,
 ) {
     /** Arte por pantalla (recortes con punto focal y crédito); null si la cartera no lo trae o no se puede leer. */
     val arte: ArteEvento? by lazy {
@@ -102,6 +104,8 @@ fun parseWalletEvent(e: JSONObject): WalletEvent = WalletEvent(
     rescheduledFrom = e.optStringOrNull("rescheduledFrom"),
     image = e.optStringOrNull("image"),
     artworkJson = e.optJSONObject("artwork")?.toString(),
+    // El API la puede mandar en el evento o en su recinto; las copias guardadas antes no la traen (Ciudad de México).
+    timezone = e.optStringOrNull("timezone") ?: e.optJSONObject("venue")?.optStringOrNull("timezone"),
 )
 
 data class Wallet(
@@ -125,6 +129,7 @@ data class Wallet(
             put("rescheduledFrom", event.rescheduledFrom ?: JSONObject.NULL)
             put("image", event.image ?: JSONObject.NULL)
             put("artwork", event.artworkJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject.NULL)
+            put("timezone", event.timezone ?: JSONObject.NULL)
         })
         put("tickets", JSONArray().apply {
             tickets.forEach { t ->

@@ -428,7 +428,7 @@ private fun V4EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(V4EventoLogica.diaYHora24(f.inicio), color = if (f.agotada) c.tx3 else c.tx, style = V4Letra.Strong, maxLines = 2)
+                    Text(V4EventoLogica.diaYHora24(f.inicio, f.timezone), color = if (f.agotada) c.tx3 else c.tx, style = V4Letra.Strong, maxLines = 2)
                     val lugar = listOfNotNull(f.recinto, f.ciudad).joinToString(", ")
                     if (lugar.isNotEmpty()) Text(lugar, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val nota = if (f.agotada) "Agotado" else f.marca
@@ -453,14 +453,14 @@ private fun V4CuandoYDonde(
     enFila: Boolean = false,
 ) {
     val c = LocalV4.current
-    val fecha = V4EventoLogica.fechaLarga(event.startsAt)
+    val fecha = V4EventoLogica.fechaLarga(event.startsAt, event.timezone)
     val hayLugar = event.venueName != null || event.city != null
     if (fecha.isEmpty() && !hayLugar) return
     val filaDeFecha: @Composable (Modifier) -> Unit = { m ->
         V4Fila(
             titulo = fecha,
             modifier = m,
-            subtitulo = V4EventoLogica.horaYProximidad(event.startsAt, ahora).ifEmpty { null },
+            subtitulo = V4EventoLogica.horaYProximidad(event.startsAt, ahora, event.timezone).ifEmpty { null },
             modulo = "calendario",
             tamIcono = 48.dp,
             fin = { V4AccionCircular(V4Gl.CalendarPlus, "Añadir al calendario", onCalendario) },

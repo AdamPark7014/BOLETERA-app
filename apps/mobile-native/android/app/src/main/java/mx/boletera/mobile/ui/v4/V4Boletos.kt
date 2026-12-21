@@ -337,7 +337,7 @@ private fun V4TarjetaDeBoletos(
     val etiqueta = remember(grupo, chip) {
         V4BoletosLogica.etiquetaAccesible(grupo, chip, if (pasado && chip == null) estadoDePasado(grupo) else null)
     }
-    val cuando = V4BoletosLogica.cuando(ev.startsAt)
+    val cuando = V4BoletosLogica.cuando(ev.startsAt, ev.timezone)
     val abrir = { val b = boletoParaMostrar(grupo); onAbrirBoleto(b.cartera, b.boleto) }
     Box(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         Row(
@@ -441,7 +441,7 @@ private fun V4CartelConDia(grupo: GrupoBoletos, visual: VisualEvento) {
     val pasado = grupo.pasado
     val matiz = rememberMatizDelEvento(ev.arte, visual.imagen)
     val tinte = remember(matiz, c.oscuro) { V4Tinte.de(matiz ?: V4Tinte.MATIZ_RESPALDO, c.oscuro) }
-    val fecha = remember(ev.startsAt) { diaYMes(ev.startsAt) }
+    val fecha = remember(ev.startsAt, ev.timezone) { diaYMes(ev.startsAt, ev.timezone) }
     Box(Modifier.size(width = 82.dp, height = 108.dp).clip(RoundedCornerShape(V4Dim.RMd))) {
         CompositionLocalProvider(LocalV4Tinte provides tinte) {
             V4ImagenEvento(

@@ -21,6 +21,8 @@ data class Guardado(
     val recinto: String?,
     val ciudad: String?,
     val guardadoEn: String?,
+    /** `event.timezone` (IANA); null = Ciudad de México. */
+    val timezone: String? = null,
 ) {
     val cancelado: Boolean get() = estado.equals("CANCELLED", ignoreCase = true)
 }
@@ -43,6 +45,7 @@ fun parseGuardados(raw: String): List<Guardado> {
             recinto = e.optStringOrNull("venue"),
             ciudad = e.optStringOrNull("city"),
             guardadoEn = it.optStringOrNull("savedAt"),
+            timezone = e.optStringOrNull("timezone"),
         )
     }
 }

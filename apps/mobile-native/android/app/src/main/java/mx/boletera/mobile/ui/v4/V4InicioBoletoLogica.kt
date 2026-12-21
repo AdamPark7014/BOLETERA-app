@@ -8,6 +8,7 @@ import mx.boletera.mobile.data.ArteEvento
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.data.ZonaDelEvento
 
 /*
  * Lógica pura del Inicio con boleto (maqueta 47): la cuenta regresiva, en qué momento está la función, qué accesos lleva, cuál es
@@ -68,10 +69,7 @@ object V4InicioBoletoLogica {
     val ZONA_MX: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
 
     /** La zona del recinto si es un nombre que el teléfono conoce; si no, la Ciudad de México. */
-    fun zonaDe(id: String?): TimeZone {
-        val limpio = id?.trim().orEmpty()
-        return if (limpio.isNotEmpty() && TimeZone.getAvailableIDs().contains(limpio)) TimeZone.getTimeZone(limpio) else ZONA_MX
-    }
+    fun zonaDe(id: String?): TimeZone = ZonaDelEvento.zona(id)
 
     /** Número de día de calendario (desde 1970) de ese instante en esa zona. */
     private fun diaDeCalendario(ms: Long, zona: TimeZone): Long = Math.floorDiv(ms + zona.getOffset(ms), DIA_MS)
@@ -220,6 +218,18 @@ object V4InicioBoletoLogica {
 
     /** Lo mismo desde el texto ISO que trae la cartelera. */
     fun fechaYHora(inicioIso: String?, zona: TimeZone = ZONA_MX): String = fechaYHora(FormatoEquipo.parseInstante(inicioIso), zona)
+
+    /**
+     * «sáb 27 feb · 21:00» en la hora del recinto (`zonaId` = su `timezone`) y, solo si esa hora no es la de Ciudad de México,
+     * « · hora de Cancún».
+     */
+    fun fechaYHoraEn(inicioMs: Long?, zonaId: String?): String {
+        val base = fechaYHora(inicioMs, ZonaDelEvento.zona(zonaId))
+        val etiqueta = inicioMs?.let { ZonaDelEvento.etiqueta(zonaId, it) }
+        return if (base.isEmpty() || etiqueta == null) base else "$base · $etiqueta"
+    }
+
+    fun fechaYHoraEn(inicioIso: String?, zonaId: String?): String = fechaYHoraEn(FormatoEquipo.parseInstante(inicioIso), zonaId)
 
     /**
      * Los asientos del pie: «11», «11 y 12», «11, 12 y 13». Null sin asientos numerados de verdad (piso, o algún boleto sin número) o con

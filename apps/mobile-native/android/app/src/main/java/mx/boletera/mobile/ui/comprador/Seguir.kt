@@ -311,7 +311,7 @@ fun SeccionSiguiendo(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(f.titulo, style = BtLetra.BodyStrong.estilo, color = bt.text1, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val cuando = listOfNotNull(diaYHora(f.inicio).takeIf { it.isNotEmpty() }, f.recinto).joinToString(" · ")
+                    val cuando = listOfNotNull(diaYHora(f.inicio, f.timezone).takeIf { it.isNotEmpty() }, f.recinto).joinToString(" · ")
                     if (cuando.isNotEmpty()) Text(cuando, style = BtLetra.Callout.estilo, color = bt.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     f.porque?.let { Text("Porque sigues a $it", style = BtLetra.Caption.estilo, color = bt.goldText) }
                 }

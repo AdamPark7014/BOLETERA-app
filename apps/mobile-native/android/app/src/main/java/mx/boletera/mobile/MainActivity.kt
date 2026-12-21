@@ -770,6 +770,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             eventTitle = chk.eventTitle,
                             eventDetail = chk.eventDetail,
                             eventoInicio = chk.eventoInicio,
+                            eventoZona = chk.eventoZona,
                             eventoLugar = chk.eventoLugar,
                             eventoImagen = chk.eventoImagen,
                             defaultPhone = vm.session.userPhone().orEmpty(),
@@ -832,7 +833,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val vendibles = remember(cartera.carteras, ahora) {
                     cartera.carteras
                         .filter { !eventoYaPaso(it.event.startsAt, ahora) }
-                        .flatMap { w -> w.tickets.map { V4Vendible(w.event.title, w.event.startsAt, it) } }
+                        .flatMap { w -> w.tickets.map { V4Vendible(w.event.title, w.event.startsAt, it, w.event.timezone) } }
                         .filter { it.ticket.esUtilizable }
                         .distinctBy { it.ticket.id }
                 }
@@ -1242,6 +1243,8 @@ data class CheckoutState(
     val eventDetail: String = "",
     /** Cuándo es el evento (ISO) y el recinto: con ellos la confirmación del pago ofrece «Añadir al calendario». */
     val eventoInicio: String? = null,
+    /** `timezone` del evento (IANA): la hora del pago y del boleto de compra es la de su recinto; null = Ciudad de México. */
+    val eventoZona: String? = null,
     val eventoLugar: String = "",
     /** Cartel del evento para la miniatura del resumen. */
     val eventoImagen: String? = null,
@@ -2322,8 +2325,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 _checkout.value = CheckoutState(
                     eventId = event.id,
                     eventTitle = event.title,
-                    eventDetail = listOf(diaYHora(event.startsAt), event.venueName.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+                    eventDetail = listOf(diaYHora(event.startsAt, event.timezone), event.venueName.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
                     eventoInicio = event.startsAt,
+                    eventoZona = event.timezone,
                     eventoLugar = event.venueName.orEmpty(),
                     eventoImagen = event.image,
                     eventoArte = event.arte,

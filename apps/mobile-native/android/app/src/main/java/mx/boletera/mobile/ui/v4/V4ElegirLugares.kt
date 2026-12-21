@@ -65,6 +65,7 @@ import mx.boletera.mobile.ui.AlturaHoja
 import mx.boletera.mobile.ui.MapaConVista3D
 import mx.boletera.mobile.ui.ZonaElegidaHoja
 import mx.boletera.mobile.ui.comprador.diaLargo
+import mx.boletera.mobile.ui.comprador.etiquetaDeZona
 import mx.boletera.mobile.ui.comprador.horaDe
 import mx.boletera.mobile.ui.comprador.interpretarZona
 import mx.boletera.mobile.ui.comprador.letraGrande
@@ -191,8 +192,9 @@ internal fun V4ElegirLugares(
 
         val sub = listOfNotNull(
             event.title.takeIf { it.isNotBlank() },
-            diaLargo(event.startsAt).takeIf { it.isNotEmpty() },
-            V4EventoLogica.hora24(event.startsAt).takeIf { it.isNotEmpty() && !grande },
+            diaLargo(event.startsAt, event.timezone).takeIf { it.isNotEmpty() },
+            V4EventoLogica.hora24(event.startsAt, event.timezone).takeIf { it.isNotEmpty() && !grande },
+            etiquetaDeZona(event.startsAt, event.timezone).takeIf { !grande },
         ).joinToString(" · ")
         val tabletaV = formaDePantalla == V4Forma.TABLET_V
         val marcoDelPlano = if (tabletaV) {
@@ -380,8 +382,9 @@ internal fun V4ElegirLugares(
                 )
                 val sub = listOfNotNull(
                     event.title.takeIf { it.isNotBlank() },
-                    diaLargo(event.startsAt).takeIf { it.isNotEmpty() },
-                    V4EventoLogica.hora24(event.startsAt).takeIf { it.isNotEmpty() && !grande },
+                    diaLargo(event.startsAt, event.timezone).takeIf { it.isNotEmpty() },
+                    V4EventoLogica.hora24(event.startsAt, event.timezone).takeIf { it.isNotEmpty() && !grande },
+                    etiquetaDeZona(event.startsAt, event.timezone).takeIf { !grande },
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) {
                     Text(sub, color = c.tx3, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))

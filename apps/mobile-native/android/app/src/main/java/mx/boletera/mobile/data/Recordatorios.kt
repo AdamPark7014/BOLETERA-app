@@ -17,7 +17,24 @@ enum class TipoDeRecordatorio(val anticipacionMs: Long, val clave: Int) {
 }
 
 /** Un evento del que se recuerda algo: los datos mínimos para programar y para escribir el aviso, sin guardar boletos ni claves. */
-data class EventoRecordable(val id: String, val titulo: String, val inicioMs: Long, val recinto: String?)
+data class EventoRecordable(
+    val id: String,
+    val titulo: String,
+    val inicioMs: Long,
+    val recinto: String?,
+    /** `timezone` (IANA) del evento: la hora del aviso es la de su recinto, no la del teléfono; null = Ciudad de México. */
+    val zona: String? = null,
+)
+
+/**
+ * La hora que dice el aviso: «8:00 p. m.» en la hora del recinto y, si esa hora no es la de Ciudad de México, «8:00 p. m. (hora de
+ * Cancún)». Con el teléfono en otra ciudad, la hora del recinto es la que aparece en el boleto y en la puerta.
+ */
+fun horaDelAviso(inicioMs: Long, zona: String?): String {
+    val hora = Hora12.formato(inicioMs, ZonaDelEvento.zona(zona))
+    val etiqueta = ZonaDelEvento.etiqueta(zona, inicioMs)
+    return if (etiqueta == null) hora else "$hora ($etiqueta)"
+}
 
 data class Recordatorio(val evento: EventoRecordable, val tipo: TipoDeRecordatorio, val cuandoMs: Long) {
     /** Un número estable por evento y tipo: reprogramar lo reemplaza en vez de duplicarlo. */
@@ -46,7 +63,10 @@ fun textoDeRecordatorio(r: Recordatorio, hora: String): Pair<String, String> {
 /** La lista de eventos tal como se guarda en el teléfono (para reprogramar al reiniciar sin abrir la app). */
 fun eventosAJson(eventos: List<EventoRecordable>): String = JSONArray().also { a ->
     eventos.forEach { e ->
-        a.put(JSONObject().put("id", e.id).put("titulo", e.titulo).put("inicio", e.inicioMs).put("recinto", e.recinto ?: JSONObject.NULL))
+        a.put(
+            JSONObject().put("id", e.id).put("titulo", e.titulo).put("inicio", e.inicioMs).put("recinto", e.recinto ?: JSONObject.NULL)
+                .put("zona", e.zona ?: JSONObject.NULL),
+        )
     }
 }.toString()
 
@@ -55,7 +75,7 @@ fun eventosDeJson(raw: String?): List<EventoRecordable> {
     return (0 until a.length()).mapNotNull { i ->
         val o = a.optJSONObject(i) ?: return@mapNotNull null
         val id = o.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        EventoRecordable(id, o.optString("titulo"), o.optLong("inicio"), o.optStringOrNull("recinto"))
+        EventoRecordable(id, o.optString("titulo"), o.optLong("inicio"), o.optStringOrNull("recinto"), o.optStringOrNull("zona"))
     }
 }
 
@@ -68,6 +88,6 @@ fun eventosRecordables(carteras: List<Wallet>, ahora: Long): List<EventoRecordab
         .filter { w -> !w.event.cancelado && w.tickets.any { it.esUtilizable } }
         .mapNotNull { w ->
             val inicio = FormatoEquipo.parseInstante(w.event.startsAt) ?: return@mapNotNull null
-            if (inicio <= ahora) null else EventoRecordable(w.event.id, w.event.title, inicio, w.event.venue)
+            if (inicio <= ahora) null else EventoRecordable(w.event.id, w.event.title, inicio, w.event.venue, w.event.timezone)
         }
         .distinctBy { it.id }

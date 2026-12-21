@@ -306,10 +306,10 @@ private fun BarraDeInicio(ciudad: String?, onCiudad: () -> Unit, onBuscar: () ->
 /** «HOY · 8:00 P. M.», «MAÑANA · 8:00 P. M.» o «SÁB 26 DIC · 8:00 P. M.»; con aviso de venta o agotado va delante. */
 internal fun sobretituloDeEvento(e: EventoCard, ahora: Long): String {
     val urgencia = etiquetaUrgencia(e, ahora)
-    val hora = horaDe(e.inicio)
+    val hora = horaConZona(e.inicio, e.zonaHoraria)
     val palabra = urgencia?.substringBefore(' ')?.takeIf { it == "Hoy" || it == "Mañana" }
     val aviso = urgencia?.takeIf { palabra == null && it != "Esta semana" }
-    val partes = if (palabra != null) listOf(palabra, hora) else listOf(aviso, diaLargo(e.inicio), hora)
+    val partes = if (palabra != null) listOf(palabra, hora) else listOf(aviso, diaLargo(e.inicio, e.zonaHoraria), hora)
     return partes.filter { !it.isNullOrBlank() }.joinToString(" · ").uppercase()
 }
 
@@ -393,7 +393,7 @@ private fun FilaPlana(e: EventoCard, conLinea: Boolean, onClick: () -> Unit) {
     val bt = LocalBt.current
     val grande = letraGrande()
     val tinta = remember(e.id, e.categoria) { tintaDeEvento(e.categoria, e.id) }
-    val sub = listOfNotNull(diaLargo(e.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
+    val sub = listOfNotNull(diaLargo(e.inicio, e.zonaHoraria).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
     Column(
         Modifier
             .fillMaxWidth()
@@ -441,7 +441,7 @@ private fun TarjetaBoletoHoy(boletos: List<BoletoDeEvento>, onAbrir: (BoletoDeEv
     val cuantos = boletos.size
     val grande = letraGrande()
     val detalle = listOfNotNull(
-        horaDe(ev.startsAt).takeIf { it.isNotEmpty() },
+        horaConZona(ev.startsAt, ev.timezone).takeIf { it.isNotEmpty() },
         recintoCorto(ev.venue),
         if (cuantos > 1) "$cuantos boletos" else primero.boleto.ubicacion,
     ).joinToString(" · ")

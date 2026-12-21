@@ -51,7 +51,7 @@ import mx.boletera.mobile.ui.comun.tnum
 /** Un guardado se enseña con el mismo cartel y las mismas fechas que el resto de la app. */
 fun Guardado.aCard(): EventoCard = EventoCard(
     id = eventId, slug = slug, titulo = titulo, inicio = inicio, recinto = recinto, ciudad = ciudad,
-    imagen = imagen, categoria = null, precioDesde = null,
+    imagen = imagen, categoria = null, precioDesde = null, zonaHoraria = timezone,
 )
 
 /**
@@ -148,7 +148,7 @@ private fun FilaGuardado(g: Guardado, ahora: Long, onAbrir: () -> Unit, onQuitar
                 maxLines = if (grande) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val cuando = diaYHora(g.inicio)
+            val cuando = diaYHora(g.inicio, g.timezone)
             if (cuando.isNotEmpty()) Text(cuando, color = piel.tintaSuave, style = Tipo.Secundario.tnum(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             lugarDeTarjeta(card)?.let { Text(it, color = piel.tintaSuave, style = Tipo.Secundario, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }

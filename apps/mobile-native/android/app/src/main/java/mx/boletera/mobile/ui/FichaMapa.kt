@@ -53,6 +53,7 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.diaLargo
+import mx.boletera.mobile.ui.comprador.horaConZona
 import mx.boletera.mobile.ui.comprador.horaDe
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
@@ -260,8 +261,8 @@ internal fun PantallaMapa(
                     modifier = Modifier.semantics { heading() },
                 )
                 val sub = listOfNotNull(
-                    diaLargo(event.startsAt).takeIf { it.isNotEmpty() },
-                    horaDe(event.startsAt).takeIf { it.isNotEmpty() && !letraGrande() },
+                    diaLargo(event.startsAt, event.timezone).takeIf { it.isNotEmpty() },
+                    horaConZona(event.startsAt, event.timezone).takeIf { it.isNotEmpty() && !letraGrande() },
                     // Con letra grande solo el día: lo demás ya está en la ficha y así no se corta. Sin recinto, va el nombre del evento.
                     (event.venueName?.takeIf { it.isNotBlank() } ?: event.title).takeUnless { letraGrande() },
                 ).joinToString(" · ")

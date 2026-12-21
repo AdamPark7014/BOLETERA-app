@@ -83,6 +83,7 @@ import mx.boletera.mobile.ui.comprador.maximoBoletos
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.textoComprar
 import mx.boletera.mobile.ui.comprador.diaLargo
+import mx.boletera.mobile.ui.comprador.horaConZona
 import mx.boletera.mobile.ui.comprador.horaDe
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comprador.tintaDeEvento
@@ -241,7 +242,7 @@ fun EventDetailScreen(
     val pideCodigo = error?.contains("código", ignoreCase = true) == true
 
     val compartir = {
-        val cuando = diaYHora(event.startsAt)
+        val cuando = diaYHora(event.startsAt, event.timezone)
         val texto = listOfNotNull(event.title, cuando.takeIf { it.isNotEmpty() }, event.venueName).joinToString(" · ") +
             "\n" + eventShareUrl(BuildConfig.WEB_BASE_URL, event.slug)
         compartirTexto(ctx, event.title, texto)
@@ -834,7 +835,7 @@ private fun FichaCartel(
                 .padding(top = barraEstado + Alto.Toque + Esp.M),
             verticalArrangement = Arrangement.spacedBy(Esp.Mini),
         ) {
-            val cuando = listOfNotNull(diaLargo(event.startsAt).uppercase().takeIf { it.isNotEmpty() }, horaDe(event.startsAt).takeIf { it.isNotEmpty() }).joinToString(" · ")
+            val cuando = listOfNotNull(diaLargo(event.startsAt, event.timezone).uppercase().takeIf { it.isNotEmpty() }, horaConZona(event.startsAt, event.timezone).takeIf { it.isNotEmpty() }).joinToString(" · ")
             if (cuando.isNotEmpty()) Text(cuando, color = n.gold, style = BtLetra.Overline.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 event.title.uppercase(),
@@ -1032,7 +1033,7 @@ private fun FichaInformacion(
     val ctx = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini / 2)) {
         if (conFechas && event.fechas.size > 1) EligeFecha(event.fechas, event.id, onFecha)
-        val cuando = diaYHora(event.startsAt)
+        val cuando = diaYHora(event.startsAt, event.timezone)
         if (cuando.isNotEmpty()) {
             FilaInfo(
                 icono = Ph.CalendarBlank,
@@ -1122,7 +1123,7 @@ private fun EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (St
                 ) {
                     Column(Modifier.padding(horizontal = Esp.M, vertical = Esp.S)) {
                         Text(
-                            diaYHora(f.inicio),
+                            diaYHora(f.inicio, f.timezone),
                             color = if (f.agotada) bt.text2 else bt.text1,
                             style = BtLetra.BodyStrong.estilo.tnum(),
                         )

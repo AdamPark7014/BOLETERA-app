@@ -53,7 +53,7 @@ object V4BuscarLogica {
     fun categoria(e: EventoCard): String = V4Mod.categoria(e.categoria).nombre
 
     /** «Sáb 27 feb · 21:00», en 24 h y en la hora del evento. */
-    fun fechaYHora(e: EventoCard): String = V4EventoLogica.diaYHora24(e.inicio)
+    fun fechaYHora(e: EventoCard): String = V4EventoLogica.diaYHora24(e.inicio, e.zonaHoraria)
 
     /** Un filtro puesto (fecha, precio o ciudad) para pintarlo como chip que se quita. */
     class FiltroPuesto(val clave: String, val texto: String)

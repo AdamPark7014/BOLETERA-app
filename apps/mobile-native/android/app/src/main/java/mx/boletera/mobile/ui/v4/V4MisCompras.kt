@@ -372,7 +372,7 @@ private fun V4DetalleDeCompra(
     val estado = compra.estadoEn(ahora)
     val tono = tonoDeEstado(estado)
     val (fondo, tinta) = colorDeTono(tono)
-    val cuando = listOfNotNull(V4EventoLogica.diaYHora24(compra.evento?.inicio).takeIf { it.isNotEmpty() }, compra.evento?.recinto).joinToString(" · ")
+    val cuando = listOfNotNull(V4EventoLogica.diaYHora24(compra.evento?.inicio, compra.evento?.timezone).takeIf { it.isNotEmpty() }, compra.evento?.recinto).joinToString(" · ")
 
     // El título grande de la pantalla es el del evento, no la palabra «Compra».
     V4PantallaTitulo(

@@ -7,6 +7,7 @@ import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.data.conPunto
 import mx.boletera.mobile.data.VentaReventa
 import mx.boletera.mobile.ui.CifraPerfil
@@ -76,15 +77,16 @@ fun saludo(nombre: String?): String =
  * Null cuando no hay nada que apurar (el evento está lejos).
  */
 fun etiquetaUrgencia(e: EventoCard, ahora: Long): String? {
-    etiquetaVenta(e.ventaAbre, ahora)?.let { return it }
+    etiquetaVenta(e.ventaAbre, ahora, e.zonaHoraria)?.let { return it }
     if (e.agotado) return "Agotado"
     val ms = FormatoEquipo.parseInstante(e.inicio) ?: return null
     if (eventoYaPaso(e.inicio, ahora)) return null
-    val hoy = FormatoEquipo.fechaIsoDelDiaMx(ahora)
-    val dia = FormatoEquipo.fechaIsoDelDiaMx(ms)
+    // «Hoy» y «mañana» se cuentan en el recinto: a las 23:00 en Tijuana ya es otro día en Ciudad de México.
+    val hoy = ZonaDelEvento.diaIso(ahora, e.zonaHoraria)
+    val dia = ZonaDelEvento.diaIso(ms, e.zonaHoraria)
     return when {
-        dia == hoy -> "Hoy ${horaDe(e.inicio)}"
-        dia == FormatoEquipo.fechaIsoDelDiaMx(ahora + DIA_MS) -> "Mañana ${horaDe(e.inicio)}"
+        dia == hoy -> "Hoy ${horaDe(e.inicio, e.zonaHoraria)}"
+        dia == ZonaDelEvento.diaIso(ahora + DIA_MS, e.zonaHoraria) -> "Mañana ${horaDe(e.inicio, e.zonaHoraria)}"
         esDeEstaSemana(e.inicio, ahora) -> "Esta semana"
         else -> null
     }
@@ -147,22 +149,24 @@ data class FiltrosBusqueda(
         get() = listOf(fecha != FiltroFecha.CUALQUIERA, precio != FiltroPrecio.CUALQUIERA, ciudad != null).count { it }
 }
 
-private fun diaDeSemanaMx(ms: Long): Int =
-    Calendar.getInstance(ZONA_MEXICO).also { it.timeInMillis = ms }.get(Calendar.DAY_OF_WEEK)
+/** Día de la semana del instante en la zona del recinto (`timezone` del evento; null = Ciudad de México). */
+private fun diaDeSemanaMx(ms: Long, zona: String? = null): Int =
+    Calendar.getInstance(ZonaDelEvento.zona(zona)).also { it.timeInMillis = ms }.get(Calendar.DAY_OF_WEEK)
 
-private fun mesMx(ms: Long): String = FormatoEquipo.fechaIsoDelDiaMx(ms).take(7)
+private fun mesMx(ms: Long, zona: String? = null): String = ZonaDelEvento.diaIso(ms, zona).take(7)
 
 fun aplicarFiltrosBusqueda(eventos: List<EventoCard>, f: FiltrosBusqueda, ahora: Long): List<EventoCard> =
     eventos.filter { e ->
         val ms = FormatoEquipo.parseInstante(e.inicio)
         val fechaOk = when (f.fecha) {
             FiltroFecha.CUALQUIERA -> true
+            // «Hoy», el fin de semana y el mes se cuentan en el recinto: lo mismo que dice la tarjeta del evento.
             FiltroFecha.HOY -> ms != null && !eventoYaPaso(e.inicio, ahora) &&
-                FormatoEquipo.fechaIsoDelDiaMx(ms) == FormatoEquipo.fechaIsoDelDiaMx(ahora)
+                ZonaDelEvento.diaIso(ms, e.zonaHoraria) == ZonaDelEvento.diaIso(ahora, e.zonaHoraria)
             FiltroFecha.SEMANA -> esDeEstaSemana(e.inicio, ahora)
             FiltroFecha.FIN_DE_SEMANA -> ms != null && esDeEstaSemana(e.inicio, ahora) &&
-                diaDeSemanaMx(ms) in listOf(Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY)
-            FiltroFecha.MES -> ms != null && !eventoYaPaso(e.inicio, ahora) && mesMx(ms) == mesMx(ahora)
+                diaDeSemanaMx(ms, e.zonaHoraria) in listOf(Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY)
+            FiltroFecha.MES -> ms != null && !eventoYaPaso(e.inicio, ahora) && mesMx(ms, e.zonaHoraria) == mesMx(ahora, e.zonaHoraria)
         }
         val p = e.precioDesde
         val precioOk = f.precio == FiltroPrecio.CUALQUIERA ||
@@ -355,11 +359,12 @@ fun agruparBoletos(carteras: List<Wallet>, ahora: Long): List<GrupoBoletos> {
         grupos.filter { it.pasado }.sortedByDescending { it.evento.startsAt ?: "" }
 }
 
-/** Boletos vigentes cuyo evento es hoy (día de México) y todavía no termina: el atajo de Inicio. */
+/** Boletos vigentes cuyo evento es hoy (día del recinto) y todavía no termina: el atajo de Inicio. */
 fun boletosDeHoy(carteras: List<Wallet>, ahora: Long): List<BoletoDeEvento> {
-    val hoy = FormatoEquipo.fechaIsoDelDiaMx(ahora)
     return agruparBoletos(carteras, ahora).filter { g ->
-        !g.pasado && !g.evento.cancelado && FormatoEquipo.parseInstante(g.evento.startsAt)?.let { FormatoEquipo.fechaIsoDelDiaMx(it) == hoy } == true
+        val zona = g.evento.timezone
+        !g.pasado && !g.evento.cancelado &&
+            FormatoEquipo.parseInstante(g.evento.startsAt)?.let { ZonaDelEvento.diaIso(it, zona) == ZonaDelEvento.diaIso(ahora, zona) } == true
     }.flatMap { g -> g.boletos.filter { it.boleto.esUtilizable } }
 }
 
@@ -436,16 +441,16 @@ private fun diaDeEpoca(iso: String): Long {
     return c.timeInMillis / DIA_MS
 }
 
-/** Días de calendario (México) que faltan para el evento: 0 = hoy, 1 = mañana, negativo = ya fue. Null sin fecha. */
-fun diasParaEvento(iso: String?, ahora: Long): Int? {
+/** Días de calendario del recinto (México si no se sabe) que faltan para el evento: 0 = hoy, 1 = mañana, negativo = ya fue. Null sin fecha. */
+fun diasParaEvento(iso: String?, ahora: Long, zona: String? = null): Int? {
     val ms = FormatoEquipo.parseInstante(iso) ?: return null
-    return (diaDeEpoca(FormatoEquipo.fechaIsoDelDiaMx(ms)) - diaDeEpoca(FormatoEquipo.fechaIsoDelDiaMx(ahora))).toInt()
+    return (diaDeEpoca(ZonaDelEvento.diaIso(ms, zona)) - diaDeEpoca(ZonaDelEvento.diaIso(ahora, zona))).toInt()
 }
 
 /** El chip del héroe: «HOY · 8:00 P. M.», «MAÑANA · 8:00 P. M.» o «EN 12 DÍAS». Null si el evento no trae fecha. */
-fun etiquetaProximidad(iso: String?, ahora: Long): String? {
-    val d = diasParaEvento(iso, ahora) ?: return null
-    val hora = horaDe(iso).uppercase()
+fun etiquetaProximidad(iso: String?, ahora: Long, zona: String? = null): String? {
+    val d = diasParaEvento(iso, ahora, zona) ?: return null
+    val hora = horaDe(iso, zona).uppercase()
     return when {
         d <= 0 -> "HOY · $hora"
         d == 1 -> "MAÑANA · $hora"
@@ -526,8 +531,8 @@ fun avisoDeEvento(e: WalletEvent): AvisoDeEvento? = when {
     e.reprogramado -> AvisoDeEvento(
         titulo = "Nueva fecha",
         detalle = listOfNotNull(
-            diaYHora(e.startsAt).takeIf { it.isNotEmpty() }?.let { conPunto("Ahora: $it") },
-            diaYHora(e.rescheduledFrom).takeIf { it.isNotEmpty() }?.let { conPunto("Antes: $it") },
+            diaYHora(e.startsAt, e.timezone).takeIf { it.isNotEmpty() }?.let { conPunto("Ahora: $it") },
+            diaYHora(e.rescheduledFrom, e.timezone).takeIf { it.isNotEmpty() }?.let { conPunto("Antes: $it") },
             "Tu boleto sigue valiendo.",
         ).joinToString(" "),
         cancelado = false,

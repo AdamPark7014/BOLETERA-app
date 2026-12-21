@@ -21,6 +21,7 @@ import mx.boletera.mobile.data.Recordatorio
 import mx.boletera.mobile.data.TipoDeRecordatorio
 import mx.boletera.mobile.data.eventosAJson
 import mx.boletera.mobile.data.eventosDeJson
+import mx.boletera.mobile.data.horaDelAviso
 import mx.boletera.mobile.data.planDeRecordatorios
 import mx.boletera.mobile.data.textoDeRecordatorio
 
@@ -87,6 +88,7 @@ object Recordatorios {
         if (r != null) {
             i.putExtra("evento", r.evento.titulo)
             i.putExtra("recinto", r.evento.recinto)
+            i.putExtra("zona", r.evento.zona)
             i.putExtra("inicio", r.evento.inicioMs)
             i.putExtra("tipo", r.tipo.clave)
             i.putExtra("cuando", r.cuandoMs)
@@ -118,8 +120,9 @@ class RecordatorioReceiver : BroadcastReceiver() {
         if (cuando > 0 && System.currentTimeMillis() - cuando > 3 * 60 * 60_000L) return
         if (inicio in 1..System.currentTimeMillis()) return
         val recinto = intent.getStringExtra("recinto")
-        val r = Recordatorio(EventoRecordable("", titulo, inicio, recinto), tipo, cuando)
-        val (t, cuerpo) = textoDeRecordatorio(r, FormatoEquipo.horaMx(inicio))
+        val zona = intent.getStringExtra("zona")
+        val r = Recordatorio(EventoRecordable("", titulo, inicio, recinto, zona), tipo, cuando)
+        val (t, cuerpo) = textoDeRecordatorio(r, horaDelAviso(inicio, zona))
         Recordatorios.asegurarCanal(ctx)
         val abrir = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),

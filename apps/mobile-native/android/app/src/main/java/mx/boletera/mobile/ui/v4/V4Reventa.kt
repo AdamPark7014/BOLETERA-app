@@ -83,7 +83,7 @@ class V4CartelDeReventa(val imagen: String?, val arte: ArteEvento?)
 
 /** Un boleto del teléfono que se puede poner en venta, con el evento al que pertenece. */
 @Immutable
-class V4Vendible(val evento: String, val inicio: String?, val ticket: WalletTicket)
+class V4Vendible(val evento: String, val inicio: String?, val ticket: WalletTicket, val zona: String? = null)
 
 /** Lo que pasa con la compra que se está haciendo (el anuncio abierto en la hoja). */
 @Immutable
@@ -387,7 +387,7 @@ private fun V4SoloDeEvento(titulo: String, onVerTodas: () -> Unit) {
 private fun V4TarjetaDeAnuncio(anuncio: ResaleListing, cartel: V4CartelDeReventa?, onClick: () -> Unit) {
     val c = LocalV4.current
     val titulo = anuncio.eventTitle ?: "Evento"
-    val cuando = remember(anuncio.eventoInicio) { V4InicioBoletoLogica.fechaYHora(anuncio.eventoInicio) }
+    val cuando = remember(anuncio.eventoInicio, anuncio.eventoZona) { V4InicioBoletoLogica.fechaYHoraEn(anuncio.eventoInicio, anuncio.eventoZona) }
     V4Tarjeta(radio = V4Dim.RXl, onClick = onClick, etiquetaDeToque = "Abre la compra de este boleto", relleno = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -568,7 +568,7 @@ private fun V4TarjetaDeClabe(clabe: V4ReventaClabe, onGuardar: (String) -> Unit)
 @Composable
 private fun V4TarjetaDeVendible(vendible: V4Vendible, onPoner: () -> Unit) {
     val c = LocalV4.current
-    val cuando = remember(vendible.inicio) { V4InicioBoletoLogica.fechaYHora(vendible.inicio) }
+    val cuando = remember(vendible.inicio, vendible.zona) { V4InicioBoletoLogica.fechaYHoraEn(vendible.inicio, vendible.zona) }
     V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -636,7 +636,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pestanaVentas(
 @Composable
 private fun V4TarjetaDeVenta(venta: VentaReventa, quitando: Boolean, onQuitar: () -> Unit) {
     val c = LocalV4.current
-    val cuando = remember(venta.eventoInicio) { V4InicioBoletoLogica.fechaYHora(venta.eventoInicio) }
+    val cuando = remember(venta.eventoInicio, venta.eventoZona) { V4InicioBoletoLogica.fechaYHoraEn(venta.eventoInicio, venta.eventoZona) }
     val deposito = V4ReventaLogica.etiquetaDeDeposito(venta.estadoPago)
     val tono = when (V4ReventaLogica.tonoDeEstado(venta.estado)) {
         V4TonoDeVenta.Ok -> V4Tono.Ok

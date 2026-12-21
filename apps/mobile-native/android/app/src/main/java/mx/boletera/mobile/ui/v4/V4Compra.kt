@@ -100,6 +100,8 @@ internal fun V4CompraScreen(
     publicId: String?,
     accessToken: String?,
     inicioIso: String?,
+    /** `timezone` del evento: la hora de la tarjeta es la de su recinto; null = Ciudad de México. */
+    zonaHoraria: String? = null,
     lugar: String,
     imagen: String?,
     arte: ArteEvento?,
@@ -179,6 +181,7 @@ internal fun V4CompraScreen(
                 V4CompraTarjeta(
                     titulo = eventTitle,
                     inicioIso = inicioIso,
+                    zonaHoraria = zonaHoraria,
                     lugar = lugar,
                     imagen = imagen,
                     arte = arte,
@@ -310,6 +313,7 @@ private fun V4CompraEncabezado(pagado: Boolean, malo: Boolean, conBanco: Boolean
 private fun V4CompraTarjeta(
     titulo: String,
     inicioIso: String?,
+    zonaHoraria: String?,
     lugar: String,
     imagen: String?,
     arte: ArteEvento?,
@@ -339,7 +343,7 @@ private fun V4CompraTarjeta(
                     .background(V4Negro)
                     .border(1.dp, V4Oro.C300.copy(alpha = if (c.oscuro) 0.34f else 0.24f), forma),
             ) {
-                V4BoletoCabeza(titulo, inicioIso, lugar, imagen, arte, modo, ancho)
+                V4BoletoCabeza(titulo, inicioIso, lugar, imagen, arte, modo, ancho, zonaHoraria)
                 V4Perforacion(c.bg)
                 Column(
                     Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 12.dp, bottom = V4Dim.Pad),

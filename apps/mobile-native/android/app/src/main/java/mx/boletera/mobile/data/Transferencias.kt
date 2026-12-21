@@ -22,6 +22,8 @@ data class Transferencia(
     val evento: String?,
     val inicio: String?,
     val zona: String?,
+    /** `ticket.event.timezone` (IANA); null = Ciudad de México. */
+    val timezone: String? = null,
 )
 
 data class Transferencias(val enviadas: List<Transferencia>, val recibidas: List<Transferencia>) {
@@ -52,6 +54,7 @@ fun parseTransferencia(o: JSONObject?): Transferencia? {
         evento = evento?.optStringOrNull("title"),
         inicio = evento?.optStringOrNull("startsAt"),
         zona = ticket?.optStringOrNull("section"),
+        timezone = evento?.optStringOrNull("timezone"),
     )
 }
 

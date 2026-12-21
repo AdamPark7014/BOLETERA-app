@@ -234,10 +234,11 @@ object FormatoEquipo {
     }
 
     /** Día y mes por separado para el cuadrito de fecha: «14» y «DIC». */
-    fun diaYMes(iso: String?): Pair<String, String>? {
+    fun diaYMes(iso: String?, zonaId: String? = null): Pair<String, String>? {
         val ms = parseInstante(iso) ?: return null
-        val dia = formato("d", zona()).format(ms)
-        val mes = sinPuntos(formato("MMM", zona()).format(ms)).uppercase(LOCALE)
+        val z = if (zonaId == null) zona() else ZonaDelEvento.zona(zonaId)
+        val dia = formato("d", z).format(ms)
+        val mes = sinPuntos(formato("MMM", z).format(ms)).uppercase(LOCALE)
         return dia to mes
     }
 
@@ -268,9 +269,12 @@ object FormatoEquipo {
      * Días de calendario de México entre `ahora` y el inicio del evento (0 = hoy, 1 = mañana).
      * Se restan fechas, no bloques de 24 h: un evento de hoy a las 20:00 es «hoy» desde las 00:01.
      */
-    fun diasDeCalendarioHasta(iso: String?, ahora: Long): Int? {
+    fun diasDeCalendarioHasta(iso: String?, ahora: Long, zonaId: String? = null): Int? {
         val ms = parseInstante(iso) ?: return null
-        return (diaDelCalendarioMx(ms) - diaDelCalendarioMx(ahora)).toInt()
+        if (zonaId == null) return (diaDelCalendarioMx(ms) - diaDelCalendarioMx(ahora)).toInt()
+        // El calendario del recinto (`timezone` del evento): a las 23:00 en Tijuana ya es «mañana» en Ciudad de México.
+        val z = ZonaDelEvento.zona(zonaId)
+        return (Math.floorDiv(ms + z.getOffset(ms), 86_400_000L) - Math.floorDiv(ahora + z.getOffset(ahora), 86_400_000L)).toInt()
     }
 
     /** «hoy», «mañana», «en 2 días» según el calendario de México; vacío si no hay fecha. */

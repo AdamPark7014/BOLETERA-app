@@ -17,9 +17,9 @@ object V4TransferenciasLogica {
     }
 
     /** Evento y lugar en una línea: «sáb 27 feb · 21:00 · Platea baja» (hora de 24 h; sin fecha ni zona no queda nada). */
-    fun detalle(inicioIso: String?, zona: String?): String {
+    fun detalle(inicioIso: String?, zona: String?, zonaHoraria: String? = null): String {
         val partes = mutableListOf<String>()
-        val cuando = V4InicioBoletoLogica.fechaYHora(inicioIso)
+        val cuando = V4InicioBoletoLogica.fechaYHoraEn(inicioIso, zonaHoraria)
         if (cuando.isNotEmpty()) partes += cuando
         if (!zona.isNullOrBlank()) partes += zona
         return partes.joinToString(" · ")

@@ -82,6 +82,8 @@ data class FechaDeSeguido(
     val recinto: String?,
     val ciudad: String?,
     val porque: String?,
+    /** `timezone` (IANA) del evento; null = Ciudad de México. */
+    val timezone: String? = null,
 )
 
 fun parseFechasDeSeguidos(raw: String): List<FechaDeSeguido> {
@@ -97,6 +99,7 @@ fun parseFechasDeSeguidos(raw: String): List<FechaDeSeguido> {
             recinto = o.optStringOrNull("venue"),
             ciudad = o.optStringOrNull("city"),
             porque = o.optStringOrNull("because"),
+            timezone = o.optStringOrNull("timezone"),
         )
     }
 }

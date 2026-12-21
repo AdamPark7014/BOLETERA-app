@@ -142,6 +142,8 @@ fun V4PagoScreen(
     onCodigoPromo: (String?) -> Unit = {},
     avisoCodigo: String? = null,
     eventoInicio: String? = null,
+    /** `timezone` del evento (IANA): la hora que se paga es la de su recinto; null = Ciudad de México. */
+    eventoZona: String? = null,
     eventoLugar: String = "",
     eventoImagen: String? = null,
     defaultPhone: String = "",
@@ -213,6 +215,7 @@ fun V4PagoScreen(
             publicId = lastOrder?.publicId,
             accessToken = lastOrder?.accessToken,
             inicioIso = eventoInicio,
+            zonaHoraria = eventoZona,
             lugar = eventoLugar,
             imagen = eventoImagen,
             arte = eventoArte,
@@ -245,6 +248,7 @@ fun V4PagoScreen(
                 V4PagoEvento(
                     titulo = eventTitle,
                     inicioIso = eventoInicio,
+                    zonaHoraria = eventoZona,
                     respaldoDeFecha = eventDetail,
                     lugar = eventoLugar,
                     imagen = eventoImagen,
@@ -477,6 +481,7 @@ private fun V4PagoAviso(texto: String, tono: V4PagoTonoAviso, modifier: Modifier
 private fun V4PagoEvento(
     titulo: String,
     inicioIso: String?,
+    zonaHoraria: String?,
     respaldoDeFecha: String,
     lugar: String,
     imagen: String?,
@@ -486,7 +491,7 @@ private fun V4PagoEvento(
 ) {
     val c = LocalV4.current
     // La hora va en 24 h en toda la app: se arma aquí desde la fecha del evento y no con el texto que ya venía hecho.
-    val cuando = V4InicioBoletoLogica.fechaYHora(inicioIso).ifBlank { respaldoDeFecha.ifBlank { "Fecha por confirmar" } }
+    val cuando = V4InicioBoletoLogica.fechaYHoraEn(inicioIso, zonaHoraria).ifBlank { respaldoDeFecha.ifBlank { "Fecha por confirmar" } }
     val linea = listOfNotNull(cuando, recintoCorto(lugar)).joinToString(" · ")
     V4Tarjeta(relleno = PaddingValues(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

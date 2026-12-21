@@ -9,6 +9,7 @@ import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Hora12
 import mx.boletera.mobile.data.Wallet
+import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.data.parseArteEvento
 import mx.boletera.mobile.ui.Fuentes
 import org.json.JSONArray
@@ -149,42 +150,57 @@ fun tituloCarrusel(f: FiltroInicio): String = when {
 private val LOCALE_MX: Locale = Locale.forLanguageTag("es-MX")
 private val ZONA_MX: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
 
-private fun fmt(patron: String, ms: Long): String =
-    SimpleDateFormat(patron, LOCALE_MX).also { it.timeZone = ZONA_MX }.format(ms).replace(".", "")
+private fun fmt(patron: String, ms: Long, zona: TimeZone = ZONA_MX): String =
+    SimpleDateFormat(patron, LOCALE_MX).also { it.timeZone = zona }.format(ms).replace(".", "")
 
 private fun mayuscula(s: String) = s.replaceFirstChar { it.uppercase(LOCALE_MX) }
 
+/*
+ * Todas llevan `zona` (la `timezone` del recinto; null = Ciudad de México): el día y la hora de un evento son los de SU recinto,
+ * no los del teléfono. «hora de Cancún» solo se escribe cuando esa hora no es la de Ciudad de México ([ZonaDelEvento]).
+ */
+
 /** «Vie 19». */
-fun diaCorto(iso: String?): String =
-    FormatoEquipo.parseInstante(iso)?.let { mayuscula(fmt("EEE d", it)) }.orEmpty()
+fun diaCorto(iso: String?, zona: String? = null): String =
+    FormatoEquipo.parseInstante(iso)?.let { mayuscula(fmt("EEE d", it, ZonaDelEvento.zona(zona))) }.orEmpty()
 
 /** «Sáb 20 dic». */
-fun diaLargo(iso: String?): String =
-    FormatoEquipo.parseInstante(iso)?.let { mayuscula(fmt("EEE d MMM", it)) }.orEmpty()
+fun diaLargo(iso: String?, zona: String? = null): String =
+    FormatoEquipo.parseInstante(iso)?.let { mayuscula(fmt("EEE d MMM", it, ZonaDelEvento.zona(zona))) }.orEmpty()
 
-/** «8:30 p. m.». */
-fun horaDe(iso: String?): String =
-    FormatoEquipo.parseInstante(iso)?.let { Hora12.formato(it, ZONA_MX) }.orEmpty()
+/** «8:30 p. m.», en la hora del recinto. */
+fun horaDe(iso: String?, zona: String? = null): String =
+    FormatoEquipo.parseInstante(iso)?.let { Hora12.formato(it, ZonaDelEvento.zona(zona)) }.orEmpty()
 
-/** «Sáb 20 dic · 8:30 p. m.». */
-fun diaYHora(iso: String?): String {
-    val d = diaLargo(iso)
-    return if (d.isEmpty()) "" else "$d · ${horaDe(iso)}"
+/** «hora de Cancún», o null cuando el recinto está en la hora de Ciudad de México (o el evento no trae fecha). */
+fun etiquetaDeZona(iso: String?, zona: String? = null): String? =
+    FormatoEquipo.parseInstante(iso)?.let { ZonaDelEvento.etiqueta(zona, it) }
+
+/** «8:30 p. m. · hora de Cancún»; igual que [horaDe] cuando el recinto está en la hora de Ciudad de México. */
+fun horaConZona(iso: String?, zona: String? = null): String {
+    val hora = horaDe(iso, zona)
+    return if (hora.isEmpty()) hora else listOfNotNull(hora, etiquetaDeZona(iso, zona)).joinToString(" · ")
+}
+
+/** «Sáb 20 dic · 8:30 p. m.» y, si el recinto no está en la hora de Ciudad de México, « · hora de Cancún». */
+fun diaYHora(iso: String?, zona: String? = null): String {
+    val d = diaLargo(iso, zona)
+    return if (d.isEmpty()) "" else "$d · ${horaConZona(iso, zona)}"
 }
 
 /** Día y mes para el cuadro de fecha del boleto: «20» y «DIC». */
-fun diaYMes(iso: String?): Pair<String, String>? = FormatoEquipo.diaYMes(iso)
+fun diaYMes(iso: String?, zona: String? = null): Pair<String, String>? = FormatoEquipo.diaYMes(iso, zona)
 
 /** «Sáb 20 dic · Auditorio Metropolitano · desde $650», saltando lo que falte. */
 fun lineaDestacado(e: EventoCard): String = listOfNotNull(
-    diaLargo(e.inicio).takeIf { it.isNotEmpty() },
+    diaLargo(e.inicio, e.zonaHoraria).takeIf { it.isNotEmpty() },
     e.recinto?.takeIf { it.isNotBlank() },
     e.precioDesde?.let { "desde ${FormatoEquipo.pesos(it)}" },
 ).joinToString(" · ")
 
 /** «Vie 19 · Arena Puebla». */
 fun lineaTarjeta(e: EventoCard): String = listOfNotNull(
-    diaCorto(e.inicio).takeIf { it.isNotEmpty() },
+    diaCorto(e.inicio, e.zonaHoraria).takeIf { it.isNotEmpty() },
     e.recinto?.takeIf { it.isNotBlank() },
 ).joinToString(" · ")
 
@@ -192,17 +208,18 @@ fun lineaTarjeta(e: EventoCard): String = listOfNotNull(
  * Etiqueta del cartel mientras la venta aún no abre: «Venta abre hoy 11:00».
  * El API no manda las fases de preventa en lo público; esto sale de `salesStartAt` de la ficha.
  */
-fun etiquetaVenta(salesStartAt: String?, ahora: Long): String? {
+fun etiquetaVenta(salesStartAt: String?, ahora: Long, zona: String? = null): String? {
     val ms = FormatoEquipo.parseInstante(salesStartAt) ?: return null
     if (ms <= ahora) return null
-    val hoy = fmt("yyyy-MM-dd", ahora)
-    val manana = fmt("yyyy-MM-dd", ahora + 24L * 60 * 60 * 1000)
-    val dia = fmt("yyyy-MM-dd", ms)
-    val hora = Hora12.formato(ms, ZONA_MX)
+    val z = ZonaDelEvento.zona(zona)
+    val hoy = fmt("yyyy-MM-dd", ahora, z)
+    val manana = fmt("yyyy-MM-dd", ahora + 24L * 60 * 60 * 1000, z)
+    val dia = fmt("yyyy-MM-dd", ms, z)
+    val hora = Hora12.formato(ms, z)
     return when (dia) {
         hoy -> "Venta abre hoy $hora"
         manana -> "Venta abre mañana $hora"
-        else -> "Venta abre ${diaCorto(salesStartAt).lowercase(LOCALE_MX)} · $hora"
+        else -> "Venta abre ${diaCorto(salesStartAt, zona).lowercase(LOCALE_MX)} · $hora"
     }
 }
 

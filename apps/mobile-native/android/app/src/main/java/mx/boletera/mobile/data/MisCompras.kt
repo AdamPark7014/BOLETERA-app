@@ -32,6 +32,8 @@ data class EventoDeCompra(
     val motivoDeCancelacion: String?,
     val recinto: String?,
     val ciudad: String?,
+    /** `event.timezone` (IANA) si el API la manda; null = Ciudad de México. */
+    val timezone: String? = null,
 ) {
     val cancelado: Boolean get() = estado.equals("CANCELLED", ignoreCase = true)
 }
@@ -113,6 +115,7 @@ fun parseCompra(o: JSONObject?): Compra? {
             motivoDeCancelacion = e.optStringOrNull("cancellationReason"),
             recinto = e.optJSONObject("venue")?.optStringOrNull("name"),
             ciudad = e.optJSONObject("venue")?.optStringOrNull("city"),
+            timezone = e.optStringOrNull("timezone") ?: e.optJSONObject("venue")?.optStringOrNull("timezone"),
         )
     }
     val boletos = o.optJSONArray("items")?.let { a ->

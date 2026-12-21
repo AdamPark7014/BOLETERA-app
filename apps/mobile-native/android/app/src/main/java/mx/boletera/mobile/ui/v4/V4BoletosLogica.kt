@@ -30,8 +30,8 @@ object V4BoletosLogica {
     fun subtitulo(sinBoletos: Boolean): String? = if (sinBoletos) null else SUBTITULO_CON_BOLETOS
 
     /** «Hoy», «Mañana», «En 7 días»; null si el evento ya pasó, no trae fecha o falta mucho. Días de calendario de México. */
-    fun etiquetaDeDias(inicio: String?, ahora: Long): String? {
-        val dias = FormatoEquipo.diasDeCalendarioHasta(inicio, ahora) ?: return null
+    fun etiquetaDeDias(inicio: String?, ahora: Long, zona: String? = null): String? {
+        val dias = FormatoEquipo.diasDeCalendarioHasta(inicio, ahora, zona) ?: return null
         if (eventoYaPaso(inicio, ahora)) return null
         if (dias < 0 || dias > MAXIMO_DE_DIAS) return null
         return when (dias) {
@@ -49,18 +49,21 @@ object V4BoletosLogica {
         if (evento.cancelado) return V4ChipDeEvento("Cancelado", V4TonoChipDeEvento.Malo)
         if (evento.reprogramado) return V4ChipDeEvento("Nueva fecha", V4TonoChipDeEvento.Aviso)
         if (pasado) return null
-        val texto = etiquetaDeDias(evento.startsAt, ahora) ?: return null
+        val texto = etiquetaDeDias(evento.startsAt, ahora, evento.timezone) ?: return null
         return V4ChipDeEvento(texto, V4TonoChipDeEvento.Dias)
     }
 
-    /** El texto del cuándo de la tarjeta: «sáb 27 feb · 21:00» (hora de México, 24 h); vacío si el evento no trae fecha. */
-    fun cuando(inicio: String?): String = V4EventoLogica.diaYHora24(inicio)
+    /**
+     * El texto del cuándo de la tarjeta: «sáb 27 feb · 21:00» (24 h, hora del recinto) y « · hora de Cancún» si no es la de Ciudad de
+     * México; vacío si el evento no trae fecha.
+     */
+    fun cuando(inicio: String?, zona: String? = null): String = V4EventoLogica.diaYHora24(inicio, zona)
 
     /** Lo que lee TalkBack de una tarjeta: título, cuándo, dónde, el chip y cuántos boletos (y de qué zona). */
     fun etiquetaAccesible(grupo: GrupoBoletos, chip: V4ChipDeEvento?, estadoDePasado: String?): String {
         val e = grupo.evento
         val partes = mutableListOf(e.title)
-        cuando(e.startsAt).takeIf { it.isNotEmpty() }?.let { partes += it }
+        cuando(e.startsAt, e.timezone).takeIf { it.isNotEmpty() }?.let { partes += it }
         e.venue?.takeIf { it.isNotBlank() }?.let { partes += it }
         chip?.let { partes += it.texto }
         estadoDePasado?.let { partes += it }

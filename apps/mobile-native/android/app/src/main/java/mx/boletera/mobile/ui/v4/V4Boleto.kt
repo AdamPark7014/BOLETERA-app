@@ -83,6 +83,7 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.data.enModoDiaDelShow
 import mx.boletera.mobile.data.faseDelShow
 import mx.boletera.mobile.data.lineaDeAcceso
@@ -366,7 +367,7 @@ private fun V4BoletoTarjeta(
                     .background(V4Negro)
                     .border(1.dp, V4Oro.C300.copy(alpha = if (c.oscuro) 0.34f else 0.24f), forma),
             ) {
-                V4BoletoCabeza(evento.title, evento.startsAt, evento.venue, imagen, arte, modo, ancho)
+                V4BoletoCabeza(evento.title, evento.startsAt, evento.venue, imagen, arte, modo, ancho, evento.timezone)
                 V4Perforacion(c.bg)
                 Column(
                     Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 12.dp, bottom = V4Dim.Pad),
@@ -414,9 +415,10 @@ internal fun V4BoletoCabeza(
     arte: mx.boletera.mobile.data.ArteEvento?,
     modo: V4ModoDeImagen,
     ancho: Dp,
+    zonaHoraria: String? = null,
 ) {
     val partes = remember(titulo) { V4BoletoLogica.partirTitulo(titulo) }
-    val fecha = remember(inicioIso) { V4InicioBoletoLogica.fechaYHora(inicioIso) }
+    val fecha = remember(inicioIso, zonaHoraria) { V4InicioBoletoLogica.fechaYHoraEn(inicioIso, zonaHoraria) }
     val recinto = remember(lugar) { recintoCorto(lugar) }
     val columna = when (modo) {
         V4ModoDeImagen.RETRATO -> ancho * 0.64f
@@ -877,9 +879,13 @@ private fun V4FranjaDelShow(evento: WalletEvent, boleto: WalletTicket) {
     val cuenta = textoCuentaRegresiva(resto) ?: "Ya empezó"
     val acceso = lineaDeAcceso(
         fase,
-        puertas?.takeIf { it < inicio }?.let { FormatoEquipo.horaMx24(it) },
-        FormatoEquipo.horaMx24(inicio),
-    )
+        puertas?.takeIf { it < inicio }?.let { ZonaDelEvento.hora24(it, evento.timezone) },
+        ZonaDelEvento.hora24(inicio, evento.timezone),
+    )?.let { linea ->
+        // «hora de Cancún» solo si el recinto no va con la hora de Ciudad de México y la línea dice una hora.
+        val zona = ZonaDelEvento.etiqueta(evento.timezone, inicio)
+        if (zona != null && linea.any { it.isDigit() }) "$linea · $zona" else linea
+    }
     val puerta = boleto.gate?.takeIf { it.isNotBlank() }
     Row(
         Modifier
@@ -1057,7 +1063,7 @@ private fun V4BoletoAcostado(
     } else {
         // Teléfono acostado: una sola tarjeta negra en tres columnas (cartel y datos | QR de 172 dp | zona, fila, asiento y acciones).
         val partes = remember(evento.title) { V4BoletoLogica.partirTitulo(evento.title) }
-        val fecha = remember(evento.startsAt) { V4InicioBoletoLogica.fechaYHora(evento.startsAt) }
+        val fecha = remember(evento.startsAt, evento.timezone) { V4InicioBoletoLogica.fechaYHoraEn(evento.startsAt, evento.timezone) }
         val recinto = remember(evento.venue) { recintoCorto(evento.venue) }
         val arte = evento.arte
         val tarjeta = RoundedCornerShape(V4Dim.R2xl)

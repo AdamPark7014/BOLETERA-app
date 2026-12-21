@@ -42,7 +42,7 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         seriesId = o.optJSONObject("series")?.optStringOrNull("id"),
         seriesDateCount = o.optJSONObject("series")?.optIntOrNull("dateCount"),
         arte = parseArteEvento(o.optJSONObject("artwork")),
-        timezone = venue?.optStringOrNull("timezone") ?: o.optStringOrNull("timezone"),
+        timezone = o.optStringOrNull("timezone") ?: venue?.optStringOrNull("timezone"),
     )
 }
 
@@ -89,6 +89,7 @@ internal fun parseFechas(arr: org.json.JSONArray?): List<FechaEvento> =
             ciudad = recinto?.optStringOrNull("city"),
             marca = f.optStringOrNull("mark"),
             agotada = f.optBoolean("soldOut", false),
+            timezone = f.optStringOrNull("timezone") ?: recinto?.optStringOrNull("timezone"),
         )
     }
 

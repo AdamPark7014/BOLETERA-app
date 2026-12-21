@@ -298,11 +298,11 @@ private fun HeroeDeBoleto(
     val chip = when {
         aviso?.cancelado == true -> "CANCELADO"
         aviso != null -> "NUEVA FECHA"
-        else -> etiquetaProximidad(ev.startsAt, ahora)
+        else -> etiquetaProximidad(ev.startsAt, ahora, ev.timezone)
     }
     val utilizable = hayBoletoUtilizable(grupo) && !ev.cancelado
     var menu by remember { mutableStateOf(false) }
-    val resumen = "${aviso?.titulo?.plus(". ").orEmpty()}${ev.title}. ${diaYHora(ev.startsAt)}. ${resumenDeGrupo(grupo)}."
+    val resumen = "${aviso?.titulo?.plus(". ").orEmpty()}${ev.title}. ${diaYHora(ev.startsAt, ev.timezone)}. ${resumenDeGrupo(grupo)}."
     BoxWithConstraints(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini)) {
         Box(
             Modifier
@@ -370,7 +370,7 @@ private fun HeroeDeBoleto(
                         overflow = TextOverflow.Ellipsis,
                     )
                     // Cuándo y dónde, en la tarjeta: es lo primero que se busca de un boleto (antes solo decía «1 boleto · General»).
-                    val cuando = listOfNotNull(diaYHora(ev.startsAt).takeIf { it.isNotEmpty() }, ev.venue?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    val cuando = listOfNotNull(diaYHora(ev.startsAt, ev.timezone).takeIf { it.isNotEmpty() }, ev.venue?.takeIf { it.isNotBlank() }).joinToString(" · ")
                     if (cuando.isNotEmpty()) {
                         Text(
                             cuando,
@@ -470,7 +470,7 @@ private fun FilaDeEvento(
                 .padding(horizontal = Esp.S + 2.dp, vertical = 4.dp),
         )
     }
-    val descripcion = "${ev.title}. ${diaYHora(ev.startsAt)}. $chipTexto.${aviso?.let { " ${it.detalle}" }.orEmpty()}"
+    val descripcion = "${ev.title}. ${diaYHora(ev.startsAt, ev.timezone)}. $chipTexto.${aviso?.let { " ${it.detalle}" }.orEmpty()}"
     Box {
         Column {
             if (!primera) Box(Modifier.padding(start = Adaptable.Margen + 56.dp + Esp.M).fillMaxWidth().height(1.dp).background(Bt.colores.hairline))
@@ -497,7 +497,7 @@ private fun FilaDeEvento(
                 Spacer(Modifier.width(Esp.M))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(ev.title, style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta, maxLines = if (grande) 3 else 1, overflow = TextOverflow.Ellipsis)
-                    Text(diaYHora(ev.startsAt), style = Tipo.Secundario.tnum(), color = Marca.TintaSuave, maxLines = if (grande) 3 else 1, overflow = TextOverflow.Ellipsis)
+                    Text(diaYHora(ev.startsAt, ev.timezone), style = Tipo.Secundario.tnum(), color = Marca.TintaSuave, maxLines = if (grande) 3 else 1, overflow = TextOverflow.Ellipsis)
                     if (grande) Box(Modifier.padding(top = Esp.Mini)) { chip() }
                 }
                 if (!grande) {

@@ -286,7 +286,7 @@ private fun V4TarjetaDeTransferencia(t: Transferencia, enviada: Boolean, accion:
         V4TonoDeTransferencia.Cancelada -> c.bg2 to c.tx2
         V4TonoDeTransferencia.Vencida -> c.warnBg to c.warn
     }
-    val detalle = remember(t.inicio, t.zona) { V4TransferenciasLogica.detalle(t.inicio, t.zona) }
+    val detalle = remember(t.inicio, t.zona, t.timezone) { V4TransferenciasLogica.detalle(t.inicio, t.zona, t.timezone) }
     V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

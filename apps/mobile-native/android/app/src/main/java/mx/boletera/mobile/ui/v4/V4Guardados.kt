@@ -102,7 +102,7 @@ private fun V4FilaDeGuardado(g: Guardado, ahora: Long, onAbrir: () -> Unit, onQu
     val card = remember(g) { g.aCard() }
     val aviso = estadoDeGuardado(g, ahora, FormatoEquipo.parseInstante(g.inicio))
     val apagado = aviso != null
-    val cuando = V4InicioBoletoLogica.fechaYHora(g.inicio)
+    val cuando = V4InicioBoletoLogica.fechaYHoraEn(g.inicio, g.timezone)
     V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onAbrir, etiquetaDeToque = "Ver ${g.titulo}") {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             V4ImagenEvento(

@@ -10,7 +10,9 @@ import mx.boletera.mobile.data.WalletTicket
 import mx.boletera.mobile.data.esMarcaDeAdmisionGeneral
 import mx.boletera.mobile.ui.comprador.EventoCard
 import mx.boletera.mobile.ui.comprador.agruparBoletos
+import mx.boletera.mobile.ui.comprador.diaLargo
 import mx.boletera.mobile.ui.comprador.diaYHora
+import mx.boletera.mobile.ui.comprador.etiquetaDeZona
 import mx.boletera.mobile.ui.comprador.diasParaEvento
 import mx.boletera.mobile.ui.comprador.esDeEstaSemana
 import mx.boletera.mobile.ui.comprador.horaDe
@@ -87,7 +89,7 @@ object V4InicioLogica {
             val vigentes = grupo.boletos.map { it.boleto }.filter { it.esUtilizable }
             if (vigentes.isEmpty()) continue
             val inicioMs = FormatoEquipo.parseInstante(grupo.evento.startsAt)
-            val zona = V4InicioBoletoLogica.zonaDe(null)
+            val zona = V4InicioBoletoLogica.zonaDe(grupo.evento.timezone)
             lista += V4ProximoEvento(
                 eventoId = grupo.evento.id,
                 titulo = grupo.evento.title,
@@ -95,9 +97,10 @@ object V4InicioLogica {
                 recinto = recintoCorto(grupo.evento.venue),
                 boletos = vigentes.size,
                 ubicacion = ubicacion(vigentes),
-                dias = if (inicioMs != null) V4InicioBoletoLogica.diasHasta(inicioMs, ahora, zona) else diasParaEvento(grupo.evento.startsAt, ahora),
+                dias = if (inicioMs != null) V4InicioBoletoLogica.diasHasta(inicioMs, ahora, zona) else diasParaEvento(grupo.evento.startsAt, ahora, grupo.evento.timezone),
                 ticketId = vigentes.first().id,
                 inicioMs = inicioMs,
+                zonaHoraria = grupo.evento.timezone,
                 reprogramado = grupo.evento.reprogramado,
                 // Lo mismo que decide el botón «Transferir» del boleto: sirve y el evento sigue en pie; ya empezada la función no se ofrece.
                 transferible = vigentes.first().esUtilizable && !grupo.evento.cancelado && (inicioMs == null || inicioMs > ahora),
@@ -151,11 +154,16 @@ object V4InicioLogica {
     fun fechaDeHoy(ahora: Long): String =
         SimpleDateFormat("EEEE d 'de' MMMM", LOCALE_MX).also { it.timeZone = ZONA_MX }.format(ahora)
 
-    /** «sáb 27 feb · 21:00», en minúsculas como en el diseño. */
-    fun fechaDelEvento(inicio: String?): String = V4EventoLogica.diaYHora24(inicio).lowercase(LOCALE_MX)
+    /** «sáb 27 feb · 21:00» en minúsculas como en el diseño y, si el recinto no está en la hora de Ciudad de México, « · hora de Cancún». */
+    fun fechaDelEvento(inicio: String?, zona: String? = null): String {
+        val dia = diaLargo(inicio, zona)
+        if (dia.isEmpty()) return ""
+        val base = "$dia · ${V4EventoLogica.hora24(inicio, zona)}".lowercase(LOCALE_MX)
+        return listOfNotNull(base, etiquetaDeZona(inicio, zona)).joinToString(" · ")
+    }
 
     /** La hora sola, para el anillo del día del evento. */
-    fun horaDelEvento(inicio: String?): String = V4EventoLogica.hora24(inicio)
+    fun horaDelEvento(inicio: String?, zona: String? = null): String = V4EventoLogica.hora24(inicio, zona)
 
     /** Franja horizontal y lista: «Esta semana» si hay eventos en los próximos 7 días; si no, «Próximos eventos». */
     fun secciones(base: List<EventoCard>, ahora: Long): V4SeccionesInicio {

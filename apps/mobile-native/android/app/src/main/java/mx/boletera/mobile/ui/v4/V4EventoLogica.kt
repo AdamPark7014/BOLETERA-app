@@ -3,8 +3,9 @@ package mx.boletera.mobile.ui.v4
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import java.util.TimeZone
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.ZonaDelEvento
+import mx.boletera.mobile.ui.comprador.etiquetaDeZona
 import mx.boletera.mobile.ui.comprador.NivelZonas
 import mx.boletera.mobile.ui.comprador.diasParaEvento
 import mx.boletera.mobile.ui.comprador.diaLargo
@@ -31,36 +32,41 @@ data class V4NivelDePrecio(
 
 object V4EventoLogica {
     private val LOCALE_MX: Locale = Locale.forLanguageTag("es-MX")
-    private val ZONA_MX: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
 
-    /** «sábado 27 de febrero 2027» (día de la Ciudad de México); vacío si el evento no trae fecha. */
-    fun fechaLarga(inicio: String?): String {
+    /**
+     * «sábado 27 de febrero 2027» (el día del recinto; `zona` = su `timezone`, null = Ciudad de México); vacío si el evento no trae
+     * fecha.
+     */
+    fun fechaLarga(inicio: String?, zona: String? = null): String {
         val ms = FormatoEquipo.parseInstante(inicio) ?: return ""
-        return SimpleDateFormat("EEEE d 'de' MMMM yyyy", LOCALE_MX).also { it.timeZone = ZONA_MX }.format(ms)
+        return SimpleDateFormat("EEEE d 'de' MMMM yyyy", LOCALE_MX).also { it.timeZone = ZonaDelEvento.zona(zona) }.format(ms)
     }
 
-    /** «21:00»: la hora en 24 h, de la Ciudad de México (la hora de toda la app, decisión del 21-12-2026); vacío si no hay fecha. */
-    fun hora24(inicio: String?): String {
+    /** «21:00»: la hora en 24 h del recinto (la hora de toda la app, decisión del 21-12-2026); vacío si no hay fecha. */
+    fun hora24(inicio: String?, zona: String? = null): String {
         val ms = FormatoEquipo.parseInstante(inicio) ?: return ""
-        val c = Calendar.getInstance(ZONA_MX, Locale.US)
+        val c = Calendar.getInstance(ZonaDelEvento.zona(zona), Locale.US)
         c.timeInMillis = ms
         return String.format(Locale.US, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
     }
 
     /** «21:00 h», como en la maqueta de la ficha. */
-    fun hora24h(inicio: String?): String = hora24(inicio).let { if (it.isEmpty()) it else "$it h" }
+    fun hora24h(inicio: String?, zona: String? = null): String = hora24(inicio, zona).let { if (it.isEmpty()) it else "$it h" }
 
-    /** «Sáb 27 feb · 21:00» (el día corto del comprador y la hora en 24 h); vacío si no hay fecha. */
-    fun diaYHora24(inicio: String?): String {
-        val d = diaLargo(inicio)
-        return if (d.isEmpty()) "" else "$d · ${hora24(inicio)}"
+    /** «Sáb 27 feb · 21:00» (el día corto del comprador y la hora en 24 h) y « · hora de Cancún» si no es la de Ciudad de México. */
+    fun diaYHora24(inicio: String?, zona: String? = null): String {
+        val d = diaLargo(inicio, zona)
+        return if (d.isEmpty()) "" else listOfNotNull("$d · ${hora24(inicio, zona)}", etiquetaDeZona(inicio, zona)).joinToString(" · ")
     }
 
-    /** «21:00 h · en 7 días», «21:00 h · mañana», «21:00 h · hoy»; un evento ya pasado lleva solo la hora. */
-    fun horaYProximidad(inicio: String?, ahora: Long): String {
-        val hora = hora24h(inicio)
+    /**
+     * «21:00 h · en 7 días», «21:00 h · mañana», «21:00 h · hoy»; un evento ya pasado lleva solo la hora. Si el recinto no está en la
+     * hora de Ciudad de México lo dice después de la hora: «21:00 h · hora de Cancún · en 7 días».
+     */
+    fun horaYProximidad(inicio: String?, ahora: Long, zona: String? = null): String {
+        val hora = listOfNotNull(hora24h(inicio, zona).takeIf { it.isNotEmpty() }, etiquetaDeZona(inicio, zona)).joinToString(" · ")
         if (hora.isEmpty()) return ""
-        val dias = diasParaEvento(inicio, ahora) ?: return hora
+        val dias = diasParaEvento(inicio, ahora, zona) ?: return hora
         val cuando = when {
             dias < 0 -> null
             dias == 0 -> "hoy"

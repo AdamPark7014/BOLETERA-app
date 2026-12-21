@@ -72,6 +72,7 @@ import mx.boletera.mobile.data.ArteEvento
 import mx.boletera.mobile.ui.comprador.escalaDeLetra
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.data.UsoArte
+import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.ui.comprador.EventoCard
 import mx.boletera.mobile.ui.comprador.lugarDeTarjeta
 import mx.boletera.mobile.ui.comprador.textoCantidadBoletos
@@ -390,8 +391,7 @@ private fun V4TextosDelHero(p: V4ProximoEvento, momento: V4Momento, ancho: Dp) {
             modifier = Modifier.padding(top = 8.dp).semantics { heading() },
         )
         Spacer(Modifier.height(14.dp))
-        val zona = remember(p.zonaHoraria) { V4InicioBoletoLogica.zonaDe(p.zonaHoraria) }
-        val cuando = V4InicioBoletoLogica.fechaYHora(p.inicioMs, zona).ifEmpty { V4InicioLogica.fechaDelEvento(p.inicio) }
+        val cuando = V4InicioBoletoLogica.fechaYHoraEn(p.inicioMs, p.zonaHoraria).ifEmpty { V4InicioLogica.fechaDelEvento(p.inicio, p.zonaHoraria) }
         if (cuando.isNotEmpty()) V4LineaConGlifo(V4Gl.CalendarFill, cuando, Color.White.copy(alpha = 0.92f))
         if (!p.recinto.isNullOrBlank()) V4LineaConGlifo(V4Gl.MapPinFill, p.recinto, Color.White.copy(alpha = 0.70f))
         if (p.reprogramado) V4LineaConGlifo(V4Gl.WarningCircleFill, "Cambió de fecha", V4Modulos.Ambar)
@@ -587,7 +587,8 @@ private fun V4OtroHoy(
 ) {
     val c = LocalV4.current
     val hora = V4InicioBoletoLogica.fechaYHora(otro.inicioMs, V4InicioBoletoLogica.zonaDe(otro.zonaHoraria)).substringAfterLast(" · ", "")
-    val linea = listOf(otro.titulo, hora, textoCantidadBoletos(otro.boletos)).filter { it.isNotEmpty() }.joinToString(" · ")
+    val zonaDelOtro = otro.inicioMs?.let { ZonaDelEvento.etiqueta(otro.zonaHoraria, it) }.orEmpty()
+    val linea = listOf(otro.titulo, hora, zonaDelOtro, textoCantidadBoletos(otro.boletos)).filter { it.isNotEmpty() }.joinToString(" · ")
     V4Tarjeta(
         modifier = modifier,
         radio = V4Dim.RLg,
@@ -646,7 +647,7 @@ internal fun V4Destacado(e: EventoCard, onClick: () -> Unit, modifier: Modifier 
                 Column(Modifier.weight(1f)) {
                     Text(e.titulo, color = c.tx, style = V4Letra.Section, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val meta = listOfNotNull(
-                        V4InicioBoletoLogica.fechaYHora(e.inicio, V4InicioBoletoLogica.zonaDe(e.zonaHoraria)).takeIf { it.isNotEmpty() },
+                        V4InicioBoletoLogica.fechaYHoraEn(e.inicio, e.zonaHoraria).takeIf { it.isNotEmpty() },
                         lugarDeTarjeta(e),
                     ).joinToString(" · ")
                     if (meta.isNotEmpty()) {

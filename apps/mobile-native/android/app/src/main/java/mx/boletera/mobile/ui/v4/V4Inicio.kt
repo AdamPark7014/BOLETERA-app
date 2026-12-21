@@ -223,14 +223,14 @@ fun V4InicioScreen(
             } else if (principal != null) {
                 item(key = "hero") {
                     V4Hero(
-                        kicker = V4InicioLogica.fechaDelEvento(principal.inicio).ifEmpty { "Evento destacado" },
+                        kicker = V4InicioLogica.fechaDelEvento(principal.inicio, principal.zonaHoraria).ifEmpty { "Evento destacado" },
                         titulo = principal.titulo,
                         cuando = null,
                         lugar = lugarDeTarjeta(principal),
                         imagen = principal.imagen,
                         arte = principal.arte,
-                        dias = diasParaEvento(principal.inicio, ahora),
-                        hora = V4InicioLogica.horaDelEvento(principal.inicio),
+                        dias = diasParaEvento(principal.inicio, ahora, principal.zonaHoraria),
+                        hora = V4InicioLogica.horaDelEvento(principal.inicio, principal.zonaHoraria),
                         pieTitulo = if (principal.agotado) "Agotado" else principal.precioDesde?.let { "desde ${precio(it)}" } ?: "",
                         pieDetalle = null,
                         textoBoton = if (principal.agotado) "Ver evento" else "Ver boletos",
@@ -709,7 +709,7 @@ private fun V4TarjetaSemana(e: EventoCard, guardado: Boolean, onClick: () -> Uni
     val forma = RoundedCornerShape(V4Dim.RLg)
     val matiz = rememberMatizDelEvento(e.arte, e.imagen)
     val tinte = remember(matiz, c.oscuro) { V4Tinte.de(matiz ?: V4Tinte.MATIZ_RESPALDO, c.oscuro) }
-    val dia = diaLargo(e.inicio)
+    val dia = diaLargo(e.inicio, e.zonaHoraria)
     Column(Modifier.width(252.dp).v4Pulsable(onClick, "Ver ${e.titulo}")) {
         Box(
             Modifier
@@ -779,7 +779,7 @@ private fun V4TarjetaSemana(e: EventoCard, guardado: Boolean, onClick: () -> Uni
 @Composable
 private fun V4EventoAncho(e: EventoCard, guardado: Boolean, onClick: () -> Unit, onGuardar: () -> Unit) {
     val c = LocalV4.current
-    val sub = listOfNotNull(diaLargo(e.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
+    val sub = listOfNotNull(diaLargo(e.inicio, e.zonaHoraria).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
     V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onClick, etiquetaDeToque = "Ver ${e.titulo}", relleno = PaddingValues(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             V4ImagenEvento(
@@ -845,7 +845,7 @@ private fun V4ListaDeEventos(
 @Composable
 private fun V4FilaEvento(e: EventoCard, conLinea: Boolean, onClick: () -> Unit) {
     val c = LocalV4.current
-    val sub = listOfNotNull(diaLargo(e.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
+    val sub = listOfNotNull(diaLargo(e.inicio, e.zonaHoraria).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Ver ${e.titulo}", onClick = onClick)) {
         if (conLinea) V4Linea(Modifier.padding(start = 16.dp + 56.dp + 14.dp))
         Row(

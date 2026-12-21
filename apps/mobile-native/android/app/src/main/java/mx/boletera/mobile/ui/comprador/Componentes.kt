@@ -347,7 +347,7 @@ fun FilaEvento(e: EventoCard, onClick: () -> Unit) {
                 maxLines = if (grande) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val cuando = diaYHora(e.inicio)
+            val cuando = diaYHora(e.inicio, e.zonaHoraria)
             if (cuando.isNotEmpty()) {
                 Text(cuando, color = Marca.TintaSuave, style = Tipo.Secundario.tnum(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
