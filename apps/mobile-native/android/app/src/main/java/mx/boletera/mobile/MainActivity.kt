@@ -92,6 +92,14 @@ import mx.boletera.mobile.ui.v4.V4PagoScreen
 import mx.boletera.mobile.ui.v4.V4PerfilCartel
 import mx.boletera.mobile.ui.v4.V4PerfilLogica
 import mx.boletera.mobile.ui.v4.V4PerfilScreen
+import mx.boletera.mobile.ui.v4.V4CartelDeReventa
+import mx.boletera.mobile.ui.v4.V4ResultadoDePago
+import mx.boletera.mobile.ui.v4.V4ReventaClabe
+import mx.boletera.mobile.ui.v4.V4ReventaCompra
+import mx.boletera.mobile.ui.v4.V4ReventaLogica
+import mx.boletera.mobile.ui.v4.V4ReventaPublicacion
+import mx.boletera.mobile.ui.v4.V4ReventaScreen
+import mx.boletera.mobile.ui.v4.V4Vendible
 import mx.boletera.mobile.ui.v4.v4PestanasComprador
 import mx.boletera.mobile.ui.comprador.RespuestaInteligente
 import mx.boletera.mobile.ui.comprador.VisualEvento
@@ -786,14 +794,19 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val eventoId = entry.arguments?.getString("eventoId")
                 val pestana = entry.arguments?.getString("tab")
                 val r by vm.reventa.collectAsState()
-                LaunchedEffect(eventoId) { vm.cargarReventa(eventoId) }
+                LaunchedEffect(eventoId) {
+                    // Una compra que quedó abierta de la vez anterior no se vuelve a enseñar.
+                    vm.cerrarCompraReventa(recargar = false)
+                    vm.cargarReventa(eventoId)
+                }
                 val vendibles = remember(cartera.carteras, ahora) {
                     cartera.carteras
                         .filter { !eventoYaPaso(it.event.startsAt, ahora) }
-                        .flatMap { w -> w.tickets.map { w.event.title to it } }
-                        .filter { it.second.esUtilizable }
-                        .distinctBy { it.second.id }
+                        .flatMap { w -> w.tickets.map { V4Vendible(w.event.title, w.event.startsAt, it) } }
+                        .filter { it.ticket.esUtilizable }
+                        .distinctBy { it.ticket.id }
                 }
+                val ventas = remember(r.sales) { parseVentasReventa(r.sales) }
                 // El API de reventa no manda el título: sale del catálogo por id de evento.
                 val listadoConTitulo = remember(r.listings, catalogo.events, eventoId, evento) {
                     val titulos = catalogo.events.associate { it.id to it.title }
@@ -805,36 +818,41 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         )
                     }
                 }
-                ResaleScreen(
-                    listings = listadoConTitulo,
-                    sales = r.sales,
-                    loggedIn = vm.session.isLoggedIn(),
+                V4ReventaScreen(
+                    anuncios = listadoConTitulo,
+                    ventas = ventas,
+                    vendibles = vendibles,
+                    sesionIniciada = vm.session.isLoggedIn(),
                     cargando = r.cargando,
                     error = r.error,
-                    lastCheckout = r.lastCheckout,
-                    sellable = vendibles,
-                    clabeMasked = r.clabeMasked,
-                    clabeMsg = r.clabeMsg,
-                    clabeBusy = r.clabeBusy,
-                    onRefresh = { vm.cargarReventa(eventoId) },
-                    onBuy = { id -> vm.comprarReventa(id) },
-                    onSell = { id, price -> vm.venderReventa(id, price) },
-                    onSaveClabe = vm::guardarClabe,
-                    onLoginHint = { irATab(Tab.Perfil.route) },
+                    aviso = r.aviso,
+                    compra = V4ReventaCompra(checkout = r.lastCheckout, iniciando = r.comprando, error = r.compraError),
+                    publicacion = V4ReventaPublicacion(ocupada = r.publicando, error = r.publicarError, publicado = r.publicado),
+                    clabe = V4ReventaClabe(enmascarada = r.clabeMasked, mensaje = r.clabeMsg, error = r.clabeError, ocupada = r.clabeBusy),
+                    quitando = r.quitando,
+                    // Cada anuncio lleva el cartel de su evento, sacado de la cartelera por id o por título.
+                    cartelDeEvento = { id, titulo ->
+                        catalogo.events
+                            .firstOrNull { (id != null && it.id == id) || (titulo != null && it.title == titulo) }
+                            ?.let { V4CartelDeReventa(it.image, it.arte) }
+                    },
+                    onActualizar = { vm.cargarReventa(eventoId) },
+                    onComprar = { id -> vm.comprarReventa(id) },
+                    onRevisarPago = vm::revisarPagoReventa,
+                    onCerrarCompra = { vm.cerrarCompraReventa() },
+                    onVerBoletos = { irATab(Tab.Boletos.route) },
+                    onPublicar = { id, precio -> vm.venderReventa(id, precio) },
+                    onCerrarPublicacion = vm::cerrarPublicacionReventa,
+                    onGuardarClabe = vm::guardarClabe,
+                    onQuitar = vm::cancelarReventa,
+                    onIrAPerfil = { irATab(Tab.Perfil.route) },
                     onVolver = { nav.popBackStack() },
                     ticketInicial = ticket,
                     eventoTitulo = evento,
                     onVerTodas = {
                         nav.navigate("reventa") { popUpTo(RUTA_REVENTA) { inclusive = true } }
                     },
-                    aviso = r.aviso,
                     pestanaInicial = if (pestana == "ventas") 2 else null,
-                    // Cada venta lleva el cartel de su evento, sacado de la cartelera por slug o por título.
-                    visualDeVenta = { slug, titulo ->
-                        val e = catalogo.events.firstOrNull { (slug != null && it.slug == slug) || (titulo != null && it.title == titulo) }
-                        VisualEvento(e?.image, tintaDeEvento(e?.category, e?.id ?: titulo.orEmpty()))
-                    },
-                    onQuitarVenta = vm::cancelarReventa,
                 )
             }
             composable(Tab.Perfil.route) {
@@ -1265,6 +1283,18 @@ data class ResaleState(
     val clabeBusy: Boolean = false,
     /** Mensaje de lo que acaba de pasar (p. ej. «Publicamos tu anuncio»). */
     val aviso: String? = null,
+    /** Se está empezando el pago de un boleto de reventa. */
+    val comprando: Boolean = false,
+    /** Por qué no se pudo empezar la compra (el mensaje del servidor, tal cual). */
+    val compraError: String? = null,
+    /** Se está publicando un anuncio, y cómo terminó. */
+    val publicando: Boolean = false,
+    val publicarError: String? = null,
+    val publicado: Boolean = false,
+    /** El anuncio que se está quitando de la venta. */
+    val quitando: String? = null,
+    /** Por qué no se guardó la CLABE (el éxito va en `clabeMsg`). */
+    val clabeError: String? = null,
 )
 
 data class TicketUiState(
@@ -1537,15 +1567,17 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
 
     /** «Quitar anuncio» en Mis ventas: `POST resale/listings/:id/cancel`; el boleto vuelve a ser del vendedor. */
     fun cancelarReventa(listingId: String) {
+        if (_reventa.value.quitando != null) return
         viewModelScope.launch {
+            _reventa.value = _reventa.value.copy(quitando = listingId, error = null)
             try {
                 buyer.cancelResaleListing(listingId)
-                cargarReventa(null, aviso = "Anuncio quitado. El boleto vuelve a ser tuyo.")
+                cargarReventa(eventoDeReventa, aviso = "Anuncio quitado. El boleto vuelve a ser tuyo.")
                 cargarCartera()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _reventa.value = _reventa.value.copy(error = (e as? ApiException)?.message ?: "No se pudo quitar el anuncio.")
+                _reventa.value = _reventa.value.copy(quitando = null, error = (e as? ApiException)?.message ?: "No se pudo quitar el anuncio.")
             }
         }
     }
@@ -2456,19 +2488,33 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     }
 
     /** Anuncios de reventa; con `eventId` solo los de ese evento (viene de la ficha del evento). */
-    fun cargarReventa(eventId: String? = null, aviso: String? = null) {
+    /** El evento del que se pidió la reventa (null = toda); lo que se publica o se quita recarga con el mismo filtro. */
+    private var eventoDeReventa: String? = null
+
+    fun cargarReventa(eventId: String? = null, aviso: String? = null, publicado: Boolean = false) {
+        eventoDeReventa = eventId
         viewModelScope.launch {
-            _reventa.value = _reventa.value.copy(cargando = true, error = null, aviso = aviso)
+            _reventa.value = _reventa.value.copy(cargando = true, error = null, aviso = aviso, publicando = false, publicado = publicado)
             try {
                 val list = buyer.listResale(eventId = eventId)
                 val sales = if (session.isLoggedIn()) runCatching { buyer.myResaleSales() }.getOrNull() else null
-                val clabe = if (session.isLoggedIn()) runCatching { buyer.getResaleClabe().clabe }.getOrNull() else null
-                _reventa.value = ResaleState(
+                val clabeResultado = if (session.isLoggedIn()) runCatching { buyer.getResaleClabe().clabe } else null
+                // Si no se pudo leer la CLABE no se dice que falta: se queda lo que ya se sabía.
+                val clabe = if (clabeResultado?.isFailure == true) _reventa.value.clabeMasked else clabeResultado?.getOrNull()
+                // La compra que está en curso (la hoja de pago abierta) sobrevive a la recarga.
+                _reventa.value = _reventa.value.copy(
                     listings = list,
                     sales = sales,
                     cargando = false,
+                    error = null,
                     clabeMasked = clabe,
+                    clabeMsg = null,
+                    clabeError = null,
+                    clabeBusy = false,
                     aviso = aviso,
+                    publicando = false,
+                    publicado = publicado,
+                    quitando = null,
                 )
             } catch (e: Exception) {
                 _reventa.value = _reventa.value.copy(
@@ -2481,7 +2527,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
 
     fun guardarClabe(clabe: String) {
         viewModelScope.launch {
-            _reventa.value = _reventa.value.copy(clabeBusy = true, clabeMsg = null, error = null)
+            _reventa.value = _reventa.value.copy(clabeBusy = true, clabeMsg = null, clabeError = null, error = null)
             try {
                 val saved = buyer.saveResaleClabe(clabe)
                 _reventa.value = _reventa.value.copy(
@@ -2489,10 +2535,12 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     clabeMasked = saved.clabe,
                     clabeMsg = "CLABE guardada para tus depósitos de reventa.",
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _reventa.value = _reventa.value.copy(
                     clabeBusy = false,
-                    clabeMsg = (e as? ApiException)?.message ?: "No se guardó la CLABE.",
+                    clabeError = (e as? ApiException)?.message ?: "No se guardó la CLABE.",
                 )
             }
         }
@@ -2549,26 +2597,73 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         }
     }
 
+    /** «Pagar» en la hoja de un anuncio: el servidor arma el cobro; el total y la página del banco son los que él manda. */
     fun comprarReventa(listingId: String) {
+        if (_reventa.value.comprando) return
         viewModelScope.launch {
+            _reventa.value = _reventa.value.copy(comprando = true, compraError = null, lastCheckout = null)
             try {
                 val co = buyer.buyResale(listingId)
-                _reventa.value = _reventa.value.copy(lastCheckout = co, error = null)
+                _reventa.value = if (V4ReventaLogica.faltaLaPaginaDePago(co.status, co.redirectUrl)) {
+                    _reventa.value.copy(comprando = false, compraError = V4ReventaLogica.MENSAJE_SIN_PAGINA_DE_PAGO)
+                } else {
+                    _reventa.value.copy(comprando = false, lastCheckout = co, error = null)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _reventa.value = _reventa.value.copy(error = (e as? ApiException)?.message ?: e.message)
+                _reventa.value = _reventa.value.copy(comprando = false, compraError = (e as? ApiException)?.message ?: e.message ?: "")
             }
         }
     }
 
-    fun venderReventa(ticketId: String, price: Double) {
+    /** Pregunta al servidor cómo va el pago de la compra abierta (`GET resale/checkouts/:id`); sin señal se vuelve a preguntar solo. */
+    fun revisarPagoReventa() {
+        val abierta = _reventa.value.lastCheckout ?: return
         viewModelScope.launch {
             try {
-                buyer.createResaleListing(ticketId, price)
-                cargarReventa(aviso = "Publicamos tu anuncio. Ya aparece en tus ventas.")
-            } catch (e: Exception) {
-                _reventa.value = _reventa.value.copy(error = (e as? ApiException)?.message ?: e.message)
+                val nuevo = buyer.resaleCheckoutStatus(abierta.publicId)
+                val vigente = _reventa.value.lastCheckout ?: return@launch
+                if (vigente.publicId != abierta.publicId) return@launch
+                val yaPagada = V4ReventaLogica.resultadoDePago(vigente.status) == V4ResultadoDePago.Pagada
+                _reventa.value = _reventa.value.copy(lastCheckout = vigente.copy(status = nuevo.status))
+                if (!yaPagada && V4ReventaLogica.resultadoDePago(nuevo.status) == V4ResultadoDePago.Pagada) cargarCartera()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Un mal momento de la señal no corta la espera: la hoja vuelve a preguntar.
             }
         }
+    }
+
+    /** Cierra la hoja de comprar: si el pago ya se había completado, la lista se recarga (ese anuncio ya no existe). */
+    fun cerrarCompraReventa(recargar: Boolean = true) {
+        val estaba = _reventa.value.lastCheckout
+        _reventa.value = _reventa.value.copy(lastCheckout = null, comprando = false, compraError = null)
+        if (recargar && estaba != null && V4ReventaLogica.resultadoDePago(estaba.status) == V4ResultadoDePago.Pagada) {
+            cargarReventa(eventoDeReventa)
+        }
+    }
+
+    fun venderReventa(ticketId: String, price: Double) {
+        if (_reventa.value.publicando) return
+        viewModelScope.launch {
+            _reventa.value = _reventa.value.copy(publicando = true, publicarError = null)
+            try {
+                buyer.createResaleListing(ticketId, price)
+                cargarReventa(eventoDeReventa, aviso = "Publicamos tu anuncio. Ya aparece en tus ventas.", publicado = true)
+                // El boleto sale de la lista de los que se pueden vender.
+                cargarCartera()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _reventa.value = _reventa.value.copy(publicando = false, publicarError = (e as? ApiException)?.message ?: e.message ?: "")
+            }
+        }
+    }
+
+    fun cerrarPublicacionReventa() {
+        _reventa.value = _reventa.value.copy(publicando = false, publicarError = null, publicado = false)
     }
 
     fun login(email: String, password: String) {

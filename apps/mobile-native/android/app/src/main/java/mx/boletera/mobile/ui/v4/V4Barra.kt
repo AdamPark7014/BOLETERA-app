@@ -24,10 +24,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -181,18 +184,26 @@ fun V4PanelInferior(
     }
 }
 
-/** Hoja modal (elegir ciudad, más opciones): la misma forma del panel, con el fondo atenuado y las barras del sistema legibles. */
+/**
+ * Hoja modal (elegir ciudad, más opciones): la misma forma del panel, con el fondo atenuado y las barras del sistema legibles.
+ * Con `cerrable = false` (mientras se empieza un pago) la hoja no se deja bajar con el dedo ni con atrás.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun V4HojaModal(
     onCerrar: () -> Unit,
     modifier: Modifier = Modifier,
+    cerrable: Boolean = true,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalV4.current
-    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sePuedeCerrar by rememberUpdatedState(cerrable)
+    val estado = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { nuevo -> sePuedeCerrar || nuevo != SheetValue.Hidden },
+    )
     ModalBottomSheet(
-        onDismissRequest = onCerrar,
+        onDismissRequest = { if (sePuedeCerrar) onCerrar() },
         sheetState = estado,
         modifier = modifier,
         containerColor = c.card,

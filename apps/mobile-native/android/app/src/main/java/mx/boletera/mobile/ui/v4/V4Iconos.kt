@@ -153,6 +153,15 @@ object V4Gl {
     val AppleLogoFill: Int get() = R.drawable.v4_gl_apple_logo_fill
     val Eye: Int get() = R.drawable.v4_gl_eye_regular
     val EyeSlash: Int get() = R.drawable.v4_gl_eye_slash_regular
+    val ShieldCheckFill: Int get() = R.drawable.v4_gl_shield_check_fill
+    val CreditCardFill: Int get() = R.drawable.v4_gl_credit_card_fill
+    val XCircleFill: Int get() = R.drawable.v4_gl_x_circle_fill
+    val CurrencyCircleDollarFill: Int get() = R.drawable.v4_gl_currency_circle_dollar_fill
+    val KeyFill: Int get() = R.drawable.v4_gl_key_fill
+    val TrayFill: Int get() = R.drawable.v4_gl_tray_fill
+    val TagFill: Int get() = R.drawable.v4_gl_tag_fill
+    val CalendarDots: Int get() = R.drawable.v4_gl_calendar_dots_regular
+    val MapPin: Int get() = R.drawable.v4_gl_map_pin_regular
 }
 
 /** Un glifo de la interfaz teñido. `descripcion` null = decorativo. */

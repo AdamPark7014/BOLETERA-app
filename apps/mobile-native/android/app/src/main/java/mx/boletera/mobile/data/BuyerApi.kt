@@ -146,6 +146,10 @@ data class ResaleListing(
     val eventId: String? = null,
     /** Cargo por servicio que calcula el API (número o texto). El total lo da el API: el teléfono nunca lo calcula. */
     val fee: Double? = null,
+    /** Precio de lista del boleto (`priceComparison.originalPrice`), para enseñar «Original $x». */
+    val precioOriginal: Double? = null,
+    /** Cuándo empieza el evento (ISO), para la línea de fecha de la tarjeta. */
+    val eventoInicio: String? = null,
 )
 
 data class ResaleCheckout(
@@ -774,6 +778,8 @@ fun parseResaleListings(raw: String): List<ResaleListing> {
             status = o.optStringOrNull("status"),
             eventId = ticket?.optStringOrNull("eventId") ?: o.optStringOrNull("eventId"),
             fee = numeroOpcional(o, "fee"),
+            precioOriginal = o.optJSONObject("priceComparison")?.let { numeroOpcional(it, "originalPrice") },
+            eventoInicio = (event ?: ticket?.optJSONObject("event"))?.optStringOrNull("startsAt"),
         )
     }
 }
@@ -790,6 +796,10 @@ data class VentaReventa(
     val eventoSlug: String?,
     val eventoInicio: String?,
     val lugar: String?,
+    /** Lo que pidió quien vende (`askingPrice`); `precio` es lo depositado cuando ya se vendió. */
+    val precioPedido: Double? = null,
+    /** Lo que recibe quien vende (`payout.amount`), si ya hay depósito. */
+    val neto: Double? = null,
 )
 
 /** `GET resale/mine`: arreglo pelón de anuncios con `event`, `seat` y `payout`. */
@@ -814,6 +824,8 @@ fun parseVentasReventa(arr: JSONArray?): List<VentaReventa> {
             eventoSlug = evento?.optStringOrNull("slug"),
             eventoInicio = evento?.optStringOrNull("startsAt"),
             lugar = o.optStringOrNull("seat"),
+            precioPedido = if (o.has("askingPrice")) o.optDouble("askingPrice").takeIf { !it.isNaN() } else null,
+            neto = payout?.let { numeroOpcional(it, "amount") },
         )
     }
 }

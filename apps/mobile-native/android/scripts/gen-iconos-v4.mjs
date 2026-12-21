@@ -100,6 +100,9 @@ const GLIFOS = [
   ['warning-octagon', 'fill'], ['bank', 'fill'], ['arrow-u-up-left', 'regular'], ['seal-check', 'fill'], ['envelope-simple', 'fill'],
   // Perfil y entrada (salir, Google, Apple, ver contraseña)
   ['sign-out', 'regular'], ['google-logo', 'fill'], ['apple-logo', 'fill'], ['eye', 'regular'], ['eye-slash', 'regular'],
+  // Reventa y transferencias (garantías, pago, quitar, depósito, código, bandeja, etiqueta, fecha y lugar)
+  ['shield-check', 'fill'], ['credit-card', 'fill'], ['x-circle', 'fill'], ['currency-circle-dollar', 'fill'], ['key', 'fill'], ['tray', 'fill'],
+  ['tag', 'fill'], ['calendar-dots', 'regular'], ['map-pin', 'regular'],
 ];
 
 const args = process.argv.slice(2);
