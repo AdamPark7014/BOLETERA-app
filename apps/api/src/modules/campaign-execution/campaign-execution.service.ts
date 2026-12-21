@@ -311,6 +311,13 @@ export class CampaignExecutionService {
         campaignName: promo.name,
       };
     }
+    // Solo de la organización del evento: un código ajeno sigue siendo «inválido», sin dar pistas.
+    if (promo && event && promo.organizationId === event.organizationId) {
+      return {
+        valid: false,
+        reason: promo.endDate < now ? 'Código vencido' : 'Código aún no vigente',
+      };
+    }
     return { valid: false, reason: 'Código inválido' };
   }
 

@@ -183,6 +183,21 @@ export function walletEventView(e: WalletEventRow) {
   };
 }
 
+/** Huellas del enlace de la orden: sirven para comprobarlo aquí dentro y nunca salen en una respuesta. */
+function withoutAccessHashes<
+  T extends {
+    accessTokenHash?: unknown;
+    accessTokenAt?: unknown;
+    accessTokenPrevHash?: unknown;
+  },
+>(order: T): Omit<T, 'accessTokenHash' | 'accessTokenAt' | 'accessTokenPrevHash'> {
+  const { accessTokenHash: _hash, accessTokenAt: _at, accessTokenPrevHash: _prev, ...safe } = order;
+  void _hash;
+  void _at;
+  void _prev;
+  return safe;
+}
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -877,7 +892,7 @@ export class OrdersService {
       });
       if (!full) throw new NotFoundException('Order not found');
       return {
-        ...full,
+        ...withoutAccessHashes(full),
         accessToken,
         // El navegador que compra queda confirmado: no se le pide código.
         deviceToken: issueDeviceToken(order.id).deviceToken,
@@ -941,7 +956,7 @@ export class OrdersService {
       }
 
       return {
-        ...full,
+        ...withoutAccessHashes(full),
         accessToken,
         // Igual que CentumPay: sin esto, quien paga como invitado no veía su QR en el mismo navegador.
         deviceToken: issueDeviceToken(order.id).deviceToken,
@@ -1133,7 +1148,11 @@ export class OrdersService {
     });
     if (!full) throw new NotFoundException('Order not found');
     // El navegador que compra queda confirmado: no se le pide código.
-    return { ...full, accessToken, deviceToken: issueDeviceToken(order.id).deviceToken };
+    return {
+      ...withoutAccessHashes(full),
+      accessToken,
+      deviceToken: issueDeviceToken(order.id).deviceToken,
+    };
   }
 
   /**
