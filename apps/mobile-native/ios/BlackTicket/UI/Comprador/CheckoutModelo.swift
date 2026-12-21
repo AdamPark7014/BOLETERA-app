@@ -55,6 +55,8 @@ final class CheckoutModelo {
     // Cotización
     private(set) var cotizacion: CotizacionCarrito?
     private(set) var cotizacionClave: String?
+    /// Con qué forma de pago y meses se cotizó (ver `CompraCotizacionCobro`): si cambian, el total anterior ya no vale.
+    private(set) var cotizacionCobro: String?
     private(set) var cotizando = false
     private(set) var errorCotizacion: String?
 
@@ -68,6 +70,10 @@ final class CheckoutModelo {
     var mostrarBanco = false
 
     @ObservationIgnored private var llave = CompraLlaveIntento()
+    /// Un cobro a la vez en esta pantalla de pago. Se suelta si falla; con la orden creada se queda puesto.
+    @ObservationIgnored private var candado = CandadoDePago()
+    /// El intento (huella) de la orden que se creó: si el banco la da por fallida, solo esa llave se suelta.
+    @ObservationIgnored private var huellaDeLaOrden: String?
     @ObservationIgnored private var prellenado = false
     @ObservationIgnored private var generacionCotizacion = 0
     @ObservationIgnored private var yaCotizo = false
@@ -95,8 +101,22 @@ final class CheckoutModelo {
 
     /// Hay un total del servidor y es de la elección que está en pantalla.
     var hayTotal: Bool {
-        cotizacion != nil && cotizacionClave == claveCotizacion && !cotizando
+        cotizacion != nil && cotizacionClave == claveCotizacion && cotizacionCobro == cobroCotizado && !cotizando
     }
+
+    /// Meses que viajan con la cotización: solo con tarjeta, más de 1 y con un total que llegue al mínimo. Usa el último total del
+    /// servidor (no `total`) para no depender de sí mismo.
+    private var mesesParaCotizar: Int? {
+        CompraMetodos.mensualidadesAEnviar(
+            metodo: metodo, elegidas: mensualidades, total: cotizacion?.total, minimo: apartado.config.msiMinTotal
+        )
+    }
+
+    /// Forma de pago y meses de lo que se va a cobrar ahora.
+    var cobroCotizado: String { CompraCotizacionCobro.sufijo(metodo: metodo, mensualidades: mesesParaCotizar) }
+
+    /// Cambia con lo que se cotiza (tipos, cupón, forma de pago, meses): la pantalla pregunta el total de nuevo.
+    var idDeCotizacion: String { claveCotizacion + "#" + cobroCotizado }
 
     var total: Double? { hayTotal ? cotizacion?.total : nil }
 
@@ -251,9 +271,14 @@ final class CheckoutModelo {
         let clave = claveCotizacion
         let codigo: String? = codigoPromo
         let seleccionAlPedir: [String: Int] = seleccion
+        // Con qué se va a cobrar: la forma de pago y los meses viajan con la cotización (una regla de cobro puede cambiar el total).
+        let metodoAlPedir: String = metodo
+        let mesesAlPedir: Int? = mesesParaCotizar
+        let cobroAlPedir: String = cobroCotizado
         if avisoTipos != nil {
             cotizacion = nil
             cotizacionClave = nil
+            cotizacionCobro = nil
             errorCotizacion = nil
             cotizando = false
             return
@@ -266,11 +291,14 @@ final class CheckoutModelo {
                 offerId: apartado.oferta.id,
                 cantidad: apartado.cantidad,
                 seleccion: seleccion,
-                promocion: codigo
+                promocion: codigo,
+                metodo: metodoAlPedir,
+                mensualidades: mesesAlPedir
             )
             if Task.isCancelled || mia != generacionCotizacion { return }
             cotizacion = resultado
             cotizacionClave = clave
+            cotizacionCobro = cobroAlPedir
             cotizando = false
             // El servidor no rechaza un cupón malo al cotizar: solo no descuenta. Con descuento cero el cupón no se presume
             // «aplicado»: se quita, se avisa y el total que quedó es el normal.
@@ -283,6 +311,7 @@ final class CheckoutModelo {
             if esCancelacion(error) || mia != generacionCotizacion { return }
             cotizacion = nil
             cotizacionClave = nil
+            cotizacionCobro = nil
             errorCotizacion = mensajeDe(error)
             cotizando = false
         }
@@ -290,14 +319,20 @@ final class CheckoutModelo {
 
     // MARK: Pagar
 
-    /// Crea la orden. El estado `procesando` se pone antes de cualquier espera: un segundo toque no pasa.
+    /// Crea la orden. El candado y el estado `procesando` se ponen antes de cualquier espera: un segundo toque (o diez a la vez) no pasa.
+    /// El candado se suelta si el cobro falla o se cancela; con la orden creada se queda puesto, porque la pantalla ya pasó al banco, a la
+    /// referencia o a la confirmación y otro toque generaría otra orden con otra llave sobre los mismos lugares.
     @discardableResult
     func pagar(api: ApiComprador) async -> Bool {
-        guard !procesando, puedePagar else { return false }
+        guard !procesando, puedePagar, candado.tomar() else { return false }
         procesando = true
         errorPago = nil
         avisoPago = nil
-        defer { procesando = false }
+        var ordenCreada = false
+        defer {
+            procesando = false
+            if !ordenCreada { candado.soltar() }
+        }
 
         let tipos = TiposComprador.lineas(offerId: apartado.oferta.id, seleccion: seleccion)
         let meses = CompraMetodos.mensualidadesAEnviar(
@@ -333,6 +368,8 @@ final class CheckoutModelo {
                 llaveIdempotencia: claveOrden
             )
             orden = creada
+            ordenCreada = true
+            huellaDeLaOrden = huella
             await seguir(creada, api: api)
             return true
         } catch {
@@ -442,7 +479,10 @@ final class CheckoutModelo {
         case .fallida:
             orden = nil
             urlBanco = nil
-            llave.olvidar()
+            // Esa orden ya no se puede repetir: se suelta su llave (las de otros intentos se quedan) y el candado.
+            llave.olvidar(huella: huellaDeLaOrden)
+            huellaDeLaOrden = nil
+            candado.soltar()
             fase = .editando
             errorPago = "El pago no se completó. Puedes intentarlo de nuevo."
             Haptica.error()
@@ -467,6 +507,9 @@ final class CheckoutModelo {
             _ = try? await api.cargarOrden(publicId: publicId, accessToken: nil)
         }
         fase = .pagado
+        // La compra terminó: una compra idéntica después (aunque sea de la misma zona general) es otra orden con otra llave.
+        llave.olvidar()
+        huellaDeLaOrden = nil
         Haptica.exito()
     }
 }

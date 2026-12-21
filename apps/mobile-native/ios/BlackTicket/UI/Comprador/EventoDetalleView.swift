@@ -71,6 +71,21 @@ struct EventoDetalleView: View {
                     alVencer: { modelo.apartadoVencido() }
                 )
             }
+            // «Mejor lugar» sin lugares juntos: se avisa antes de pagar. Al cerrarse la hoja se atiende lo que se eligió.
+            .sheet(item: $modelo.sinJuntos, onDismiss: { atenderElAviso() }) { (pendiente: SinJuntos) in
+                V4SinJuntosHoja(
+                    pendiente: pendiente,
+                    alContinuar: { modelo.continuarSinJuntos() },
+                    alOtraZona: { modelo.buscarOtraZona() }
+                )
+            }
+            // Salir de la ficha con el aviso abierto suelta los lugares (si no, quedarían apartados hasta vencer).
+            .onDisappear { modelo.liberarSinJuntosSiHay() }
+    }
+
+    /// La hoja del aviso se cerró: «Continuar» abre el pago (lo hace el modelo) y «Buscar otra zona» lleva a la lista de zonas.
+    private func atenderElAviso() {
+        if modelo.atenderDecisionDelAviso() == .otraZona { pulsoElegirBoletos += 1 }
     }
 
     @ViewBuilder

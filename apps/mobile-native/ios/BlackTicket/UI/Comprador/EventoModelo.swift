@@ -50,6 +50,12 @@ final class EventoModelo {
     /// Al ponerlo, la ficha empuja la pantalla de pago.
     var irAPago: CompraApartado?
     private(set) var avisoVencido: String?
+    /// «Mejor lugar» sin lugares juntos: los lugares están apartados pero todavía no se manda a pagar; la hoja del aviso espera la
+    /// decisión («Continuar» o «Buscar otra zona»). Cambiar zona o cantidad, o salir de la ficha, los suelta.
+    var sinJuntos: SinJuntos?
+    /// Lo que se eligió en la hoja del aviso; la ficha lo atiende cuando la hoja termina de cerrarse (`atenderDecisionDelAviso`), para
+    /// no empujar el pago ni abrir otra pantalla mientras la hoja todavía se está yendo.
+    @ObservationIgnored private var decisionDelAviso: (decision: DecisionSinJuntos, apartado: CompraApartado)?
 
     // Mapa del recinto (capataz §2o). El dibujo y los gestos viven en `UI/Comprador/Mapa`; aquí solo el estado.
     /// El mapa leído de la ficha y los estados de sus asientos (estos se piden al acercar el mapa).
@@ -75,6 +81,8 @@ final class EventoModelo {
     let vista3D = Vista3DDeFicha()
 
     @ObservationIgnored private var cargandoEvento = false
+    /// Una llave de idempotencia por intento de apartar (ver `LlaveDeApartado`).
+    @ObservationIgnored private var llaveDeApartado = LlaveDeApartado()
     @ObservationIgnored private var pedidosDeEnfoque = 0
     @ObservationIgnored private var tareaMapa: Task<Void, Never>?
     @ObservationIgnored private var tareaAsientos: Task<Void, Never>?
@@ -191,6 +199,7 @@ final class EventoModelo {
 
     /// La zona se eligió en la lista: se centra en el mapa y los asientos de otra zona se sueltan.
     func elegirOferta(_ id: String) {
+        liberarSinJuntosSiHay()
         ofertaId = id
         cantidad = CompraZonas.ajustarCantidad(cantidad, oferta: ofertaElegida)
         asientosElegidos = SeleccionAsientos.deZona(asientosElegidos, ofertaId: id)
@@ -211,6 +220,7 @@ final class EventoModelo {
     /// La zona se tocó en el mapa: ya está centrada, solo se elige (la lista abre su nivel).
     func elegirDelMapa(_ zona: ZonaMapa) {
         guard let oferta = zona.oferta else { return }
+        liberarSinJuntosSiHay()
         let cambio: Bool = oferta.id != ofertaId
         ofertaId = oferta.id
         cantidad = CompraZonas.ajustarCantidad(cantidad, oferta: ofertaElegida)
@@ -235,6 +245,7 @@ final class EventoModelo {
 
     /// Los asientos tocados en el mapa; si son de otra zona, esa zona pasa a ser la elegida.
     func elegirAsientos(_ lista: [AsientoElegido], zona: ZonaMapa) {
+        liberarSinJuntosSiHay()
         asientosElegidos = lista
         if let oferta = zona.oferta, oferta.id != ofertaId {
             ofertaId = oferta.id
@@ -242,6 +253,22 @@ final class EventoModelo {
             eleccionDelMapa += 1
         }
         errorApartar = nil
+    }
+
+    /// Marca o desmarca un asiento escogido en «Elegir por lista». Devuelve el aviso si ya no caben más (el tope de la zona).
+    @discardableResult
+    func alternarAsientoDeLista(_ nuevo: AsientoElegido) -> String? {
+        guard let zonas = zonasMapa, let i = zonas.indiceDeOferta(nuevo.ofertaId), i < zonas.zonas.count else { return nil }
+        let oferta: Oferta? = evento?.offers.first(where: { (o: Oferta) -> Bool in o.id == nuevo.ofertaId })
+        let maximo: Int = CompraZonas.maximoCantidad(oferta)
+        switch SeleccionAsientos.alternar(asientosElegidos, nuevo: nuevo, maximo: maximo) {
+        case .cambio(let lista, _):
+            elegirAsientos(lista, zona: zonas.zonas[i])
+            Haptica.toque(.light)
+            return nil
+        case .lleno(let tope):
+            return "Máximo \(tope) asientos por compra."
+        }
     }
 
     func quitarAsiento(_ asiento: AsientoElegido) {
@@ -255,6 +282,7 @@ final class EventoModelo {
     }
 
     func cambiarCantidad(_ delta: Int) {
+        liberarSinJuntosSiHay()
         cantidad = CompraZonas.ajustarCantidad(cantidad + delta, oferta: ofertaElegida)
         errorApartar = nil
     }
@@ -345,18 +373,21 @@ final class EventoModelo {
         tareaAsientos = Task { [weak self] in
             do {
                 var todos: [String: EstadoAsiento] = [:]
+                var todosAccesibles: Set<String> = []
                 var cursor: String?
                 var paginas = 0
                 repeat {
                     let pagina = try await api.paginaDeAsientos(eventId: eventId, cursor: cursor)
                     for (id, estado) in pagina.estados { todos[id] = estado }
+                    todosAccesibles.formUnion(pagina.accesibles)
                     cursor = pagina.siguiente
                     paginas += 1
                     if cursor != nil { try await Task.sleep(nanoseconds: 125_000_000) }
                 } while cursor != nil && paginas < 30
                 let porId: [String: EstadoAsiento] = todos
+                let accesibles: Set<String> = todosAccesibles
                 let estados: EstadosAsientos = await Task.detached(priority: .userInitiated) { () -> EstadosAsientos in
-                    EstadosAsientos(mapa: mapa, porId: porId)
+                    EstadosAsientos(mapa: mapa, porId: porId, accesibles: accesibles)
                 }.value
                 guard let self, !Task.isCancelled, self.mapaUi.eventId == eventId else { return }
                 self.mapaUi.estados = estados
@@ -464,16 +495,30 @@ final class EventoModelo {
         errorApartar = nil
         avisoVencido = nil
         defer { apartando = false }
+        apiVigente = api
+        let codigoLimpio = codigo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let idsDeAsientos: [String] = asientosElegidos.map { (a: AsientoElegido) -> String in a.id }
+        let conAsientos: Bool = !idsDeAsientos.isEmpty
+        let cantidadAlApartar: Int = cantidadEfectiva
+        // Una llave por intento: si la respuesta se pierde y se vuelve a tocar «Comprar» con lo mismo, el servidor no aparta dos veces.
+        let llave: String = llaveDeApartado.llavePara(
+            huella: LlaveDeApartado.calcularHuella(
+                eventId: ficha.id, offerId: zona.id, cantidad: cantidadAlApartar, mejorLugar: mejorLugar,
+                asientos: idsDeAsientos, codigo: codigoLimpio
+            )
+        )
         do {
-            let codigoLimpio = codigo.trimmingCharacters(in: .whitespacesAndNewlines)
             let resultado = try await api.apartarConReto(
                 eventId: ficha.id,
                 offerId: zona.id,
-                cantidad: cantidadEfectiva,
+                cantidad: cantidadAlApartar,
                 codigoAcceso: codigoLimpio.isEmpty ? nil : codigoLimpio,
                 mejorLugar: mejorLugar,
-                asientos: asientosElegidos.map { (a: AsientoElegido) -> String in a.id }
+                asientos: idsDeAsientos,
+                llaveIdempotencia: llave
             )
+            // El intento terminó: el siguiente (otros lugares, otra compra idéntica después) lleva llave nueva.
+            llaveDeApartado.terminar()
             if resultado.holdIds.isEmpty {
                 errorApartar = "No pudimos apartar tus lugares. Inténtalo de nuevo."
                 Haptica.error()
@@ -490,11 +535,18 @@ final class EventoModelo {
                 config: config
             )
             apartado = nuevo
+            if CompraJuntos.pedirAviso(together: resultado.together, cantidad: nuevo.cantidad, mejorLugar: mejorLugar && !conAsientos) {
+                // No hay lugares juntos: se dice ANTES de pagar. Los lugares quedan apartados (con su cuenta atrás) mientras decide.
+                sinJuntos = SinJuntos(apartado: nuevo, lineas: CompraJuntos.lineasDeLugares(resultado.seatLabels))
+                Haptica.aviso()
+                return
+            }
             irAPago = nuevo
             Haptica.toque(.medium)
         } catch {
             if esCancelacion(error) { return }
-            let conAsientos: Bool = !asientosElegidos.isEmpty
+            // Un 4xx cierra el intento (no se apartó nada); sin señal o un 5xx no se sabe: el reintento lleva la misma llave.
+            if let e = error as? ApiError, LlaveDeApartado.cierraElIntento(codigoHttp: e.codigo) { llaveDeApartado.terminar() }
             errorApartar = CompraTextos.errorAlApartar(error, conAsientos: conAsientos)
             if conAsientos, (error as? ApiError)?.codigo == 409 {
                 // Alguien se adelantó con uno de los asientos: se vuelven a leer los estados y el mapa lo muestra.
@@ -505,7 +557,7 @@ final class EventoModelo {
     }
 
     func continuarAlPago() {
-        guard let actual = apartado else { return }
+        guard let actual = apartado, sinJuntos == nil else { return }
         if CompraReloj.haVencido(CompraReloj.segundosRestantes(expiraEn: actual.expiresAt)) {
             apartadoVencido()
             return
@@ -513,8 +565,54 @@ final class EventoModelo {
         irAPago = actual
     }
 
+    /// «Continuar» del aviso de lugares no juntos: revisa que el apartado siga vigente y, si sí, lo manda a pagar. Si ya venció no se
+    /// manda a pagar un lugar que ya no es suyo.
+    func continuarSinJuntos() {
+        guard let pendiente = sinJuntos else { return }
+        sinJuntos = nil
+        if CompraReloj.haVencido(CompraReloj.segundosRestantes(expiraEn: pendiente.apartado.expiresAt)) {
+            apartadoVencido()
+            return
+        }
+        decisionDelAviso = (.pagar, pendiente.apartado)
+    }
+
+    /// «Buscar otra zona»: suelta los lugares apartados y deja la zona sin elegir; la ficha abre la lista de zonas.
+    func buscarOtraZona() {
+        guard let pendiente = sinJuntos else { return }
+        liberarSinJuntosSiHay()
+        ofertaId = nil
+        asientosElegidos = []
+        errorApartar = nil
+        decisionDelAviso = (.otraZona, pendiente.apartado)
+    }
+
+    /// La hoja del aviso ya se cerró: «Continuar» manda a pagar y «Buscar otra zona» lo deja a la ficha (que abre la lista de zonas).
+    /// Devuelve lo que se eligió, una sola vez.
+    @discardableResult
+    func atenderDecisionDelAviso() -> DecisionSinJuntos? {
+        guard let elegida = decisionDelAviso else { return nil }
+        decisionDelAviso = nil
+        if elegida.decision == .pagar { irAPago = elegida.apartado }
+        return elegida.decision
+    }
+
+    /// Quita el aviso y devuelve los lugares apartados a la venta (cambió la zona, la cantidad o se salió de la ficha).
+    func liberarSinJuntosSiHay() {
+        guard let pendiente = sinJuntos else { return }
+        sinJuntos = nil
+        if apartado?.id == pendiente.apartado.id { apartado = nil }
+        irAPago = nil
+        if let api = apiVigente {
+            let ids: [String] = pendiente.apartado.holdIds
+            Task { await api.soltarApartados(ids) }
+        }
+        releerAsientosSiYaSeVeian()
+    }
+
     /// Suelta el apartado de la pantalla; los lugares se liberan solos cuando vence el tiempo.
     func olvidarApartado() {
+        sinJuntos = nil
         apartado = nil
         irAPago = nil
         asientosElegidos = []
@@ -522,6 +620,7 @@ final class EventoModelo {
     }
 
     func apartadoVencido() {
+        sinJuntos = nil
         apartado = nil
         irAPago = nil
         asientosElegidos = []
@@ -537,6 +636,7 @@ final class EventoModelo {
 
     /// Se terminó el pago: la ficha se queda limpia y la pantalla de pago se cierra.
     func pagoTerminado() {
+        sinJuntos = nil
         apartado = nil
         irAPago = nil
         errorApartar = nil

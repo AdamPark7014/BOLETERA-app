@@ -22,9 +22,12 @@ final class EstadosAsientos: @unchecked Sendable {
     /// Por sección (mismo orden que `mapa.secciones`) y asiento: 1 libre, 2 apartado, 3 ocupado.
     /// Lo que el API no menciona se toma por ocupado, igual que en Android.
     let porSeccion: [[UInt8]]
+    /// Los asientos accesibles (ids), tal como los marca el servidor.
+    let accesibles: Set<String>
 
-    init(mapa: MapaRecinto, porId: [String: EstadoAsiento]) {
+    init(mapa: MapaRecinto, porId: [String: EstadoAsiento], accesibles: Set<String> = []) {
         self.porId = porId
+        self.accesibles = accesibles
         var secciones: [[UInt8]] = []
         secciones.reserveCapacity(mapa.secciones.count)
         for s in mapa.secciones {

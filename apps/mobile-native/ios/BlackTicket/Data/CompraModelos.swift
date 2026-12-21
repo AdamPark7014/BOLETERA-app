@@ -8,10 +8,13 @@ struct ApartadoResultado: Hashable {
     let holdIds: [String]
     let expiresAt: String?
     let seatLabels: [String]
+    /// «Mejor lugar»: `false` cuando el servidor no encontró lugares juntos y entregó los más cercanos; `nil` si no lo dijo
+    /// (admisión general, asientos elegidos a mano o un servidor viejo). Solo el `false` explícito pide avisar antes de pagar.
+    var together: Bool? = nil
 }
 
 extension ApartadoResultado: Decodable {
-    enum CodingKeys: String, CodingKey { case holds, holdIds, id, expiresAt, seats }
+    enum CodingKeys: String, CodingKey { case holds, holdIds, id, expiresAt, seats, together }
 
     private struct HoldId: Decodable {
         let id: String?
@@ -56,7 +59,8 @@ extension ApartadoResultado: Decodable {
                 etiquetas.append(lugar.label ?? "Lugar \(i + 1)")
             }
         }
-        self.init(holdIds: ids, expiresAt: c.texto(.expiresAt), seatLabels: etiquetas)
+        let juntos: Bool? = (try? c.decodeIfPresent(Bool.self, forKey: .together)) ?? nil
+        self.init(holdIds: ids, expiresAt: c.texto(.expiresAt), seatLabels: etiquetas, together: juntos)
     }
 }
 

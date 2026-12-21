@@ -58,6 +58,10 @@ struct EventoZonasView: View {
                     }
                 }
                 zonas
+                // «Necesito un lugar accesible» a la vista aunque todavía no haya zona (con zona va en «Tus boletos»).
+                if hayDisponibles, modelo.ofertaElegida == nil, modelo.hayAsientosEnMapa {
+                    EventoLugarAccesible(modelo: modelo)
+                }
                 if CompraZonas.hayDescuentos(evento), !(piel.v2 && hayDisponibles && modelo.ofertaElegida != nil) {
                     BannerAviso(
                         texto: "Hay precio con descuento para algunos boletos. Eliges cuántos al pagar.",
@@ -250,6 +254,10 @@ struct EventoZonasView: View {
                     quitar: { (asiento: AsientoElegido) in modelo.quitarAsiento(asiento) },
                     quitarTodos: { modelo.quitarTodosLosAsientos() }
                 )
+            }
+            // Fuera de cualquier menú: quien necesita un lugar accesible lo ve sin buscarlo.
+            if modelo.hayAsientosEnMapa {
+                EventoLugarAccesible(modelo: modelo)
             }
             codigoPreventa
         }

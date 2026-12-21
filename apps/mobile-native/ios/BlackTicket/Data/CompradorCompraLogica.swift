@@ -283,6 +283,109 @@ struct CompraApartado: Identifiable, Hashable {
     }
 }
 
+// MARK: «Mejor lugar» sin lugares juntos
+
+/// «Mejor lugar» con varios boletos: el servidor responde `together: false` cuando no encontró lugares juntos y dio los más cercanos.
+/// Eso se avisa ANTES de pagar (paridad con `lib/tienda/juntos.ts` de la web y `LugaresJuntos.kt` de Android).
+enum CompraJuntos {
+    static let aviso = "No hay lugares juntos. Estos son los más cercanos."
+
+    /// Solo aplica al «mejor lugar»: con asientos elegidos a mano la persona escogió cada uno, y con un solo boleto «juntos» no
+    /// significa nada. Si el servidor no dice nada (`nil`), no se inventa el aviso.
+    static func pedirAviso(together: Bool?, cantidad: Int, mejorLugar: Bool) -> Bool {
+        mejorLugar && together == false && cantidad > 1
+    }
+
+    /// Los lugares apartados en renglones legibles, uno por zona y fila: «Platea 103 · Fila C · Asientos 7, 8». Las etiquetas del API
+    /// vienen como «Zona · Fila C · Asiento 7»; lo que no se pueda separar queda tal cual.
+    static func lineasDeLugares(_ etiquetas: [String]) -> [String] {
+        var orden: [String] = []
+        var numeros: [String: [String]] = [:]
+        for etiqueta in etiquetas {
+            let partes: [String] = etiqueta.components(separatedBy: " · ")
+            var base: [String] = []
+            var asiento: String?
+            for parte in partes {
+                if parte.hasPrefix("Asiento ") {
+                    asiento = String(parte.dropFirst("Asiento ".count))
+                } else {
+                    base.append(parte)
+                }
+            }
+            let clave: String = base.isEmpty ? etiqueta : base.joined(separator: " · ")
+            if numeros[clave] == nil {
+                orden.append(clave)
+                numeros[clave] = []
+            }
+            if let asiento { numeros[clave]?.append(asiento) }
+        }
+        return orden.map { (clave: String) -> String in
+            let lista: [String] = numeros[clave] ?? []
+            if lista.isEmpty { return clave }
+            return clave + " · " + (lista.count == 1 ? "Asiento " : "Asientos ") + lista.joined(separator: ", ")
+        }
+    }
+}
+
+/// Lo que se eligió en el aviso de lugares no juntos.
+enum DecisionSinJuntos: Equatable {
+    case pagar
+    case otraZona
+}
+
+/// Un apartado hecho con «Mejor lugar» que todavía no se manda a pagar: la persona decide si le sirven los lugares más cercanos o busca
+/// otra zona. Los lugares siguen apartados (con su cuenta atrás) mientras decide.
+struct SinJuntos: Identifiable, Equatable {
+    let apartado: CompraApartado
+    /// Zona, fila y números, ya agrupados (`CompraJuntos.lineasDeLugares`).
+    let lineas: [String]
+
+    var id: String { apartado.id }
+}
+
+// MARK: Llave del apartado
+
+/// La llave de idempotencia del apartado (`POST inventory/holds…`): una por intento. Si la respuesta se pierde (sin señal, tiempo
+/// agotado, error del servidor) y la persona vuelve a tocar «Comprar» con lo mismo, va la MISMA llave y el servidor no aparta dos
+/// veces. Cuando el apartado salió bien o el servidor lo rechazó (4xx), el intento terminó: el siguiente lleva llave nueva, para que
+/// una compra idéntica después (otros lugares, otro apartado) no repita el apartado anterior.
+struct LlaveDeApartado {
+    private(set) var llave: String?
+    private(set) var huella: String?
+
+    mutating func llavePara(huella nueva: String, generar: () -> String = { "hold-" + UUID().uuidString }) -> String {
+        if let llave, huella == nueva { return llave }
+        let creada = generar()
+        llave = creada
+        huella = nueva
+        return creada
+    }
+
+    /// El intento terminó (salió bien o el servidor lo rechazó): el siguiente es otro.
+    mutating func terminar() {
+        llave = nil
+        huella = nil
+    }
+
+    /// ¿La respuesta del servidor cierra el intento? Un 4xx sí (no se apartó nada); sin respuesta (0) o 5xx no se sabe: pudo haberse
+    /// apartado, así que el reintento lleva la misma llave.
+    static func cierraElIntento(codigoHttp: Int) -> Bool { codigoHttp >= 400 && codigoHttp < 500 }
+
+    /// Lo que se aparta: evento, zona, cuántos, forma de buscar, asientos y código.
+    static func calcularHuella(
+        eventId: String, offerId: String, cantidad: Int, mejorLugar: Bool, asientos: [String], codigo: String?
+    ) -> String {
+        [
+            eventId,
+            offerId,
+            String(cantidad),
+            mejorLugar ? "mejor" : "general",
+            asientos.sorted().joined(separator: ","),
+            (codigo ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+        ].joined(separator: "|")
+    }
+}
+
 // MARK: Fila virtual
 
 enum CompraFila {
@@ -482,22 +585,50 @@ enum CompraMetodos {
 
 /// La llave de la orden se crea UNA vez por intento y se reutiliza al reintentar el mismo cobro, así un
 /// doble toque o un reintento sin señal nunca cobra dos veces. Si cambia algo de lo que se paga (método,
-/// tipos, datos), es otro intento y lleva llave nueva.
+/// meses, cupón, tipos, datos), es otro intento y lleva llave nueva.
+///
+/// La llave NO se borra mientras la pantalla de pago siga abierta: si la persona cambia de método y vuelve al
+/// primero, el primer cobro (que pudo haber llegado al servidor aunque la respuesta se perdió) sigue siendo el
+/// mismo y lleva la misma llave. Solo se suelta la de una orden que el banco dio por fallida, porque ese mismo
+/// cobro ya no se puede repetir. Al salir de la pantalla de pago el modelo se descarta y con él las llaves.
 struct CompraLlaveIntento {
+    /// La llave del último intento (la que se acaba de usar).
     private(set) var llave: String?
     private(set) var huella: String?
+    /// Todas las llaves de esta pantalla de pago, por intento (huella).
+    private var recordadas: [String: String] = [:]
 
     mutating func llavePara(huella nueva: String, generar: () -> String = { ApiComprador.nuevaLlaveDeOrden() }) -> String {
-        if let llave, huella == nueva { return llave }
+        if let existente = recordadas[nueva] {
+            llave = existente
+            huella = nueva
+            return existente
+        }
         let creada = generar()
+        recordadas[nueva] = creada
         self.llave = creada
         self.huella = nueva
         return creada
     }
 
+    /// Cuántos intentos distintos se han hecho en esta pantalla (para las pruebas).
+    var intentos: Int { recordadas.count }
+
+    /// Suelta todas las llaves (salir de la pantalla de pago).
     mutating func olvidar() {
         llave = nil
         huella = nil
+        recordadas.removeAll()
+    }
+
+    /// Suelta solo la llave de un intento: el banco dio esa orden por fallida y el mismo cobro ya no se repite.
+    mutating func olvidar(huella perdida: String?) {
+        guard let perdida else { return }
+        recordadas[perdida] = nil
+        if huella == perdida {
+            llave = nil
+            huella = nil
+        }
     }
 
     /// Resumen de lo que se va a cobrar; igual huella = mismo intento.
@@ -527,5 +658,34 @@ struct CompraLlaveIntento {
         ]
         if let codigo = CuponLogica.limpio(promocion) { partes.append(codigo.uppercased()) }
         return partes.joined(separator: "|")
+    }
+}
+
+// MARK: Candado de un cobro a la vez
+
+/// El candado de un cobro a la vez (paridad con `lib/tienda/candado.ts` de la web y `CandadoDePago` de Android). Es de la pantalla de
+/// pago, no del botón: «Pagar», volver a tocarlo tras un fallo, un toque doble y una app que vuelve de segundo plano pasan por el mismo.
+/// `tomar()` gana una sola vez: de varios toques a la vez pasa uno. Se suelta si el cobro falló o se canceló; con la orden creada se
+/// queda puesto (la pantalla pasó al banco, a la referencia o a la confirmación) hasta que el banco da el pago por fallido o se sale.
+struct CandadoDePago: Equatable {
+    private(set) var puesto = false
+
+    /// `true` si lo tomó quien llama; `false` si ya estaba puesto.
+    mutating func tomar() -> Bool {
+        if puesto { return false }
+        puesto = true
+        return true
+    }
+
+    mutating func soltar() { puesto = false }
+}
+
+// MARK: Lo que se cotiza
+
+/// Forma de pago y meses con los que se cotizó. Una regla de cobro puede cambiar el total según la forma de pago, así que el total que
+/// se ve es el de lo que se va a cobrar; si cambia el método o los meses se pregunta de nuevo (la web hace lo mismo desde 4b78ad57).
+enum CompraCotizacionCobro {
+    static func sufijo(metodo: String, mensualidades: Int?) -> String {
+        "\(metodo.uppercased())|msi\(max(1, mensualidades ?? 1))"
     }
 }

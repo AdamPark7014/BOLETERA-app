@@ -142,6 +142,9 @@ func estadoDeAsiento(_ status: String?) -> EstadoAsiento {
 struct PaginaAsientos {
     let estados: [String: EstadoAsiento]
     let siguiente: String?
+    /// Los asientos que el servidor marca `accessible` (butacas para silla de ruedas y acompañante). Solo suma: lo que no trae el
+    /// campo (un servidor viejo) queda vacío y la lista de accesibles dice que no hay.
+    var accesibles: Set<String> = []
 }
 
 // MARK: Lectura de JSON suelto (el equivalente de `optString`, `optDouble`… de org.json)
@@ -194,19 +197,21 @@ func parsePaginaAsientos(_ datos: Data) throws -> PaginaAsientos {
 func paginaDeAsientos(_ objeto: [String: Any]) -> PaginaAsientos {
     let items: [Any] = (objeto["items"] as? [Any]) ?? []
     var mapa: [String: EstadoAsiento] = [:]
+    var accesibles: Set<String> = []
     mapa.reserveCapacity(items.count * 2)
     for item in items {
         guard let it = item as? [String: Any] else { continue }
         let id = MapaJSON.texto(it["seatId"])
         if MapaJSON.vacio(id) { continue }
         mapa[id] = estadoDeAsiento(MapaJSON.texto(it["status"]))
+        if MapaJSON.booleano(it["accessible"]) { accesibles.insert(id) }
     }
     var siguiente: String? = nil
     if let cursor = objeto["nextCursor"], !(cursor is NSNull) {
         let texto = MapaJSON.texto(cursor)
         siguiente = MapaJSON.vacio(texto) ? nil : texto
     }
-    return PaginaAsientos(estados: mapa, siguiente: siguiente)
+    return PaginaAsientos(estados: mapa, siguiente: siguiente, accesibles: accesibles)
 }
 
 // MARK: Lectura del `snapshotData`

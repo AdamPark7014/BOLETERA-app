@@ -180,6 +180,10 @@ struct MapaPantallaCompleta: View {
             // El cobro se abre en la pila de la ficha, debajo de esta pantalla: se cierra para dejarlo ver.
             if destino != nil { cerrarTodo() }
         }
+        .onChange(of: modelo.sinJuntos) { _, aviso in
+            // El aviso de «no hay lugares juntos» vive en la ficha, debajo de esta pantalla: se cierra para dejarlo ver.
+            if aviso != nil { cerrarTodo() }
+        }
     }
 
     private func cerrarTodo() {

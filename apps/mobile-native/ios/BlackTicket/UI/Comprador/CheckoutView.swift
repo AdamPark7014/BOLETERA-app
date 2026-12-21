@@ -43,7 +43,8 @@ struct CheckoutView: View {
             .onAppear { modelo.prellenar(usuario: sesion.usuario) }
             // Con `id`, el reloj arranca otra vez si la orden se descarta (pago fallido) y se vuelve a editar.
             .task(id: modelo.orden?.publicId) { await modelo.correrReloj() }
-            .task(id: modelo.claveCotizacion) { await modelo.cotizar(api: sesion.comprador) }
+            // Tipos, cupón, forma de pago y meses: cualquiera que cambie vuelve a pedir el total al servidor.
+            .task(id: modelo.idDeCotizacion) { await modelo.cotizar(api: sesion.comprador) }
             .onChange(of: modelo.orden?.publicId) { (_: String?, nuevo: String?) in
                 if nuevo != nil { alCrearOrden() }
             }

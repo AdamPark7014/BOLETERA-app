@@ -69,10 +69,12 @@ struct ApiComprador {
     /// Total que cobrará el servidor para una zona. Con una combinación que no vale responde 400 con el
     /// motivo en español (llega en `ApiError.mensaje`).
     func cotizar(
-        eventId: String, offerId: String, cantidad: Int, seleccion: [String: Int] = [:], promocion: String? = nil
+        eventId: String, offerId: String, cantidad: Int, seleccion: [String: Int] = [:], promocion: String? = nil,
+        metodo: String? = nil, mensualidades: Int? = nil
     ) async throws -> CotizacionCarrito {
         let cuerpo = TiposComprador.cuerpoCotizacion(
-            eventId: eventId, offerId: offerId, cantidad: cantidad, seleccion: seleccion, promocion: promocion
+            eventId: eventId, offerId: offerId, cantidad: cantidad, seleccion: seleccion, promocion: promocion,
+            metodo: metodo, mensualidades: mensualidades
         )
         return try await api.post("pricing/calculate-cart", json: cuerpo, auth: false, como: CotizacionCarrito.self)
     }
@@ -117,7 +119,9 @@ struct ApiComprador {
         codigoAcceso: String?,
         mejorLugar: Bool,
         despeje: String? = nil,
-        asientos: [String] = []
+        asientos: [String] = [],
+        /// Una llave por intento: si la respuesta se pierde y se reintenta lo mismo, el servidor no aparta dos veces.
+        llaveIdempotencia: String? = nil
     ) async throws -> ApartadoResultado {
         let invitado = try await asegurarSesionInvitado()
         var cuerpo: [String: Any] = [
@@ -138,7 +142,7 @@ struct ApiComprador {
         if let pase = compra.pase(eventId: eventId) { cuerpo["queuePass"] = pase }
         if let despeje, !despeje.isEmpty { cuerpo["clearanceToken"] = despeje }
         let ruta = (mejorLugar && asientos.isEmpty) ? "inventory/holds/best-available" : "inventory/holds"
-        let datos = try await api.post(ruta, json: cuerpo, auth: api.tieneSesion, idempotencia: UUID().uuidString)
+        let datos = try await api.post(ruta, json: cuerpo, auth: api.tieneSesion, idempotencia: llaveIdempotencia ?? UUID().uuidString)
         return try api.decodificar(ApartadoResultado.self, de: datos)
     }
 
@@ -149,12 +153,14 @@ struct ApiComprador {
         cantidad: Int,
         codigoAcceso: String?,
         mejorLugar: Bool,
-        asientos: [String] = []
+        asientos: [String] = [],
+        llaveIdempotencia: String? = nil
     ) async throws -> ApartadoResultado {
         do {
             return try await apartar(
                 eventId: eventId, offerId: offerId, cantidad: cantidad,
-                codigoAcceso: codigoAcceso, mejorLugar: mejorLugar, asientos: asientos
+                codigoAcceso: codigoAcceso, mejorLugar: mejorLugar, asientos: asientos,
+                llaveIdempotencia: llaveIdempotencia
             )
         } catch let error as ApiError where RetoHumano.esRetoRequerido(error) {
             guard let reto = RetoHumano.retoDelCuerpo(error.cuerpo) else { throw error }
@@ -163,6 +169,20 @@ struct ApiComprador {
             return try await apartar(
                 eventId: eventId, offerId: offerId, cantidad: cantidad,
                 codigoAcceso: codigoAcceso, mejorLugar: mejorLugar, despeje: despeje, asientos: asientos
+            )
+        }
+    }
+
+    /// Devuelve los lugares apartados a la venta (`DELETE inventory/holds/{id}`). Es lo mejor que se puede hacer: si falla, el apartado
+    /// vence solo. El `sessionId` va en el cuerpo: es la prueba de que el apartado es de esta persona. No lanza.
+    func soltarApartados(_ holdIds: [String]) async {
+        if holdIds.isEmpty { return }
+        let invitado: String? = try? await asegurarSesionInvitado()
+        for id in holdIds {
+            var cuerpo: [String: Any] = [:]
+            if let invitado { cuerpo["sessionId"] = invitado }
+            _ = try? await api.delete(
+                "inventory/holds/\(Self.segmento(id))", json: cuerpo, auth: api.tieneSesion, reintentar503: false
             )
         }
     }
