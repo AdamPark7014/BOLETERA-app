@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { formatDayMonth } from '@boletera/ui';
+import { StageArt, formatDayMonth } from '@boletera/ui';
 import styles from './EventPosterArt.module.scss';
 import { PosterImage } from './PosterImage';
 
@@ -77,7 +77,8 @@ export function EventPosterArt({
   priority?: boolean;
 }) {
   const local = localPosterForCategory(event.category, event.slug || event.title);
-  const src = event.bannerImage || event.image || local;
+  const realSrc = event.bannerImage || event.image || null;
+  const src = realSrc || local;
   const d = event.startsAt ? new Date(event.startsAt) : null;
   const aspect = event.posterAspect || defaultAspect(event.category);
   const { width, height } = intrinsicSize(aspect);
@@ -92,17 +93,23 @@ export function EventPosterArt({
       data-aspect={aspect}
       aria-hidden="true"
     >
-      <PosterImage
-        src={src}
-        fallbackSrc={local}
-        alt=""
-        className={styles.photo}
-        width={width}
-        height={height}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchPriority={priority ? 'high' : 'auto'}
-        decoding="async"
-      />
+      {realSrc ? (
+        <PosterImage
+          src={src}
+          fallbackSrc={local}
+          alt=""
+          className={styles.photo}
+          width={width}
+          height={height}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
+          decoding="async"
+        />
+      ) : (
+        // Sin foto propia: la ilustración neutra de la marca (como en las tarjetas y el carrito) y no una foto de
+        // concierto ajena a una obra de teatro o a un partido (auditoría 20-12).
+        <StageArt seed={event.slug || event.title} fade={false} className={styles.photo} />
+      )}
       {showDate && d && (
         <div className={styles.date}>
           <strong>{formatDayMonth(d).split(' ')[0]}</strong>

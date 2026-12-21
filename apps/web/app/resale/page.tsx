@@ -97,16 +97,29 @@ export default async function ResalePage() {
               }
             />
           ) : !listings.length ? (
-            <TicketState
-              kind="empty"
-              title="Sin listados activos"
-              body="Cuando alguien ponga un boleto en reventa aparecerá aquí con su precio y asiento."
-              action={
-                <Link href="/" className="bt-action">
-                  Explorar la cartelera
-                </Link>
-              }
-            />
+            <>
+              <TicketState
+                kind="empty"
+                title="Todavía no hay boletos en reventa"
+                body="Cuando alguien publique uno lo verás aquí con su precio y asiento."
+                action={
+                  <Link href="/resale/vender" className="bt-action">
+                    Vender mi boleto
+                  </Link>
+                }
+              />
+              <section className={styles.how} aria-labelledby="como-funciona">
+                <h3 id="como-funciona">Cómo funciona</h3>
+                <ol>
+                  <li>Publicas tu boleto con un precio dentro del tope del evento.</li>
+                  <li>Quien lo compra paga ese precio más un cargo por servicio.</li>
+                  <li>
+                    Tu QR deja de valer, el comprador recibe uno nuevo y a ti te depositan lo de la
+                    venta.
+                  </li>
+                </ol>
+              </section>
+            </>
           ) : (
             <ul className={styles.list}>
               {listings.map((l) => {

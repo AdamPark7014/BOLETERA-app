@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-type HomeSearch = { q?: string; city?: string };
+type HomeSearch = { q?: string; city?: string; cuenta?: string };
 
 async function load<T>(path: string, fallback: T): Promise<{ ok: boolean; value: T }> {
   try {
@@ -91,7 +91,7 @@ async function HomeContent({ q, city }: HomeSearch) {
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<HomeSearch> }) {
-  const { q, city } = await searchParams;
+  const { q, city, cuenta } = await searchParams;
   const query = q?.trim() || undefined;
   const place = city?.trim() || undefined;
 
@@ -99,6 +99,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Hom
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.home}>
+        {cuenta === 'eliminada' ? (
+          // Tras borrar la cuenta se llega aquí con ?cuenta=eliminada: antes no decía nada y quedaba la duda.
+          <p className={styles.notice} role="status">
+            Tu cuenta se eliminó y borramos tus datos personales. Gracias por haber usado Black
+            Ticket.
+          </p>
+        ) : null}
         <Suspense fallback={<HomeHeroSkeleton />}>
           <HomeContent q={query} city={place} />
         </Suspense>

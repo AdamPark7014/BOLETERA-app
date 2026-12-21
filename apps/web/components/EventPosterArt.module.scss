@@ -12,6 +12,8 @@
   width: 4.5rem;
   height: auto;
   flex-shrink: 0;
+  /* La foto llena toda la caja: sin esto, con otra proporción quedaba una franja negra abajo. */
+  background: var(--ink-sunken, #0b0907);
 }
 
 .md {

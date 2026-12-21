@@ -125,3 +125,13 @@
     color: var(--text-secondary);
   }
 }
+
+.loadingHint {
+  margin: 0;
+  min-height: 72px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text-secondary);
+  font: var(--body-sm);
+}

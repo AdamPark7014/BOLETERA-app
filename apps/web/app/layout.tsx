@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { SiteFooter } from '@/components/SiteFooter';
 import { BlackTicketRoot } from '@boletera/ui';
 import { TenantBrandProvider } from '@/components/TenantBrand';
@@ -13,6 +13,9 @@ import './globals.css';
 import { blackTicketFontVars } from './fonts';
 import { TrackingBootstrap } from '@/lib/tracking';
 
+// Next 16 pide el color de la barra del navegador en `viewport`, no en `metadata` (avisaba en cada página).
+export const viewport: Viewport = { themeColor: '#000000' };
+
 export async function generateMetadata(): Promise<Metadata> {
   const [tenant, origin] = await Promise.all([fetchTenantCurrent(), getSiteOrigin()]);
   const favicon = tenant.theme?.faviconUrl?.trim();
@@ -21,7 +24,6 @@ export async function generateMetadata(): Promise<Metadata> {
     title: `Black Ticket | Boletos oficiales`,
     description: `Compra boletos oficiales en ${tenant.name}: inventario real, mapa de asientos y pagos Banorte.`,
     manifest: '/manifest.webmanifest',
-    themeColor: '#000000',
     appleWebApp: {
       capable: true,
       title: 'Black Ticket',
@@ -62,6 +64,8 @@ export default async function RootLayout({
     <html
       lang="es"
       data-theme="light"
+      // Next 16 avisa en consola si hay scroll-behavior suave y falta este atributo (cambia el desplazamiento al navegar).
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       style={tenantThemeStyle(tenant.theme)}
     >

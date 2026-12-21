@@ -21,11 +21,15 @@ const TRADUCCIONES: { re: RegExp; es: string }[] = [
   { re: /unauthorized/i, es: 'Tu sesión terminó. Vuelve a entrar.' },
   { re: /forbidden/i, es: 'No tienes permiso para hacer esto.' },
   { re: /not found/i, es: 'No lo encontramos. Revisa los datos.' },
+  {
+    re: /fiscal profile|before stamping/i,
+    es: 'Todavía no se puede facturar esta compra: el organizador no ha configurado sus datos fiscales. Pídele la factura directamente.',
+  },
 ];
 
 /** Palabras que casi solo aparecen en inglés técnico; si hay una y ninguna en español, no se muestra tal cual. */
 const INGLES =
-  /\b(the|is|are|was|must|should|invalid|expired|failed|error|already|cannot|required|bad request|internal server)\b/i;
+  /\b(the|is|are|was|must|should|invalid|expired|failed|error|already|cannot|required|bad request|internal server|configure|before|profile|stamping|please|your|unable|missing|this|that|from|with|not)\b/i;
 const ESPANOL =
   /[áéíóúñ¿¡]|\b(el|la|los|las|tu|tus|ese|esa|este|esta|ya|no|con|para|por|un|una|de|del|al|solo|debe|escribe|revisa|inicia|entra)\b/i;
 

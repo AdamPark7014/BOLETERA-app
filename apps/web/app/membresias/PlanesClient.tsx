@@ -146,7 +146,7 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
                     ) : null}
                   </span>
                   {b.redemptionLimit != null ? (
-                    <span className={purchase.mono}>
+                    <span className={styles.uses}>
                       {b.redemptionLimit} {b.redemptionLimit === 1 ? 'uso' : 'usos'}
                     </span>
                   ) : null}

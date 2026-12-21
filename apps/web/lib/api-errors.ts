@@ -8,6 +8,8 @@
  * una frase y a una acción concreta.
  */
 
+import { mensajeEnEspanol } from './api-message';
+
 export type ApiErrorKind =
   | 'validation' // 400 — el cuerpo o los datos del formulario
   | 'credential' // 401/403 — falta credencial o el método no está permitido
@@ -81,6 +83,19 @@ export async function readApiError(
   const staleHold = STALE_HOLD_PATTERNS.some((re) => re.test(raw));
 
   if (res.status === 409 || staleHold) {
+    // Un 409 no siempre es «se perdieron los asientos»: membresías, abonos y reventa también lo usan («Ya tienes este
+    // plan vigente…», «Alguien más está pagando este boleto…»). Si el servidor explicó el caso en español y no es un
+    // hold vencido, se muestra su mensaje; si viene vacío o en inglés, queda el aviso de asientos de siempre.
+    const serverText = !staleHold && raw ? mensajeEnEspanol(raw, '') : '';
+    if (serverText) {
+      return {
+        status: res.status,
+        kind: 'conflict',
+        needsNewHold: /asiento|lugar|reserva|apartad/i.test(serverText),
+        raw,
+        message: serverText,
+      };
+    }
     return {
       status: res.status,
       kind: 'conflict',

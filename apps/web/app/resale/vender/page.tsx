@@ -182,6 +182,11 @@ export default function ResaleSellPage() {
                 </label>
               ))}
             </fieldset>
+          ) : mine === null ? (
+            // Mientras llegan tus boletos no se enseña el campo del código: aparecía y se cambiaba por la lista.
+            <p role="status" aria-live="polite" className={styles.loadingHint}>
+              Buscando tus boletos…
+            </p>
           ) : (
             <Field
               id="ticket-code"

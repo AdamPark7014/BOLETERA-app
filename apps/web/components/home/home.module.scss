@@ -13,6 +13,18 @@
   padding-bottom: 48px;
 }
 
+// Aviso corto al volver de eliminar la cuenta (?cuenta=eliminada).
+.notice {
+  width: calc(100% - 32px);
+  max-width: 1200px;
+  margin: 16px auto 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--card, #1c1c1c);
+  color: var(--text);
+  font: var(--body-sm);
+}
+
 .kicker {
   @include bt.kicker;
 }

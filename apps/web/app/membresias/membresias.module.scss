@@ -30,7 +30,7 @@
   border-radius: var(--r-l);
   cursor: pointer;
 
-  min-height: 150px;
+  // Sin alto mínimo: con una descripción corta dejaba un hueco vacío debajo del texto (auditoría 20-12).
   padding: 20px;
   border-radius: 18px;
 
@@ -75,6 +75,15 @@
 .planText {
   color: var(--text-secondary);
   font: var(--body-sm);
+}
+
+// «2 usos»: letra de la marca con números tabulares, no la monoespaciada de los códigos.
+.uses {
+  flex: none;
+  color: var(--text-secondary);
+  font: var(--body-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .benefit {
