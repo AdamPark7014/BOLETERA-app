@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -475,7 +476,11 @@ internal fun V4HojaAlta(
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
             BarrasDeLaVentanaDeHoja(oscura = c.oscuro)
-            Column(Modifier.fillMaxWidth()) {
+            // La hoja nunca sube bajo la barra de estado: su alto tope deja libre la barra y un respiro (antes el título se encimaba a la hora).
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val barra = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+            val tope = (maxHeight - barra - 28.dp).coerceAtLeast(240.dp)
+            Column(Modifier.fillMaxWidth().heightIn(max = tope)) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.Top,
@@ -511,6 +516,7 @@ internal fun V4HojaAlta(
                 } else {
                     Spacer(Modifier.navigationBarsPadding())
                 }
+            }
             }
         }
     }
