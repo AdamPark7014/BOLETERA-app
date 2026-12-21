@@ -75,6 +75,24 @@ extension CapturasUITests {
         return "LIENZO NEGRO O LISO (\(ultima))"
     }
 
+    /// Sube la ficha hasta que el centro del lienzo 3D quede entre el encabezado y el pie de compra. Al pasar de «Plano» a «3D» la ficha
+    /// vuelve arriba y el lienzo queda bajo el pie: la corrida 50711465948 fotografió el héroe del evento y solo 200 pt del visor.
+    func traerLienzoALaVista(_ visor: XCUIElement) {
+        for _ in 0..<6 {
+            guard visor.exists else { return }
+            let marco = visor.frame
+            let techo = techoDelPieDeCompra()
+            if marco.midY > techo - 70 {
+                deslizarArriba(0.3)
+            } else if marco.midY < 170 {
+                deslizarAbajo(0.2)
+            } else {
+                return
+            }
+            pausa(0.7)
+        }
+    }
+
     // MARK: - Comprador: la ficha de arriba a abajo
 
     /// La ficha del evento con mapa (Gala en el Foro) ya abierta: arriba, a media altura y al final.

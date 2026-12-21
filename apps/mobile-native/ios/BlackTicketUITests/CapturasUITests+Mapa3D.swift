@@ -42,7 +42,7 @@ extension CapturasUITests {
         let limite = Date().addingTimeInterval(30)
         while esqueleto.exists && Date() < limite { pausa(1) }
         pausa(6)   // deja que la escena dibuje el recinto
-        _ = desplazarHasta(visor, maximo: 4)
+        traerLienzoALaVista(visor)
         // Ronda 1: un lienzo negro no es una captura del 3D; se espera a que dibuje y la nota dice lo medido.
         let notaDelLienzo = esperarLienzoDibujado(visor, nombre: "mapa-3d")
         capturar("mapa-3d", nota: "vista general del recinto en 3D dentro de la ficha; \(notaDelLienzo)")
