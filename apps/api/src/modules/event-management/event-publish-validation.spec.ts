@@ -99,6 +99,63 @@ describe('buildEventPublishValidation (micro A)', () => {
     expect(result.checks.find((c) => c.id === 'sales_window')?.status).toBe('blocker');
   });
 
+  it('los textos para el administrador no traen nombres de campos ni jerga de programador', () => {
+    const uno = buildEventPublishValidation(
+      baseInput({
+        map: {
+          sectionCount: 2,
+          seatCount: 100,
+          geometryErrors: 1,
+          geometryWarnings: 0,
+          layoutPublishStatus: 'PUBLISHED',
+        },
+        capacityMatch: { declared: 80, mapSeats: 100, matches: false, hasExplanation: false },
+      })
+    );
+    const mapa = uno.checks.find((c) => c.id === 'map');
+    expect(mapa?.status).toBe('blocker');
+    expect(mapa?.message).toBe('El mapa tiene 1 problema por corregir.');
+    const varios = buildEventPublishValidation(
+      baseInput({
+        map: {
+          sectionCount: 2,
+          seatCount: 100,
+          geometryErrors: 3,
+          geometryWarnings: 0,
+          layoutPublishStatus: 'PUBLISHED',
+        },
+      })
+    );
+    expect(varios.checks.find((c) => c.id === 'map')?.message).toBe(
+      'El mapa tiene 3 problemas por corregir.'
+    );
+    const avisos = buildEventPublishValidation(
+      baseInput({
+        map: {
+          sectionCount: 2,
+          seatCount: 100,
+          geometryErrors: 0,
+          geometryWarnings: 1,
+          layoutPublishStatus: 'PUBLISHED',
+        },
+      })
+    );
+    expect(avisos.checks.find((c) => c.id === 'map')?.message).toBe(
+      '100 asientos · 1 aviso en el mapa.'
+    );
+
+    const textos = [...uno.checks, ...varios.checks, ...avisos.checks].flatMap((c) => [
+      c.message,
+      c.detail,
+      c.action?.label,
+      c.action?.detail,
+    ]);
+    const jerga = /capacityExplanation|totalCapacity|PATCH|error\(es\)|aviso\(s\)|geometr/i;
+    for (const texto of textos) {
+      if (texto) expect(texto).not.toMatch(jerga);
+    }
+  });
+
   it('hasCapacityExplanation exige 20 caracteres', () => {
     expect(hasCapacityExplanation(null)).toBe(false);
     expect(hasCapacityExplanation({ capacityExplanation: 'corto' })).toBe(false);

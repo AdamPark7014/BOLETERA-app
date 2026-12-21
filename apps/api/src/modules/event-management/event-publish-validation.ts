@@ -159,8 +159,10 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'map',
         'Mapa de asientos',
         'blocker',
-        `${input.map.geometryErrors} error(es) de geometría en el mapa.`,
-        'Corrígelos en el panel Validación del editor de mapa.'
+        input.map.geometryErrors === 1
+          ? 'El mapa tiene 1 problema por corregir.'
+          : `El mapa tiene ${input.map.geometryErrors} problemas por corregir.`,
+        'Ábrelo en el editor de mapa: el panel Validación dice cuál es y dónde está.'
       )
     );
   } else if (input.map.geometryWarnings > 0) {
@@ -169,7 +171,9 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'map',
         'Mapa de asientos',
         'warning',
-        `${input.map.seatCount.toLocaleString('es-MX')} asientos · ${input.map.geometryWarnings} aviso(s) de geometría.`,
+        `${input.map.seatCount.toLocaleString('es-MX')} asientos · ${
+          input.map.geometryWarnings === 1 ? '1 aviso' : `${input.map.geometryWarnings} avisos`
+        } en el mapa.`,
         input.map.layoutPublishStatus !== 'PUBLISHED'
           ? 'El layout del venue aún no está publicado.'
           : undefined
@@ -454,7 +458,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           {
             id: 'sync_capacity',
             label: `Igualar cupo al mapa (${seatsLabel} butacas)`,
-            detail: 'PATCH totalCapacity = asientos del mapa',
+            detail: 'El cupo del evento pasa a ser el número de butacas del mapa.',
           }
         )
       );
@@ -465,11 +469,11 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           'Cupo y aforo',
           'blocker',
           `El cupo declarado (${declaredLabel}) no coincide con las butacas del mapa (${seatsLabel}).`,
-          'Iguala el cupo al mapa, o escribe una explicación de al menos 20 caracteres (capacityExplanation) si el desfase es intencional.',
+          'Iguala el cupo al mapa, o escribe una explicación de al menos 20 caracteres si la diferencia es a propósito.',
           {
             id: 'sync_capacity',
             label: `Igualar cupo al mapa (${seatsLabel} butacas)`,
-            detail: 'PATCH totalCapacity = asientos del mapa',
+            detail: 'El cupo del evento pasa a ser el número de butacas del mapa.',
           }
         )
       );
