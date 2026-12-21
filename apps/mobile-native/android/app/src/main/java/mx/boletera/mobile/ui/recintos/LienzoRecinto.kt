@@ -228,7 +228,8 @@ fun LienzoRecinto(
             )
             // Rótulos: el nombre de cada zona en una etiqueta sobre su borde de arriba (fuera de las butacas, donde se lee), y el escenario.
             val estiloZona = Tipo.Etiqueta.copy(fontSize = 11.sp, lineHeight = 14.sp)
-            for (s in mapa.secciones) {
+            // Solo cuando el plano se toca o se mira grande: en la miniatura de la ficha los nombres taparían el dibujo.
+            for (s in (if (interactivo) mapa.secciones else emptyList())) {
                 val nombre = vista.nombres[s.id] ?: continue
                 val w = s.limites.ancho * camara.escala
                 if (w < 40f * d) continue
@@ -246,8 +247,16 @@ fun LienzoRecinto(
                 val altoEt = r.size.height + padY * 2
                 val x = mundoAPantallaX(camara, s.cx, ancho)
                 val yBorde = mundoAPantallaY(camara, s.limites.minY, alto)
-                val arriba = (yBorde - altoEt - 3f * d).coerceAtLeast(3f * d)
                 val izq = (x - anchoEt / 2f).coerceIn(3f * d, max(3f * d, ancho - anchoEt - 3f * d))
+                var arriba = (yBorde - altoEt - 3f * d).coerceAtLeast(3f * d)
+                // Si ahí está el escenario, la etiqueta baja al borde de la zona en vez de taparle el rótulo.
+                mapa.escenario?.let { e ->
+                    val ex = mundoAPantallaX(camara, e.x, ancho)
+                    val ey = mundoAPantallaY(camara, e.y, alto)
+                    val choca = izq < ex + e.ancho * camara.escala && izq + anchoEt > ex &&
+                        arriba < ey + e.fondo * camara.escala && arriba + altoEt > ey
+                    if (choca) arriba = yBorde + 3f * d
+                }
                 val forma = CornerRadius(altoEt / 2f)
                 drawRoundRect(if (elegida) c4.ink else c4.card.copy(alpha = 0.95f), Offset(izq, arriba), Size(anchoEt, altoEt), forma)
                 drawRoundRect(color.copy(alpha = 0.9f), Offset(izq, arriba), Size(anchoEt, altoEt), forma, style = Stroke(1.2f * d))

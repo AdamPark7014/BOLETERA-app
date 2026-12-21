@@ -1167,6 +1167,13 @@ def admin(p: Pantalla) -> None:
                     p.captura("recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
                     p.tocar_si_hay("Platea", **zona_kw)
                     time.sleep(1)
+                # Una zona de pie (Pista general): dice «40 de pie», no un cero (en teléfono de pie sus fichas se desplazan: solo si se alcanza).
+                p.volcar()
+                if (dos or ph) and p.tocar_si_hay("Pista general", **zona_kw):
+                    time.sleep(1)
+                    p.captura("recinto-zona-pie", ["De pie", "Cambiar nombre", "Color"], t=10, extra_espera=1)
+                    p.tocar_si_hay("Pista general", **zona_kw)
+                    time.sleep(1)
                 if p.tocar("Más acciones", t=8, campo="desc"):
                     p.captura("recinto-mas-acciones", ["Ver en 3D", "Bloquear lugares", "Publicación"], t=10)
                     if p.tocar("Armar otro mapa", t=8):
