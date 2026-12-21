@@ -1,0 +1,284 @@
+@use '../../_listas/base' as *;
+
+.lista {
+  padding: 0;
+  overflow: hidden;
+}
+
+.abono {
+  border-top: 1px solid var(--v4-line);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &[data-abierto='true'] {
+    box-shadow: inset 3px 0 0 var(--v4-gold-deep);
+  }
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 170px 150px 24px;
+  align-items: center;
+  gap: 12px 24px;
+  width: 100%;
+  min-height: 88px;
+  padding: 16px 24px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  @include foco;
+
+  &:hover {
+    background: var(--v4-sunk);
+  }
+
+  svg {
+    transition: transform 0.15s ease;
+  }
+
+  &[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    svg {
+      transition: none;
+    }
+  }
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr) 24px;
+    padding: 16px;
+
+    > :nth-child(2) {
+      grid-column: 1;
+      justify-self: start;
+    }
+
+    > :nth-child(3) {
+      grid-column: 1 / -1;
+    }
+
+    > :nth-child(4) {
+      grid-column: 1;
+    }
+
+    svg {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+}
+
+.nombre {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+
+  strong {
+    @include display(16px, 700, -0.03em);
+  }
+
+  span {
+    font-size: 14px;
+    color: var(--v4-tx-3);
+  }
+
+  b {
+    font-weight: 650;
+    color: var(--v4-tx-2);
+  }
+}
+
+.medidor {
+  width: 100%;
+}
+
+.precio {
+  text-align: right;
+  @include display(16px, 700, -0.03em);
+  font-variant-numeric: tabular-nums;
+
+  em {
+    font: 600 12px/1 var(--v4-f-text);
+    font-style: normal;
+    color: var(--v4-tx-3);
+    letter-spacing: 0;
+  }
+
+  @include tel {
+    text-align: left;
+  }
+}
+
+.formulario {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  padding: 8px 24px 32px;
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 16px 24px;
+  }
+}
+
+.ancho {
+  grid-column: 1 / -1;
+}
+
+.vendidos {
+  @include display(24px, 700, -0.04em);
+
+  em {
+    font: 400 14px/1 var(--v4-f-text);
+    font-style: normal;
+    color: var(--v4-tx-3);
+    letter-spacing: 0;
+  }
+}
+
+.interruptor {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+
+  input:focus-visible + .pista {
+    outline: 2px solid var(--v4-tx);
+    outline-offset: 2px;
+  }
+
+  input:disabled + .pista {
+    opacity: 0.5;
+  }
+}
+
+.pista {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--v4-line-2);
+  transition: background 0.15s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s ease;
+  }
+
+  input:checked + & {
+    background: var(--v4-ok);
+  }
+
+  input:checked + &::after {
+    transform: translateX(20px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &::after {
+      transition: none;
+    }
+  }
+}
+
+.selector {
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 4px 16px;
+    border: 1px solid var(--v4-line-2);
+    border-radius: var(--v4-r-md);
+    background: var(--v4-card);
+    list-style: none;
+    cursor: pointer;
+    @include foco;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  &[open] summary svg {
+    transform: rotate(180deg);
+  }
+}
+
+.opciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+  margin-top: 8px;
+  padding: 8px 16px;
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.opcion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  font-size: 14px;
+  cursor: pointer;
+
+  input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--v4-gold-deep);
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.pieAviso {
+  padding: 0 24px 16px;
+
+  @include tel {
+    padding: 0 16px 16px;
+  }
+}
+
+.formularioDialogo {
+  display: grid;
+  gap: 16px;
+}
+
+.mal {
+  color: var(--v4-bad);
+}

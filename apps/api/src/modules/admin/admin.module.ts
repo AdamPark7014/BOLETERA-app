@@ -9,6 +9,8 @@ import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
+import { ResaleListingsController } from './resale-listings.controller';
+import { ResaleListingsService } from './resale-listings.service';
 
 @Module({
   imports: [
@@ -19,7 +21,7 @@ import { CustomersService } from './customers.service';
     ResaleModule,
     InventoryModule,
   ],
-  controllers: [AdminController, CustomersController],
-  providers: [AdminService, CustomersService],
+  controllers: [AdminController, CustomersController, ResaleListingsController],
+  providers: [AdminService, CustomersService, ResaleListingsService],
 })
 export class AdminModule {}

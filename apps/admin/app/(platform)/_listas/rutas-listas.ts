@@ -8,4 +8,8 @@ export const RUTAS_V5_LISTAS: readonly string[] = [
   '/dinero/reembolsos',
   '/staff',
   '/campaigns',
+  '/resale',
+  '/resale/payouts',
+  '/memberships',
+  '/season',
 ];

@@ -1,0 +1,90 @@
+@use '../../_listas/base' as *;
+
+.pestanas {
+  padding: 24px;
+  overflow-x: auto;
+
+  @include tel {
+    padding: 16px;
+  }
+}
+
+.evento {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+
+  strong {
+    font: 650 14px/1.3 var(--v4-f-text);
+  }
+
+  span {
+    font-size: 12px;
+    color: var(--v4-tx-3);
+  }
+}
+
+.sobre {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.enlace {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pie {
+  margin: 0;
+  padding: 16px 24px;
+  border-top: 1px solid var(--v4-line);
+  font-size: 14px;
+  color: var(--v4-tx-3);
+}
+
+// Teléfono: cada anuncio es una tarjeta de tres renglones (evento y estado, original y pedido, sobreprecio y ofertas).
+@include tel {
+  .celdaEvento {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .celdaEstado {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .celdaOriginal {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+    margin-top: 8px;
+  }
+
+  .celdaPedido {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 8px;
+  }
+
+  .celdaSobre {
+    grid-column: 1;
+    grid-row: 3;
+    text-align: left;
+
+    .sobre {
+      justify-content: flex-start;
+      flex-direction: row-reverse;
+    }
+  }
+
+  .celdaOfertas {
+    grid-column: 2;
+    grid-row: 3;
+    text-align: right;
+  }
+}

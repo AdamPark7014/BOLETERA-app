@@ -7,7 +7,7 @@ import type {
   MembershipRetentionPoint,
 } from '@/lib/queries/memberships';
 import type { BadgeTone } from '@boletera/ui';
-import { normalizeRate, safeRatio, toCents, type Cents } from './money';
+import { normalizeRate, safeRatio, toCents, type Cents } from './money.ts';
 
 export type PlanStatus = 'active' | 'inactive' | 'full';
 export type StatusFilter = 'all' | PlanStatus;
@@ -116,10 +116,18 @@ export function computeMembershipKpis(
   };
 }
 
+/** A dónde lleva el enlace de cada aviso de «Atención». */
+export type AlertTarget = 'renewals' | 'full' | 'inactive' | 'benefits';
+
 export type MembershipAlert = {
   id: string;
   tone: BadgeTone;
   text: string;
+  /** Cuántos casos junta el aviso. */
+  count: number;
+  target: AlertTarget;
+  /** «Ver las 12», «Ver el plan»… */
+  action: string;
 };
 
 export function buildMembershipAlerts(
@@ -143,35 +151,51 @@ export function buildMembershipAlerts(
     items.push({
       id: 'overdue',
       tone: 'danger',
-      text: `${overdue.length} renovación${overdue.length === 1 ? '' : 'es'} vencida${overdue.length === 1 ? '' : 's'}. Prioriza retención.`,
+      text:
+        overdue.length === 1 ? '1 renovación vencida' : `${overdue.length} renovaciones vencidas`,
+      count: overdue.length,
+      target: 'renewals',
+      action: overdue.length === 1 ? 'Verla' : `Ver las ${overdue.length}`,
     });
   }
   if (due.length > 0) {
     items.push({
       id: 'due',
       tone: 'warning',
-      text: `${due.length} renovación${due.length === 1 ? '' : 'es'} por vencer. Activa recordatorios.`,
+      text: due.length === 1 ? '1 renovación por vencer' : `${due.length} renovaciones por vencer`,
+      count: due.length,
+      target: 'renewals',
+      action: due.length === 1 ? 'Verla' : `Ver las ${due.length}`,
     });
   }
   if (full.length > 0) {
     items.push({
       id: 'full',
       tone: 'warning',
-      text: `${full.length} plan${full.length === 1 ? '' : 'es'} sin cupo. Evalúa ampliar inventario.`,
+      text: `${full.length} plan${full.length === 1 ? '' : 'es'} sin cupo`,
+      count: full.length,
+      target: 'full',
+      action: full.length === 1 ? 'Ver el plan' : `Ver los ${full.length}`,
     });
   }
   if (lowUsage.length > 0) {
     items.push({
       id: 'low-usage',
       tone: 'info',
-      text: `${lowUsage.length === 1 ? 'Un beneficio casi no se usa' : `${lowUsage.length} beneficios casi no se usan`}: lo canjea menos del 15 % de los miembros.`,
+      text: `${lowUsage.length === 1 ? 'Un beneficio casi no se usa' : `${lowUsage.length} beneficios casi no se usan`}: lo canjea menos del 15 % de los miembros`,
+      count: lowUsage.length,
+      target: 'benefits',
+      action: 'Ver beneficios',
     });
   }
   if (inactive.length > 0) {
     items.push({
       id: 'inactive',
       tone: 'neutral',
-      text: `${inactive.length} plan${inactive.length === 1 ? '' : 'es'} inactivo${inactive.length === 1 ? '' : 's'} fuera de venta.`,
+      text: `${inactive.length} plan${inactive.length === 1 ? '' : 'es'} inactivo${inactive.length === 1 ? '' : 's'} fuera de venta`,
+      count: inactive.length,
+      target: 'inactive',
+      action: inactive.length === 1 ? 'Ver el plan' : `Ver los ${inactive.length}`,
     });
   }
   return items;
