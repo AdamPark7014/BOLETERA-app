@@ -49,7 +49,7 @@ export function LoQueViene({ proximos }: { proximos: NonNullable<InicioDatos['pr
                   />
                 </span>
                 <span className={styles.mzTx}>
-                  <span className={styles.pCat}>{f.categoria}</span>
+                  {f.categoria ? <span className={styles.pCat}>{f.categoria}</span> : null}
                   <b>{f.titulo}</b>
                   <span className={styles.wM}>
                     {[

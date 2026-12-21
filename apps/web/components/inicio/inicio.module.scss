@@ -1506,9 +1506,12 @@
     transform 0.5s var(--bt-ease),
     box-shadow 0.5s;
 
+  // Con la imagen de siempre, la altura sale del contenido: foto 4:3 y debajo el texto completo, sin cortar el precio ni la flecha.
   &[data-legado] {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
+    aspect-ratio: auto;
 
     &::before {
       display: none;
@@ -1580,8 +1583,8 @@
     position: relative;
     inset: auto;
     z-index: 0;
-    flex: 1 1 auto;
-    min-height: 120px;
+    flex: 1 0 auto;
+    aspect-ratio: 4 / 3;
     overflow: hidden;
 
     picture,
@@ -1626,31 +1629,6 @@
   }
 }
 
-.pChip {
-  position: absolute;
-  top: 18px;
-  left: 18px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: rgb(10 10 14 / 50%);
-  border: 1px solid rgb(255 255 255 / 22%);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  font: 600 14px / 1 var(--bt-f-u);
-  letter-spacing: 0.03em;
-
-  em {
-    font-style: normal;
-    font-weight: 500;
-    opacity: 0.85;
-  }
-}
-
 .pEstado {
   position: absolute;
   top: 18px;
@@ -1669,6 +1647,11 @@
   color: rgb(255 226 176);
 }
 
+.pEstado[data-lado='izq'] {
+  right: auto;
+  left: 18px;
+}
+
 .pEstadoAgotado {
   background: rgb(10 10 14 / 62%);
   border-color: rgb(255 255 255 / 34%);
@@ -1683,10 +1666,24 @@
 }
 
 .pCat {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
   margin-bottom: 12px;
   font: 600 14px / 1.2 var(--bt-f-u);
   color: oklch(0.86 0.08 var(--ev-h));
+}
+
+// La fecha y la hora van en el texto, nunca sobre la foto: así no tapan la cara de quien actúa.
+.pCuando {
+  color: rgb(255 255 255 / 94%);
+}
+
+.pCatTx::before {
+  content: '·';
+  margin-right: 8px;
+  color: rgb(255 255 255 / 55%);
 }
 
 .pBd h3 {
@@ -1696,7 +1693,7 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   padding-bottom: 0.06em;
@@ -1770,8 +1767,11 @@
   padding-bottom: 72px;
 }
 
-// Celda de la rejilla: todas arrancan en la misma línea; el vaivén baja solo el cartel de adentro.
+// Celda de la rejilla: todas arrancan en la misma línea; el vaivén baja solo el cartel de adentro. El cartel llena la
+// celda: los de una fila miden lo mismo aunque uno tenga más texto.
 .pCelda {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
@@ -2991,7 +2991,7 @@
     max-width: none;
     gap: 16px;
     margin-inline: calc(var(--bt-gut) * -1);
-    padding: 0 var(--bt-gut) 36px;
+    padding: 0 var(--bt-gut) 20px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--bt-gut);
@@ -3014,28 +3014,39 @@
     aspect-ratio: 16 / 17;
     box-shadow: 0 10px 14px -10px rgb(10 10 14 / 50%);
 
+    &[data-legado] {
+      aspect-ratio: auto;
+    }
+
+    // El texto va compacto: la tira completa mide menos de la mitad del alto de la pantalla (un carrusel más alto se
+    // desliza sin querer al bajar la página) y aun así el precio y la flecha salen enteros.
     .pBd {
-      padding: 16px 16px 16px;
+      padding: 14px 16px;
+    }
+
+    .pCat {
+      margin-bottom: 6px;
+    }
+
+    .pBd p {
+      margin-top: 4px;
     }
 
     .pFt {
-      margin-top: 8px;
-      padding-top: 8px;
+      margin-top: 4px;
+      padding-top: 6px;
     }
     scroll-snap-align: start;
-  }
-
-  .pChip {
-    top: 14px;
-    left: 14px;
-    height: 32px;
-    padding: 0 12px;
-    font-size: 14px;
   }
 
   .pEstado {
     top: 14px;
     right: 14px;
+
+    &[data-lado='izq'] {
+      right: auto;
+      left: 14px;
+    }
   }
 
   .band3d {
@@ -3290,7 +3301,7 @@
     inset: auto;
     flex: 1 1 auto;
     width: 100%;
-    min-height: clamp(220px, calc(100svh - 560px), 300px);
+    min-height: clamp(176px, calc(100svh - 600px), 260px);
     aspect-ratio: auto;
     transform: none;
     translate: none;
@@ -3340,6 +3351,38 @@
 
   .chapters {
     bottom: 28px;
+  }
+}
+
+// Teléfono de poca altura (de 700 a 800 px, como 360×740): el héroe se compacta para que el buscador quepa entero sobre la
+// barra inferior. Se quita la insignia de «lugares disponibles» cuando no avisa nada (con pocos lugares o agotado se queda).
+@media (max-width: 720px) and (min-height: 700px) and (max-height: 800px) {
+  .hero {
+    min-height: max(calc(100svh - 168px), 520px);
+  }
+
+  .plate {
+    min-height: 176px;
+  }
+
+  .price .avail:not(.availWarn):not(.availOut) {
+    display: none;
+  }
+
+  .buy .btn {
+    height: 48px;
+  }
+
+  .info {
+    padding-bottom: 76px;
+  }
+}
+
+// Todavía más bajo (iPhone SE y parecidos): no cabe junto al héroe, así que el buscador baja entero debajo de la barra en
+// vez de quedar a medias.
+@media (max-width: 720px) and (min-height: 561px) and (max-height: 699px) {
+  .hero {
+    min-height: calc(100svh + 24px);
   }
 }
 

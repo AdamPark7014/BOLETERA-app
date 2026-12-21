@@ -8,10 +8,15 @@ import styles from './inicio.module.scss';
 
 type Vars = React.CSSProperties & Record<`--${string}`, string | number>;
 
-/** Cartel 4:5 de un evento: foto completa, fecha, título, lugar y precio final. */
+/**
+ * Cartel de un evento: la foto arriba (4:3 o más) y debajo la fecha, la categoría si el título no la dice, el título, el
+ * lugar y el precio final. La fecha va en el texto, no en un chip sobre la foto; solo el estado («Agotado», «Últimos»)
+ * queda en la esquina contraria a la cara de quien actúa.
+ */
 export function Cartel({ c, oculto }: { c: CartelEvento; oculto?: string }) {
   const t = textos();
   const foco = focoCss(c.foto, 'card');
+  const ladoEstado = foco && Number.parseFloat(foco.x) > 55 ? 'izq' : 'der';
   const vars: Vars = {
     '--ev-h': c.tono.h,
     '--k': c.tono.k,
@@ -51,19 +56,23 @@ export function Cartel({ c, oculto }: { c: CartelEvento; oculto?: string }) {
             </div>
           ) : null}
         </div>
-        <span className={styles.pChip}>
-          {c.fecha.chip}
-          <em>{c.fecha.hora}</em>
-        </span>
         {c.estado ? (
-          <span className={`${styles.pEstado} ${c.agotado ? styles.pEstadoAgotado : ''}`}>
+          <span
+            className={`${styles.pEstado} ${c.agotado ? styles.pEstadoAgotado : ''}`}
+            data-lado={ladoEstado}
+          >
             {c.estado.etiqueta}
           </span>
         ) : null}
         <div className={styles.pBd}>
-          <span className={styles.pCat}>{c.categoria}</span>
+          <span className={styles.pCat}>
+            <span className={styles.pCuando}>
+              {c.fecha.chip} · {c.fecha.hora}&nbsp;h
+            </span>
+            {c.categoria ? <span className={styles.pCatTx}>{c.categoria}</span> : null}
+          </span>
           <h3>{c.titulo}</h3>
-          <p>{c.lugar || `${c.fecha.hora}\u00A0h`}</p>
+          {c.lugar ? <p>{c.lugar}</p> : null}
           <div className={styles.pFt}>
             {c.precio ? (
               <span>

@@ -126,9 +126,11 @@ function Diapositiva({
       </div>
 
       <div className={`${styles.info} ${styles.depth}`} style={{ '--d': 8 } as Vars}>
-        <p className={styles.eyebrow}>
-          <span className={styles.pillc}>{d.categoria}</span>
-        </p>
+        {d.categoria ? (
+          <p className={styles.eyebrow}>
+            <span className={styles.pillc}>{d.categoria}</span>
+          </p>
+        ) : null}
         <Titulo
           className={styles.title}
           data-largo={largo}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   armarInicio,
+  categoriaEnTitulo,
   disponibilidadDe,
   elegirDestacados,
   membresiaDe,
@@ -79,6 +80,21 @@ const armar = (eventos: EventoInicio[] | null, extra = {}) =>
   });
 
 // ------------------------------------------------------------------ título
+
+test('la categoría que ya está en el título no se repite', () => {
+  assert.equal(categoriaEnTitulo('Comedia', 'Comedia Abierta'), true);
+  assert.equal(
+    categoriaEnTitulo('Comedia · Stand-up', 'Noche de Comedia en el Metropolitano'),
+    true
+  );
+  assert.equal(categoriaEnTitulo('Festivales', 'Festival de Verano MTY'), true);
+  assert.equal(categoriaEnTitulo('Teatro', 'Obra clásica — Teatro Degollado'), true);
+  assert.equal(categoriaEnTitulo('Música', 'Gran Gala Sinfónica'), false);
+  assert.equal(categoriaEnTitulo('Festival', 'Open Air Fest'), false);
+  // El género que va después del « · » no cuenta: solo la categoría.
+  assert.equal(categoriaEnTitulo('Música · Rock', 'Rock en tu idioma'), false);
+  assert.equal(categoriaEnTitulo('', 'Cualquier cosa'), false);
+});
 
 test('el título se parte en nombre chico, palabra grande y subtítulo', () => {
   assert.deepEqual(partirTitulo('Daniel Boaventura · En Casa Tour'), {

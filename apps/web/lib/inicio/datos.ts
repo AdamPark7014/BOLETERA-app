@@ -96,6 +96,29 @@ export function etiquetaCategoria(ev: Pick<EventoInicio, 'category' | 'genre'>):
   return genero ? `${base} · ${genero}` : base;
 }
 
+/** La etiqueta de categoría para mostrar; vacía cuando el título ya la dice, para no repetirla. */
+function categoriaVisible(ev: Pick<EventoInicio, 'category' | 'genre' | 'title'>): string {
+  const etiqueta = etiquetaCategoria(ev);
+  return categoriaEnTitulo(etiqueta, ev.title) ? '' : etiqueta;
+}
+
+/**
+ * `true` si la categoría ya se lee en el título («Comedia» en «Comedia Abierta», «Festival» en «Festival de Verano»):
+ * entonces no se repite en un chip ni en la línea de arriba. Solo cuenta la categoría, no el género que va después del « · ».
+ */
+export function categoriaEnTitulo(categoria: string, titulo: string): boolean {
+  const palabras = (s: string) =>
+    plegar(s)
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+  const enTitulo = palabras(titulo);
+  const principal = categoria.split(' · ')[0] ?? categoria;
+  return palabras(principal).some(
+    (c) =>
+      c.length >= 4 && enTitulo.some((w) => w.startsWith(c) || (w.length >= 5 && c.startsWith(w)))
+  );
+}
+
 /** Suma de lugares de las ofertas vigentes; `null` en `restante` si la API no los cuenta todos. */
 export function disponibilidadDe(offers?: OfertaInicio[] | null): Disponibilidad {
   if (!offers || offers.length === 0) return null;
@@ -152,7 +175,7 @@ export function cartelDe(ev: EventoInicio, ahora: Date, t: Textos = textos()): C
     slug: ev.slug,
     href: `/events/${ev.slug}`,
     titulo: ev.title,
-    categoria: etiquetaCategoria(ev),
+    categoria: categoriaVisible(ev),
     claveCategoria: ev.category ?? 'OTHER',
     fecha: {
       chip: esHoy ? t.hoy : `${p.diaSem} ${p.dia}`,
@@ -193,7 +216,7 @@ export function destacadoDe(ev: EventoInicio, ahora: Date, t: Textos = textos())
     hrefRecinto: ev.venue?.name && !agotado ? `/events/${ev.slug}#zonas-title` : null,
     titulo: partirTitulo(ev.title),
     tituloCompleto: ev.title,
-    categoria: etiquetaCategoria(ev),
+    categoria: categoriaVisible(ev),
     fecha: {
       diaSem: p.diaSem,
       dia: p.dia,

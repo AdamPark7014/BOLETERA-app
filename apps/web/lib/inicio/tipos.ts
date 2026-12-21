@@ -109,6 +109,7 @@ export type Cartel = {
   slug: string;
   href: string;
   titulo: string;
+  /** Vacía cuando el título ya dice la categoría («Comedia» en «Comedia Abierta»): no se repite. */
   categoria: string;
   claveCategoria: string;
   fecha: { chip: string; hora: string; esHoy: boolean; dia: string; iso: string };
@@ -142,6 +143,7 @@ export type Destacado = {
   hrefRecinto: string | null;
   titulo: TituloPartido;
   tituloCompleto: string;
+  /** Vacía cuando el título ya dice la categoría: no se repite en el chip. */
   categoria: string;
   fecha: {
     diaSem: string;
