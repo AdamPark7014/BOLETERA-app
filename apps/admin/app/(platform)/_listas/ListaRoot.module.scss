@@ -17,6 +17,11 @@
 .root[data-v4] {
   // Borde de los campos de texto con 3:1 contra la tarjeta (WCAG 1.4.11): se ve dónde se escribe.
   --lista-campo: #8b8b96;
+}
+
+// Solo en tema claro: ajustes de contraste sobre los tokens del sistema. En oscuro valen los del sistema (`v4.scss`);
+// si estos dos valores se aplicaran también de noche, la pista de las barras, los chips y los contadores saldrían blancos.
+.root[data-v4]:not([data-v4-theme='dark']) {
   // El verde de estado del sistema (#138a58) queda en 4.37:1 sobre blanco: en las listas va un paso más hondo.
   --v4-ok: #0f7a4c;
   // El gris de contadores y fines de semana: un punto más claro para que el texto gris llegue a 4.5:1 encima.
@@ -42,5 +47,4 @@
 
 .root[data-v4][data-v4-theme='dark'] {
   --lista-campo: #7c7c88;
-  --v4-ok: #4cc38a;
 }

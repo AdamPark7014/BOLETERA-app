@@ -323,7 +323,12 @@ export function OrdenesLista({
               : `Mostrando ${cuenta(Math.min(visibles, filas.length))}${total != null ? ` de ${cuenta(total)}` : hayMas ? '+' : ''}`}
           </span>
           {quedan ? (
-            <V4Button variant="secondary" disabled={cargandoMas} onClick={onVerMas}>
+            <V4Button
+              variant="secondary"
+              className={s.verMasOrdenes}
+              disabled={cargandoMas}
+              onClick={onVerMas}
+            >
               {cargandoMas ? 'Cargando…' : 'Ver más órdenes'}
             </V4Button>
           ) : null}

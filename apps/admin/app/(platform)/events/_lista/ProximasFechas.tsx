@@ -27,16 +27,25 @@ const LARGO_MES: Record<string, string> = {
  * «Próximas fechas»: hasta 28 días desde hoy con la portada de cada evento (anillo con su color), «+N» si hay varios el
  * mismo día y, al final, cuántos quedan después. Toda la tira es de eventos reales; un día sin eventos no se inventa nada.
  * Cuántos días se ven depende del ancho que hay (28, 21, 14 o 7): la tira no se desliza de lado salvo en el teléfono,
- * donde sí es una tira de un renglón que se arrastra con el dedo.
+ * donde son 12 días (10 a 360 px) en un renglón que se arrastra con el dedo, de seis en seis (cinco en cinco) fechas completas.
  */
 export function ProximasFechas({ proximos, hoy }: { proximos: readonly Evento[]; hoy: string }) {
   const caja = useRef<HTMLDivElement>(null);
   const [n, setN] = useState(28);
+  const [celda, setCelda] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = caja.current;
     if (!el) return;
     const medir = () => {
-      if (window.matchMedia('(max-width: 720px)').matches) return setN(14);
+      if (window.matchMedia('(max-width: 720px)').matches) {
+        // Fechas completas por pantalla, nunca una a medias: seis si cada una llega a 44 px (con 8 px entre sí) y, si no
+        // (360 px), cinco. La siguiente empieza justo en el borde, fuera de la vista.
+        const util = el.clientWidth - 16;
+        const k = (util - 5 * 8) / 6 >= 44 ? 6 : 5;
+        setCelda(Math.floor(((util - (k - 1) * 8) / k) * 100) / 100);
+        return setN(k * 2);
+      }
+      setCelda(null);
       const celda = window.matchMedia('(pointer: coarse)').matches ? 52 : 38;
       const cabe = Math.floor((el.clientWidth - 16 - 92) / celda);
       setN(cabe >= 28 ? 28 : cabe >= 21 ? 21 : cabe >= 14 ? 14 : 7);
@@ -61,7 +70,10 @@ export function ProximasFechas({ proximos, hoy }: { proximos: readonly Evento[];
           className={s.tira}
           role="list"
           aria-label={`Próximos ${n} días`}
-          style={{ ['--n' as string]: n }}
+          style={{
+            ['--n' as string]: n,
+            ['--celda' as string]: celda ? `${celda}px` : undefined,
+          }}
         >
           {tira.dias.map((d, i) => {
             const primero = d.eventos[0];
@@ -96,14 +108,12 @@ export function ProximasFechas({ proximos, hoy }: { proximos: readonly Evento[];
                       />
                     </span>
                     {extra > 0 ? (
-                      <span className={s.mas} aria-hidden="true">
-                        +{extra}
-                      </span>
+                      <span className={s.mas} aria-hidden="true" data-n={extra} />
                     ) : null}
                   </span>
                 ) : null}
                 <b>{d.dia}</b>
-                {d.esHoy ? <small aria-hidden="true">HOY</small> : null}
+                {d.esHoy ? <small className={s.hoyMarca} aria-hidden="true" /> : null}
               </>
             );
             return (

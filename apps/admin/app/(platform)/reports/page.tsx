@@ -262,7 +262,12 @@ function ReportesBody() {
         subtitulo="Corte de venta por canal y salida de público"
         accion={
           orgId && puedeVentas ? (
-            <V4Button variant="primary" disabled={exportando} onClick={() => void exportar()}>
+            <V4Button
+              variant="secondary"
+              className={s.csv}
+              disabled={exportando}
+              onClick={() => void exportar()}
+            >
               <V4Icon name="download-simple" size={18} />
               <span className={s.etiquetaLarga}>
                 {exportando ? 'Preparando archivo' : 'Exportar ventas (CSV)'}

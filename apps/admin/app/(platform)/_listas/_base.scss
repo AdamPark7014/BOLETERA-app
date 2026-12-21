@@ -33,6 +33,13 @@
   }
 }
 
+// Con ratón o lápiz (puntero fino) los controles miden 40 px: el canon de escritorio de los sistemas de gestión es 28–40 px.
+@mixin fino {
+  @media (pointer: fine) {
+    @content;
+  }
+}
+
 // Objetivo táctil de 44 px en pantallas de dedo.
 @mixin tactil {
   @media (pointer: coarse) {

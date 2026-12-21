@@ -516,3 +516,10 @@
     margin-top: 0;
   }
 }
+
+// Con ratón el botón de exportar mide 40 px (con el dedo, lo que dé el sistema).
+.csv {
+  @include fino {
+    height: 40px;
+  }
+}

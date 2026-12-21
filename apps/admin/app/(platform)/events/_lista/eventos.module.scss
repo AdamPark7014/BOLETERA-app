@@ -48,8 +48,11 @@
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
 
+  // Teléfono: la tira avanza por pantallas de fechas completas (la siguiente empieza justo en el borde) y se detiene en cada una.
   @include tel {
     padding-bottom: 4px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 8px;
   }
 }
 
@@ -67,12 +70,13 @@
     column-gap: 8px;
   }
 
-  // Teléfono: tira de un renglón (menos de 88 px de alto) que se arrastra con el dedo. 14 días, cada uno de 44 px
-  // con 8 px entre sí, y «Después» al final.
+  // Teléfono: tira de un renglón (menos de 88 px de alto) que se arrastra con el dedo. Doce días; el ancho de cada uno
+  // (--celda) lo mide el componente para que quepan seis completos con 8 px entre sí, y «Después» al final.
   @include tel {
-    grid-template-columns: repeat(var(--n, 14), 44px) 92px;
+    grid-template-columns: repeat(var(--n, 12), var(--celda, 44px)) 96px;
     column-gap: 8px;
-    min-width: calc(var(--n, 14) * 52px + 92px);
+    width: max-content;
+    min-width: 0;
     row-gap: 4px;
   }
 }
@@ -193,6 +197,15 @@
   font: 700 11px/1.2 var(--v4-f-text);
   text-align: center;
   box-shadow: 0 0 0 2px var(--v4-card);
+
+  // El «+N» sale de data-n: así el nombre accesible del enlace (que ya dice «y N más») contiene lo que se lee a la vista.
+  &::after {
+    content: '+' attr(data-n);
+  }
+}
+
+.hoyMarca::after {
+  content: 'HOY';
 }
 
 .despues {
@@ -223,6 +236,7 @@
     min-height: 64px;
     gap: 1px;
     padding: 4px;
+    scroll-snap-align: end;
 
     b {
       font-size: 18px;
@@ -368,6 +382,13 @@
       display: block;
       width: 100%;
     }
+  }
+}
+
+// Con ratón el campo de búsqueda mide 40 px; con el dedo, 44.
+@include fino {
+  .buscar input {
+    min-height: 40px;
   }
 }
 

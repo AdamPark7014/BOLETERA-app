@@ -124,6 +124,13 @@
   font-weight: 650;
 }
 
+// Con ratón, 40 px (con el dedo se queda en 44).
+@include fino {
+  .boton {
+    min-height: 40px;
+  }
+}
+
 @include tactil {
   .opcion {
     min-height: 48px;

@@ -1136,6 +1136,20 @@ button.celda {
 
 // ------------------------------------------------------------------ con el dedo: todo lo que se toca mide 44 px
 
+// Con ratón los campos y botones de la lista miden 40 px; con el dedo, 44.
+@include fino {
+  .buscar input,
+  .avisoAccion,
+  .verMasOrdenes {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .verMasOrdenes {
+    height: 40px;
+  }
+}
+
 @include tactil {
   .encabezado,
   .completa,
