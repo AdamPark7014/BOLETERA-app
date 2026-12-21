@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +62,7 @@ import mx.boletera.mobile.ui.visor3d.DatosVisor3D
 import mx.boletera.mobile.ui.visor3d.EventoVisor3D
 import mx.boletera.mobile.ui.visor3d.FaseVisor3D
 import mx.boletera.mobile.ui.visor3d.GestosVisor3D
+import mx.boletera.mobile.ui.visor3d.ModoVisor3D
 import mx.boletera.mobile.ui.visor3d.TemaVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
 import mx.boletera.mobile.ui.visor3d.rememberControlVisor3D
@@ -176,6 +178,8 @@ private fun Mapa3D(
     val bt = LocalBt.current
     val control = rememberControlVisor3D()
     val haptico = LocalHapticFeedback.current
+    // «Atrás» desde «Desde tu asiento» vuelve a la vista general del recinto; solo de ahí sale del mapa.
+    BackHandler(enabled = control.modo == ModoVisor3D.SEAT) { control.verRecinto() }
 
     // Los estados vivos de cada asiento (vendidos y apartados). Se esperan poco: sin ellos el 3D se dibuja igual.
     var estados by remember(ui.eventId) { mutableStateOf<String?>(null) }

@@ -311,10 +311,13 @@ private fun HeroeDeBoleto(
             // Velo de abajo hacia arriba: el nombre y el botón se leen sobre cualquier cartel.
             Box(
                 Modifier.matchParentSize().background(
+                    // Más cerrado hacia el centro: «2 boletos · Pista General» queda a media altura y sobre un escenario claro
+                    // no se leía (revisión Android del 20-12: contraste justo).
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.18f),
-                        0.45f to Color.Black.copy(alpha = 0.25f),
-                        1f to Color.Black.copy(alpha = 0.88f),
+                        0f to Color.Black.copy(alpha = 0.22f),
+                        0.3f to Color.Black.copy(alpha = 0.40f),
+                        0.55f to Color.Black.copy(alpha = 0.68f),
+                        1f to Color.Black.copy(alpha = 0.90f),
                     ),
                 ),
             )
