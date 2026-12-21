@@ -134,6 +134,43 @@ fun V4FichaEvento(
     /** Ya está en la lista de espera de este evento: en lugar de «Agotado» se dice que quedó apuntado (maqueta 87). */
     esperaUnida: Boolean = false,
 ) {
+    // Tableta y teléfono acostado: el reparto de las maquetas 91 (la columna de siempre es la del teléfono vertical).
+    val formaDePantalla = v4Forma()
+    if (formaDePantalla != V4Forma.TELEFONO) {
+        V4FichaAncha(
+            forma = formaDePantalla,
+            event = event,
+            niveles = niveles,
+            ahora = ahora,
+            guardado = guardado,
+            agotado = agotado,
+            onElegirLugares = onElegirLugares,
+            compra = compra,
+            desde = desde,
+            onVolver = onVolver,
+            onGuardar = onGuardar,
+            onCompartir = onCompartir,
+            onCalendario = onCalendario,
+            onComoLlegar = onComoLlegar,
+            onFecha = onFecha,
+            onArtista = onArtista,
+            hayPuntosVenta = hayPuntosVenta,
+            onPuntosVenta = onPuntosVenta,
+            onWhatsapp = onWhatsapp,
+            onReventa = onReventa,
+            onAbrirEnlace = onAbrirEnlace,
+            onEspera = onEspera,
+            hay3D = hay3D,
+            en3D = en3D,
+            onEn3D = onEn3D,
+            vista3D = vista3D,
+            avisoVentaProxima = avisoVentaProxima,
+            seguirRecinto = seguirRecinto,
+            contenidoSinMapa = contenidoSinMapa,
+            esperaUnida = esperaUnida,
+        )
+        return
+    }
     val matiz = rememberMatizDelEvento(event.arte, event.image)
     val escala = escalaDeLetra().coerceIn(1f, 1.3f)
     val altoArte = (320f * escala).dp
@@ -412,31 +449,46 @@ private fun V4CuandoYDonde(
     onCalendario: () -> Unit,
     onComoLlegar: () -> Unit,
     seguirRecinto: (@Composable () -> Unit)?,
+    /** En pantalla ancha, la fecha y el recinto van lado a lado en la misma tarjeta. */
+    enFila: Boolean = false,
 ) {
+    val c = LocalV4.current
     val fecha = V4EventoLogica.fechaLarga(event.startsAt)
     val hayLugar = event.venueName != null || event.city != null
     if (fecha.isEmpty() && !hayLugar) return
+    val filaDeFecha: @Composable (Modifier) -> Unit = { m ->
+        V4Fila(
+            titulo = fecha,
+            modifier = m,
+            subtitulo = V4EventoLogica.horaYProximidad(event.startsAt, ahora).ifEmpty { null },
+            modulo = "calendario",
+            tamIcono = 48.dp,
+            fin = { V4AccionCircular(V4Gl.CalendarPlus, "Añadir al calendario", onCalendario) },
+        )
+    }
+    val filaDeLugar: @Composable (Modifier, Boolean) -> Unit = { m, conLinea ->
+        V4Fila(
+            titulo = event.venueName ?: event.city.orEmpty(),
+            modifier = m,
+            subtitulo = direccionSinRepetir(event.venueAddress, event.city.takeIf { event.venueName != null }),
+            modulo = "recintos",
+            tamIcono = 48.dp,
+            conLinea = conLinea,
+            fin = { V4AccionCircular(V4Gl.NavigationFill, "Cómo llegar", onComoLlegar) },
+            // «Seguir» dentro de la fila del recinto, pegado a su dirección, y no colgando debajo de ella.
+            abajo = seguirRecinto?.let { seguir -> { Box(Modifier.padding(top = 6.dp)) { seguir() } } },
+        )
+    }
     V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl) {
-        if (fecha.isNotEmpty()) {
-            V4Fila(
-                titulo = fecha,
-                subtitulo = V4EventoLogica.horaYProximidad(event.startsAt, ahora).ifEmpty { null },
-                modulo = "calendario",
-                tamIcono = 48.dp,
-                fin = { V4AccionCircular(V4Gl.CalendarPlus, "Añadir al calendario", onCalendario) },
-            )
-        }
-        if (hayLugar) {
-            V4Fila(
-                titulo = event.venueName ?: event.city.orEmpty(),
-                subtitulo = direccionSinRepetir(event.venueAddress, event.city.takeIf { event.venueName != null }),
-                modulo = "recintos",
-                tamIcono = 48.dp,
-                conLinea = fecha.isNotEmpty(),
-                fin = { V4AccionCircular(V4Gl.NavigationFill, "Cómo llegar", onComoLlegar) },
-                // «Seguir» dentro de la fila del recinto, pegado a su dirección, y no colgando debajo de ella.
-                abajo = seguirRecinto?.let { seguir -> { Box(Modifier.padding(top = 6.dp)) { seguir() } } },
-            )
+        if (enFila && fecha.isNotEmpty() && hayLugar) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                filaDeFecha(Modifier.weight(1f))
+                Box(Modifier.width(1.dp).height(48.dp).background(c.line))
+                filaDeLugar(Modifier.weight(1f), false)
+            }
+        } else {
+            if (fecha.isNotEmpty()) filaDeFecha(Modifier)
+            if (hayLugar) filaDeLugar(Modifier, fecha.isNotEmpty())
         }
     }
 }
@@ -806,4 +858,369 @@ private fun V4ContenidoDeCompra(compra: V4Compra) {
     }
     compra.error?.let { Text(it, color = c.bad, style = V4Letra.Label, modifier = Modifier.padding(bottom = 8.dp)) }
     V4Boton(compra.texto, compra.onComprar, habilitado = compra.habilitado, cargando = compra.cargando)
+}
+
+/* ── Tableta y teléfono acostado (maquetas 91) ── */
+
+/**
+ * La ficha en las formas anchas. Tableta vertical: una columna centrada de 704 dp con el cartel en banner y el plano grande. Tableta
+ * horizontal: el plano a la izquierda (62 %) y a la derecha el cartel, el nombre, cuándo y dónde y los niveles, con la barra de compra
+ * abajo. Teléfono acostado: el cartel a la izquierda y todo lo demás a la derecha (el plano se abre con «Elegir lugares»). Con el evento
+ * agotado, sin mapa o con la venta por abrir, el cartel ocupa el lugar del plano y los avisos de siempre van a la derecha.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun V4FichaAncha(
+    forma: V4Forma,
+    event: CatalogEvent,
+    niveles: List<NivelZonas>,
+    ahora: Long,
+    guardado: Boolean,
+    agotado: Boolean,
+    onElegirLugares: () -> Unit,
+    compra: V4Compra?,
+    desde: Double?,
+    onVolver: () -> Unit,
+    onGuardar: () -> Unit,
+    onCompartir: () -> Unit,
+    onCalendario: () -> Unit,
+    onComoLlegar: () -> Unit,
+    onFecha: (String) -> Unit,
+    onArtista: (String) -> Unit,
+    hayPuntosVenta: Boolean,
+    onPuntosVenta: () -> Unit,
+    onWhatsapp: () -> Unit,
+    onReventa: () -> Unit,
+    onAbrirEnlace: (String) -> Unit,
+    onEspera: () -> Unit,
+    hay3D: Boolean,
+    en3D: Boolean,
+    onEn3D: (Boolean) -> Unit,
+    vista3D: (@Composable (alto: Dp) -> Unit)?,
+    avisoVentaProxima: (@Composable () -> Unit)?,
+    seguirRecinto: (@Composable () -> Unit)?,
+    contenidoSinMapa: (@Composable ColumnScope.() -> Unit)?,
+    esperaUnida: Boolean,
+) {
+    val matiz = rememberMatizDelEvento(event.arte, event.image)
+    V4Tema(matiz = matiz, barrasClaras = false, conLavado = false, columna = false) {
+        val c = LocalV4.current
+        val tinte = LocalV4Tinte.current
+        val densidad = LocalDensity.current
+        val franja = remember(niveles) { V4EventoLogica.nivelesDePrecio(niveles) }
+        val hayVentaEspecial = agotado || contenidoSinMapa != null
+        val hayBarra = if (contenidoSinMapa != null) compra != null else (!agotado || compra != null)
+        val partes = remember(event.title) { V4BoletoLogica.partirTitulo(event.title) }
+        val categoria = event.category?.takeIf { it.isNotBlank() }?.let { V4Mod.categoria(it) }
+        val edad = event.ageSummary?.takeIf { it.isNotBlank() && it.length <= 26 }
+        val hayEtiquetas = categoria != null || edad != null
+
+        val etiquetas: @Composable () -> Unit = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (categoria != null) V4Pastilla(categoria.nombre, fondo = tinte.evSoft, letra = tinte.evInk, modulo = categoria.id)
+                if (edad != null) V4Pastilla(edad, fondo = c.card, filo = c.line2)
+            }
+        }
+        val acciones: @Composable () -> Unit = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                V4BotonIcono(
+                    if (guardado) V4Gl.HeartFill else V4Gl.Heart,
+                    if (guardado) "Quitar de guardados" else "Guardar el evento",
+                    onGuardar,
+                    tinte = if (guardado) Color.hsl(352f, 0.86f, 0.66f) else null,
+                )
+                V4BotonIcono(V4Gl.Export, "Compartir", onCompartir)
+            }
+        }
+        val nombre: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    partes.first,
+                    color = c.tx,
+                    style = V4Letra.Title,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                partes.second?.let { Text(it, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+        val fechas: @Composable () -> Unit = { if (event.fechas.size > 1) V4EligeFecha(event.fechas, event.id, onFecha) }
+        val venta: @Composable () -> Unit = {
+            when {
+                agotado && avisoVentaProxima != null -> avisoVentaProxima()
+                agotado -> if (esperaUnida) V4EsperaUnida() else V4Agotado(onEspera)
+                contenidoSinMapa != null -> V4EligeTuZona(contenidoSinMapa)
+                else -> Unit
+            }
+        }
+        val extras: @Composable () -> Unit = {
+            if (event.allowResale) V4TarjetaDeReventa(onReventa)
+            V4MasDelEvento(event, hayPuntosVenta, onPuntosVenta, onArtista, onWhatsapp)
+            event.arte?.takeIf { it.tieneCredito }?.let { arte ->
+                val url = arte.creditoUrl
+                Text(
+                    "Imagen: ${arte.credito}",
+                    color = c.tx3,
+                    style = V4Letra.Meta,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = V4Dim.Tap)
+                        .then(
+                            if (!url.isNullOrBlank()) Modifier.clickable(role = Role.Button, onClickLabel = "Abrir la fuente de la imagen") { onAbrirEnlace(url) }
+                            else Modifier,
+                        )
+                        .padding(vertical = 14.dp),
+                )
+            }
+        }
+        val cartel: @Composable (Modifier) -> Unit = { m ->
+            val marco = RoundedCornerShape(V4Dim.R2xl)
+            Box(m.v4Sombra(2, marco).clip(marco).background(V4Negro)) {
+                V4ImagenEvento(
+                    url = event.image,
+                    titulo = event.title,
+                    modifier = Modifier.fillMaxSize(),
+                    arte = event.arte,
+                    uso = UsoArte.CARTEL,
+                    anchoPx = 1000,
+                    tituloDeRespaldo = false,
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(96.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)))),
+                )
+                V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver, Modifier.align(Alignment.TopStart).padding(12.dp), sobreArte = true)
+            }
+        }
+        val plano: @Composable (Modifier, Boolean) -> Unit = { m, conFranja ->
+            V4PlanoGrande(
+                modifier = m,
+                hay3D = hay3D,
+                en3D = en3D,
+                onEn3D = onEn3D,
+                vista3D = vista3D,
+                franja = if (conFranja) franja else emptyList(),
+                onElegirLugares = onElegirLugares,
+            )
+        }
+
+        if (forma == V4Forma.TABLET_V) {
+            var altoBarraPx by remember { mutableIntStateOf(0) }
+            val banner = RoundedCornerShape(V4Dim.R2xl)
+            Box(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2)
+                            .padding(horizontal = V4Dim.Pad, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(148.dp).v4Sombra(2, banner).clip(banner).background(V4Negro)) {
+                            V4ImagenEvento(
+                                url = event.image,
+                                titulo = event.title,
+                                modifier = Modifier.fillMaxSize(),
+                                arte = event.arte,
+                                uso = UsoArte.BANNER,
+                                anchoPx = 1600,
+                                tituloDeRespaldo = false,
+                            )
+                            V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver, Modifier.align(Alignment.TopStart).padding(12.dp), sobreArte = true)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { if (hayEtiquetas) etiquetas() }
+                            acciones()
+                        }
+                        nombre()
+                        fechas()
+                        V4CuandoYDonde(event, ahora, onCalendario, onComoLlegar, seguirRecinto, enFila = true)
+                        if (hayVentaEspecial) venta() else plano(Modifier.fillMaxWidth().height(if (letraGrande()) 640.dp else 560.dp), true)
+                        extras()
+                        Spacer(Modifier.height(with(densidad) { altoBarraPx.toDp() } + 16.dp))
+                    }
+                }
+                if (hayBarra) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(with(densidad) { altoBarraPx.toDp() } + 28.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.94f), c.bg))),
+                    )
+                    V4BarraDeLaFicha(
+                        desde = desde,
+                        compra = compra,
+                        onElegirLugares = onElegirLugares,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = V4Forma.ANCHO_TABLET_V + 24.dp)
+                            .onSizeChanged { altoBarraPx = it.height },
+                    )
+                }
+            }
+        } else {
+            val tabletaH = forma == V4Forma.TABLET_H
+            val cartelALaIzquierda = !tabletaH || hayVentaEspecial
+            Row(
+                Modifier.fillMaxSize().statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Box(Modifier.weight(if (tabletaH) 0.62f else 0.36f).fillMaxHeight().navigationBarsPadding().padding(bottom = 12.dp)) {
+                    if (cartelALaIzquierda) cartel(Modifier.fillMaxSize()) else plano(Modifier.fillMaxSize(), false)
+                }
+                Column(Modifier.weight(if (tabletaH) 0.38f else 0.64f).fillMaxHeight()) {
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        if (cartelALaIzquierda) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { if (hayEtiquetas) etiquetas() }
+                                acciones()
+                            }
+                            nombre()
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver)
+                                Spacer(Modifier.weight(1f))
+                                acciones()
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                V4ImagenEvento(
+                                    url = event.image,
+                                    titulo = event.title,
+                                    modifier = Modifier.width(104.dp).height(136.dp).clip(RoundedCornerShape(V4Dim.RLg)),
+                                    arte = event.arte,
+                                    uso = UsoArte.CARTEL,
+                                    anchoPx = 400,
+                                    tituloDeRespaldo = false,
+                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (hayEtiquetas) etiquetas()
+                                    nombre()
+                                }
+                            }
+                        }
+                        fechas()
+                        V4CuandoYDonde(event, ahora, onCalendario, onComoLlegar, seguirRecinto, enFila = !tabletaH)
+                        when {
+                            hayVentaEspecial -> venta()
+                            tabletaH -> V4ListaDeNiveles(franja, onElegirLugares)
+                            franja.isNotEmpty() -> V4FranjaDePrecios(franja, onElegirLugares)
+                        }
+                        extras()
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (hayBarra) V4BarraDeLaFicha(desde = desde, compra = compra, onElegirLugares = onElegirLugares)
+                    else Spacer(Modifier.navigationBarsPadding().height(12.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * «Elige tu lugar» en grande: el título, el selector Plano/3D y «Mapa completo» arriba, el recinto llenando la tarjeta y, si se pide,
+ * la franja de precios abajo. El plano es una vista previa (un toque abre el mapa completo); el 3D se explora ahí mismo.
+ */
+@Composable
+private fun V4PlanoGrande(
+    modifier: Modifier,
+    hay3D: Boolean,
+    en3D: Boolean,
+    onEn3D: (Boolean) -> Unit,
+    vista3D: (@Composable (alto: Dp) -> Unit)?,
+    franja: List<V4NivelDePrecio>,
+    onElegirLugares: () -> Unit,
+) {
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    V4Tarjeta(modifier = modifier, radio = V4Dim.RXl) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                "Elige tu lugar",
+                color = c.tx,
+                style = V4Letra.Section,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            if (hay3D && vista3D != null) {
+                V4Segmentado(
+                    opciones = listOf("Plano", "3D"),
+                    indice = if (en3D) 1 else 0,
+                    onElegir = { onEn3D(it == 1) },
+                    modifier = Modifier.width(180.dp),
+                )
+            }
+            Row(
+                Modifier
+                    .heightIn(min = V4Dim.Tap)
+                    .clip(RoundedCornerShape(50))
+                    .clickable(role = Role.Button, onClick = onElegirLugares)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                V4Icono(V4Gl.ArrowsOut, tinte.ev, tam = 16.dp)
+                Spacer(Modifier.width(6.dp))
+                Text("Mapa completo", color = tinte.ev, style = V4Letra.LabelStrong, maxLines = 1)
+            }
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val alto = maxHeight
+            if (vista3D != null) {
+                vista3D(alto)
+                if (!(hay3D && en3D)) {
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .clickable(role = Role.Button, onClickLabel = "Ver el mapa y elegir tu lugar", onClick = onElegirLugares),
+                    )
+                }
+            } else {
+                V4VistaPrevia(onClick = onElegirLugares)
+            }
+        }
+        if (franja.isNotEmpty()) V4FranjaDePrecios(franja, onClick = onElegirLugares)
+    }
+}
+
+/** Los niveles en renglones (tableta horizontal): su color en el plano, el nombre y cuántos quedan, y el precio final a la derecha. */
+@Composable
+private fun V4ListaDeNiveles(franja: List<V4NivelDePrecio>, onClick: () -> Unit) {
+    if (franja.isEmpty()) return
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onClick, etiquetaDeToque = "Elegir lugares") {
+        franja.forEachIndexed { i, n ->
+            if (i > 0) V4Linea(Modifier.padding(horizontal = 16.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(if (n.agotado) c.seatOff else colorDeRampa(tinte, n.posicionEnRampa)))
+                Column(Modifier.weight(1f)) {
+                    Text(n.nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val libres = V4EventoLogica.textoDeLibres(n)
+                    if (libres.isNotEmpty()) Text(libres, color = c.tx3, style = V4Letra.Meta, maxLines = 1)
+                }
+                TextoQueSeEncoge(precio(n.desde), style = V4Letra.FigS, color = if (n.agotado) c.tx3 else c.tx)
+            }
+        }
+    }
 }

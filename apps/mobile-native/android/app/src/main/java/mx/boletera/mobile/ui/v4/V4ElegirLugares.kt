@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -164,7 +165,9 @@ internal fun V4ElegirLugares(
     }
 
     val matiz = rememberMatizDelEvento(event.arte, event.image)
-    V4Tema(matiz = matiz) {
+    // Tableta y teléfono acostado (maquetas 92): el teléfono vertical conserva su columna; las demás formas usan el ancho.
+    val formaDePantalla = v4Forma()
+    V4Tema(matiz = matiz, columna = formaDePantalla == V4Forma.TELEFONO) {
         val c = LocalV4.current
         val tinte = LocalV4Tinte.current
         BackHandler { if (altura == AlturaHoja.Alta) altura = AlturaHoja.Reposo else onVolver() }
@@ -182,7 +185,166 @@ internal fun V4ElegirLugares(
         // En un teléfono angosto o con letra grande, Precio | Ocupación y los botones de acercar no caben en una sola línea.
         val estrecho = grande || LocalConfiguration.current.screenWidthDp < 392
 
-        Column(Modifier.fillMaxSize()) {
+        val sub = listOfNotNull(
+            event.title.takeIf { it.isNotBlank() },
+            diaLargo(event.startsAt).takeIf { it.isNotEmpty() },
+            V4EventoLogica.hora24(event.startsAt).takeIf { it.isNotEmpty() && !grande },
+        ).joinToString(" · ")
+        val tabletaV = formaDePantalla == V4Forma.TABLET_V
+        val marcoDelPlano = if (tabletaV) {
+            val forma = RoundedCornerShape(V4Dim.R2xl)
+            Modifier.padding(horizontal = 16.dp).clip(forma).border(1.dp, c.line2, forma)
+        } else Modifier
+
+        if (formaDePantalla.acostada) {
+            val tabletaH = formaDePantalla == V4Forma.TABLET_H
+            val conDesdeTuAsiento = hay3D && asientosElegidos.isNotEmpty()
+            val marco = RoundedCornerShape(V4Dim.R2xl)
+            val formaHoja = RoundedCornerShape(V4Dim.RXl)
+            val altoDePantalla = LocalConfiguration.current.screenHeightDp.dp
+            // En tableta la lista de zonas siempre está a la vista; en teléfono acostado cede el lugar a la zona elegida.
+            val listaVisible = elegida == null || tabletaH
+            Row(
+                Modifier.fillMaxSize().statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                // El plano, en su tarjeta: sus controles van en la franja de arriba, fuera del dibujo.
+                Box(
+                    Modifier
+                        .weight(if (tabletaH) 0.62f else 0.60f)
+                        .fillMaxHeight()
+                        .navigationBarsPadding()
+                        .padding(bottom = 12.dp)
+                        .v4Sombra(1, marco)
+                        .clip(marco)
+                        .background(c.card)
+                        .border(1.dp, c.line2, marco),
+                ) {
+                    MapaConVista3D(
+                        ui = mapaUi,
+                        zonas = zonas,
+                        evento = event,
+                        ofertaElegidaId = elegida?.oferta?.id,
+                        asientosElegidos = asientosElegidos,
+                        enfoque = enfoque,
+                        maxAsientos = maxAsientos,
+                        onElegirZona = onElegirZona,
+                        onAsientos = onAsientos,
+                        onNecesitaAsientos = onNecesitaAsientos,
+                        onReintentarAsientos = onReintentarAsientos,
+                        en3D = false,
+                        onEn3D = onEn3D,
+                        onEstados3D = onEstados3D,
+                        modifier = Modifier.fillMaxSize(),
+                        aSangre = true,
+                        pausado = false,
+                        estilo = estilo,
+                        conSegmentado = false,
+                        franja = { acciones ->
+                            V4FranjaDelPlano(
+                                capa = capa,
+                                onCapa = { capa = it },
+                                acciones = acciones,
+                                estrecho = grande,
+                            )
+                        },
+                    )
+                    if (capa == CapaPlano.OCUPACION) {
+                        V4LeyendaDeOcupacion(Modifier.align(Alignment.BottomStart).padding(12.dp))
+                    }
+                }
+                // Lo que se elige: volver, Plano | 3D, las zonas con su precio y la hoja con la zona o los asientos.
+                Column(
+                    Modifier
+                        .weight(if (tabletaH) 0.38f else 0.40f)
+                        .fillMaxHeight()
+                        .navigationBarsPadding()
+                        .padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        V4BotonIcono(V4Gl.CaretLeft, "Volver al evento", onVolver)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Elegir lugares",
+                                color = c.tx,
+                                style = if (tabletaH) V4Letra.Title else V4Letra.Section,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                            if (tabletaH && sub.isNotEmpty()) {
+                                Text(sub, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    if (hay3D) {
+                        V4Segmentado(
+                            opciones = listOf("Plano", "3D"),
+                            indice = 0,
+                            onElegir = { if (it == 1) onEn3D(true) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (listaVisible) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            if (niveles.isNotEmpty()) {
+                                V4ListaDeZonas(
+                                    niveles = niveles,
+                                    elegidaId = elegida?.oferta?.id,
+                                    onCerrar = {},
+                                    onElegir = { o -> onElegirDeLista(o) },
+                                    conTitulo = false,
+                                )
+                            }
+                        }
+                    }
+                    if (conDesdeTuAsiento) {
+                        V4PildoraDesdeTuAsiento { miraAlAbrir = asientosElegidos.first().id; onEn3D(true) }
+                    }
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .then(if (listaVisible) Modifier.heightIn(max = altoDePantalla * 0.62f) else Modifier.weight(1f, fill = false))
+                            .v4Sombra(2, formaHoja)
+                            .clip(formaHoja)
+                            .background(c.card)
+                            .then(if (c.oscuro) Modifier.border(1.dp, c.line2, formaHoja) else Modifier)
+                            .padding(horizontal = V4Dim.Pad, vertical = 16.dp),
+                    ) {
+                        if (elegida == null) {
+                            Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+                            if (resumenZonas.isNotEmpty()) {
+                                Text(resumenZonas, color = c.tx3, style = V4Letra.Body, modifier = Modifier.padding(top = 4.dp))
+                            }
+                        } else {
+                            V4HojaConZona(
+                                z = elegida,
+                                colorZona = zonas?.deOferta(elegida.oferta.id)?.let { Color(it.color) } ?: tinte.ev,
+                                grande = grande,
+                                onCantidad = onCantidad,
+                                onQuitarAsientos = onQuitarAsientos,
+                                onQuitarAsiento = onQuitarAsiento,
+                                onCerrar = onCerrarZona,
+                                onVerAsientos = onVerAsientos,
+                                onComprar = onComprar,
+                                mejorLugar = mejorLugar,
+                                onModo = onModo,
+                                cargando = cargando,
+                                error = error,
+                                codigo = codigo,
+                                onCodigo = onCodigo,
+                                pideCodigo = pideCodigo,
+                            )
+                        }
+                    }
+                }
+            }
+        } else Column(
+            Modifier
+                .then(if (tabletaV) Modifier.widthIn(max = V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2) else Modifier)
+                .fillMaxSize(),
+        ) {
             // Volver y «Plano | 3D».
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -223,7 +385,7 @@ internal fun V4ElegirLugares(
 
             // El recinto. Sus controles (Precio | Ocupación, Ver todo, + y −) van en una franja propia ENCIMA del dibujo y los niveles y
             // «Desde tu asiento» en otra DEBAJO: nada flota sobre los asientos y el plano se mide con el alto que de verdad le queda.
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().then(marcoDelPlano)) {
                 MapaConVista3D(
                     ui = mapaUi,
                     zonas = zonas,
@@ -766,10 +928,12 @@ private fun V4ListaDeZonas(
     elegidaId: String?,
     onCerrar: () -> Unit,
     onElegir: (OfferCard) -> Unit,
+    /** En el panel de tableta la lista no es una hoja que se cierra: va sin su título y sin la equis. */
+    conTitulo: Boolean = true,
 ) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    if (conTitulo) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Zonas", color = c.tx, style = V4Letra.Section, modifier = Modifier.weight(1f).semantics { heading() })
         V4BotonIcono(V4Gl.X, "Cerrar la lista de zonas", onCerrar, tam = 40.dp)
     }
