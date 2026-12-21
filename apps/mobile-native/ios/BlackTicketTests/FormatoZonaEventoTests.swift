@@ -24,6 +24,11 @@ final class FormatoZonaEventoTests: XCTestCase {
 
     private func dato(_ json: String) -> Data { Data(json.utf8) }
 
+    /// iOS 18 separa la hora de «p. m.» con un espacio fino sin salto: se compara con espacios normales.
+    private func plano(_ texto: String) -> String {
+        texto.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ")
+    }
+
     // MARK: La zona y su nota
 
     func testLaZonaDelEventoEsLaDelApiYSiFaltaOEsInvalidaLaDeMexico() {
@@ -48,8 +53,8 @@ final class FormatoZonaEventoTests: XCTestCase {
     // MARK: Con el teléfono en Madrid
 
     func testUnEventoDeCancunSeLeeEnCancunConElTelefonoEnMadrid() {
-        let texto: String = Formato.fechaHoraDelEvento(funcion, zonaId: "America/Cancun")
-        XCTAssertTrue(texto.contains("12 dic"), texto)
+        let texto: String = plano(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Cancun"))
+        XCTAssertTrue(texto.contains("12 de dic"), texto)
         XCTAssertTrue(texto.contains("8:00"), texto)
         XCTAssertTrue(texto.contains("p. m."), texto)
         XCTAssertTrue(texto.hasSuffix("hora de Cancún"), texto)
@@ -61,18 +66,18 @@ final class FormatoZonaEventoTests: XCTestCase {
     }
 
     func testUnEventoDeTijuanaSeLeeEnTijuanaTambienEnHorarioDeVerano() {
-        let invierno: String = Formato.fechaHoraDelEvento(funcion, zonaId: "America/Tijuana")
-        XCTAssertTrue(invierno.contains("12 dic") && invierno.contains("5:00") && invierno.hasSuffix("hora de Tijuana"), invierno)
+        let invierno: String = plano(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Tijuana"))
+        XCTAssertTrue(invierno.contains("12 de dic") && invierno.contains("5:00") && invierno.hasSuffix("hora de Tijuana"), invierno)
         // Tijuana sigue el horario de verano de California: el 14 de julio son UTC-7 y las 20:00 del 14.
-        let verano: String = Formato.fechaHoraDelEvento("2027-07-15T03:00:00.000Z", zonaId: "America/Tijuana")
-        XCTAssertTrue(verano.contains("14 jul") && verano.contains("8:00"), verano)
+        let verano: String = plano(Formato.fechaHoraDelEvento("2027-07-15T03:00:00.000Z", zonaId: "America/Tijuana"))
+        XCTAssertTrue(verano.contains("14 de jul") && verano.contains("8:00"), verano)
     }
 
     func testUnEventoDeMexicoNoLlevaNotaYNoDependeDelTelefono() {
-        let texto: String = Formato.fechaHoraDelEvento(funcion, zonaId: nil)
-        XCTAssertTrue(texto.contains("12 dic") && texto.contains("7:00") && texto.contains("p. m."), texto)
+        let texto: String = plano(Formato.fechaHoraDelEvento(funcion, zonaId: nil))
+        XCTAssertTrue(texto.contains("12 de dic") && texto.contains("7:00") && texto.contains("p. m."), texto)
         XCTAssertFalse(texto.contains("hora de"), texto)
-        XCTAssertEqual(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Mexico_City"), texto)
+        XCTAssertEqual(plano(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Mexico_City")), texto)
         XCTAssertEqual(Formato.fechaHoraDelEvento(nil, zonaId: "America/Cancun"), "Fecha por confirmar", "sin fecha no hay nota")
     }
 
