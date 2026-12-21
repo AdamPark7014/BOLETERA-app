@@ -71,48 +71,98 @@ function pct(n: number) {
   return `${Math.round(n * 100)} %`;
 }
 
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** «2026-12-13T15:26» o «2026-12-13» → «13 dic» (o «13 dic 15:26» si el detalle es por hora o minuto). */
+function bucketLabel(bucket: string, withTime: boolean): string {
+  const [date = '', time = ''] = bucket.split('T');
+  const [, month = '1', day = '1'] = date.split('-');
+  const base = `${Number(day)} ${MONTHS[Number(month) - 1] ?? ''}`;
+  return withTime && time ? `${base} ${time.slice(0, 5)}` : base;
+}
+
 function SimpleBars({
   points,
   valueKey,
+  grain,
 }: {
   points: SeriesPoint[];
   valueKey: 'revenue' | 'tickets';
+  grain: Grain;
 }) {
-  const max = Math.max(1, ...points.map((p) => p[valueKey]));
-  const width = 560;
-  const height = 160;
-  const pad = 8;
-  const barW = points.length ? (width - pad * 2) / points.length : 0;
-
   if (!points.length) {
     return <p className={styles.quiet}>Sin ventas en este periodo.</p>;
   }
+  const max = Math.max(1, ...points.map((p) => p[valueKey]));
+  const width = 640;
+  const height = 200;
+  const left = 8;
+  const top = 22;
+  const bottom = 24;
+  const plotH = height - top - bottom;
+  const barW = (width - left * 2) / points.length;
+  const total = points.reduce((sum, p) => sum + p[valueKey], 0);
+  const tickets = points.reduce((sum, p) => sum + p.tickets, 0);
+  const withTime = grain !== 'day';
+  const first = points[0];
+  const last = points[points.length - 1];
 
   return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label="Ventas en el tiempo"
-      className={own.chart}
-    >
-      {points.map((p, i) => {
-        const h = ((p[valueKey] / max) * (height - 24)) | 0;
-        const x = pad + i * barW;
-        const y = height - 16 - h;
-        return (
-          <g key={p.bucket}>
+    <figure className={own.figure}>
+      <figcaption className={styles.quiet}>
+        Total del periodo: {money(total)} · {tickets} {tickets === 1 ? 'boleto' : 'boletos'} · mayor
+        barra: {money(max)}
+      </figcaption>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`Ventas en el tiempo, del ${bucketLabel(first?.bucket ?? '', withTime)} al ${bucketLabel(last?.bucket ?? '', withTime)}`}
+        className={own.chart}
+      >
+        <line
+          x1={left}
+          x2={width - left}
+          y1={top + plotH}
+          y2={top + plotH}
+          stroke="var(--line)"
+          strokeWidth={1}
+        />
+        {points.map((p, i) => {
+          const h = Math.max(2, (p[valueKey] / max) * plotH);
+          return (
             <rect
-              x={x + 1}
-              y={y}
+              key={p.bucket}
+              x={left + i * barW + 1}
+              y={top + plotH - h}
               width={Math.max(1, barW - 2)}
               height={h}
-              fill="var(--text)"
-              opacity={0.85}
-            />
-          </g>
-        );
-      })}
-    </svg>
+              rx={2}
+              fill="var(--gold)"
+            >
+              <title>
+                {bucketLabel(p.bucket, withTime)}: {money(p.revenue)} · {p.tickets}{' '}
+                {p.tickets === 1 ? 'boleto' : 'boletos'}
+              </title>
+            </rect>
+          );
+        })}
+        <text x={left} y={height - 6} fill="var(--text-secondary)" fontSize="12">
+          {bucketLabel(first?.bucket ?? '', withTime)}
+        </text>
+        <text
+          x={width - left}
+          y={height - 6}
+          fill="var(--text-secondary)"
+          fontSize="12"
+          textAnchor="end"
+        >
+          {bucketLabel(last?.bucket ?? '', withTime)}
+        </text>
+        <text x={left} y={12} fill="var(--text-secondary)" fontSize="12">
+          {money(max)}
+        </text>
+      </svg>
+    </figure>
   );
 }
 
@@ -320,12 +370,14 @@ function Body() {
             <div className={own.formRow}>
               <Field
                 label="Meta de boletos"
+                hint="Opcional. Cuántos boletos quieres vender."
                 value={ticketsGoal}
                 onChange={(e) => setTicketsGoal(e.target.value)}
                 inputMode="numeric"
               />
               <Field
                 label="Meta de ingresos"
+                hint="Opcional. En pesos, sin signo."
                 value={revenueGoal}
                 onChange={(e) => setRevenueGoal(e.target.value)}
                 inputMode="decimal"
@@ -361,7 +413,7 @@ function Body() {
             <div className={own.blockHead}>
               <h2 className={own.blockTitle}>Ventas en el tiempo</h2>
             </div>
-            <SimpleBars points={series} valueKey="revenue" />
+            <SimpleBars points={series} valueKey="revenue" grain={grain} />
           </div>
 
           <div className={own.block}>
@@ -369,6 +421,11 @@ function Body() {
               <h2 className={own.blockTitle}>Embudo</h2>
             </div>
             <FunnelSvg funnel={data.funnel} />
+            <p className={styles.quiet}>
+              {data.funnel.visits > 0
+                ? `De cada 100 visitas pagan ${((data.funnel.paid / data.funnel.visits) * 100).toLocaleString('es-MX', { maximumFractionDigits: 1 })}.`
+                : 'Todavía no hay visitas registradas.'}
+            </p>
           </div>
 
           <Breakdown title="Por canal" rows={data.byChannel} />

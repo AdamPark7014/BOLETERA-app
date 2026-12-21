@@ -166,6 +166,9 @@ function longDay(date: string) {
 }
 
 function errorText(error: unknown): string {
+  if (error instanceof HttpError && error.status === 403) {
+    return 'Tu rol no consulta el calendario de eventos. Pídelo a quien administra la organización.';
+  }
   if (error instanceof HttpError) return error.message;
   if (error instanceof Error) return error.message;
   return 'No se pudo consultar el calendario.';

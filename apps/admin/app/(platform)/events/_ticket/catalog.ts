@@ -184,7 +184,6 @@ export const SECTIONS: IndexSection[] = [
         label: 'Liquidaciones',
         href: '/payouts',
         caps: ['finance.view'],
-        hidden: true,
       },
       { id: 'reportes', label: 'Reportes', href: '/reports', caps: ['reports.view'] },
       {

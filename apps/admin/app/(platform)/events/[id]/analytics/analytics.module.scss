@@ -47,10 +47,14 @@
   white-space: nowrap;
 }
 
+.figure {
+  margin: 0;
+}
+
 .chart {
   display: block;
   width: 100%;
-  max-width: 560px;
+  max-width: 720px;
   height: auto;
   margin: 8px 0 16px;
 }

@@ -66,6 +66,24 @@ export function ChannelsSection({
     setNotice(null);
   }
 
+  /** Reparto de un toque: lo normal es vender por la web y, a veces, en taquilla. El resto queda apagado. */
+  function preset(shares: Record<string, number>) {
+    setSlots((current) =>
+      current.map((slot) => {
+        const share = shares[slot.key];
+        return share == null
+          ? {
+              ...slot,
+              enabled: slot.defined ? false : slot.enabled,
+              allocation: slot.defined ? 0 : slot.allocation,
+              touched: slot.defined,
+            }
+          : { ...slot, enabled: true, allocation: share, touched: true };
+      })
+    );
+    setNotice(null);
+  }
+
   async function save() {
     if (!ready || saving) return;
     setSaving(true);
@@ -107,6 +125,21 @@ export function ChannelsSection({
           <p className={total === 100 ? styles.quiet : styles.out}>Reparto de activos: {total}%</p>
         ) : null}
       </header>
+      {canWrite && loaded.length > 0 ? (
+        <div className={styles.stack} style={{ marginBottom: 16 }}>
+          <p className={styles.quiet}>
+            Reparte el 100 % de los boletos entre los canales que van a vender. Para empezar:
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <TicketButton variant="secondary" onClick={() => preset({ web: 100 })}>
+              Solo web, 100 %
+            </TicketButton>
+            <TicketButton variant="secondary" onClick={() => preset({ web: 70, taquilla: 30 })}>
+              Web 70 % y taquilla 30 %
+            </TicketButton>
+          </div>
+        </div>
+      ) : null}
       <div className={styles.stack}>
         {slots.map((slot) => {
           const notes = channelNotes(slot.raw);

@@ -55,7 +55,7 @@ const EMPTY: FormState = {
   venueId: '',
   capacity: '',
   basePrice: '',
-  zoneName: '',
+  zoneName: 'General',
   seriesCount: '3',
   residencyCount: '8',
   frequency: 'weekly',
@@ -67,6 +67,12 @@ function parseLocal(value: string): Date | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Fecha y hora local en el formato del campo datetime-local. */
+function localInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function asText(value: unknown, fallback = ''): string {
@@ -91,7 +97,7 @@ function readDraft(value: unknown): FormState | null {
     venueId: asText(record.venueId),
     capacity: asText(record.capacity),
     basePrice: asText(record.basePrice),
-    zoneName: asText(record.zoneName),
+    zoneName: asText(record.zoneName, 'General'),
     seriesCount: asText(record.seriesCount, '3'),
     residencyCount: asText(record.residencyCount, '8'),
     frequency:
@@ -352,11 +358,14 @@ function CreateBody() {
         capacity,
         basePrice: price,
         zoneName: form.zoneName.trim(),
-        salesStartAt: form.salesStartAt || undefined,
-        salesEndAt: form.salesEndAt || undefined,
+        // Sin ventana escrita, la venta abre al publicar y cierra cuando empieza la función: así la lista
+        // de publicación no se atora en «Falta la ventana de venta» por un campo que estaba escondido.
+        salesStartAt: form.salesStartAt || localInput(new Date()),
+        salesEndAt: form.salesEndAt || form.startDate,
       });
       localStorage.removeItem(DRAFT_KEY);
-      router.push(event.id ? `/events/${event.id}?seccion=zonas` : '/events');
+      // Lo siguiente es ver qué falta para publicar (imagen, canales…), no las zonas ya escritas.
+      router.push(event.id ? `/events/${event.id}/edit?seccion=publicar` : '/events');
     } catch (cause) {
       setError(
         cause instanceof ApiError
@@ -378,8 +387,8 @@ function CreateBody() {
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Crear evento</h1>
         <p className={styles.quiet}>
-          Tras crear, podrás editar, duplicar y revisar la lista de publicación en la ficha del
-          evento.
+          Esto crea el borrador; nada sale a la venta todavía. Al terminar te mostramos qué falta
+          para publicarlo.
         </p>
         {canCreate ? (
           <p className={styles.quiet}>
@@ -419,6 +428,7 @@ function CreateBody() {
               <Field
                 id="new-event-title"
                 label="Título"
+                hint="El nombre que verá el público en la tienda."
                 value={form.title}
                 error={titleError}
                 onChange={(event) => set('title', event.target.value)}
@@ -465,12 +475,13 @@ function CreateBody() {
             ) : null}
           </ParameterCard>
         </Param>
-        <Param name="Zona">
-          <ParameterCard name="Zona" value={form.zoneName.trim() || '—'} effect="">
+        <Param name="Zona de venta">
+          <ParameterCard name="Zona de venta" value={form.zoneName.trim() || '—'} effect="">
             {canCreate ? (
               <Field
                 id="new-event-zone"
-                label="Zona"
+                label="Zona de venta"
+                hint="Cómo se llama este boleto: General, VIP… Después puedes agregar más zonas."
                 value={form.zoneName}
                 error={zoneError}
                 onChange={(event) => set('zoneName', event.target.value)}
@@ -489,6 +500,7 @@ function CreateBody() {
               <Field
                 id="new-event-price"
                 label="Precio base"
+                hint="Por boleto, sin cargo por servicio ni IVA; el comprador los ve sumados."
                 kind="money"
                 value={form.basePrice}
                 error={priceError}
@@ -497,9 +509,9 @@ function CreateBody() {
             ) : null}
           </ParameterCard>
         </Param>
-        <Param name="Cupo de la oferta">
+        <Param name="Boletos a la venta">
           <ParameterCard
-            name="Cupo de la oferta"
+            name="Boletos a la venta"
             value={capacity > 0 ? capacity.toLocaleString('es-MX') : '—'}
             valueStyle="tabular"
             effect=""
@@ -542,6 +554,12 @@ function CreateBody() {
                     ]}
                     onChange={(type) => set('type', type)}
                   />
+                  {form.type === 'series' ? (
+                    <p className={styles.quiet}>
+                      Se crea una función por semana a partir del inicio. Para otras fechas usa
+                      «Varias fechas» en el menú.
+                    </p>
+                  ) : null}
                   {form.type === 'series' ? (
                     <Stepper
                       label="Fechas"

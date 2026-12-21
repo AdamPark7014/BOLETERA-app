@@ -9,6 +9,7 @@ import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Param, SheetSelect, Stepper, Switch } from '../events/_ticket/controls';
+import { NewPassPanel } from './_components/NewPassPanel';
 import controlStyles from '../events/_ticket/controls.module.scss';
 import styles from '../events/_ticket/frame.module.scss';
 import {
@@ -304,6 +305,7 @@ function AbonosBody() {
   const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [creating, setCreating] = useState(false);
   const token = session.token;
   const role = session.role;
   const canSee = role === 'SUPER_ADMIN' || (role != null && SEE.includes(role));
@@ -454,9 +456,26 @@ function AbonosBody() {
 
   return (
     <section>
-      <header className={styles.sectionHead}>
-        <h1 className={styles.sectionTitle}>Abonos</h1>
+      <header className={styles.panelHead}>
+        <div className={styles.sectionHead} style={{ marginBottom: 0 }}>
+          <h1 className={styles.sectionTitle}>Abonos</h1>
+        </div>
+        {canEdit && !creating ? (
+          <TicketButton onClick={() => setCreating(true)}>Nuevo abono</TicketButton>
+        ) : null}
       </header>
+      {canEdit && creating && token && session.orgId ? (
+        <NewPassPanel
+          orgId={session.orgId}
+          token={token}
+          onClose={() => setCreating(false)}
+          onCreated={(passId) => {
+            setCreating(false);
+            if (passId) setOpenId(passId);
+            setNonce((current) => current + 1);
+          }}
+        />
+      ) : null}
       {passes.length === 0 ? (
         <TicketState
           kind="empty"

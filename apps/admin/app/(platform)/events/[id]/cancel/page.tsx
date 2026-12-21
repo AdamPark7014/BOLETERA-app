@@ -27,8 +27,10 @@ import { useParams, useRouter } from 'next/navigation';
 import { Suspense, useCallback, useMemo, useState } from 'react';
 import { Field, Money, ParameterCard, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
+import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, NoOrgView, useSession } from '../../_shared/api-state';
 import { AdminFrame } from '../../_ticket/AdminFrame';
+import { NoAccess } from '../../_ticket/NoAccess';
 import { Param } from '../../_ticket/controls';
 import frame from '../../_ticket/frame.module.scss';
 import styles from './cancel.module.scss';
@@ -148,6 +150,17 @@ function CancelBody() {
   if (session.status === 'no-org') return <NoOrgView />;
   if (session.status === 'loading' || !token)
     return <p className={frame.quiet}>Cargando cancelación.</p>;
+  // El API solo deja cancelar a quien administra la organización; el gestor de recinto no ve el formulario.
+  if (!hasCapability(session.role, 'events.manage')) {
+    return (
+      <section>
+        <header className={frame.sectionHead}>
+          <h1 className={frame.sectionTitle}>Cancelar evento</h1>
+        </header>
+        <NoAccess href={`/events/${eventId}`} />
+      </section>
+    );
+  }
 
   // --- Resultado -----------------------------------------------------------
   if (outcome) {
@@ -412,7 +425,13 @@ function CancelBody() {
           </>
         ) : (
           <p className={frame.tertiary}>
-            Completa el motivo y la imputabilidad para calcular el impacto.
+            {!reasonValid
+              ? 'Falta el motivo (al menos 10 caracteres) para calcular el impacto.'
+              : !attributionAnswered
+                ? 'Falta responder si la causa es imputable para calcular el impacto.'
+                : !justificationValid
+                  ? 'Falta la justificación (al menos 10 caracteres) para calcular el impacto.'
+                  : 'Listo: calcula el impacto para ver cuánto se devuelve.'}
           </p>
         )}
       </div>

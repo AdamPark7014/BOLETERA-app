@@ -103,7 +103,7 @@ export function CreateSeriesForm({ disabled, onCreated }: Props) {
       setSeriesName('');
       setDescription('');
       onCreated?.(
-        `Serie creada · ${formatCount(result.totalEvents)} eventos en gestión. Revisa el listado de Eventos.`
+        `Serie creada: ${formatCount(result.totalEvents)} ${result.totalEvents === 1 ? 'fecha' : 'fechas'}. Abre cada una desde esta lista y revisa zonas, precios e imagen antes de vender.`
       );
     } catch (error) {
       setFailure(error instanceof Error ? error.message : 'No se pudo crear la serie.');

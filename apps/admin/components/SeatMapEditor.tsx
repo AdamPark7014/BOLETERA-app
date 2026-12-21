@@ -2791,6 +2791,7 @@ export function SeatMapEditor({
               <i style={{ background: s.color }} />
               <input
                 aria-label={`Nombre de la sección ${s.name}`}
+                title={s.name}
                 autoComplete="off"
                 value={s.name}
                 onChange={(e) => renameSection(s.id, e.target.value)}

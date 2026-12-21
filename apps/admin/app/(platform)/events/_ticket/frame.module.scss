@@ -557,6 +557,31 @@
   margin-bottom: 24px;
 }
 
+.eventContext {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.eventContextLink {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.eventContextMeta {
+  color: var(--text-secondary);
+}
+
 .sectionTitle,
 .placeTitle {
   margin: 0;

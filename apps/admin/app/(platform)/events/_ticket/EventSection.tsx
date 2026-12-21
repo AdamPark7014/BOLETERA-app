@@ -133,7 +133,7 @@ export function EventSection({ event, hub, eventId, token, role }: Props) {
   const draftLike = status === 'DRAFT' || status === 'ANNOUNCED';
   const primaryAction =
     eventId && draftLike && canManage
-      ? { href: `/events/${eventId}?seccion=cumplimiento`, label: 'Publicar' }
+      ? { href: `/events/${eventId}/edit?seccion=publicar`, label: 'Publicar' }
       : null;
   const slug = readString(row.slug);
   const published =
@@ -644,7 +644,10 @@ function SectionTable({
   const byOffer = new Map((snapshot?.byOffer ?? []).map((item) => [item.offerId, item]));
   const rows = offers.map((offer) => {
     const entry = byOffer.get(offer.id);
-    const total = entry?.total ?? 0;
+    // Un borrador todavía no tiene boletos: se muestra el cupo que se creará al publicar, no «0 / 0».
+    const planned = offer.totalQuantity ?? 0;
+    const total = entry && entry.total > 0 ? entry.total : planned;
+    const plannedOnly = !entry || entry.total === 0 ? planned > 0 : false;
     const soldCount = entry
       ? CONSUMED_STATUSES.reduce((sum, status) => sum + (entry.counts[status] ?? 0), 0)
       : 0;
@@ -654,6 +657,7 @@ function SectionTable({
       price: offer.basePrice,
       total,
       sold: soldCount,
+      plannedOnly,
     };
   });
   if (state === 'error' || rows.length === 0) {
@@ -687,8 +691,9 @@ function SectionTable({
       </div>
       {rows.map((item) => {
         const pct = item.total > 0 ? (item.sold / item.total) * 100 : 0;
-        const status =
-          item.total === 0
+        const status = item.plannedOnly
+          ? { text: 'Se crea al publicar', cls: styles.chip }
+          : item.total === 0
             ? { text: 'Sin cupo', cls: styles.chip }
             : pct >= 100
               ? { text: 'Agotada', cls: styles.chip }

@@ -23,6 +23,7 @@ import { AdminFrame } from '../../../events/_ticket/AdminFrame';
 import { SheetSelect } from '../../../events/_ticket/controls';
 import { NotFound } from '../../../events/_ticket/NotFound';
 import frame from '../../../events/_ticket/frame.module.scss';
+import { eventChoiceLabel, pickDefaultEvent } from '../../../events/_ticket/read';
 import styles from '../../venues.module.scss';
 
 const STATUS_LABEL: Record<LayoutPublishStatusValue, string> = {
@@ -66,7 +67,15 @@ function EditorBody() {
   const session = useSession();
   const [map, setMap] = useState<SeatMapData | null>(null);
   const [venueName, setVenueName] = useState('');
-  const [events, setEvents] = useState<{ id: string; title: string; venueId?: string }[]>([]);
+  const [events, setEvents] = useState<
+    {
+      id: string;
+      title: string;
+      venueId?: string;
+      startsAt?: string | null;
+      status?: string | null;
+    }[]
+  >([]);
   const [publishEventId, setPublishEventId] = useState('');
   const [publishMsg, setPublishMsg] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -130,7 +139,7 @@ function EditorBody() {
             e.status !== 'CANCELLED'
         );
         setEvents(filtered);
-        setPublishEventId(filtered[0]?.id ?? '');
+        setPublishEventId(pickDefaultEvent(filtered)?.id ?? '');
       })
       .catch(() => setEvents([]));
   }, [venueId, token, nonce, reloadLayout]);
@@ -236,7 +245,10 @@ function EditorBody() {
                 label="Evento"
                 value={publishEventId}
                 placeholder="Elige la función"
-                options={events.map((event) => ({ value: event.id, label: event.title }))}
+                options={events.map((event) => ({
+                  value: event.id,
+                  label: eventChoiceLabel(event),
+                }))}
                 onChange={(next) => {
                   setPublishEventId(next);
                   setPublishMsg(null);

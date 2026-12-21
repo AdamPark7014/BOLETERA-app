@@ -260,9 +260,10 @@ function ReservasView({ orgId }: { orgId: string }) {
             </div>
             <div className={styles.row}>
               <div className={styles.rowMain}>
-                <p className={styles.rowTitle}>Bloqueos de zona</p>
+                <p className={styles.rowTitle}>Lugares apartados</p>
                 <p className={styles.rowMeta}>
-                  {formatCount(kpis.activeHolds)} holds activos reportados
+                  {formatCount(kpis.activeHolds)}{' '}
+                  {kpis.activeHolds === 1 ? 'apartado vigente' : 'apartados vigentes'} en el sistema
                 </p>
               </div>
               <span />

@@ -77,6 +77,35 @@ export function formatWhen(value: unknown, timeZone: string = TIME_ZONE): string
   return formatInZone(raw, timeZone) || '—';
 }
 
+/** Nombre de un evento en un selector: con la fecha, porque «Gira Estelar 2027» se repite en varias funciones. */
+export function eventChoiceLabel(event: {
+  title: string;
+  startsAt?: string | null;
+  status?: string | null;
+}): string {
+  const when = event.startsAt ? formatWhen(event.startsAt) : '';
+  const draft = event.status === 'DRAFT' ? ' (borrador)' : '';
+  return when && when !== '—' ? `${event.title} · ${when}${draft}` : `${event.title}${draft}`;
+}
+
+/** Evento que se abre por omisión: la próxima función a la venta; si no hay, el primero de la lista. */
+export function pickDefaultEvent<
+  T extends { id: string; status?: string | null; startsAt?: string | null },
+>(events: T[]): T | undefined {
+  const now = Date.now();
+  const open = events
+    .filter(
+      (event) =>
+        event.status !== 'DRAFT' &&
+        event.status !== 'CANCELLED' &&
+        event.status !== 'COMPLETED' &&
+        event.startsAt != null &&
+        new Date(event.startsAt).getTime() >= now
+    )
+    .sort((a, b) => new Date(a.startsAt ?? 0).getTime() - new Date(b.startsAt ?? 0).getTime());
+  return open[0] ?? events[0];
+}
+
 export function formatCount(value: number | null): string {
   if (value == null) return '—';
   return value.toLocaleString('es-MX');

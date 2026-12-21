@@ -2,13 +2,15 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Field, ParameterCard, TicketButton, TicketState } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
+import { WEB_URL } from '@/lib/web-url';
 import {
   getEventHub,
   listVenues,
+  publishEvent,
   venueOptions,
   type EventHub,
   type VenueOption,
@@ -16,12 +18,12 @@ import {
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../_shared/api-state';
 import { AdminFrame } from '../../_ticket/AdminFrame';
 import { NotFound } from '../../_ticket/NotFound';
-import { Param, SheetSelect, Switch } from '../../_ticket/controls';
+import { statusLabel } from '../../_ticket/read';
+import { SheetSelect, Switch } from '../../_ticket/controls';
 import styles from '../../_ticket/frame.module.scss';
 import { ArtistsSection } from './ArtistsSection';
 import { BuyerTypesSection } from './BuyerTypesSection';
 import own from './edit-sections.module.scss';
-
 
 type PublishCheck = {
   id: string;
@@ -61,6 +63,19 @@ function sectionTabs(canManage: boolean): { id: SectionKey; label: string }[] {
     ...cast,
     { id: 'publish', label: 'Publicar' },
   ];
+}
+
+const SECTION_PARAMS: Record<string, SectionKey> = {
+  datos: 'basics',
+  horarios: 'schedule',
+  politicas: 'policies',
+  artistas: 'artists',
+  tipos: 'buyers',
+  publicar: 'publish',
+};
+
+function sectionFromParam(value: string | null): SectionKey {
+  return (value && SECTION_PARAMS[value]) || 'basics';
 }
 
 type FormState = {
@@ -184,7 +199,11 @@ function EditBody() {
   const [hub, setHub] = useState<EventHub | null>(null);
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [form, setForm] = useState<FormState | null>(null);
-  const [section, setSection] = useState<SectionKey>('basics');
+  const searchParams = useSearchParams();
+  // Desde el resumen y tras crear el evento se llega directo a la lista de lo que falta: ?seccion=publicar.
+  const [section, setSection] = useState<SectionKey>(() =>
+    sectionFromParam(searchParams.get('seccion'))
+  );
   const tabs = sectionTabs(canManage);
   // Quien no edita el evento solo tiene las pestañas de artistas y tipos; empieza en la primera.
   const activeTab: SectionKey = tabs.some((tab) => tab.id === section)
@@ -203,6 +222,8 @@ function EditBody() {
   const [duplicateDate, setDuplicateDate] = useState('');
   const [duplicateTitle, setDuplicateTitle] = useState('');
   const [duplicating, setDuplicating] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState<{ totalSeats: number; sections: number } | null>(null);
   // Una vez abiertas, las secciones de artistas y tipos siguen montadas (ocultas) para no perder lo
   // que se estaba escribiendo al cambiar de pestaña.
   const [opened, setOpened] = useState({ artists: false, buyers: false });
@@ -275,7 +296,10 @@ function EditBody() {
     if (target === 'basics') {
       if (form.title.trim().length < 3) errors.title = 'El título necesita al menos 3 caracteres.';
       if (!form.venueId) errors.venueId = 'Elige un recinto.';
-      if (!form.imageUrl.trim()) errors.imageUrl = 'Agrega la URL de la imagen.';
+      // La imagen no estorba para guardar el título o el cupo; la lista de «Publicar» sí la pide antes de salir a la venta.
+      if (form.imageUrl.trim() && !/^(https?:\/\/|\/)/i.test(form.imageUrl.trim())) {
+        errors.imageUrl = 'La dirección de la imagen empieza con https:// o con /.';
+      }
       const capacity = Number(form.totalCapacity);
       if (!Number.isInteger(capacity) || capacity <= 0) {
         errors.totalCapacity = 'Indica un cupo mayor que cero.';
@@ -332,7 +356,7 @@ function EditBody() {
         body = {
           title: form.title.trim(),
           description: form.description,
-          imageUrl: form.imageUrl.trim(),
+          imageUrl: form.imageUrl.trim() || undefined,
           venueId: form.venueId,
           category: form.category,
           rating: form.rating.trim() || null,
@@ -413,6 +437,37 @@ function EditBody() {
     }
   }
 
+  async function runPublish() {
+    if (!token || !id || !canManage || publishing) return;
+    setPublishing(true);
+    setSaveMsg(null);
+    try {
+      const result = await publishEvent(token, id);
+      setPublished(result);
+      await reload();
+      await loadValidation();
+    } catch (cause) {
+      const body = cause instanceof ApiError ? cause.body : null;
+      const blockers =
+        body && typeof body === 'object' && Array.isArray((body as { blockers?: unknown }).blockers)
+          ? (body as { blockers: unknown[] }).blockers
+              .map((b) =>
+                b && typeof b === 'object' ? String((b as { message?: unknown }).message ?? '') : ''
+              )
+              .filter(Boolean)
+          : [];
+      const base =
+        cause instanceof ApiError
+          ? cause.userMessage
+          : cause instanceof Error
+            ? cause.message
+            : 'No se pudo publicar. Revisa la conexión.';
+      setSaveMsg(blockers.length > 0 ? `${base} ${blockers.join(' ')}` : base);
+    } finally {
+      setPublishing(false);
+    }
+  }
+
   async function runDuplicate() {
     if (!token || !id || !canManage || duplicating) return;
     if (!duplicateDate) {
@@ -479,9 +534,19 @@ function EditBody() {
             <Link href={`/events/${id}`}>← Evento</Link>
           </p>
           <h1 className={styles.sectionTitle}>Editar evento</h1>
+          <p className={styles.quiet}>
+            {String((hub.event as { title?: string }).title ?? '')}
+            {' · '}
+            {statusLabel((hub.event as { status?: string }).status)}
+          </p>
         </div>
         {canManage ? (
-          <TicketButton variant="secondary" onClick={() => setDuplicateOpen((v) => !v)}>
+          <TicketButton
+            variant="secondary"
+            style={{ alignSelf: 'flex-start' }}
+            aria-expanded={duplicateOpen}
+            onClick={() => setDuplicateOpen((v) => !v)}
+          >
             Duplicar evento
           </TicketButton>
         ) : null}
@@ -493,6 +558,7 @@ function EditBody() {
             <Field
               id="edit-duplicateDate"
               label="Nueva fecha"
+              hint="La copia nace como borrador: no se vende hasta que la publiques."
               type="datetime-local"
               value={duplicateDate}
               onChange={(e) => setDuplicateDate(e.target.value)}
@@ -507,7 +573,11 @@ function EditBody() {
               onChange={(e) => setDuplicateTitle(e.target.value)}
             />
           </ParameterCard>
-          <TicketButton onClick={() => void runDuplicate()} disabled={duplicating}>
+          <TicketButton
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => void runDuplicate()}
+            disabled={duplicating}
+          >
             {duplicating ? 'Duplicando…' : 'Crear borrador'}
           </TicketButton>
         </div>
@@ -553,6 +623,7 @@ function EditBody() {
                 border: '1px solid rgba(255,255,255,0.2)',
                 borderRadius: 8,
                 padding: 12,
+                font: 'inherit',
               }}
             />
           </ParameterCard>
@@ -610,7 +681,7 @@ function EditBody() {
               rows={3}
               value={form.capacityExplanation}
               onChange={(e) => setField('capacityExplanation', e.target.value)}
-              placeholder="Opcional. Minimo 20 caracteres si el desfase es intencional."
+              placeholder="Opcional. Mínimo 20 caracteres si el desfase es intencional."
               style={{
                 width: '100%',
                 minHeight: 72,
@@ -619,6 +690,7 @@ function EditBody() {
                 border: '1px solid rgba(255,255,255,0.2)',
                 borderRadius: 8,
                 padding: 12,
+                font: 'inherit',
               }}
             />
             {fieldErrors.capacityExplanation ? (
@@ -679,27 +751,27 @@ function EditBody() {
 
       {activeTab === 'policies' ? (
         <div className={styles.stack}>
-          <Param name="Reembolso">
+          <ParameterCard name="Permitir reembolso" value="" effect="">
             <Switch
               on={form.refundable}
               label="Permitir reembolso"
               onChange={(next) => setField('refundable', next)}
             />
-          </Param>
-          <Param name="Transferencia">
+          </ParameterCard>
+          <ParameterCard name="Permitir transferencia" value="" effect="">
             <Switch
               on={form.transferAllowed}
               label="Permitir transferencia"
               onChange={(next) => setField('transferAllowed', next)}
             />
-          </Param>
-          <Param name="Reventa">
+          </ParameterCard>
+          <ParameterCard name="Permitir reventa" value="" effect="">
             <Switch
               on={form.allowResale}
               label="Permitir reventa"
               onChange={(next) => setField('allowResale', next)}
             />
-          </Param>
+          </ParameterCard>
           <ParameterCard name="Tope de reventa (multiplicador, p. ej. 1.2)" value="" effect="">
             <Field
               id="edit-resaleMaxPercent"
@@ -804,6 +876,13 @@ function EditBody() {
           state={validationState}
           onRetry={() => void loadValidation()}
           onSyncCapacity={() => void syncCapacity()}
+          onGoTab={(tab) => setSection(tab)}
+          onPublish={() => void runPublish()}
+          publishing={publishing}
+          published={published}
+          status={String((hub.event as { status?: string }).status ?? '')}
+          slug={String((hub.event as { slug?: string }).slug ?? '')}
+          venueId={String((hub.event as { venueId?: string }).venueId ?? '')}
           saving={saving}
           eventId={id}
         />
@@ -812,11 +891,57 @@ function EditBody() {
   );
 }
 
+/** Adónde lleva cada punto de la lista: la pestaña que lo corrige o la pantalla del evento que lo configura. */
+function checkTarget(
+  check: PublishCheck,
+  eventId: string,
+  venueId: string
+): { tab?: SectionKey; href?: string; label: string } | null {
+  if (check.status === 'ok') return null;
+  if (check.action?.id === 'edit_image' || check.id === 'images') {
+    return { tab: 'basics', label: 'Agregar imagen' };
+  }
+  if (check.action?.id === 'edit_sales' || check.id === 'sales_window') {
+    return { tab: 'schedule', label: 'Poner horarios de venta' };
+  }
+  if (check.id === 'channels') {
+    return { href: `/events/${eventId}?seccion=canales`, label: 'Repartir canales' };
+  }
+  if (check.id === 'map' && venueId) {
+    return { href: `/venues/${venueId}/map`, label: 'Ver el plano' };
+  }
+  return null;
+}
+
+/** Los avisos del servidor traen nombres de variables y de campos internos; quien crea el evento no los usa. */
+function plainDetail(check: PublishCheck): string | undefined {
+  if (!check.detail) return undefined;
+  if (/[A-Z]{3,}_[A-Z_]{3,}|metadata\./.test(check.detail)) return undefined;
+  return check.detail;
+}
+
+function plainMessage(check: PublishCheck): string {
+  if (check.id === 'payment' && /demo/i.test(check.message)) {
+    return 'Los cobros están en modo de prueba: no se cobra dinero real.';
+  }
+  if (check.id === 'refund' && /metadata/i.test(check.message + (check.detail ?? ''))) {
+    return 'Se puede reembolsar, pero no hay reglas de reembolso por escrito.';
+  }
+  return check.message;
+}
+
 function PublishPanel({
   validation,
   state,
   onRetry,
   onSyncCapacity,
+  onGoTab,
+  onPublish,
+  publishing,
+  published,
+  status,
+  slug,
+  venueId,
   saving,
   eventId,
 }: {
@@ -824,9 +949,17 @@ function PublishPanel({
   state: 'idle' | 'loading' | 'error' | 'ready';
   onRetry: () => void;
   onSyncCapacity: () => void;
+  onGoTab: (tab: SectionKey) => void;
+  onPublish: () => void;
+  publishing: boolean;
+  published: { totalSeats: number; sections: number } | null;
+  status: string;
+  slug: string;
+  venueId: string;
   saving: boolean;
   eventId: string;
 }) {
+  const [confirming, setConfirming] = useState(false);
   if (state === 'loading' && !validation) {
     return <p className={styles.quiet}>Revisando qué falta para publicar…</p>;
   }
@@ -843,56 +976,133 @@ function PublishPanel({
   if (!validation) return null;
 
   const { progress, ready, checks } = validation;
+  const live = status === 'SCHEDULED' || status === 'LIVE' || status === 'ON_SALE';
+  // Primero lo que falta, luego los avisos y al final lo que ya está bien.
+  const rank = { blocker: 0, warning: 1, ok: 2 } as const;
+  const sorted = [...checks].sort((a, b) => rank[a.status] - rank[b.status]);
+  const percent = progress.total > 0 ? Math.round((progress.passed / progress.total) * 100) : 0;
   return (
-    <div className={styles.stack}>
-      <header className={styles.sectionHead}>
+    <div className={own.publish}>
+      <header className={own.publishHead}>
         <div>
-          <h2 className={styles.sectionTitle}>Lista de comprobación</h2>
+          <h2 className={own.title}>
+            {live
+              ? 'El evento ya está publicado'
+              : ready
+                ? progress.warnings > 0
+                  ? 'Listo para publicar, con avisos'
+                  : 'Todo listo para publicar'
+                : progress.blockers === 1
+                  ? 'Falta 1 punto para publicar'
+                  : `Faltan ${progress.blockers} puntos para publicar`}
+          </h2>
           <p className={styles.quiet}>
-            {ready
-              ? progress.warnings > 0
-                ? 'Puedes publicar; revisa los avisos.'
-                : 'Todo listo para publicar.'
-              : `Faltan ${progress.blockers} punto(s). Corrige antes de publicar.`}
+            {progress.passed} de {progress.total} puntos en orden
           </p>
         </div>
-        <p className={styles.quiet}>
-          {progress.passed}/{progress.total}
-        </p>
+        <div
+          className={own.progress}
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-label="Avance de la lista de publicación"
+        >
+          <span style={{ width: `${percent}%` }} />
+        </div>
       </header>
-      <ul className={styles.stack} style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-        {checks.map((check) => (
-          <li key={check.id} className={styles.stack} data-status={check.status}>
-            <strong>
-              {check.status === 'ok' ? 'Listo' : check.status === 'warning' ? 'Aviso' : 'Falta'} ·{' '}
-              {check.label}
-            </strong>
-            <p className={styles.quiet}>{check.message}</p>
-            {check.detail ? <p className={styles.quiet}>{check.detail}</p> : null}
-            {check.action?.id === 'sync_capacity' ? (
-              <TicketButton onClick={onSyncCapacity} disabled={saving}>
-                {check.action.label}
-              </TicketButton>
-            ) : null}
-            {check.action?.id === 'edit_image' || check.action?.id === 'edit_sales' ? (
-              <p className={styles.quiet}>Usa las pestañas Datos u Horarios para corregirlo.</p>
-            ) : null}
-          </li>
-        ))}
+      <ul className={own.checks}>
+        {sorted.map((check) => {
+          const target = checkTarget(check, eventId, venueId);
+          const detail = plainDetail(check);
+          return (
+            <li key={check.id} className={own.check} data-status={check.status}>
+              <span className={own.checkMark} aria-hidden="true">
+                {check.status === 'ok' ? '✓' : check.status === 'warning' ? '!' : '×'}
+              </span>
+              <div className={own.checkBody}>
+                <p className={own.checkLabel}>
+                  {check.label}
+                  <span className={own.checkState}>
+                    {check.status === 'ok'
+                      ? 'Listo'
+                      : check.status === 'warning'
+                        ? 'Aviso'
+                        : 'Falta'}
+                  </span>
+                </p>
+                <p className={styles.quiet}>{plainMessage(check)}</p>
+                {detail ? <p className={styles.quiet}>{detail}</p> : null}
+              </div>
+              {check.action?.id === 'sync_capacity' ? (
+                <TicketButton variant="secondary" onClick={onSyncCapacity} disabled={saving}>
+                  {check.action.label}
+                </TicketButton>
+              ) : target?.tab ? (
+                <TicketButton variant="secondary" onClick={() => onGoTab(target.tab as SectionKey)}>
+                  {target.label}
+                </TicketButton>
+              ) : target?.href ? (
+                <Link href={target.href} className={styles.ghostLink}>
+                  {target.label}
+                </Link>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
-      <div className={styles.row} style={{ gap: 12, flexWrap: 'wrap' }}>
-        <TicketButton variant="secondary" onClick={onRetry} disabled={saving}>
+      {published ? (
+        <p className={own.published} role="status">
+          Publicado: {published.totalSeats.toLocaleString('es-MX')} boletos en {published.sections}{' '}
+          {published.sections === 1 ? 'zona' : 'zonas'}.
+        </p>
+      ) : null}
+      <div className={own.publishBar}>
+        <TicketButton variant="secondary" onClick={onRetry} disabled={saving || publishing}>
           Actualizar lista
         </TicketButton>
-        <Link href={`/events/${eventId}`}>
-          <TicketButton variant="ghost">Volver al evento</TicketButton>
+        <Link href={`/events/${eventId}`} className={styles.ghostLink}>
+          Volver al evento
         </Link>
-        {ready ? (
-          <p className={styles.quiet}>
-            Publica el inventario desde el hub del evento cuando confirmes el mapa.
-          </p>
+        {live && slug ? (
+          <a
+            href={`${WEB_URL}/events/${encodeURIComponent(slug)}`}
+            target="_blank"
+            rel="noreferrer"
+            className={styles.ghostLink}
+          >
+            Ver en la tienda
+          </a>
+        ) : null}
+        {!live ? (
+          confirming ? (
+            <span className={own.confirm}>
+              <span className={styles.quiet}>
+                Se crean los boletos y el evento sale a la venta en la tienda.
+              </span>
+              <TicketButton
+                disabled={!ready || publishing}
+                onClick={() => {
+                  setConfirming(false);
+                  onPublish();
+                }}
+              >
+                Sí, publicar
+              </TicketButton>
+              <TicketButton variant="ghost" onClick={() => setConfirming(false)}>
+                Cancelar
+              </TicketButton>
+            </span>
+          ) : (
+            <TicketButton disabled={!ready || publishing} onClick={() => setConfirming(true)}>
+              {publishing ? 'Publicando…' : 'Publicar evento'}
+            </TicketButton>
+          )
         ) : null}
       </div>
+      {!live && !ready ? (
+        <p className={styles.quiet}>El botón se activa cuando no quede ningún punto en «Falta».</p>
+      ) : null}
     </div>
   );
 }

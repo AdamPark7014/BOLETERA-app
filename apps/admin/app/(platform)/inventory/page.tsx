@@ -388,7 +388,7 @@ function InventarioView({ orgId }: { orgId: string }) {
                         <Pair label="Zona" value={row.zone} />
                         <Pair label="Aforo de la zona" value={formatCount(row.totalQuantity)} />
                         <Pair label="Disponibles" value={formatCount(row.remainingQuantity)} />
-                        <Pair label="En hold" value={formatCount(row.holdQuantity)} />
+                        <Pair label="Apartados" value={formatCount(row.holdQuantity)} />
                         <Pair label="Vendidos" value={formatCount(row.soldQuantity)} />
                         <Pair label="Bloqueos estimados" value={formatCount(blockedOf(row))} />
                         <Pair

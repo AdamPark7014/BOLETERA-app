@@ -10,6 +10,7 @@ import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { SheetSelect, Stepper, Switch } from '../events/_ticket/controls';
+import { CreateVenuePanel } from './_components/CreateVenuePanel';
 import styles from '../events/_ticket/frame.module.scss';
 import {
   asRecord,
@@ -429,6 +430,7 @@ function RecintoBody() {
   const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [creating, setCreating] = useState(false);
   const token = session.token;
   const canSee = hasCapability(session.role, 'venues.view');
   const canEdit = hasCapability(session.role, 'venues.editMap');
@@ -675,16 +677,25 @@ function RecintoBody() {
 
   return (
     <section className={styles.page}>
-      <header className={styles.sectionHead} style={{ marginBottom: 0 }}>
-        <h1 className={styles.sectionTitle}>Recintos</h1>
+      <header className={styles.panelHead} style={{ marginBottom: 0 }}>
+        <div className={styles.sectionHead} style={{ marginBottom: 0 }}>
+          <h1 className={styles.sectionTitle}>Recintos</h1>
+        </div>
+        {canEdit && !creating ? (
+          <TicketButton onClick={() => setCreating(true)}>Crear recinto</TicketButton>
+        ) : null}
       </header>
+      {canEdit && creating && token ? (
+        <CreateVenuePanel token={token} onClose={() => setCreating(false)} />
+      ) : null}
 
       {venues.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyTitle}>Todavía no hay recintos</p>
           <p className={styles.quiet}>
-            Los recintos los da de alta Black Ticket junto con su plano. Escríbenos para agregar
-            uno.
+            {canEdit
+              ? 'Crea el primero con el botón «Crear recinto» y dibuja su plano de butacas.'
+              : 'Quien administra la cuenta puede dar de alta el primero.'}
           </p>
           <Link href="/maps" className={styles.ghostLink}>
             Ver planos de butacas

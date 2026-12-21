@@ -11,7 +11,7 @@ import { useEventSalesPace } from '@/lib/queries/metrics';
 import { paceStatus } from '../dashboard/_lib/derive';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from './_shared/api-state';
 import { AdminFrame, useAdminFrame } from './_ticket/AdminFrame';
-import { Segment } from './_ticket/controls';
+import { Segment, SheetSelect } from './_ticket/controls';
 import own from './events.module.scss';
 import styles from './_ticket/frame.module.scss';
 import { formatWhen, statusLabel } from './_ticket/read';
@@ -35,6 +35,7 @@ function EventsBody() {
   const [error, setError] = useState<unknown>(null);
   const [nonce, setNonce] = useState(0);
   const [when, setWhen] = useState<'proximos' | 'pasados' | 'borradores'>('proximos');
+  const [venueFilter, setVenueFilter] = useState('');
   const token = session.token;
   const canCreate = hasCapability(session.role, 'events.manage');
   // El mismo ritmo que el Tablero: un evento «Crítico» allá no puede decir solo «En venta» aquí (revisión r14).
@@ -70,7 +71,14 @@ function EventsBody() {
   }
 
   const needle = frame.query.trim().toLowerCase();
+  // Recintos que sí tienen eventos, para filtrar la cartelera por sede.
+  const venueChoices = Array.from(
+    new Map(
+      events.flatMap((event) => (event.venue?.name ? [[event.venue.name, event.venue.name]] : []))
+    ).values()
+  ).sort((a, b) => a.localeCompare(b, 'es'));
   const filtered = events.filter((event) => {
+    if (venueFilter && event.venue?.name !== venueFilter) return false;
     if (!needle) return true;
     const venue = event.venue?.name ?? '';
     return (
@@ -105,7 +113,7 @@ function EventsBody() {
           <h1 className={styles.sectionTitle}>Eventos</h1>
           {!loading ? (
             <p className={styles.quiet}>
-              {needle
+              {needle || venueFilter
                 ? `${formatNumber(filtered.length)} de ${formatNumber(events.length)}`
                 : `${formatNumber(events.length)} ${events.length === 1 ? 'evento' : 'eventos'}`}
             </p>
@@ -143,18 +151,34 @@ function EventsBody() {
             ]}
             onChange={(next) => setWhen(next as typeof when)}
           />
+          {venueChoices.length > 1 ? (
+            <div className={own.venueFilter}>
+              <SheetSelect
+                label="Recinto"
+                value={venueFilter}
+                placeholder="Todos los recintos"
+                options={[
+                  { value: '', label: 'Todos los recintos' },
+                  ...venueChoices.map((name) => ({ value: name, label: name })),
+                ]}
+                onChange={setVenueFilter}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
       {!loading && events.length > 0 && shown.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyTitle}>
-            {needle
-              ? 'Ningún evento coincide con la búsqueda'
+            {needle || venueFilter
+              ? 'Ningún evento coincide con lo que buscas'
               : when === 'proximos'
                 ? 'No hay eventos próximos'
                 : 'Todavía no hay eventos pasados'}
           </p>
-          {needle ? <p className={styles.quiet}>Prueba con otro nombre.</p> : null}
+          {needle || venueFilter ? (
+            <p className={styles.quiet}>Prueba con otro nombre o quita el filtro de recinto.</p>
+          ) : null}
         </div>
       ) : null}
       {!loading && shown.length > 0 ? (

@@ -29,6 +29,7 @@ import { AnonymousView, NoOrgView, useSession } from '../events/_shared/api-stat
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Param, Segment, SheetSelect, Switch } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
+import { eventChoiceLabel, pickDefaultEvent } from '../events/_ticket/read';
 import {
   PAGE_SIZES,
   buildPendingRows,
@@ -135,7 +136,7 @@ function PreciosBody() {
   // Primer evento disponible si la URL no trae uno.
   useEffect(() => {
     if (url.eventId || !eventsQ.data?.length) return;
-    url.setEventId(eventsQ.data[0].id);
+    url.setEventId((pickDefaultEvent(eventsQ.data) ?? eventsQ.data[0]).id);
   }, [eventsQ.data, url.eventId, url.setEventId]);
 
   const eventExists = Boolean(
@@ -337,7 +338,10 @@ function PreciosBody() {
             label="Evento"
             value={activeEventId}
             placeholder="Elige un evento"
-            options={eventsQ.data.map((event) => ({ value: event.id, label: event.title }))}
+            options={eventsQ.data.map((event) => ({
+              value: event.id,
+              label: eventChoiceLabel(event),
+            }))}
             onChange={(value) => {
               setSelectedKeys([]);
               setPreviewMode(false);

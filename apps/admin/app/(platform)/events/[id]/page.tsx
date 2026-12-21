@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ApiError } from '@/lib/api';
@@ -19,6 +19,7 @@ import { ComplianceSection } from '../_ticket/ComplianceSection';
 import { OnsaleOpsSection } from '../_ticket/OnsaleOpsSection';
 import { PhasesSection } from '../_ticket/PhasesSection';
 import { ZonesSection } from '../_ticket/ZonesSection';
+import { asRecord, formatWhen, readString, statusLabel } from '../_ticket/read';
 import { NumbersSection } from '../_ticket/NumbersSection';
 import { PromotersSection } from '../_ticket/PromotersSection';
 import styles from '../_ticket/frame.module.scss';
@@ -118,74 +119,105 @@ function EventBody() {
     );
   }
 
-  if (frame.section === 'agenda') return <AgendaSection event={hub.event} />;
-  if (frame.section === 'numeros') return <NumbersSection eventId={id} token={token} />;
-  if (frame.section === 'promotores') return <PromotersSection eventId={id} token={token} />;
-  if (frame.section === 'zonas') {
-    return (
-      <ZonesSection
-        eventId={id}
-        event={hub.event}
-        token={token}
-        canWrite={canManage}
-        onSaved={() => setNonce((current) => current + 1)}
-      />
-    );
-  }
-  if (frame.section === 'fases') {
-    return <PhasesSection eventId={id} event={hub.event} token={token} canWrite={canManage} />;
-  }
-  if (frame.section === 'canales') {
-    if (healthState === 'loading') {
+  const renderSection = (): ReactNode => {
+    if (frame.section === 'agenda') return <AgendaSection event={hub.event} />;
+    if (frame.section === 'numeros') return <NumbersSection eventId={id} token={token} />;
+    if (frame.section === 'promotores') return <PromotersSection eventId={id} token={token} />;
+    if (frame.section === 'zonas') {
       return (
-        <section>
-          <header className={styles.sectionHead}>
-            <h1 className={styles.sectionTitle}>Canales</h1>
-            <p className={styles.quiet}>Cargando canales.</p>
-          </header>
-        </section>
+        <ZonesSection
+          eventId={id}
+          event={hub.event}
+          token={token}
+          canWrite={canManage}
+          onSaved={() => setNonce((current) => current + 1)}
+        />
       );
     }
+    if (frame.section === 'fases') {
+      return <PhasesSection eventId={id} event={hub.event} token={token} canWrite={canManage} />;
+    }
+    if (frame.section === 'canales') {
+      if (healthState === 'loading') {
+        return (
+          <section>
+            <header className={styles.sectionHead}>
+              <h1 className={styles.sectionTitle}>Canales</h1>
+              <p className={styles.quiet}>Cargando canales.</p>
+            </header>
+          </section>
+        );
+      }
+      return (
+        <ChannelsSection
+          eventId={id}
+          metadata={hub.metadata}
+          health={health}
+          healthNote={
+            healthState === 'error'
+              ? 'No se leyó la salud de canales. Se muestran los que ya están guardados.'
+              : null
+          }
+          token={token}
+          canWrite={canChannels}
+          onSaved={() => setNonce((current) => current + 1)}
+        />
+      );
+    }
+    if (frame.section === 'apartados') {
+      return (
+        <ApartadosSection eventId={id} event={hub.event} token={token} canOperate={canInventory} />
+      );
+    }
+    if (frame.section === 'operacion') {
+      return <OnsaleOpsSection eventId={id} token={token} canWrite={canManage} />;
+    }
+    if (frame.section === 'cumplimiento') {
+      return <ComplianceSection eventId={id} token={token} canPublish={canManage} />;
+    }
+    if (frame.section !== 'evento') {
+      return (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>Esta sección no existe</p>
+          <p className={styles.quiet}>Vuelve al resumen del evento.</p>
+          <Link href={`/events/${id}`} className={styles.ghostLink}>
+            Ir al resumen
+          </Link>
+        </div>
+      );
+    }
+    if (history) return <HistorySection event={hub.event} eventId={id} history={history} />;
     return (
-      <ChannelsSection
-        eventId={id}
-        metadata={hub.metadata}
-        health={health}
-        healthNote={
-          healthState === 'error'
-            ? 'No se leyó la salud de canales. Se muestran los que ya están guardados.'
-            : null
-        }
-        token={token}
-        canWrite={canChannels}
-        onSaved={() => setNonce((current) => current + 1)}
-      />
+      <EventSection event={hub.event} hub={hub} eventId={id} token={token} role={session.role} />
     );
-  }
-  if (frame.section === 'apartados') {
-    return (
-      <ApartadosSection eventId={id} event={hub.event} token={token} canOperate={canInventory} />
-    );
-  }
-  if (frame.section === 'operacion') {
-    return <OnsaleOpsSection eventId={id} token={token} canWrite={canManage} />;
-  }
-  if (frame.section === 'cumplimiento') {
-    return <ComplianceSection eventId={id} token={token} canPublish={canManage} />;
-  }
-  if (frame.section !== 'evento') {
-    return (
-      <div className={styles.empty}>
-        <p className={styles.emptyTitle}>Esta sección no existe</p>
-        <p className={styles.quiet}>Vuelve al resumen del evento.</p>
-        <Link href={`/events/${id}`} className={styles.ghostLink}>
-          Ir al resumen
-        </Link>
-      </div>
-    );
-  }
-  if (history) return <HistorySection event={hub.event} eventId={id} history={history} />;
+  };
+
+  // Cada sección menos el resumen dice de qué evento es: antes "Zonas y precios" no nombraba el evento.
+  if (frame.section === 'evento') return renderSection();
   return (
-    <EventSection event={hub.event} hub={hub} eventId={id} token={token} role={session.role} />
+    <>
+      <EventContext event={hub.event} eventId={id} />
+      {renderSection()}
+    </>
+  );
+}
+
+/** Renglón fijo con el nombre, la fecha y el estado del evento sobre las secciones del menú «Este evento». */
+function EventContext({ event, eventId }: { event: unknown; eventId: string }) {
+  const row = asRecord(event);
+  const venue = asRecord(row.venue);
+  const zone = readString(row.timezone) ?? 'America/Mexico_City';
+  const title = readString(row.title) ?? 'Evento';
+  const meta = [formatWhen(row.startsAt, zone), readString(venue.name)].filter(Boolean).join(' · ');
+  return (
+    <p className={styles.eventContext}>
+      <Link href={`/events/${eventId}`} className={styles.eventContextLink}>
+        ‹ {title}
+      </Link>
+      <span className={styles.eventContextMeta}>
+        {meta ? `${meta} · ` : ''}
+        {statusLabel(row.status)}
+      </span>
+    </p>
   );
 }
