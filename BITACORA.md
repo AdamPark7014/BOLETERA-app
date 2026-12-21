@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 20:55 (México) · claude-code (coordinación) · Una sola cuenta de ventas, maqueta de las apps y primeras capturas de iPhone
+
+- **Dinero** (`147d0253`): panel, promotor y reportes usan `common/sales.ts`. La liquidación cuenta lo cobrado y lo devuelto en el mes de México, solo la parte del boleto, sin reventa ni cortesías; un mes repetido da 409; un saldo en contra pasa a la siguiente (el payout absorbido queda COMPLETED con `referenceId` `ARRASTRADO:<id>`; no es un pago). Dos revisiones independientes antes de guardar; la última vuelta la revisó solo esta sesión. API: 135 suites, 1,228 pruebas.
+- **Series:** las fechas nacen en borrador, con la capacidad y el precio de la plantilla.
+- **API local** reiniciada con este código y Prisma regenerado. Nada de esto está en producción.
+- **Maqueta** del rediseño (12 pantallas): `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\maqueta-apps\`. Enviada a Adam; NO aprobada, no programarla todavía.
+- **Capturas de iPhone, ronda 1:** promedio 5.6; lista en `apps-2026-12-20\ios-ronda1\LISTA.md`. Lo más grave: el 3D sale negro. Repartida a los agentes.
+- **Espera a Adam:** maqueta; subir Android 1.0.2 a la prueba interna de Play; quién paga la bonificación por cancelación; si una orden devuelta por completo queda en cero en el estado de cuenta (hoy también resta los cargos del comprador).
+- **Ojo:** GitHub limitó las consultas de la cuenta (403). Una consulta por corrida cada 5 minutos, con el id exacto.
+
 ## 20-12-2026, 20:50 (México) · claude-code (agente «Android operación») · Taquilla, Puerta, Admin y Promotor Android: cambio de boletos, cambio en efectivo que resalta, Puerta sin callejones, Hoy sin cifras repetidas
 
 Encargo del coordinador (Adam: «las apps… un menos 10 de 10… todo encimado… busca llegar a 10»). Las carpetas `2026-12-20-ola{1,2,3}-*-android` solo traían `GUION-CAPTURAS.md` (sin imágenes), así que la calificación sale de leer el código, no de capturas.
