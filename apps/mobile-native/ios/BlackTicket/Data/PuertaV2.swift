@@ -510,6 +510,21 @@ enum ConstructorDeAspecto {
             puerta = ReglasPuertas.nombre(de: rechazo.primeraPuertaId, en: puertas)
         }
         let codigoLegible = ReglasPuerta.codigoLegible(rechazo.codigoBoleto)
+        // De quién es y dónde se sienta, solo si el servidor lo mandó (el rechazo trae `ticket` en 409 y WRONG_GATE).
+        var titular: String?
+        var seccion: String?
+        var filaYAsiento: String?
+        var tipo: String?
+        if let datos = rechazo.boleto {
+            titular = vacio(datos.titular)
+            tipo = vacio(datos.tipo)
+            let conLugar: Bool = vacio(datos.seccion) != nil || vacio(datos.fila) != nil || vacio(datos.asiento) != nil
+            if conLugar {
+                let partes = ReglasPuerta.partesDeLugar(datos.lugar)
+                seccion = partes.first
+                filaYAsiento = partes.count > 1 ? partes.dropFirst().joined(separator: " · ") : nil
+            }
+        }
         // Con la hora y la puerta a la vista, el texto largo («ya se escaneó a las…») sobra: se queda el consejo.
         let detalle: String? = cuando != nil ? nil : vacio(PuertaFormatos.unificarHoras(rechazo.detalle))
         let consejo: String? = vacio(rechazo.consejo).map { (c: String) -> String in PuertaFormatos.unificarHoras(c) }
@@ -518,10 +533,10 @@ enum ConstructorDeAspecto {
             palabra: rechazo.titulo,
             chip: rechazo.sinRed ? "SIN SEÑAL" : nil,
             icono: iconoDeRechazo(titulo: rechazo.titulo, yaEntro: rechazo.yaEntro),
-            nombre: nil,
-            seccion: nil,
-            filaYAsiento: nil,
-            tipoDeBoleto: nil,
+            nombre: titular,
+            seccion: seccion,
+            filaYAsiento: filaYAsiento,
+            tipoDeBoleto: tipo,
             franja: nil,
             detalle: detalle,
             consejo: consejo,

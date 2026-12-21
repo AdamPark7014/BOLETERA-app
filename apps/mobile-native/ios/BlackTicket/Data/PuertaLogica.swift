@@ -27,6 +27,9 @@ struct RechazoPuerta: Equatable {
     /// «YA ENTRÓ»: cuándo se escaneó por primera vez (ms desde 1970) y por qué puerta (`firstScanZoneId`). Sin dato, `nil`.
     var primeraMs: Int64? = nil
     var primeraPuertaId: String? = nil
+    /// De quién es el boleto y dónde se sienta (`ticket` del cuerpo del rechazo: «YA ENTRÓ» y «PUERTA INCORRECTA»). Opcional: si el
+    /// servidor no lo manda, el rechazo se ve como siempre.
+    var boleto: PuertaBoleto? = nil
 }
 
 /// La falla no es del boleto (sin señal, sin permiso, servidor ocupado): no se marcó nada.
@@ -157,6 +160,14 @@ struct CuerpoErrorPuerta {
         let limpio = valor.trimmingCharacters(in: .whitespacesAndNewlines)
         return limpio.isEmpty ? nil : limpio
     }
+
+    /// El `ticket` del rechazo (titular, sección, fila, asiento, tipo y nota de puerta), si el servidor lo manda.
+    func boleto() -> PuertaBoleto? {
+        guard let anidado = objeto["ticket"] as? [String: Any],
+              JSONSerialization.isValidJSONObject(anidado),
+              let datos = try? JSONSerialization.data(withJSONObject: anidado) else { return nil }
+        return try? JSONDecoder().decode(PuertaBoleto.self, from: datos)
+    }
 }
 
 // MARK: Del API a palabras de la puerta
@@ -251,6 +262,7 @@ enum InterpretePuerta {
             )
             if let primera = primera { rechazo.primeraMs = Int64((primera.timeIntervalSince1970 * 1000).rounded()) }
             rechazo.primeraPuertaId = cuerpo.texto("firstScanZoneId")
+            rechazo.boleto = cuerpo.boleto()
             return .rechazo(rechazo)
         }
 
@@ -267,12 +279,14 @@ enum InterpretePuerta {
         case "WRONG_GATE":
             let puerta = cuerpo.texto("correctGateLabel")
             let detalle = puerta.map { "Pasa por \($0)" } ?? "Este boleto entra por otra puerta."
-            return .rechazo(RechazoPuerta(
+            var rechazo = RechazoPuerta(
                 titulo: "PUERTA INCORRECTA",
                 detalle: detalle,
                 consejo: "No se marcó como usado.",
                 codigoBoleto: boleto
-            ))
+            )
+            rechazo.boleto = cuerpo.boleto()
+            return .rechazo(rechazo)
         case "NOT_INSIDE":
             return .rechazo(RechazoPuerta(
                 titulo: "NO ESTÁ ADENTRO",

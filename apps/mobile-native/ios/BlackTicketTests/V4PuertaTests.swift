@@ -97,3 +97,52 @@ final class V4PuertaDestinosTests: XCTestCase {
         }
     }
 }
+
+/// Los rechazos «YA ENTRÓ» y «PUERTA INCORRECTA» traen el boleto (titular y lugar) desde el API; sin él se ven como siempre.
+final class V4PuertaRechazoConBoletoTests: XCTestCase {
+
+    private func error(_ codigoHttp: Int, _ json: String) -> ApiError {
+        return ApiError(
+            codigo: codigoHttp, mensaje: "x", mensajeServidor: nil, razon: nil, codigoError: nil,
+            reintentarEnSegundos: nil, cuerpo: Data(json.utf8)
+        )
+    }
+
+    private func rechazo(_ resultado: ResultadoPuerta) -> RechazoPuerta? {
+        if case .rechazo(let r) = resultado { return r }
+        return nil
+    }
+
+    func testYaEntroTraeTitularYLugar() {
+        let json: String = #"{"code":"TICKET_ALREADY_SCANNED","ticketCode":"BT-7K2M9","ticket":{"code":"BT-7K2M9","holderName":"Mariana Soto","section":"Platea baja","row":"F","seatNumber":"11","ticketType":"General"}}"#
+        let resultado: ResultadoPuerta = InterpretePuerta.resultado(deApi: error(409, json), ahora: Date(), usuarioId: nil)
+        let r: RechazoPuerta? = rechazo(resultado)
+        XCTAssertEqual(r?.boleto?.titular, "Mariana Soto")
+        XCTAssertEqual(r?.boleto?.seccion, "Platea baja")
+        let aspecto: AspectoVeredicto = ConstructorDeAspecto.de(VeredictoPuerta(id: 1, resultado: resultado))
+        XCTAssertEqual(aspecto.nombre, "Mariana Soto")
+        XCTAssertEqual(aspecto.seccion, "Sección Platea baja")
+        XCTAssertEqual(aspecto.filaYAsiento, "Fila F · Asiento 11")
+        XCTAssertEqual(aspecto.tipoDeBoleto, "General")
+    }
+
+    func testPuertaIncorrectaTraeTitular() {
+        let json: String = #"{"code":"WRONG_GATE","correctGateLabel":"Puerta Sur","ticket":{"holderName":"Luis Pérez"}}"#
+        let resultado: ResultadoPuerta = InterpretePuerta.resultado(deApi: error(400, json), ahora: Date(), usuarioId: nil)
+        let aspecto: AspectoVeredicto = ConstructorDeAspecto.de(VeredictoPuerta(id: 2, resultado: resultado))
+        XCTAssertEqual(aspecto.palabra, "PUERTA INCORRECTA")
+        XCTAssertEqual(aspecto.nombre, "Luis Pérez")
+        XCTAssertNil(aspecto.seccion)
+        XCTAssertNil(aspecto.filaYAsiento)
+    }
+
+    func testSinTicketElRechazoSeVeComoSiempre() {
+        let json: String = #"{"code":"TICKET_ALREADY_SCANNED","ticketCode":"BT-1"}"#
+        let resultado: ResultadoPuerta = InterpretePuerta.resultado(deApi: error(409, json), ahora: Date(), usuarioId: nil)
+        XCTAssertNil(rechazo(resultado)?.boleto)
+        let aspecto: AspectoVeredicto = ConstructorDeAspecto.de(VeredictoPuerta(id: 3, resultado: resultado))
+        XCTAssertNil(aspecto.nombre)
+        XCTAssertNil(aspecto.seccion)
+        XCTAssertNil(aspecto.tipoDeBoleto)
+    }
+}
