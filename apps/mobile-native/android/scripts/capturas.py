@@ -1122,7 +1122,9 @@ def admin(p: Pantalla) -> None:
         if n is None:
             raise RuntimeError("no vi la fila «Recintos y mapas»")
         p.tocar_nodo(n)
-        # La lista (maquetas 122 y 137): en tableta horizontal y teléfono acostado trae ya la ficha del primer recinto a la derecha.
+        # La lista (maquetas 122 y 137): en tableta horizontal y teléfono acostado trae ya la ficha del primer recinto a la derecha;
+        # se desliza sobre ese panel (el de la ficha), no sobre la lista.
+        p.x_scroll = 0.72 if (dos or ph) else None
         p.captura("recintos-lista", ["Nuevo recinto", "recinto", "Buscar"], t=40, extra_espera=1.5)
         p.volcar()
         fila = p.buscar("Foro Central")
@@ -1131,16 +1133,23 @@ def admin(p: Pantalla) -> None:
         if fila:
             p.tocar_nodo(fila[0])
             # La ficha del recinto (maquetas 123 y 137): su plano, «Ver plano» y «Ver en 3D», las cifras y los eventos.
-            p.captura("recinto-ficha", ["Ver plano", "Armar el mapa", "Eventos aquí", "El mapa"], t=40, extra_espera=2)
+            p.captura("recinto-ficha", ["Ver plano", "Armar el mapa", "Publicado", "Sin mapa"], t=40, extra_espera=2)
             p.bajar(0.5)
             p.captura("recinto-ficha-abajo", ["Eventos aquí", "El mapa", "Ningún evento próximo"], t=10)
-            p.al_inicio()
-            if p.tocar("Ver plano", t=10):
+            ver_plano = p.buscar_bajando("Ver plano", ymin=0.1)
+            if ver_plano is None:
+                p.al_inicio()
+                time.sleep(1)
+                ver_plano = p.buscar_bajando("Ver plano", ymin=0.1)
+            if ver_plano is not None:
+                p.tocar_nodo(ver_plano)
+                p.x_scroll = None
                 p.captura("recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
                 # Una zona elegida (maqueta 131): las demás se apagan y salen «Cambiar nombre», «Color» y «Nivel y protección».
-                if p.tocar("Platea", t=6, ymin=0.55):
+                zona_kw = {"xmin": 0.62} if (dos or ph) else {"ymin": 0.55}
+                if p.tocar("Platea", t=6, **zona_kw):
                     p.captura("recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
-                    p.tocar_si_hay("Platea", ymin=0.55)
+                    p.tocar_si_hay("Platea", **zona_kw)
                     time.sleep(1)
                 if p.tocar("Más acciones", t=8, campo="desc"):
                     p.captura("recinto-mas-acciones", ["Ver en 3D", "Bloquear lugares", "Publicación"], t=10)
@@ -1193,6 +1202,7 @@ def admin(p: Pantalla) -> None:
                     p.atras()
                     time.sleep(1)
             else:
+                p.x_scroll = None
                 p.omitir("recinto-editor", "no vi «Ver plano» en la ficha", p.pantallazo())
             # Pantalla de «Nuevo recinto» (solo el formulario: no se crea nada).
             if p.tocar_si_hay("Nuevo recinto"):
@@ -1240,13 +1250,14 @@ def admin(p: Pantalla) -> None:
         fila = p.buscar("Foro Central")
         if fila:
             p.tocar_nodo(fila[0])
-            p.captura("noche-recinto-ficha", ["Ver plano", "Eventos aquí", "El mapa"], t=40, extra_espera=2)
+            p.captura("noche-recinto-ficha", ["Ver plano", "Publicado", "Sin mapa"], t=40, extra_espera=2)
             ver_plano = p.buscar_bajando("Ver plano", ymin=0.1)
             if ver_plano is not None:
                 p.tocar_nodo(ver_plano)
                 p.x_scroll = None
                 p.captura("noche-recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
-                if p.tocar("Platea", t=6, ymin=0.55):
+                zona_kw = {"xmin": 0.62} if (dos or ph) else {"ymin": 0.55}
+                if p.tocar("Platea", t=6, **zona_kw):
                     p.captura("noche-recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
         al_centro()
 

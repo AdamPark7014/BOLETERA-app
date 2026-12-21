@@ -283,6 +283,7 @@ internal fun DisposicionMapa(
     lienzo: @Composable (Modifier) -> Unit,
     panel: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
+    pie: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val v = ventana()
     val c = LocalV4.current
@@ -293,6 +294,8 @@ internal fun DisposicionMapa(
             Column(Modifier.width(if (v.dosPaneles) 400.dp else 350.dp).fillMaxHeight()) {
                 barra()
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = panel)
+                // Pantalla ancha: lo principal queda fijo abajo de la columna (maqueta 138); en teléfono de pie va dentro de la hoja.
+                if (pie != null) Column(Modifier.fillMaxWidth().padding(end = V4Dim.Pad, top = 10.dp, bottom = 6.dp), content = pie)
             }
         }
     } else {

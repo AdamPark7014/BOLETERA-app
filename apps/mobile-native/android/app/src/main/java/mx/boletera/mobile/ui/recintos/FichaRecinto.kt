@@ -104,7 +104,7 @@ internal fun FichaDeRecinto(
             if (r.tieneMapa) {
                 MiniaturaRecinto(
                     silueta,
-                    Modifier.fillMaxWidth().padding(12.dp).aspectRatio(if (v.altoBajo) 2.6f else 1.7f),
+                    Modifier.fillMaxWidth().padding(12.dp).aspectRatio(if (v.altoBajo) 2.6f else if (conTitulo) 2.1f else 1.7f),
                     descargando = vm.bajando == r.id,
                 )
             } else {

@@ -327,8 +327,10 @@ private fun DrawScope.pintar(
             while (i < p.size) { lineTo(mundoAPantallaX(c, p[i], ancho), mundoAPantallaY(c, p[i + 1], alto)); i += 2 }
             close()
         }
-        drawPath(ruta, color.copy(alpha = if (elegida) 0.55f else 0.30f))
-        drawPath(ruta, if (elegida) tinta else color.copy(alpha = 0.9f), style = Stroke(if (elegida) 3f * d else 1.5f * d))
+        // Con una zona elegida las demás se apagan (maquetas 131 y 138) para que se vea cuál se está tocando.
+        val apagada = zonaElegida != null && !elegida
+        drawPath(ruta, color.copy(alpha = if (elegida) 0.55f else if (apagada) 0.10f else 0.30f))
+        drawPath(ruta, if (elegida) tinta else color.copy(alpha = if (apagada) 0.35f else 0.9f), style = Stroke(if (elegida) 3f * d else 1.5f * d))
     }
 
     if (!verButacas) return
@@ -338,6 +340,7 @@ private fun DrawScope.pintar(
         val a = s.asientos ?: continue
         if (!seCruzan(s.limites, visible)) continue
         val color = vista.colores[s.id] ?: Color.Gray
+        val apagadaLaZona = zonaElegida != null && s.id != zonaElegida
         for (i in 0 until a.cantidad) {
             val x = mundoAPantallaX(c, a.xs[i], ancho)
             if (x < -radio || x > ancho + radio) continue
@@ -354,7 +357,7 @@ private fun DrawScope.pintar(
                     drawCircle(peligro, radio, Offset(x, y), style = Stroke(2f * d))
                     drawLine(peligro, Offset(x - radio * 0.6f, y - radio * 0.6f), Offset(x + radio * 0.6f, y + radio * 0.6f), strokeWidth = 1.6f * d)
                 }
-                else -> drawCircle(color, radio, Offset(x, y))
+                else -> drawCircle(if (apagadaLaZona) color.copy(alpha = 0.28f) else color, radio, Offset(x, y))
             }
         }
     }

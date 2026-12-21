@@ -284,6 +284,9 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
         barra = barra,
         lienzo = { m -> lienzo(m) },
         panel = { PanelInferior(vm, irA, onMas = { hojaMas = true }, enHoja = !dosPaneles) },
+        pie = if (dosPaneles) {
+            { if (vm.propuesta == null) PieDelEditor(vm, irA, onMas = { hojaMas = true }) }
+        } else null,
     )
 
     if (hojaMas) HojaMas(vm, flujo?.let { ReglasFlujo.resumen(it) }, onVer3D, irA = { hojaMas = false; irA(it) }, onCerrar = { hojaMas = false })
@@ -326,8 +329,6 @@ internal fun EtiquetaFlotante(texto: String, modifier: Modifier = Modifier, avis
  */
 @Composable
 private fun PanelInferior(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit, enHoja: Boolean) {
-    val v = ventana()
-    val ocupado = vm.ocupado != null
     PanelDeAbajo {
         vm.falla?.let { f -> AvisoLinea(f.mensaje, peligro = true) }
         val prop = vm.propuesta
@@ -337,28 +338,36 @@ private fun PanelInferior(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit, e
             val elegida = vm.zonaElegida?.let { id -> vm.mapaVisible.zonas.firstOrNull { it.id == id } }
             if (enHoja) ZonasChips(vm) else ZonasLista(vm)
             elegida?.let { DetalleZona(vm, it, enTarjeta = !enHoja) }
-            val sinGuardar = vm.historial.sinGuardar
-            val ia: @Composable (Modifier, V4EstiloBoton) -> Unit = { m, estilo ->
-                BotonRec("Editar con IA", { irA(Sub.Chat) }, modifier = m, estilo = estilo, icono = Ph.Sparkle, habilitado = !ocupado)
-            }
-            val guardar: @Composable (Modifier) -> Unit = { m ->
-                BotonRec("Guardar borrador", { vm.guardar() }, modifier = m, habilitado = !ocupado && !vm.guardando)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!sinGuardar) {
-                    ia(Modifier.weight(1f), V4EstiloBoton.Primario)
-                } else if (v.letraGrande) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        guardar(Modifier)
-                        ia(Modifier, V4EstiloBoton.Secundario)
-                    }
-                } else {
-                    ia(Modifier.weight(1f), V4EstiloBoton.Secundario)
-                    guardar(Modifier.weight(1f))
-                }
-                BotonRedondoRec(Ph.DotsThreeVertical, "Más acciones", onMas, tam = 52.dp, tonal = true)
-            }
+            if (enHoja) PieDelEditor(vm, irA, onMas)
         }
+    }
+}
+
+/** «Editar con IA», «Guardar borrador» si hay cambios y los tres puntos: el pie del plano (en pantalla ancha va fijo abajo). */
+@Composable
+private fun PieDelEditor(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit) {
+    val v = ventana()
+    val ocupado = vm.ocupado != null
+    val sinGuardar = vm.historial.sinGuardar
+    val ia: @Composable (Modifier, V4EstiloBoton) -> Unit = { m, estilo ->
+        BotonRec("Editar con IA", { irA(Sub.Chat) }, modifier = m, estilo = estilo, icono = Ph.Sparkle, habilitado = !ocupado)
+    }
+    val guardar: @Composable (Modifier) -> Unit = { m ->
+        BotonRec("Guardar borrador", { vm.guardar() }, modifier = m, habilitado = !ocupado && !vm.guardando)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!sinGuardar) {
+            ia(Modifier.weight(1f), V4EstiloBoton.Primario)
+        } else if (v.letraGrande) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                guardar(Modifier)
+                ia(Modifier, V4EstiloBoton.Secundario)
+            }
+        } else {
+            ia(Modifier.weight(1f), V4EstiloBoton.Secundario)
+            guardar(Modifier.weight(1f))
+        }
+        BotonRedondoRec(Ph.DotsThreeVertical, "Más acciones", onMas, tam = 52.dp, tonal = true)
     }
 }
 
@@ -371,8 +380,7 @@ private fun ZonaFicha(z: Zona, elegida: Boolean, onClick: () -> Unit, modifier: 
         modifier
             .heightIn(min = 52.dp)
             .clip(forma)
-            .background(c.card)
-            .border(1.dp, c.line2, forma)
+            .background(c.bg2)
             .elegidoRec(elegida, c.oscuro, forma)
             .clickable(role = Role.Button, onClickLabel = "Elegir la zona", onClick = onClick)
             .semantics { selected = elegida }
