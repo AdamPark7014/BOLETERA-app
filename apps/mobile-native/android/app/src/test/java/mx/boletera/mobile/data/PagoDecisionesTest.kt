@@ -1,0 +1,234 @@
+package mx.boletera.mobile.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PagoDecisionesTest {
+    private fun huella(
+        holds: List<String> = listOf("h2", "h1"),
+        metodo: String = "CARD",
+        cuotas: Int? = null,
+        promo: String? = null,
+        tipos: List<BuyerTypeLine> = emptyList(),
+        correo: String = "ana@example.test",
+    ) = huellaDePedido("ev1", holds, metodo, cuotas, promo, tipos, correo)
+
+    /* ── Doble toque y señal a medio cobro: la llave no cambia entre intentos ── */
+
+    @Test
+    fun elMismoIntentoLlevaLaMismaLlave() {
+        assertEquals(llaveDePedido(huella()), llaveDePedido(huella()))
+        // El orden de los lugares y las mayúsculas del correo no inventan otro intento.
+        assertEquals(llaveDePedido(huella(holds = listOf("h1", "h2"))), llaveDePedido(huella(holds = listOf("h2", "h1"))))
+        assertEquals(llaveDePedido(huella(correo = "ANA@example.test ")), llaveDePedido(huella()))
+        assertTrue(llaveDePedido(huella()).startsWith("ord-"))
+    }
+
+    @Test
+    fun siCambiaLoQueSeCobraNaceOtraLlave() {
+        val base = llaveDePedido(huella())
+        assertNotEquals(base, llaveDePedido(huella(metodo = "SPEI")))
+        assertNotEquals(base, llaveDePedido(huella(holds = listOf("h1", "h3"))))
+        assertNotEquals(base, llaveDePedido(huella(promo = "VERANO")))
+        assertNotEquals(base, llaveDePedido(huella(correo = "otra@example.test")))
+        assertNotEquals(base, llaveDePedido(huella(tipos = listOf(BuyerTypeLine("nino", "o1", 1)))))
+        assertNotEquals(llaveDePedido(huella(cuotas = 3)), base)
+    }
+
+    @Test
+    fun losMesesSoloCuentanConTarjetaYLosTiposEnCeroNoCuentan() {
+        assertEquals(llaveDePedido(huella(metodo = "SPEI", cuotas = 6)), llaveDePedido(huella(metodo = "SPEI")))
+        assertEquals(llaveDePedido(huella(cuotas = 1)), llaveDePedido(huella()))
+        assertEquals(llaveDePedido(huella(tipos = listOf(BuyerTypeLine("nino", "o1", 0)))), llaveDePedido(huella()))
+        assertEquals(llaveDePedido(huella(promo = " verano ")), llaveDePedido(huella(promo = "VERANO")))
+    }
+
+    @Test
+    fun laLlaveEsCortaYSoloLleva_letrasYNumeros() {
+        val l = llaveDePedido(huella())
+        assertEquals(44, l.length)
+        assertTrue(l.removePrefix("ord-").all { it.isDigit() || it in 'a'..'f' })
+    }
+
+    /* ── El botón de pagar ── */
+
+    private fun puede(
+        ocupado: Boolean = false,
+        vencido: Boolean = false,
+        calculando: Boolean = false,
+        tipos: String? = null,
+        cotFallida: Boolean = false,
+        nombre: String = "Ana Pérez",
+        correo: String = "ana@example.test",
+    ) = puedePagar(ocupado, vencido, calculando, tipos, cotFallida, nombre, correo)
+
+    @Test
+    fun sePuedePagarConTodoEnOrden() = assertTrue(puede())
+
+    @Test
+    fun noSePuedePagarMientrasSeProcesaVenceElApartadoOSeCalcula() {
+        assertFalse(puede(ocupado = true))
+        assertFalse(puede(vencido = true))
+        assertFalse(puede(calculando = true))
+        assertFalse(puede(tipos = "Falta un boleto general."))
+        assertFalse(puede(cotFallida = true))
+    }
+
+    @Test
+    fun hacenFaltaNombreYUnCorreoCompleto() {
+        assertFalse(puede(nombre = "  "))
+        assertFalse(puede(correo = ""))
+        assertFalse(puede(correo = "ana@"))
+        assertFalse(puede(correo = "ana@correo")) // sin dominio completo
+    }
+
+    @Test
+    fun unDobleToqueSeIgnora() {
+        assertFalse(toqueRepetido(10_000, null))
+        assertTrue(toqueRepetido(10_500, 10_000))
+        assertTrue(toqueRepetido(11_999, 10_000))
+        assertFalse(toqueRepetido(12_000, 10_000))
+        assertFalse(toqueRepetido(5_000, 10_000)) // el reloj retrocedió: no bloquea para siempre
+    }
+
+    /* ── Cuando falla ── */
+
+    @Test
+    fun sinErrorNoHayAviso() {
+        assertNull(avisoDeFalloDePago(null))
+        assertNull(avisoDeFalloDePago("   "))
+    }
+
+    @Test
+    fun elApartadoVencidoDuranteElPagoMandaAElegirDeNuevo() {
+        listOf(
+            "Invalid or expired holds",
+            "El apartado venció. Vuelve a la ficha.",
+            "Tus lugares ya se liberaron o les queda muy poco tiempo. Elígelos de nuevo para pagar.",
+        ).forEach {
+            val a = avisoDeFalloDePago(it)!!
+            assertEquals(it, CausaDePago.APARTADO_VENCIDO, a.causa)
+            assertTrue(a.elegirDeNuevo)
+            assertEquals("Tu apartado venció", a.titulo)
+        }
+    }
+
+    @Test
+    fun laTarjetaRechazadaOfreceOtroCaminoYDiceQueNoHuboCargo() {
+        val a = avisoDeFalloDePago("El banco rechazó la tarjeta.")!!
+        assertEquals(CausaDePago.TARJETA_RECHAZADA, a.causa)
+        assertFalse(a.elegirDeNuevo)
+        assertTrue("SPEI" in a.detalle)
+        assertTrue("ningún cargo" in a.detalle)
+        assertEquals(CausaDePago.TARJETA_RECHAZADA, avisoDeFalloDePago("Fondos insuficientes")!!.causa)
+    }
+
+    @Test
+    fun sinSenalAMedioCobroNoAsustaYDiceQueNoSeCobraDosVeces() {
+        listOf("Sin conexión. Revisa tu señal e inténtalo de nuevo.", "Unable to resolve host \"api\"", "timeout", "failed to connect to /10.0.0.1").forEach {
+            val a = avisoDeFalloDePago(it)!!
+            assertEquals(it, CausaDePago.SIN_SENAL, a.causa)
+            assertTrue("no se cobra dos veces" in a.detalle)
+            assertFalse(a.elegirDeNuevo)
+        }
+    }
+
+    @Test
+    fun laSesionVencidaYElTextoTecnicoSeDicenEnEspanol() {
+        assertEquals(CausaDePago.SESION, avisoDeFalloDePago("Tu sesión venció. Vuelve a entrar.")!!.causa)
+        val tecnico = avisoDeFalloDePago("Internal Server Error")!!
+        assertEquals(CausaDePago.OTRA, tecnico.causa)
+        assertEquals("Inténtalo de nuevo en un momento.", tecnico.detalle)
+        assertEquals("Ya intentaste pagar varias veces.", avisoDeFalloDePago("Ya intentaste pagar varias veces")!!.detalle)
+    }
+
+    /* ── Al volver del banco ── */
+
+    @Test
+    fun leeElEstadoDelPedido() {
+        assertEquals(EstadoDePedido.PAGADO, parseEstadoDePedido("""{"publicId":"x","status":"COMPLETED"}"""))
+        assertEquals(EstadoDePedido.RECHAZADO, parseEstadoDePedido("""{"status":"FAILED"}"""))
+        assertEquals(EstadoDePedido.PENDIENTE, parseEstadoDePedido("""{"status":"PENDING"}"""))
+        assertEquals(EstadoDePedido.VENCIDO, parseEstadoDePedido("""{"status":"CANCELLED"}"""))
+        assertEquals(EstadoDePedido.EN_REVISION, parseEstadoDePedido("""{"status":"PENDING_REFUND"}"""))
+        assertEquals(EstadoDePedido.REEMBOLSADO, parseEstadoDePedido("""{"status":"PARTIALLY_REFUNDED"}"""))
+        assertEquals(EstadoDePedido.DESCONOCIDO, parseEstadoDePedido("no es json"))
+        assertEquals(EstadoDePedido.DESCONOCIDO, parseEstadoDePedido("""{"status":null}"""))
+    }
+
+    @Test
+    fun alVolverDelBancoCadaEstadoDiceQueSigue() {
+        val pagado = vistaDePago(EstadoDePedido.PAGADO, conBanco = true)
+        assertEquals(SiguientePaso.VER_BOLETOS, pagado.paso)
+        assertFalse(pagado.sigueEsperando)
+
+        val rechazado = vistaDePago(EstadoDePedido.RECHAZADO, conBanco = true)
+        assertEquals(SiguientePaso.OTRA_TARJETA, rechazado.paso)
+        assertFalse(rechazado.sigueEsperando)
+        assertTrue("ningún cargo" in rechazado.detalle)
+
+        val vencido = vistaDePago(EstadoDePedido.VENCIDO, conBanco = true)
+        assertEquals(SiguientePaso.ELEGIR_DE_NUEVO, vencido.paso)
+
+        val espera = vistaDePago(EstadoDePedido.PENDIENTE, conBanco = true)
+        assertTrue(espera.sigueEsperando)
+        assertEquals("Termina el pago en tu banco", espera.titulo)
+        assertEquals("Pedido creado", vistaDePago(EstadoDePedido.PENDIENTE, conBanco = false, conReferencia = true).titulo)
+        // Sin banco ni referencia (el pedido salió sin acción de pago): no manda a «la referencia de abajo» que no existe.
+        assertEquals("Confirmando tu pedido", vistaDePago(EstadoDePedido.PENDIENTE, conBanco = false, conReferencia = false).titulo)
+    }
+
+    @Test
+    fun soloSeSigueConsultandoMientrasEstaPendiente() {
+        assertTrue(debeSeguirConsultando(EstadoDePedido.PENDIENTE, 0))
+        assertTrue(debeSeguirConsultando(EstadoDePedido.DESCONOCIDO, 10))
+        assertFalse(debeSeguirConsultando(EstadoDePedido.PAGADO, 1))
+        assertFalse(debeSeguirConsultando(EstadoDePedido.RECHAZADO, 1))
+        assertFalse(debeSeguirConsultando(EstadoDePedido.PENDIENTE, PAGO_CONSULTAS_MAXIMAS))
+    }
+
+    /* ── Cupón: válido, inválido, vencido ── */
+
+    @Test
+    fun unCuponValidoQuedaAplicadoEnMayusculas() {
+        assertEquals(ResultadoDeCodigo.Aplicado("VERANO"), leerValidacionDeCodigo(" verano ", true, """{"valid":true}"""))
+        assertEquals(ResultadoDeCodigo.Aplicado("VERANO"), leerValidacionDeCodigo("verano", true, "{}"))
+    }
+
+    @Test
+    fun unCuponInvalidoConRespuesta200NoSeAplica() {
+        val r = leerValidacionDeCodigo("FALSO", true, """{"valid":false,"reason":"Código inválido"}""")
+        assertEquals(ResultadoDeCodigo.NoAplica(MOTIVO_DE_CODIGO_POR_OMISION), r)
+        assertEquals(ResultadoDeCodigo.NoAplica(MOTIVO_DE_CODIGO_POR_OMISION), leerValidacionDeCodigo("FALSO", true, """{"valid":false}"""))
+    }
+
+    @Test
+    fun unCuponVencidoDiceElMotivoDelServidorConPunto() {
+        assertEquals(
+            ResultadoDeCodigo.NoAplica("Este código venció el 15 de diciembre."),
+            leerValidacionDeCodigo("NAVIDAD", true, """{"valid":false,"reason":"Este código venció el 15 de diciembre"}"""),
+        )
+        assertEquals(
+            ResultadoDeCodigo.NoAplica("Código agotado."),
+            leerValidacionDeCodigo("X", true, """{"valid":false,"reason":"Código agotado."}"""),
+        )
+    }
+
+    @Test
+    fun unaRespuestaDeErrorNuncaCuentaComoAplicado() {
+        assertTrue(leerValidacionDeCodigo("X", false, null) is ResultadoDeCodigo.NoAplica)
+        assertTrue(leerValidacionDeCodigo("X", false, """{"valid":true}""") is ResultadoDeCodigo.NoAplica)
+    }
+
+    @Test
+    fun laCotizacionYLaOrdenLlevanElCuponSoloSiHay() {
+        val con = cartQuoteBody("ev1", "o1", 2, emptyMap(), "verano")
+        assertEquals("verano", con.optString("promotionCode"))
+        assertFalse(cartQuoteBody("ev1", "o1", 2, emptyMap()).has("promotionCode"))
+        assertFalse(cartQuoteBody("ev1", "o1", 2, emptyMap(), "  ").has("promotionCode"))
+    }
+}

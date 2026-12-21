@@ -87,19 +87,19 @@ private fun rememberApiPropia(): ApiClient {
     return remember { ApiClient(SessionStore(contexto)) }
 }
 
-/** El id del recinto, que el API pide para seguirlo y la ficha del evento no trae: se busca por su `slug` (null mientras llega o si falla). */
+/** El id del recinto, que el API pide para seguirlo: si la ficha ya lo trae se usa; si no, se busca por su `slug` (null mientras llega o si falla). */
 @Composable
-fun rememberIdDeRecinto(slug: String?): String? {
+fun rememberIdDeRecinto(slug: String?, idConocido: String? = null): String? {
     val api = rememberApiPropia()
-    val id by produceState<String?>(null, slug) {
+    val id by produceState<String?>(null, slug, idConocido) {
         value = null
-        if (slug.isNullOrBlank()) return@produceState
+        if (idConocido != null || slug.isNullOrBlank()) return@produceState
         val ruta = "discovery/venues/" + URLEncoder.encode(slug, "UTF-8").replace("+", "%20")
         value = intento { api.get(ruta, auth = false) }.getOrNull()
             ?.let { cuerpo -> runCatching { JSONObject(cuerpo).optString("id") }.getOrNull() }
             ?.takeIf { it.isNotBlank() }
     }
-    return id
+    return idConocido ?: id
 }
 
 /**

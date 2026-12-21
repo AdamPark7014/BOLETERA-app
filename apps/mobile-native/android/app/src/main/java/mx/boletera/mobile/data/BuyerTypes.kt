@@ -209,6 +209,7 @@ internal fun cartQuoteBody(
     offerId: String,
     quantity: Int,
     seleccion: Map<String, Int>,
+    promotionCode: String? = null,
 ): JSONObject {
     val body = JSONObject()
         .put("eventId", eventId)
@@ -218,5 +219,6 @@ internal fun cartQuoteBody(
         )
     val tipos = buyerTypeLines(offerId, seleccion)
     if (tipos.isNotEmpty()) body.put("buyerTypes", buyerTypesJson(tipos))
+    if (!promotionCode.isNullOrBlank()) body.put("promotionCode", promotionCode.trim())
     return body
 }

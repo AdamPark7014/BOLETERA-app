@@ -23,6 +23,8 @@ data class CatalogEvent(
     val venueAddress: String? = null,
     /** Para seguir el recinto (se busca su id en `discovery/venues/:slug`). */
     val venueSlug: String? = null,
+    /** Id del recinto cuando el API ya lo manda en `venue` (con él no hace falta la segunda llamada). */
+    val venueId: String? = null,
     /** Frase de edad que arma el API, igual que en la web. */
     val ageSummary: String? = null,
     val eventMinAge: Int? = null,
@@ -284,13 +286,39 @@ class BuyerApi(
         offerId: String,
         quantity: Int,
         seleccion: Map<String, Int> = emptyMap(),
+        promotionCode: String? = null,
     ): CartQuote = parseCartQuote(
         api.post(
             "pricing/calculate-cart",
-            cartQuoteBody(eventId, offerId, quantity, seleccion),
+            cartQuoteBody(eventId, offerId, quantity, seleccion, promotionCode),
             auth = false,
         ),
     )
+
+    /**
+     * ¿Aplica este cupón a esta función? (`POST campaigns/validate-code`). El servidor contesta 200 con `valid:false` cuando el código
+     * no existe, venció o no aplica; eso es [ResultadoDeCodigo.NoAplica], no «aplicado». Sin señal sube la excepción.
+     */
+    suspend fun validarCodigo(codigo: String, eventId: String, correo: String): ResultadoDeCodigo {
+        val body = JSONObject().put("code", codigo.trim()).put("eventId", eventId).put("userId", correo.trim().ifEmpty { "guest" })
+        return try {
+            leerValidacionDeCodigo(codigo, true, api.post("campaigns/validate-code", body, auth = false))
+        } catch (e: ApiException) {
+            if (e.code in 400..499 && e.code != 401 && e.code != 429) leerValidacionDeCodigo(codigo, false, e.body) else throw e
+        }
+    }
+
+    /** Cómo va un pedido (`GET orders/:publicId/status`, público): la confirmación lo pregunta al volver del banco. */
+    suspend fun estadoDePedido(publicId: String): EstadoDePedido =
+        parseEstadoDePedido(api.get("orders/${java.net.URLEncoder.encode(publicId, "UTF-8")}/status", auth = false))
+
+    /** Otra venta de tarjeta para un pedido rechazado (`POST orders/:id/retry-payment`) mientras los lugares sigan apartados. */
+    suspend fun reintentarTarjeta(publicId: String, accessToken: String?): ReintentoDePago {
+        val q = if (!accessToken.isNullOrBlank()) "?accessToken=" + java.net.URLEncoder.encode(accessToken, "UTF-8") else ""
+        return parseReintentoDePago(
+            api.post("orders/${java.net.URLEncoder.encode(publicId, "UTF-8")}/retry-payment$q", JSONObject(), auth = session.isLoggedIn()),
+        )
+    }
 
     suspend fun createBestAvailableHold(
         eventId: String,
@@ -422,6 +450,8 @@ class BuyerApi(
         paymentMethod: String,
         installments: Int?,
         buyerTypes: List<BuyerTypeLine> = emptyList(),
+        /** Cupón ya validado con [validarCodigo]; el servidor lo vuelve a revisar al crear la orden. */
+        promotionCode: String? = null,
     ): CreatedOrder {
         val body = JSONObject()
             .put("eventId", eventId)
@@ -433,14 +463,20 @@ class BuyerApi(
         // Lo que no se indica es boleto general; el servidor valida zona, máximo y «con un general».
         if (buyerTypes.isNotEmpty()) body.put("buyerTypes", buyerTypesJson(buyerTypes))
         if (!buyerPhone.isNullOrBlank()) body.put("buyerPhone", buyerPhone.trim())
+        if (!promotionCode.isNullOrBlank()) body.put("promotionCode", promotionCode.trim())
         if (paymentMethod == "CARD" && installments != null && installments > 1) {
             body.put("installments", installments)
         }
+        // Una llave por intento, no por toque: tras una falla de señal a medio cobro, el reintento devuelve la orden ya creada
+        // en vez de crear (y cobrar) otra. Cambia solo si cambia lo que se compra (lugares, método, cupón, tipos o correo).
+        val llave = llaveDePedido(
+            huellaDePedido(eventId, holdIds, paymentMethod, installments, promotionCode, buyerTypes, buyerEmail),
+        )
         val raw = api.post(
             "orders",
             body,
             auth = session.isLoggedIn(),
-            idempotencyKey = "ord-${UUID.randomUUID()}",
+            idempotencyKey = llave,
         )
         val o = JSONObject(raw)
         val action = o.optJSONObject("paymentAction")

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -58,7 +59,9 @@ import mx.boletera.mobile.data.Compra
 import mx.boletera.mobile.data.CuentaApi
 import mx.boletera.mobile.data.EstadoDeCompra
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.GrupoDeCompras
 import mx.boletera.mobile.data.ReembolsoDeCompra
+import mx.boletera.mobile.data.agruparIntentos
 import mx.boletera.mobile.data.clabeValida
 import mx.boletera.mobile.data.detalleSinRepetirTitulo
 import mx.boletera.mobile.data.esVigente
@@ -74,6 +77,7 @@ import mx.boletera.mobile.data.titularDeEstado
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.AcentoBT
+import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.DatosFila
@@ -220,6 +224,9 @@ fun MisComprasScreen(
 private fun ListaDeCompras(lista: List<Compra>, ahora: Long, onAbrir: (Compra) -> Unit) {
     val vigentes = remember(lista, ahora) { lista.filter { esVigente(it, ahora) } }
     val resto = remember(lista, ahora) { lista.filterNot { esVigente(it, ahora) } }
+    // Los intentos sin pagar del mismo evento se ven como una sola fila; los demás van debajo (antes: tres «Por pagar» idénticos).
+    val gruposVigentes = remember(vigentes, ahora) { agruparIntentos(vigentes, ahora) }
+    val gruposResto = remember(resto, ahora) { agruparIntentos(resto, ahora) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = Adaptable.Margen, vertical = Esp.S),
@@ -227,11 +234,11 @@ private fun ListaDeCompras(lista: List<Compra>, ahora: Long, onAbrir: (Compra) -
     ) {
         if (vigentes.isNotEmpty()) {
             item(key = "h-en-curso") { Etiqueta("En curso") }
-            items(vigentes, key = { "v-" + it.folio }) { c -> FilaDeCompra(c, ahora, onClick = { onAbrir(c) }) }
+            items(gruposVigentes, key = { "v-" + it.principal.folio }) { g -> GrupoDeFilas(g, ahora, onAbrir) }
         }
         if (resto.isNotEmpty()) {
             item(key = "h-historial") { Etiqueta(if (vigentes.isEmpty()) "Compras" else "Historial", Modifier.padding(top = if (vigentes.isEmpty()) 0.dp else Esp.M)) }
-            items(resto, key = { "h-" + it.folio }) { c -> FilaDeCompra(c, ahora, onClick = { onAbrir(c) }) }
+            items(gruposResto, key = { "h-" + it.principal.folio }) { g -> GrupoDeFilas(g, ahora, onAbrir) }
         }
     }
 }
@@ -244,6 +251,35 @@ private fun Etiqueta(texto: String, modifier: Modifier = Modifier) {
         color = LocalPiel.current.tintaSuave,
         modifier = modifier.padding(start = Esp.Mini, bottom = Esp.Mini).semantics { contentDescription = texto },
     )
+}
+
+/** Una fila; si hay intentos anteriores del mismo evento sin pagar, un renglón dice cuántos y los muestra o los oculta. */
+@Composable
+private fun GrupoDeFilas(g: GrupoDeCompras, ahora: Long, onAbrir: (Compra) -> Unit) {
+    val piel = LocalPiel.current
+    var abiertos by rememberSaveable(g.principal.folio) { mutableStateOf(false) }
+    val otros = g.anteriores.size
+    Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+        FilaDeCompra(g.principal, ahora, onClick = { onAbrir(g.principal) })
+        if (otros > 0) {
+            val cuando = if (g.principal.sigueApartada(ahora)) "se liberan solos al vencer su apartado" else "ya se liberaron"
+            Text(
+                (if (otros == 1) "1 intento anterior de este evento sin pagar: " else "$otros intentos anteriores de este evento sin pagar: ") + cuando + ".",
+                style = Tipo.Secundario,
+                color = piel.tintaSuave,
+                modifier = Modifier.padding(horizontal = Esp.Mini),
+            )
+            Row(
+                Modifier.heightIn(min = Alto.Toque).clip(RoundedCornerShape(Alto.Toque / 2))
+                    .clickable(role = Role.Button, onClickLabel = if (abiertos) "Ocultar los intentos anteriores" else "Ver los intentos anteriores") { abiertos = !abiertos }
+                    .padding(horizontal = Esp.Mini),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(if (abiertos) "Ocultar los anteriores" else "Ver los anteriores", style = Tipo.Cuerpo.seminegrita(), color = piel.acento.comoTexto(piel))
+            }
+            if (abiertos) g.anteriores.forEach { c -> FilaDeCompra(c, ahora, onClick = { onAbrir(c) }) }
+        }
+    }
 }
 
 @Composable
@@ -281,7 +317,15 @@ private fun FilaDeCompra(c: Compra, ahora: Long, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             val fecha = fechaConAnio(c.creadaEn)
-            if (fecha.isNotEmpty()) Text("Compraste el $fecha", style = Tipo.Secundario, color = piel.tintaSuave)
+            // Un intento sin pagar se distingue por la hora; «Compraste el…» solo cuando de verdad se compró.
+            val sinPagar = c.estado == EstadoDeCompra.PorPagar || c.estado == EstadoDeCompra.Fallida
+            if (fecha.isNotEmpty()) {
+                Text(
+                    if (sinPagar) "Intento del $fecha · ${horaDe(c.creadaEn)}" else "Compraste el $fecha",
+                    style = Tipo.Secundario,
+                    color = piel.tintaSuave,
+                )
+            }
             if (aviso != null) Text(aviso, style = Tipo.Secundario.seminegrita(), color = if (c.estado == EstadoDeCompra.Fallida) piel.peligro else color.comoTexto(piel))
         }
         Icon(Ph.CaretRight, null, tint = piel.tintaSuave, modifier = Modifier.size(24.dp))

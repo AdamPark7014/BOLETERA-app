@@ -24,15 +24,40 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import mx.boletera.mobile.data.ApiClient
+import mx.boletera.mobile.data.BuyerApi
+import mx.boletera.mobile.data.EstadoDePedido
+import mx.boletera.mobile.data.PAGO_SEGUNDOS_ENTRE_CONSULTAS
 import mx.boletera.mobile.data.PaymentAction
+import mx.boletera.mobile.data.SessionStore
+import mx.boletera.mobile.data.SiguientePaso
+import mx.boletera.mobile.data.debeSeguirConsultando
+import mx.boletera.mobile.data.textoDeFalla
+import mx.boletera.mobile.data.vistaDePago
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.precio
@@ -58,10 +83,44 @@ internal fun ConfirmacionDePedido(
     onAbrirBanco: (String) -> Unit,
     onCopiar: (String) -> Unit,
     onIrBoletos: () -> Unit,
+    /** Elegir de nuevo: los lugares se liberaron o el pago no pasó y ya no hay cómo reintentarlo. */
     onVolver: () -> Unit,
+    /** Para preguntar cómo va el pago al volver del banco (`GET orders/:id/status`) y reintentar la tarjeta. */
+    publicId: String? = null,
+    accessToken: String? = null,
 ) {
     val bt = LocalBt.current
-    val conBanco = !accion.redirectUrl.isNullOrBlank()
+    val contexto = LocalContext.current
+    val dueno = LocalLifecycleOwner.current
+    val alcance = rememberCoroutineScope()
+    val buyer = remember { SessionStore(contexto).let { BuyerApi(ApiClient(it), it) } }
+    var estado by remember { mutableStateOf(EstadoDePedido.PENDIENTE) }
+    var consultas by remember { mutableIntStateOf(0) }
+    var urlDeBanco by remember(accion.redirectUrl) { mutableStateOf(accion.redirectUrl) }
+    var reintentando by remember { mutableStateOf(false) }
+    var falloReintento by remember { mutableStateOf<String?>(null) }
+    val conBanco = !urlDeBanco.isNullOrBlank()
+    val conReferencia = !accion.reference.isNullOrBlank() || !accion.clabe.isNullOrBlank()
+    val vista = vistaDePago(estado, conBanco, conReferencia)
+
+    // Al volver del banco (o de cualquier otra app) la pantalla vuelve a preguntar; con la pantalla apagada no consulta.
+    LaunchedEffect(publicId) {
+        val id = publicId ?: return@LaunchedEffect
+        dueno.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (debeSeguirConsultando(estado, consultas)) {
+                try {
+                    estado = buyer.estadoDePedido(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Sin señal un momento: se sigue esperando, la pantalla no cambia de idea.
+                }
+                consultas += 1
+                if (!debeSeguirConsultando(estado, consultas)) break
+                delay(PAGO_SEGUNDOS_ENTRE_CONSULTAS * 1000L)
+            }
+        }
+    }
     // El pedido ya existe y el formulario no se edita: «atrás» (gesto o botón) lleva a Mis boletos, no a la ficha con lugares ya apartados.
     BackHandler(onBack = onIrBoletos)
     Box(Modifier.fillMaxSize().background(bt.canvas)) {
@@ -80,26 +139,34 @@ internal fun ConfirmacionDePedido(
                     verticalArrangement = Arrangement.spacedBy(Esp.S),
                 ) {
                     Spacer(Modifier.height(Esp.M))
+                    val malo = estado == EstadoDePedido.RECHAZADO || estado == EstadoDePedido.VENCIDO
+                    val tinta = if (malo) bt.danger else bt.gold
                     Box(
-                        Modifier.size(72.dp).clip(CircleShape).background(bt.goldWash).border(1.5.dp, bt.gold, CircleShape),
+                        Modifier.size(72.dp).clip(CircleShape).background(if (malo) bt.danger.copy(alpha = 0.14f) else bt.goldWash)
+                            .border(1.5.dp, tinta, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(if (conBanco) Ph.Bank else Ph.Receipt, contentDescription = null, tint = bt.gold, modifier = Modifier.size(34.dp))
+                        val glifo = when (estado) {
+                            EstadoDePedido.PAGADO -> Ph.CheckCircle
+                            EstadoDePedido.RECHAZADO, EstadoDePedido.VENCIDO -> Ph.WarningCircle
+                            else -> if (conBanco) Ph.Bank else Ph.Receipt
+                        }
+                        Icon(glifo, contentDescription = null, tint = tinta, modifier = Modifier.size(34.dp))
                     }
                     Text(
-                        if (conBanco) "Termina el pago en tu banco" else "Pedido creado",
+                        vista.titulo,
                         color = bt.text1,
                         style = BtLetra.Display.estilo,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = Esp.S).semantics { heading() },
+                        modifier = Modifier.padding(top = Esp.S).semantics { heading(); liveRegion = LiveRegionMode.Polite },
                     )
                     Text(
-                        if (conBanco) "Te abrimos el banco. Cuando termines, tus boletos aparecen en Mis boletos."
-                        else "Paga con la referencia de abajo. En cuanto se acredite, tus boletos aparecen en Mis boletos.",
+                        vista.detalle,
                         color = bt.text2,
                         style = BtLetra.Body.estilo,
                         textAlign = TextAlign.Center,
                     )
+                    falloReintento?.let { Text(it, color = bt.danger, style = BtLetra.Callout.estilo, textAlign = TextAlign.Center) }
 
                     // Qué se compró: evento, fecha y lugar, boletos y total.
                     Column(
@@ -116,7 +183,7 @@ internal fun ConfirmacionDePedido(
                         }
                     }
 
-                    if (!accion.reference.isNullOrBlank() || !accion.clabe.isNullOrBlank()) {
+                    if (conReferencia && vista.sigueEsperando) {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(BtRadio.Lg)).background(bt.surface2)
                                 .border(1.dp, bt.line, RoundedCornerShape(BtRadio.Lg)).padding(Esp.M),
@@ -128,8 +195,8 @@ internal fun ConfirmacionDePedido(
                             accion.concept?.let { Text("Concepto: $it", color = bt.text2, style = BtLetra.Caption.estilo) }
                         }
                     }
-                    if (conBanco) {
-                        BotonBT("Abrir de nuevo el banco", { onAbrirBanco(accion.redirectUrl.orEmpty()) }, estilo = EstiloBoton.Texto)
+                    if (conBanco && vista.sigueEsperando) {
+                        BotonBT("Abrir de nuevo el banco", { onAbrirBanco(urlDeBanco.orEmpty()) }, estilo = EstiloBoton.Texto)
                     }
                     Spacer(Modifier.height(Esp.M))
                 }
@@ -137,7 +204,39 @@ internal fun ConfirmacionDePedido(
                     Column {
                         Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
                         Box(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini)) {
-                            BotonBT("Ir a mis boletos", onIrBoletos)
+                            when (vista.paso) {
+                                SiguientePaso.OTRA_TARJETA -> BotonBT(
+                                    "Probar con otra tarjeta",
+                                    onClick = {
+                                        val id = publicId ?: return@BotonBT
+                                        alcance.launch {
+                                            reintentando = true
+                                            falloReintento = null
+                                            try {
+                                                val r = buyer.reintentarTarjeta(id, accessToken)
+                                                val url = r.urlDePago
+                                                if (url.isNullOrBlank()) {
+                                                    falloReintento = "No pudimos abrir otro intento. Elige tus lugares de nuevo."
+                                                } else {
+                                                    urlDeBanco = url
+                                                    estado = EstadoDePedido.PENDIENTE
+                                                    consultas = 0
+                                                    onAbrirBanco(url)
+                                                }
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (e: Exception) {
+                                                falloReintento = textoDeFalla(e, "abrir otro intento de pago")
+                                            }
+                                            reintentando = false
+                                        }
+                                    },
+                                    cargando = reintentando,
+                                    habilitado = !reintentando && publicId != null,
+                                )
+                                SiguientePaso.ELEGIR_DE_NUEVO -> BotonBT("Elegir lugares de nuevo", onVolver)
+                                else -> BotonBT("Ir a mis boletos", onIrBoletos)
+                            }
                         }
                     }
                 }

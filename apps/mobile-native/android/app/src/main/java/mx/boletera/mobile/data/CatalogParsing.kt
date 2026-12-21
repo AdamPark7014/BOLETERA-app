@@ -25,6 +25,7 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         offers = offers,
         venueAddress = venue?.optStringOrNull("address"),
         venueSlug = venue?.optStringOrNull("slug"),
+        venueId = venue?.optStringOrNull("id"),
         ageSummary = policies?.optStringOrNull("ageSummary"),
         eventMinAge = policies?.optIntOrNull("minAge"),
         supportWhatsapp = o.optStringOrNull("supportWhatsapp"),

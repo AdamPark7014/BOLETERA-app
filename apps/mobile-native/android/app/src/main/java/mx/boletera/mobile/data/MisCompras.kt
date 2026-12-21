@@ -275,3 +275,35 @@ fun parseFacturaPedida(raw: String): FacturaPedida {
     val o = runCatching { JSONObject(raw) }.getOrNull() ?: return FacturaPedida(null, false)
     return FacturaPedida(uuid = o.optString("uuid").takeIf { it.isNotBlank() }, pruebas = o.optBoolean("sandbox", false))
 }
+
+/**
+ * Una compra con los intentos anteriores del mismo evento que quedaron sin pagar. Quien abre el checkout dos o tres veces deja
+ * varias órdenes «Por pagar» idénticas; en la lista se ve UNA (la más reciente, que es la que se paga) y las demás debajo.
+ */
+data class GrupoDeCompras(val principal: Compra, val anteriores: List<Compra>)
+
+private fun Compra.esIntentoSinPagar(): Boolean =
+    (estado == EstadoDeCompra.PorPagar || estado == EstadoDeCompra.Fallida) && !evento?.id.isNullOrBlank()
+
+/**
+ * Junta los intentos sin pagar del mismo evento (los que siguen apartados por un lado, los ya vencidos por otro: no se mezclan
+ * un pago que se puede terminar con uno que ya se liberó). El orden de la lista no cambia: el grupo ocupa el lugar del intento más
+ * reciente. Lo demás (pagadas, canceladas, reembolsos) queda una por una.
+ */
+fun agruparIntentos(lista: List<Compra>, ahora: Long): List<GrupoDeCompras> {
+    fun llave(c: Compra) = (c.evento?.id ?: "") to c.sigueApartada(ahora)
+    val intentos = lista.filter { it.esIntentoSinPagar() }.groupBy { llave(it) }
+    fun instante(c: Compra) = FormatoEquipo.parseInstante(c.creadaEn) ?: Long.MIN_VALUE
+    val principales = intentos.filterValues { it.size > 1 }
+        .mapValues { (_, v) -> v.maxByOrNull { instante(it) }!! }
+    return lista.mapNotNull { c ->
+        if (!c.esIntentoSinPagar()) return@mapNotNull GrupoDeCompras(c, emptyList())
+        val grupo = intentos[llave(c)].orEmpty()
+        val principal = principales[llave(c)]
+        when {
+            principal == null -> GrupoDeCompras(c, emptyList())
+            principal.folio == c.folio -> GrupoDeCompras(c, grupo.filter { it.folio != c.folio }.sortedByDescending { instante(it) })
+            else -> null
+        }
+    }
+}

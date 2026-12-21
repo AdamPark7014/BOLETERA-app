@@ -35,11 +35,17 @@ import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.BuyerTypeChoice
 import mx.boletera.mobile.data.CartQuote
 import mx.boletera.mobile.data.CreatedOrder
+import mx.boletera.mobile.data.PaymentAction
 import mx.boletera.mobile.data.PaymentConfig
+import mx.boletera.mobile.data.avisoDeFalloDePago
+import mx.boletera.mobile.data.correoPlausible
+import mx.boletera.mobile.data.puedePagar
+import mx.boletera.mobile.data.toqueRepetido
 import mx.boletera.mobile.data.maximoParaTipo
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
 import mx.boletera.mobile.ui.comprador.BotonPrimario
+import mx.boletera.mobile.ui.comprador.CampoDeCodigo
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.MedidasComprador
 import mx.boletera.mobile.ui.comprador.letraGrande
@@ -85,6 +91,11 @@ fun CheckoutScreen(
     onRecotizar: () -> Unit = {},
     /** «Sáb 20 dic · 8:30 p. m. · Arena CDMX»: fecha y recinto bajo el nombre del evento (COMP-A4-13). */
     eventDetail: String = "",
+    /** Con el id del evento aparece «Código de descuento». Sin él (versión vieja de quien llama) el campo no se muestra. */
+    eventId: String? = null,
+    /** Cupón ya validado; quien llama lo guarda, vuelve a cotizar con él y lo manda al crear la orden (`promotionCode`). */
+    codigoPromo: String? = null,
+    onCodigoPromo: (String?) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
@@ -92,7 +103,8 @@ fun CheckoutScreen(
     var phone by remember { mutableStateOf("") }
     var method by remember { mutableStateOf("CARD") }
     var installments by remember { mutableIntStateOf(1) }
-    var locked by remember { mutableStateOf(false) }
+    // Un doble toque a «Pagar» no manda dos pedidos: el segundo se ignora aunque el estado de «procesando» aún no llegue.
+    var ultimoToque by remember { mutableStateOf<Long?>(null) }
 
     val methods = config?.methods?.ifEmpty { listOf("CARD", "SPEI", "OXXO") }
         ?: listOf("CARD", "SPEI", "OXXO")
@@ -111,6 +123,7 @@ fun CheckoutScreen(
         }
     }
     val expired = remain <= 0 && !expiresAt.isNullOrBlank()
+    val listoParaPagar = puedePagar(busy, expired, cotizando, avisoTipos, cotizacionFallida, name, email)
     // Lo que duraba el apartado al abrir esta pantalla: la barra de la banda se vacía contra eso.
     val totalApartado = remember(expiresAt) { remain.coerceAtLeast(1) }
 
@@ -257,9 +270,20 @@ fun CheckoutScreen(
         // Campos de la base común (Archivo, 56 dp, borde de la piel); cada uno con su teclado.
         CampoBT(valor = name, onCambio = { name = it }, etiqueta = "Nombre", teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
         Spacer(Modifier.height(Esp.S))
-        CampoBT(valor = email, onCambio = { email = it }, etiqueta = "Correo", teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
+        CampoBT(
+            valor = email,
+            onCambio = { email = it },
+            etiqueta = "Correo",
+            error = if (email.isNotBlank() && !correoPlausible(email)) "Escribe el correo completo, como nombre@correo.com." else null,
+            teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+        )
         Spacer(Modifier.height(Esp.S))
         CampoBT(valor = phone, onCambio = { phone = it }, etiqueta = "Teléfono (opcional)", teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done))
+
+        if (eventId != null) {
+            Spacer(Modifier.height(Esp.M))
+            CampoDeCodigo(eventId = eventId, correo = email, aplicado = codigoPromo, onCambio = onCodigoPromo)
+        }
 
         Spacer(Modifier.height(Esp.M))
         Text("Método", style = Tipo.Subtitulo, color = Marca.Tinta)
@@ -332,9 +356,21 @@ fun CheckoutScreen(
             Text("Modo demostración: no se hace ningún cargo real.", color = Marca.Aviso, style = Tipo.Etiqueta)
         }
 
-        error?.let {
+        avisoDeFalloDePago(error)?.let { aviso ->
             Spacer(Modifier.height(Esp.S))
-            Text(it, color = Marca.Peligro, style = Tipo.Secundario)
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Marca.Peligro.copy(alpha = 0.12f))
+                    .border(1.dp, Marca.Peligro.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(Esp.S + Esp.Mini),
+                verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+            ) {
+                Text(aviso.titulo, color = Marca.Peligro, style = Tipo.Cuerpo.seminegrita())
+                Text(aviso.detalle, color = Marca.Tinta, style = Tipo.Secundario)
+                if (aviso.elegirDeNuevo) {
+                    TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                        Text("Elegir lugares de nuevo", color = Marca.Dorado, style = Tipo.Cuerpo)
+                    }
+                }
+            }
         }
 
         lastOrder?.paymentAction?.let { action ->
@@ -383,8 +419,9 @@ fun CheckoutScreen(
                 else -> "Generar referencia"
             },
             onClick = {
-                if (locked || busy || expired || cotizando || avisoTipos != null || cotizacionFallida) return@BotonPrimario
-                locked = true
+                val ahora = System.currentTimeMillis()
+                if (!listoParaPagar || toqueRepetido(ahora, ultimoToque)) return@BotonPrimario
+                ultimoToque = ahora
                 onPagar(
                     name,
                     email,
@@ -392,16 +429,15 @@ fun CheckoutScreen(
                     method,
                     if (showMsi && installments > 1) installments else null,
                 )
-                locked = false
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !busy && !expired && !cotizando && avisoTipos == null && !cotizacionFallida &&
-                name.isNotBlank() && email.contains("@"),
+            enabled = listoParaPagar,
         )
         }
     }
     }
-    val pedidoCreado = lastOrder?.paymentAction
+    // Con o sin acción de pago (un pedido de contado no trae referencia ni banco): el pedido ya existe y se confirma aquí.
+    val pedidoCreado = lastOrder?.let { it.paymentAction ?: PaymentAction(null, null, null, null, null, null, null) }
     if (pedidoCreado != null) {
         // El pedido ya existe: la pantalla pasa a la confirmación (referencia, banco y «Ir a mis boletos»); el formulario ya no se edita.
         ConfirmacionDePedido(
@@ -414,6 +450,8 @@ fun CheckoutScreen(
             onCopiar = { copiar(ctx, it) },
             onIrBoletos = onIrBoletos,
             onVolver = onVolver,
+            publicId = lastOrder?.publicId,
+            accessToken = lastOrder?.accessToken,
         )
         return
     }

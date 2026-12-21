@@ -1,0 +1,212 @@
+package mx.boletera.mobile.data
+
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.Locale
+
+/*
+ * Las decisiones del pago, sin pantalla: qué llave de idempotencia lleva el pedido, cuándo se puede tocar «Pagar», qué se le dice a la
+ * persona cuando algo falla (apartado vencido, tarjeta rechazada, sin señal), qué pasa al volver del banco y cómo se lee un cupón.
+ * La pantalla solo las usa; así cada decisión tiene su prueba (PagoDecisionesTest). La regla de dinero vive en el API.
+ */
+
+/* ── Un pedido, una llave ── */
+
+/**
+ * Todo lo que, si cambia, tiene que producir otra orden (mismo criterio que `checkoutFingerprint` de la web): los lugares apartados
+ * (sin importar el orden), el método, los meses, el cupón, los tipos de comprador y el correo. Con el correo adentro, corregir una
+ * letra después de una falla no devuelve la orden anterior con el correo equivocado.
+ */
+fun huellaDePedido(
+    eventId: String,
+    holdIds: List<String>,
+    metodo: String,
+    cuotas: Int?,
+    codigoPromo: String?,
+    tipos: List<BuyerTypeLine>,
+    correo: String,
+): String {
+    val tiposTexto = tipos.filter { it.quantity > 0 }.map { "${it.offerId}:${it.buyerTypeId}:${it.quantity}" }.sorted().joinToString(",")
+    return listOf(
+        eventId,
+        holdIds.sorted().joinToString(","),
+        metodo,
+        if (metodo == "CARD" && cuotas != null && cuotas > 1) cuotas.toString() else "",
+        codigoPromo?.trim()?.uppercase(Locale.ROOT).orEmpty(),
+        tiposTexto,
+        correo.trim().lowercase(Locale.ROOT),
+    ).joinToString("|")
+}
+
+/**
+ * Llave de idempotencia estable para esa huella. El API responde a una llave repetida devolviendo la orden ya creada en vez de volver
+ * a cobrar: con una llave nueva en cada toque (como era), un reintento tras una falla de señal a medio cobro creaba otra orden.
+ */
+fun llaveDePedido(huella: String): String {
+    val resumen = MessageDigest.getInstance("SHA-256").digest(huella.toByteArray(Charsets.UTF_8))
+    return "ord-" + resumen.joinToString("") { "%02x".format(it) }.take(40)
+}
+
+/* ── El botón de pagar ── */
+
+/** ¿Se puede tocar «Pagar»? Un solo lugar decide, y la pantalla solo lo lee. */
+fun puedePagar(
+    ocupado: Boolean,
+    apartadoVencido: Boolean,
+    calculandoTotal: Boolean,
+    avisoDeTipos: String?,
+    cotizacionFallida: Boolean,
+    nombre: String,
+    correo: String,
+): Boolean = !ocupado && !apartadoVencido && !calculandoTotal && avisoDeTipos == null && !cotizacionFallida &&
+    nombre.isNotBlank() && correoPlausible(correo)
+
+/** Un toque a menos de [ventanaMs] del anterior es un doble toque: no se manda otra vez. */
+fun toqueRepetido(ahoraMs: Long, ultimoToqueMs: Long?, ventanaMs: Long = 2_000L): Boolean =
+    ultimoToqueMs != null && ahoraMs - ultimoToqueMs in 0 until ventanaMs
+
+/* ── Cuando el pago falla ── */
+
+enum class CausaDePago { APARTADO_VENCIDO, TARJETA_RECHAZADA, SIN_SENAL, SESION, OTRA }
+
+/** Lo que se le dice a la persona y qué sigue. `elegirDeNuevo` = el camino es volver a elegir lugares, no reintentar. */
+data class AvisoDePago(val causa: CausaDePago, val titulo: String, val detalle: String) {
+    val elegirDeNuevo: Boolean get() = causa == CausaDePago.APARTADO_VENCIDO
+}
+
+/**
+ * Clasifica el texto de error que dejó el intento de pago. Los mensajes del API a veces llegan en inglés («Invalid or expired
+ * holds»): aquí se vuelven una frase en español con el siguiente paso. Sin error no hay aviso.
+ */
+fun avisoDeFalloDePago(error: String?): AvisoDePago? {
+    val texto = error?.trim().orEmpty()
+    if (texto.isEmpty()) return null
+    val m = texto.lowercase(Locale.ROOT)
+    return when {
+        // La sesión primero: «Tu sesión venció» también trae «venci».
+        "sesión" in m || "sesion" in m || "inicia sesi" in m ->
+            AvisoDePago(CausaDePago.SESION, "Tu sesión venció", "Vuelve a entrar para terminar tu compra.")
+        "hold" in m || "venci" in m || "expir" in m || "liber" in m || "apartado" in m ->
+            AvisoDePago(
+                CausaDePago.APARTADO_VENCIDO,
+                "Tu apartado venció",
+                "Los lugares ya se liberaron. Elígelos de nuevo para pagar.",
+            )
+        "rechaz" in m || "declin" in m || "fondos" in m || "card" in m && "denied" in m ->
+            AvisoDePago(
+                CausaDePago.TARJETA_RECHAZADA,
+                "El banco no aceptó la tarjeta",
+                "Prueba con otra tarjeta o paga con transferencia SPEI. No se hizo ningún cargo.",
+            )
+        "sin conexi" in m || "sin señal" in m || "unable to resolve" in m || "timeout" in m || "timed out" in m ||
+            "failed to connect" in m || "network" in m || "unreachable" in m ->
+            AvisoDePago(
+                CausaDePago.SIN_SENAL,
+                "Sin señal",
+                "No sabemos si tu pedido llegó. Revisa tu conexión y toca Pagar otra vez: no se cobra dos veces.",
+            )
+        esTextoTecnico(texto) ->
+            AvisoDePago(CausaDePago.OTRA, "No pudimos crear tu pedido", "Inténtalo de nuevo en un momento.")
+        else -> AvisoDePago(CausaDePago.OTRA, "No pudimos crear tu pedido", conPunto(texto))
+    }
+}
+
+/* ── Al volver del banco ── */
+
+/** Cómo va el pedido, según `GET orders/:publicId/status`. */
+enum class EstadoDePedido { PENDIENTE, PAGADO, RECHAZADO, VENCIDO, EN_REVISION, REEMBOLSADO, DESCONOCIDO }
+
+fun estadoDePedido(status: String?): EstadoDePedido = when (status?.trim()?.uppercase(Locale.ROOT)) {
+    "PENDING" -> EstadoDePedido.PENDIENTE
+    "COMPLETED" -> EstadoDePedido.PAGADO
+    "FAILED" -> EstadoDePedido.RECHAZADO
+    "CANCELLED" -> EstadoDePedido.VENCIDO
+    "PENDING_REFUND" -> EstadoDePedido.EN_REVISION
+    "REFUNDED", "PARTIALLY_REFUNDED" -> EstadoDePedido.REEMBOLSADO
+    else -> EstadoDePedido.DESCONOCIDO
+}
+
+fun parseEstadoDePedido(raw: String): EstadoDePedido =
+    estadoDePedido(runCatching { JSONObject(raw).optString("status") }.getOrNull())
+
+/** Lo que enseña la confirmación al volver del banco (o mientras se espera la transferencia). */
+enum class SiguientePaso { NINGUNO, VER_BOLETOS, OTRA_TARJETA, ELEGIR_DE_NUEVO }
+
+data class VistaDePago(val titulo: String, val detalle: String, val paso: SiguientePaso, val sigueEsperando: Boolean)
+
+fun vistaDePago(estado: EstadoDePedido, conBanco: Boolean, conReferencia: Boolean = !conBanco): VistaDePago = when (estado) {
+    EstadoDePedido.PAGADO -> VistaDePago("¡Pago recibido!", "Tus boletos ya están en Mis boletos.", SiguientePaso.VER_BOLETOS, false)
+    EstadoDePedido.RECHAZADO -> VistaDePago(
+        "El banco no aceptó el pago",
+        "No se hizo ningún cargo. Prueba con otra tarjeta mientras tus lugares siguen apartados.",
+        SiguientePaso.OTRA_TARJETA,
+        false,
+    )
+    EstadoDePedido.VENCIDO -> VistaDePago(
+        "Tu apartado venció",
+        "Los lugares ya se liberaron. Elígelos de nuevo para comprar.",
+        SiguientePaso.ELEGIR_DE_NUEVO,
+        false,
+    )
+    EstadoDePedido.EN_REVISION -> VistaDePago(
+        "Recibimos tu pago fuera de tiempo",
+        "Los lugares ya no estaban apartados. Te devolvemos el dinero; revisa Mis compras.",
+        SiguientePaso.VER_BOLETOS,
+        false,
+    )
+    EstadoDePedido.REEMBOLSADO -> VistaDePago("Pedido reembolsado", "El dinero va de regreso a tu forma de pago.", SiguientePaso.VER_BOLETOS, false)
+    EstadoDePedido.PENDIENTE, EstadoDePedido.DESCONOCIDO -> when {
+        conBanco -> VistaDePago(
+            "Termina el pago en tu banco",
+            "Te abrimos el banco. Cuando termines, aquí te avisamos si pasó.",
+            SiguientePaso.VER_BOLETOS,
+            true,
+        )
+        conReferencia -> VistaDePago(
+            "Pedido creado",
+            "Paga con la referencia de abajo. En cuanto se acredite, tus boletos aparecen en Mis boletos.",
+            SiguientePaso.VER_BOLETOS,
+            true,
+        )
+        else -> VistaDePago(
+            "Confirmando tu pedido",
+            "Un momento: en cuanto se confirme, tus boletos aparecen en Mis boletos.",
+            SiguientePaso.VER_BOLETOS,
+            true,
+        )
+    }
+}
+
+/** Cuántas veces y cada cuánto se pregunta: 4 s durante 10 minutos (el apartado dura menos que eso). */
+const val PAGO_SEGUNDOS_ENTRE_CONSULTAS = 4
+const val PAGO_CONSULTAS_MAXIMAS = 150
+
+fun debeSeguirConsultando(estado: EstadoDePedido, consultasHechas: Int): Boolean =
+    consultasHechas < PAGO_CONSULTAS_MAXIMAS && (estado == EstadoDePedido.PENDIENTE || estado == EstadoDePedido.DESCONOCIDO)
+
+/* ── Cupón ── */
+
+/** Lo que dice el servidor de un código: `POST campaigns/validate-code` → `{ valid, reason }`. */
+sealed interface ResultadoDeCodigo {
+    data class Aplicado(val codigo: String) : ResultadoDeCodigo
+    data class NoAplica(val motivo: String) : ResultadoDeCodigo
+}
+
+const val MOTIVO_DE_CODIGO_POR_OMISION = "Ese código no existe o no aplica a esta función."
+
+/** Mismo texto que la tienda web: el motivo del servidor con punto, salvo el genérico «Código inválido». */
+fun motivoDeCodigo(razon: String?): String {
+    val r = razon?.trim().orEmpty()
+    return if (r.isEmpty() || r.equals("Código inválido", ignoreCase = true)) MOTIVO_DE_CODIGO_POR_OMISION else conPunto(r)
+}
+
+/**
+ * `respuestaOk` es el 2xx del servidor. Un 200 con `valid:false` (código falso o vencido) NO es «aplicado»: la web lo cobraba como
+ * bueno hasta la auditoría del 20-12.
+ */
+fun leerValidacionDeCodigo(codigo: String, respuestaOk: Boolean, cuerpo: String?): ResultadoDeCodigo {
+    val o = runCatching { JSONObject(cuerpo.orEmpty()) }.getOrNull()
+    val valido = respuestaOk && (o == null || !o.has("valid") || o.optBoolean("valid", true))
+    return if (valido) ResultadoDeCodigo.Aplicado(codigo.trim().uppercase(Locale.ROOT))
+    else ResultadoDeCodigo.NoAplica(motivoDeCodigo(o?.optString("reason")))
+}

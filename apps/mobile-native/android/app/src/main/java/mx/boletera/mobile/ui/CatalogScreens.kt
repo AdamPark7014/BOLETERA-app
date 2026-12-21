@@ -853,7 +853,7 @@ private fun FichaInformacion(
             if (event.venueSlug != null && event.venueName != null) {
                 // Seguir el recinto (como en la web): te avisamos cuando anuncie fechas nuevas.
                 Box(Modifier.padding(start = 22.dp + Esp.S + Esp.Mini, bottom = Esp.S)) {
-                    BotonSeguir(TipoSeguido.RECINTO, rememberIdDeRecinto(event.venueSlug), event.venueName)
+                    BotonSeguir(TipoSeguido.RECINTO, rememberIdDeRecinto(event.venueSlug, event.venueId), event.venueName)
                 }
             }
         }
