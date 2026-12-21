@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.WifiOff
@@ -40,13 +41,15 @@ import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 
 /**
- * Las tres pestañas. Sistema v2 (SISTEMA-V2, 04 §2 T5): ya no hay un color por módulo; la pestaña activa lleva el dorado de
- * acción y las demás el neutro suave, así el color siempre dice «esto es lo que está abierto» y nada más.
+ * Las cuatro pestañas (rediseño 20-12-2026: Perfil dejó de ser un avatar suelto en la cabecera y pasó a la barra). Sistema v2: ya no
+ * hay un color por módulo; la pestaña activa lleva el dorado de acción y las demás el neutro suave, así el color siempre dice «esto
+ * es lo que está abierto» y nada más.
  */
 private enum class PestanaTaquilla(val etiqueta: String, val icono: ImageVector) {
     VENDER("Vender", Icons.Outlined.PointOfSale),
     ENTREGAR("Entregar", Icons.Outlined.Inventory2),
     CORTE("Corte", Icons.Outlined.ReceiptLong),
+    PERFIL("Perfil", Icons.Outlined.Person),
 }
 
 /**
@@ -93,10 +96,13 @@ fun TaquillaApp(
     )
     val piel = LocalPiel.current
     val disp = rememberDisposicion()
-    var verPerfil by rememberSaveable { mutableStateOf(false) }
+    // Con turno, Perfil es una pestaña más. Sin turno no hay barra (solo se puede abrir el turno): el avatar de la cabecera lleva a Perfil.
+    var perfilSinTurno by rememberSaveable { mutableStateOf(false) }
     var pestanaNombre by rememberSaveable { mutableStateOf(PestanaTaquilla.VENDER.name) }
     val pestana = PestanaTaquilla.valueOf(pestanaNombre)
     val enLinea = rememberEnLinea()
+    val hayTurno = vm.turno != null
+    val verPerfil = if (hayTurno) pestana == PestanaTaquilla.PERFIL else perfilSinTurno
 
     // 401: el servidor ya no reconoce la sesión; el contrato manda volver a Entrar. Se anota quién era para que Entrar
     // diga «Tu sesión venció» (y no «Cerraste sesión»); el turno abierto y la venta en curso siguen en el teléfono.
@@ -106,13 +112,14 @@ fun TaquillaApp(
             onSalir()
         }
     }
-    BackHandler(enabled = verPerfil) { verPerfil = false }
+    BackHandler(enabled = perfilSinTurno && !hayTurno) { perfilSinTurno = false }
+    // Si el turno se cierra estando en Perfil, la próxima vez se vuelve a Vender (no a una pestaña que ya no existe sin turno).
+    LaunchedEffect(hayTurno) { if (!hayTurno && pestana == PestanaTaquilla.PERFIL) pestanaNombre = PestanaTaquilla.VENDER.name }
     // T5: la ViewModel sabe si hay conexión; al volver, envía lo guardado sin señal.
     LaunchedEffect(enLinea) { vm.fijarConexion(enLinea) }
 
-    val hayTurno = vm.turno != null
     val cobroTerminado = vm.exito != null
-    val mostrarNavegacion = hayTurno && !verPerfil && !cobroTerminado && vm.cierreMostrado == null
+    val mostrarNavegacion = hayTurno && !cobroTerminado && vm.cierreMostrado == null
 
     // Atrás (el gesto o el botón del sistema) nunca saca de la app a media venta: desde Entregar o Corte vuelve a Vender, y desde el
     // «COBRADO» equivale a «Nueva venta». Con una hoja abierta, Atrás la cierra (la hoja lo atiende primero).
@@ -122,7 +129,7 @@ fun TaquillaApp(
     // «Cerrar ese turno y abrir uno nuevo» (desde el aviso de turno retomado): al corte, con el cierre abierto.
     LaunchedEffect(vm.cerrarRetomadoPendiente) {
         if (vm.cerrarRetomadoPendiente) {
-            verPerfil = false
+            perfilSinTurno = false
             pestanaNombre = PestanaTaquilla.CORTE.name
             vm.cargarResumen()
             vm.abrirCierre()
@@ -137,14 +144,21 @@ fun TaquillaApp(
         topBar = {
             Column {
                 Cabecera(
-                    titulo = if (verPerfil) "Perfil" else tituloDeCaja(vm.terminal?.nombre, session.userName(), hayTurno),
+                    titulo = when {
+                        verPerfil -> "Perfil"
+                        hayTurno -> pestana.etiqueta
+                        else -> nombreLegibleDeCaja(vm.terminal?.nombre)
+                    },
+                    subtitulo = if (hayTurno) subtituloDeCaja(vm.terminal?.nombre, vm.turno?.inicio, true) else null,
                     enLinea = enLinea,
                     iniciales = iniciales(session.userName() ?: session.userEmail()),
-                    verPerfil = verPerfil,
+                    // Con turno, Perfil vive en la barra de abajo: la cabecera no repite el avatar.
+                    conAvatar = !hayTurno && !perfilSinTurno,
+                    conVolver = !hayTurno && perfilSinTurno,
                     compacta = disp.apaisado,
                     pendientes = vm.pendientes,
                     rechazadas = vm.rechazadas,
-                    onPerfil = { verPerfil = !verPerfil },
+                    onPerfil = { perfilSinTurno = !perfilSinTurno },
                 )
                 // T3: «Venta anulada…» se queda hasta que la persona lo cierra (dice si hay que devolver dinero).
                 vm.avisoAnulado?.let { AvisoAnulado(it, vm::descartarAvisoAnulado) }
@@ -173,7 +187,7 @@ fun TaquillaApp(
                         disponibles = perfilesDisponibles(rol),
                         onCambiar = onCambiarPerfil,
                         onSalir = onSalir,
-                        // La cabecera ya dice «Perfil» con su flecha: no se repite el título.
+                        // La cabecera ya dice «Perfil» en grande: no se repite el título.
                         conTitulo = false,
                         extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
                     )
@@ -196,6 +210,8 @@ fun TaquillaApp(
                         )
                         PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
                         PestanaTaquilla.CORTE -> CorteScreen(vm, enLinea)
+                        // Perfil lo pinta la rama `verPerfil` de arriba; aquí no hay nada más que dibujar.
+                        PestanaTaquilla.PERFIL -> Unit
                     }
                 }
             }
@@ -238,6 +254,17 @@ internal fun tituloDeCaja(terminal: String?, nombre: String?, hayTurno: Boolean)
     return if (hayTurno && primero != null) "$caja · Turno de $primero" else caja
 }
 
+/**
+ * Bajo el título grande de la cabecera: «Caja 1 · abierta desde las 9:12 a. m.». Sin turno solo dice la caja. Si el servidor no dijo
+ * a qué hora abrió, «Caja 1 · turno abierto» (no se inventa una hora).
+ */
+internal fun subtituloDeCaja(terminal: String?, inicioIso: String?, hayTurno: Boolean, ahoraMs: Long = System.currentTimeMillis()): String {
+    val caja = nombreLegibleDeCaja(terminal)
+    if (!hayTurno) return caja
+    val desde = etiquetaDeTurno(inicioIso, ahoraMs).removePrefix("Turno desde ")
+    return if (desde == "Turno abierto") "$caja · turno abierto" else "$caja · abierta desde $desde"
+}
+
 /** «TAQ-01» es un código de sistema: se lee «Caja 1» (capataz r3, TQ-M3). Un nombre propio («Puerta norte») se respeta. */
 internal fun nombreLegibleDeCaja(terminal: String?): String {
     val t = terminal?.trim().orEmpty()
@@ -250,15 +277,18 @@ internal fun iniciales(nombre: String?): String =
     (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
 
 /**
- * Encabezado de UNA fila: marca de Black Ticket, título de la caja y el avatar. El aviso «Sin señal» solo
- * sale cuando falta la señal (en línea es lo normal y no necesita decirse). Alto mínimo 56 dp.
+ * Cabecera de la taquilla (rediseño 20-12-2026): el nombre de la pantalla en grande y, debajo, la caja y desde cuándo está abierta; sin
+ * logo ni banda de color. El aviso «Sin señal» y las ventas por enviar viajan a la derecha, en la misma fila. Perfil ya no es un
+ * avatar aquí (con turno está en la barra); solo sin turno, que no hay barra, el avatar lleva al perfil.
  */
 @Composable
 private fun Cabecera(
     titulo: String,
+    subtitulo: String?,
     enLinea: Boolean,
     iniciales: String,
-    verPerfil: Boolean,
+    conAvatar: Boolean,
+    conVolver: Boolean,
     compacta: Boolean,
     pendientes: Int,
     rechazadas: Int,
@@ -268,13 +298,13 @@ private fun Cabecera(
     Row(
         Modifier
             .fillMaxWidth()
-            .background(piel.superficie)
+            .background(piel.fondo)
             .statusBarsPadding()
             .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = if (compacta) 4.dp else 6.dp),
+            .padding(start = 16.dp, end = 16.dp, top = if (compacta) 4.dp else 12.dp, bottom = if (compacta) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (verPerfil) {
+        if (conVolver) {
             Box(
                 Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Volver", onClick = onPerfil),
                 contentAlignment = Alignment.Center,
@@ -282,9 +312,6 @@ private fun Cabecera(
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = piel.tinta)
             }
             Spacer(Modifier.width(8.dp))
-        } else {
-            MarcaBT()
-            Spacer(Modifier.width(12.dp))
         }
         // El aviso «Sin señal» va SIEMPRE dentro de la misma fila del título (A6-TAQUILLA-15): antes bajaba a una segunda fila y
         // empujaba la cabecera. En teléfono angosto o con letra grande es un icono con su texto para el lector de pantalla;
@@ -292,16 +319,30 @@ private fun Cabecera(
         val letraGrande = LocalDensity.current.fontScale > 1.15f
         val anchoDp = LocalConfiguration.current.screenWidthDp
         val soloIcono = !enLinea && anchoDp < 480 && (letraGrande || !compacta)
-        Text(
-            titulo,
-            color = piel.tinta,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = Fuentes.Texto,
-            maxLines = if (letraGrande || soloIcono) 2 else 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            // El título grande no crece con la letra del sistema más allá de 1.3: a 2.0 «Entregar» ocuparía todo el ancho.
+            ConLetraAcotada {
+                Text(
+                    titulo,
+                    color = piel.tinta,
+                    fontSize = if (compacta) 22.sp else 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = Fuentes.Texto,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (subtitulo != null) {
+                Text(
+                    subtitulo,
+                    color = piel.tintaSuave,
+                    fontSize = 16.sp,
+                    fontFamily = Fuentes.Texto,
+                    maxLines = if (letraGrande) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         if (!enLinea) {
             Spacer(Modifier.width(8.dp))
             if (soloIcono) IndicadorSinSenal() else Pastilla("Sin señal", piel.aviso, conPunto = true)
@@ -311,7 +352,7 @@ private fun Cabecera(
             Spacer(Modifier.width(8.dp))
             PastillasDeCola(pendientes, rechazadas)
         }
-        if (!verPerfil) {
+        if (conAvatar) {
             Spacer(Modifier.width(12.dp))
             // El mismo avatar de toda la app (AvatarBT): letra oscura sobre el ámbar, 7:1; no se sale del círculo con letra grande.
             Box(
@@ -357,9 +398,10 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
                     Icon(p.icono, contentDescription = p.etiqueta, tint = if (activa) piel.acento else piel.tintaSuave, modifier = Modifier.size(30.dp))
                 },
                 label = {
+                    // Cuatro pestañas en 360 dp: 15 sp (con la letra del sistema a 1.3 máx.) y «Entregar» cabe completo.
                     Text(
                         p.etiqueta,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
                         fontFamily = Fuentes.Texto,
                         color = if (activa) piel.acento else piel.tintaSuave,
@@ -381,7 +423,7 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
     }
 }
 
-/** Riel lateral para el teléfono acostado y las tablets: las tres pestañas sin gastar alto. */
+/** Riel lateral para el teléfono acostado y las tablets: las cuatro pestañas sin gastar alto. */
 @Composable
 private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
     val piel = LocalPiel.current

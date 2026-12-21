@@ -206,7 +206,6 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
         // T2: nombre, correo y celular del comprador (opcional): con ellos se le mandan sus boletos.
         FilaDeComprador(vm)
     }
-    if (vm.hojaComprador) HojaComprador(vm)
 }
 
 /** «Cobro» y el selector de método: lo primero de la hoja (en horizontal, sin el título para ganar alto). */

@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Icon
@@ -95,32 +97,37 @@ internal fun HojaComprador(vm: TaquillaViewModel) {
     }
 }
 
-/** Una fila en la hoja de cobro: «Comprador (opcional)» y, si ya hay datos, un resumen para confirmarlos de un vistazo. */
+/**
+ * «Datos del comprador», un renglón plano entre dos líneas (rediseño 20-12-2026): vacío dice «Opcional»; con datos enseña el resumen
+ * para confirmarlos de un vistazo. Toda la fila se toca (≥ 64 dp); la flecha avisa que abre una hoja.
+ */
 @Composable
 internal fun FilaDeComprador(vm: TaquillaViewModel) {
     val piel = LocalPiel.current
     val c = vm.comprador
-    val forma = RoundedCornerShape(16.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .heightIn(min = 56.dp)
-            .border(1.dp, piel.borde, forma)
-            .clickable(role = Role.Button, onClickLabel = "Datos del comprador", enabled = !vm.cobrando, onClick = vm::abrirComprador)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Ph.UserCircle, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(12.dp))
-        Texto(
-            if (c.vacio) "Comprador (opcional)" else c.resumen(),
-            color = if (c.vacio) piel.tintaSuave else piel.tinta,
-            peso = if (c.vacio) FontWeight.Normal else FontWeight.SemiBold,
-            maxLineas = 1,
-            modifier = Modifier.weight(1f),
-        )
-        Texto(if (c.vacio) "Agregar" else "Cambiar", color = piel.acento, peso = FontWeight.SemiBold, maxLineas = 1)
+    Column(Modifier.fillMaxWidth()) {
+        Linea()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = AlturaBoton)
+                .clickable(role = Role.Button, onClickLabel = "Datos del comprador", enabled = !vm.cobrando, onClick = vm::abrirComprador)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Ph.UserCircle, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Texto("Datos del comprador", peso = FontWeight.SemiBold, maxLineas = 1)
+                Texto(
+                    if (c.vacio) "Opcional · para mandarle sus boletos" else c.resumen(),
+                    color = if (c.vacio) piel.tintaSuave else piel.tinta,
+                    maxLineas = 1,
+                )
+            }
+            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(28.dp))
+        }
+        Linea()
     }
 }
 

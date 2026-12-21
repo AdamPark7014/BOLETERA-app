@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -84,6 +85,8 @@ internal fun VenderScreen(
     }
     if (vm.hojaCobro) HojaDeCobro(vm)
     vm.hojaAutorizar?.let { HojaAutorizar(vm, it) }
+    // Los datos del comprador se piden desde Vender (atajo) o desde el cobro: la hoja vive aquí, una sola vez.
+    if (vm.hojaComprador) HojaComprador(vm)
 }
 
 @Composable
@@ -171,10 +174,11 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                             SelectorDeZonas(vm, funcion.ofertas, 1, enFilas = true)
                         }
                         BloqueDeDescuentos(vm, funcion)
+                        AtajosDeVenta(vm, onCodigoOCortesia = { verOpciones = true })
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                BarraDeCobro(vm, enLinea, onOpciones = { verOpciones = true })
+                BarraDeCobro(vm, enLinea, onOpciones = null)
             }
         }
     }
@@ -246,10 +250,13 @@ private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit, comp
 @Composable
 private fun SelectorDeFuncion(funcion: PosFuncion, puedeCambiar: Boolean, compacta: Boolean, onClick: () -> Unit) {
     val piel = LocalPiel.current
+    val forma = RoundedCornerShape(16.dp)
+    // Una sola tarjeta (la función en venta), con el vaivén ⇅ cuando hay otras que elegir; el resto de la pantalla son renglones planos.
     Row(
         Modifier
             .fillMaxWidth()
-            .background(piel.superficie, RoundedCornerShape(16.dp))
+            .background(piel.superficie, forma)
+            .border(1.dp, piel.borde, forma)
             .clickable(enabled = puedeCambiar, role = Role.Button, onClickLabel = "Cambiar de función", onClick = onClick)
             .heightIn(min = if (compacta) 56.dp else AlturaBoton)
             .padding(horizontal = 16.dp, vertical = if (compacta) 6.dp else 10.dp),
@@ -260,14 +267,25 @@ private fun SelectorDeFuncion(funcion: PosFuncion, puedeCambiar: Boolean, compac
             // al tocar (la hoja «¿Qué función vendes?»). Así la lista de zonas gana ≈ 100 dp (A6-TAQUILLA-07 y 12). Si solo hay una
             // función no hay a dónde tocar: el título puede ir en dos renglones.
             Texto(funcion.titulo, tamano = if (compacta) 18.sp else 20.sp, peso = FontWeight.Bold, maxLineas = if (compacta && puedeCambiar) 1 else 2)
-            val detalle = listOfNotNull(fechaCorta(funcion.inicio).takeIf { it.isNotBlank() }, funcion.recinto).joinToString(" · ")
+            val detalle = detalleDeFuncion(funcion)
             if (detalle.isNotBlank()) Texto(detalle, color = piel.tintaSuave, maxLineas = if (compacta) 1 else 2)
         }
         if (puedeCambiar) {
             Spacer(Modifier.width(8.dp))
-            Icon(Icons.Outlined.ExpandMore, contentDescription = "Cambiar de función", tint = piel.acento, modifier = Modifier.size(32.dp))
+            Icon(Icons.Outlined.UnfoldMore, contentDescription = "Cambiar de función", tint = piel.tintaSuave, modifier = Modifier.size(30.dp))
         }
     }
+}
+
+/** «Hoy · 8:00 p. m. · Arena» (o «En curso · …»); otro día, «sáb 20 dic · 8:00 p. m. · Arena». */
+internal fun detalleDeFuncion(f: PosFuncion): String {
+    val momento = momentoDeFuncion(f.inicio)
+    val cuando = if (momento == MomentoFuncion.HOY || momento == MomentoFuncion.EN_CURSO) {
+        listOfNotNull(momento.etiqueta, horaCorta(f.inicio).takeIf { it.isNotBlank() }).joinToString(" · ")
+    } else {
+        fechaCorta(f.inicio)
+    }
+    return listOfNotNull(cuando.takeIf { it.isNotBlank() }, f.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }
 
 /** Lista de funciones con «En curso» y «Hoy» a la vista, y chevron de selección. */
@@ -277,18 +295,16 @@ private fun HojaElegirFuncion(funciones: List<PosFuncion>, actualId: String?, on
     val ordenadas = remember(funciones) { ordenarFuncionesParaElegir(funciones) }
     HojaInferior(onCerrar = onCerrar) {
         Texto("¿Qué función vendes?", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+        Linea()
         ordenadas.forEach { f ->
             val activa = f.id == actualId
             val momento = momentoDeFuncion(f.inicio)
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-                    .background(piel.fondo, RoundedCornerShape(16.dp))
-                    .border(if (activa) 3.dp else 1.dp, if (activa) piel.acento else piel.borde, RoundedCornerShape(16.dp))
                     .clickable(role = Role.Button) { onElegir(f.id) }
                     .heightIn(min = AlturaBoton)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -309,6 +325,7 @@ private fun HojaElegirFuncion(funciones: List<PosFuncion>, actualId: String?, on
                     Icon(Icons.Outlined.Check, contentDescription = "Función elegida", tint = piel.acento, modifier = Modifier.size(30.dp))
                 }
             }
+            Linea()
         }
     }
 }
@@ -321,46 +338,72 @@ private fun BloqueDeDescuentos(vm: TaquillaViewModel, funcion: PosFuncion) {
     val zona = vm.zonaActual() ?: return
     val tiposDeZona = funcion.tipos.filter { it.appliesTo(zona.id) }
     if (tiposDeZona.isEmpty()) return
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(16.dp))
     Texto("Descuentos", color = piel.tintaSuave, peso = FontWeight.SemiBold)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(4.dp))
+    Linea()
     tiposDeZona.forEach { tipo -> FilaDeTipo(vm, tipo) }
     val generales = (vm.cantidad - vm.tipos.values.sum()).coerceAtLeast(0)
-    Texto("$generales de ${vm.cantidad} boletos a precio general", color = piel.tintaSuave)
+    Texto("$generales de ${vm.cantidad} boletos a precio general", color = piel.tintaSuave, modifier = Modifier.padding(top = 8.dp))
     vm.avisoDeTipos()?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 4.dp)) }
 }
 
+/** Un tipo de descuento (estudiante, adulto mayor…): renglón plano con su − N +. */
 @Composable
 private fun FilaDeTipo(vm: TaquillaViewModel, tipo: BuyerType) {
     val piel = LocalPiel.current
     val actual = vm.tipos[tipo.id] ?: 0
     val tope = maximoParaTipo(vm.cantidad, tipo, vm.tipos)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp)
-            .background(piel.superficie, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Texto(tipo.name, tamano = 18.sp, peso = FontWeight.Bold, maxLineas = 2)
                 Texto("${tipo.discountPercent}% de descuento", color = piel.aviso, maxLineas = 2)
             }
             Spacer(Modifier.width(8.dp))
-            Contador(
+            ContadorPlano(
                 valor = actual,
                 onMenos = { vm.cambiarTipo(tipo, -1) },
                 onMas = { vm.cambiarTipo(tipo, 1) },
                 puedeBajar = actual > 0,
                 puedeSubir = actual < tope,
-                compacto = true,
+                descripcion = "boleto ${tipo.name}",
             )
         }
         if (actual > 0 && !tipo.doorNote.isNullOrBlank()) {
-            Texto("Pide: ${tipo.doorNote}", color = piel.aviso, modifier = Modifier.padding(top = 4.dp))
+            Texto("Pide: ${tipo.doorNote}", color = piel.aviso, modifier = Modifier.padding(bottom = 8.dp))
         }
+        Linea()
     }
+}
+
+/**
+ * Lo opcional de la venta, a un toque y sin cajas: «Código o cortesía» (PIN del gerente, en la hoja de siempre) y «Datos del
+ * comprador» (nombre, correo, celular). El plano exacto de asientos no existe en la taquilla de Android y no se pinta un botón que no
+ * hace nada.
+ */
+@Composable
+private fun AtajosDeVenta(vm: TaquillaViewModel, onCodigoOCortesia: () -> Unit) {
+    val piel = LocalPiel.current
+    if (vm.zonaActual() == null) return
+    val cortesia = vm.cortesia
+    val codigo = vm.codigoPromo
+    Spacer(Modifier.height(16.dp))
+    PastillaDeAtajo(
+        texto = when {
+            cortesia != null -> "Cortesía autorizada · Cambiar"
+            codigo.isNotBlank() -> "Código $codigo · Cambiar"
+            else -> "Código o cortesía"
+        },
+        onClick = onCodigoOCortesia,
+        activo = cortesia != null || codigo.isNotBlank(),
+        descripcion = "Código de descuento o cortesía",
+    )
+    if (cortesia != null) {
+        Texto("Cortesía autorizada: no se cobra. Motivo: ${cortesia.motivo}", color = piel.aviso, modifier = Modifier.padding(top = 6.dp))
+    }
+    Spacer(Modifier.height(8.dp))
+    FilaDeComprador(vm)
 }
 
 @Composable
@@ -447,7 +490,7 @@ private fun ChipDeOpcion(icono: ImageVector, texto: String, activa: Boolean, mod
     Row(
         modifier
             .heightIn(min = 56.dp)
-            .background(if (activa) piel.destacado else piel.superficie, forma)
+            .background(if (activa) fondoDeElegido() else piel.superficie, forma)
             .border(if (activa) 2.dp else 1.dp, if (activa) piel.acento else piel.borde, forma)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -500,6 +543,10 @@ private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: 
             }
             BloqueDeDescuentos(vm, funcion)
             if (!compacto) OpcionesExtra(vm)
+            if (zona != null) {
+                Spacer(Modifier.height(12.dp))
+                FilaDeComprador(vm)
+            }
             Spacer(Modifier.height(8.dp))
         }
         BarraDeCobro(vm, enLinea, onOpciones = if (compacto) onOpciones else null)
@@ -507,12 +554,11 @@ private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: 
 }
 
 /**
- * El pie fijo de Vender, en la zona del pulgar y de dos niveles (v2 §4.7):
- *  1. «2 boletos · General» en voz baja y el TOTAL, grande y de cifras fijas (40 sp; tocarlo enseña el desglose: cargo por servicio
- *     e IVA); a la izquierda, «Más» (Cortesía y Código) cuando aplica;
- *  2. «Efectivo» (relleno, 2/3 del ancho) y «Tarjeta» (contorno, 1/3). Cada uno abre la hoja de cobro ya en ese método.
- * Con otro estado (sin zona, calculando, sin señal, cortesía) hay un solo botón que dice qué pasa. La barra no crece con la letra
- * más allá de 1.3 (con 2.0 se comería la lista) y aun así se lee a un metro.
+ * El pie fijo de Vender, en la zona del pulgar (rediseño 20-12-2026, pantalla 09): «2 boletos · Oro» en voz baja, el TOTAL grande y de
+ * cifras fijas (tocarlo enseña el desglose: cargo por servicio e IVA) y UNA sola acción, «Cobrar», en pastilla (en Marfil tinta con
+ * letra dorada). El método de pago (efectivo, tarjeta, mixto) se elige en la pantalla de cobro, donde está el cambio. Con otro estado
+ * (sin zona, calculando, sin señal, cortesía) el botón dice qué pasa. Con letra grande el botón baja a todo el ancho. La barra no
+ * crece con la letra más allá de 1.3 y aun así se lee a un metro.
  */
 @Composable
 private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, onOpciones: (() -> Unit)?) {
@@ -539,104 +585,96 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, onOpciones: ((
     val desglose = (cot as? Cotizacion.Lista)?.takeIf { !cortesia && !estimado }?.desglose()?.sinCifrasHuerfanas()
     val hayMas = onOpciones != null && vm.zonaActual() != null
     ConLetraAcotada {
-        // Con letra grande el resumen «2 boletos · General» sube a su renglón: el total no se aprieta ni se corta.
+        // Con letra grande el botón baja a su renglón: el total no se aprieta ni se corta.
         val letraGrande = LocalDensity.current.fontScale > 1.15f
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(piel.superficie)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            when {
-                cot is Cotizacion.Falla -> Texto(cot.mensaje, color = piel.aviso, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
-                !enLinea && !estimado && !sinSenalOk -> Texto(
-                    "Sin señal · reintentando… ${VentaSinSenal.SOLO_EFECTIVO}",
-                    color = piel.aviso,
-                    maxLineas = 2,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-                cot is Cotizacion.Lista -> {
-                    val aviso = when {
-                        estimado -> "Sin señal · total estimado. " + VentaSinSenal.SE_ENVIA_SOLA
-                        sinSenalOk -> "Sin señal · " + VentaSinSenal.SE_ENVIA_SOLA
-                        cortesia -> "Cortesía: sin cobro (valor ${dinero(cot.total)})"
-                        else -> null
-                    }
-                    if (aviso != null) Texto(aviso, color = piel.tintaSuave, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
-                    if (cot.descuento > 0.004 && !cortesia) {
-                        Texto("Incluye descuento de ${dinero(cot.descuento)}", color = piel.exito, maxLineas = 1, modifier = Modifier.padding(bottom = 6.dp))
-                    }
-                }
-            }
-            val resumen = resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre)
-            if (letraGrande && vm.zonaActual() != null) {
-                Texto(resumen, color = piel.tintaSuave, maxLineas = 1)
-            }
-            // Nivel 1: [Más] [2 boletos · General] ........ [$1,004.40]
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (hayMas) {
-                    BotonMas(activa = cortesia || vm.codigoPromo.isNotBlank(), onClick = onOpciones ?: {})
-                    Spacer(Modifier.width(10.dp))
-                }
-                if (letraGrande) {
-                    Spacer(Modifier.weight(1f))
-                } else {
-                    Texto(
-                        if (vm.zonaActual() != null) resumen else "",
-                        color = piel.tintaSuave,
-                        maxLineas = 2,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    Modifier
-                        .heightIn(min = 56.dp)
-                        .clickable(enabled = desglose != null, role = Role.Button, onClickLabel = "Ver de dónde sale el total") { verDesglose = !verDesglose },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Monto(
-                        total?.let { dinero(it) } ?: "—",
-                        tamano = if (letraGrande) 36.sp else 40.sp,
-                        color = if (total != null) piel.tinta else piel.tintaSuave,
-                        alineacion = TextAlign.End,
-                    )
-                    if (desglose != null) {
-                        Icon(
-                            if (verDesglose) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = null,
-                            tint = piel.tintaSuave,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
-            if (verDesglose && desglose != null) {
-                Texto(desglose, color = piel.tintaSuave, maxLineas = 3, modifier = Modifier.padding(bottom = 4.dp))
-            }
-            Spacer(Modifier.height(8.dp))
-            // Nivel 2: los dos botones, o el único que explica el estado.
+        val hayZona = vm.zonaActual() != null
+        val alLado = pie is PieDeVender.Metodos && !letraGrande
+        val boton: @Composable (Modifier) -> Unit = { m ->
             when (pie) {
-                is PieDeVender.Metodos -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BotonGrande(
-                        "Efectivo",
-                        onClick = { vm.abrirCobroCon(MetodoPago.EFECTIVO) },
-                        alto = AlturaBotonPrincipal,
-                        modifier = Modifier.weight(if (letraGrande) 1f else 2f),
-                    )
-                    BotonContorno(
-                        "Tarjeta",
-                        onClick = { vm.abrirCobroCon(MetodoPago.TARJETA) },
-                        habilitado = pie.tarjetaDisponible,
-                        alto = AlturaBotonPrincipal,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                // Cada venta parte de Efectivo (TQ-B2); tarjeta y mixto se eligen en la pantalla de cobro, y sin señal solo hay efectivo.
+                is PieDeVender.Metodos -> BotonGrande(
+                    "Cobrar",
+                    onClick = { vm.abrirCobroCon(MetodoPago.EFECTIVO) },
+                    alto = AlturaBotonPrincipal,
+                    modifier = m,
+                )
                 is PieDeVender.Unica -> BotonGrande(
                     pie.texto,
                     onClick = if (pie.reintentar) vm::cotizar else vm::abrirCobro,
                     habilitado = pie.habilitado,
                     alto = AlturaBotonPrincipal,
+                    modifier = m,
                 )
+            }
+        }
+        Column(Modifier.fillMaxWidth().background(piel.superficie)) {
+            Linea()
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                when {
+                    cot is Cotizacion.Falla -> Texto(cot.mensaje, color = piel.aviso, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
+                    !enLinea && !estimado && !sinSenalOk -> Texto(
+                        "Sin señal · reintentando… ${VentaSinSenal.SOLO_EFECTIVO}",
+                        color = piel.aviso,
+                        maxLineas = 2,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                    cot is Cotizacion.Lista -> {
+                        val aviso = when {
+                            estimado -> "Sin señal · total estimado. " + VentaSinSenal.SE_ENVIA_SOLA
+                            sinSenalOk -> "Sin señal · " + VentaSinSenal.SE_ENVIA_SOLA
+                            cortesia -> "Cortesía: sin cobro (valor ${dinero(cot.total)})"
+                            else -> null
+                        }
+                        if (aviso != null) Texto(aviso, color = piel.tintaSuave, maxLineas = 2, modifier = Modifier.padding(bottom = 6.dp))
+                        if (cot.descuento > 0.004 && !cortesia) {
+                            Texto("Incluye descuento de ${dinero(cot.descuento)}", color = piel.exito, maxLineas = 1, modifier = Modifier.padding(bottom = 6.dp))
+                        }
+                    }
+                }
+                if (hayZona) {
+                    // [Más]  «2 boletos · Oro» / $3,682.80  ........  [Cobrar]
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (hayMas) {
+                            BotonMas(activa = cortesia || vm.codigoPromo.isNotBlank(), onClick = onOpciones ?: {})
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Column(Modifier.weight(if (alLado) 0.9f else 1f)) {
+                            Texto(resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre), color = piel.tintaSuave, maxLineas = if (letraGrande) 1 else 2)
+                            Row(
+                                Modifier
+                                    .heightIn(min = 44.dp)
+                                    .clickable(enabled = desglose != null, role = Role.Button, onClickLabel = "Ver de dónde sale el total") { verDesglose = !verDesglose },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Monto(
+                                    total?.let { dinero(it) } ?: "—",
+                                    tamano = if (letraGrande) 32.sp else 36.sp,
+                                    color = if (total != null) piel.tinta else piel.tintaSuave,
+                                    alineacion = TextAlign.Start,
+                                )
+                                if (desglose != null) {
+                                    Icon(
+                                        if (verDesglose) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                        contentDescription = null,
+                                        tint = piel.tintaSuave,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                        }
+                        if (alLado) {
+                            Spacer(Modifier.width(12.dp))
+                            boton(Modifier.weight(1f))
+                        }
+                    }
+                    if (verDesglose && desglose != null) {
+                        Texto(desglose, color = piel.tintaSuave, maxLineas = 3, modifier = Modifier.padding(bottom = 4.dp))
+                    }
+                }
+                if (!alLado) {
+                    if (hayZona) Spacer(Modifier.height(8.dp))
+                    boton(Modifier)
+                }
             }
         }
     }
@@ -650,7 +688,7 @@ private fun BotonMas(activa: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .size(56.dp)
-            .background(if (activa) piel.destacado else piel.fondo, forma)
+            .background(if (activa) fondoDeElegido() else piel.fondo, forma)
             .border(if (activa) 2.dp else 1.dp, if (activa) piel.acento else piel.borde, forma)
             .clickable(role = Role.Button, onClickLabel = "Más opciones: cortesía y código", onClick = onClick),
         contentAlignment = Alignment.Center,

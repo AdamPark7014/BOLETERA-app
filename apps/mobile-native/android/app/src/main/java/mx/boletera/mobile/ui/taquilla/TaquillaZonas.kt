@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -24,7 +25,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.Fuentes
+import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.LocalPiel
 
 /** Con tantas zonas o menos no hace falta agrupar: se ven todas juntas. */
@@ -72,7 +77,7 @@ internal fun SelectorDeZonas(
                 if (resultados.isEmpty()) {
                     Texto("No hay una zona con «${consulta.trim()}».", color = piel.aviso, peso = FontWeight.SemiBold)
                 } else {
-                    CuadriculaDeZonas(vm, resultados, columnas, nombreCompleto = true, enFilas = enFilas)
+                    CuadriculaDeZonas(vm, resultados, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas)
                 }
             }
             agrupar -> {
@@ -88,13 +93,13 @@ internal fun SelectorDeZonas(
                 Spacer(Modifier.height(10.dp))
                 if (nivelActivo != null) {
                     if (nivelActivo.esUnaZona) {
-                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = true, enFilas = enFilas)
+                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas)
                     } else {
-                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = false, enFilas = enFilas)
+                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = false, enFilas = enFilas, todas = ofertas)
                     }
                 }
             }
-            else -> CuadriculaDeZonas(vm, ofertas, columnas, nombreCompleto = true, enFilas = enFilas)
+            else -> CuadriculaDeZonas(vm, ofertas, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas)
         }
     }
 }
@@ -142,26 +147,26 @@ private fun BuscadorDeZona(valor: String, onCambio: (String) -> Unit) {
 @Composable
 private fun FichaDeNivel(nivel: NivelDeZonas, activo: Boolean, onClick: () -> Unit) {
     val piel = LocalPiel.current
-    val forma = RoundedCornerShape(16.dp)
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(24.dp)
     val apagada = nivel.agotado
     Row(
         Modifier
             .heightIn(min = 56.dp)
-            .background(if (activo) piel.acento else piel.superficie, forma)
-            .border(1.dp, if (activo) piel.acento else piel.borde, forma)
+            .then(if (activo) Modifier.background(bt.primaryFill, forma) else Modifier.background(piel.superficie, forma).border(1.dp, piel.borde, forma))
             .semantics { selected = activo }
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (activo) {
-            Icon(Icons.Outlined.Check, contentDescription = null, tint = piel.sobreAcento, modifier = Modifier.size(22.dp))
+            Icon(Icons.Outlined.Check, contentDescription = null, tint = bt.onPrimary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(6.dp))
         }
         Column {
             Text(
                 nivel.nombre,
-                color = if (activo) piel.sobreAcento else if (apagada) piel.tintaSuave else piel.tinta,
+                color = if (activo) bt.onPrimary else if (apagada) piel.tintaSuave else piel.tinta,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = Fuentes.Texto,
@@ -171,7 +176,7 @@ private fun FichaDeNivel(nivel: NivelDeZonas, activo: Boolean, onClick: () -> Un
             Text(
                 listOf(dinero(nivel.precio).removeSuffix(".00"), if (nivel.esUnaZona) null else "${nivel.zonas.size} secciones")
                     .filterNotNull().joinToString(" · "),
-                color = if (activo) piel.sobreAcento else piel.tintaSuave,
+                color = if (activo) bt.onPrimary else piel.tintaSuave,
                 fontSize = 16.sp,
                 fontFamily = Fuentes.Texto,
                 maxLines = 1,
@@ -182,9 +187,21 @@ private fun FichaDeNivel(nivel: NivelDeZonas, activo: Boolean, onClick: () -> Un
 }
 
 @Composable
-private fun CuadriculaDeZonas(vm: TaquillaViewModel, zonas: List<PosOferta>, columnas: Int, nombreCompleto: Boolean, enFilas: Boolean = false) {
+private fun CuadriculaDeZonas(
+    vm: TaquillaViewModel,
+    zonas: List<PosOferta>,
+    columnas: Int,
+    nombreCompleto: Boolean,
+    enFilas: Boolean = false,
+    /** Todas las zonas de la función: de ahí sale el tono de la barrita de cada una (por precio). */
+    todas: List<PosOferta> = zonas,
+) {
     if (enFilas) {
-        zonas.forEach { o -> FilaDeZona(vm, o, if (nombreCompleto) o.nombre else (partirZona(o.nombre).seccion ?: o.nombre)) }
+        Linea()
+        zonas.forEach { o ->
+            FilaDeZona(vm, o, if (nombreCompleto) o.nombre else (partirZona(o.nombre).seccion ?: o.nombre), colorDeBarra(todas, o))
+            Linea()
+        }
         return
     }
     zonas.chunked(columnas.coerceAtLeast(1)).forEach { fila ->
@@ -203,73 +220,78 @@ private fun CuadriculaDeZonas(vm: TaquillaViewModel, zonas: List<PosOferta>, col
 }
 
 /**
- * Una zona en una fila de ancho completo (v2 §4.7): a la izquierda el nombre y cuántos quedan; a la derecha el PRECIO, grande y
- * en la tinta normal (el dinero va en blanco; el dorado es solo de la acción y de lo elegido). La elegida lleva ✓, borde de 3 dp y
- * adentro la cantidad (− N +); tocar otra vez la fila suma un boleto. Agotada: apagada y sin tocar, pero legible.
+ * Una zona en un renglón plano de ancho completo (rediseño 20-12-2026, pantalla 09): una barrita del tono de su precio, el nombre y
+ * «$3,490.00 · 12 disponibles»; a la derecha un «+» redondo. La elegida cambia ese «+» por − N + (el «+» relleno es el botón principal
+ * del tema). Tocar el renglón elegido suma un boleto, como antes. Agotada: apagada y sin tocar, pero legible. Sin caja ni borde:
+ * lo separa una línea fina.
  */
 @Composable
-private fun FilaDeZona(vm: TaquillaViewModel, oferta: PosOferta, titulo: String) {
+private fun FilaDeZona(vm: TaquillaViewModel, oferta: PosOferta, titulo: String, barra: Color) {
     val piel = LocalPiel.current
     val elegida = oferta.id == vm.zonaId
     val agotada = oferta.agotada
-    val forma = RoundedCornerShape(16.dp)
     val libres = oferta.libres
     val estado = when {
         agotada -> "Agotado"
-        libres != null -> "Quedan $libres"
-        else -> "Disponible"
+        libres != null -> if (libres == 1) "1 disponible" else "$libres disponibles"
+        else -> null
     }
     val colorEstado = when {
         agotada -> piel.peligro
         libres != null && libres <= 20 -> piel.aviso
         else -> piel.tintaSuave
     }
-    Column(
+    val detalle = buildAnnotatedString {
+        append(dinero(oferta.precio))
+        if (estado != null) {
+            append(" · ")
+            withStyle(SpanStyle(color = colorEstado, fontWeight = if (agotada || (libres != null && libres <= 20)) FontWeight.SemiBold else FontWeight.Normal)) { append(estado) }
+        }
+    }
+    Row(
         Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp)
-            .heightIn(min = 76.dp)
-            .background(if (elegida) piel.destacado else piel.superficie, forma)
-            .border(if (elegida) 3.dp else 1.dp, if (elegida) piel.acento else piel.borde, forma)
+            .heightIn(min = 84.dp)
             .semantics { selected = elegida }
             .clickable(enabled = !agotada, role = Role.RadioButton) { if (elegida) vm.cambiarCantidad(1) else vm.elegirZona(oferta.id) }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.Center,
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Texto(
-                        titulo,
-                        peso = FontWeight.SemiBold,
-                        tamano = 20.sp,
-                        maxLineas = 2,
-                        color = if (agotada) piel.tintaSuave else piel.tinta,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (elegida) {
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Icons.Outlined.Check, contentDescription = "Zona elegida", tint = piel.acento, modifier = Modifier.size(26.dp))
-                    }
-                }
-                Texto(estado, color = colorEstado, maxLineas = 1)
-            }
-            Spacer(Modifier.width(10.dp))
-            Monto(dinero(oferta.precio).removeSuffix(".00"), tamano = 30.sp, color = if (agotada) piel.tintaSuave else piel.tinta)
+        Box(
+            Modifier
+                .width(if (elegida) 6.dp else 4.dp)
+                .height(48.dp)
+                .background(if (agotada) barra.copy(alpha = 0.35f) else barra, RoundedCornerShape(3.dp)),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Texto(
+                titulo,
+                peso = FontWeight.Bold,
+                tamano = 18.sp,
+                maxLineas = 2,
+                color = if (agotada) piel.tintaSuave else piel.tinta,
+            )
+            Text(
+                detalle,
+                color = piel.tintaSuave,
+                fontSize = 16.sp,
+                fontFamily = Fuentes.Texto,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        if (elegida) {
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Texto("Boletos", color = piel.tintaSuave, peso = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Contador(
-                    valor = vm.cantidad,
-                    onMenos = { vm.cambiarCantidad(-1) },
-                    onMas = { vm.cambiarCantidad(1) },
-                    puedeBajar = vm.cantidad > 1,
-                    puedeSubir = vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
-                    compacto = true,
-                )
-            }
+        Spacer(Modifier.width(8.dp))
+        when {
+            agotada -> BotonPaso(mas = true, descripcion = "Zona agotada", onClick = {}, habilitado = false)
+            elegida -> ContadorPlano(
+                valor = vm.cantidad,
+                onMenos = { vm.cambiarCantidad(-1) },
+                onMas = { vm.cambiarCantidad(1) },
+                puedeBajar = vm.cantidad > 1,
+                puedeSubir = vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
+            )
+            else -> BotonPaso(mas = true, descripcion = "Elegir $titulo", onClick = { vm.elegirZona(oferta.id) })
         }
     }
 }
@@ -286,7 +308,7 @@ private fun TarjetaDeZona(oferta: PosOferta, titulo: String, elegida: Boolean, m
     Column(
         modifier
             .heightIn(min = if (tableta) 124.dp else 84.dp)
-            .background(if (elegida) piel.destacado else piel.superficie, forma)
+            .background(if (elegida) fondoDeElegido() else piel.superficie, forma)
             .border(if (elegida) 3.dp else 1.dp, if (elegida) piel.acento else piel.borde, forma)
             .semantics { selected = elegida }
             .clickable(enabled = !agotada, role = Role.RadioButton, onClick = onClick)

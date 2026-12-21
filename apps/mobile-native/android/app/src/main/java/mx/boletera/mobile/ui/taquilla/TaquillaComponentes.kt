@@ -20,7 +20,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.ui.Fuentes
+import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
@@ -166,8 +169,9 @@ internal fun BotonGrande(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     habilitado: Boolean = true,
-    fondo: Color = LocalPiel.current.acento,
-    tinta: Color = LocalPiel.current.sobreAcento,
+    /** Sin color propio, el botón principal del tema: en Marfil tinta con letra dorada; en Noche, oro con letra oscura. */
+    fondo: Color? = null,
+    tinta: Color? = null,
     alto: Dp = AlturaBoton,
     cargando: Boolean = false,
     icono: ImageVector? = null,
@@ -176,28 +180,32 @@ internal fun BotonGrande(
     apagadoTinta: Color? = null,
 ) {
     val piel = LocalPiel.current
+    val bt = LocalBt.current
     val activo = habilitado && !cargando
     val fondoApagado = apagadoFondo ?: lerp(piel.fondo, piel.tintaSuave, 0.2f)
     val tintaApagada = apagadoTinta ?: piel.tintaSuave
+    val pincel: Brush = fondo?.let { SolidColor(it) } ?: bt.primaryFill
+    val tintaBoton = tinta ?: bt.onPrimary
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = alto)
-            .background(if (habilitado) fondo else fondoApagado, RoundedCornerShape(18.dp))
+            // Pastilla (rediseño 20-12-2026): la acción principal es una sola y redonda.
+            .background(if (habilitado) pincel else SolidColor(fondoApagado), RoundedCornerShape(50))
             .clickable(enabled = activo, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (cargando) {
-            CircularProgressIndicator(color = tinta, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+            CircularProgressIndicator(color = tintaBoton, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 if (icono != null) {
-                    Icon(icono, contentDescription = null, tint = if (habilitado) tinta else tintaApagada, modifier = Modifier.size(28.dp))
+                    Icon(icono, contentDescription = null, tint = if (habilitado) tintaBoton else tintaApagada, modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(
                     texto,
-                    color = if (habilitado) tinta else tintaApagada,
+                    color = if (habilitado) tintaBoton else tintaApagada,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = Fuentes.Texto,
@@ -226,7 +234,7 @@ internal fun BotonContorno(
         modifier
             .fillMaxWidth()
             .heightIn(min = alto)
-            .border(BorderStroke(2.dp, if (habilitado) color.copy(alpha = 0.6f) else color.copy(alpha = 0.25f)), RoundedCornerShape(18.dp))
+            .border(BorderStroke(1.5.dp, if (habilitado) color.copy(alpha = 0.6f) else color.copy(alpha = 0.25f)), RoundedCornerShape(50))
             .clickable(enabled = habilitado, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
