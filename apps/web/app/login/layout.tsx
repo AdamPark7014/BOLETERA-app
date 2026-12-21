@@ -15,8 +15,9 @@ const POSICION = [styles.c1, styles.c2, styles.c3];
 
 /** Entrar, crear cuenta y recuperar la contraseña: arte de tres carteles reales a un lado, el formulario al otro. */
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  // Solo con arte propio: la imagen de siempre es un banner apaisado y recortada a cartel vertical sale borrosa.
-  const carteles = await cargarCartelesArte(3, true);
+  // Con arte propio, carteles verticales; con la imagen de siempre (un banner apaisado) la ficha es apaisada, porque
+  // recortada a cartel vertical se amplía y sale borrosa.
+  const carteles = await cargarCartelesArte(3);
   const estilo = { '--ev-h': carteles[0]?.tono.h ?? 38 } as CSSProperties;
   return (
     <Marco sinPie activa="perfil">
@@ -33,8 +34,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
                 key={c.id}
                 foto={c.foto}
                 fuentes={[{ variante: 'card', sizes: '(max-width: 720px) 150px, 27vw' }]}
-                legado={{ ancho: 600, alto: 750, sizes: '(max-width: 720px) 150px, 27vw' }}
-                className={POSICION[i]}
+                legado={{ ancho: 900, alto: 675, sizes: '(max-width: 720px) 240px, 40vw' }}
+                className={`${POSICION[i]} ${c.foto.tipo === 'legado' ? styles.hor : ''}`}
                 prioridad={i === 0}
               />
             ))}

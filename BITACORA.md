@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 09:55 (México) · claude-code (tienda web: Entrar con fotos reales, capturas de la ronda 8) · Entrar ya no queda vacío ni borroso cuando los eventos solo tienen su foto de siempre
+
+- **Qué (solo presentación de `/login` y sus pantallas de recuperar contraseña (`forgot`, `reset`); no se tocó el flujo de sesión ni el API):**
+  - **Collage de Entrar con las fotos reales de los eventos (`app/login/layout.tsx`, `login.module.scss`):** el API local de demostración todavía no manda `artwork` (corre un `dist` viejo), así que los eventos solo traen su foto de siempre, un banner apaisado. Recortada a cartel vertical se ampliaba y salía borrosa (y antes de eso caía a un degradado vacío con el logo). Ahora, si el evento trae arte propio, la ficha sigue siendo un cartel vertical 4/5; si trae la foto de siempre, la ficha es apaisada 4/3 (`.lgCol img.hor`, con `height: auto` porque el atributo `height` de `next/image` mandaba sobre la proporción y la estiraba). El degradado con logo solo queda cuando no hay ningún evento.
+  - **Pedido de la coordinación:** «si no hay carteles con arte, usa las fotos reales de los eventos bien recortadas antes que un degradado vacío».
+- **Capturas de esta ronda (claro y oscuro, 390 y 1536; sin capataz todavía, por orden de la coordinación):** `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\capturas-v4\web-tienda\ronda8\` (Inicio, banda 3D, Buscar, resultados, Entrar, Reventa, Membresías, Abonos y Espera) y `...\ronda8-titulos\` (Entrar y Membresías con el título del canon, 44 px, junto al de la maqueta, 64 y 92 px, solo con estilo inyectado en la captura; sin tocar código y sin registrar excepción: lo decide Adam).
+- **Verificado:** prettier de los dos archivos, eslint de `app/login`, tsc, 0 clases faltantes; a ojo en las 4 combinaciones de Entrar. En la corrida de capturas `/abonos` dio un 500 en la primera petición (compilación en frío del servidor de desarrollo); no se reproduce (3 de 3 en 200).
+- **Pendiente:** capataz corto (360/1536) y luego matriz completa claro y oscuro; Inicio a 820/1536/2560; pantallas que piden sesión (`/resale/vender`, `/membresias/pago/<id>`, `/abonos/pago/<id>`, `/espera/<token real>`); la ruta 404 se verifica por captura.
+
 ## 21-12-2026, 08:50 (México) · claude-code (iPhone Taquilla, Puerta y Promotor v4, ronda de correcciones) · Siete correcciones de la Puerta, curva por hora y zona en Promotor y Taquilla, botón principal plano en Noche y Corte del iPad de pie en una columna (código en main, sin publicar)
 
 - **Qué (solo presentación; no se tocó la validación de boletos, el trabajo sin conexión, el dinero, los permisos ni las llamadas al API):**
