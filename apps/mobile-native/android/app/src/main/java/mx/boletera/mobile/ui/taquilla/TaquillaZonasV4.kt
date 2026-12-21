@@ -26,20 +26,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.MomentoFuncion
 import mx.boletera.mobile.data.PosFuncion
 import mx.boletera.mobile.data.PosOferta
 import mx.boletera.mobile.data.dinero
 import mx.boletera.mobile.data.momentoDeFuncion
 import mx.boletera.mobile.ui.admin.PosterDeEvento
+import mx.boletera.mobile.ui.comprador.urlImagen
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.mapa.CapaPlano
 import mx.boletera.mobile.ui.v4.LocalV4
@@ -206,11 +215,19 @@ internal fun TarjetaDeZonaGrande(
     modifier: Modifier = Modifier,
     /** Teléfono acostado: letras y alto más chicos para que quepan dos filas junto al carrito. */
     compacta: Boolean = false,
+    /**
+     * Pocas zonas (una sola fila) en tableta: la tarjeta crece y, arriba, lleva el arte del evento para no dejar media pantalla vacía.
+     * Con muchas zonas, o en teléfono acostado, no cambia nada.
+     */
+    alta: Boolean = false,
+    /** El arte del evento (`PosFuncion.imagen`); sin él la tarjeta alta solo crece, sin banda. */
+    arte: String? = null,
 ) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
     val estilo = remember(c, tinte) { v4EstiloPlano(c, tinte, CapaPlano.PRECIO) }
     val color = remember(todas, oferta, estilo) { Color(colorDeZonaDeVenta(todas, oferta, estilo)) }
+    val conArte = alta && !compacta && !arte.isNullOrBlank()
     val elegida = oferta.id == vm.zonaId
     val agotada = oferta.agotada
     val libres = oferta.libres
@@ -237,73 +254,109 @@ internal fun TarjetaDeZonaGrande(
             .semantics { selected = elegida }
             .clickable(enabled = !agotada, role = Role.RadioButton) { vm.elegirZona(oferta.id) },
     ) {
-        Box(
-            Modifier
-                .padding(vertical = if (compacta) 10.dp else 16.dp)
-                .size(width = 6.dp, height = if (compacta) 80.dp else 170.dp)
-                .align(Alignment.CenterStart)
-                .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
-                .background(if (agotada) color.copy(alpha = 0.4f) else color),
-        )
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = if (compacta) 112.dp else 208.dp)
-                .fillMaxHeight()
-                .padding(start = if (compacta) 16.dp else 22.dp, end = if (compacta) 12.dp else 18.dp)
-                .padding(vertical = if (compacta) 10.dp else 18.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    titulo,
-                    color = if (agotada) c.tx3 else c.tx,
-                    style = V4Letra.Section.copy(fontSize = if (compacta) 18.sp else 26.sp, lineHeight = if (compacta) 22.sp else 32.sp),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+        Column(Modifier.fillMaxWidth()) {
+            if (conArte) ArteDeLaZona(arte, color, fondo)
+            Box(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .padding(vertical = if (compacta) 10.dp else 16.dp)
+                        .size(width = 6.dp, height = if (compacta) 80.dp else 170.dp)
+                        .align(Alignment.CenterStart)
+                        .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
+                        .background(if (agotada) color.copy(alpha = 0.4f) else color),
                 )
-                if (elegida) {
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.size(if (compacta) 26.dp else 36.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-                        V4Icono(V4Gl.Check, Color.White, tam = if (compacta) 16.dp else 22.dp, descripcion = "Zona elegida")
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = if (compacta) 112.dp else if (alta) 232.dp else 208.dp)
+                        .fillMaxHeight()
+                        .padding(start = if (compacta) 16.dp else 22.dp, end = if (compacta) 12.dp else 18.dp)
+                        .padding(vertical = if (compacta) 10.dp else 18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(
+                            titulo,
+                            color = if (agotada) c.tx3 else c.tx,
+                            style = V4Letra.Section.copy(fontSize = if (compacta) 18.sp else 26.sp, lineHeight = if (compacta) 22.sp else 32.sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (elegida) {
+                            Spacer(Modifier.width(8.dp))
+                            Box(Modifier.size(if (compacta) 26.dp else 36.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+                                V4Icono(V4Gl.Check, Color.White, tam = if (compacta) 16.dp else 22.dp, descripcion = "Zona elegida")
+                            }
+                        }
+                    }
+                    Column {
+                        ConLetraAcotada(1.3f) {
+                            Monto(dinero(oferta.precio), tamano = if (compacta) 26.sp else 44.sp, color = if (agotada) c.tx3 else c.tx, alineacion = TextAlign.Start)
+                        }
+                        Text(
+                            estado,
+                            color = colorEstado,
+                            style = V4Letra.Strong.copy(fontSize = if (compacta) 14.sp else 20.sp, lineHeight = if (compacta) 18.sp else 26.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val altoBarra = if (compacta) 6.dp else 10.dp
+                    if (fraccion != null) {
+                        Box(Modifier.fillMaxWidth().height(altoBarra).clip(RoundedCornerShape(50)).background(c.bg2)) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(if (agotada) 1f else fraccion)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        when {
+                                            agotada -> c.bad.copy(alpha = 0.35f)
+                                            pocos -> c.warn
+                                            else -> color
+                                        },
+                                    ),
+                            )
+                        }
+                    } else {
+                        // Sin total no se pinta la barra, pero se guarda su sitio para que la tarjeta no cambie de forma.
+                        Spacer(Modifier.fillMaxWidth().height(altoBarra))
                     }
                 }
             }
-            Column {
-                ConLetraAcotada(1.3f) {
-                    Monto(dinero(oferta.precio), tamano = if (compacta) 26.sp else 44.sp, color = if (agotada) c.tx3 else c.tx, alineacion = TextAlign.Start)
-                }
-                Text(
-                    estado,
-                    color = colorEstado,
-                    style = V4Letra.Strong.copy(fontSize = if (compacta) 14.sp else 20.sp, lineHeight = if (compacta) 18.sp else 26.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            val altoBarra = if (compacta) 6.dp else 10.dp
-            if (fraccion != null) {
-                Box(Modifier.fillMaxWidth().height(altoBarra).clip(RoundedCornerShape(50)).background(c.bg2)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(if (agotada) 1f else fraccion)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                when {
-                                    agotada -> c.bad.copy(alpha = 0.35f)
-                                    pocos -> c.warn
-                                    else -> color
-                                },
-                            ),
-                    )
-                }
-            } else {
-                // Sin total no se pinta la barra, pero se guarda su sitio para que la tarjeta no cambie de forma.
-                Spacer(Modifier.fillMaxWidth().height(altoBarra))
-            }
         }
+    }
+}
+
+/** Alto de la banda con el arte del evento en la tarjeta alta de zona. */
+private val ALTO_ARTE_ZONA = 150.dp
+
+/**
+ * El arte del evento arriba de la tarjeta de zona, con un fundido hacia el fondo de la tarjeta para que el nombre y el precio
+ * se lean sin una raya dura. Mientras llega la imagen (o si no llega) queda un lavado del color de la zona, nunca un hueco.
+ * Es decorativa: el nombre de la zona ya lo lee la tarjeta.
+ */
+@Composable
+private fun ArteDeLaZona(url: String?, color: Color, fondo: Color) {
+    val contexto = LocalContext.current
+    val final = remember(url) { urlImagen(url, BuildConfig.WEB_BASE_URL, 720) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(ALTO_ARTE_ZONA)
+            .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.34f), color.copy(alpha = 0.10f))))
+            .clearAndSetSemantics { },
+    ) {
+        if (final != null) {
+            AsyncImage(
+                model = remember(final) { ImageRequest.Builder(contexto).data(final).crossfade(180).build() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to fondo)))
     }
 }
 

@@ -48,7 +48,7 @@ class ReglasPuertaTest {
         val texto = p.explicacion!!
         // «Sin señal» se dice UNA vez (en la caja), no tres (A6-PUERTA-02).
         assertEquals(1, Regex("sin señal", RegexOption.IGNORE_CASE).findAll(p.subpalabra + " " + texto).count())
-        assertTrue(texto, texto.contains("6:42 p. m."))
+        assertTrue(texto, texto.contains("18:42"))
         assertTrue(texto, texto.contains("No se pudo comprobar el código"))
         assertTrue("sin jerga de firma", !texto.contains("firma"))
     }
@@ -59,7 +59,7 @@ class ReglasPuertaTest {
         assertEquals(TonoVeredicto.VERDE, p.tono)
         assertEquals("PASE · SIN SEÑAL", p.completa)
         assertTrue(p.explicacion!!.contains("se comprobó"))
-        assertTrue(p.explicacion!!.contains("6:42 p. m."))
+        assertTrue(p.explicacion!!.contains("18:42"))
     }
 
     @Test
@@ -111,24 +111,24 @@ class ReglasPuertaTest {
     @Test
     fun laHoraEsLaDelDispositivoNoLaDeUtc() {
         val instante = ms("2026-12-13T18:42:00Z")
-        assertEquals("6:42 p. m.", horaDelDia(instante, utc))
-        assertEquals("12:42 p. m.", horaDelDia(instante, mexico))
+        assertEquals("18:42", horaDelDia(instante, utc))
+        assertEquals("12:42", horaDelDia(instante, mexico))
     }
 
     @Test
     fun elHistorialPoneLaFechaSoloSiFueOtroDia() {
         val ahora = ms("2026-12-13T20:00:00Z") // 14:00 en México, día 13
-        assertEquals("12:42 p. m.", horaDeHistorial(ms("2026-12-13T18:42:00Z"), ahora, mexico))
+        assertEquals("12:42", horaDeHistorial(ms("2026-12-13T18:42:00Z"), ahora, mexico))
         // 00:42 UTC del 13 = 18:42 del día 12 en México: otro día, se dice cuál.
-        assertEquals("12 dic · 6:42 p. m.", horaDeHistorial(ms("2026-12-13T00:42:00Z"), ahora, mexico))
+        assertEquals("12 dic · 18:42", horaDeHistorial(ms("2026-12-13T00:42:00Z"), ahora, mexico))
     }
 
     @Test
     fun alCruzarLaMedianocheElHistorialNoConfunde() {
         val despuesDeMedianoche = ms("2026-12-13T06:10:00Z") // 00:10 del 13 en México
         val antes = ms("2026-12-13T05:50:00Z") // 23:50 del 12
-        assertEquals("12:10 a. m.", horaDeHistorial(despuesDeMedianoche, despuesDeMedianoche + 60_000, mexico))
-        assertEquals("12 dic · 11:50 p. m.", horaDeHistorial(antes, despuesDeMedianoche + 60_000, mexico))
+        assertEquals("00:10", horaDeHistorial(despuesDeMedianoche, despuesDeMedianoche + 60_000, mexico))
+        assertEquals("12 dic · 23:50", horaDeHistorial(antes, despuesDeMedianoche + 60_000, mexico))
     }
 
     // ── Historial legible (G13) ──

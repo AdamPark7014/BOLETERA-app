@@ -13,15 +13,15 @@ import org.junit.Test
 class V4PuertaLogicaTest {
     @Test
     fun laPuertaDeYaEntroVaEnSuPropioRenglon() {
-        val (arriba, puerta) = partirEntradaPrevia("Entró a las 9:37 p. m. · hace 4 min · Puerta Norte")
-        assertEquals("Entró a las 9:37 p. m. · hace 4 min", arriba)
+        val (arriba, puerta) = partirEntradaPrevia("Entró a las 21:37 · hace 4 min · Puerta Norte")
+        assertEquals("Entró a las 21:37 · hace 4 min", arriba)
         assertEquals("Puerta Norte", puerta)
     }
 
     @Test
     fun sinPuertaTodoQuedaEnElPrimerRenglon() {
-        val (arriba, puerta) = partirEntradaPrevia("Entró a las 9:37 p. m. · hace 4 min")
-        assertEquals("Entró a las 9:37 p. m. · hace 4 min", arriba)
+        val (arriba, puerta) = partirEntradaPrevia("Entró a las 21:37 · hace 4 min")
+        assertEquals("Entró a las 21:37 · hace 4 min", arriba)
         assertNull(puerta)
         val (solo, sinPuerta) = partirEntradaPrevia("hace 4 min")
         assertEquals("hace 4 min", solo)

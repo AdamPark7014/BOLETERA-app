@@ -249,7 +249,8 @@ private fun ConteoEnVivo(v: PuertaEnVivo, cifras: CifrasEnVivo, estadoDeEnvio: S
         }
         TarjetaPorMinuto(v)
         if (cifras.filas.isNotEmpty()) TarjetaPorPuerta(cifras)
-        Spacer(Modifier.height(8.dp))
+        // Aire al final: la barra flotante no debe tapar el último renglón al desplazar hasta abajo.
+        Spacer(Modifier.height(24.dp))
     }
     }
 }
@@ -334,7 +335,7 @@ private fun DatoEnVivo(etiqueta: String, valor: String, color: Color, modifier: 
     }
 }
 
-/** Entradas de los últimos diez minutos, una barra por minuto; siempre hay gráfica, con o sin entradas. */
+/** Entradas de los últimos diez minutos, una barra por minuto; sin entradas, solo el mensaje (sin gráfica). */
 @Composable
 private fun TarjetaPorMinuto(v: PuertaEnVivo) {
     val c = LocalV4.current
@@ -353,21 +354,23 @@ private fun TarjetaPorMinuto(v: PuertaEnVivo) {
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        BarrasPorMinuto(v.porMinuto, c.ok, c.line2, c.bg2)
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Text("hace 10 min", color = c.tx3, style = V4Letra.Meta, modifier = Modifier.weight(1f))
-            Text("ahora", color = c.tx3, style = V4Letra.Meta)
-        }
-        // Diez rayas idénticas sin datos parecían un error (PU-A4-09): sin entradas la gráfica queda en su base y se dice con palabras.
+        // Diez rayas idénticas sin datos parecían un error (PU-A4-09) y dos rayas sueltas tampoco ayudan: sin entradas no hay
+        // gráfica, solo el mensaje. Con la primera entrada aparece la gráfica y la cifra de arriba.
         if (!hayActividad) {
             Text(
                 "Todavía no hay entradas en los últimos 10 minutos.",
                 color = c.tx2,
                 style = V4Letra.Body,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 10.dp),
             )
+        } else {
+            Spacer(Modifier.height(12.dp))
+            BarrasPorMinuto(v.porMinuto, c.ok, c.line2, c.bg2)
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Text("hace 10 min", color = c.tx3, style = V4Letra.Meta, modifier = Modifier.weight(1f))
+                Text("ahora", color = c.tx3, style = V4Letra.Meta)
+            }
         }
     }
 }

@@ -409,13 +409,13 @@ data class MovimientoDeBoleto(val accion: String, val cuando: String?, val puert
 }
 
 /**
- * «Entró a las 7:42 p. m. por Puerta Norte». Si el último movimiento fue una salida: «Salió a las 9:10 p. m. por Puerta Sur».
+ * «Entró a las 19:42 por Puerta Norte». Si el último movimiento fue una salida: «Salió a las 21:10 por Puerta Sur».
  * Solo habla de boletos que ya se usaron (`USED`); con un boleto sin usar no hay nada que contar.
  */
 internal fun textoDeMovimiento(estado: String, entroEn: String?, puertaDeEntrada: String?, ultimo: MovimientoDeBoleto?): String? {
     if (!estado.equals("USED", ignoreCase = true)) return null
     fun frase(verbo: String, iso: String?, puerta: String?): String? {
-        val hora = horaCorta(iso).takeIf { it.isNotBlank() }
+        val hora = milisDeIso(iso)?.let { Hora12.formato24(it, FormatoEquipo.zonaMx()) }
         val donde = puerta?.trim()?.takeIf { it.isNotEmpty() }?.let { " por $it" }.orEmpty()
         return when {
             hora != null -> "$verbo a las $hora$donde"

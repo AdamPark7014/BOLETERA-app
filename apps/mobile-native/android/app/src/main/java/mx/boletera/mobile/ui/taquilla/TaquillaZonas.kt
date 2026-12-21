@@ -55,6 +55,12 @@ internal fun SelectorDeZonas(
     modifier: Modifier = Modifier,
     /** Teléfono vertical (v2 §4.7): una fila de ancho completo por zona, con la cantidad dentro de la elegida. */
     enFilas: Boolean = false,
+    /**
+     * Tableta: si caben en una sola fila (pocas zonas), las tarjetas crecen y llevan el arte del evento (`arte`) en vez de dejar
+     * media pantalla vacía debajo. Con más zonas, o con `altas = false`, se ven como siempre.
+     */
+    altas: Boolean = false,
+    arte: String? = null,
 ) {
     val piel = LocalPiel.current
     var consulta by rememberSaveable { mutableStateOf("") }
@@ -77,7 +83,7 @@ internal fun SelectorDeZonas(
                 if (resultados.isEmpty()) {
                     Texto("No hay una zona con «${consulta.trim()}».", color = piel.aviso, peso = FontWeight.SemiBold)
                 } else {
-                    CuadriculaDeZonas(vm, resultados, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas)
+                    CuadriculaDeZonas(vm, resultados, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas, altas = altas, arte = arte)
                 }
             }
             agrupar -> {
@@ -93,13 +99,13 @@ internal fun SelectorDeZonas(
                 Spacer(Modifier.height(10.dp))
                 if (nivelActivo != null) {
                     if (nivelActivo.esUnaZona) {
-                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas)
+                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas, altas = altas, arte = arte)
                     } else {
-                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = false, enFilas = enFilas, todas = ofertas)
+                        CuadriculaDeZonas(vm, nivelActivo.zonas, columnas, nombreCompleto = false, enFilas = enFilas, todas = ofertas, altas = altas, arte = arte)
                     }
                 }
             }
-            else -> CuadriculaDeZonas(vm, ofertas, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas)
+            else -> CuadriculaDeZonas(vm, ofertas, columnas, nombreCompleto = true, enFilas = enFilas, todas = ofertas, altas = altas, arte = arte)
         }
     }
 }
@@ -195,6 +201,8 @@ private fun CuadriculaDeZonas(
     enFilas: Boolean = false,
     /** Todas las zonas de la función: de ahí sale el color de cada una (por precio, igual que en el plano) y su barra. */
     todas: List<PosOferta> = zonas,
+    altas: Boolean = false,
+    arte: String? = null,
 ) {
     fun titulo(o: PosOferta) = if (nombreCompleto) o.nombre else (partirZona(o.nombre).seccion ?: o.nombre)
     if (enFilas || columnas <= 1) {
@@ -205,10 +213,12 @@ private fun CuadriculaDeZonas(
     }
     // Tableta y teléfono acostado (diseño 94): tarjetas altas de dos en dos; la cantidad se cambia en el panel «Venta».
     val compacta = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
+    // Una sola fila en tableta: más altas y con el arte del evento (no queda media pantalla vacía bajo las zonas).
+    val alta = altas && !compacta && zonas.size <= columnas.coerceAtLeast(1)
     zonas.chunked(columnas.coerceAtLeast(1)).forEach { fila ->
         // Las dos tarjetas de una fila miden lo mismo aunque un nombre baje a dos renglones.
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            fila.forEach { o -> TarjetaDeZonaGrande(vm, o, titulo(o), todas, Modifier.weight(1f), compacta = compacta) }
+            fila.forEach { o -> TarjetaDeZonaGrande(vm, o, titulo(o), todas, Modifier.weight(1f), compacta = compacta, alta = alta, arte = arte) }
             repeat(columnas.coerceAtLeast(1) - fila.size) { Spacer(Modifier.weight(1f)) }
         }
     }

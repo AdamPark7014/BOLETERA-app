@@ -143,7 +143,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                         if (funcion.ofertas.isEmpty()) {
                             Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
                         } else {
-                            SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                            SelectorDeZonas(vm, funcion.ofertas, columnasZonas, altas = true, arte = funcion.imagen)
                         }
                         Spacer(Modifier.height(8.dp))
                         VentaEnDosColumnas(vm, funcion, apiladas = disp.letraGrande)
@@ -170,7 +170,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                     if (funcion.ofertas.isEmpty()) {
                         Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
                     } else {
-                        SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                        SelectorDeZonas(vm, funcion.ofertas, columnasZonas, altas = true, arte = funcion.imagen)
                     }
                 }
             }

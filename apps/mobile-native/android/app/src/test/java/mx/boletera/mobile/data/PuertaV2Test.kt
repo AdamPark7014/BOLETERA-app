@@ -188,10 +188,10 @@ class PuertaV2Test {
 
     @Test
     fun yaEntroDiceLaHoraExactaElTiempoYLaPuerta() {
-        // 21:56 UTC = 3:56 p. m. en México (UTC-6, sin horario de verano en diciembre).
+        // 21:56 UTC = 15:56 en México (UTC-6, sin horario de verano en diciembre).
         val texto = textoDeEntradaPrevia("2026-12-12T21:56:00Z", "Puerta Norte", ahora, mexico)
-        assertEquals("Entró a las 3:56 p. m. · hace 4 min · Puerta Norte", texto)
-        assertEquals("Entró a las 3:56 p. m. · hace 4 min", textoDeEntradaPrevia("2026-12-12T21:56:00Z", null, ahora, mexico))
+        assertEquals("Entró a las 15:56 · hace 4 min · Puerta Norte", texto)
+        assertEquals("Entró a las 15:56 · hace 4 min", textoDeEntradaPrevia("2026-12-12T21:56:00Z", null, ahora, mexico))
         assertEquals("Entró por Puerta Sur", textoDeEntradaPrevia(null, "Puerta Sur", ahora, mexico))
         assertNull(textoDeEntradaPrevia(null, "  ", ahora, mexico))
     }
@@ -565,7 +565,7 @@ class PuertaV2Test {
         )
         val v = datosDeVeredicto(r, ahora, mexico)
         assertEquals("YA ENTRÓ", v.palabra)
-        assertEquals("Entró a las 3:56 p. m. · hace 4 min · Puerta Norte", v.primerEscaneo)
+        assertEquals("Entró a las 15:56 · hace 4 min · Puerta Norte", v.primerEscaneo)
         assertEquals("BT-ABCDEF", v.codigo)
         // Un rechazo que no es «ya entró» no inventa una hora.
         assertNull(datosDeVeredicto(ResultadoPuerta.Rechazo("NO EXISTE", "x", null, null), ahora, mexico).primerEscaneo)

@@ -15,6 +15,13 @@ object Hora12 {
         return formato(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
     }
 
+    /** «18:42» (24 h, con cero a la izquierda): la hora de la Puerta en el diseño v4, que ya no usa «6:42 p. m.». */
+    fun formato24(ms: Long, zona: TimeZone): String {
+        val c = Calendar.getInstance(zona, Locale.US)
+        c.timeInMillis = ms
+        return String.format(Locale.US, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+    }
+
     fun formato(hora24: Int, minuto: Int): String {
         val h = hora24.coerceIn(0, 23)
         val h12 = if (h % 12 == 0) 12 else h % 12

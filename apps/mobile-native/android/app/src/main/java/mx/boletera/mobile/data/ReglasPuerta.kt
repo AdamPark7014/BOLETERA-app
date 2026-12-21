@@ -79,8 +79,8 @@ fun codigoLegible(codigo: String?): String {
     return if (cola.isEmpty()) "" else "BT-$cola"
 }
 
-/** «6:42 p. m.» en hora de México, la misma de las órdenes y de Buscar (no la del teléfono, no UTC). */
-fun horaDelDia(ms: Long, zona: TimeZone = FormatoEquipo.zonaMx()): String = Hora12.formato(ms, zona)
+/** «18:42» (24 h) en hora de México, la misma de las órdenes y de Buscar (no la del teléfono, no UTC). */
+fun horaDelDia(ms: Long, zona: TimeZone = FormatoEquipo.zonaMx()): String = Hora12.formato24(ms, zona)
 
 /**
  * Hora del historial: «18:42» si fue hoy; «12 dic · 18:42» si fue otro día (a medianoche el supervisor no se confunde).
@@ -410,11 +410,11 @@ data class DatosVeredicto(
     val cierraSolo: Boolean = false,
 )
 
-/** «Entró a las 5:15 p. m. · hace 4 min · Puerta Norte»; null si el servidor no dijo cuándo ni por dónde. */
+/** «Entró a las 17:15 · hace 4 min · Puerta Norte»; null si el servidor no dijo cuándo ni por dónde. */
 fun textoDeEntradaPrevia(primeroIso: String?, puerta: String?, ahoraMs: Long, zona: TimeZone = FormatoEquipo.zonaMx()): String? {
     val ms = milisDeIso(primeroIso)
     val partes = listOfNotNull(
-        ms?.let { "Entró a las ${Hora12.formato(it, zona)}" },
+        ms?.let { "Entró a las ${Hora12.formato24(it, zona)}" },
         haceCuanto(primeroIso, ahoraMs),
         puerta?.trim()?.takeIf { it.isNotEmpty() }?.let { if (ms == null) "Entró por $it" else it },
     )

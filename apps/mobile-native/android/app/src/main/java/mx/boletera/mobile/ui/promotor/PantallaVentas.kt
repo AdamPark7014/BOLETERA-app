@@ -16,7 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -41,7 +40,6 @@ import mx.boletera.mobile.data.zonasOrdenadas
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.BtLetra
 import mx.boletera.mobile.ui.admin.AccionesDeEvento
-import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.GestionDeEvento
 import mx.boletera.mobile.ui.admin.BarraAvance
 import mx.boletera.mobile.ui.admin.Carga
@@ -84,8 +82,8 @@ private const val ZONAS_VISIBLES = 5
 /**
  * Ventas del evento: lo vendido en pesos en grande con su avance, las ventas por día, el ritmo, cada zona (la que más
  * deja primero), los tipos de comprador y «Gestionar» (venta en vivo, cupones, estado de cuenta, exportar). Los botones
- * «Ventas en CSV» y «Compartir evento» quedan fijos abajo, a la vista aunque se desplace; con la letra grande o el
- * teléfono acostado no hay alto para fijarlos y van al final de lo que se desplaza. Se refresca solo cada 30 s y al jalar.
+ * «Ventas en CSV» y «Compartir evento» van al final de lo que se desplaza: fijos abajo tapaban la gráfica y el ritmo de venta
+ * (diseño v4). Se refresca solo cada 30 s y al jalar.
  */
 @Composable
 internal fun VentasPantalla(
@@ -103,9 +101,6 @@ internal fun VentasPantalla(
 ) {
     val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
-    val configuracion = LocalConfiguration.current
-    val fija = botonesFijos(configuracion.screenHeightDp, LocalDensity.current.fontScale)
-    val cargado = (resumen.estado as? EstadoCarga.Listo)?.dato
     Column(Modifier.fillMaxSize()) {
         PullTodo(
             refrescando = resumen.refrescando,
@@ -138,21 +133,11 @@ internal fun VentasPantalla(
                             Esqueleto(Modifier.fillMaxWidth().height(112.dp), RoundedCornerShape(Radio.Tarjeta))
                         }
                     },
-                ) { r -> ContenidoVentas(r, tipos, matriz, promotor, snackbar, gestion, accionesAlFinal = !fija) }
-            }
-        }
-        if (fija && cargado != null) {
-            // Fijos: un filete y el fondo de la piel para que lo que pasa por debajo no se mezcle con los botones.
-            Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
-            Column(Modifier.fillMaxWidth().background(piel.fondo).padding(horizontal = Esp.Margen, vertical = Esp.S)) {
-                AccionesDeVentas(cargado, promotor, snackbar)
+                ) { r -> ContenidoVentas(r, tipos, matriz, promotor, snackbar, gestion, accionesAlFinal = true) }
             }
         }
     }
 }
-
-/** ¿Hay alto y letra normal para dejar los botones fijos abajo? Teléfono acostado o letra 1.3 o más: van al final de la lista. */
-internal fun botonesFijos(altoDp: Int, fontScale: Float): Boolean = altoDp >= 600 && fontScale < MedidasEquipo.LETRA_TOPE
 
 @Composable
 private fun ContenidoVentas(

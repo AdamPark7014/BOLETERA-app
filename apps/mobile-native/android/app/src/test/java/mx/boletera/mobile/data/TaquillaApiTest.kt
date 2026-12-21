@@ -57,6 +57,19 @@ class TaquillaApiTest {
     }
 
     @Test
+    fun totalesGrandesOfrecenLosRedondeosDeLaCaja() {
+        // Más de $1,000 ya no hay billete que lo cubra: aparecen los siguientes múltiplos de 500 y de 1,000.
+        assertEquals(listOf(1260.0, 1300.0, 1500.0, 2000.0, 3000.0), opcionesEfectivoRapido(1260.0))
+        assertEquals(listOf(3500.0, 4000.0, 5000.0), opcionesEfectivoRapido(3500.0))
+        // Un total que ya es múltiplo de 1,000 no repite su propio monto y sigue con el siguiente.
+        assertEquals(listOf(2000.0, 3000.0), opcionesEfectivoRapido(2000.0))
+        // $1,000 exactos y menos no cambian.
+        assertEquals(listOf(1000.0), opcionesEfectivoRapido(1000.0))
+        assertTrue(opcionesEfectivoRapido(1230.0).size <= 6)
+        assertEquals(1230.0, opcionesEfectivoRapido(1230.0).first(), 0.001)
+    }
+
+    @Test
     fun tecladoNumerico() {
         var t = ""
         for (k in listOf("1", "2", ".", "5", "0", "9")) t = teclear(t, k)

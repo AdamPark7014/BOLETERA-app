@@ -44,7 +44,7 @@ class HoraDeEquipoTest {
 
     @Test
     fun laPuerta_porOmision_usaHoraDeMexico_noLaDelTelefono() {
-        assertEquals(FormatoEquipo.horaMx(instante), horaDelDia(instante))
-        assertEquals(FormatoEquipo.horaMx(instante), horaDeHistorial(instante, ahoraMs = instante + 60_000))
+        assertEquals(FormatoEquipo.horaMx24(instante), horaDelDia(instante))
+        assertEquals(FormatoEquipo.horaMx24(instante), horaDeHistorial(instante, ahoraMs = instante + 60_000))
     }
 }

@@ -40,7 +40,7 @@ class PuertaRonda7Test {
         assertEquals("2026-12-19T19:42:00.000Z", b.entroEn)
         assertEquals("Puerta Norte", b.puertaDeEntrada)
         assertEquals("ENTRY", b.ultimoMovimiento!!.accion)
-        assertEquals("Entró a las 1:42 p. m. por Puerta Norte", b.movimiento)
+        assertEquals("Entró a las 13:42 por Puerta Norte", b.movimiento)
     }
 
     @Test
@@ -61,12 +61,12 @@ class PuertaRonda7Test {
             puerta = "Puerta Norte",
             ultimo = MovimientoDeBoleto("EXIT", "2026-12-20T03:10:00.000Z", "Puerta Sur"),
         )
-        assertEquals("Salió a las 9:10 p. m. por Puerta Sur", b.movimiento)
+        assertEquals("Salió a las 21:10 por Puerta Sur", b.movimiento)
     }
 
     @Test
     fun sinNombreDePuertaSoloDiceLaHoraYSinHoraSoloLaPuerta() {
-        assertEquals("Entró a las 1:42 p. m.", boleto(estado = "USED", entroEn = "2026-12-19T19:42:00Z").movimiento)
+        assertEquals("Entró a las 13:42", boleto(estado = "USED", entroEn = "2026-12-19T19:42:00Z").movimiento)
         assertEquals("Entró por Puerta 3", boleto(estado = "USED", puerta = "Puerta 3").movimiento)
     }
 
