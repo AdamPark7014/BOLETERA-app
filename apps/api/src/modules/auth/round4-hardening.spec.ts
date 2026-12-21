@@ -41,7 +41,14 @@ describe('Ronda 4 · sesión opcional y abonos', () => {
 
   it('crear un abono con funciones de otra organización se rechaza', async () => {
     const prisma = {
-      event: { count: jest.fn().mockResolvedValue(1) },
+      // La consulta va por organización: la función ajena no vuelve, aunque su fecha sí esté dentro de la vigencia.
+      event: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 'ev-a', title: 'Propia', startsAt: new Date('2027-03-01T02:00:00Z') },
+          ]),
+      },
       venue: { findFirst: jest.fn() },
       seasonPass: { create: jest.fn() },
     };
@@ -57,6 +64,11 @@ describe('Ronda 4 · sesión opcional y abonos', () => {
         eventIds: ['ev-a', 'ev-de-otra'],
       })
     ).rejects.toThrow(/no es de esta organización/);
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { organizationId: 'org-a', id: { in: ['ev-a', 'ev-de-otra'] } },
+      })
+    );
     expect(prisma.seasonPass.create).not.toHaveBeenCalled();
   });
 
