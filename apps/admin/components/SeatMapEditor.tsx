@@ -86,7 +86,7 @@ import {
 } from '@boletera/venue-engine';
 import { PlanImportPanel } from './venue-builder/panels/PlanImportPanel';
 import { SavedPlansPicker } from './SavedPlansPicker';
-import { Badge, Card } from '@boletera/ui';
+import { Badge, Card, NamedStatus } from '@boletera/ui';
 import { MapEditChat, type MapEditRequest } from './MapEditChat';
 import { GeneratorsModal, type GeneratorApplyPayload } from './SeatMap/GeneratorsModal';
 import { SeatCanvasLayer } from './SeatMap/SeatCanvasLayer';
@@ -886,6 +886,9 @@ export function SeatMapEditor({
       },
     [map.venue, bounds]
   );
+  // El escenario es un panel redondeado que crece con su ancho (legible a cualquier encuadre). Crece hacia
+  // arriba: el borde de abajo queda donde estaba, para no tapar la primera fila.
+  const stageAlto = Math.max(22, Math.min(80, stage.width * 0.07));
   const furniture = map.venue?.furniture ?? [];
   const aisles = map.venue?.aisles ?? [];
   const obstacles = map.venue?.obstacles ?? [];
@@ -4484,17 +4487,37 @@ export function SeatMapEditor({
         </div>
         <div className={`${styles.railGroup} ${styles.railZoom}`} role="group" aria-label="Zoom">
           <RailButton
-            icon="zoomIn"
-            label="Acercar"
-            onClick={() => setScale((v) => Math.min(6, v * 1.15))}
-          />
-          <RailButton
             icon="zoomOut"
             label="Alejar"
             onClick={() => setScale((v) => Math.max(0.03, v / 1.15))}
           />
+          <output className={styles.zoomPct} aria-label="Zoom actual">
+            {Math.round(scale * 100)}%
+          </output>
+          <RailButton
+            icon="zoomIn"
+            label="Acercar"
+            onClick={() => setScale((v) => Math.min(6, v * 1.15))}
+          />
           <RailButton icon="fit" label="Centrar la vista" onClick={() => fitAll()} />
         </div>
+        <ul className={styles.leyendaLienzo} aria-label="Leyenda del plano">
+          <li>
+            <NamedStatus status="libre" />
+          </li>
+          <li>
+            <NamedStatus status="apartado" />
+          </li>
+          <li>
+            <NamedStatus status="vendido" />
+          </li>
+          <li>
+            <NamedStatus status="bloqueado" />
+          </li>
+          <li>
+            <NamedStatus status="accesible" />
+          </li>
+        </ul>
         {levelsWithSeats.length > 1 ? (
           <div className={styles.levelTabs} role="tablist" aria-label="Nivel del plano">
             <button
@@ -5189,22 +5212,26 @@ export function SeatMapEditor({
               {/* Stage */}
               <rect
                 x={stage.x}
-                y={stage.y}
+                y={stage.y + 22 - stageAlto}
                 width={stage.width}
-                height={22}
-                rx={3}
-                fill="var(--bl-accent)"
+                height={stageAlto}
+                rx={stageAlto * 0.38}
+                fill="rgb(255 255 255 / 10%)"
+                stroke="rgb(255 255 255 / 34%)"
+                strokeWidth={1.5}
+                vectorEffect="non-scaling-stroke"
                 onPointerDown={handleStagePointerDown}
                 style={{ cursor: tool === 'select' ? 'move' : 'default' }}
               />
               <text
                 x={stage.x + stage.width / 2}
-                y={stage.y + 15}
+                y={stage.y + 22 - stageAlto / 2}
                 textAnchor="middle"
-                fill="#fff"
-                fontSize={12}
+                dominantBaseline="central"
+                fill="rgb(255 255 255 / 84%)"
+                fontSize={Math.max(12, stageAlto * 0.4)}
                 fontWeight={600}
-                letterSpacing={2}
+                letterSpacing={Math.max(2, stageAlto * 0.1)}
                 style={{ pointerEvents: 'none' }}
               >
                 ESCENARIO

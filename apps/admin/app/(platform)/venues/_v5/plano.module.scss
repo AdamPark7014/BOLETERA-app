@@ -485,20 +485,6 @@
 .evento {
   min-width: 0;
 }
-.leyenda {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.leyenda li > span {
-  background: var(--v4-sunk);
-  color: var(--v4-tx-2);
-  box-shadow: none;
-  border: 0;
-}
 
 .confirmar {
   display: flex;

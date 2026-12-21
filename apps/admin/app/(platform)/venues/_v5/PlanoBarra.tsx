@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { NamedStatus, V4Icon } from '@boletera/ui';
+import { V4Icon } from '@boletera/ui';
 import type { AccionesEditor, MapValidationState, PlantillaId } from '@/components/SeatMapEditor';
 import { chequeosDelPlano, textoDePildora, type EstadoChequeo } from './plano-revision';
 import s from './plano.module.scss';
@@ -286,24 +286,6 @@ export function PlanoBarra({
             >
               <p className={s.popoverTitulo}>Revisión y publicación</p>
               <div className={s.masFlujo}>{mas}</div>
-              <p className={s.popoverTitulo}>Leyenda del plano</p>
-              <ul className={s.leyenda} aria-label="Leyenda del plano">
-                <li>
-                  <NamedStatus status="libre" />
-                </li>
-                <li>
-                  <NamedStatus status="apartado" />
-                </li>
-                <li>
-                  <NamedStatus status="vendido" />
-                </li>
-                <li>
-                  <NamedStatus status="bloqueado" />
-                </li>
-                <li>
-                  <NamedStatus status="accesible" />
-                </li>
-              </ul>
             </div>
           </div>
         </div>

@@ -2681,3 +2681,61 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Zoom en porcentaje y leyenda sobre el lienzo (lámina panel-plano). */
+.designer .main > .railZoom .zoomPct {
+  display: grid;
+  place-items: center;
+  min-width: 56px;
+  padding: 0 4px;
+  color: var(--rail-fg-fuerte);
+  font: 600 13px/1 var(--v4-f-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.designer .main > .leyendaLienzo {
+  position: absolute;
+  top: calc(var(--tabs-alto) + var(--lienzo-alto) - 64px);
+  left: 16px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2px;
+  max-width: calc(100% - 290px);
+  max-height: 48px;
+  margin: 0;
+  padding: 4px 8px;
+  overflow: hidden;
+  list-style: none;
+  border-radius: 14px;
+  background: rgb(8 14 28 / 82%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 12%);
+  backdrop-filter: blur(10px);
+
+  li > span {
+    min-height: 40px;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--rail-fg-fuerte);
+    font: 500 12px/1 var(--v4-f-text);
+  }
+}
+
+@media (max-width: 1200px) {
+  .designer .main > .leyendaLienzo {
+    order: 3;
+    position: static;
+    align-self: flex-start;
+    max-width: 100%;
+    max-height: none;
+    background: var(--v4-card);
+    box-shadow: 0 0 0 1px var(--v4-line);
+    backdrop-filter: none;
+
+    li > span {
+      color: var(--v4-tx-2);
+    }
+  }
+}
