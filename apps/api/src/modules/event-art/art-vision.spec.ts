@@ -1,5 +1,6 @@
 import {
   attentionFocal,
+  averageMain,
   focalFrom,
   gazeFrom,
   headShaped,
@@ -11,6 +12,8 @@ import {
   withRuler,
 } from './art-vision';
 
+import type { ArtVisionResult } from './art-vision';
+import type { Box } from './art-types';
 import sharp from 'sharp';
 
 const base = {
@@ -219,6 +222,39 @@ describe('art-vision', () => {
       );
       expect(result.focal.faces).toHaveLength(2);
       expect(result.focal.faces![1].h).toBeGreaterThan(0.06);
+    });
+  });
+
+  describe('dos lecturas de un solo protagonista', () => {
+    const reading = (face: Box, gaze?: 'left' | 'right'): ArtVisionResult => ({
+      analysis: {} as never,
+      focal: {
+        ...focalFrom(face, { x: 0.4, y: 0.2, w: 0.4, h: 0.8 }, 'ia'),
+        ...(gaze ? { gaze } : {}),
+      },
+    });
+
+    it('promedia la cara cuando las dos lecturas hablan de la misma persona', () => {
+      const merged = averageMain(
+        reading({ x: 0.5, y: 0.2, w: 0.12, h: 0.234 }),
+        reading({ x: 0.5, y: 0.3, w: 0.12, h: 0.2 })
+      );
+      expect(merged.focal.face!.y).toBeCloseTo(0.25, 5);
+      expect(merged.focal.face!.h).toBeCloseTo(0.217, 3);
+      expect(merged.focal.y).toBeCloseTo(0.25 + 0.217 / 2, 3);
+    });
+
+    it('si la otra lectura apunta a otra persona, vale la primera', () => {
+      const first = reading({ x: 0.5, y: 0.2, w: 0.12, h: 0.2 });
+      const merged = averageMain(first, reading({ x: 0.1, y: 0.6, w: 0.12, h: 0.2 }));
+      expect(merged).toBe(first);
+    });
+
+    it('la mirada solo se conserva si las dos coinciden', () => {
+      const face = { x: 0.5, y: 0.2, w: 0.12, h: 0.2 };
+      expect(averageMain(reading(face, 'left'), reading(face, 'left')).focal.gaze).toBe('left');
+      expect(averageMain(reading(face, 'left'), reading(face, 'right')).focal.gaze).toBeUndefined();
+      expect(averageMain(reading(face, 'left'), reading(face)).focal.gaze).toBeUndefined();
     });
   });
 

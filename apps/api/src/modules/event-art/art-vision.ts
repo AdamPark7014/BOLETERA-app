@@ -415,6 +415,40 @@ export function mergeFaces(a: Box[], b: Box[]): Box[] {
   return headsFrom(merged, null);
 }
 
+/**
+ * Promedia la cara del protagonista de dos lecturas cuando hablan de la misma cara (se traslapan); si la otra
+ * lectura apunta a otra persona o no vio cara, se queda la primera. La mirada solo se conserva si coinciden.
+ */
+export function averageMain(a: ArtVisionResult, b: ArtVisionResult): ArtVisionResult {
+  const fa = a.focal.face;
+  const fb = b.focal.face;
+  if (!fa || !fb) return a;
+  const w = Math.min(fa.x + fa.w, fb.x + fb.w) - Math.max(fa.x, fb.x);
+  const h = Math.min(fa.y + fa.h, fb.y + fb.h) - Math.max(fa.y, fb.y);
+  if (w <= 0 || h <= 0 || (w * h) / Math.min(fa.w * fa.h, fb.w * fb.h) < 0.35) return a;
+  const face: Box = {
+    x: (fa.x + fb.x) / 2,
+    y: (fa.y + fb.y) / 2,
+    w: (fa.w + fb.w) / 2,
+    h: (fa.h + fb.h) / 2,
+  };
+  let subject = a.focal.subject;
+  if (subject) {
+    const x = Math.min(face.x, subject.x);
+    const y = Math.min(face.y, subject.y);
+    subject = {
+      x,
+      y,
+      w: Math.max(face.x + face.w, subject.x + subject.w) - x,
+      h: Math.max(face.y + face.h, subject.y + subject.h) - y,
+    };
+  }
+  const focal = focalFrom(face, subject, 'ia');
+  if (a.focal.faces) focal.faces = a.focal.faces.map((f) => (f === fa ? face : f));
+  if (a.focal.gaze && a.focal.gaze === b.focal.gaze) focal.gaze = a.focal.gaze;
+  return { analysis: a.analysis, focal };
+}
+
 const RULER_TOP = 26;
 const RULER_LEFT = 38;
 
@@ -510,6 +544,13 @@ export class ArtVision {
           return shape({ ...first, focal: { ...first.focal, faces } });
         }
       }
+    }
+    // Un solo protagonista: la caja de su cara cambia de una corrida a otra hasta ~0.09 del alto (una banda con
+    // el micrófono tapando la cara, el ícono quedaba con el sol arriba y la cara abajo). Una segunda lectura se
+    // promedia con la primera; si la segunda falla o dice otra cosa, vale la primera.
+    if (first.focal.face && (first.focal.faces?.length ?? 0) < 3) {
+      const second = await this.ask(small, context, timeoutMs);
+      if (second) return shape(averageMain(first, second));
     }
     return first;
   }
