@@ -257,6 +257,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Va DESPUÉS de subir los artefactos: un perfil sin capturas (o sin sus pantallas imprescindibles) tumba el trabajo,
+      # pero lo que sí salió ya quedó guardado.
+      - name: Exigir la lista esperada
+        if: ${{ always() }}
+        run: python3 apps/mobile-native/android/scripts/verificar_capturas.py "$PERFIL" "$OUT_DIR"
+
   # Junta las capturas de todos los perfiles en un solo artefacto, el que se baja con `gh run download`.
   reunir:
     name: Reunir capturas

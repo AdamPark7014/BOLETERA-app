@@ -671,12 +671,15 @@ def taquilla(p: Pantalla) -> None:
             p.captura("abrir-turno-teclado", ["Fondo de caja inicial", "Abrir turno con"], t=10)
         p.volcar()
         if p.hay("Abrir turno con"):
+            # Las teclas son un número (TextView sin clic) dentro de un recuadro que sí se toca: se toca el centro del número.
             for tecla in ("5", "0", "0"):
                 p.volcar()
-                t_ = p.buscar(tecla, exacto=True, clic=True, ymin=0.4)
+                t_ = p.buscar(tecla, exacto=True, campo="text", ymin=0.3, ymax=0.9, cls="TextView")
                 if t_:
                     p.tocar_nodo(t_[0])
-            p.captura("abrir-turno-con-monto", ["Abrir turno con $500", "Abrir turno con"], t=8)
+                else:
+                    log(f"  no vi la tecla {tecla} del teclado de la caja")
+            p.captura("abrir-turno-con-monto", ["Abrir turno con $500"], t=8)
             p.tocar(["Abrir turno con"], t=8)
         elif p.hay("Abrir con $"):
             p.tocar(["Abrir con $"], t=8)
@@ -707,14 +710,14 @@ def taquilla(p: Pantalla) -> None:
         if not p.tocar("Efectivo", t=10, exacto=True, ymin=0.78):
             raise RuntimeError("no vi el botón «Efectivo» de la barra de cobro")
         p.captura("cobro-efectivo", ["Recibido", "Exacto", "Cobro"], t=25, extra_espera=1.5)
-        p.tocar_si_hay("Exacto", exacto=True)
-        time.sleep(1)
-        p.captura("cobro-efectivo-exacto", ["Cobrar $", "Cambio $"], t=10)
+        # «Exacto» ya viene elegido: esa pantalla es la de arriba. Aquí se cambia el recibido a $1,000 para ver el cambio.
         p.volcar()
-        if p.tocar_si_hay("$500", exacto=True):
+        if p.tocar_si_hay("$1,000", exacto=True):
             time.sleep(1)
-            p.captura("cobro-efectivo-cambio", ["Cambio $"], t=8)
+            p.captura("cobro-efectivo-cambio", ["$1,000.00"], t=8)
+            p.volcar()
             p.tocar_si_hay("Exacto", exacto=True)
+            time.sleep(1)
         if p.tocar_si_hay("Tarjeta", exacto=True, ymax=0.7):
             time.sleep(1.5)
             p.captura("cobro-tarjeta", ["Total a cobrar", "Aprobada: registrar venta", "Referencia de la terminal"], t=15)
@@ -754,11 +757,25 @@ def taquilla(p: Pantalla) -> None:
         p.captura("entregar", ["Busca la orden del cliente", "Buscar orden"], t=15)
         campos = p.campos()
         if campos:
-            p.escribir(campos[0], "pruebas")
-            p.tecla(66)
-        p.esperar(["ORD-", "No encontramos esa orden", "Ninguna es de esta función"], t=40)
+            # «comprador» está en el correo y el nombre de las órdenes que deja la siembra. Se busca con la lupa del campo
+            # (no con ENTER: en la primera corrida un ENTER terminó abriendo el Perfil).
+            p.escribir(campos[0], "comprador")
+            p.evidencia("entregar-tras-escribir")
+            p.volcar()
+            lupa = p.buscar("Buscar", exacto=True, campo="desc", ymax=0.3)
+            if lupa:
+                p.tocar_nodo(lupa[0])
+            else:
+                p.tecla(66)
+        p.esperar(["ORD-", "No encontramos esa orden", "Ninguna es de esta función", "No se pudo buscar"], t=40)
+        p.volcar()
+        if p.hay("Cambiar de perfil"):
+            log("  la búsqueda terminó en el Perfil: se vuelve a Entregar")
+            p.evidencia("entregar-cayo-en-perfil")
+            p.atras()
+            p.volcar()
         p.ocultar_teclado()
-        p.captura("entregar-resultados", ["ORD-", "No encontramos esa orden", "Ninguna es de esta función"], t=10)
+        p.captura("entregar-resultados", ["ORD-", "No encontramos esa orden", "Ninguna es de esta función", "No se pudo buscar"], t=10)
         p.volcar()
         if p.tocar_si_hay("Todas", exacto=True):
             time.sleep(2)

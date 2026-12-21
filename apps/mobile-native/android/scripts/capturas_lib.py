@@ -196,13 +196,21 @@ class Pantalla:
     def teclado_visible(self) -> bool:
         return "mInputShown=true" in sh("dumpsys input_method | grep -m1 mInputShown")
 
+    def evidencia(self, nombre: str) -> None:
+        """Deja en la depuración (no en las capturas) la jerarquía y el pantallazo de este momento."""
+        try:
+            self.volcar()
+            self._guardar_debug(nombre, self.pantallazo())
+        except Exception as e:  # pragma: no cover
+            log(f"  evidencia {nombre}: {e}")
+
     def ocultar_teclado(self) -> None:
         if self.teclado_visible():
             sh("input keyevent 4")
             time.sleep(0.6)
 
     # ------------------------------------------------------------------ jerarquía
-    def volcar(self, intentos: int = 8) -> bool:
+    def volcar(self, intentos: int = 8, _dialogos: int = 0) -> bool:
         for i in range(intentos):
             salida = sh("uiautomator dump /sdcard/bt_ui.xml", timeout=45)
             if "dumped" in salida:
@@ -210,8 +218,28 @@ class Pantalla:
                 if "<hierarchy" in xml:
                     self.xml = xml
                     self.nodos = parsear(xml)
+                    # Un emulador recién arrancado, con la CPU a tope, deja «Pixel Launcher no responde» encima de todo
+                    # (así salieron vacíos tres perfiles de la primera corrida): se descarta y se vuelve a mirar.
+                    if _dialogos < 4 and self._descartar_dialogo_del_sistema():
+                        time.sleep(1.5)
+                        return self.volcar(intentos, _dialogos + 1)
                     return True
             time.sleep(0.7 + 0.2 * i)
+        return False
+
+    _RE_DIALOGO = re.compile(r"(isn.t responding|no responde|keeps stopping|se detuvo|has stopped|dejó de funcionar)", re.I)
+
+    def _descartar_dialogo_del_sistema(self) -> bool:
+        """Si hay un diálogo de «no responde» / «se detuvo» del sistema, toca «Esperar» (o «Aceptar») y avisa."""
+        textos = [n.text for n in self.nodos if n.text]
+        if not any(self._RE_DIALOGO.search(t) for t in textos):
+            return False
+        for boton in ("Wait", "Esperar", "OK", "Aceptar", "Close app", "Cerrar app"):
+            for n in self.nodos:
+                if n.text.strip().casefold() == boton.casefold() and n.w > 0:
+                    log(f"diálogo del sistema ({[t for t in textos if self._RE_DIALOGO.search(t)][:1]}): se toca «{boton}»")
+                    self.tocar_nodo(n)
+                    return True
         return False
 
     def visibles(self) -> list[Nodo]:
@@ -376,7 +404,10 @@ class Pantalla:
         return max_pasos
 
     def buscar_bajando(self, q, max_pasos: int = 8, **kw) -> Nodo | None:
-        """Busca `q`; si no está a la vista, baja de a poco hasta encontrarlo."""
+        """Busca `q`; si no está a la vista, sube al principio y baja de a poco hasta encontrarlo."""
+        self.volcar()
+        if not self.buscar(q, **kw):
+            self.al_inicio()
         for _ in range(max_pasos + 1):
             self.volcar()
             r = self.buscar(q, **kw)

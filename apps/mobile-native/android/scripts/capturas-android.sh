@@ -33,6 +33,13 @@ adb shell settings put global animator_duration_scale "${ESCALA_ANIM:-0}" || tru
 adb shell settings put system accelerometer_rotation 0 || true
 adb shell settings put system user_rotation 0 || true
 adb shell input keyevent 82 || true   # desbloquear
+# Sin diálogos de «no responde» del sistema (un emulador recién arrancado, con la CPU a tope, deja «Pixel Launcher no responde»
+# encima de la app y el guion no ve nada), ni verificador de paquetes, ni servicios que gasten CPU durante el recorrido.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put global package_verifier_enable 0 || true
+adb shell settings put global verifier_verify_adb_installs 0 || true
+adb shell settings put global stay_on_while_plugged_in 7 || true
+adb shell settings put system screen_off_timeout 2147483647 || true
 
 echo "== WebView del sistema"
 adb shell dumpsys webviewupdate 2>/dev/null | head -8 || true
@@ -41,6 +48,18 @@ echo "== Instalar la app de depuración"
 adb install -r -t "$APK" || { echo "::error::No se pudo instalar el APK"; exit 1; }
 adb shell pm grant "$PAQUETE" android.permission.CAMERA || true
 adb shell pm grant "$PAQUETE" android.permission.POST_NOTIFICATIONS || true
+
+# La instalación deja a dex2oat trabajando un buen rato: se espera a que el teléfono se calme y se cierra cualquier diálogo.
+echo "== Esperar a que el teléfono se calme"
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
+for i in $(seq 1 24); do
+  CARGA="$(adb shell cat /proc/loadavg 2>/dev/null | awk '{print $1}' | tr -d '\r')"
+  echo "  carga del teléfono: ${CARGA:-?}"
+  if awk -v c="${CARGA:-9}" 'BEGIN { exit !(c < 2.0) }'; then break; fi
+  sleep 5
+done
+adb shell input keyevent 3 || true   # inicio
+sleep 2
 
 echo "== Recorrido: $PERFIL"
 python3 -u "$SCRIPTS/capturas.py" "$PERFIL"
