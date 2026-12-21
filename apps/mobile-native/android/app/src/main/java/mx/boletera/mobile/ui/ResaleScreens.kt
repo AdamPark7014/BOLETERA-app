@@ -229,21 +229,13 @@ private fun PestanaComprar(
         if (cargando) {
             Box(Modifier.padding(top = Esp.S + Esp.Mini)) { EsqueletoFilas(3) }
         } else if (listings.isEmpty() && error == null) {
-            Column(Modifier.padding(top = Esp.L), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (eventoTitulo != null) "Nadie vende boletos de este evento" else "Nadie está revendiendo ahora",
-                    color = Marca.Tinta,
-                    style = Tipo.Cuerpo.seminegrita(),
-                )
-                Text(
-                    "Cuando alguien publique un boleto, aparece aquí con el precio y la zona. Los anuncios son verificados.",
-                    color = Marca.TintaSuave,
-                    style = Tipo.Secundario,
-                )
-                TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = Alto.Toque), contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("Actualizar", color = Marca.DoradoSuave, style = Tipo.Cuerpo)
-                }
-            }
+            MensajeEstado(
+                titulo = if (eventoTitulo != null) "Nadie vende boletos de este evento" else "Nadie está revendiendo ahora",
+                detalle = "Cuando alguien publique un boleto, aparece aquí con el precio y la zona. Los anuncios son verificados.",
+                modifier = Modifier.padding(top = Esp.L),
+                boton = "Actualizar",
+                onBoton = onRefresh,
+            )
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini),
