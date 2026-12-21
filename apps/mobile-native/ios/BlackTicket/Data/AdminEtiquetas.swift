@@ -241,10 +241,22 @@ enum AdminFormato {
         return texto + " " + m
     }
 
-    /// «12 %» o «4.5 %» (sin signo: la flecha dice si subió o bajó).
+    /// Desde aquí un cambio ya no se escribe con su cifra: contra un periodo anterior casi vacío salían «836 %» o «1317 %»,
+    /// que no informan y parecen un error. Se dice «500 % o más».
+    static let variacionTope: Double = 500
+
+    /// «12 %» o «4.5 %» (sin signo: la flecha dice si subió o bajó). Más de 500 %: «500 % o más».
     static func variacion(_ porcentaje: Double) -> String {
         let a = abs(porcentaje)
+        if a > variacionTope { return "\(Int(variacionTope)) % o más" }
         return Formato.porcentaje(a, decimales: a >= 10 ? 0 : 1)
+    }
+
+    /// «▲ 12 %» o «▼ 8 %» (con el mismo tope que `variacion`); `nil` cuando no hay con qué comparar.
+    static func variacionConFlecha(_ porcentaje: Double?) -> String? {
+        guard let porcentaje, !porcentaje.isNaN else { return nil }
+        if abs(porcentaje) <= variacionTope { return Formato.variacion(porcentaje) }
+        return (porcentaje >= 0 ? "▲ " : "▼ ") + variacion(porcentaje)
     }
 
     /// «hoy», «mañana», «en 5 días».

@@ -73,7 +73,7 @@ enum AdminComparacion {
             if let v = ayer.variacionVentas {
                 let tono: AdminTonoComparacion = v >= 0 ? .sube : .baja
                 salida.append(AdminLineaComparacion(
-                    texto: "\(Formato.variacion(v) ?? "") vs. ayer a esta hora", tono: tono))
+                    texto: "\(AdminFormato.variacionConFlecha(v) ?? "") vs. ayer a esta hora", tono: tono))
                 salida.append(AdminLineaComparacion(
                     texto: "Ayer a esta hora: \(AdminDineroPanel.texto(ayer.ventas))", tono: .neutro))
             } else if ayer.ventas > 0 {
@@ -87,7 +87,7 @@ enum AdminComparacion {
             if let v = semana.variacionVentas {
                 let tono: AdminTonoComparacion = v >= 0 ? .sube : .baja
                 salida.append(AdminLineaComparacion(
-                    texto: "\(Formato.variacion(v) ?? "") vs. \(semana.nombre) a esta hora", tono: tono))
+                    texto: "\(AdminFormato.variacionConFlecha(v) ?? "") vs. \(semana.nombre) a esta hora", tono: tono))
             } else if semana.ventas > 0 {
                 salida.append(AdminLineaComparacion(
                     texto: "\(conMayuscula(semana.nombre)) a esta hora: \(AdminDineroPanel.texto(semana.ventas))",

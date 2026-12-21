@@ -78,11 +78,16 @@ enum AdminEtiquetaDeEvento {
     /// Cuánto por delante del ritmo esperado (fracción del aforo) hace falta para decir «Adelantado».
     static let adelantoMinimo: Double = 0.10
 
+    /// «Va bien» con cero ventas no dice nada cierto: el ritmo del servidor sale «al corriente» mientras el evento es nuevo
+    /// y todavía no «debe» nada. Sin ventas se dice eso, en neutro.
+    static let sinVentas = "Sin ventas aún"
+
     /// Manda el estado cuando el evento no está a la venta («Borrador», «Terminado»: un borrador no va «al
     /// corriente»), luego «Agotado», luego «Adelantado» o el semáforo. `nil` = no hay nada que decir (a la venta y
     /// sin ritmo que comparar).
     static func para(
-        estado: String, vendidos: Int, capacidad: Int, riesgo: AdminNivelRiesgo?, esperado: Double?
+        estado: String, vendidos: Int, capacidad: Int, riesgo: AdminNivelRiesgo?, esperado: Double?,
+        ventasConocidas: Bool = true
     ) -> AdminEtiquetaEvento? {
         let e = estado.uppercased()
         let terminado = e == "COMPLETED" || e == "CANCELLED"
@@ -91,6 +96,9 @@ enum AdminEtiquetaDeEvento {
         }
         if capacidad > 0 && vendidos >= capacidad {
             return AdminEtiquetaEvento(texto: "Agotado", tono: .exito, esDeRiesgo: false)
+        }
+        if ventasConocidas, capacidad > 0, vendidos <= 0, riesgo == .alCorriente {
+            return AdminEtiquetaEvento(texto: sinVentas, tono: .neutro, esDeRiesgo: true)
         }
         if let riesgo, riesgo == .alCorriente, let esperado, capacidad > 0 {
             let avance = min(1, max(0, Double(vendidos) / Double(capacidad)))
@@ -121,7 +129,18 @@ enum AdminEtiquetaDeEvento {
             vendidos: ficha.vendidos ?? 0,
             capacidad: ficha.capacidadEsDeVenta ? (ficha.capacidad ?? 0) : 0,
             riesgo: ficha.riesgo,
-            esperado: ficha.ritmoEsperado)
+            esperado: ficha.ritmoEsperado,
+            ventasConocidas: ficha.vendidos != nil)
+    }
+
+    /// La de una fila de «Ocupación por evento» (Reportes): la misma palabra que la lista de Eventos, no la del semáforo suelto.
+    static func para(ritmo: AdminRitmoEvento) -> AdminEtiquetaEvento? {
+        para(
+            estado: ritmo.estado,
+            vendidos: ritmo.vendidos,
+            capacidad: ritmo.capacidad,
+            riesgo: ritmo.riesgo,
+            esperado: ritmo.ritmoEsperado)
     }
 
     /// La de una tarjeta de la lista: con ficha si la hay; si no, solo se sabe el estado del evento.

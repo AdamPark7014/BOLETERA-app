@@ -229,7 +229,7 @@ private struct NegVentasContenido: View {
     }
 
     private func notaDeCambio(_ pct: Double?) -> String? {
-        guard periodo != .hoy, let t = Formato.variacion(pct) else { return nil }
+        guard periodo != .hoy, let t = AdminFormato.variacionConFlecha(pct) else { return nil }
         return t + " vs. antes"
     }
 
@@ -250,7 +250,7 @@ private struct NegVentasContenido: View {
                 .foregroundStyle(piel.bt.text1)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
-            if periodo != .hoy, let v = Formato.variacion(r.ingresosBrutos.deltaPorcentaje) {
+            if periodo != .hoy, let v = AdminFormato.variacionConFlecha(r.ingresosBrutos.deltaPorcentaje) {
                 Text("\(v) \(periodo.comparacion)").btRol(BtLetra.caption).foregroundStyle(piel.bt.text2)
             }
             if r.sinVentas {
@@ -303,24 +303,29 @@ private struct NegVentasContenido: View {
         return Array(con.prefix(8))
     }
 
-    private func tonoDeRiesgo(_ r: AdminNivelRiesgo) -> NegEtiqueta.Tono {
-        switch r {
-        case .alCorriente: return .bueno
-        case .vigilar: return .aviso
-        case .enRiesgo, .critico: return .malo
+    private func tonoDeEtiqueta(_ t: AdminTono) -> NegEtiqueta.Tono {
+        switch t {
+        case .exito: return .bueno
+        case .aviso: return .aviso
+        case .peligro: return .malo
+        case .neutro: return .neutro
         }
     }
 
-    private func colorDeRiesgo(_ r: AdminNivelRiesgo) -> Color {
-        switch r {
-        case .alCorriente: return piel.bt.success
-        case .vigilar: return piel.bt.warn
-        case .enRiesgo, .critico: return piel.bt.danger
+    private func colorDeEtiqueta(_ t: AdminTono) -> Color {
+        switch t {
+        case .exito: return piel.bt.success
+        case .aviso: return piel.bt.warn
+        case .peligro: return piel.bt.danger
+        case .neutro: return piel.bt.text3
         }
     }
 
     private func filaDeEvento(_ e: AdminRitmoEvento) -> some View {
-        NegTarjeta {
+        // La misma palabra que la lista de Eventos: «Agotado» a 40 de 40, «Sin ventas aún» en cero, el semáforo solo si dice algo.
+        let etiqueta: AdminEtiquetaEvento? = AdminEtiquetaDeEvento.para(ritmo: e)
+        let tono: AdminTono = etiqueta?.tono ?? e.riesgo.tono
+        return NegTarjeta {
             HStack(alignment: .top, spacing: Esp.s) {
                 Text(e.titulo)
                     .btRol(BtLetra.bodyStrong)
@@ -329,13 +334,15 @@ private struct NegVentasContenido: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(Formato.pctTexto(Formato.pct(e.ocupacion))).btRol(BtLetra.figure).foregroundStyle(piel.bt.text1)
             }
-            NegBarraAvance(avance: e.avance, esperado: e.ritmoEsperado, color: colorDeRiesgo(e.riesgo))
+            NegBarraAvance(avance: e.avance, esperado: e.ritmoEsperado, color: colorDeEtiqueta(tono))
             HStack(alignment: .firstTextBaseline, spacing: Esp.s) {
                 Text("\(Formato.entero(e.vendidos)) de \(Formato.entero(e.capacidad)) · \(Formato.pesos(e.ingresos))")
                     .btRol(BtLetra.caption)
                     .foregroundStyle(piel.bt.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                NegEtiqueta(texto: e.riesgo.etiquetaCorta, tono: tonoDeRiesgo(e.riesgo))
+                if let etiqueta {
+                    NegEtiqueta(texto: etiqueta.texto, tono: tonoDeEtiqueta(etiqueta.tono))
+                }
             }
         }
     }
@@ -476,11 +483,11 @@ struct NegAnaliticaHoja: View {
 
     @ViewBuilder private func cuerpo(_ a: NegAnalitica) -> some View {
         NegDosColumnas {
-            NegCifra(titulo: "Vendido", valor: Formato.pesos(a.ingresos), nota: a.metaIngresos.map { (m: Double) -> String in
+            NegCifra(titulo: NegAnaliticaTextos.tituloVendido(periodo), valor: Formato.pesos(a.ingresos), nota: a.metaIngresos.map { (m: Double) -> String in
                 "Meta \(Formato.pesos(m))"
             })
         } derecha: {
-            NegCifra(titulo: "Boletos", valor: Formato.entero(a.boletos), nota: a.metaBoletos.map { (m: Int) -> String in
+            NegCifra(titulo: NegAnaliticaTextos.tituloBoletos(periodo), valor: Formato.entero(a.boletos), nota: a.metaBoletos.map { (m: Int) -> String in
                 "Meta \(Formato.entero(m))"
             })
         }
@@ -498,7 +505,10 @@ struct NegAnaliticaHoja: View {
             }
         }
         if !a.hayVentas {
-            BannerAviso(texto: "Todavía no hay ventas de este evento en el periodo.", tipo: .info)
+            BannerAviso(
+                texto: NegAnaliticaTextos.avisoSinVentas(
+                    periodo: periodo, boletosYaVendidos: NegAnaliticaTextos.boletosVendidosEnZonas(zonas.valor ?? [])),
+                tipo: .info)
         }
         NegTitulo(texto: "Embudo")
         NegTarjeta {
@@ -529,7 +539,7 @@ struct NegAnaliticaHoja: View {
 
     @ViewBuilder private var ocupacion: some View {
         if let lista = zonas.valor, !lista.isEmpty {
-            NegTitulo(texto: "Ocupación por zona")
+            NegTitulo(texto: NegAnaliticaTextos.tituloOcupacion)
             NegTarjeta {
                 ForEach(lista) { (z: NegOcupacionZona) in
                     VStack(alignment: .leading, spacing: 6) {
