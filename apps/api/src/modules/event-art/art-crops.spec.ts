@@ -8,6 +8,7 @@ import {
   isGroupShot,
   keepBox,
   planCover,
+  planGazeCover,
   planGroupCover,
   planPairCrop,
   planMode,
@@ -255,6 +256,78 @@ describe('art-crops', () => {
       const win = planGroupCover(src, focal, phone.ratio, phone.focus);
       expect(win.height).toBe(src.height);
       expect(planMode(src, win, phone).mode).toBe('recorte');
+    });
+  });
+
+  describe('ícono con mirada', () => {
+    const src = { width: 2000, height: 3000 };
+    const icon = VARIANTS.find((v) => v.name === 'icon')!;
+    // Boaventura: cantante de perfil, mira a la izquierda; el micrófono queda del lado hacia donde mira.
+    const focal: ArtFocal = {
+      x: 0.62,
+      y: 0.08,
+      face: { x: 0.56, y: 0.02, w: 0.12, h: 0.12 },
+      subject: { x: 0.3, y: 0.02, w: 0.5, h: 0.88 },
+      gaze: 'left',
+      by: 'ia',
+    };
+    const mirror = (f: ArtFocal): ArtFocal => {
+      const flip = <T extends { x: number; w: number }>(b: T | undefined) =>
+        b ? { ...b, x: 1 - b.x - b.w } : b;
+      return {
+        ...f,
+        x: 1 - f.x,
+        face: flip(f.face),
+        subject: flip(f.subject),
+        gaze: f.gaze === 'left' ? 'right' : 'left',
+      };
+    };
+    const win = (f: ArtFocal) =>
+      planGazeCover(src, f, icon.ratio, icon.focus, { faceFraction: icon.faceFraction });
+
+    it('deja aire hacia donde mira, la cabeza entera y 12 % del otro lado', () => {
+      const w = win(focal);
+      const keep = boxToRect(keepBox(focal)!, src);
+      // Entera adentro.
+      expect(keep.left).toBeGreaterThanOrEqual(w.left);
+      expect(keep.left + keep.width).toBeLessThanOrEqual(w.left + w.width);
+      // Aire hacia donde mira (izquierda): al menos 0.9 del ancho de la cabeza.
+      expect(keep.left - w.left).toBeGreaterThanOrEqual(keep.width * 0.9);
+      // Margen del otro lado: al menos 12 % de la ventana.
+      expect(w.left + w.width - (keep.left + keep.width)).toBeGreaterThanOrEqual(
+        w.width * 0.12 - 1
+      );
+      // El micrófono (a la izquierda de la cabeza, dentro del sujeto) queda adentro.
+      const subject = boxToRect(focal.subject!, src);
+      expect(w.left).toBeLessThanOrEqual(subject.left + (keep.left - subject.left) * 0.4);
+    });
+
+    it('con la foto en espejo el recorte es el espejo exacto', () => {
+      const a = win(focal);
+      const b = win(mirror(focal));
+      expect(b.width).toBe(a.width);
+      expect(b.top).toBe(a.top);
+      expect(Math.abs(b.left - (src.width - (a.left + a.width)))).toBeLessThanOrEqual(1);
+    });
+
+    it('sin mirada fiable es el recorte centrado de siempre', () => {
+      const none: ArtFocal = { ...focal, gaze: undefined };
+      expect(win(none)).toEqual(
+        planCover(src, none, icon.ratio, icon.focus, { faceFraction: icon.faceFraction })
+      );
+    });
+
+    it('si la cara está pegada al borde de la foto no se sale de ella', () => {
+      const edge: ArtFocal = {
+        ...focal,
+        x: 0.1,
+        face: { x: 0.04, y: 0.02, w: 0.12, h: 0.12 },
+        subject: { x: 0.02, y: 0.02, w: 0.5, h: 0.88 },
+        gaze: 'left',
+      };
+      const w = win(edge);
+      expect(w.left).toBeGreaterThanOrEqual(0);
+      expect(w.left + w.width).toBeLessThanOrEqual(src.width);
     });
   });
 });

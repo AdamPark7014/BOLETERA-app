@@ -421,6 +421,19 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
   se le pide medir cada cara contra ella; con regla el error típico bajó de ~0.07 a ~0.03 del ancho y las respuestas
   dejaron de variar entre corridas. Aun así los recortes de grupo guardan holgura (0.06 del ancho) y un corte de
   cabeza pesa más que la holgura.
+- **Ícono de una persona que mira hacia un lado** (`focal.gaze`, solo `left` o `right`, siempre en coordenadas de la
+  IMAGEN, no de la persona): se le deja aire hacia donde mira (lo que su cuerpo extiende de ese lado, micrófono, mano o
+  instrumento, entre 0.9 y 1.5 cabezas), la cabeza entera y un margen de 12 % de la ventana del otro lado. La mirada
+  solo vale si la IA la dijo dos veces y coinciden: la dirección y dónde cae la punta de la nariz (`noseX`) respecto
+  al centro de la cabeza. Si se contradicen, la nariz no se ve o queda al centro, no hay mirada y el recorte se centra.
+  En una foto de grupo el ícono busca la pareja más cerrada que no corte a otra cabeza (si no hay manera, todas
+  completas).
+- **Nada oscurece una cabeza**: el velo de arriba (para la marca) se acorta o no se pone si hay una cabeza cerca del
+  borde, y los degradados de los bordes de la foto, cuando ésta no llena el cuadro (celular), se acortan en las
+  columnas de la cabeza. En la web con la foto a la derecha el degradado del borde izquierdo es por fila: no pasa por
+  una cabeza y en el cuerpo o el fondo llega a su largo completo.
+- **Fotos de grupo en el celular y la tarjeta**: si alguien de afuera queda casi pegado al borde de la ventana (la caja
+  de la IA se queda corta y asoma media cara), la ventana se acerca (hasta 0.8) hasta dejar aire de 0.03 del ancho.
 - **Eventos que ya existían** (sin `artwork`): `pnpm --filter api art:backfill` (desde `apps/api`: `pnpm art:backfill`).
   Sin opciones solo MIRA (`--dry-run`) y lista qué haría; con `--apply` genera uno por uno con pausa de 4 s (las
   fuentes abiertas limitan las peticiones). Opciones: `--org <id>`, `--limit <n>`, `--artists`, `--all-status`

@@ -1,6 +1,7 @@
 import {
   attentionFocal,
   focalFrom,
+  gazeFrom,
   headsFrom,
   interpretVision,
   mergeFaces,
@@ -174,5 +175,29 @@ describe('art-vision', () => {
       head(0.2).x,
       head(0.7).x,
     ]);
+  });
+
+  describe('mirada', () => {
+    const face = { x: 0.52, y: 0.05, w: 0.12, h: 0.12 };
+    it('solo vale si la mirada y la nariz coinciden, en coordenadas de la imagen', () => {
+      // La nariz queda a la izquierda del centro de la cara (0.58): mira a la izquierda de la imagen.
+      expect(gazeFrom('left', 0.48, face)).toBe('left');
+      expect(gazeFrom('right', 0.68, face)).toBe('right');
+      // Se contradicen (la mirada invertida): se centra.
+      expect(gazeFrom('right', 0.48, face)).toBeUndefined();
+      expect(gazeFrom('left', 0.68, face)).toBeUndefined();
+      // La nariz casi al centro, sin nariz o de frente: se centra.
+      expect(gazeFrom('left', 0.575, face)).toBeUndefined();
+      expect(gazeFrom('left', -1, face)).toBeUndefined();
+      expect(gazeFrom('left', undefined, face)).toBeUndefined();
+      expect(gazeFrom('front', 0.48, face)).toBeUndefined();
+    });
+
+    it('el análisis solo lleva la mirada cuando la nariz la confirma', () => {
+      const withFace = { ...base, hasFace: true, face, faces: [], gaze: 'left' as const };
+      expect(interpretVision({ ...withFace, noseX: 0.48 }).focal.gaze).toBe('left');
+      expect(interpretVision({ ...withFace, noseX: 0.68 }).focal.gaze).toBeUndefined();
+      expect(interpretVision({ ...withFace, noseX: undefined }).focal.gaze).toBeUndefined();
+    });
   });
 });

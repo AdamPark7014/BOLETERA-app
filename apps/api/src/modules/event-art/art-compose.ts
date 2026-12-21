@@ -22,6 +22,7 @@ import {
   planCover,
   planGroupCover,
   planMode,
+  planGazeCover,
   planPairCrop,
   type Rect,
   type VariantSpec,
@@ -275,15 +276,21 @@ export function buildTextBlock(
   return { svg: parts.join(''), rect, mast };
 }
 
-function gradientSvg(
+export function gradientSvg(
   W: number,
   H: number,
   shade: string,
   spec: VariantSpec,
   text: Rect,
-  withText: string
+  withText: string,
+  headTop?: number
 ): string {
   const wide = spec.textSide === 'left';
+  // El velo de arriba (para la marca) nunca cae sobre una cabeza: llega a lo más hasta un poco antes de ella.
+  const scrimH = Math.min(
+    Math.round(H * 0.16),
+    headTop === undefined ? Infinity : Math.round(headTop - H * 0.02)
+  );
   const defs = wide
     ? `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${Math.round(W * 0.8)}" y2="0">
          <stop offset="0" stop-color="${shade}" stop-opacity="0.94"/>
@@ -296,12 +303,13 @@ function gradientSvg(
          <stop offset="0.38" stop-color="${shade}" stop-opacity="0.62"/>
          <stop offset="0.7" stop-color="${shade}" stop-opacity="0.9"/>
          <stop offset="1" stop-color="${shade}" stop-opacity="0.97"/></linearGradient>
-       <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${Math.round(H * 0.16)}">
+       <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${Math.max(1, scrimH)}">
          <stop offset="0" stop-color="#000" stop-opacity="0.5"/>
          <stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>`;
-  const top = wide
-    ? ''
-    : `<rect x="0" y="0" width="${W}" height="${Math.round(H * 0.16)}" fill="url(#t)"/>`;
+  const top =
+    wide || scrimH < H * 0.03
+      ? ''
+      : `<rect x="0" y="0" width="${W}" height="${scrimH}" fill="url(#t)"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${defs}</defs>${top}<rect x="0" y="0" width="${W}" height="${H}" fill="url(#g)"/>${withText}</svg>`;
 }
 
@@ -311,22 +319,31 @@ function gradientSvg(
 type Feather = { top: number; bottom: number; left: number; right: number };
 
 /** Alfa de 0 a 255 por píxel: 1 al centro y baja suave en los bordes que quedan dentro del cuadro. */
-export function featherAlpha(w: number, h: number, size: Feather, leftRows?: number[]): Buffer {
+export function featherAlpha(
+  w: number,
+  h: number,
+  size: Feather,
+  leftRows?: number[],
+  topCols?: number[]
+): Buffer {
   const ramp = (d: number, n: number) => {
     if (n <= 0) return 1;
     const t = clamp(d / n, 0, 1);
     return t * t * (3 - 2 * t);
   };
   const ay = new Float32Array(h);
-  for (let y = 0; y < h; y++) ay[y] = Math.min(ramp(y, size.top), ramp(h - 1 - y, size.bottom));
+  for (let y = 0; y < h; y++) ay[y] = ramp(h - 1 - y, size.bottom);
   const out = Buffer.alloc(w * h);
   const right = new Float32Array(w);
   for (let x = 0; x < w; x++) right[x] = ramp(w - 1 - x, size.right);
   for (let y = 0; y < h; y++) {
     // El borde izquierdo puede ser más largo en unas filas (el cuerpo, las flores) que en otras (la cara).
     const left = leftRows ? leftRows[y] : size.left;
-    for (let x = 0; x < w; x++)
-      out[y * w + x] = Math.round(255 * Math.min(ramp(x, left), right[x]) * ay[y]);
+    for (let x = 0; x < w; x++) {
+      // El borde de arriba también varía por columna: bajo una cabeza pegada al borde no se desvanece.
+      const top = ramp(y, topCols ? topCols[x] : size.top);
+      out[y * w + x] = Math.round(255 * Math.min(ramp(x, left), right[x], top) * ay[y]);
+    }
   }
   return out;
 }
@@ -680,8 +697,6 @@ export async function renderVariant(
   // Foto de grupo: no se encoge al grupo ni se corta a nadie; se recortan a las personas principales.
   const isGroup = isGroupShot(focal) && !printed;
   // Ícono: al protagonista se le deja aire hacia donde mira; en un grupo, dos caras completas.
-  const gazeShift =
-    spec.name === 'icon' ? (focal.gaze === 'left' ? 0.09 : focal.gaze === 'right' ? -0.09 : 0) : 0;
   const coverOf = (ratio: number, at: { x: number; y: number }, useFraction: boolean): Rect => {
     if (spec.name === 'icon' && isGroup) {
       const pair = planPairCrop(src, focal, ratio);
@@ -690,13 +705,10 @@ export async function renderVariant(
     const fraction = useFraction && !spec.groupCrop ? faceFraction : undefined;
     if (isGroup)
       return planGroupCover(src, focal, ratio, at, { text: printed, faceFraction: fraction });
-    return planCover(
-      src,
-      focal,
-      ratio,
-      gazeShift ? { x: clamp(at.x + gazeShift, 0.3, 0.7), y: at.y } : at,
-      useFraction ? { faceFraction, text: printed } : { text: printed }
-    );
+    const how = useFraction ? { faceFraction, text: printed } : { text: printed };
+    return spec.name === 'icon'
+      ? planGazeCover(src, focal, ratio, at, how)
+      : planCover(src, focal, ratio, at, how);
   };
   const fullCover = coverOf(spec.ratio, focus, true);
   const plan = planMode(src, fullCover, spec, { cutsText: cutsText(src, fullCover, printed) });
@@ -874,6 +886,50 @@ export async function renderVariant(
   const { region } = placement;
   const feather = featherSizes(region, placement.crop, W, H, src, printed);
   let leftRows: number[] | undefined;
+  // Ninguna cabeza se oscurece por el degradado de los bordes: abajo y a los lados el degradado se acorta hasta
+  // donde llega la cabeza y arriba (donde suele quedar) se acorta solo en las columnas de esa cabeza.
+  let topCols: number[] | undefined;
+  {
+    const guard = Math.round(H * 0.015);
+    const faces = [focal.face, ...heads]
+      .map((h) => faceIn(placement, h))
+      .filter((r): r is Rect => Boolean(r))
+      .filter((r) => intersects(r, region));
+    for (const r of faces) {
+      feather.bottom = Math.min(
+        feather.bottom,
+        Math.max(0, region.top + region.height - (r.top + r.height) - guard)
+      );
+      if (placement.layout !== 'derecha') {
+        feather.left = Math.min(feather.left, Math.max(0, r.left - region.left - guard));
+        feather.right = Math.min(
+          feather.right,
+          Math.max(0, region.left + region.width - (r.left + r.width) - guard)
+        );
+      }
+      const room = Math.max(0, r.top - region.top - guard);
+      if (feather.top > room) {
+        topCols ??= new Array<number>(region.width).fill(feather.top);
+        const x0 = clamp(Math.round(r.left - region.left - r.width * 0.5), 0, region.width);
+        const x1 = clamp(Math.round(r.left - region.left + r.width * 1.5), 0, region.width);
+        for (let x = x0; x < x1; x++) topCols[x] = Math.min(topCols[x], room);
+      }
+    }
+    if (topCols) {
+      // Sin escalones: promedio móvil horizontal, sin subir lo que está bajo la cabeza.
+      const raw = topCols;
+      const span = Math.max(2, Math.round(region.width * 0.03));
+      topCols = raw.map((v, x) => {
+        let sum = 0;
+        let n = 0;
+        for (let k = Math.max(0, x - span); k <= Math.min(region.width - 1, x + span); k++) {
+          sum += raw[k];
+          n++;
+        }
+        return Math.min(v, sum / n);
+      });
+    }
+  }
   let base: Buffer;
   if (placement.needsBackground) {
     base = await backgroundLayer(ctx, W, H, placement, shade);
@@ -922,9 +978,14 @@ export async function renderVariant(
       .jpeg({ quality: 94, chromaSubsampling: '4:4:4' })
       .toBuffer();
   }
-  const anyEdge = feather.top > 0 || feather.bottom > 0 || feather.left > 0 || feather.right > 0;
+  const anyEdge =
+    feather.top > 0 ||
+    Boolean(topCols) ||
+    feather.bottom > 0 ||
+    feather.left > 0 ||
+    feather.right > 0;
   if (anyEdge) {
-    const alpha = featherAlpha(region.width, region.height, feather, leftRows);
+    const alpha = featherAlpha(region.width, region.height, feather, leftRows, topCols);
     const rgba = await sharp(photo.input, {
       raw: { width: region.width, height: region.height, channels: 3 },
     })
@@ -940,9 +1001,16 @@ export async function renderVariant(
       .toBuffer();
     layers.push({ input: rgb, left: region.left, top: region.top });
   }
+  // Lo más alto de cualquier cabeza visible, para que el velo de arriba no la oscurezca.
+  const headTops = [focal.face, ...heads]
+    .map((h) => faceIn(placement, h))
+    .filter((r): r is Rect => Boolean(r))
+    .filter((r) => r.top < H && r.top + r.height > 0 && r.left < W && r.left + r.width > 0)
+    .map((r) => r.top);
+  const headTop = headTops.length ? Math.min(...headTops) : undefined;
   if (block) {
     layers.push({
-      input: Buffer.from(gradientSvg(W, H, shade, spec, block.rect, block.svg)),
+      input: Buffer.from(gradientSvg(W, H, shade, spec, block.rect, block.svg, headTop)),
       left: 0,
       top: 0,
     });

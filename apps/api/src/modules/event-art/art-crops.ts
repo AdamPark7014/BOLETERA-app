@@ -469,6 +469,69 @@ export function planCover(
   };
 }
 
+/** Margen de la cara hacia el lado contrario al que mira (fracción del ancho de la ventana). */
+export const GAZE_FAR_MARGIN = 0.12;
+
+/**
+ * Ícono de una persona que mira hacia un lado (en coordenadas de la imagen): se le deja aire hacia donde mira, lo
+ * que su cuerpo extiende de ese lado (micrófono, mano, instrumento: hasta 1.5 caras, mínimo 0.9) y del otro lado
+ * un margen de 12 % de la ventana. La cara siempre entera. Si no hay mirada fiable, es el recorte centrado de
+ * `planCover`.
+ */
+export function planGazeCover(
+  src: { width: number; height: number },
+  focal: ArtFocal,
+  ratio: number,
+  focus: { x: number; y: number },
+  options: { faceFraction?: number; text?: Box | null } = {}
+): Rect {
+  const base = planCover(src, focal, ratio, focus, options);
+  if (!focal.face || (focal.gaze !== 'left' && focal.gaze !== 'right')) return base;
+  const dir = focal.gaze === 'left' ? -1 : 1;
+  // La caja de la IA suele quedarse corta (pelo y orejas): se usa la zona de cuidado, que le da aire alrededor.
+  const zone = boxToRect(keepBox(focal) ?? focal.face, src);
+  // Una cabeza de perfil o de tres cuartos se extiende hacia donde mira (nariz, cabello, oreja) más de lo que
+  // suele marcar la IA: la zona de cuidado crece de ese lado.
+  const grow = zone.width * 0.35;
+  const face: Rect =
+    dir < 0
+      ? {
+          ...zone,
+          left: Math.max(0, zone.left - grow),
+          width: zone.width + Math.min(grow, zone.left),
+        }
+      : { ...zone, width: zone.width + Math.min(grow, src.width - zone.left - zone.width) };
+  const subject = focal.subject ? boxToRect(focal.subject, src) : null;
+  const extent = subject
+    ? dir < 0
+      ? face.left - subject.left
+      : subject.left + subject.width - (face.left + face.width)
+    : 0;
+  const reach = clamp(extent, face.width * 0.9, face.width * 1.5);
+  // Ancho que necesita la ventana: aire + cara, con el margen del otro lado en 12 %.
+  const needed = (reach + face.width) / (1 - GAZE_FAR_MARGIN);
+  const maxWidth = Math.min(src.width, src.height * ratio);
+  const wanted = Math.min(maxWidth, Math.max(base.width, needed));
+  const framed =
+    wanted > base.width + 1
+      ? planCover(src, focal, ratio, focus, {
+          ...options,
+          // planCover mide el ancho de la ventana contra la caja de la IA, no contra la zona de cuidado.
+          faceFraction: (focal.face.w * src.width) / wanted,
+        })
+      : base;
+  const cw = framed.width;
+  const far = GAZE_FAR_MARGIN * cw;
+  const air = Math.min(reach, cw - face.width - far);
+  const faceStart = face.left;
+  const faceEnd = face.left + face.width;
+  // Posiciones posibles: aire hacia donde mira y margen del otro lado. Se queda la del centro del intervalo.
+  const lo = dir < 0 ? faceEnd + far - cw : faceEnd + air - cw;
+  const hi = dir < 0 ? faceStart - air : faceStart - far;
+  const left = clamp(lo <= hi ? (lo + hi) / 2 : (lo + hi) / 2, 0, Math.max(0, src.width - cw));
+  return { ...framed, left: Math.round(left) };
+}
+
 /**
  * Las letras que ya trae la imagen no se cortan: o entran completas en el recorte o quedan completamente
  * fuera. Se prueba mover el recorte para incluirlas y, si no se puede, para excluirlas, sin perder la cara.

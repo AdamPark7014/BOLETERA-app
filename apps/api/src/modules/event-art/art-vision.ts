@@ -44,6 +44,7 @@ const SCHEMA = {
     'face',
     'faces',
     'gaze',
+    'noseX',
     'subjectBox',
     'hasText',
     'textBox',
@@ -59,6 +60,7 @@ const SCHEMA = {
     face: BOX,
     faces: { type: 'array', items: BOX },
     gaze: { type: 'string', enum: ['left', 'right', 'front'] },
+    noseX: { type: 'number' },
     subjectBox: BOX,
     hasText: { type: 'boolean' },
     textBox: BOX,
@@ -92,7 +94,8 @@ Coordenadas: fracciones de la FOTO completa, de 0 a 1, con el origen arriba a la
 - subjectBox: la caja del sujeto principal completo (persona entera visible, grupo, escudo). Debe contener a face.
 - hasText: true si la imagen trae letras legibles como parte del diseño (portada de disco con el nombre, cartel con título, logotipo con palabras). Un sello de agua pequeño o texto en el fondo del escenario NO cuenta.
 - textBox: la caja que abarca TODAS esas letras (con ceros si hasText es false).
-- gaze: hacia dónde mira el protagonista, desde quien ve la foto: left si mira hacia el borde izquierdo de la imagen, right si hacia el derecho, front si mira al frente, a cámara o no se le ve la cara.
+- gaze: hacia dónde mira el protagonista, siempre en coordenadas de la IMAGEN (no la izquierda o la derecha de la persona): left si su cara apunta hacia el borde izquierdo de la imagen, right si hacia el borde derecho, front si mira al frente, a cámara o no se le ve la cara.
+- noseX: la posición horizontal (fracción de 0 a 1 del ancho de la foto, con la regla) de la PUNTA DE LA NARIZ del protagonista. Si la cara apunta a la izquierda de la imagen, la nariz queda a la izquierda del centro de su cara; si apunta a la derecha, a la derecha. -1 si no se ve la nariz.
 - freeZone: el lado más grande y despejado donde cabría un título sin tapar al sujeto (top, bottom, left, right) o none si el sujeto llena la imagen.
 - icon: el icono de categoría que mejor representa el evento.
 - eventKind: el tipo de evento que sugiere imagen y nombre.
@@ -126,6 +129,7 @@ type RawVision = {
   face: Box;
   faces?: Box[];
   gaze?: 'left' | 'right' | 'front';
+  noseX?: number;
   subjectBox: Box;
   hasText: boolean;
   textBox: Box;
@@ -134,6 +138,24 @@ type RawVision = {
   eventKind: string;
   usable: boolean;
 };
+
+/**
+ * Hacia dónde mira el protagonista, en coordenadas de la imagen. La IA lo dice dos veces (la mirada y dónde cae la
+ * nariz respecto al centro de su cara) y solo se acepta si las dos coinciden; si no coinciden, si la nariz no se
+ * ve o si la nariz queda casi al centro, no hay mirada y el recorte se centra.
+ */
+export function gazeFrom(
+  declared: 'left' | 'right' | 'front' | undefined,
+  noseX: number | undefined,
+  face: Box
+): 'left' | 'right' | undefined {
+  if (declared !== 'left' && declared !== 'right') return undefined;
+  if (typeof noseX !== 'number' || !Number.isFinite(noseX) || noseX < 0 || noseX > 1)
+    return undefined;
+  const offset = (noseX - (face.x + face.w / 2)) / Math.max(face.w, 0.01);
+  const derived = offset < -0.08 ? 'left' : offset > 0.08 ? 'right' : undefined;
+  return derived === declared ? declared : undefined;
+}
 
 /** Convierte la respuesta de la IA en análisis y punto focal, desconfiando de cada número. */
 export function interpretVision(raw: RawVision): ArtVisionResult {
@@ -180,7 +202,8 @@ export function interpretVision(raw: RawVision): ArtVisionResult {
   }
   const focal = focalFrom(main, subject, 'ia');
   if (heads.length >= 2) focal.faces = heads;
-  if (main && (raw.gaze === 'left' || raw.gaze === 'right')) focal.gaze = raw.gaze;
+  const gaze = main ? gazeFrom(raw.gaze, raw.noseX, main) : undefined;
+  if (gaze) focal.gaze = gaze;
   return {
     analysis: {
       subject: raw.subject,

@@ -1,5 +1,5 @@
 import { COMPOSE_UPSCALE, MAX_UPSCALE, VARIANTS, intersects } from './art-crops';
-import { renderVariant, buildTextBlock, edgeSmear, featherAlpha } from './art-compose';
+import { renderVariant, buildTextBlock, edgeSmear, featherAlpha, gradientSvg } from './art-compose';
 import { posterTexts, type PosterInfo } from './art-copy';
 import { computePalette, normalizeSource } from './image-io';
 import type { ArtAnalysis, ArtFocal } from './art-types';
@@ -482,5 +482,35 @@ describe('art-compose: degradado por fila', () => {
     // Sin lista por fila se comporta como antes.
     const plain = featherAlpha(w, h, { top: 0, bottom: 0, left: 100, right: 0 });
     expect(plain[50]).toBe(plain[3 * w + 50]);
+  });
+});
+
+describe('art-compose: nada oscurece una cabeza', () => {
+  const phone = VARIANTS.find((v) => v.name === 'phone')!;
+  const text = { left: 40, top: 900, width: 400, height: 200 };
+  it('el velo de arriba no llega a una cabeza que está pegada al borde', () => {
+    // Cabeza a 4 % de la altura: el velo normal (16 %) taparía la cara, así que no hay velo.
+    const near = gradientSvg(540, 1170, '#101018', phone, text, '', 50);
+    expect(near).not.toContain('fill="url(#t)"');
+    // Cabeza más abajo: el velo existe pero termina antes de ella.
+    const lower = gradientSvg(540, 1170, '#101018', phone, text, '', 150);
+    const rect = lower.match(/<rect x="0" y="0" width="540" height="(\d+)" fill="url\(#t\)"/);
+    expect(rect).not.toBeNull();
+    expect(Number(rect![1])).toBeLessThanOrEqual(150 - Math.round(1170 * 0.02));
+    // Sin cabeza cerca, el velo de siempre.
+    const free = gradientSvg(540, 1170, '#101018', phone, text, '');
+    expect(free).toContain(`height="${Math.round(1170 * 0.16)}" fill="url(#t)"`);
+  });
+
+  it('el degradado de arriba se acorta solo en las columnas de la cabeza', () => {
+    const w = 120;
+    const h = 40;
+    const cols = Array.from({ length: w }, (_, x) => (x >= 40 && x < 80 ? 0 : 30));
+    const alpha = featherAlpha(w, h, { top: 30, bottom: 0, left: 0, right: 0 }, undefined, cols);
+    const at = (x: number, y: number) => alpha[y * w + x];
+    // Bajo la cabeza: opaco desde la primera fila. Fuera de ella: translúcido arriba.
+    expect(at(60, 0)).toBe(255);
+    expect(at(10, 0)).toBeLessThan(5);
+    expect(at(10, 35)).toBe(255);
   });
 });
