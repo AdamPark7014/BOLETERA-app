@@ -1,0 +1,200 @@
+package mx.boletera.mobile.ui.v4
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.comun.BarrasDeLaVentanaDeHoja
+
+/** Una pestaña de la barra inferior: ruta, etiqueta, glifo en línea (inactiva) y glifo relleno (activa). `insignia` = cuántos boletos tocan pronto. */
+@Immutable
+class V4Pestana(
+    val ruta: String,
+    val etiqueta: String,
+    @DrawableRes val glifo: Int,
+    @DrawableRes val glifoActivo: Int,
+    val insignia: Int = 0,
+)
+
+/** Las cuatro del comprador, con los mismos nombres y orden que en iPhone y en la web móvil: Inicio · Buscar · Boletos · Perfil. */
+fun v4PestanasComprador(boletosProximos: Int): List<V4Pestana> = listOf(
+    V4Pestana("inicio", "Inicio", V4Gl.House, V4Gl.HouseFill),
+    V4Pestana("buscar", "Buscar", V4Gl.LupaRegular, V4Gl.LupaFill),
+    V4Pestana("boletos", "Boletos", V4Gl.Ticket, V4Gl.TicketFill, boletosProximos),
+    V4Pestana("perfil", "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill),
+)
+
+/**
+ * Barra inferior flotante: 16 dp de margen, 68 de alto, esquinas de 34, vidrio y filo de 1 px. La cápsula activa es negra con
+ * glifo y texto champaña (en Noche, champaña con texto negro). Con letra enorme la etiqueta no pasa de 1.3 y nunca se parte.
+ */
+@Composable
+fun V4BarraInferior(
+    pestanas: List<V4Pestana>,
+    actual: String,
+    onIr: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(34.dp)
+    ConLetraAcotada {
+        Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .v4Sombra(2, forma)
+                    .clip(forma)
+                    .background(c.glass)
+                    .border(1.dp, if (c.oscuro) c.line2 else c.glassLine, forma)
+                    .padding(6.dp)
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                pestanas.forEach { p ->
+                    val activa = p.ruta == actual
+                    val letra = if (activa) c.onInk else c.tx3
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(if (activa) c.ink else Color.Transparent)
+                            .selectable(selected = activa, role = Role.Tab, onClick = { onIr(p.ruta) })
+                            .semantics {
+                                contentDescription = if (p.insignia > 0) "${p.etiqueta}, tienes ${p.insignia} boletos pronto" else p.etiqueta
+                            }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            V4Icono(if (activa) p.glifoActivo else p.glifo, letra, tam = 24.dp)
+                            if (p.insignia > 0) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 12.dp, y = (-6).dp)
+                                        .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                                        .clip(CircleShape)
+                                        .background(c.bad)
+                                        .border(2.dp, if (activa) c.ink else c.card, CircleShape)
+                                        .padding(horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        if (p.insignia > 9) "9+" else p.insignia.toString(),
+                                        color = Color.White,
+                                        style = V4Letra.Tab,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(p.etiqueta, color = letra, style = V4Letra.Tab, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Panel que sube desde abajo sin tapar el resto (Elegir lugares, Desde tu asiento): esquinas de 36, asa, sombra de hoja y el
+ * margen de la barra de navegación. No es modal: la pantalla de arriba sigue viva.
+ */
+@Composable
+fun V4PanelInferior(
+    modifier: Modifier = Modifier,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(topStart = V4Dim.R2xl, topEnd = V4Dim.R2xl)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .v4Sombra(3, forma)
+            .clip(forma)
+            .background(c.card)
+            .then(if (c.oscuro) Modifier.border(1.dp, c.line2, forma) else Modifier)
+            .navigationBarsPadding()
+            .padding(horizontal = V4Dim.Pad)
+            .padding(top = 10.dp, bottom = 14.dp),
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(width = 56.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(c.line2),
+        )
+        Spacer(Modifier.height(14.dp))
+        contenido()
+    }
+}
+
+/** Hoja modal (elegir ciudad, más opciones): la misma forma del panel, con el fondo atenuado y las barras del sistema legibles. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun V4HojaModal(
+    onCerrar: () -> Unit,
+    modifier: Modifier = Modifier,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    val c = LocalV4.current
+    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onCerrar,
+        sheetState = estado,
+        modifier = modifier,
+        containerColor = c.card,
+        contentColor = c.tx,
+        scrimColor = c.scrim,
+        shape = RoundedCornerShape(topStart = V4Dim.R2xl, topEnd = V4Dim.R2xl),
+        dragHandle = {
+            Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 56.dp, height = 4.dp).clip(CircleShape).background(c.line2))
+        },
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+    ) {
+        BarrasDeLaVentanaDeHoja(oscura = c.oscuro)
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = V4Dim.Pad).padding(bottom = 16.dp),
+            content = contenido,
+        )
+    }
+}

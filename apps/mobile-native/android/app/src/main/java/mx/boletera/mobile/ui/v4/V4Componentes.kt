@@ -1,0 +1,489 @@
+package mx.boletera.mobile.ui.v4
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import mx.boletera.mobile.ui.comun.animacionesActivas
+
+/*
+ * Componentes del diseño v4. Mismos nombres que en iPhone cuando se pudo (V4Boton, V4BotonIcono, V4Tarjeta, V4Chip,
+ * V4Segmentado, V4Pastilla, V4Insignia, V4Fila, V4Seccion, V4Estado, V4Esqueleto, V4BarraInferior, V4HojaModal,
+ * V4PanelInferior, V4ImagenEvento, V4IconoModulo). Todos leen `LocalV4`/`LocalV4Tinte`: se usan dentro de `V4Tema`.
+ *
+ * Reglas del sistema: un solo botón principal por pantalla (negro con letra champaña; en Noche, champaña con letra negra);
+ * objetivos de 48 dp (mínimo 44); 8 dp entre objetivos; una sola capa de tarjeta; sin mayúsculas forzadas.
+ */
+
+/** Cómo se ve un botón. */
+enum class V4EstiloBoton {
+    /** Negro con letra champaña (Noche: champaña con letra negra). Uno por pantalla: comprar, continuar, confirmar. */
+    Primario,
+
+    /** Champaña claro con letra negra: «Ver boleto» sobre una tarjeta oscura. */
+    Champana,
+
+    /** Blanco con filo: Compartir, acciones al lado de otra principal. */
+    Secundario,
+
+    /** Gris tonal: Cancelar, Sin lugares. */
+    Suave,
+
+    /** Rojo suave: Anular venta. */
+    Peligro,
+
+    /** Solo texto: «Listo, volver al mapa». */
+    Texto,
+}
+
+private class V4Pintura(val fondo: Color, val letra: Color, val filo: Color)
+
+@Composable
+fun V4Boton(
+    texto: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    estilo: V4EstiloBoton = V4EstiloBoton.Primario,
+    @DrawableRes icono: Int? = null,
+    habilitado: Boolean = true,
+    cargando: Boolean = false,
+    anchoCompleto: Boolean = true,
+    alto: Dp = V4Dim.Boton,
+) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(50)
+    val fuente = remember { MutableInteractionSource() }
+    val presionado by fuente.collectIsPressedAsState()
+    val escala by animateFloatAsState(if (presionado && habilitado) 0.97f else 1f, tween(120), label = "v4-boton")
+    val activo = habilitado && !cargando
+    val pintura = if (!habilitado) {
+        V4Pintura(c.bg2, c.tx3, Color.Transparent)
+    } else {
+        when (estilo) {
+            V4EstiloBoton.Primario -> V4Pintura(c.ink, c.onInk, if (c.oscuro) Color.Transparent else V4Oro.C500.copy(alpha = 0.45f))
+            V4EstiloBoton.Champana -> V4Pintura(if (c.oscuro) V4Oro.C300 else V4Oro.C200, V4Negro, Color.Transparent)
+            V4EstiloBoton.Secundario -> V4Pintura(c.card, c.tx, c.line2)
+            V4EstiloBoton.Suave -> V4Pintura(c.bg2, c.tx2, Color.Transparent)
+            V4EstiloBoton.Peligro -> V4Pintura(c.badBg, c.bad, Color.Transparent)
+            V4EstiloBoton.Texto -> V4Pintura(Color.Transparent, c.tx2, Color.Transparent)
+        }
+    }
+    val fondo = pintura.fondo
+    val letra = pintura.letra
+    val filo = pintura.filo
+    val conSombra = habilitado && (estilo == V4EstiloBoton.Primario || estilo == V4EstiloBoton.Champana)
+    Row(
+        modifier
+            .then(if (anchoCompleto) Modifier.fillMaxWidth() else Modifier.widthIn(min = 120.dp))
+            .heightIn(min = alto)
+            .scale(escala)
+            .then(if (conSombra) Modifier.v4Sombra(2, forma) else Modifier)
+            .clip(forma)
+            .background(fondo)
+            .then(if (filo != Color.Transparent) Modifier.border(1.dp, filo, forma) else Modifier)
+            .clickable(
+                interactionSource = fuente,
+                indication = null,
+                enabled = activo,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (cargando) {
+            CircularProgressIndicator(Modifier.size(20.dp), color = letra, strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+        } else if (icono != null) {
+            V4Icono(icono, letra, tam = 20.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(texto, color = letra, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Botón redondo con un glifo: atrás, buscar, compartir, guardar, campana. `sobreArte`: va encima de una foto (vidrio oscuro con
+ * filo claro). Mide 44 dp y reserva 48 dp de zona táctil.
+ */
+@Composable
+fun V4BotonIcono(
+    @DrawableRes glifo: Int,
+    descripcion: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    sobreArte: Boolean = false,
+    tinte: Color? = null,
+    tam: Dp = 44.dp,
+) {
+    val c = LocalV4.current
+    val fuente = remember { MutableInteractionSource() }
+    val presionado by fuente.collectIsPressedAsState()
+    val escala by animateFloatAsState(if (presionado) 0.94f else 1f, tween(120), label = "v4-icono")
+    Box(
+        modifier
+            .size(maxOf(tam, V4Dim.Tap))
+            .scale(escala)
+            .clip(CircleShape)
+            .clickable(interactionSource = fuente, indication = null, role = Role.Button, onClickLabel = descripcion, onClick = onClick)
+            .semantics { contentDescription = descripcion },
+        contentAlignment = Alignment.Center,
+    ) {
+        val fondo = if (sobreArte) Color.Black.copy(alpha = 0.46f) else c.card
+        val filo = if (sobreArte) Color.White.copy(alpha = 0.16f) else if (c.oscuro) c.line2 else Color.Transparent
+        Box(
+            Modifier
+                .size(tam)
+                .then(if (sobreArte) Modifier else Modifier.v4Sombra(1, CircleShape))
+                .clip(CircleShape)
+                .background(fondo)
+                .border(1.dp, filo, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            V4Icono(glifo, tinte ?: if (sobreArte) Color.White else c.tx, tam = 22.dp)
+        }
+    }
+}
+
+/** Tarjeta de una sola capa (nada de cajas dentro de cajas: dentro van filas con línea de 1 px). */
+@Composable
+fun V4Tarjeta(
+    modifier: Modifier = Modifier,
+    radio: Dp = V4Dim.RLg,
+    onClick: (() -> Unit)? = null,
+    etiquetaDeToque: String? = null,
+    relleno: PaddingValues = PaddingValues(0.dp),
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(radio)
+    Column(
+        modifier
+            .v4Sombra(1, forma)
+            .clip(forma)
+            .background(c.card)
+            .then(if (c.oscuro) Modifier.border(1.dp, c.line, forma) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = etiquetaDeToque, onClick = onClick) else Modifier)
+            .padding(relleno),
+        content = contenido,
+    )
+}
+
+/** Línea de 1 px entre filas de una tarjeta. */
+@Composable
+fun V4Linea(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(LocalV4.current.line))
+}
+
+/** Ficha de filtro (Todo, Esta semana, Música): activa = negro con letra champaña. */
+@Composable
+fun V4Chip(
+    texto: String,
+    seleccionado: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icono: Int? = null,
+) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(50)
+    val fondo by animateColorAsState(if (seleccionado) c.ink else c.card, tween(220), label = "v4-chip")
+    val letra = if (seleccionado) c.onInk else c.tx
+    Row(
+        modifier
+            .heightIn(min = 40.dp)
+            .clip(forma)
+            .background(fondo)
+            .border(1.dp, if (seleccionado) Color.Transparent else c.line2, forma)
+            .selectable(selected = seleccionado, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icono != null) {
+            V4Icono(icono, letra, tam = 18.dp)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(texto, color = letra, style = V4Letra.LabelStrong, maxLines = 1)
+    }
+}
+
+/** Pastilla que solo informa («Música», «Todo público», «Platea baja · F 11 y 12»). `modulo` = clave del ícono de módulo. */
+@Composable
+fun V4Pastilla(
+    texto: String,
+    modifier: Modifier = Modifier,
+    fondo: Color = LocalV4.current.card,
+    letra: Color = LocalV4.current.tx,
+    modulo: String? = null,
+    filo: Color? = null,
+    maxLineas: Int = 1,
+) {
+    val forma = RoundedCornerShape(50)
+    Row(
+        modifier
+            .clip(forma)
+            .background(fondo)
+            .then(if (filo != null) Modifier.border(1.dp, filo, forma) else Modifier)
+            .padding(start = if (modulo != null) 6.dp else 14.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (modulo != null) {
+            V4IconoModulo(modulo, tam = 24.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(texto, color = letra, style = V4Letra.LabelStrong, maxLines = maxLineas, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Para qué sirve el color de una insignia: nunca decoración. */
+enum class V4Tono { Ok, Atencion, Error, Info, Neutro }
+
+/** Estado corto con punto: Pagado, Por vencer, Vencido, En vivo. */
+@Composable
+fun V4Insignia(texto: String, tono: V4Tono, modifier: Modifier = Modifier) {
+    val c = LocalV4.current
+    val (fondo, letra) = when (tono) {
+        V4Tono.Ok -> c.okBg to c.ok
+        V4Tono.Atencion -> c.warnBg to c.warn
+        V4Tono.Error -> c.badBg to c.bad
+        V4Tono.Info -> c.infoBg to c.info
+        V4Tono.Neutro -> c.bg2 to c.tx2
+    }
+    Row(
+        modifier.clip(RoundedCornerShape(50)).background(fondo).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(letra))
+        Spacer(Modifier.width(6.dp))
+        Text(texto, color = letra, style = V4Letra.MetaStrong, maxLines = 1)
+    }
+}
+
+/** Dos o tres opciones en una cápsula (Plano · 3D, Precio · Ocupación, Hoy · 7 días · 30 días). */
+@Composable
+fun V4Segmentado(
+    opciones: List<String>,
+    indice: Int,
+    onElegir: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    alto: Dp = 44.dp,
+    sobreArte: Boolean = false,
+) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(50)
+    Row(
+        modifier
+            .clip(forma)
+            .background(if (sobreArte) Color.Black.copy(alpha = 0.40f) else c.bg2)
+            .padding(3.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        opciones.forEachIndexed { i, texto ->
+            val activo = i == indice
+            val fondo by animateColorAsState(if (activo) c.card else Color.Transparent, tween(220), label = "v4-seg")
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = alto - 6.dp)
+                    .then(if (activo && !c.oscuro) Modifier.v4Sombra(1, forma) else Modifier)
+                    .clip(forma)
+                    .background(fondo)
+                    .selectable(selected = activo, role = Role.Tab, onClick = { onElegir(i) })
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    texto,
+                    color = if (activo) c.tx else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3,
+                    style = if (activo) V4Letra.LabelStrong else V4Letra.Label,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Título de sección (20 sp) con una acción a la derecha en el color del evento («Ver todo», «Mapa completo»). */
+@Composable
+fun V4Seccion(
+    titulo: String,
+    modifier: Modifier = Modifier,
+    accion: String? = null,
+    @DrawableRes glifoAccion: Int? = null,
+    onAccion: (() -> Unit)? = null,
+) {
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            titulo,
+            color = c.tx,
+            style = V4Letra.Section,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (accion != null && onAccion != null) {
+            Row(
+                Modifier
+                    .heightIn(min = V4Dim.Tap)
+                    .clip(RoundedCornerShape(50))
+                    .clickable(role = Role.Button, onClick = onAccion)
+                    .padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (glifoAccion != null) {
+                    V4Icono(glifoAccion, tinte.ev, tam = 16.dp)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(accion, color = tinte.ev, style = V4Letra.LabelStrong, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * Fila de una lista dentro de una tarjeta: ícono de módulo a la izquierda (`modulo` = su clave), título y subtítulo, y lo que
+ * haga falta a la derecha (cifra, insignia, flecha). `conLinea` pone la línea de 1 px arriba, alineada con el texto.
+ */
+@Composable
+fun V4Fila(
+    titulo: String,
+    modifier: Modifier = Modifier,
+    subtitulo: String? = null,
+    modulo: String? = null,
+    tamIcono: Dp = 40.dp,
+    onClick: (() -> Unit)? = null,
+    conLinea: Boolean = false,
+    fin: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val c = LocalV4.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+    ) {
+        if (conLinea) V4Linea(Modifier.padding(start = if (modulo != null) tamIcono + 12.dp + 16.dp else 16.dp))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (modulo != null) {
+                V4IconoModulo(modulo, tam = tamIcono)
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitulo != null) Text(subtitulo, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (fin != null) {
+                Spacer(Modifier.width(12.dp))
+                fin()
+            }
+        }
+    }
+}
+
+/** Estado vacío, error o sin señal: glifo, título, una frase y hasta dos botones. Nada de pantallas en blanco. */
+@Composable
+fun V4Estado(
+    @DrawableRes glifo: Int,
+    titulo: String,
+    detalle: String,
+    modifier: Modifier = Modifier,
+    boton: String? = null,
+    onBoton: (() -> Unit)? = null,
+    botonExtra: String? = null,
+    onBotonExtra: (() -> Unit)? = null,
+    tono: V4Tono = V4Tono.Neutro,
+) {
+    val c = LocalV4.current
+    val (fondo, tinte) = when (tono) {
+        V4Tono.Error -> c.badBg to c.bad
+        V4Tono.Atencion -> c.warnBg to c.warn
+        V4Tono.Ok -> c.okBg to c.ok
+        V4Tono.Info -> c.infoBg to c.info
+        V4Tono.Neutro -> c.bg2 to c.tx2
+    }
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(64.dp).clip(CircleShape).background(fondo), contentAlignment = Alignment.Center) {
+            V4Icono(glifo, tinte, tam = 28.dp)
+        }
+        Text(titulo, color = c.tx, style = V4Letra.Section, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(detalle, color = c.tx2, style = V4Letra.Body, textAlign = TextAlign.Center)
+        if (boton != null && onBoton != null) {
+            V4Boton(boton, onBoton, Modifier.padding(top = 8.dp), anchoCompleto = false)
+        }
+        if (botonExtra != null && onBotonExtra != null) {
+            V4Boton(botonExtra, onBotonExtra, estilo = V4EstiloBoton.Texto, anchoCompleto = false)
+        }
+    }
+}
+
+/** Marcador de lugar mientras llegan los datos: un bloque gris que respira (quieto si el sistema quitó las animaciones). */
+@Composable
+fun V4Esqueleto(modifier: Modifier = Modifier, radio: Dp = V4Dim.RSm) {
+    val c = LocalV4.current
+    val animar = animacionesActivas()
+    val alfa = if (animar) {
+        val t = rememberInfiniteTransition(label = "v4-esqueleto")
+        val a by t.animateFloat(0.55f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alfa")
+        a
+    } else {
+        0.8f
+    }
+    Box(modifier.alpha(alfa).clip(RoundedCornerShape(radio)).background(c.bg2))
+}

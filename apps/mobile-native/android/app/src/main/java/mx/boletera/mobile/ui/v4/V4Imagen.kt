@@ -1,0 +1,190 @@
+package mx.boletera.mobile.ui.v4
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.SingletonImageLoader
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.request.crossfade
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.ui.comprador.urlImagen
+
+/*
+ * Imagen del evento: UN solo componente (nunca foto estirada, cara cortada ni texto quemado cortado). Recorta con la cara arriba
+ * (`foco`), y si no hay imagen o no baja, pinta un cartel tipográfico con el color del evento. Listo para recibir el campo
+ * `artwork` del API (recortes por formato con punto focal): cuando llegue, solo cambian la `url` y el `foco`.
+ */
+
+/** Dónde queda el punto de interés de la foto: 0 = centro; -1 = arriba del todo. Un retrato tiene la cara en el tercio de arriba. */
+val V4FocoRetrato = BiasAlignment(0f, -0.62f)
+
+@Composable
+fun V4ImagenEvento(
+    url: String?,
+    titulo: String,
+    modifier: Modifier = Modifier,
+    anchoPx: Int = 900,
+    foco: Alignment = V4FocoRetrato,
+    /** Pinta el título en el cartel de respaldo (cuando no hay imagen). */
+    tituloDeRespaldo: Boolean = true,
+) {
+    val contexto = LocalContext.current
+    val tinte = LocalV4Tinte.current
+    val final = remember(url, anchoPx) { urlImagen(url, BuildConfig.WEB_BASE_URL, anchoPx) }
+    var fallo by remember(final) { mutableStateOf(false) }
+    Box(
+        modifier.background(Brush.verticalGradient(listOf(lerp(tinte.evDeep, tinte.ev, 0.35f), tinte.evDeep))),
+    ) {
+        if (final != null && !fallo) {
+            AsyncImage(
+                model = ImageRequest.Builder(contexto).data(final).crossfade(true).build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = foco,
+                modifier = Modifier.fillMaxSize(),
+                onError = { fallo = true },
+            )
+        } else if (tituloDeRespaldo) {
+            CartelTipografico(titulo)
+        }
+    }
+}
+
+/** El cartel de un evento sin imagen: filete champaña a 10 dp del borde y el nombre en Archivo ancho, centrado. */
+@Composable
+private fun CartelTipografico(titulo: String) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(10.dp)
+            .border(1.dp, V4Oro.C500.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                titulo,
+                color = Color.White.copy(alpha = 0.94f),
+                style = V4Letra.Section,
+                textAlign = TextAlign.Center,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Matiz del arte del evento (el `--ev-h` de la maqueta): el matiz dominante de los píxeles que no son piel, blanco ni negro.
+ * Cuenta píxeles parejo (no pesa por saturación: una chamarra roja chica no le gana al fondo azul acero de un retrato). Si el
+ * arte es casi gris devuelve null y la pantalla usa el champaña de la marca (38). Función pura: se prueba en la JVM.
+ */
+object V4Matiz {
+    /** Con menos de esta fracción de píxeles con color, el arte se considera gris. */
+    private const val MINIMO_CON_COLOR = 0.05f
+
+    fun dominante(pixeles: IntArray): Float? {
+        if (pixeles.isEmpty()) return null
+        val cubetas = IntArray(36)
+        var conColor = 0
+        for (p in pixeles) {
+            val r = ((p shr 16) and 0xFF) / 255f
+            val g = ((p shr 8) and 0xFF) / 255f
+            val b = (p and 0xFF) / 255f
+            val maximo = maxOf(r, g, b)
+            val minimo = minOf(r, g, b)
+            val l = (maximo + minimo) / 2f
+            val d = maximo - minimo
+            if (d <= 0f) continue
+            val s = d / (1f - kotlin.math.abs(2f * l - 1f)).coerceAtLeast(0.0001f)
+            if (l < 0.10f || l > 0.93f || s < 0.14f) continue
+            val sector = when (maximo) {
+                r -> ((g - b) / d) % 6f
+                g -> (b - r) / d + 2f
+                else -> (r - g) / d + 4f
+            }
+            var h = sector * 60f
+            if (h < 0f) h += 360f
+            // Piel: naranja desaturado y de luz media.
+            if (h in 5f..45f && s in 0.15f..0.80f && l in 0.25f..0.88f) continue
+            cubetas[(h / 10f).toInt().coerceIn(0, 35)]++
+            conColor++
+        }
+        if (conColor < pixeles.size * MINIMO_CON_COLOR) return null
+        var mejor = 0
+        for (i in 1 until 36) if (cubetas[i] > cubetas[mejor]) mejor = i
+        // Promedio con las dos cubetas vecinas (girando la que cae al otro lado del 0°), para no quedarse en el borde de una de 10°.
+        val antes = (mejor + 35) % 36
+        val despues = (mejor + 1) % 36
+        val peso = cubetas[antes] + cubetas[mejor] + cubetas[despues]
+        val centro = mejor * 10f + 5f
+        val suma = cubetas[antes] * unirAngulo(antes * 10f + 5f, centro) + cubetas[mejor] * centro +
+            cubetas[despues] * unirAngulo(despues * 10f + 5f, centro)
+        return (((suma / peso) % 360f) + 360f) % 360f
+    }
+
+    /** El ángulo `a` expresado cerca de `referencia` (suma o resta una vuelta si hace falta). */
+    private fun unirAngulo(a: Float, referencia: Float): Float = when {
+        a - referencia > 180f -> a - 360f
+        referencia - a > 180f -> a + 360f
+        else -> a
+    }
+}
+
+/**
+ * El matiz del arte de este evento, leído de la propia imagen (48 × 48 px, una sola vez por URL; Coil la deja en caché). Mientras
+ * llega, o si el arte es gris, devuelve `respaldo`. Cuando el API mande `eventHue`, se pasa como `respaldo` y manda sobre la lectura.
+ */
+@Composable
+fun rememberMatizDeArte(url: String?, respaldo: Float? = null): Float? {
+    val contexto = LocalContext.current
+    val final = remember(url) { urlImagen(url, BuildConfig.WEB_BASE_URL, 160) }
+    var matiz by remember(final, respaldo) { mutableStateOf(respaldo) }
+    LaunchedEffect(final, respaldo) {
+        if (final == null || respaldo != null) return@LaunchedEffect
+        val leido = withContext(Dispatchers.Default) { runCatching { leerMatiz(contexto, final) }.getOrNull() }
+        if (leido != null) matiz = leido
+    }
+    return matiz
+}
+
+private suspend fun leerMatiz(contexto: Context, url: String): Float? {
+    val peticion = ImageRequest.Builder(contexto).data(url).size(48, 48).allowHardware(false).build()
+    val resultado = SingletonImageLoader.get(contexto).execute(peticion)
+    val imagen = (resultado as? SuccessResult)?.image ?: return null
+    val mapa = imagen.toBitmap()
+    val ancho = mapa.width
+    val alto = mapa.height
+    if (ancho <= 0 || alto <= 0) return null
+    val pixeles = IntArray(ancho * alto)
+    mapa.getPixels(pixeles, 0, ancho, 0, 0, ancho, alto)
+    return V4Matiz.dominante(pixeles)
+}
