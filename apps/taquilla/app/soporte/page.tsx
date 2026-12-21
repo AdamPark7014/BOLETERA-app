@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { formatTime } from '@boletera/ui';
 import { apiJson, getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
 import type { EventPickerRow } from '@/components/EventPicker';
@@ -46,7 +47,8 @@ const STATUS: Record<Status, string> = {
 };
 
 function hour(iso: string) {
-  return new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  // Hora de México, no la del aparato.
+  return formatTime(iso);
 }
 
 export default function SoportePage() {

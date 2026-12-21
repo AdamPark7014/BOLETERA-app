@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getSalesMatrix, type SalesMatrix } from '@/lib/promoter-api';
+import { claveDiaMx } from '../../_listas/fechas';
 
 export type CapaVenta = {
   id: string;
@@ -41,6 +42,7 @@ const VACIO: VentaPorZona = {
 
 const DIA = 86_400_000;
 
+// Aritmética de claves de día: el medio día UTC de cada clave `AAAA-MM-DD` (sin zona horaria de por medio).
 function aDia(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
@@ -63,7 +65,9 @@ export function armarVenta(m: SalesMatrix, capas = 4, hoyMs = Date.now()): Venta
     ingresos += c.revenue;
     if (primero == null || c.day < primero) primero = c.day;
   }
-  const hoy = aDia(hoyMs);
+  // «Hoy» es el día de México, igual que las claves de `sales-daily`; con el día UTC, desde las 18:00 el eje
+  // crecía un día de más y la semana corría 6 horas.
+  const hoy = claveDiaMx(hoyMs) ?? aDia(hoyMs);
   if (primero == null) return { ...VACIO, estado: 'listo', porZona: zona };
   // El eje arranca un día antes de la primera venta para que la curva nazca desde cero.
   const ini = dMs(primero) - DIA;

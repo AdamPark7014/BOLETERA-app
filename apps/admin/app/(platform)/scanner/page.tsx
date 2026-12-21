@@ -24,6 +24,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { V4Button, V4Icon, formatDateTime, formatDayMonth, formatTime } from '@boletera/ui';
 import { ApiError, adminApi, getStoredToken } from '@/lib/api';
+import { claveDiaMx } from '../_listas/fechas';
 import { CampoSeleccion, CampoTexto } from '../_v5/campos';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { CameraScanner } from './CameraScanner';
@@ -35,14 +36,14 @@ const EVENT_KEY = 'boletera_scanner_event';
 
 type GateEvent = { id: string; title: string; startsAt: string };
 
-/** La función que la puerta controla hoy: empieza hoy (día local) o empezó hace menos de 6 h; la más cercana. */
+/** La función que la puerta controla hoy: empieza hoy (día de México) o empezó hace menos de 6 h; la más cercana. */
 function pickTodayEvent(list: GateEvent[], now: number): GateEvent | null {
   let best: GateEvent | null = null;
   let bestGap = Infinity;
   for (const e of list) {
     const t = Date.parse(e.startsAt);
     if (Number.isNaN(t)) continue;
-    const sameDay = new Date(t).toDateString() === new Date(now).toDateString();
+    const sameDay = claveDiaMx(t) === claveDiaMx(now);
     const justStarted = t <= now && t > now - 6 * 3_600_000;
     if (!sameDay && !justStarted) continue;
     const gap = Math.abs(t - now);
