@@ -48,6 +48,10 @@ private val FondoOscuro = Color(0xFF131314)
 private val BordeOscuro = Color(0xFF8E918F)
 private val TextoOscuro = Color(0xFFE3E3E3)
 
+/** Los tres colores del botón de Google (fondo, contorno, texto), para el botón del sistema v4: sus mismos valores, sin copiarlos. */
+internal fun coloresDelBotonDeGoogle(oscuro: Boolean): Triple<Color, Color, Color> =
+    if (oscuro) Triple(FondoOscuro, BordeOscuro, TextoOscuro) else Triple(FondoClaro, BordeClaro, TextoClaro)
+
 const val TEXTO_CONTINUAR_CON_GOOGLE = "Continuar con Google"
 
 @Composable

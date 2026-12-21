@@ -125,7 +125,7 @@ import mx.boletera.mobile.ui.comun.tecladoVisible
  */
 
 private val ANCHO_FORMA = 480.dp
-private val PORTADA_NEGRA = Color(0xFF0B0B0D)
+private val PORTADA_NEGRA = V4Paleta.Marfil.ink
 
 private enum class ModoDeEntrada { ENTRAR, CLAVE, CREAR }
 
@@ -281,9 +281,7 @@ private fun V4SeparadorO() {
 @Composable
 private fun V4BotonGoogle(onClick: () -> Unit, ocupado: Boolean, habilitado: Boolean) {
     val oscuro = LocalV4.current.oscuro
-    val fondo = if (oscuro) Color(0xFF131314) else Color.White
-    val borde = if (oscuro) Color(0xFF8E918F) else Color(0xFF747775)
-    val texto = if (oscuro) Color(0xFFE3E3E3) else Color(0xFF1F1F1F)
+    val (fondo, borde, texto) = coloresDelBotonDeGoogle(oscuro)
     Row(
         Modifier
             .fillMaxWidth()
@@ -359,9 +357,9 @@ private fun V4Portada(carteles: List<String>, compacta: Boolean, modifier: Modif
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
-                    0f to Color(0x99000000),
-                    0.40f to Color(0x80000000),
-                    0.72f to Color(0xE60B0B0D),
+                    0f to Color.Black.copy(alpha = 0.60f),
+                    0.40f to Color.Black.copy(alpha = 0.50f),
+                    0.72f to PORTADA_NEGRA.copy(alpha = 0.90f),
                     1f to PORTADA_NEGRA,
                 ),
             ),
