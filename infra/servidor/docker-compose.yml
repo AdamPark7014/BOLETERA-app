@@ -74,11 +74,14 @@ services:
       TRUST_PROXY: '1'
       BANORTE_ALLOW_UNSIGNED_WEBHOOK: 'false'
       POSTERS_DIR: /data/posters
+      # Arte automático de los eventos: en volumen, para que no se pierda en cada despliegue.
+      ART_DIR: /data/art
       # Los empresarios entran desde la misma oficina (una IP): 120/min se agotaba con la ficha abierta.
       THROTTLE_LIMIT: '600'
       THROTTLE_BURST_LIMIT: '40'
     volumes:
       - posters:/data/posters
+      - art:/data/art
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -167,6 +170,8 @@ volumes:
     name: blackticket-prueba_redis
   posters:
     name: blackticket-prueba_posters
+  art:
+    name: blackticket_art
 
 networks:
   interna:
