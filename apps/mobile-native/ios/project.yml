@@ -24,8 +24,9 @@ settings:
     SWIFT_VERSION: '5.0'
     IPHONEOS_DEPLOYMENT_TARGET: '17.0'
     # La versión real la inyecta el flujo de publicación; estos valores solo sirven para compilar.
-    MARKETING_VERSION: '1.0.0'
-    CURRENT_PROJECT_VERSION: '1'
+    # Última subida a TestFlight antes de esta: 1.0.0 (3). La siguiente es 1.1.0 (4): lo que se sube lo fija el flujo (`version` y `build`).
+    MARKETING_VERSION: '1.1.0'
+    CURRENT_PROJECT_VERSION: '4'
     # Direcciones del servidor: llegan a la app por Info.plist (`API_BASE_URL`, `WEB_BASE_URL`).
     # Para otro servidor: `xcodebuild ... API_BASE_URL=https://api.ejemplo.mx/api/v1 WEB_BASE_URL=https://ejemplo.mx`.
     # En el simulador `localhost` es el Mac que lo corre; en un iPhone real hay que poner la IP o el dominio.

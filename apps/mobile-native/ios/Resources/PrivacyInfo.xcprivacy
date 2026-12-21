@@ -16,6 +16,15 @@
                 <string>CA92.1</string>
             </array>
         </dict>
+        <!-- `ProcessInfo.systemUptime` (reloj monotónico de gestos del mapa y de la puerta): medir el tiempo entre dos eventos en el aparato. -->
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>35F9.1</string>
+            </array>
+        </dict>
     </array>
     <key>NSPrivacyCollectedDataTypes</key>
     <array>

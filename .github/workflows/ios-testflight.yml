@@ -23,9 +23,9 @@ on:
       version:
         description: "Versión de App Store (CFBundleShortVersionString)"
         required: true
-        default: "1.0.0"
+        default: "1.1.0"
       build:
-        description: "Número de build (CFBundleVersion). Vacío = número de ejecución del flujo"
+        description: "Número de build (CFBundleVersion). Vacío = número de ejecución del flujo (la última subida fue 1.0.0 build 3; la que sigue, 1.1.0 build 4)"
         required: false
         default: ""
       upload:
