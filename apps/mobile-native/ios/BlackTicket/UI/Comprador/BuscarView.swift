@@ -216,40 +216,19 @@ struct BuscarView: View {
             .background(piel.fondo)
     }
 
+    /// Teléfono vertical con el sistema v2: Buscar se ve en el sistema v4 (maquetas 10 y 11). iPad y teléfono acostado siguen igual.
+    private var usaV4: Bool { piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) }
+
     var body: some View {
         NavigationStack(path: $ruta) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Esp.m) {
-                    // Sin título «BUSCAR»: la barra de búsqueda de arriba ya lo dice (COMP-R3-05). Solo la pista, y solo en reposo.
-                    if modelo.fase == .reposo && !escribiendo {
-                        // Un renglón de ayuda que se lee: letra de cuerpo y tinta secundaria del sistema (antes gris diminuto, captura buscar).
-                        Text("Escribe como hablas: «rock este fin en CDMX, menos de $800»")
-                            .btRol(BtLetra.callout)
-                            .foregroundStyle(piel.bt.text2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    barraDeFiltros
-                    cuerpo
+            raiz
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
+                    CarteleraDestinoVista(destino: destino)
                 }
-                .padding(.horizontal, Esp.margen)
-                .padding(.top, Esp.s)
-                .padding(.bottom, Esp.xl)
-                .compradorAnchoLegible()
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .background(piel.fondo.ignoresSafeArea())
-            // Campo propio arriba (una sola equis, «Cancelar» como texto: COMP-R3-05 y COMP-R5-02). Sin barra de navegación,
-            // como Inicio y Boletos: lo que se desplaza no pasa por debajo del reloj.
-            .safeAreaInset(edge: .top, spacing: 0) { campoDeBusqueda }
-            .scrimBarraEstado()
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
-                CarteleraDestinoVista(destino: destino)
-            }
-            .sheet(isPresented: $verFiltros) {
-                CompradorHojaFiltros(filtros: $filtros, ciudades: modelo.ciudades)
-            }
+                .sheet(isPresented: $verFiltros) {
+                    CompradorHojaFiltros(filtros: $filtros, ciudades: modelo.ciudades)
+                }
         }
         .task(id: claveBusqueda) { await buscarAhora() }
         .task { await modelo.cargarCartelera(api: sesion.comprador) }
@@ -276,6 +255,44 @@ struct BuscarView: View {
             anunciar(nueva)
         }
         .sensoryFeedback(.selection, trigger: filtros)
+    }
+
+    @ViewBuilder
+    private var raiz: some View {
+        if usaV4 {
+            raizV4
+        } else {
+            raizDeSiempre
+        }
+    }
+
+    /// La pantalla de siempre (iPad, teléfono acostado y el sistema anterior).
+    private var raizDeSiempre: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Esp.m) {
+                // Sin título «BUSCAR»: la barra de búsqueda de arriba ya lo dice (COMP-R3-05). Solo la pista, y solo en reposo.
+                if modelo.fase == .reposo && !escribiendo {
+                    // Un renglón de ayuda que se lee: letra de cuerpo y tinta secundaria del sistema (antes gris diminuto, captura buscar).
+                    Text("Escribe como hablas: «rock este fin en CDMX, menos de $800»")
+                        .btRol(BtLetra.callout)
+                        .foregroundStyle(piel.bt.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                barraDeFiltros
+                cuerpo
+            }
+            .padding(.horizontal, Esp.margen)
+            .padding(.top, Esp.s)
+            .padding(.bottom, Esp.xl)
+            .compradorAnchoLegible()
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(piel.fondo.ignoresSafeArea())
+        // Campo propio arriba (una sola equis, «Cancelar» como texto: COMP-R3-05 y COMP-R5-02). Sin barra de navegación,
+        // como Inicio y Boletos: lo que se desplaza no pasa por debajo del reloj.
+        .safeAreaInset(edge: .top, spacing: 0) { campoDeBusqueda }
+        .scrimBarraEstado()
     }
 
     // MARK: Acciones
@@ -632,6 +649,334 @@ struct BuscarView: View {
                         eventos: busqueda.alternativas,
                         columnas: CompradorMedidas.columnas(panel: medidas.ancho)
                     )
+                }
+            }
+        }
+    }
+}
+
+// MARK: Buscar en el sistema v4 (maquetas 10 y 11)
+
+/// Solo la presentación del iPhone vertical: la búsqueda (inteligente con su caída a la normal), las sugerencias, los filtros, los
+/// recientes, los anuncios de VoiceOver y las rutas son los de arriba, sin cambios.
+extension BuscarView {
+    fileprivate var raizV4: some View {
+        let c: V4Colores = piel.v4
+        return ScrollView {
+            VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                cuerpoV4(c)
+            }
+            .padding(.top, V4Espacio.s2)
+            .padding(.bottom, V4Espacio.s8)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(c.bg.ignoresSafeArea())
+        // El título, el campo y los filtros quedan fijos arriba: lo que se desliza no pasa por debajo del reloj.
+        .safeAreaInset(edge: .top, spacing: 0) { cabeceraV4(c) }
+        .v4ScrimBarraEstado()
+        .environment(\.v4Tinte, V4Tinte(oscuro: c.oscuro))
+    }
+
+    // MARK: Cabecera fija
+
+    private func cabeceraV4(_ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            // Con el teclado el título cede su lugar: el campo y lo que sugiere necesitan el espacio.
+            if !campoEnfocado {
+                Text("Buscar")
+                    .v4(.titulo)
+                    .foregroundStyle(c.tx)
+                    .padding(.horizontal, V4Espacio.margen)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            V4BuscarCampo(texto: $texto, enfocado: $campoEnfocado) { enviar(texto) }
+                .padding(.horizontal, V4Espacio.margen)
+            if !escribiendo {
+                V4BarraDeFiltros(
+                    cantidad: filtros.activos,
+                    puestos: filtrosPuestosV4,
+                    entendidos: entendidosV4,
+                    alAbrir: { verFiltros = true },
+                    alQuitarTodo: {
+                        filtros = CompradorFiltros()
+                        categoria = nil
+                    }
+                )
+            }
+        }
+        .padding(.top, V4Espacio.s2)
+        .padding(.bottom, V4Espacio.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(c.bg)
+        .animation(.easeOut(duration: 0.15), value: campoEnfocado)
+    }
+
+    /// Cada filtro puesto (fecha, precio, ciudad) y la categoría elegida, con su × (tocar el chip lo quita; el botón «Filtros» los cambia).
+    private var filtrosPuestosV4: [V4FiltroPuesto] {
+        var lista: [V4FiltroPuesto] = []
+        if filtros.fecha != .cualquiera {
+            lista.append(
+                V4FiltroPuesto(
+                    id: "fecha", texto: filtros.fecha.etiqueta,
+                    etiquetaAccesible: "Quitar filtro: " + filtros.fecha.etiqueta, pistaAccesible: "Quita este filtro"
+                ) { filtros.fecha = .cualquiera })
+        }
+        if filtros.precio != .cualquiera {
+            lista.append(
+                V4FiltroPuesto(
+                    id: "precio", texto: filtros.precio.etiqueta,
+                    etiquetaAccesible: "Quitar filtro: " + filtros.precio.etiqueta, pistaAccesible: "Quita este filtro"
+                ) { filtros.precio = .cualquiera })
+        }
+        if let ciudad = filtros.ciudad {
+            lista.append(
+                V4FiltroPuesto(
+                    id: "ciudad", texto: ciudad,
+                    etiquetaAccesible: "Quitar filtro: " + ciudad, pistaAccesible: "Quita este filtro"
+                ) { filtros.ciudad = nil })
+        }
+        if let elegida = categoria {
+            let nombre: String = CategoriaEvento.nombre(elegida)
+            lista.append(
+                V4FiltroPuesto(
+                    id: "categoria", texto: nombre,
+                    etiquetaAccesible: "Quitar categoría: " + nombre, pistaAccesible: "Quita la categoría"
+                ) { categoria = nil })
+        }
+        return lista
+    }
+
+    /// Lo que la búsqueda entendió de la frase, con su × (quitarlo vuelve a buscar con lo que queda).
+    private var entendidosV4: [V4FiltroPuesto] {
+        guard case .entendida(let busqueda) = modelo.fase else { return [] }
+        return busqueda.chips.map { (chip: ChipBusqueda) -> V4FiltroPuesto in
+            V4FiltroPuesto(
+                id: chip.id, texto: chip.texto,
+                etiquetaAccesible: chip.etiquetaAccesible, pistaAccesible: chip.pistaAccesible
+            ) { quitar(chip, de: busqueda) }
+        }
+    }
+
+    // MARK: Cuerpo
+
+    @ViewBuilder
+    private func cuerpoV4(_ c: V4Colores) -> some View {
+        if escribiendo {
+            V4BuscarSugerencias(
+                escrito: escrito,
+                sugerencias: modelo.sugerencias,
+                cargando: modelo.sugiriendo,
+                alBuscar: { enviar(texto) },
+                alAbrirArtista: { (artista: SugerenciaArtista) in abrir(.artista(artista.slug), recordando: artista.name) },
+                alAbrirEvento: { (evento: SugerenciaEvento) in abrir(.evento(evento.slug), recordando: evento.title) },
+                alElegirRecinto: { (recinto: SugerenciaRecinto) in enviar(recinto.title) },
+                alElegirCiudad: { (ciudad: SugerenciaCiudad) in elegirCiudad(ciudad) }
+            )
+            .padding(.horizontal, V4Espacio.margen)
+        } else {
+            switch modelo.fase {
+            case .reposo:
+                reposoV4(c)
+            case .buscando:
+                buscandoV4(c)
+            case .fallo(let mensaje, let sinSenal):
+                EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: {
+                    Task { await buscarAhora() }
+                })
+                .padding(.horizontal, V4Espacio.margen)
+            case .resultados(let lista):
+                resultadosV4(CompradorLogica.aplicarFiltros(lista, filtros, ahora: Date()), sinFiltrar: lista.count, c)
+            case .entendida(let busqueda):
+                entendidaV4(busqueda, c)
+            }
+        }
+    }
+
+    /// Lo que se ofrece sin buscar: la pista, lo reciente, lo popular, las categorías y frases de prueba.
+    private func reposoV4(_ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Escribe como hablas:")
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx3)
+                Text("rock este fin en CDMX, menos de $800")
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, V4Espacio.margen)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Escribe como hablas: «rock este fin en CDMX, menos de $800»")
+            if !recientes.isEmpty {
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    V4TituloSeccion(titulo: "Recientes", accionTitulo: "Borrar") {
+                        CompradorRecientes.borrar()
+                        recientes = []
+                    }
+                    V4FrasesBuscar(frases: recientes, tipo: .recientes) { (frase: String) in enviar(frase) }
+                }
+                .padding(.horizontal, V4Espacio.margen)
+            }
+            VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                V4TituloSeccion(titulo: "Búsquedas populares")
+                CompradorFlujo {
+                    ForEach(BuscarLogica.populares, id: \.self) { (popular: String) in
+                        V4ChipPopular(texto: popular) { enviar(popular) }
+                    }
+                }
+            }
+            .padding(.horizontal, V4Espacio.margen)
+            VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                V4TituloSeccion(titulo: "Busca por categoría")
+                    .padding(.horizontal, V4Espacio.margen)
+                categoriasV4
+            }
+            VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                V4TituloSeccion(titulo: "Prueba buscando")
+                V4FrasesBuscar(frases: BuscarLogica.ejemplosDeFrase, tipo: .ejemplos) { (frase: String) in enviar(frase) }
+            }
+            .padding(.horizontal, V4Espacio.margen)
+        }
+    }
+
+    private var categoriasV4: some View {
+        V4CategoriasBuscar(
+            items: BuscarLogica.categoriasSugeridas.map { (clave: String) -> V4CategoriaItem in
+                V4CategoriaItem(clave: clave, modulo: V4Catalogos.categoria(clave))
+            },
+            seleccion: $categoria
+        )
+    }
+
+    /// Cargando: esqueleto y, si se espera a la búsqueda inteligente, lo que se está haciendo.
+    private func buscandoV4(_ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            if fraseEnviada != nil {
+                Text("Entendiendo tu búsqueda…")
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx2)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+            EsqueletoLista(filas: 4, alto: 134)
+        }
+        .padding(.horizontal, V4Espacio.margen)
+        // Contenedor con identificador: así el capturador ve el «Cargando» de Buscar sin tocar `EsqueletoLista` (Comun).
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(CargandoRonda8.buscar)
+    }
+
+    // MARK: Resultados
+
+    /// Lo que se buscó y cuántos hay, en una línea; con letra grande, uno debajo del otro (nada se corta).
+    private func cabeceraV4Resultados(titulo: String, cuantos: String, _ c: V4Colores) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
+                Text(titulo)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(1)
+                Spacer(minLength: V4Espacio.s3)
+                Text(cuantos)
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx3)
+                    .lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titulo)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(cuantos)
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx3)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private func resultadosV4(_ lista: [EventoCatalogo], sinFiltrar: Int, _ c: V4Colores) -> some View {
+        if lista.isEmpty {
+            sinResultadosV4(
+                titulo: sinFiltrar > 0 && filtros.activos > 0
+                    ? "Ningún evento con esos filtros"
+                    : BuscarLogica.mensajeSinResultados(texto: texto, categoria: categoria),
+                detalle: sinFiltrar > 0 && filtros.activos > 0
+                    ? "Quita un filtro o prueba con otra fecha."
+                    : "Prueba con otra palabra, una ciudad o una categoría.",
+                c
+            )
+        } else {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                cabeceraV4Resultados(
+                    titulo: BuscarLogica.tituloResultados(texto: texto, categoria: categoria),
+                    cuantos: BuscarLogica.textoResultados(lista.count), c
+                )
+                V4ListaDeResultados(eventos: lista)
+            }
+            .padding(.horizontal, V4Espacio.margen)
+        }
+    }
+
+    /// Sin nada que enseñar: una frase y una acción; con los filtros quitados, las categorías para seguir.
+    private func sinResultadosV4(titulo: String, detalle: String, _ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+            V4Vacio(
+                glifo: "magnifying-glass", titulo: titulo, detalle: detalle,
+                accionTitulo: quitarFiltros == nil ? nil : "Quitar filtros", accion: quitarFiltros
+            )
+            .padding(.horizontal, V4Espacio.margen)
+            if filtros.activos == 0 {
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    V4TituloSeccion(titulo: "Busca por categoría")
+                        .padding(.horizontal, V4Espacio.margen)
+                    categoriasV4
+                }
+            }
+        }
+    }
+
+    /// Lo que entendió la búsqueda inteligente (sus chips van arriba, junto a los filtros), los resultados y, si no hay nada exacto,
+    /// los parecidos.
+    @ViewBuilder
+    private func entendidaV4(_ busqueda: BusquedaEntendida, _ c: V4Colores) -> some View {
+        let filtradas: [EventoCatalogo] = CompradorLogica.aplicarFiltros(busqueda.resultados, filtros, ahora: Date())
+        if !filtradas.isEmpty {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                cabeceraV4Resultados(
+                    titulo: BuscarLogica.tituloResultados(texto: texto, categoria: categoria),
+                    cuantos: BuscarLogica.textoResultados(filtradas.count), c
+                )
+                V4ListaDeResultados(eventos: filtradas)
+            }
+            .padding(.horizontal, V4Espacio.margen)
+        } else {
+            let soloParecidos: Bool = busqueda.resultados.isEmpty && !busqueda.alternativas.isEmpty
+            VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                sinResultadosV4(
+                    titulo: !busqueda.resultados.isEmpty && filtros.activos > 0
+                        ? "Ningún evento con esos filtros"
+                        : (soloParecidos
+                            ? BuscarLogica.mensajeSoloParecidos(texto: texto)
+                            : BuscarLogica.mensajeSinResultados(texto: texto, categoria: categoria)),
+                    detalle: !busqueda.resultados.isEmpty && filtros.activos > 0
+                        ? "Quita un filtro o prueba con otra fecha."
+                        : (soloParecidos
+                            ? "Mira los eventos parecidos de abajo."
+                            : (busqueda.chips.isEmpty
+                                ? "Prueba con otra palabra, una ciudad o una categoría."
+                                : "Quita alguno de los filtros de arriba o prueba con otras palabras.")),
+                    c
+                )
+                if soloParecidos {
+                    VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                        V4TituloSeccion(titulo: "Esto hay cerca")
+                        V4ListaDeResultados(eventos: busqueda.alternativas)
+                    }
+                    .padding(.horizontal, V4Espacio.margen)
                 }
             }
         }

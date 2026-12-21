@@ -21,6 +21,46 @@ extension CapturasUITests {
         v4EventoSinMapa()
         cerrarHojasAbiertas()
         v4EventoConMapa()
+        cerrarHojasAbiertas()
+        v4Buscar()
+    }
+
+    /// Buscar (maquetas 10 y 11): el reposo (recientes, populares, categorías y frases de prueba), los resultados de una palabra y lo que la
+    /// búsqueda entiende de una frase («Lo que entendí» con sus chips). Solo se busca; nada se compra.
+    private func v4Buscar() {
+        guard irAPestana("Buscar") else {
+            omitir("v4-buscar: no se encontró la pestaña Buscar")
+            return
+        }
+        pausa(1.5)
+        capturar("v4-buscar", nota: "reposo: pista, recientes, populares, categorías y frases de prueba")
+        desplazar(1)
+        capturarSiCambio("v4-buscar-abajo", motivo: "Buscar cabe entero en esta pantalla")
+        subirAlInicio()
+        guard buscarEnComprador("indie") else {
+            omitir("v4-buscar-resultados: no se encontró el campo de búsqueda")
+            return
+        }
+        pausa(2.5)
+        capturar("v4-buscar-resultados", nota: "tarjetas con cartel, categoría, cuándo, dónde y precio")
+        desplazar(1)
+        capturarSiCambio("v4-buscar-resultados-abajo", motivo: "los resultados caben en una pantalla")
+        subirAlInicio()
+        cerrarTeclado()
+        if buscarEnComprador("concierto barato menos de 1000") {
+            if buscar([porEtiqueta("Lo que entendí")], timeout: 12) != nil {
+                pausa(1)
+                capturar("v4-buscar-entendido", nota: "Filtros y los chips de lo que la búsqueda entendió, con su ×")
+            } else {
+                omitir("v4-buscar-entendido: la frase «concierto barato menos de 1000» no mostró «Lo que entendí»")
+                volcar("sin-chips-v4")
+            }
+            cerrarTeclado()
+        }
+        // El buscador queda limpio y se regresa a Inicio.
+        _ = buscarEnComprador("")
+        cerrarTeclado()
+        _ = irAPestana("Inicio")
     }
 
     /// Inicio con boleto (pantalla 47): la tarjeta con la cuenta regresiva y «Abrir QR», y a dónde lleva «Abrir QR» (directo al QR del primer
