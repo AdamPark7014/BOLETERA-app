@@ -1,6 +1,5 @@
 package mx.boletera.mobile.ui.comprador
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,23 +20,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,32 +39,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import mx.boletera.mobile.data.conPunto
 import mx.boletera.mobile.data.detalleDeError
 import mx.boletera.mobile.ui.BtLetra
 import mx.boletera.mobile.ui.BtRadio
-import mx.boletera.mobile.ui.BtTemas
-import mx.boletera.mobile.ui.IconosDeEstadoClaros
 import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.BotonBT
-import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.EleccionBT
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.OpcionHoja
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Tipo
@@ -78,12 +62,16 @@ import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
 
 /**
- * Inicio del comprador, v2 (SISTEMA-V2 §5.1): UN héroe a sangre con el cartel, el sobretítulo de la fecha en oro, el nombre
- * del evento, «desde $…» en blanco y UN botón dorado «Ver boletos»; debajo los chips y los carriles de carteles 3:4.
- * Ya no hay saludo, eslogan, avatar ni buscador duplicado (la lupa de cristal abre Buscar, y Perfil vive en la barra).
- * Con el teléfono horizontal: el héroe a la izquierda y los carriles a la derecha.
+ * Inicio del comprador (maqueta 01, aprobada el 20-12-2026): arriba la ciudad y la lupa; un solo evento principal (la foto
+ * aparte y el texto debajo, con UN botón dorado «Ver boletos»); las fichas de filtro (Todo, Esta semana, categorías y
+ * Guardados) y una lista plana de eventos. Sin carruseles ni pósters recortados.
  *
- * `nombre`, `correo`, `onDictado` y `onPerfil` se conservan en la firma por compatibilidad con quien llama; ya no se pintan.
+ * Lo que dejó de verse queda a un toque: «Tus guardados» es la ficha «Guardados», «Ver todo» es Buscar (la lupa) y el
+ * atajo «Tu boleto de hoy» sigue arriba del evento principal. Con el teléfono horizontal: el evento principal a la
+ * izquierda y las fichas con la lista a la derecha.
+ *
+ * `nombre`, `correo`, `onDictado`, `onPerfil` y `onVerGuardados` se conservan en la firma por compatibilidad con quien
+ * llama; ya no se pintan (Perfil vive en la barra y Guardados es una ficha).
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -109,40 +97,43 @@ fun InicioScreen(
     onVerBoletos: () -> Unit = {},
     /** Eventos que la persona guardó con el corazón de la ficha. */
     guardados: Set<String> = emptySet(),
-    /** «Ver todo» de «Tus guardados»: abre la lista completa. */
+    /** Antes abría la lista completa desde «Tus guardados»; ahora la ficha «Guardados» filtra aquí mismo. */
     onVerGuardados: (() -> Unit)? = null,
-    /** El corazón de cada tarjeta: guarda o quita el evento de la cuenta. */
+    /** El corazón vive en la ficha del evento; se conserva en la firma. */
     onGuardar: (EventoCard) -> Unit = {},
     /** El error fue falta de señal (y no un error del servidor): el título lo dice. */
     sinSenal: Boolean = false,
 ) {
-    // null = Todos; «semana»; o una categoría (MUSIC…). Un solo chip activo a la vez.
+    // null = Todo; «semana»; «guardados»; o una categoría (MUSIC…). Una sola ficha activa a la vez.
     var seleccion by rememberSaveable { mutableStateOf<String?>(null) }
     var verCiudades by remember { mutableStateOf(false) }
 
     val enCiudad = remember(eventos, ciudad) { filtrar(eventos, FiltroInicio(ciudad = ciudad), ahora) }
     val categorias = remember(enCiudad) { Categorias.presentes(enCiudad) }
-    // Si la ciudad cambia y el chip elegido ya no existe ahí, se suelta.
-    val seleccionActiva = seleccion?.takeIf { s -> s == SEMANA || categorias.any { it.equals(s, ignoreCase = true) } }
+    val delGuardado = remember(enCiudad, guardados) { enCiudad.filter { it.id in guardados } }
+    // Si la ciudad cambia y la ficha elegida ya no existe ahí, se suelta.
+    val seleccionActiva = seleccion?.takeIf { s ->
+        s == SEMANA || (s == GUARDADOS && delGuardado.isNotEmpty()) || categorias.any { it.equals(s, ignoreCase = true) }
+    }
     val filtro = FiltroInicio(
         ciudad = ciudad,
         estaSemana = seleccionActiva == SEMANA,
-        categoria = seleccionActiva?.takeIf { it != SEMANA },
+        categoria = seleccionActiva?.takeIf { it != SEMANA && it != GUARDADOS },
     )
-    val destacados = remember(enCiudad) { elegirDestacados(enCiudad) }
-    val ids = remember(destacados) { destacados.map { it.id }.toSet() }
-    val carriles = remember(enCiudad, ahora, ids) { armarCarriles(enCiudad, ahora, ids) }
+    val principal = remember(enCiudad) { elegirDestacados(enCiudad, 1).firstOrNull() }
     val filtrados = remember(eventos, filtro, ahora) { filtrar(eventos, filtro, ahora) }
-    val delGuardado = remember(enCiudad, guardados) { enCiudad.filter { it.id in guardados } }
+    // El evento principal ya está arriba: no se repite en la lista.
+    val lista = remember(filtrados, delGuardado, seleccionActiva, principal) {
+        (if (seleccionActiva == GUARDADOS) delGuardado else filtrados).filter { it.id != principal?.id }
+    }
 
-    // Lo que va debajo del héroe: chips, carriles y estados. Igual en vertical y en horizontal.
-    val cuerpo: LazyListScope.(Int) -> Unit = { columnas ->
+    // Lo que va debajo del evento principal: fichas, lista y estados. Igual en vertical y en horizontal.
+    val abajo: LazyListScope.(Int) -> Unit = { columnas ->
         when {
-            cargando && eventos.isEmpty() -> {
-                item { EsqueletoCarril() }
-                item { EsqueletoCarril() }
+            cargando && eventos.isEmpty() -> item(key = "esqueleto") {
+                EsqueletoFilas(4, Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.M))
             }
-            error != null && eventos.isEmpty() -> item {
+            error != null && eventos.isEmpty() -> item(key = "error") {
                 MensajeEstado(
                     titulo = if (sinSenal) "Sin señal" else "No pudimos cargar la cartelera",
                     // Una frase completa con su punto; nunca el cuerpo crudo del servidor pegado a la siguiente frase.
@@ -154,7 +145,7 @@ fun InicioScreen(
                     onBotonExtra = onVerBoletos,
                 )
             }
-            eventos.isEmpty() -> item {
+            eventos.isEmpty() -> item(key = "vacio") {
                 MensajeEstado(
                     titulo = "Todavía no hay eventos",
                     detalle = "Cuando se publique la cartelera la verás aquí. Vuelve en un momento.",
@@ -164,50 +155,50 @@ fun InicioScreen(
                 )
             }
             else -> {
-                item {
-                    Filtros(
+                item(key = "fichas") {
+                    Fichas(
                         seleccion = seleccionActiva,
                         categorias = categorias,
+                        hayGuardados = delGuardado.isNotEmpty(),
                         onElegir = { clave -> seleccion = if (seleccionActiva.equals(clave, true)) null else clave },
+                        onTodo = { seleccion = null },
                     )
                 }
-                if (seleccionActiva != null) {
-                    item { EncabezadoSeccion(tituloCarrusel(filtro), onVerTodo = onBuscar) }
-                    if (filtrados.isEmpty()) {
-                        item {
-                            MensajeEstado(
-                                titulo = "Nada por aquí",
-                                detalle = buildString {
-                                    append("No hay eventos")
-                                    if (seleccionActiva == SEMANA) append(" esta semana")
-                                    else append(" de ${Categorias.etiqueta(seleccionActiva).lowercase()}")
-                                    if (ciudad != null) append(" en $ciudad")
-                                    append(". Prueba con otro filtro.")
-                                },
-                                modifier = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
-                                boton = "Quitar filtros",
-                                onBoton = { seleccion = null },
-                            )
-                        }
-                    } else {
-                        // Una columna en teléfono; dos o tres en tableta: las filas no se estiran a 700 dp.
-                        filasEnColumnas(filtrados, columnas, clave = { it.id }) { e -> FilaEvento(e) { onAbrirEvento(e) } }
+                if (lista.isEmpty()) {
+                    if (seleccionActiva != null) item(key = "nada") {
+                        MensajeEstado(
+                            titulo = "Nada más por aquí",
+                            detalle = detalleSinEventos(seleccionActiva, ciudad),
+                            modifier = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
+                            boton = "Quitar filtros",
+                            onBoton = { seleccion = null },
+                        )
                     }
                 } else {
-                    if (delGuardado.isNotEmpty()) {
-                        item { EncabezadoSeccion("Tus guardados", onVerTodo = onVerGuardados) }
-                        item { CarruselEventos(delGuardado, onAbrirEvento, guardados = guardados, onGuardar = onGuardar) }
-                    }
-                    carriles.forEach { carril ->
-                        item(key = "c-" + carril.clave) { EncabezadoSeccion(carril.titulo, onVerTodo = onBuscar) }
-                        item(key = "r-" + carril.clave) { CarruselEventos(carril.eventos, onAbrirEvento, guardados = guardados, onGuardar = onGuardar) }
+                    // Una columna en teléfono; dos o tres en tableta: las filas no se estiran a 700 dp.
+                    filasEnColumnas(lista, columnas, clave = { it.id }, prefijo = "e", separacion = Esp.L, aireVertical = 0.dp) { e ->
+                        FilaPlana(e, conLinea = lista.indexOf(e) >= columnas) { onAbrirEvento(e) }
                     }
                 }
             }
         }
     }
 
-    val escala = escalaDeLetra()
+    // Lo que va arriba: la barra, el atajo del día y el evento principal (o su esqueleto).
+    val arribaDeTodo: LazyListScope.() -> Unit = {
+        item(key = "barra") { BarraDeInicio(ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar) }
+        if (boletosHoy.isNotEmpty()) item(key = "hoy") { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
+        if (cargando && eventos.isEmpty()) {
+            item(key = "principal-esqueleto") {
+                CajaEsqueleto(Modifier.padding(horizontal = Adaptable.Margen).fillMaxWidth().height(340.dp), radio = BtRadio.Lg)
+            }
+        } else if (principal != null) {
+            item(key = "principal") {
+                EventoPrincipal(principal, ahora, onClick = { onAbrirEvento(principal) }, modifier = Modifier.padding(horizontal = Adaptable.Margen))
+            }
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(Marca.Fondo)) {
         // El ancho decide el diseño, no solo la orientación: la tableta vertical también reparte en columnas.
         val anchoUtil = minOf(maxWidth, Adaptable.AnchoContenido)
@@ -216,55 +207,21 @@ fun InicioScreen(
         ContenidoCentrado {
             if (dosPaneles) {
                 Row(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(0.46f).fillMaxHeight()) {
-                        if (cargando && eventos.isEmpty()) {
-                            CajaEsqueleto(Modifier.fillMaxSize(), radio = 0.dp)
-                        } else if (destacados.isNotEmpty()) {
-                            Heroe(
-                                destacados, ahora, ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar,
-                                onAbrir = onAbrirEvento, modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            ControlesDeCristal(ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar)
-                        }
-                    }
-                    IconosDeEstadoClaros(true)
+                    LazyColumn(
+                        Modifier.weight(0.46f).fillMaxHeight(),
+                        contentPadding = PaddingValues(top = arriba, bottom = Esp.L),
+                    ) { arribaDeTodo() }
                     val columnas = Adaptable.columnasLista((anchoUtil * 0.54f).value)
                     LazyColumn(
                         Modifier.weight(0.54f).fillMaxHeight(),
-                        contentPadding = PaddingValues(top = arriba, bottom = Esp.L),
-                    ) {
-                        if (boletosHoy.isNotEmpty()) item { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
-                        cuerpo(columnas)
-                    }
+                        contentPadding = PaddingValues(top = arriba + Esp.S, bottom = Esp.L),
+                    ) { abajo(columnas) }
                 }
             } else {
                 val columnas = Adaptable.columnasLista(anchoUtil.value)
-                // El héroe nunca pasa del 55 % del alto: con letra 2.0 llenaba la pantalla y dejaba el precio y el botón
-                // bajo el pliegue. Su letra tiene el mismo tope de 1.3 que la barra; el detalle completo está en la ficha.
-                val altoHeroe = minOf(
-                    380.dp + arriba + 120.dp * (minOf(escala, 1.3f) - 1f),
-                    maxHeight * 0.58f,
-                ).coerceAtLeast(300.dp + arriba)
-                val lista = rememberLazyListState()
-                // El héroe es una foto oscura bajo la barra de estado: sus íconos van claros hasta que el héroe sube y sale.
-                val heroeBajoLaBarra by remember { derivedStateOf { lista.firstVisibleItemIndex == 0 && lista.firstVisibleItemScrollOffset < 700 } }
-                IconosDeEstadoClaros(heroeBajoLaBarra)
-                LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = Esp.L)) {
-                    if (cargando && eventos.isEmpty()) {
-                        item { CajaEsqueleto(Modifier.fillMaxWidth().height(altoHeroe), radio = 0.dp) }
-                    } else if (destacados.isNotEmpty()) {
-                        item {
-                            Heroe(
-                                destacados, ahora, ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar,
-                                onAbrir = onAbrirEvento, modifier = Modifier.fillMaxWidth().height(altoHeroe),
-                            )
-                        }
-                    } else {
-                        item { Box(Modifier.fillMaxWidth().height(Esp.XXL + arriba)) { ControlesDeCristal(ciudad, { verCiudades = true }, onBuscar) } }
-                    }
-                    if (boletosHoy.isNotEmpty()) item { TarjetaBoletoHoy(boletosHoy, onAbrirBoleto) }
-                    cuerpo(columnas)
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = arriba, bottom = Esp.L)) {
+                    arribaDeTodo()
+                    abajo(columnas)
                 }
             }
         }
@@ -287,189 +244,191 @@ fun InicioScreen(
 }
 
 private const val SEMANA = "semana"
+private const val GUARDADOS = "guardados"
 
-/* ── Héroe a sangre ── */
+private fun detalleSinEventos(seleccion: String, ciudad: String?): String = buildString {
+    append("No hay más eventos")
+    when (seleccion) {
+        SEMANA -> append(" esta semana")
+        GUARDADOS -> append(" guardados")
+        else -> append(" de ${Categorias.etiqueta(seleccion).lowercase()}")
+    }
+    if (ciudad != null) append(" en $ciudad")
+    append(". Prueba con otra ficha.")
+}
 
-/**
- * La ciudad (píldora de cristal) y la lupa (círculo de cristal) que flotan sobre el cartel. Son lo único que queda arriba:
- * 48 dp de zona táctil, letra acotada a 1.3.
- */
+/* ── Barra: ciudad y lupa ── */
+
+/** La ciudad (toca para cambiarla) y la lupa que abre Buscar: lo único fijo arriba. 48 dp de zona táctil. */
 @Composable
-private fun ControlesDeCristal(ciudad: String?, onCiudad: () -> Unit, onBuscar: () -> Unit, modifier: Modifier = Modifier) = ConLetraAcotada {
-    val cristal = Color.Black.copy(alpha = 0.42f)
-    val filo = Color.White.copy(alpha = 0.14f)
+private fun BarraDeInicio(ciudad: String?, onCiudad: () -> Unit, onBuscar: () -> Unit) {
+    val bt = LocalBt.current
     Row(
-        modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Adaptable.Margen, vertical = Esp.S),
+        Modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen, vertical = Esp.S),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(Esp.S),
     ) {
         Row(
             Modifier
+                .weight(1f)
                 .heightIn(min = Alto.Toque)
                 .clip(RoundedCornerShape(BtRadio.Pill))
-                .background(cristal)
-                .border(1.dp, filo, RoundedCornerShape(BtRadio.Pill))
-                .clickable(role = Role.Button, onClickLabel = "Elegir ciudad", onClick = onCiudad)
-                .padding(horizontal = Esp.M, vertical = Esp.S),
+                .clickable(role = Role.Button, onClickLabel = "Elegir ciudad", onClick = onCiudad),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Ph.MapPin, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(Esp.Mini + 2.dp))
             Text(
                 ciudad ?: "Todas las ciudades",
-                color = Color.White,
-                style = Tipo.Secundario.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                color = bt.text1,
+                style = BtLetra.Subhead.estilo,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 200.dp),
+                modifier = Modifier.weight(1f, fill = false).semantics { heading() },
             )
             Spacer(Modifier.width(Esp.Mini))
-            Icon(Ph.CaretDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(Ph.CaretDown, contentDescription = null, tint = bt.text2, modifier = Modifier.size(20.dp))
         }
         Box(
             Modifier
                 .size(Alto.Toque)
                 .clip(CircleShape)
-                .background(cristal)
-                .border(1.dp, filo, CircleShape)
+                .background(bt.surface2)
+                .border(1.dp, bt.line, CircleShape)
                 .clickable(role = Role.Button, onClickLabel = "Buscar eventos", onClick = onBuscar),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Ph.MagnifyingGlass, contentDescription = "Buscar eventos", tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(Ph.MagnifyingGlass, contentDescription = "Buscar eventos", tint = bt.text1, modifier = Modifier.size(22.dp))
         }
     }
 }
 
-/**
- * El héroe: de 3 a 5 destacados que se pasan con el dedo (segmentos de 20×3 abajo a la izquierda). Cada página es el cartel a
- * sangre con un velo que baja a negro profundo: en Noche se funde con el fondo; en Marfil termina en esquinas de 28.
- */
-@OptIn(ExperimentalFoundationApi::class)
+/* ── Evento principal: la foto aparte y el texto debajo ── */
+
+/** «HOY · 8:00 P. M.», «MAÑANA · 8:00 P. M.» o «SÁB 26 DIC · 8:00 P. M.»; con aviso de venta o agotado va delante. */
+internal fun sobretituloDeEvento(e: EventoCard, ahora: Long): String {
+    val urgencia = etiquetaUrgencia(e, ahora)
+    val hora = horaDe(e.inicio)
+    val palabra = urgencia?.substringBefore(' ')?.takeIf { it == "Hoy" || it == "Mañana" }
+    val aviso = urgencia?.takeIf { palabra == null && it != "Esta semana" }
+    val partes = if (palabra != null) listOf(palabra, hora) else listOf(aviso, diaLargo(e.inicio), hora)
+    return partes.filter { !it.isNullOrBlank() }.joinToString(" · ").uppercase()
+}
+
 @Composable
-private fun Heroe(
-    destacados: List<EventoCard>,
-    ahora: Long,
-    ciudad: String?,
-    onCiudad: () -> Unit,
-    onBuscar: () -> Unit,
-    onAbrir: (EventoCard) -> Unit,
-    modifier: Modifier,
-) {
+private fun EventoPrincipal(e: EventoCard, ahora: Long, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val bt = LocalBt.current
-    val estado = rememberPagerState(pageCount = { destacados.size })
-    val forma = if (bt.oscuro) RoundedCornerShape(0.dp) else RoundedCornerShape(bottomStart = BtRadio.Xl, bottomEnd = BtRadio.Xl)
-    Box(modifier.clip(forma)) {
-        HorizontalPager(state = estado, modifier = Modifier.fillMaxSize()) { i ->
-            PaginaHero(destacados[i], ahora, difuminarAlFondo = bt.oscuro) { onAbrir(destacados[i]) }
+    val forma = RoundedCornerShape(BtRadio.Lg)
+    val grande = letraGrande()
+    val tinta = remember(e.id, e.categoria) { tintaDeEvento(e.categoria, e.id) }
+    val cuando = sobretituloDeEvento(e, ahora)
+    val lugar = listOfNotNull(
+        lugarDeTarjeta(e),
+        e.ciudad?.takeIf { c -> c.isNotBlank() && e.fechas <= 1 && e.recinto?.contains(c, ignoreCase = true) != true },
+    ).joinToString(" · ")
+    val textoBoton = if (e.agotado) "Ver evento" else "Ver boletos"
+    val precioBloque: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
+            if (e.agotado) {
+                Text("Agotado", color = bt.warn, style = BtLetra.BodyStrong.estilo)
+            } else e.precioDesde?.let {
+                Text("desde", color = bt.text2, style = BtLetra.Caption.estilo)
+                Text(precio(it), color = bt.text1, style = BtLetra.Figure.estilo.tnum(), maxLines = 2)
+            }
         }
-        ControlesDeCristal(ciudad, onCiudad, onBuscar, Modifier.align(Alignment.TopCenter))
-        if (destacados.size > 1) {
-            Row(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = Adaptable.Margen, bottom = Esp.S + Esp.Mini)
-                    .semantics { contentDescription = "Destacado ${estado.currentPage + 1} de ${destacados.size}" },
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(destacados.size) { i ->
-                    Box(
-                        Modifier
-                            .width(20.dp)
-                            .height(3.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = if (i == estado.currentPage) 1f else 0.30f)),
-                    )
+    }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(bt.surface1)
+            .border(1.dp, bt.hairline, forma)
+            .clickable(role = Role.Button, onClickLabel = "Ver el evento", onClick = onClick),
+    ) {
+        // La foto va entera y aparte: nada de letra encima de ella.
+        CartelEvento(e.imagen, tinta, Modifier.fillMaxWidth().aspectRatio(2.05f), anchoPx = 1000, titulo = e.titulo)
+        Column(Modifier.fillMaxWidth().padding(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            if (cuando.isNotEmpty()) Text(cuando, color = bt.goldText, style = BtLetra.Overline.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                e.titulo.uppercase(),
+                color = bt.text1,
+                style = BtLetra.Hero.estilo,
+                maxLines = if (grande) 4 else 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (lugar.isNotEmpty()) Text(lugar, color = bt.text2, style = BtLetra.Callout.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (grande) {
+                precioBloque(Modifier.fillMaxWidth().padding(top = Esp.S))
+                BotonBT(textoBoton, onClick, Modifier.padding(top = Esp.Mini))
+            } else {
+                Row(Modifier.fillMaxWidth().padding(top = Esp.S), verticalAlignment = Alignment.Bottom) {
+                    precioBloque(Modifier.weight(1f))
+                    BotonBT(textoBoton, onClick, anchoCompleto = false, modifier = Modifier.widthIn(min = 148.dp))
                 }
             }
         }
     }
 }
 
+/* ── Fichas de filtro y lista plana ── */
+
 @Composable
-private fun PaginaHero(evento: EventoCard, ahora: Long, difuminarAlFondo: Boolean, onClick: () -> Unit) {
-    // El héroe va sobre un cartel: su letra es la de Noche en los dos temas.
-    val n = BtTemas.Noche
-    val tinta = remember(evento.id, evento.categoria) { tintaDeEvento(evento.categoria, evento.id) }
-    val urgencia = etiquetaUrgencia(evento, ahora)
-    val resumen = "${evento.titulo}. ${lineaDestacado(evento)}"
-    val fondo = n.canvas
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clickable(role = Role.Button, onClickLabel = "Ver el evento", onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = resumen },
+private fun Fichas(seleccion: String?, categorias: List<String>, hayGuardados: Boolean, onElegir: (String) -> Unit, onTodo: () -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = Adaptable.Margen),
+        horizontalArrangement = Arrangement.spacedBy(Esp.S),
+        modifier = Modifier.padding(top = Esp.M),
     ) {
-        CartelEvento(evento.imagen, tinta, Modifier.fillMaxSize(), anchoPx = 1000, titulo = evento.titulo)
-        // Velo de SISTEMA-V2: oscuro arriba (para la ciudad y la lupa) y casi negro desde la mitad (para el título y el precio).
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to fondo.copy(alpha = 0.62f),
-                        0.20f to fondo.copy(alpha = 0f),
-                        0.36f to fondo.copy(alpha = 0.18f),
-                        0.46f to fondo.copy(alpha = 0.58f),
-                        0.58f to fondo.copy(alpha = 0.88f),
-                        0.72f to fondo.copy(alpha = 0.96f),
-                        1f to fondo.copy(alpha = if (difuminarAlFondo) 1f else 0.94f),
-                    ),
-                ),
-            ),
-        )
-        ConLetraAcotada {
-            val grande = letraGrande()
-            Column(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = Adaptable.Margen, end = Adaptable.Margen, bottom = Esp.XL),
-                verticalArrangement = Arrangement.spacedBy(Esp.S),
-            ) {
-                val cuando = buildAnnotatedString {
-                    // «MAÑANA · DOM 20 DIC · 8:00 p. m.»: la urgencia en ámbar, la fecha en oro y la hora tal cual (no en mayúsculas).
-                    val hora = horaDe(evento.inicio)
-                    val palabra = urgencia?.substringBefore(' ')?.takeIf { it == "Hoy" || it == "Mañana" }
-                    val aviso = if (palabra != null) palabra else urgencia
-                    if (aviso != null) {
-                        withStyle(SpanStyle(color = n.warn)) { append(aviso.uppercase()) }
-                        append(" · ")
-                    }
-                    append(diaLargo(evento.inicio).uppercase())
-                    if (hora.isNotEmpty()) append(" · $hora")
-                }
-                Text(cuando, color = n.gold, style = BtLetra.Overline.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    evento.titulo.uppercase(),
-                    color = n.text1,
-                    style = BtLetra.Hero.estilo,
-                    maxLines = if (grande) 4 else 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                lugarDeTarjeta(evento)?.let {
-                    Text(it, color = n.text2, style = BtLetra.Callout.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                val precioBloque: @Composable (Modifier) -> Unit = { m ->
-                    Column(m) {
-                        if (evento.agotado) {
-                            Text("Agotado", color = n.warn, style = BtLetra.BodyStrong.estilo)
-                        } else evento.precioDesde?.let {
-                            Text("desde", color = n.text2, style = BtLetra.Caption.estilo)
-                            Text(precio(it), color = n.text1, style = BtLetra.Subhead.estilo.copy(fontFamily = BtLetra.Figure.estilo.fontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontFeatureSettings = "tnum"), maxLines = 2)
-                        }
-                    }
-                }
-                val textoBoton = if (evento.agotado) "Ver evento" else "Ver boletos"
-                // El héroe es siempre una foto oscura: su botón es el dorado de Noche también en Marfil (el de tinta se perdería en la foto).
-                if (grande) {
-                    precioBloque(Modifier.fillMaxWidth())
-                    CompositionLocalProvider(LocalBt provides BtTemas.Noche) { BotonBT(textoBoton, onClick, Modifier.padding(top = Esp.Mini)) }
-                } else {
-                    Row(Modifier.fillMaxWidth().padding(top = Esp.Mini), verticalAlignment = Alignment.Bottom) {
-                        precioBloque(Modifier.weight(1f))
-                        CompositionLocalProvider(LocalBt provides BtTemas.Noche) {
-                            BotonBT(textoBoton, onClick, anchoCompleto = false, modifier = Modifier.widthIn(min = 148.dp))
-                        }
-                    }
-                }
+        item { ChipBT("Todo", seleccion == null, onTodo) }
+        item { ChipBT("Esta semana", seleccion == SEMANA, { onElegir(SEMANA) }) }
+        items(categorias, key = { it }) { clave ->
+            ChipBT(Categorias.etiqueta(clave), seleccion.equals(clave, ignoreCase = true), { onElegir(clave) })
+        }
+        if (hayGuardados) item { ChipBT("Guardados", seleccion == GUARDADOS, { onElegir(GUARDADOS) }) }
+    }
+}
+
+/** Una fila de la lista: foto cuadrada, título, «Vie 25 dic · Arena Monterrey» y «desde $480.00» a la derecha; una sola capa con línea de 1 px. */
+@Composable
+private fun FilaPlana(e: EventoCard, conLinea: Boolean, onClick: () -> Unit) {
+    val bt = LocalBt.current
+    val grande = letraGrande()
+    val tinta = remember(e.id, e.categoria) { tintaDeEvento(e.categoria, e.id) }
+    val sub = listOfNotNull(diaLargo(e.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClickLabel = "Ver ${e.titulo}", onClick = onClick),
+    ) {
+        if (conLinea) Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = Esp.S + Esp.Mini),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CartelEvento(e.imagen, tinta, Modifier.size(56.dp).clip(RoundedCornerShape(BtRadio.Sm)), anchoPx = 240)
+            Spacer(Modifier.width(Esp.M - Esp.Mini))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Esp.Mini / 2)) {
+                Text(e.titulo, color = bt.text1, style = BtLetra.BodyStrong.estilo, maxLines = if (grande) 3 else 2, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotEmpty()) Text(sub, color = bt.text2, style = BtLetra.Callout.estilo, maxLines = if (grande) 3 else 2, overflow = TextOverflow.Ellipsis)
+                // Con letra grande el precio baja debajo del texto: no aprieta el título a una columna angosta.
+                if (grande) PrecioDeFila(e, Alignment.Start)
             }
+            if (!grande) {
+                Spacer(Modifier.width(Esp.S + Esp.Mini))
+                PrecioDeFila(e, Alignment.End)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrecioDeFila(e: EventoCard, alineacion: Alignment.Horizontal) {
+    val bt = LocalBt.current
+    Column(horizontalAlignment = alineacion) {
+        if (e.agotado) {
+            Text("Agotado", color = bt.warn, style = BtLetra.BodyStrong.estilo, maxLines = 1)
+        } else e.precioDesde?.let {
+            Text("desde", color = bt.text2, style = BtLetra.Caption.estilo, maxLines = 1)
+            Text(precio(it), color = bt.text1, style = BtLetra.BodyStrong.estilo.tnum(), maxLines = 1)
         }
     }
 }
@@ -531,51 +490,6 @@ private fun TarjetaBoletoHoy(boletos: List<BoletoDeEvento>, onAbrir: (BoletoDeEv
                 texto(Modifier.weight(1f))
                 Spacer(Modifier.width(Esp.S + Esp.Mini))
                 boton(Modifier)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Filtros(seleccion: String?, categorias: List<String>, onElegir: (String) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = Adaptable.Margen),
-        horizontalArrangement = Arrangement.spacedBy(Esp.S),
-        modifier = Modifier.padding(top = Esp.S),
-    ) {
-        item { ChipBT("Todo", seleccion == null, { seleccion?.let(onElegir) }) }
-        item { ChipBT("Esta semana", seleccion == SEMANA, { onElegir(SEMANA) }) }
-        items(categorias, key = { it }) { clave ->
-            ChipBT(Categorias.etiqueta(clave), seleccion.equals(clave, ignoreCase = true), { onElegir(clave) })
-        }
-    }
-}
-
-/** Título de sección (`headline`, condensada en minúsculas) y «Ver todo ›» en gris: el oro se queda para la acción. */
-@Composable
-private fun EncabezadoSeccion(titulo: String, onVerTodo: (() -> Unit)?) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = Adaptable.Margen, end = Esp.S, top = Esp.L),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            titulo,
-            color = Marca.Tinta,
-            style = BtLetra.Headline.estilo,
-            modifier = Modifier.weight(1f).semantics { heading() }.padding(vertical = Esp.S),
-        )
-        if (onVerTodo != null) {
-            Row(
-                Modifier
-                    .heightIn(min = Alto.Toque)
-                    .clip(RoundedCornerShape(BtRadio.Pill))
-                    .clickable(role = Role.Button, onClickLabel = "Ver todo: $titulo", onClick = onVerTodo)
-                    .padding(horizontal = Esp.S + Esp.Mini),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Ver todo", color = Marca.TintaSuave, style = Tipo.Secundario, maxLines = 1)
-                Icon(Ph.CaretRight, contentDescription = null, tint = Marca.TintaSuave, modifier = Modifier.size(16.dp))
             }
         }
     }
