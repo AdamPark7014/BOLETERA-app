@@ -18,7 +18,7 @@ import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.v4.V4GuardadosScreen
-import mx.boletera.mobile.ui.comprador.DatosYSeguridadScreen
+import mx.boletera.mobile.ui.v4.V4DatosYSeguridadScreen
 import mx.boletera.mobile.ui.comprador.MisComprasScreen
 import mx.boletera.mobile.ui.comprador.BloqueoDeBoletoScreen
 import mx.boletera.mobile.avisos.BloqueoDeBoletos
@@ -930,7 +930,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 )
             }
             composable("datos") {
-                DatosYSeguridadScreen(
+                V4DatosYSeguridadScreen(
                     cuenta = cuentaApi,
                     correo = vm.session.userEmail(),
                     nombreInicial = vm.session.userName(),
