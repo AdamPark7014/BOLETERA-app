@@ -10,6 +10,15 @@ function numero(valor: unknown): number | null {
   return typeof valor === 'number' && Number.isFinite(valor) ? valor : null;
 }
 
+/** Por qué la venta no se completó (`reasonCode` del servidor), en una frase. */
+const MOTIVO_SIN_BOLETOS: Record<string, string> = {
+  holds_lost: 'las reservas ya habían vencido',
+  seat_unavailable: 'el lugar ya no estaba disponible',
+  no_inventory: 'ya no había boletos',
+  order_not_pending: 'la orden ya no estaba pendiente de pago',
+  technical: 'hubo una falla técnica al emitirlos',
+};
+
 export type TextoIncidente = {
   title: string;
   detail: string;
@@ -51,19 +60,25 @@ export function textoDeIncidente(
   }
   if (action === 'order.settlement_failed') {
     // El dinero entró y la venta no se completó: el comprador pagó y no tiene sus boletos.
+    const total = numero(meta.totalAmount);
+    const pasajero = meta.refundRequired === false;
+    const motivo =
+      typeof meta.reasonCode === 'string' ? MOTIVO_SIN_BOLETOS[meta.reasonCode] : undefined;
     return {
       title: 'Se cobró, pero faltan los boletos',
-      detail:
-        'El cobro entró, pero la venta no se pudo completar y el comprador no tiene sus boletos.',
-      nextStep:
-        'Abre la orden ahora: el comprador ya pagó. Confirma el cobro y, si la venta no se puede completar, devuélvelo.',
+      detail: pasajero
+        ? 'Falló un momento la base de datos al emitir los boletos. La pasarela vuelve a avisar y la conciliación lo recoge.'
+        : `El cobro entró, pero la venta no se completó: ${motivo ?? 'no se pudieron emitir los boletos'}. El comprador no tiene sus boletos.`,
+      nextStep: pasajero
+        ? 'Espera unos minutos: se completa solo. Si sigue aquí, abre la orden.'
+        : 'Abre la orden ahora: el comprador ya pagó. Devuelve el cobro; luego márcalo como hecho en «Reembolsos por completar».',
       group: {
         one: 'orden cobrada sin boletos',
         many: 'órdenes cobradas sin boletos',
         total: 'expected',
       },
-      urgent: true,
-      cifras: { expected: numero(meta.totalAmount), settled: null, difference: null },
+      urgent: !pasajero,
+      cifras: { expected: total, settled: null, difference: null },
     };
   }
   return {

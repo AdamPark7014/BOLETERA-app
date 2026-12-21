@@ -19,18 +19,42 @@ test('un cobro doble sin importe no inventa cifras', () => {
   assert.deepEqual(t.cifras, { expected: null, settled: null, difference: null });
 });
 
-test('«se cobró, pero faltan los boletos» muestra el total de la orden y es urgente', () => {
+test('«se cobró, pero faltan los boletos» muestra el total, el motivo en llano y es urgente', () => {
   const t = textoDeIncidente(
     'order.settlement_failed',
-    { totalAmount: 1200, reason: 'timeout' },
+    { totalAmount: 1200, reason: 'timeout', reasonCode: 'holds_lost', refundRequired: true },
     null
   );
   assert.equal(t.title, 'Se cobró, pero faltan los boletos');
+  assert.match(t.detail, /las reservas ya habían vencido/);
   assert.match(t.nextStep, /el comprador ya pagó/);
+  assert.match(t.nextStep, /Reembolsos por completar/);
   assert.equal(t.urgent, true);
   assert.deepEqual(t.cifras, { expected: 1200, settled: null, difference: null });
-  // El motivo técnico (reason) no llega al texto.
+  // El motivo técnico (reason, reasonCode) no llega al texto.
   assert.ok(!t.detail.includes('timeout'));
+  assert.ok(!t.detail.includes('holds_lost'));
+});
+
+test('un motivo que no se conoce no inventa la causa', () => {
+  const t = textoDeIncidente(
+    'order.settlement_failed',
+    { totalAmount: 90, reasonCode: 'otro' },
+    null
+  );
+  assert.match(t.detail, /no se pudieron emitir los boletos/);
+  assert.ok(!t.detail.includes('otro'));
+});
+
+test('un fallo pasajero de la base no se marca urgente: se completa solo', () => {
+  const t = textoDeIncidente(
+    'order.settlement_failed',
+    { totalAmount: 300, reasonCode: 'db_conflict', refundRequired: false },
+    null
+  );
+  assert.equal(t.urgent, false);
+  assert.match(t.nextStep, /se completa solo/);
+  assert.ok(!t.detail.includes('db_conflict'));
 });
 
 test('una acción desconocida usa un texto general y nunca su clave técnica', () => {
