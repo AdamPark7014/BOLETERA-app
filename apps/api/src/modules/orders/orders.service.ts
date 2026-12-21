@@ -1612,6 +1612,15 @@ export class OrdersService {
   private async replayResponse<T extends ReplayableOrder>(order: T, dto: ResumeRequest) {
     // Una venta cobrada que no se pudo emitir NO se «repite» como si hubiera salido: quien reintenta con la misma llave
     // (la cola sin señal de la taquilla, otra pestaña) vuelve a recibir el aviso de devolver el dinero.
+    if (order.status === OrderStatus.FAILED) {
+      // Esa compra no salió: repetir la llave NO la «vende». Se pide empezar de nuevo (llave nueva).
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'ORDER_FAILED',
+        message: 'Esa compra no se completó y no hubo cobro. Vuelve a intentarlo desde el inicio.',
+        publicId: order.publicId,
+      });
+    }
     if (order.status === OrderStatus.PENDING_REFUND) {
       throw refundRequiredConflict({
         publicId: order.publicId,

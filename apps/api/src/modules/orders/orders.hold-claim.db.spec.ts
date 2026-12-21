@@ -645,14 +645,21 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       expect(again.paymentAction).toMatchObject({ gateway: 'CENTUMPAY' });
     });
 
-    it('una orden cerrada (FAILED/CANCELLED) no se retoma ni con prueba: mínima', async () => {
+    it('una orden cerrada no se retoma ni con prueba: CANCELLED responde mínima; FAILED, 409 ORDER_FAILED', async () => {
       const s = await seed(1, { guestSession: SESSION });
       const { service } = makeService();
       const first = await create(service, online(s, key('k-rep-5'), owner(s)));
-      await prisma.order.update({ where: { id: first.id }, data: { status: 'FAILED' } });
+      await prisma.order.update({ where: { id: first.id }, data: { status: 'CANCELLED' } });
       const again = await create(service, online(s, key('k-rep-5'), owner(s)));
-      expect(again).toMatchObject({ publicId: first.publicId, status: 'FAILED', replayed: true });
+      expect(again).toMatchObject({
+        publicId: first.publicId,
+        status: 'CANCELLED',
+        replayed: true,
+      });
       expect(again.accessToken).toBeUndefined();
+      await prisma.order.update({ where: { id: first.id }, data: { status: 'FAILED' } });
+      const failed = await create(service, online(s, key('k-rep-5'), owner(s))).catch((e) => e);
+      expect(failed.getResponse()).toMatchObject({ code: 'ORDER_FAILED' });
     });
 
     it('un llamador interno (taquilla) recibe la orden de siempre, sin las huellas del enlace', async () => {
@@ -1679,6 +1686,116 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       } finally {
         capture.mockRestore();
       }
+    });
+  });
+
+  describe('cobros que llegan a una orden que ya no espera pago', () => {
+    /** Auditoría que SÍ escribe en la base. */
+    const dbAudit = {
+      log: async (e: {
+        action: string;
+        entityType: string;
+        entityId: string;
+        organizationId?: string;
+        metadata?: unknown;
+      }) =>
+        prisma.auditEvent.create({
+          data: {
+            action: e.action,
+            entityType: e.entityType,
+            entityId: e.entityId,
+            organizationId: e.organizationId,
+            metadata: e.metadata as never,
+          },
+        }),
+    };
+    const blocked = (action: string) => ({ action, message: 'bloqueado', metadata: {} }) as never;
+    const duplicates = (orderId: string) =>
+      prisma.auditEvent.findMany({
+        where: { entityId: orderId, action: 'payment.duplicate_settlement' },
+      });
+
+    it('un cobro bloqueado que llega cuando OTRO aviso ya completó la orden NO la degrada a «por devolver»: queda su rastro de cobro de más', async () => {
+      const s = await seed(1);
+      const { service, gateways } = makeService();
+      const order = await create(service, online(s, key('k-mark-done'), {}));
+      const payments = makePayments(gateways, dbAudit);
+      await payments.completeOrder(order.id, 'cobro-bueno', { amount: 117.4, currency: 'MXN' });
+      expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(1);
+
+      // El aviso malo (descuadre) termina de revertirse DESPUÉS de que la orden se completó.
+      await (
+        payments as unknown as {
+          markOrderPendingRefund: (id: string, ext: string, e: unknown) => Promise<void>;
+        }
+      ).markOrderPendingRefund(order.id, 'cobro-malo', blocked('payment.settlement_mismatch'));
+
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+        'COMPLETED'
+      );
+      expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(1);
+      const trail = await duplicates(order.id);
+      expect(trail.map((t) => (t.metadata as { externalId?: string }).externalId)).toEqual([
+        'cobro-malo',
+      ]);
+    });
+
+    it('marcar «por devolver» deja la marca y su rastro juntos, y el mismo cobro repetido no se anota como segundo cobro', async () => {
+      const s = await seed(1);
+      const { service, gateways } = makeService();
+      const order = await create(service, online(s, key('k-mark-twice'), {}));
+      await prisma.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } });
+      const payments = makePayments(gateways, dbAudit);
+      const mark = () =>
+        (
+          payments as unknown as {
+            markOrderPendingRefund: (id: string, ext: string, e: unknown) => Promise<void>;
+          }
+        ).markOrderPendingRefund(order.id, 'cobro-x', blocked('payment.late_settlement'));
+      // Dos avisos del MISMO cobro a la vez (webhook y conciliación): una sola marca y un solo rastro.
+      await Promise.all([mark(), mark()]);
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+        'PENDING_REFUND'
+      );
+      const trail = await prisma.auditEvent.findMany({ where: { entityId: order.id } });
+      expect(trail.filter((t) => t.action === 'payment.late_settlement')).toHaveLength(1);
+      expect(await duplicates(order.id)).toHaveLength(0);
+    });
+
+    it('un SEGUNDO cobro sobre una orden ya REEMBOLSADA deja rastro; el aviso repetido del cobro original no', async () => {
+      const s = await seed(1);
+      const { service, gateways } = makeService();
+      const order = await create(service, online(s, key('k-refunded-2x'), {}));
+      const payments = makePayments(gateways, dbAudit);
+      await payments.completeOrder(order.id, 'cobro-original', { amount: 117.4, currency: 'MXN' });
+      await prisma.order.update({ where: { id: order.id }, data: { status: 'REFUNDED' } });
+
+      const pay = (ext: string) =>
+        payments.completeOrder(order.id, ext, { amount: 117.4, currency: 'MXN' }).catch((e) => e);
+      await pay('cobro-original'); // el aviso del cobro que ya se devolvió
+      expect(await duplicates(order.id)).toHaveLength(0);
+      await pay('cobro-extra');
+      await pay('cobro-extra');
+      const trail = await duplicates(order.id);
+      expect(trail.map((t) => (t.metadata as { externalId?: string }).externalId)).toEqual([
+        'cobro-extra',
+      ]);
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+        'REFUNDED'
+      );
+    });
+
+    it('la misma llave sobre una orden FALLIDA no la «vende»: 409 ORDER_FAILED y se pide empezar de nuevo', async () => {
+      const s = await seed(1);
+      const { service } = makeService();
+      const first = await create(service, online(s, key('k-failed-replay'), {}));
+      await prisma.order.update({ where: { id: first.id }, data: { status: 'FAILED' } });
+      const err = await create(service, online(s, key('k-failed-replay'), {})).catch((e) => e);
+      expect(err).toMatchObject({ status: 409 });
+      expect(err.getResponse()).toMatchObject({ code: 'ORDER_FAILED', publicId: first.publicId });
+      // Tampoco por la vía interna (taquilla / cola sin señal): el cajero no ve «vendido» una venta que no salió.
+      const internal = await create(service, counter(s, key('k-failed-replay'))).catch((e) => e);
+      expect(internal.getResponse()).toMatchObject({ code: 'ORDER_FAILED' });
     });
   });
 });

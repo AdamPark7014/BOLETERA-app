@@ -1217,12 +1217,17 @@ export class InventoryService {
     hold: { eventId: string; offerId: string | null; quantity: number },
     meta: HoldMeta | null
   ) {
+    let remaining = hold.quantity;
     if (meta?.ticketIds?.length) {
-      await this.prisma.ticket.updateMany({
+      const freed = await this.prisma.ticket.updateMany({
         where: { id: { in: meta.ticketIds }, eventId: hold.eventId, status: TicketStatus.HELD },
         data: { status: TicketStatus.AVAILABLE },
       });
-      return;
+      // Los boletos de admisión general son intercambiables: la liquidación de otra orden pudo tomar el que este apartado
+      // tenía anotado (cualquier HELD de la oferta sirve) y dejar SU boleto atorado en HELD sin apartado. Lo que no se
+      // pudo soltar por id se suelta por conteo, o ese inventario se perdía para siempre.
+      remaining = Math.max(meta.ticketIds.length - freed.count, 0);
+      if (remaining === 0) return;
     }
 
     await this.prisma.$executeRaw`
@@ -1235,7 +1240,7 @@ export class InventoryService {
             AND status = 'HELD'::"TicketStatus"
           ORDER BY "updatedAt" ASC
             FOR UPDATE SKIP LOCKED
-          LIMIT ${hold.quantity}::int
+          LIMIT ${remaining}::int
        )`;
   }
 

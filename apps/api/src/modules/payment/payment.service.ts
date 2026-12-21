@@ -96,6 +96,13 @@ type SettlementBlockAction =
  * PENDING_REFUND y audita el motivo. Marcar la orden dentro de la misma
  * transacción sería inútil: el rollback borraría también esa marca.
  */
+/** Estados desde los que un cobro que no se puede emitir manda la orden a «por devolver». */
+const REFUNDABLE_FROM: OrderStatus[] = [
+  OrderStatus.PENDING,
+  OrderStatus.FAILED,
+  OrderStatus.CANCELLED,
+];
+
 class SettlementBlockedError extends Error {
   constructor(
     readonly action: SettlementBlockAction,
@@ -925,24 +932,59 @@ export class PaymentService {
     blocked: SettlementBlockedError
   ) {
     try {
-      const order = await this.prisma.order.update({
-        where: { id: orderId },
-        data: { status: OrderStatus.PENDING_REFUND },
-        select: { id: true, publicId: true, organizationId: true },
-      });
-      await this.prisma.auditEvent.create({
-        data: {
-          action: blocked.action,
-          entityType: 'Order',
-          entityId: order.id,
-          organizationId: order.organizationId,
-          metadata: {
-            ...blocked.metadata,
-            externalId,
-            message: blocked.message,
-            markedAt: new Date().toISOString(),
+      await this.prisma.$transaction(async (tx) => {
+        // Bajo el candado de la orden, y la marca con su rastro en la MISMA transacción: otro aviso del mismo cobro nunca
+        // ve «por devolver» sin su rastro (lo tomaba por un segundo cobro), y una orden que otro aviso YA completó no se
+        // degrada a «por devolver» con sus boletos emitidos.
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+        const order = await tx.order.findUnique({
+          where: { id: orderId },
+          select: { id: true, publicId: true, organizationId: true, status: true },
+        });
+        if (!order) return;
+        const metadata = {
+          ...blocked.metadata,
+          externalId,
+          message: blocked.message,
+          markedAt: new Date().toISOString(),
+        };
+        if (REFUNDABLE_FROM.includes(order.status)) {
+          await tx.order.updateMany({
+            where: { id: order.id, status: { in: REFUNDABLE_FROM } },
+            data: { status: OrderStatus.PENDING_REFUND },
+          });
+          await tx.auditEvent.create({
+            data: {
+              action: blocked.action,
+              entityType: 'Order',
+              entityId: order.id,
+              organizationId: order.organizationId,
+              metadata,
+            },
+          });
+          return;
+        }
+        // La orden ya está completada, devuelta o ya esperando devolución: este cobro es dinero de más. La orden NO se toca;
+        // queda su rastro (una sola vez por cobro) para que alguien lo devuelva.
+        const seen = await tx.auditEvent.findFirst({
+          where: { entityId: order.id, metadata: { path: ['externalId'], equals: externalId } },
+          select: { id: true },
+        });
+        if (seen) return;
+        await tx.auditEvent.create({
+          data: {
+            action: 'payment.duplicate_settlement',
+            entityType: 'Order',
+            entityId: order.id,
+            organizationId: order.organizationId,
+            metadata: {
+              ...metadata,
+              previousStatus: order.status,
+              blockedAs: blocked.action,
+              action: 'refund_required',
+            },
           },
-        },
+        });
       });
       this.logger.error(`[${blocked.action}] ${blocked.message}`);
     } catch (e) {
@@ -1038,7 +1080,22 @@ export class PaymentService {
           if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.FAILED) {
             // Un SEGUNDO cobro distinto a una orden que ya espera devolución también es dinero a devolver: deja rastro
             // (el primero ya lo dejó `markOrderPendingRefund`). El mismo cobro repetido por la conciliación no se vuelve a anotar.
-            if (order.status === OrderStatus.PENDING_REFUND && externalId) {
+            const paidAlready =
+              order.status === OrderStatus.REFUNDED ||
+              order.status === OrderStatus.PARTIALLY_REFUNDED
+                ? await tx.payment.findFirst({
+                    where: { id: order.paymentId ?? '' },
+                    select: { externalId: true },
+                  })
+                : null;
+            if (
+              externalId &&
+              // El aviso repetido del MISMO cobro que ya se devolvió no es un segundo cobro.
+              paidAlready?.externalId !== externalId &&
+              (order.status === OrderStatus.PENDING_REFUND ||
+                order.status === OrderStatus.REFUNDED ||
+                order.status === OrderStatus.PARTIALLY_REFUNDED)
+            ) {
               const seen = await tx.auditEvent.findFirst({
                 where: {
                   entityId: order.id,
