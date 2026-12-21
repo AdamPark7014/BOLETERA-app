@@ -340,7 +340,7 @@ private fun V4HeroBoleto(
 }
 
 /** La foto se desvanece hacia la izquierda y hacia abajo, para que el título y la cuenta queden sobre color liso. */
-private fun Modifier.desvanecerALaIzquierdaYAbajo(): Modifier = this
+internal fun Modifier.desvanecerALaIzquierdaYAbajo(): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -393,7 +393,7 @@ private fun V4LineaConGlifo(@DrawableRes glifo: Int, texto: String, color: Color
  * una palabra aún más larga se parte, pero nunca se mueve la foto debajo del texto.
  */
 @Composable
-private fun rememberTituloQueCabe(titulo: String, ancho: Dp): TextStyle {
+internal fun rememberTituloQueCabe(titulo: String, ancho: Dp): TextStyle {
     val medidor = rememberTextMeasurer()
     val densidad = LocalDensity.current
     val anchoPx = with(densidad) { ancho.roundToPx() }

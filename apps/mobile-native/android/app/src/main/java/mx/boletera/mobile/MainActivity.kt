@@ -83,6 +83,7 @@ import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.FiltroInicio
 import mx.boletera.mobile.ui.v4.V4Acceso
 import mx.boletera.mobile.ui.v4.V4BarraDelShell
+import mx.boletera.mobile.ui.v4.V4BoletoScreen
 import mx.boletera.mobile.ui.v4.V4BoletosScreen
 import mx.boletera.mobile.ui.v4.V4BuscarScreen
 import mx.boletera.mobile.ui.v4.V4InicioLogica
@@ -1042,24 +1043,51 @@ private fun DetalleDeBoleto(
         // Los boletos de la misma compra se pasan con el dedo (pager): el de la ruta es solo el primero que se ve.
         val hermanos = remember(wallet, boleto.id) { wallet.tickets.filter { it.esUtilizable || it.id == boleto.id } }
         val i = hermanos.indexOfFirst { it.id == boleto.id }.coerceAtLeast(0)
-        TicketScreen(
-            evento = wallet.event,
-            boletos = hermanos,
-            indiceInicial = i,
-            sincronizada = cartera.sincronizada,
-            titularFallback = boleto.holderName ?: vm.session.userName(),
-            visual = visual(wallet.event.id),
-            pdfBusy = ticketUi.pdfBusy,
-            resendBusy = ticketUi.resendBusy,
-            aviso = ticketUi.aviso,
-            error = ticketUi.error,
-            onVolver = onVolver,
-            onTransferir = { transfer = it },
-            onVender = { onVender(it.id) },
-            onDescargarPdf = { vm.descargarPdf(wallet, it) },
-            onReenviar = { vm.reenviarDesdeBoleto(wallet) },
-            onTitular = { titularDe = it },
-        )
+        // Teléfono vertical (y tableta en panel): el diseño v4 (maqueta 06). Acostado sigue la pantalla de siempre (grupo 90-93).
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val acostado = maxWidth > maxHeight
+            val titularFallback = boleto.holderName ?: vm.session.userName()
+            val visualDelEvento = visual(wallet.event.id)
+            if (acostado) {
+                TicketScreen(
+                    evento = wallet.event,
+                    boletos = hermanos,
+                    indiceInicial = i,
+                    sincronizada = cartera.sincronizada,
+                    titularFallback = titularFallback,
+                    visual = visualDelEvento,
+                    pdfBusy = ticketUi.pdfBusy,
+                    resendBusy = ticketUi.resendBusy,
+                    aviso = ticketUi.aviso,
+                    error = ticketUi.error,
+                    onVolver = onVolver,
+                    onTransferir = { transfer = it },
+                    onVender = { onVender(it.id) },
+                    onDescargarPdf = { vm.descargarPdf(wallet, it) },
+                    onReenviar = { vm.reenviarDesdeBoleto(wallet) },
+                    onTitular = { titularDe = it },
+                )
+            } else {
+                V4BoletoScreen(
+                    evento = wallet.event,
+                    boletos = hermanos,
+                    indiceInicial = i,
+                    sincronizada = cartera.sincronizada,
+                    titularFallback = titularFallback,
+                    visual = visualDelEvento,
+                    pdfBusy = ticketUi.pdfBusy,
+                    resendBusy = ticketUi.resendBusy,
+                    aviso = ticketUi.aviso,
+                    error = ticketUi.error,
+                    onVolver = onVolver,
+                    onTransferir = { transfer = it },
+                    onVender = { onVender(it.id) },
+                    onDescargarPdf = { vm.descargarPdf(wallet, it) },
+                    onReenviar = { vm.reenviarDesdeBoleto(wallet) },
+                    onTitular = { titularDe = it },
+                )
+            }
+        }
     }
     val enTransferencia = transfer
     if (enTransferencia != null) {
