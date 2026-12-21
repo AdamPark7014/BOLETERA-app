@@ -879,7 +879,7 @@ def crear_evento_con_ia(p) -> None:
         time.sleep(1.5)
         p.captura("crear-borrador", ["Revisa el borrador", "Arte del evento", "Datos del evento"], t=10)
         p.bajar(0.5)
-        p.captura("crear-borrador-medio", ["Fecha y recinto", "Datos del evento", "Zonas y precios", "Recinto"], t=10)
+        p.captura("crear-borrador-medio", ["Fecha y recinto", "Datos del evento", "Zonas y precios", "Recinto", "Categoría", "Descripción (opcional)"], t=10)
         p.al_final()
         p.captura("crear-borrador-abajo", ["Zonas y precios", "Cupo de todas las zonas", "Agregar zona", "Otras funciones"], t=10)
         p.al_inicio()
@@ -935,6 +935,14 @@ def crear_evento_paso_a_paso(p) -> None:
             p.escribir(campos[2], "100")
         cerrar_teclado(p)
     p.captura("crear-evento-zonas-llenas", ["Paso 3 de 4", "Zonas y precios"], t=10)
+    # Si venía armado de la IA, otra zona (VIP) puede quedar sin cupo: «Repartir el aforo del recinto» se lo da, como haría la persona.
+    p.volcar()
+    if p.buscar("Sin cupo"):
+        p.al_final()
+        if p.tocar_si_hay("Repartir el aforo del recinto"):
+            time.sleep(1.2)
+            cerrar_teclado(p)
+            p.al_inicio()
     if p.tocar("Siguiente", t=8, exacto=True):
         p.captura("crear-evento-revisar", ["Paso 4 de 4", "Así queda"], t=15)
         if p.tocar("Crear evento", t=8, exacto=True):
@@ -1015,7 +1023,7 @@ def admin(p: Pantalla) -> None:
     with Paso(p, "crear-evento", rec):
         pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
         en_lista()
-        p.al_inicio(max_pasos=3)
+        p.al_inicio(max_pasos=10 if ph else 3)
         al_centro()
         if p.tocar("Crear", t=8, exacto=True, ymax=0.3):
             p.captura("crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)
@@ -1028,7 +1036,7 @@ def admin(p: Pantalla) -> None:
         volver_al_inicio(p, "admin")
         pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
         en_lista()
-        p.al_inicio(max_pasos=3)
+        p.al_inicio(max_pasos=10 if ph else 3)
         n = p.buscar_bajando("Gala en el Foro", ymin=0.12, ymax=0.85)
         al_centro()
         if n is None:
@@ -1235,7 +1243,7 @@ def admin(p: Pantalla) -> None:
         time.sleep(1)
         pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
         en_lista()
-        p.al_inicio(max_pasos=3)
+        p.al_inicio(max_pasos=10 if ph else 3)
         al_centro()
         if p.tocar("Crear", t=8, exacto=True, ymax=0.3):
             p.captura("noche-crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)

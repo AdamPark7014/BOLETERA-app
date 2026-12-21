@@ -336,8 +336,9 @@ private fun PanelInferior(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit, e
             TarjetaPropuesta(vm, prop)
         } else {
             val elegida = vm.zonaElegida?.let { id -> vm.mapaVisible.zonas.firstOrNull { it.id == id } }
-            if (enHoja) ZonasChips(vm) else ZonasLista(vm)
-            elegida?.let { DetalleZona(vm, it, enTarjeta = !enHoja) }
+            val enLinea = !enHoja && ventana().altoBajo
+            if (enHoja) ZonasChips(vm) else ZonasLista(vm, detalleEnLinea = enLinea)
+            if (!enLinea) elegida?.let { DetalleZona(vm, it, enTarjeta = !enHoja) }
             if (enHoja) PieDelEditor(vm, irA, onMas)
         }
     }
@@ -409,13 +410,15 @@ private fun ZonasChips(vm: EditorVM) {
 
 /** Las zonas en lista, una por renglón (pantalla ancha, maqueta 138). */
 @Composable
-private fun ZonasLista(vm: EditorVM) {
+private fun ZonasLista(vm: EditorVM, detalleEnLinea: Boolean) {
     val zonas = vm.mapaVisible.zonas
     if (zonas.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         zonas.forEach { z ->
             val elegida = z.id == vm.zonaElegida
             ZonaFicha(z, elegida, onClick = { vm.elegirZona(if (elegida) null else z.id) }, modifier = Modifier.fillMaxWidth())
+            // Con poco alto (teléfono acostado) las acciones de la zona van pegadas a su fila, sin tener que desplazarse a buscarlas.
+            if (elegida && detalleEnLinea) DetalleZona(vm, z, enTarjeta = true)
         }
     }
 }

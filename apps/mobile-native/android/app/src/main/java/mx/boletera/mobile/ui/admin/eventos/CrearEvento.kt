@@ -382,13 +382,13 @@ internal fun CrearEventoPantalla(
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                     arte()
                                     datos()
-                                    zonas()
+                                    extras()
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                     ResumenDeFaltas(visibles)
                                     AvisosDeLaIa(borrador.avisos)
                                     fecha()
-                                    extras()
+                                    zonas()
                                 }
                             }
                         } else {
@@ -537,17 +537,25 @@ private fun PantallaConPie(
             Column(Modifier.fillMaxSize()) {
                 V4BarraAdmin(titulo, subtitulo = subtitulo, onAtras = alAtras, compacto = compacto, cerrar = cerrar)
                 if (arriba != null) Box(Modifier.padding(horizontal = V4Dim.Pad, vertical = 12.dp)) { arriba() }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(scroll)
-                        .padding(horizontal = V4Dim.Pad, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    contenido()
-                    // Lo último del contenido queda a la vista por encima del botón flotante.
-                    if (pie != null) Spacer(Modifier.height(if (nota != null && !enFila) 150.dp else 120.dp))
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scroll)
+                            .padding(horizontal = V4Dim.Pad, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        contenido()
+                        // Lo último del contenido queda a la vista por encima del botón flotante.
+                        if (pie != null) Spacer(Modifier.height(if (nota != null && !enFila) 150.dp else 120.dp))
+                    }
+                    // Al desplazarse, lo que sube bajo el título se desvanece en vez de cortarse en seco.
+                    if (scroll.value > 0) {
+                        Box(
+                            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(16.dp)
+                                .background(Brush.verticalGradient(listOf(LocalV4.current.bg, Color.Transparent))),
+                        )
+                    }
                 }
             }
             if (pie != null) V4PieDeCrear(Modifier.align(Alignment.BottomCenter), nota = nota, enFila = enFila, contenido = pie)

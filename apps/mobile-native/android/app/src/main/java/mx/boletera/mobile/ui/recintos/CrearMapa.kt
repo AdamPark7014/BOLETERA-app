@@ -123,7 +123,7 @@ fun CrearMapaMenu(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                if (reemplaza) "Elige cómo armar el nuevo mapa. Antes de reemplazar el actual te pedimos confirmar; lo de hoy queda en el historial para deshacer."
+                if (reemplaza) "Elige cómo armarlo. Antes de reemplazar el de hoy te pedimos confirmar, y puedes deshacer."
                 else "Este recinto todavía no tiene mapa. Elige cómo armarlo: después lo ajustas con la IA.",
                 style = V4Letra.Body, color = c.tx2,
             )
