@@ -54,12 +54,17 @@ enum Configuracion {
         webBase.appendingPathComponent("events").appendingPathComponent(slug)
     }
 
-    /// Resuelve una imagen del API: absoluta tal cual, relativa contra la web pública.
-    static func urlImagen(_ ruta: String?) -> URL? {
+    /// Resuelve una imagen del API: absoluta tal cual, el arte del evento («/media/…») contra el API, que es quien lo
+    /// guarda, y las demás relativas contra la web pública. El arte no se pide a la web: puede estar cerrada con
+    /// contraseña y entonces ningún cartel cargaba (Daniel Boaventura, 20-12-2026).
+    static func urlImagen(_ ruta: String?) -> URL? { urlImagen(ruta, api: apiBase, web: webBase) }
+
+    static func urlImagen(_ ruta: String?, api: URL, web: URL) -> URL? {
         guard let ruta = ruta?.trimmingCharacters(in: .whitespacesAndNewlines), !ruta.isEmpty else { return nil }
         let minuscula = ruta.lowercased()
         if minuscula.hasPrefix("https://") || minuscula.hasPrefix("http://") { return URL(string: ruta) }
-        if ruta.hasPrefix("/") { return URL(string: webBase.absoluteString.trimmingSlash() + ruta) }
+        if ruta.hasPrefix("/media/") { return URL(string: api.absoluteString.trimmingSlash() + ruta) }
+        if ruta.hasPrefix("/") { return URL(string: web.absoluteString.trimmingSlash() + ruta) }
         return nil
     }
 }

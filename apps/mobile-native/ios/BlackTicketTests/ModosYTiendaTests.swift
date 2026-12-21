@@ -111,4 +111,15 @@ final class TiendaDelApiTests: XCTestCase {
         _ = try await api.get("discovery/events", auth: false)
         XCTAssertNil(ProtocoloFalso.peticiones.last?.value(forHTTPHeaderField: "X-Tenant-Host"))
     }
+
+    func testElArteDelEventoSePideAlApiYLoDemasALaWeb() {
+        let api: URL = URL(string: "https://api.x/api/v1")!
+        let web: URL = URL(string: "https://tienda.x")!
+        let arte: URL? = Configuracion.urlImagen("/media/posters/e1-poster-a.jpg", api: api, web: web)
+        XCTAssertEqual(arte?.absoluteString, "https://api.x/api/v1/media/posters/e1-poster-a.jpg")
+        let portada: URL? = Configuracion.urlImagen("/demo/portadas/x.jpg", api: api, web: web)
+        XCTAssertEqual(portada?.absoluteString, "https://tienda.x/demo/portadas/x.jpg")
+        let ajena: URL? = Configuracion.urlImagen("https://cdn.x/y.png", api: api, web: web)
+        XCTAssertEqual(ajena?.absoluteString, "https://cdn.x/y.png")
+    }
 }

@@ -140,6 +140,14 @@ class CarteleraTest {
     }
 
     @Test
+    fun urlImagenPideElArteDelEventoAlApi() {
+        assertEquals(
+            "https://api.x/api/v1/media/posters/e1-poster-a.jpg",
+            urlImagen("/media/posters/e1-poster-a.jpg", "https://tienda.x", apiBase = "https://api.x/api/v1/"),
+        )
+    }
+
+    @Test
     fun urlImagenPideALaMedidaSoloEnUnsplash() {
         val web = "http://w"
         assertEquals(

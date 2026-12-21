@@ -2,6 +2,7 @@ package mx.boletera.mobile.ui.comprador
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.FormatoEquipo
@@ -249,13 +250,21 @@ fun boletosEnHoras(carteras: List<Wallet>, ahora: Long, horas: Int): Int =
 /**
  * URL lista para descargar. El API manda carteles absolutos (https://…) y también
  * rutas de la web («/demo/portadas/x.jpg»), que viven en el origen de la web.
+ * El arte del evento («/media/…») lo guarda y lo sirve el API: pedirlo a la web fallaba con la tienda
+ * cerrada con contraseña y ningún cartel cargaba (Daniel Boaventura, 20-12-2026).
  * Con `anchoPx`, los de Unsplash piden una versión del tamaño que se va a pintar.
  */
-fun urlImagen(cruda: String?, webBase: String, anchoPx: Int? = null): String? {
+fun urlImagen(
+    cruda: String?,
+    webBase: String,
+    anchoPx: Int? = null,
+    apiBase: String = BuildConfig.API_BASE_URL,
+): String? {
     val limpia = cruda?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val absoluta = when {
         limpia.startsWith("http://") || limpia.startsWith("https://") -> limpia
         limpia.startsWith("//") -> "https:$limpia"
+        limpia.startsWith("/media/") -> apiBase.trimEnd('/') + limpia
         limpia.startsWith("/") -> webBase.trimEnd('/') + limpia
         else -> webBase.trimEnd('/') + "/" + limpia
     }
