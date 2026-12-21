@@ -460,6 +460,50 @@ final class CandadoYLlavesLogicaTests: XCTestCase {
         XCTAssertFalse(CompraOrden409.esLugaresEnOtraOrden(CancellationError()))
     }
 
+    func testElAccesoOcupadoSeReintentaConLaMismaLlaveYLoDemasNo() async throws {
+        let ocupado = error409(#"{"statusCode":409,"code":"ORDER_ACCESS_BUSY","message":"No se pudo renovar el enlace de la orden; intenta de nuevo."}"#)
+        XCTAssertTrue(CompraOrden409.esAccesoOcupado(ocupado))
+        XCTAssertFalse(CompraOrden409.esAccesoOcupado(error409(#"{"code":"ORDER_TOTAL_CHANGED","total":540}"#)))
+        XCTAssertFalse(CompraOrden409.esAccesoOcupado(error409(#"{"code":"ORDER_ACCESS_BUSY"}"#, codigo: 500)))
+        XCTAssertFalse(CompraOrden409.esAccesoOcupado(CancellationError()))
+
+        // Dos «ocupado» y a la tercera sale: la orden se crea una sola vez.
+        var llamadas = 0
+        let valor: String = try await CompraOrden409.conReintentoSiOcupado(esperaNs: 1) {
+            llamadas += 1
+            if llamadas < 3 { throw ocupado }
+            return "orden"
+        }
+        XCTAssertEqual(valor, "orden")
+        XCTAssertEqual(llamadas, 3)
+
+        // Si sigue ocupado después del último reintento, el error sale para mostrarse.
+        var seguidas = 0
+        do {
+            let _: Int = try await CompraOrden409.conReintentoSiOcupado(esperaNs: 1) {
+                seguidas += 1
+                throw ocupado
+            }
+            XCTFail("Debió salir el error")
+        } catch {
+            XCTAssertTrue(CompraOrden409.esAccesoOcupado(error))
+        }
+        XCTAssertEqual(seguidas, 3, "El intento original y dos reintentos")
+
+        // Cualquier otro error no se repite: el total cambiado se confirma con la persona, no solo.
+        var otras = 0
+        do {
+            let _: Int = try await CompraOrden409.conReintentoSiOcupado(esperaNs: 1) {
+                otras += 1
+                throw self.error409(#"{"code":"ORDER_TOTAL_CHANGED","total":540}"#)
+            }
+            XCTFail("Debió salir el error")
+        } catch {
+            XCTAssertNotNil(CompraOrden409.totalCambiado(error))
+        }
+        XCTAssertEqual(otras, 1)
+    }
+
     func testElCandadoLoGanaUnoSoloYSeSueltaAMano() {
         var candado = CandadoDePago()
         XCTAssertFalse(candado.puesto)

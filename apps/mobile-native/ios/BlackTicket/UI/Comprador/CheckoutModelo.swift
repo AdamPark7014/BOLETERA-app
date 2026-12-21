@@ -359,7 +359,8 @@ final class CheckoutModelo {
         let totalEsperado: Double? = (totalConfirmado?.huella == huella ? totalConfirmado?.total : nil) ?? total
         let celularLimpio = celular.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            let creada = try await api.crearOrden(
+            // `ORDER_ACCESS_BUSY` (el API no pudo renovar la credencial en ese instante) se repite solo, con la misma llave.
+            let creada = try await CompraOrden409.conReintentoSiOcupado { try await api.crearOrden(
                 eventId: apartado.evento.id,
                 holdIds: apartado.holdIds,
                 offerId: apartado.oferta.id,
@@ -372,7 +373,7 @@ final class CheckoutModelo {
                 promocion: codigoPromo,
                 llaveIdempotencia: claveOrden,
                 totalEsperado: totalEsperado
-            )
+            ) }
             orden = creada
             ordenCreada = true
             huellaDeLaOrden = huella

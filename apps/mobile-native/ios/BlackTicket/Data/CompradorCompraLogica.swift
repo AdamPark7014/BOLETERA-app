@@ -705,6 +705,12 @@ enum CompraCotizacionCobro {
 enum CompraOrden409 {
     static let codigoLugaresEnOtraOrden = "HOLDS_IN_ANOTHER_ORDER"
     static let codigoTotalCambio = "ORDER_TOTAL_CHANGED"
+    /// El API no pudo renovar la credencial de la orden justo ahora (otra petición la estaba cambiando): no se perdió nada, se pide
+    /// de nuevo con la MISMA llave de idempotencia (así devuelve la orden que ya existe y no crea otra).
+    static let codigoAccesoOcupado = "ORDER_ACCESS_BUSY"
+    /// Cuántas veces se repite la petición ante `ORDER_ACCESS_BUSY` y cuánto se espera entre una y otra (el API pide ~1 s).
+    static let reintentosAccesoOcupado = 2
+    static let esperaAccesoOcupadoNs: UInt64 = 1_000_000_000
 
     /// Lo que dice el 409 de total cambiado.
     struct TotalCambiado: Equatable {
@@ -726,6 +732,31 @@ enum CompraOrden409 {
               JSONSerialization.isValidJSONObject(resume),
               let datos = try? JSONSerialization.data(withJSONObject: resume) else { return nil }
         return try? JSONDecoder().decode(OrdenCreada.self, from: datos)
+    }
+
+    static func esAccesoOcupado(_ error: Error) -> Bool {
+        guard let api = error as? ApiError else { return false }
+        return api.codigo == 409 && api.codigoError == codigoAccesoOcupado
+    }
+
+    /// Hace la petición y, si el API contesta `ORDER_ACCESS_BUSY`, la repite tras ~1 s hasta `reintentos` veces; cualquier otro
+    /// error (o el mismo después del último intento) sale tal cual para que lo trate quien llama. La llave no cambia: la repetición
+    /// es la misma compra, no otra.
+    static func conReintentoSiOcupado<T>(
+        esperaNs: UInt64 = esperaAccesoOcupadoNs,
+        reintentos: Int = reintentosAccesoOcupado,
+        _ operacion: () async throws -> T
+    ) async throws -> T {
+        var restantes = reintentos
+        while true {
+            do {
+                return try await operacion()
+            } catch {
+                guard restantes > 0, esAccesoOcupado(error) else { throw error }
+                restantes -= 1
+                try await Task.sleep(nanoseconds: esperaNs)
+            }
+        }
     }
 
     static func totalCambiado(_ error: Error) -> TotalCambiado? {
