@@ -517,6 +517,7 @@ extension CapturasUITests {
         capturar("recintos")
         capturarAlFinal("recintos-abajo", maximo: 4, avisar: false)
         subirAlInicio(4)
+        capturarArmadoDelMapa()
         if tocarTexto("Foro Central", espera: 5) {
             pausa(4)
             capturar("recinto-detalle")
@@ -524,6 +525,8 @@ extension CapturasUITests {
             subirAlInicio(4)
             // Ronda 1: «Ver en 3D» del recinto, ya dibujado.
             capturarRecinto3D()
+            capturarPlanoDelRecinto()
+            capturarBloqueoDelRecinto()
             volverDePantallaCompleta()
             pausa(1)
         } else {
@@ -535,6 +538,83 @@ extension CapturasUITests {
         for _ in 0..<2 where botonVisible("Atrás") != nil || botonVisible("Volver") != nil {
             volverDePantallaCompleta()
         }
+    }
+
+    /// Con la lista de recintos abierta: un recinto sin mapa abre «Crear el mapa» (124); de ahí, desde un plano y descríbela (125, 126).
+    /// No arma nada: solo mira y regresa a la lista.
+    func capturarArmadoDelMapa() {
+        guard tocarTexto("Sin mapa", espera: 3) else {
+            omitir("recinto-sin-mapa: la lista no trae un recinto «Sin mapa» (todos tienen mapa en este seed)")
+            return
+        }
+        pausa(2.5)
+        capturar("recinto-crear-mapa", nota: "recinto sin mapa: elegir cómo armarlo (plano, descripción o plantilla)")
+        if tocarTexto("Foto o PDF de un plano", espera: 4) {
+            pausa(1.5)
+            capturar("recinto-crear-plano", nota: "desde un plano: cámara, Fotos o archivo")
+            volverDePantallaCompleta()
+            pausa(1)
+        }
+        if tocarTexto("Descríbela con IA", espera: 4) {
+            pausa(1.5)
+            capturar("recinto-crear-describir", nota: "descríbela: texto o voz y ejemplos")
+            volverDePantallaCompleta()
+            pausa(1)
+        }
+        volverDePantallaCompleta()
+        pausa(1.5)
+    }
+
+    /// Con la ficha de un recinto abierta: «Ver plano» (131) y una zona elegida. Termina en la ficha.
+    func capturarPlanoDelRecinto() {
+        guard tocarTexto("Ver plano", espera: 6) else {
+            omitir("recinto-plano: la ficha no trae «Ver plano»")
+            volcar("sin-ver-plano")
+            return
+        }
+        pausa(3.5)
+        capturar("recinto-plano", nota: "el plano del recinto: mapa, zonas y «Editar con IA»")
+        let zona = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", "lugares")).firstMatch
+        if zona.waitForExistence(timeout: 3), zona.tocable {
+            tocarVisible(zona)
+            pausa(1.5)
+            capturar("recinto-plano-zona", nota: "una zona elegida: cambiar nombre, color y nivel")
+        }
+        volverDePantallaCompleta()
+        pausa(1.2)
+    }
+
+    /// Con la ficha de un recinto abierta: «Bloquear lugares» (133 y 134). Elige un lugar y abre el motivo, pero no bloquea nada.
+    func capturarBloqueoDelRecinto() {
+        guard tocarTexto("Bloquear lugares", espera: 4) else {
+            omitir("recinto-bloqueo: la ficha no trae «Bloquear lugares»")
+            return
+        }
+        pausa(3)
+        capturar("recinto-bloqueo", nota: "bloquear lugares: el evento a elegir o el mapa de la zona")
+        // Con varios eventos primero se elige uno.
+        if porEtiqueta("¿De qué evento?").exists {
+            let evento = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "·")).firstMatch
+            if evento.waitForExistence(timeout: 3), evento.tocable {
+                tocarVisible(evento)
+                pausa(3.5)
+                capturar("recinto-bloqueo-mapa", nota: "el mapa de una zona con sus lugares")
+            }
+        }
+        // Un toque en medio del mapa elige el lugar más cercano (si lo hay).
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
+        pausa(1)
+        capturar("recinto-bloqueo-seleccion", nota: "un lugar elegido, listo para bloquear")
+        let bloquear = app.buttons.matching(NSPredicate(format: "label == %@", "Bloquear lugares")).firstMatch
+        if bloquear.exists, bloquear.isEnabled, bloquear.tocable {
+            tocarVisible(bloquear)
+            pausa(1.5)
+            capturar("recinto-bloqueo-motivo", nota: "motivo y categoría del bloqueo (no se envía)")
+            tocarTexto("Cerrar", exacto: true, espera: 3)
+            pausa(1)
+        }
+        volverDePantallaCompleta()
+        pausa(1.2)
     }
 
     // MARK: - Promotor: no ve nada de lo anterior

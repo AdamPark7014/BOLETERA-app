@@ -42,7 +42,9 @@ extension View {
 
 struct RecintosRaizView: View {
     var body: some View {
-        RecintosListaContenido().pielRecintos()
+        // Desde el diseño v4 la lista, la ficha, el plano, el armado del mapa y el bloqueo de lugares viven en `UI/V4/V4AdminRecintos*`.
+        // `RecintosListaContenido` y `RecintoDetalleView` (el diseño anterior) siguen aquí sin uso, por si hay que volver.
+        V4AdminRecintosRaiz().pielRecintos()
     }
 }
 

@@ -186,6 +186,9 @@ struct EventoDelRecinto: Identifiable, Hashable {
     var titulo: String
     var fecha: String
     var estado: String
+    /// El cartel del evento (`image`) y su arte (`artwork`) tal como los manda `admin/events`; `nil` si el evento no los trae.
+    var imagen: String? = nil
+    var arte: EventoArte? = nil
 }
 
 enum CategoriaBloqueo: String, CaseIterable, Identifiable {
@@ -443,7 +446,14 @@ struct RecintosServicio {
             if estado == "CANCELLED" || estado == "COMPLETED" || estado == "ENDED" { return nil }
             let id = MapaJSON.texto(e["id"])
             if id.isEmpty { return nil }
-            return EventoDelRecinto(id: id, titulo: MapaJSON.texto(e["title"]), fecha: MapaJSON.texto(e["startsAt"]), estado: estado)
+            let imagen = MapaJSON.texto(e["image"])
+            var arte: EventoArte?
+            if let crudo = e["artwork"] as? [String: Any], let datos = try? JSONSerialization.data(withJSONObject: crudo) {
+                arte = try? JSONDecoder().decode(EventoArte.self, from: datos)
+            }
+            return EventoDelRecinto(
+                id: id, titulo: MapaJSON.texto(e["title"]), fecha: MapaJSON.texto(e["startsAt"]), estado: estado,
+                imagen: imagen.isEmpty ? nil : imagen, arte: arte)
         }
         return lista.sorted { (a: EventoDelRecinto, b: EventoDelRecinto) -> Bool in a.fecha < b.fecha }
     }

@@ -342,7 +342,7 @@ final class RecintoEditorModelo {
             await self.correr(
                 TrabajoMapa(
                     titulo: "Leyendo tu plano",
-                    detalle: "La IA identifica el escenario y las zonas, y el motor dibuja todos los lugares. Tarda de 15 a 40 segundos.",
+                    detalle: "La IA identifica el escenario y las zonas, y el motor dibuja todos los lugares. Tarda unos 30 segundos.",
                     inicio: Date(), cancelable: true)
             ) { [servicio = self.servicio, recinto = self.recinto] () async throws -> PropuestaPlano in
                 try await servicio.leerPlano(recinto.id, archivo: plano.archivo, capacidad: capacidad, notas: notas)

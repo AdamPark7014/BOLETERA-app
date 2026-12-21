@@ -54,6 +54,8 @@ struct V4AdminBotonConGlifo: View {
     var estilo: V4EstiloBoton = .principal
     var alto: CGFloat = 56
     var cargando = false
+    /// Lo que lee VoiceOver y buscan las pruebas, si no es el título.
+    var etiqueta: String? = nil
     let accion: () -> Void
 
     var body: some View {
@@ -72,7 +74,7 @@ struct V4AdminBotonConGlifo: View {
         }
         .buttonStyle(V4EstiloDeBoton(estilo: estilo, alto: alto, ancho: true))
         .allowsHitTesting(!cargando)
-        .accessibilityLabel(titulo)
+        .accessibilityLabel(etiqueta ?? titulo)
     }
 }
 
@@ -93,6 +95,8 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
     var hayPie: Bool = true
     /// El renglón de arriba del botón («Se crea como borrador…»).
     var nota: String? = nil
+    /// Algo a la derecha del botón de regreso (el «recargar» de una lista, por ejemplo).
+    var accesorio: AnyView? = nil
     let alAtras: () -> Void
     @ViewBuilder let contenido: (_ ancho: Bool) -> Contenido
     @ViewBuilder let pie: () -> Pie
@@ -157,10 +161,15 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
                 HStack(alignment: .center, spacing: V4Espacio.s4) {
                     boton
                     textos.frame(maxWidth: .infinity, alignment: .leading)
+                    if let accesorio { accesorio }
                 }
             } else {
                 VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                    boton
+                    HStack(spacing: V4Espacio.s3) {
+                        boton
+                        Spacer(minLength: 0)
+                        if let accesorio { accesorio }
+                    }
                     textos
                 }
             }
@@ -212,6 +221,28 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
             LinearGradient(colors: [c.bg.opacity(0), c.bg, c.bg], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea(edges: .bottom)
         }
+    }
+}
+
+extension V4AdminCrearMarco where Pie == EmptyView {
+    /// Sin pie fijo: la pantalla no tiene botón de abajo.
+    init(
+        titulo: String, subtitulo: String? = nil, glifoAtras: String = "caret-left", etiquetaAtras: String = "Atrás",
+        senalDeSubir: Int = 0, bloqueado: Bool = false, hayPie: Bool = false, nota: String? = nil, accesorio: AnyView? = nil,
+        alAtras: @escaping () -> Void, @ViewBuilder contenido: @escaping (_ ancho: Bool) -> Contenido
+    ) {
+        self.titulo = titulo
+        self.subtitulo = subtitulo
+        self.glifoAtras = glifoAtras
+        self.etiquetaAtras = etiquetaAtras
+        self.senalDeSubir = senalDeSubir
+        self.bloqueado = bloqueado
+        self.hayPie = hayPie
+        self.nota = nota
+        self.accesorio = accesorio
+        self.alAtras = alAtras
+        self.contenido = contenido
+        self.pie = { EmptyView() }
     }
 }
 

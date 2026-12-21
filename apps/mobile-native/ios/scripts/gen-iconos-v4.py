@@ -28,6 +28,7 @@ PEDIDOS = {
         pulse magnifying-glass dots-three clock-countdown warning house user-circle eye map-pin navigation-arrow
         armchair cube lightning check-circle bell trend-up x-circle smiley soccer-ball star fire lock-simple arrow-clockwise calendar-plus seal-check sign-out key tray
         microphone camera cloud-arrow-up trash list-bullets gear lock image keyboard note-pencil hand-pointing seat upload-simple
+        squares-four buildings palette file-text prohibit calendar-blank
     """,
     "regular": """
         house magnifying-glass ticket user-circle calendar-star receipt chart-bar package calculator export heart
@@ -36,6 +37,8 @@ PEDIDOS = {
         qr-code info arrow-up-left clock-counter-clockwise tag
         microphone camera cloud-arrow-up trash list-bullets gear lock image upload-simple keyboard warning check-circle
         seat hand-pointing note-pencil warning-circle
+        arrow-u-up-left arrow-u-up-right dots-three-vertical palette corners-out table buildings squares-four wifi-slash
+        calendar-blank plus minus arrows-clockwise
     """,
     "bold": """
         arrow-left caret-down caret-left caret-right x check plus minus dots-three arrows-out arrows-in trend-up

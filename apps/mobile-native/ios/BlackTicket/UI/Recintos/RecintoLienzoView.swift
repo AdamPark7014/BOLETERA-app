@@ -24,6 +24,13 @@ final class PreparadoMapa {
         let centro: CGPoint
         let caja: CGRect
         let area: Double
+        /// Cada fila de butacas con la altura media de sus lugares (para el riel de letras del diseño v4).
+        var filas: [FilaZona] = []
+    }
+
+    struct FilaZona {
+        let nombre: String
+        let y: CGFloat
     }
 
     let zonas: [Zona]
@@ -69,11 +76,23 @@ final class PreparadoMapa {
                 cy += Double(p.y)
             }
             let n = Double(max(puntos.count, 1))
+            var porFila: [String: (suma: Double, cuenta: Int)] = [:]
+            if !s.asientos.isEmpty && s.asientos.count <= 4000 {
+                for a in s.asientos {
+                    let previo: (suma: Double, cuenta: Int) = porFila[a.filaOA] ?? (0, 0)
+                    porFila[a.filaOA] = (previo.suma + a.y, previo.cuenta + 1)
+                }
+            }
+            let filas: [FilaZona] = porFila
+                .map { (par: (key: String, value: (suma: Double, cuenta: Int))) -> FilaZona in
+                    FilaZona(nombre: par.key, y: CGFloat(par.value.suma / Double(max(par.value.cuenta, 1))))
+                }
+                .sorted { (a: FilaZona, b: FilaZona) -> Bool in a.y < b.y }
             zonas.append(Zona(
                 id: s.id, nombre: s.nombre, colorHex: s.color, bloqueada: s.bloqueada, lugares: s.lugares,
                 conButacas: !s.asientos.isEmpty, asientos: asientos, contorno: contorno, poligono: poligono,
                 centro: puntos.isEmpty ? CGPoint(x: caja.midX, y: caja.midY) : CGPoint(x: cx / n, y: cy / n),
-                caja: caja, area: PreparadoMapa.area(poligono)))
+                caja: caja, area: PreparadoMapa.area(poligono), filas: filas))
         }
         self.zonas = zonas
         self.paso = paso
@@ -191,6 +210,16 @@ struct RecintoLienzoView: View {
     let seleccion: String?
     let enPropuesta: Bool
     let alTocar: (String?) -> Void
+    /// Diseño v4: sin el botón «Ver todo» propio (lo pone la pantalla), fondo transparente, escenario gris, letreros blancos y riel
+    /// de filas al acercarse a una zona.
+    var estiloV4 = false
+    /// Suben cuando la pantalla toca «+» o «−».
+    var zoomMas = 0
+    var zoomMenos = 0
+    /// Sube cuando la pantalla toca «Ver todo el mapa».
+    var verTodoMarca = 0
+    /// Sin el nombre de cada zona sobre el mapa (la vista chica de la ficha).
+    var sinLetreros = false
 
     @State private var preparado: PreparadoMapa?
     @State private var escala: CGFloat = 1
@@ -220,23 +249,32 @@ struct RecintoLienzoView: View {
                     }
                 }
 
-                Button {
-                    ajustar(animado: true)
-                } label: {
-                    IconoBT("ph_arrows_out", tam: 22)
-                        .foregroundStyle(piel.bt.text1)
-                        .frame(width: BtTamano.tactilMinimo, height: BtTamano.tactilMinimo)
-                        .btVidrio()
+                if !estiloV4 {
+                    Button {
+                        ajustar(animado: true)
+                    } label: {
+                        IconoBT("ph_arrows_out", tam: 22)
+                            .foregroundStyle(piel.bt.text1)
+                            .frame(width: BtTamano.tactilMinimo, height: BtTamano.tactilMinimo)
+                            .btVidrio()
+                    }
+                    .buttonStyle(.plain)
+                    .padding(BtEspacio.s3)
+                    .accessibilityLabel("Ver todo el mapa")
                 }
-                .buttonStyle(.plain)
-                .padding(BtEspacio.s3)
-                .accessibilityLabel("Ver todo el mapa")
             }
             .onAppear { medir(geo.size) }
             .onChange(of: geo.size) { _, nuevo in medir(nuevo) }
         }
-        .background(piel.bt.surface1)
+        .background(estiloV4 ? Color.clear : piel.bt.surface1)
         .clipped()
+        .onChange(of: verTodoMarca) { _, _ in ajustar(animado: true) }
+        .onChange(of: zoomMas) { _, _ in
+            withAnimation(BtMov.standard(BtMov.base)) { zoomear(factor: 1.7, ancla: CGPoint(x: tam.width / 2, y: tam.height / 2)) }
+        }
+        .onChange(of: zoomMenos) { _, _ in
+            withAnimation(BtMov.standard(BtMov.base)) { zoomear(factor: 1 / 1.7, ancla: CGPoint(x: tam.width / 2, y: tam.height / 2)) }
+        }
         .onChange(of: revision, initial: true) { _, _ in
             preparado = PreparadoMapa(doc: doc)
             if !encuadrado { ajustar(animado: false) }
@@ -359,9 +397,14 @@ struct RecintoLienzoView: View {
         // El escenario: la referencia para orientarse.
         if let e = preparado.escenario {
             let ruta = Path(roundedRect: e, cornerRadius: min(e.height, e.width) * 0.12)
-            let degradado = Gradient(colors: [colores.goldSoft, colores.goldDeep])
             mundo.opacity = hayElegida ? 0.55 : 1
-            mundo.fill(ruta, with: .linearGradient(degradado, startPoint: CGPoint(x: e.midX, y: e.minY), endPoint: CGPoint(x: e.midX, y: e.maxY)))
+            if estiloV4 {
+                mundo.fill(ruta, with: .color(piel.v4.bg2))
+                mundo.stroke(ruta, with: .color(piel.v4.line2), lineWidth: 1 / escala)
+            } else {
+                let degradado = Gradient(colors: [colores.goldSoft, colores.goldDeep])
+                mundo.fill(ruta, with: .linearGradient(degradado, startPoint: CGPoint(x: e.midX, y: e.minY), endPoint: CGPoint(x: e.midX, y: e.maxY)))
+            }
             mundo.opacity = 1
         }
 
@@ -369,7 +412,7 @@ struct RecintoLienzoView: View {
             let elegida = z.id == seleccion
             let atenuada = hayElegida && !elegida
             let color = ColorZona.de(z.colorHex)
-            mundo.opacity = atenuada ? 0.35 : 1
+            mundo.opacity = atenuada ? (estiloV4 ? 0.28 : 0.35) : 1
             if z.conButacas {
                 if verButacas {
                     mundo.fill(z.asientos, with: .color(color))
@@ -381,7 +424,9 @@ struct RecintoLienzoView: View {
                 mundo.stroke(z.contorno, with: .color(color), lineWidth: 1.5 / escala)
             }
             mundo.opacity = 1
-            if elegida {
+            if elegida && estiloV4 {
+                mundo.stroke(z.contorno, with: .color(color), style: StrokeStyle(lineWidth: 2.6 / escala, lineJoin: .round))
+            } else if elegida {
                 mundo.fill(z.contorno, with: .color(BtMapa.aroElegida.opacity(0.14)))
                 mundo.stroke(z.contorno, with: .color(BtMapa.aroElegida), style: StrokeStyle(lineWidth: BtMapa.aroAncho / escala, lineJoin: .round))
             } else if enPropuesta {
@@ -393,22 +438,38 @@ struct RecintoLienzoView: View {
         let colorLetra = colores.text1
         if let e = preparado.escenario, e.width * escala > 70 {
             let titulo = preparado.esCancha ? "CANCHA" : "ESCENARIO"
-            let t = contexto.resolve(Text(titulo).font(BtFuente.captionSemibold).foregroundStyle(BtMapa.escenarioTexto))
+            let t = estiloV4
+                ? contexto.resolve(Text(titulo.map { String($0) }.joined(separator: "\u{2009}")).font(.system(size: 11, weight: .bold)).foregroundStyle(piel.v4.tx2))
+                : contexto.resolve(Text(titulo).font(BtFuente.captionSemibold).foregroundStyle(BtMapa.escenarioTexto))
             let centro = CGPoint(x: e.midX * escala + origen.x, y: e.midY * escala + origen.y)
             contexto.draw(t, at: centro, anchor: .center)
         }
-        for z in preparado.zonas where z.caja.intersects(visible) {
+        for z in preparado.zonas where !sinLetreros && z.caja.intersects(visible) {
             if z.caja.width * escala < 64 || z.caja.height * escala < 26 { continue }
             let atenuada = hayElegida && z.id != seleccion
             let centro = CGPoint(x: z.centro.x * escala + origen.x, y: z.centro.y * escala + origen.y)
             if centro.x < -40 || centro.y < -20 || centro.x > tamano.width + 40 || centro.y > tamano.height + 20 { continue }
-            let t = contexto.resolve(Text(z.nombre).font(BtFuente.captionSemibold).foregroundStyle(colorLetra))
+            let t = contexto.resolve(Text(z.nombre).font(estiloV4 ? .system(size: 12, weight: .semibold) : BtFuente.captionSemibold).foregroundStyle(estiloV4 ? piel.v4.tx : colorLetra))
             let medida = t.measure(in: CGSize(width: 160, height: 30))
             let caja = CGRect(x: centro.x - medida.width / 2 - 7, y: centro.y - medida.height / 2 - 3, width: medida.width + 14, height: medida.height + 6)
             contexto.opacity = atenuada ? 0.35 : 1
-            contexto.fill(Path(roundedRect: caja, cornerRadius: caja.height / 2), with: .color(colores.canvas.opacity(0.78)))
+            contexto.fill(Path(roundedRect: caja, cornerRadius: caja.height / 2), with: .color(estiloV4 ? piel.v4.card.opacity(0.96) : colores.canvas.opacity(0.78)))
+            if estiloV4 { contexto.stroke(Path(roundedRect: caja, cornerRadius: caja.height / 2), with: .color(piel.v4.line2), lineWidth: 1) }
             contexto.draw(t, at: centro, anchor: .center)
             contexto.opacity = 1
+        }
+
+        // Riel de filas (v4): con una zona elegida y ya muy cerca, la letra de cada fila a la izquierda.
+        if estiloV4, pasoPantalla >= 14, let id = seleccion, let z = preparado.zonas.first(where: { (x: PreparadoMapa.Zona) -> Bool in x.id == id }), !z.filas.isEmpty {
+            let riel = CGRect(x: 0, y: 0, width: 36, height: tamano.height)
+            contexto.fill(Path(riel), with: .color(piel.v4.card.opacity(0.96)))
+            contexto.fill(Path(CGRect(x: 35, y: 0, width: 1, height: tamano.height)), with: .color(piel.v4.line2))
+            for f in z.filas {
+                let y = f.y * escala + origen.y
+                if y < -10 || y > tamano.height + 10 { continue }
+                let t = contexto.resolve(Text(f.nombre).font(.system(size: 13, weight: .bold)).foregroundStyle(piel.v4.tx))
+                contexto.draw(t, at: CGPoint(x: 18, y: y), anchor: .center)
+            }
         }
     }
 }
