@@ -321,7 +321,7 @@ struct FilaBoletoPuerta: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: letraGrande ? 124 : 150, alignment: .topLeading)
             .background(piel.superficie, in: RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous).stroke(piel.borde, lineWidth: 1)
