@@ -24,15 +24,9 @@ extension BtColores {
 extension Color {
     /// Un color con dos valores, Noche y Marfil, que cambia solo con el esquema de la pantalla. La piel del comprador fuerza
     /// el esquema (`preferredColorScheme`), así que este color siempre coincide con el tema que se está viendo.
-    static func bt(noche: UInt32, marfil: UInt32) -> Color {
+    static func bt(noche: Color, marfil: Color) -> Color {
         Color(uiColor: UIColor { (rasgos: UITraitCollection) -> UIColor in
-            let hex: UInt32 = rasgos.userInterfaceStyle == .dark ? noche : marfil
-            return UIColor(
-                red: CGFloat((hex >> 16) & 0xFF) / 255,
-                green: CGFloat((hex >> 8) & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255,
-                alpha: 1
-            )
+            UIColor(rasgos.userInterfaceStyle == .dark ? noche : marfil)
         })
     }
 }
@@ -41,12 +35,12 @@ extension Color {
 /// `ColorModulo`, que daba un tono distinto a cada módulo. Oro = acción y marca; aviso, éxito y peligro = estados.
 enum BtAccion {
     /// Oro de acción: champaña en Noche, tinta dorada en Marfil (4.5:1 sobre el fondo de cada tema).
-    static let marca = Color.bt(noche: 0xD6B27A, marfil: 0x7D5F33)
-    static let aviso = Color.bt(noche: 0xF5A524, marfil: 0x8F5200)
-    static let exito = Color.bt(noche: 0x4CC38A, marfil: 0x17724A)
-    static let peligro = Color.bt(noche: 0xFF6B70, marfil: 0xC42B31)
+    static let marca = Color.bt(noche: BtTemas.noche.gold, marfil: BtTemas.marfil.goldText)
+    static let aviso = Color.bt(noche: BtTemas.noche.warn, marfil: BtTemas.marfil.warn)
+    static let exito = Color.bt(noche: BtTemas.noche.success, marfil: BtTemas.marfil.success)
+    static let peligro = Color.bt(noche: BtTemas.noche.danger, marfil: BtTemas.marfil.danger)
     /// Lo apagado de un estado terminal («Usado», «Vencido»): ni éxito ni alarma.
-    static let neutro = Color.bt(noche: 0xA1A1A8, marfil: 0x4A4A52)
+    static let neutro = Color.bt(noche: BtTemas.noche.text2, marfil: BtTemas.marfil.text2)
 }
 
 // MARK: Letra por rol

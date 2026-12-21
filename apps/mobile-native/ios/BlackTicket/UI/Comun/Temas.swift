@@ -49,17 +49,17 @@ enum Pieles {
     /// Comprador en Noche (sistema v2, `BtTemas.noche`): canvas #050506, tarjetas #17171C, oro champaña #D6B27A como único
     /// color de acción (la letra sobre oro es #120E08). Una sola marca: ya no hay taupe cálido ni dorado apagado.
     static let comprador = Piel(hex: PielHex(
-        fondo: 0x050506, superficie: 0x17171C, borde: 0x2A2A32,
-        tinta: 0xF5F5F7, tintaSuave: 0xA1A1A8, acento: 0xD6B27A, sobreAcento: 0x120E08,
-        destacado: 0x212128, sobreDestacado: 0xF5F5F7,
-        exito: 0x4CC38A, aviso: 0xF5A524, peligro: 0xFF6B70, oscura: true), v2: true)
+        fondo: BtHex.noche.canvas, superficie: BtHex.noche.surface2, borde: BtHex.noche.line,
+        tinta: BtHex.noche.text1, tintaSuave: BtHex.noche.text2, acento: BtHex.noche.gold, sobreAcento: BtHex.noche.onGold,
+        destacado: BtHex.noche.surface3, sobreDestacado: BtHex.noche.text1,
+        exito: BtHex.noche.success, aviso: BtHex.noche.warn, peligro: BtHex.noche.danger, oscura: true), v2: true)
 
     /// Comprador en Marfil (`BtTemas.marfil`): el oro como texto es la tinta dorada #7D5F33; el botón principal es tinta.
     static let compradorMarfil = Piel(hex: PielHex(
-        fondo: 0xF7F6F3, superficie: 0xFFFFFF, borde: 0xE3E0DA,
-        tinta: 0x0A0A0C, tintaSuave: 0x4A4A52, acento: 0x7D5F33, sobreAcento: 0xFFFFFF,
-        destacado: 0x16161C, sobreDestacado: 0xF5F5F7,
-        exito: 0x17724A, aviso: 0x8F5200, peligro: 0xC42B31, oscura: false), v2: true)
+        fondo: BtHex.marfil.canvas, superficie: BtHex.marfil.surface2, borde: BtHex.marfil.line,
+        tinta: BtHex.marfil.text1, tintaSuave: BtHex.marfil.text2, acento: BtHex.marfil.goldText, sobreAcento: BtHex.marfil.surface2,
+        destacado: BtHex.marfil.heroFillInicio, sobreDestacado: BtHex.noche.text1,
+        exito: BtHex.marfil.success, aviso: BtHex.marfil.warn, peligro: BtHex.marfil.danger, oscura: false), v2: true)
 
     static let admin = Piel(hex: PielHex(
         fondo: 0xF6F3EE, superficie: 0xFFFFFF, borde: 0xE8E2D8,
@@ -131,7 +131,7 @@ enum Marca {
     static let doradoSuave = Color(hex: 0xC4A882)
     static let negro = Color(hex: 0x000000)
     /// El oro champaña del sistema v2 (`BtTemas.noche.gold`), para lo que no lee la piel.
-    static let oro = Color(hex: 0xD6B27A)
+    static let oro = BtTemas.noche.gold
 }
 
 /// Un color propio por módulo: los íconos de pestaña nunca van en gris.

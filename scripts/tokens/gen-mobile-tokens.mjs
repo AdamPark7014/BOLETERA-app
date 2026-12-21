@@ -634,6 +634,49 @@ function generarSwift() {
   );
   push('    static func de(oscuro: Bool) -> BtColores { oscuro ? noche : marfil }', '}', '');
 
+  // Los mismos colores como 0xRRGGBB, para lo que trabaja con números y no con `Color` (`PielHex`, la rampa del mapa).
+  // Solo entran los colores opacos en los dos temas; de un degradado entran la primera y la última parada.
+  const hexNum = (c) => `0x${[c.r, c.g, c.b].map((n) => n.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  const camposHex = [];
+  for (const k of LLAVES_TEMA) {
+    if (TIPOS_TEMA[k] === 'degradado') {
+      camposHex.push({ nombre: `${k}Inicio`, valor: (tema) => leerDegradado(T.temas[tema][k], k)[0].color });
+      camposHex.push({
+        nombre: `${k}Fin`,
+        valor: (tema) => {
+          const p = leerDegradado(T.temas[tema][k], k);
+          return p[p.length - 1].color;
+        },
+      });
+    } else if (['noche', 'marfil'].every((t) => leerColor(T.temas[t][k], k).a === 1)) {
+      camposHex.push({ nombre: k, valor: (tema) => leerColor(T.temas[tema][k], k) });
+    }
+  }
+  push(
+    '/// Los colores opacos de los dos temas como `0xRRGGBB` (sin transparencia), para lo que trabaja con números y no con',
+    '/// `Color`: las pieles (`PielHex`) y la rampa del mapa. De un degradado entran su primera (`…Inicio`) y última (`…Fin`) parada.',
+    'struct BtHexTema {'
+  );
+  for (const c of camposHex) push(`    let ${c.nombre}: UInt32`);
+  push('}', '');
+  push('enum BtHex {');
+  for (const tema of ['noche', 'marfil']) {
+    push(`    static let ${tema} = BtHexTema(`);
+    camposHex.forEach((c, i) => {
+      const coma = i === camposHex.length - 1 ? '' : ',';
+      push(`        ${c.nombre}: ${hexNum(c.valor(tema))}${coma}`);
+    });
+    push('    )', '');
+  }
+  push(
+    '    /// La rampa dorada del mapa (de la zona más barata a la más cara) como números: la misma de `BtMapa.rampa`.',
+    `    static let mapaRampa: [UInt32] = [${Object.keys(T.mapa.rampa)
+      .map((k) => hexNum(leerColor(T.mapa.rampa[k])))
+      .join(', ')}]`,
+    '}',
+    ''
+  );
+
   // Veredicto
   push(...swDoc(T.veredicto._nota));
   push('struct BtVeredictoColor {', '    let fondo: Color', '    let letra: Color', '}', '');

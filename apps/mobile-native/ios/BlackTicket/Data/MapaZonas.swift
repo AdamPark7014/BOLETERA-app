@@ -16,8 +16,8 @@ enum PaletaMapa {
         0xE67AA3, // rosa (más claro que el primer intento: con D95F8D ninguna tinta llegaba a 4.5:1)
     ]
     /// Sistema v2 (comprador): una sola rampa dorada, de la zona más barata (marrón oscuro) a la más cara (champaña claro). El color
-    /// ya no cambia de tono: la marca es una sola y el precio se lee por la claridad. Mismos valores que `BtMapa.rampa`.
-    static let oro: [UInt32] = [0x3A3326, 0x5C4D31, 0x8E7344, 0xC6A56D, 0xE9D3A3]
+    /// ya no cambia de tono: la marca es una sola y el precio se lee por la claridad. Es `BtHex.mapaRampa`, la misma que `BtMapa.rampa`.
+    static let oro: [UInt32] = BtHex.mapaRampa
     static let fondo: UInt32 = 0x050505
     static let agotada: UInt32 = 0x1C1C1C
     static let agotadaBorde: UInt32 = 0x3A3A3A

@@ -129,6 +129,100 @@ enum BtTemas {
     static func de(oscuro: Bool) -> BtColores { oscuro ? noche : marfil }
 }
 
+/// Los colores opacos de los dos temas como `0xRRGGBB` (sin transparencia), para lo que trabaja con números y no con
+/// `Color`: las pieles (`PielHex`) y la rampa del mapa. De un degradado entran su primera (`…Inicio`) y última (`…Fin`) parada.
+struct BtHexTema {
+    let canvas: UInt32
+    let surface2: UInt32
+    let surface3: UInt32
+    let surface4: UInt32
+    let line: UInt32
+    let controlLine: UInt32
+    let text1: UInt32
+    let text2: UInt32
+    let text3: UInt32
+    let textOff: UInt32
+    let gold: UInt32
+    let goldSoft: UInt32
+    let goldDeep: UInt32
+    let goldText: UInt32
+    let goldFillInicio: UInt32
+    let goldFillFin: UInt32
+    let onGold: UInt32
+    let primaryFillInicio: UInt32
+    let primaryFillFin: UInt32
+    let onPrimary: UInt32
+    let success: UInt32
+    let warn: UInt32
+    let danger: UInt32
+    let info: UInt32
+    let heroFillInicio: UInt32
+    let heroFillFin: UInt32
+}
+
+enum BtHex {
+    static let noche = BtHexTema(
+        canvas: 0x050506,
+        surface2: 0x17171C,
+        surface3: 0x212128,
+        surface4: 0x2D2D36,
+        line: 0x2A2A32,
+        controlLine: 0x6C6C74,
+        text1: 0xF5F5F7,
+        text2: 0xA1A1A8,
+        text3: 0x94949C,
+        textOff: 0x5A5A60,
+        gold: 0xD6B27A,
+        goldSoft: 0xE7C993,
+        goldDeep: 0xB08A52,
+        goldText: 0xE7C993,
+        goldFillInicio: 0xECD09C,
+        goldFillFin: 0xC09757,
+        onGold: 0x120E08,
+        primaryFillInicio: 0xECD09C,
+        primaryFillFin: 0xC09757,
+        onPrimary: 0x120E08,
+        success: 0x4CC38A,
+        warn: 0xF5A524,
+        danger: 0xFF6B70,
+        info: 0x6FA8DC,
+        heroFillInicio: 0x1E1E25,
+        heroFillFin: 0x14141A
+    )
+
+    static let marfil = BtHexTema(
+        canvas: 0xF7F6F3,
+        surface2: 0xFFFFFF,
+        surface3: 0xEFEDE8,
+        surface4: 0xE6E3DC,
+        line: 0xE3E0DA,
+        controlLine: 0x8A8A92,
+        text1: 0x0A0A0C,
+        text2: 0x4A4A52,
+        text3: 0x6B6B73,
+        textOff: 0xA9A9AF,
+        gold: 0xD6B27A,
+        goldSoft: 0xE7C993,
+        goldDeep: 0xB08A52,
+        goldText: 0x7D5F33,
+        goldFillInicio: 0xECD09C,
+        goldFillFin: 0xC09757,
+        onGold: 0x120E08,
+        primaryFillInicio: 0x0A0A0C,
+        primaryFillFin: 0x0A0A0C,
+        onPrimary: 0xE7C993,
+        success: 0x17724A,
+        warn: 0x8F5200,
+        danger: 0xC42B31,
+        info: 0x2B62A8,
+        heroFillInicio: 0x16161C,
+        heroFillFin: 0x0A0A0C
+    )
+
+    /// La rampa dorada del mapa (de la zona más barata a la más cara) como números: la misma de `BtMapa.rampa`.
+    static let mapaRampa: [UInt32] = [0x3A3326, 0x5C4D31, 0x8E7344, 0xC6A56D, 0xE9D3A3]
+}
+
 /// Puerta: la LUMINANCIA manda, no solo el matiz. Claro = deja pasar (pase, pideId); oscuro = no pases
 /// (rechazo, repite). El generador comprueba claros >= 0.30 y oscuros <= 0.15, y letra/fondo >= 4.5:1.
 struct BtVeredictoColor {
