@@ -21,6 +21,7 @@ import {
   soldAtOf,
 } from '../../common/sales';
 import { EventStatementService, statementCsv } from '../../common/charges/event-statement.service';
+import { assembleHourly, hourlyWindow, type HourlyDbRow } from './hourly-sales';
 
 /** Quien pide: lo que deja JwtStrategy en `req.user`. */
 export type PortalActor = { sub: string; role: string; organizationId?: string | null };
@@ -148,47 +149,58 @@ export class PromoterPortalService {
 
   async summary(actor: PortalActor, eventId: string) {
     const event = await this.eventFor(actor, eventId);
-    const [offers, ticketGroups, itemGroups, orderAgg, daily, checkedIn, lastHour, refundRows] =
-      await Promise.all([
-        this.prisma.offer.findMany({
-          where: { eventId },
-          orderBy: { basePrice: 'asc' },
-          select: {
-            id: true,
-            name: true,
-            zone: true,
-            basePrice: true,
-            totalQuantity: true,
-            soldQuantity: true,
-            remainingQuantity: true,
-            holdQuantity: true,
-          },
-        }),
-        this.prisma.ticket.groupBy({
-          by: ['offerId', 'status'],
-          where: { eventId },
-          _count: { _all: true },
-        }),
-        this.prisma.orderItem.groupBy({
-          by: ['offerId'],
-          where: { order: { ...PAID, eventId } },
-          _sum: { subtotal: true, quantity: true },
-        }),
-        this.prisma.order.aggregate({
-          where: { ...PAID, eventId },
-          _count: { _all: true },
-          _sum: {
-            subtotal: true,
-            discountAmount: true,
-            fees: true,
-            commissionAmount: true,
-            taxAmount: true,
-            totalAmount: true,
-          },
-        }),
-        this.prisma.$queryRaw<
-          Array<{ day: Date; orders: bigint; tickets: bigint; revenue: unknown }>
-        >`
+    // Ventas por hora (hoy y los 7 días anteriores, hora de México) para «Ritmo de venta». Campo aditivo `hourly`.
+    const hourlyWin = hourlyWindow(new Date());
+    const [
+      offers,
+      ticketGroups,
+      itemGroups,
+      orderAgg,
+      daily,
+      hourlyRows,
+      checkedIn,
+      lastHour,
+      refundRows,
+    ] = await Promise.all([
+      this.prisma.offer.findMany({
+        where: { eventId },
+        orderBy: { basePrice: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          zone: true,
+          basePrice: true,
+          totalQuantity: true,
+          soldQuantity: true,
+          remainingQuantity: true,
+          holdQuantity: true,
+        },
+      }),
+      this.prisma.ticket.groupBy({
+        by: ['offerId', 'status'],
+        where: { eventId },
+        _count: { _all: true },
+      }),
+      this.prisma.orderItem.groupBy({
+        by: ['offerId'],
+        where: { order: { ...PAID, eventId } },
+        _sum: { subtotal: true, quantity: true },
+      }),
+      this.prisma.order.aggregate({
+        where: { ...PAID, eventId },
+        _count: { _all: true },
+        _sum: {
+          subtotal: true,
+          discountAmount: true,
+          fees: true,
+          commissionAmount: true,
+          taxAmount: true,
+          totalAmount: true,
+        },
+      }),
+      this.prisma.$queryRaw<
+        Array<{ day: Date; orders: bigint; tickets: bigint; revenue: unknown }>
+      >`
           SELECT date_trunc('day', COALESCE(o."completedAt", o."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${TZ}) AS day,
                  COUNT(DISTINCT o.id) AS orders,
                  COALESCE(SUM(i.quantity), 0) AS tickets,
@@ -197,28 +209,39 @@ export class PromoterPortalService {
           WHERE o."eventId" = ${eventId} AND o.status IN (${SOLD_ORDER_STATUS_SQL})
             AND o.channel NOT IN ('COURTESY', 'RESALE')
           GROUP BY 1 ORDER BY 1`,
-        this.prisma.ticket.count({ where: { eventId, checkedInAt: { not: null } } }),
-        this.prisma.ticket.count({
-          where: { eventId, checkedInAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
-        }),
-        // Reembolsos ya procesados de ESAS mismas órdenes (solo el equipo de la boletera ve el neto). Con la orden:
-        // de cada uno el promotor solo devuelve la parte de boleto, no el cargo por servicio ni el IVA del comprador.
-        this.isPromoter(actor)
-          ? Promise.resolve(null)
-          : this.prisma.refund.findMany({
-              where: { status: RefundStatus.COMPLETED, order: { ...PAID, eventId } },
-              select: {
-                amount: true,
-                order: {
-                  select: {
-                    totalAmount: true,
-                    discountAmount: true,
-                    items: { select: { subtotal: true } },
-                  },
+      // Misma cuenta que `daily`, abierta por hora de México y limitada a hoy y los 7 días anteriores.
+      this.prisma.$queryRaw<HourlyDbRow[]>`
+          SELECT date_trunc('hour', COALESCE(o."completedAt", o."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${TZ}) AS hour,
+                 COUNT(DISTINCT o.id) AS orders,
+                 COALESCE(SUM(i.quantity), 0) AS tickets,
+                 COALESCE(SUM(i.subtotal), 0) AS revenue
+          FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
+          WHERE o."eventId" = ${eventId} AND o.status IN (${SOLD_ORDER_STATUS_SQL})
+            AND o.channel NOT IN ('COURTESY', 'RESALE')
+            AND COALESCE(o."completedAt", o."createdAt") >= ${hourlyWin.start}::timestamptz AT TIME ZONE 'UTC'
+          GROUP BY 1 ORDER BY 1`,
+      this.prisma.ticket.count({ where: { eventId, checkedInAt: { not: null } } }),
+      this.prisma.ticket.count({
+        where: { eventId, checkedInAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
+      }),
+      // Reembolsos ya procesados de ESAS mismas órdenes (solo el equipo de la boletera ve el neto). Con la orden:
+      // de cada uno el promotor solo devuelve la parte de boleto, no el cargo por servicio ni el IVA del comprador.
+      this.isPromoter(actor)
+        ? Promise.resolve(null)
+        : this.prisma.refund.findMany({
+            where: { status: RefundStatus.COMPLETED, order: { ...PAID, eventId } },
+            select: {
+              amount: true,
+              order: {
+                select: {
+                  totalAmount: true,
+                  discountAmount: true,
+                  items: { select: { subtotal: true } },
                 },
               },
-            }),
-      ]);
+            },
+          }),
+    ]);
 
     // Puerta por día (hora de México): cuántos entraron y cuántos salieron. Un evento de varias fechas se lee
     // día por día. Solo lecturas válidas; la salida es la lectura con motivo EXIT y el reingreso cuenta como entrada.
@@ -298,6 +321,7 @@ export class PromoterPortalService {
         tickets: Number(d.tickets),
         revenue: money(Number(d.revenue)),
       })),
+      hourly: assembleHourly(hourlyRows ?? [], hourlyWin),
       door: door
         .filter((d) => d.day instanceof Date)
         .map((d) => ({

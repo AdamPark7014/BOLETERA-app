@@ -276,6 +276,87 @@ describe('Promotor por evento · servicio', () => {
     expect(daily[0].join('?')).toContain('o.status IN (');
   });
 
+  /**
+   * Ritmo de venta (21-12-2026): `hourly` abre las ventas por hora de México (hoy y los 7 días anteriores) con la
+   * misma cuenta que `daily`: mismos estados de orden, sin cortesías ni reventa, y solo del evento pedido.
+   */
+  describe('ventas por hora (Ritmo de venta)', () => {
+    const promoter = { sub: 'u1', role: 'PROMOTER', organizationId: 'org1' };
+
+    it('trae la serie por hora de México con día, hora, órdenes, boletos e importe', async () => {
+      const m = prismaMock({ revokedAt: null });
+      // 1.ª lectura SQL = por día; 2.ª = por hora.
+      m.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([
+        { hour: new Date('2026-12-20T09:00:00Z'), orders: 2n, tickets: 5n, revenue: 4000 },
+        { hour: new Date('2026-12-19T21:00:00Z'), orders: 1n, tickets: 2n, revenue: '1500.5' },
+        { hour: new Date('2026-12-20T14:00:00Z'), orders: 3n, tickets: 3n, revenue: 2100 },
+      ]);
+      const svc = new PromoterPortalService(m as never, audit as never);
+      const r = await svc.summary(promoter, 'ev1');
+      expect(r.hourly.timezone).toBe('America/Mexico_City');
+      expect(r.hourly.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(r.hourly.hour).toBeGreaterThanOrEqual(0);
+      expect(r.hourly.hour).toBeLessThanOrEqual(23);
+      // Ordenada por día y hora, sin importar cómo la devuelva la base.
+      expect(r.hourly.rows).toEqual([
+        { day: '2026-12-19', hour: 21, orders: 1, tickets: 2, revenue: 1500.5 },
+        { day: '2026-12-20', hour: 9, orders: 2, tickets: 5, revenue: 4000 },
+        { day: '2026-12-20', hour: 14, orders: 3, tickets: 3, revenue: 2100 },
+      ]);
+      // Es un campo nuevo: lo anterior sigue igual y el promotor no recibe nada interno.
+      expect(r.totals).toMatchObject({ sold: 4, ticketRevenue: 4000 });
+      expect('internal' in r).toBe(false);
+    });
+
+    it('sin ventas la serie viene vacía (la app se queda con lo de siempre)', async () => {
+      const svc = new PromoterPortalService(
+        prismaMock({ revokedAt: null }) as never,
+        audit as never
+      );
+      const r = await svc.summary(promoter, 'ev1');
+      expect(r.hourly.rows).toEqual([]);
+    });
+
+    it('mismos filtros que la serie por día: estados vendidos, sin cortesías ni reventa, de este evento', async () => {
+      const m = prismaMock({ revokedAt: null });
+      const svc = new PromoterPortalService(m as never, audit as never);
+      await svc.summary(promoter, 'ev1');
+      const [daily, hourly] = m.$queryRaw.mock.calls;
+      const sql = hourly[0].join('?');
+      expect(sql).toContain("date_trunc('hour'");
+      expect(sql).toContain('o.status IN (');
+      expect(sql).toContain("o.channel NOT IN ('COURTESY', 'RESALE')");
+      expect(sql).toContain('o."eventId" =');
+      // Mismos valores enlazados que la serie por día: evento y lista de estados.
+      expect(hourly.slice(1)).toContain('ev1');
+      expect(hourly.slice(1)).toContain(SOLD_ORDER_STATUS_SQL);
+      expect(daily.slice(1)).toContain(SOLD_ORDER_STATUS_SQL);
+      // La ventana arranca a las 00:00 de México (06:00 UTC) de hace 7 días.
+      const since = hourly.slice(1).find((v: unknown) => v instanceof Date) as Date;
+      expect(since.getUTCHours()).toBe(6);
+      expect(since.getUTCMinutes()).toBe(0);
+    });
+
+    it('permisos: un promotor sin acceso (o con el acceso quitado) no llega ni a consultar por hora', async () => {
+      for (const access of [null, { revokedAt: new Date() }]) {
+        const m = prismaMock(access);
+        const svc = new PromoterPortalService(m as never, audit as never);
+        await expect(svc.summary(promoter, 'ev1')).rejects.toBeInstanceOf(NotFoundException);
+        expect(m.$queryRaw).not.toHaveBeenCalled();
+        expect(m.order.aggregate).not.toHaveBeenCalled();
+      }
+    });
+
+    it('permisos: el admin de otra organización tampoco lo ve', async () => {
+      const m = prismaMock(null);
+      const svc = new PromoterPortalService(m as never, audit as never);
+      await expect(
+        svc.summary({ sub: 'a9', role: 'ADMIN', organizationId: 'otra-org' }, 'ev1')
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(m.$queryRaw).not.toHaveBeenCalled();
+    });
+  });
+
   it('el equipo ve el neto del promotor = boletos − comisión − la parte de boleto de los reembolsos de esas órdenes', async () => {
     const m = prismaMock(null);
     const svc = new PromoterPortalService(m as never, audit as never);
@@ -463,11 +544,11 @@ describe('Promotor por evento · servicio', () => {
     const actor = { sub: 'u1', role: 'PROMOTER', organizationId: 'org1' };
     await svc.summary(actor, 'ev1');
     await svc.salesMatrix(actor, 'ev1');
-    // Las lecturas de ventas por SQL (serie por día y matriz); la de la puerta no toca órdenes.
+    // Las lecturas de ventas por SQL (serie por día, serie por hora y matriz); la de la puerta no toca órdenes.
     const sales = prisma.$queryRaw.mock.calls
       .map((call: unknown[][]) => call[0].join('?'))
       .filter((sql: string) => sql.includes('"Order" o'));
-    expect(sales).toHaveLength(2);
+    expect(sales).toHaveLength(3);
     for (const sql of sales) expect(sql).toContain("o.channel NOT IN ('COURTESY', 'RESALE')");
     expect(prisma.order.aggregate.mock.calls[0][0].where.channel).toEqual({
       notIn: ['COURTESY', 'RESALE'],

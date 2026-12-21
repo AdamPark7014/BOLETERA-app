@@ -15,6 +15,7 @@ import { OrdersService, orderShareUrl } from '../orders/orders.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isDevRuntime } from '../../common/runtime';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
+import { zonesOfSale } from './sale-zones';
 
 /** Tope de fallos del PIN de gerente por organización y tiempo de bloqueo. */
 const PIN_MAX_FAILS = 5;
@@ -1046,7 +1047,9 @@ export class TaquillaPosService {
   async getSessionSummary(
     sessionId: string | undefined,
     organizationId?: string,
-    cashierId?: string
+    cashierId?: string,
+    /** Cajero de base (TAQUILLA): solo lee SU caja. Supervisores y administradores leen las de su organización. */
+    onlyOwnSession = false
   ) {
     // Sin ?sessionId= (la app abre el resumen sin saber el id): el turno abierto de quien
     // pregunta. Antes Prisma recibía id undefined y respondía 500 (20-12-2026).
@@ -1070,6 +1073,10 @@ export class TaquillaPosService {
       session.terminal.organizationId !== organizationId
     ) {
       throw new ForbiddenException('El turno es de otra organización');
+    }
+    // Un cajero de base lee su caja, no la de un compañero aunque conozca el id del turno.
+    if (onlyOwnSession && cashierId && session.cashierId !== cashierId) {
+      throw new ForbiddenException('Ese turno es de otro cajero');
     }
 
     let cashVariancePinThreshold = posOrgSettingsFrom(null).cashVariancePinThreshold;
@@ -1099,7 +1106,13 @@ export class TaquillaPosService {
       },
       include: {
         event: { select: { title: true } },
-        items: { select: { quantity: true } },
+        items: {
+          select: {
+            quantity: true,
+            offerId: true,
+            offer: { select: { name: true, zone: true } },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -1168,6 +1181,8 @@ export class TaquillaPosService {
         total: Number(o.totalAmount),
         paymentMethod: o.paymentMethod,
         quantity: o.items.reduce((s, i) => s + i.quantity, 0),
+        /** Zona(s) de la venta: «Platea baja» o «Platea baja + Luneta»; `zones` trae el desglose. */
+        ...zonesOfSale(o.items),
         createdAt: o.createdAt.toISOString(),
         isComp: Boolean((o as { posOps?: { isComp?: boolean } }).posOps?.isComp),
         /** null cuando la venta se hizo sin correo (`taquilla+…@pos.boletera.local`). */
