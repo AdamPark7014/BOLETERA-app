@@ -17,7 +17,14 @@ export function tipoTexto(tipo: string): string {
   return TIPO_CAMPANA[tipo] ?? tipo;
 }
 
-export type EventoOpcion = { id: string; titulo: string; etiqueta: string; vende: boolean };
+export type EventoOpcion = {
+  id: string;
+  titulo: string;
+  etiqueta: string;
+  vende: boolean;
+  /** Zona horaria del recinto del evento: en ella se leen y se escriben las fechas de sus campañas. */
+  zona: string | null;
+};
 
 /** «Daniel Boaventura · sáb 27 feb 2027, 21:00»: varias funciones comparten título, la fecha las distingue. */
 export function etiquetaEvento(titulo: string, empieza: string | null): string {
@@ -37,6 +44,7 @@ export function leerEvento(raw: unknown): EventoOpcion | null {
     titulo,
     etiqueta: etiquetaEvento(titulo, texto(f.startsAt)),
     vende: estado !== 'DRAFT' && estado !== 'CANCELLED',
+    zona: texto(rec(f.venue).timezone) ?? texto(f.timezone),
   };
 }
 
@@ -194,7 +202,14 @@ export type Borrador = {
   hasta: string;
 };
 
-export function borradorVacio(ahora = new Date()): Borrador {
+/**
+ * `aCampo` convierte un instante al texto de un `datetime-local` en la zona del recinto del evento; sin él se usa
+ * la del navegador (solo para pruebas y pantallas sin evento).
+ */
+export function borradorVacio(
+  ahora = new Date(),
+  aCampo: (fecha: Date) => string = localInput
+): Borrador {
   return {
     nombre: '',
     tipo: 'presale',
@@ -202,8 +217,8 @@ export function borradorVacio(ahora = new Date()): Borrador {
     descuento: '10',
     cupo: 10,
     porPersona: 1,
-    desde: localInput(ahora),
-    hasta: localInput(new Date(ahora.getTime() + 30 * 24 * 60 * 60 * 1000)),
+    desde: aCampo(ahora),
+    hasta: aCampo(new Date(ahora.getTime() + 30 * 24 * 60 * 60 * 1000)),
   };
 }
 
@@ -212,7 +227,8 @@ export function problemaDeBorrador(b: Borrador): string | null {
   const valor = Number(b.descuento);
   if (!Number.isFinite(valor) || valor < 0) return 'El valor del descuento no puede ser negativo.';
   if (b.descuentoTipo === 'percentage' && valor > 100) return 'Un porcentaje no pasa de 100.';
-  if (!b.desde || !b.hasta || new Date(b.hasta) <= new Date(b.desde))
+  // Los dos textos son hora del mismo recinto y tienen el mismo formato: se comparan tal cual.
+  if (!b.desde || !b.hasta || b.hasta <= b.desde)
     return 'El fin tiene que ser posterior al inicio.';
   return null;
 }
@@ -227,15 +243,18 @@ export type Edicion = {
   hasta: string;
 };
 
-export function edicionDe(c: Campaign): Edicion {
+export function edicionDe(
+  c: Campaign,
+  aCampo: (iso: string) => string = (iso) => localInput(new Date(iso))
+): Edicion {
   return {
     nombre: c.name,
     descuentoTipo: c.discountType === 'fixed' ? 'fixed' : 'percentage',
     descuento: String(c.discountValue),
     cupo: String(c.allocation),
     porPersona: String(c.quantityPerUser),
-    desde: c.startsAt ? localInput(new Date(c.startsAt)) : '',
-    hasta: c.endsAt ? localInput(new Date(c.endsAt)) : '',
+    desde: c.startsAt ? aCampo(c.startsAt) : '',
+    hasta: c.endsAt ? aCampo(c.endsAt) : '',
   };
 }
 
@@ -250,7 +269,7 @@ export function problemaDeEdicion(e: Edicion, canjes: number): string | null {
   if (cupo < canjes) return `Ya se usaron ${canjes}: el cupo no puede ser menor.`;
   if (!Number.isInteger(porPersona) || porPersona < 1)
     return 'Cada persona puede usarla al menos 1 vez.';
-  if (!e.desde || !e.hasta || new Date(e.hasta) <= new Date(e.desde))
+  if (!e.desde || !e.hasta || e.hasta <= e.desde)
     return 'El fin tiene que ser posterior al inicio.';
   return null;
 }

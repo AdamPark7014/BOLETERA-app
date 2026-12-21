@@ -3,6 +3,14 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import {
+  fieldToIso,
+  fieldToIsoKeeping,
+  instantToField,
+  resolveVenueZone,
+  zoneCity,
+  zoneNote,
+} from '@boletera/shared';
+import {
   V4Button,
   V4Meter,
   V4Segmented,
@@ -100,7 +108,11 @@ function Contenido({
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
-  const [borrador, setBorrador] = useState<Borrador>(() => borradorVacio());
+  // Las fechas de una campaña se leen y se escriben en la hora del RECINTO de su evento.
+  const zona = resolveVenueZone(eventos.find((e) => e.id === eventoId)?.zona);
+  const [borrador, setBorrador] = useState<Borrador>(() =>
+    borradorVacio(new Date(), (fecha) => instantToField(fecha, zona))
+  );
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
@@ -147,8 +159,8 @@ function Contenido({
         body: JSON.stringify({
           name: borrador.nombre.trim(),
           type: borrador.tipo,
-          startsAt: new Date(borrador.desde).toISOString(),
-          endsAt: new Date(borrador.hasta).toISOString(),
+          startsAt: fieldToIso(borrador.desde, zona),
+          endsAt: fieldToIso(borrador.hasta, zona),
           allocation: borrador.cupo,
           quantityPerUser: borrador.porPersona,
           discountType: borrador.descuentoTipo,
@@ -158,7 +170,7 @@ function Contenido({
       setAviso(
         `Campaña creada en borrador: ${borrador.nombre.trim()}. Publícala para que su código valga en la tienda.`
       );
-      setBorrador(borradorVacio());
+      setBorrador(borradorVacio(new Date(), (fecha) => instantToField(fecha, zona)));
       recargar();
     } catch (causa) {
       setErrorAccion(fallo(causa));
@@ -535,7 +547,9 @@ function Contenido({
               />
             </div>
             <label className={panel.campo}>
-              <span>Descuento desde</span>
+              <span>
+                Descuento desde {zoneNote(zona) ? <small>Hora de {zoneCity(zona)}</small> : null}
+              </span>
               <input
                 type="datetime-local"
                 value={borrador.desde}
@@ -543,7 +557,9 @@ function Contenido({
               />
             </label>
             <label className={panel.campo}>
-              <span>Descuento hasta</span>
+              <span>
+                Descuento hasta {zoneNote(zona) ? <small>Hora de {zoneCity(zona)}</small> : null}
+              </span>
               <input
                 type="datetime-local"
                 value={borrador.hasta}
@@ -570,6 +586,7 @@ function Contenido({
 
       <EditarCampana
         campana={editando}
+        zona={zona}
         token={token}
         onCerrar={() => setEditando(null)}
         onGuardada={(nombre) => {
@@ -596,11 +613,14 @@ function Contenido({
 
 function EditarCampana({
   campana,
+  zona,
   token,
   onCerrar,
   onGuardada,
 }: {
   campana: Campaign | null;
+  /** Zona horaria del recinto del evento. */
+  zona: string;
   token: string;
   onCerrar: () => void;
   onGuardada: (nombre: string) => void;
@@ -613,7 +633,7 @@ function EditarCampana({
   // Al abrir otra campaña se parte de sus datos (se compara con la última que se abrió).
   if (campana !== previa) {
     setPrevia(campana);
-    setE(campana ? edicionDe(campana) : null);
+    setE(campana ? edicionDe(campana, (iso) => instantToField(iso, zona)) : null);
     setError(null);
   }
 
@@ -635,8 +655,8 @@ function EditarCampana({
           discountValue: Number(e.descuento),
           allocation: Number(e.cupo),
           quantityPerUser: Number(e.porPersona),
-          startsAt: new Date(e.desde).toISOString(),
-          endsAt: new Date(e.hasta).toISOString(),
+          startsAt: fieldToIsoKeeping(e.desde, campana.startsAt, zona),
+          endsAt: fieldToIsoKeeping(e.hasta, campana.endsAt, zona),
         }),
       });
       onGuardada(e.nombre.trim());
@@ -728,7 +748,7 @@ function EditarCampana({
           </label>
           <div className={panel.dosCampos}>
             <label className={panel.campo}>
-              <span>Desde</span>
+              <span>Desde {zoneNote(zona) ? <small>Hora de {zoneCity(zona)}</small> : null}</span>
               <input
                 type="datetime-local"
                 value={e.desde}
@@ -736,7 +756,7 @@ function EditarCampana({
               />
             </label>
             <label className={panel.campo}>
-              <span>Hasta</span>
+              <span>Hasta {zoneNote(zona) ? <small>Hora de {zoneCity(zona)}</small> : null}</span>
               <input
                 type="datetime-local"
                 value={e.hasta}

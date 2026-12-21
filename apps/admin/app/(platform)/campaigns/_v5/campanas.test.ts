@@ -154,6 +154,18 @@ test('el borrador nuevo parte con 10 %, cupo 10 y un mes de vigencia', () => {
   assert.match(problemaDeBorrador({ ...b, hasta: b.desde }) ?? '', /posterior/);
 });
 
+test('las fechas del borrador y de la edición salen del convertidor de zona del recinto', () => {
+  // El convertidor real (zona del recinto) vive en @boletera/shared y se prueba ahí; aquí se comprueba el cableado.
+  const aCampo = (fecha: Date) => `campo:${fecha.toISOString().slice(0, 13)}`;
+  const b = borradorVacio(new Date('2026-12-21T18:00:00.000Z'), aCampo);
+  assert.equal(b.desde, 'campo:2026-12-21T18');
+  assert.equal(b.hasta, 'campo:2027-01-20T18');
+  const e = edicionDe(camp(), (iso) => `local:${iso}`);
+  assert.equal(e.desde, 'local:2026-12-01T16:00:00.000Z');
+  assert.equal(e.hasta, 'local:2027-02-27T05:59:00.000Z');
+  assert.equal(edicionDe(camp({ startsAt: null, endsAt: null }), aCampo).desde, '');
+});
+
 test('la edición no deja bajar el cupo de lo ya canjeado ni un nombre vacío', () => {
   const e = edicionDe(camp());
   assert.equal(problemaDeEdicion(e, 23), null);
