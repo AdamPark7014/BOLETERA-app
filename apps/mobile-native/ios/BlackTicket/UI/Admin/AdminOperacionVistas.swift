@@ -87,6 +87,11 @@ struct AdminOperacionEventoHoja: View {
                 AdminVentaEnVivoSeccion(eventoId: eventoId)
                 AdminAvisameSeccion(eventoId: eventoId)
             }
+            if NegPermisos.puedeVerReportes(rol) {
+                AdminAccesoSeccion(eventoId: eventoId)
+                AdminApartadosSeccion(eventoId: eventoId, puedeLeerOrdenes: NegPermisos.puedeVerOrdenes(rol))
+                AdminReventaSeccion(eventoId: eventoId)
+            }
             AdminListaEsperaSeccion(eventoId: eventoId, puedeAvisar: AdminListaEsperaCalculo.puedeAvisar(rol: rol))
             AdminMetaSeccion(eventoId: eventoId, puedeCambiar: AdminMetaCalculo.puedeCambiar(rol: rol))
             if puedeOperar {

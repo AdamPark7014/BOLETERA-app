@@ -38,6 +38,8 @@ struct AdminRaizView: View {
     /// «Recintos y mapas» del Perfil: los mapas de cada recinto, con IA, voz o la foto de un plano (solo quien administra o es
     /// gerente de recinto; el Promotor no).
     @State private var recintosAbierto = false
+    /// «Pagos y liquidaciones» del Perfil: lo que se le debe a organizadores y a quien revendió un boleto.
+    @State private var pagosAbiertos = false
 
     init() {}
 
@@ -94,6 +96,9 @@ struct AdminRaizView: View {
         .fullScreenCover(isPresented: $recintosAbierto) {
             RecintosRaizView()
         }
+        .fullScreenCover(isPresented: $pagosAbiertos) {
+            AdminPagosView()
+        }
         // Sistema v2 (Noche / Marfil): al final, para que las hojas de arriba también lo hereden.
         .pielV2()
     }
@@ -142,6 +147,14 @@ struct AdminRaizView: View {
             recintos.accion = { recintosAbierto = true }
             filas.append(recintos)
         }
+        if AdminOperacionPermisos.puedeVerPagos(rol) {
+            var pagos = DatosFila(titulo: "Pagos y liquidaciones")
+            pagos.icono = "ph_bank"
+            pagos.subtitulo = "Lo que se le paga a organizadores y a quien revendió un boleto"
+            pagos.subtituloCompleto = true
+            pagos.accion = { pagosAbiertos = true }
+            filas.append(pagos)
+        }
         if AdminEquipoCalculo.puedeAdministrar(rol: rol) {
             var equipo = DatosFila(titulo: "Equipo")
             equipo.icono = "ph_users"
@@ -149,6 +162,15 @@ struct AdminRaizView: View {
             equipo.subtituloCompleto = true
             equipo.accion = { equipoAbierto = true }
             filas.append(equipo)
+        }
+        if !filas.isEmpty && AdminEquipoCalculo.puedeAdministrar(rol: rol) {
+            // Lo que solo se hace en la computadora: se dice sin estorbar, para quien lo busque aquí.
+            var compu = DatosFila(titulo: "Facturas, marca, integraciones y llaves")
+            compu.icono = "desktopcomputer"
+            compu.subtitulo = "Se manejan desde la computadora, en el panel web"
+            compu.subtituloCompleto = true
+            compu.chevron = false
+            filas.append(compu)
         }
         if filas.isEmpty { return [] }
         return [GrupoPerfil(titulo: "Administración", filas: filas)]
