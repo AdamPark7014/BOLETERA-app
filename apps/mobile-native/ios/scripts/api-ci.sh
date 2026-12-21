@@ -139,7 +139,23 @@ etapa_arrancar() {
   cd "$RAIZ/apps/api"
   entorno_api
   aviso "Arrancar el API en 127.0.0.1:$API_PUERTO"
-  nohup node dist/main.js > "$LOGS/api.log" 2>&1 &
+  # Registro de diagnóstico SOLO para las capturas: cada respuesta 4xx/5xx del API deja «[HTTP] código método ruta» en api.log
+  # (sin cuerpos, sin cabeceras, sin tokens). Sirve para saber qué llamada deja a la app en «Tu sesión venció».
+  cat > "$LOGS/http-errores.cjs" <<'JS'
+const http = require('http');
+const emitir = http.Server.prototype.emit;
+http.Server.prototype.emit = function (evento, req, res) {
+  if (evento === 'request' && res && req) {
+    res.on('finish', () => {
+      if (res.statusCode >= 400) {
+        console.log('[HTTP] ' + res.statusCode + ' ' + req.method + ' ' + String(req.url).split('?')[0]);
+      }
+    });
+  }
+  return emitir.apply(this, arguments);
+};
+JS
+  nohup node -r "$LOGS/http-errores.cjs" dist/main.js > "$LOGS/api.log" 2>&1 &
   echo $! > "$TRABAJO/api.pid"
   disown || true
   for i in $(seq 1 90); do
