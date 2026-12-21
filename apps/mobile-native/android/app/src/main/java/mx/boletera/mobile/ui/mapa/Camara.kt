@@ -46,6 +46,12 @@ object ReglasCamara {
     /** Separación máxima de asientos (dp) que permite el pellizco: pasar de aquí no ayuda a nadie. */
     const val ASIENTO_TOPE_DP = 48f
 
+    /**
+     * Con la piel v4, hasta esta fracción del encuadre el mapa es la «vista general»: bloques de zona con su precio, sin asientos
+     * (acercar con + o con los dedos los trae).
+     */
+    const val VISTA_GENERAL_HASTA = 1.3f
+
     /** Objetivo táctil mínimo (dp): la zona más chica responde dentro de un círculo de este diámetro. */
     const val TOQUE_MIN_DP = 48f
 
@@ -190,3 +196,13 @@ fun seCruzan(a: LimitesMapa, b: LimitesMapa): Boolean =
 
 /** ¿El toque sobre un asiento debe acercar el mapa en vez de elegirlo? (la separación en pantalla es menor a 40 dp) */
 fun debeAcercarAntesDeElegir(pasoPx: Float, densidad: Float): Boolean = pasoPx < ReglasCamara.ASIENTO_ELEGIR_DP * densidad
+
+/**
+ * Con la piel v4, el mapa casi sin acercar (hasta `VISTA_GENERAL_HASTA` veces el encuadre) es la «vista general»: bloques de zona
+ * con su precio y sin asientos.
+ */
+fun esVistaGeneral(c: Camara, encuadre: Camara): Boolean = c.escala <= encuadre.escala * ReglasCamara.VISTA_GENERAL_HASTA
+
+/** ¿Un punto de la pantalla ya está en la parte de en medio del marco (28 % hacia cada lado)? Si sí, elegir un asiento no mueve el mapa. */
+fun estaEnElCentro(px: Float, py: Float, ancho: Float, alto: Float): Boolean =
+    kotlin.math.abs(px - ancho / 2f) <= ancho * 0.28f && kotlin.math.abs(py - alto / 2f) <= alto * 0.28f

@@ -290,13 +290,22 @@ private fun V4CabeceraDeArte(event: CatalogEvent, alto: Dp) {
                 .height(140.dp)
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
         )
-        // Lavado de abajo: el arte se funde con el fondo neutro de la pantalla.
+        // Lavado de abajo: el arte se funde con el fondo neutro de la pantalla. Más corto y con la curva suave (casi nada arriba, todo
+        // abajo) para que en Marfil la foto no pierda su parte de abajo en una franja gris.
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(124.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.6f), c.bg))),
+                .height(96.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.35f to c.bg.copy(alpha = 0.10f),
+                        0.65f to c.bg.copy(alpha = 0.45f),
+                        0.88f to c.bg.copy(alpha = 0.86f),
+                        1f to c.bg,
+                    ),
+                ),
         )
     }
 }
@@ -423,10 +432,9 @@ private fun V4CuandoYDonde(
                 tamIcono = 48.dp,
                 conLinea = fecha.isNotEmpty(),
                 fin = { V4AccionCircular(V4Gl.NavigationFill, "Cómo llegar", onComoLlegar) },
+                // «Seguir» dentro de la fila del recinto, pegado a su dirección, y no colgando debajo de ella.
+                abajo = seguirRecinto?.let { seguir -> { Box(Modifier.padding(top = 6.dp)) { seguir() } } },
             )
-            if (seguirRecinto != null) {
-                Box(Modifier.padding(start = 16.dp + 48.dp + 12.dp, end = 16.dp, bottom = 14.dp)) { seguirRecinto() }
-            }
         }
     }
 }

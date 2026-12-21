@@ -227,6 +227,35 @@ internal class ControlMapa(
     }
 
     fun pasoPx(): Float = (camara?.escala ?: 0f) * mapa.pasoAsiento
+
+    /** El mapa casi sin acercar: la vista de bloques de zona con precio (con la piel v4 los asientos aún no se dibujan). */
+    fun enVistaGeneral(c: Camara): Boolean {
+        val enc = encuadreCam ?: return false
+        return esVistaGeneral(c, enc)
+    }
+
+    /**
+     * Al elegir un asiento lo trae al centro del plano (sin cambiar el zoom) si quedó cerca de un borde; si ya está en la parte de en
+     * medio, el mapa no se mueve para no marear a quien elige varios seguidos.
+     */
+    fun centrarSiHaceFalta(x: Float, y: Float) {
+        val c = camara ?: return
+        if (ancho <= 0f || alto <= 0f) return
+        if (!estaEnElCentro(mundoAPantallaX(c, x, ancho), mundoAPantallaY(c, y, alto), ancho, alto)) volarA(Camara(c.escala, x, y))
+    }
+}
+
+/** Lo que una franja de controles propia (fuera del dibujo del plano) puede pedirle al mapa: acercar, alejar y «Ver todo». */
+@Stable
+class AccionesMapa internal constructor(
+    private val control: ControlMapa,
+    private val alVerTodo: () -> Unit,
+) {
+    /** Verdadero cuando el mapa ya está en «Ver todo» (el botón no tiene nada que volver a ver). */
+    val enEncuadre: Boolean get() = control.enEncuadre
+    fun acercar() = control.acercar(1.8f)
+    fun alejar() = control.acercar(1f / 1.8f)
+    fun verTodo() = alVerTodo()
 }
 
 /**
@@ -258,6 +287,12 @@ fun MapaSeccion(
      * ni leyenda; un toque encima lo resuelve quien la pone.
      */
     vistaPrevia: Boolean = false,
+    /**
+     * Una franja propia de controles (acercar, alejar, «Ver todo» y lo que quien llama agregue) que va ENCIMA del dibujo y no sobre él:
+     * el plano se mide con el alto que de verdad le queda y los botones nunca tapan asientos. Con ella, el mapa no dibuja sus botones
+     * flotantes. Solo con `aSangre`.
+     */
+    franja: (@Composable (AccionesMapa) -> Unit)? = null,
 ) {
     val lienzo = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize()
     when {
@@ -284,6 +319,7 @@ fun MapaSeccion(
                 controlesArriba = controlesArriba,
                 estilo = estilo,
                 vistaPrevia = vistaPrevia,
+                franja = franja,
             )
             if (!aSangre && !vistaPrevia) LeyendaMapa(
                 zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos,
@@ -316,6 +352,7 @@ private fun ColumnScope.MapaLienzo(
     controlesArriba: Dp = 0.dp,
     estilo: EstiloPlano? = null,
     vistaPrevia: Boolean = false,
+    franja: (@Composable (AccionesMapa) -> Unit)? = null,
 ) {
     val densidad = LocalDensity.current
     val d = densidad.density
@@ -392,8 +429,11 @@ private fun ColumnScope.MapaLienzo(
         when (val r = alternarAsiento(elegidosActual, nuevo, maxActual)) {
             is ResultadoAlternar.Cambio -> {
                 haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                val agrego = r.lista.size > elegidosActual.size
                 asientosActual(r.lista, zona)
                 pastilla = EstadoPastilla(idx, i)
+                // Con la piel v4, el asiento que se acaba de elegir se trae al centro del plano si quedó cerca de un borde.
+                if (agrego && estilo != null) control.centrarSiHaceFalta(a.xs[i], a.ys[i])
             }
             is ResultadoAlternar.Lleno -> pastilla = EstadoPastilla(idx, i, "Máximo ${r.maximo} asientos por compra.")
         }
@@ -404,7 +444,9 @@ private fun ColumnScope.MapaLienzo(
         val w = control.ancho
         val h = control.alto
         val paso = mapa.pasoAsiento * cam.escala
-        if (mapa.tieneAsientos && paso >= ReglasCamara.ASIENTO_TOCABLE_DP * d) {
+        // En la vista general (piel v4) los asientos no se ven: el toque elige la zona, no un asiento escondido.
+        val general = estilo != null && control.enVistaGeneral(cam)
+        if (mapa.tieneAsientos && !general && paso >= ReglasCamara.ASIENTO_TOCABLE_DP * d) {
             val a = asientoEnPunto(zs, cam, w, h, p.x, p.y, radioDeToqueAsiento(paso, d))
             if (a != null) {
                 // Asientos de menos de 36 dp: el primer toque acerca (lupa) y el segundo elige.
@@ -441,6 +483,8 @@ private fun ColumnScope.MapaLienzo(
                 else Modifier.clip(RoundedCornerShape(Radio.Tarjeta)).border(1.dp, MedidasComprador.BordeTarjeta, RoundedCornerShape(Radio.Tarjeta)),
             ),
     ) {
+    val acciones = remember(control) { AccionesMapa(control) { pastilla = null; control.verTodo() } }
+    if (franja != null && !vistaPrevia) franja(acciones)
     Box(
         (if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxWidth().weight(1f))
             .background(Color(estilo?.fondo ?: PaletaMapa.FONDO))
@@ -467,7 +511,7 @@ private fun ColumnScope.MapaLienzo(
                 },
         ) {
             val cam = control.camara ?: return@Canvas
-            pintura.pintar(this, cam, size.width, size.height, datos)
+            pintura.pintar(this, cam, size.width, size.height, datos, vistaGeneral = estilo != null && control.enVistaGeneral(cam))
         }
 
         // Los nodos por zona solo existen con un lector de pantalla encendido (hasta ~75 zonas, sin costo para el resto).
@@ -532,11 +576,11 @@ private fun ColumnScope.MapaLienzo(
 
         // Los controles flotan dentro del plano (MAPA-A4-01): la barra de compra de la página ya no los tapa. Acercar y
         // alejar, en la esquina de arriba a la derecha; «Ver todo» solo cuando hay algo que volver a ver (con zoom).
-        if (!vistaPrevia) Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini).padding(top = controlesArriba), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+        if (!vistaPrevia && franja == null) Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini).padding(top = controlesArriba), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
             BotonMapa(Ph.Plus, "Acercar el mapa", { control.acercar(1.8f) }, estilo = estilo)
             BotonMapa(Ph.Minus, "Alejar el mapa", { control.acercar(1f / 1.8f) }, estilo = estilo)
         }
-        if (!vistaPrevia && !control.enEncuadre) {
+        if (!vistaPrevia && franja == null && !control.enEncuadre) {
             ChipVerTodo(
                 Ph.ArrowsOut,
                 onClick = { pastilla = null; control.verTodo() },
@@ -555,7 +599,11 @@ private fun ColumnScope.MapaLienzo(
     val p = pastilla
     // A sangre, la hoja de las zonas que se pueden comprar es la de la ficha (con cantidad y botón); aquí solo salen los
     // avisos: zona agotada o sin venta, un asiento tocado y los mensajes («Máximo 8 asientos», «Cargando…»).
-    if (!vistaPrevia && p != null && p.zona in zs.indices && (!aSangre || !zs[p.zona].elegible || p.asiento >= 0 || p.mensaje != null)) {
+    // Con la piel v4, un asiento ya elegido lo dice la hoja de la pantalla (fila, asiento y precio): aquí solo salen los avisos y los
+    // asientos tocados que no se pudieron elegir.
+    val asientoYaElegido = p != null && estilo != null && p.mensaje == null && p.zona in zs.indices && p.asiento >= 0 &&
+        zs[p.zona].seccion.asientos?.let { a -> p.asiento < a.cantidad && a.ids[p.asiento] in idsElegidos } == true
+    if (!vistaPrevia && p != null && !asientoYaElegido && p.zona in zs.indices && (!aSangre || !zs[p.zona].elegible || p.asiento >= 0 || p.mensaje != null)) {
         val zona = zs[p.zona]
         key(p.zona, p.asiento) {
             HojaDeZona(

@@ -47,8 +47,8 @@ import kotlin.math.min
 
 internal class VarianteMedida(val capas: List<TextLayoutResult>, val medida: VarianteLetrero)
 
-/** Con la piel v4, desde esta separación (dp) los asientos se dibujan como teclas con número; antes, como puntos. */
-private const val TECLA_DESDE_DP = 20f
+/** Con la piel v4, desde esta separación (dp) los asientos se dibujan como teclas con volumen; antes, como puntos chicos. */
+private const val TECLA_DESDE_DP = 14f
 
 /** Lo que cambia entre cuadros y no es la cámara. */
 internal class DatosDeCuadro(
@@ -222,8 +222,12 @@ internal class PinturaMapa(
     private fun sx(c: Camara, x: Float, w: Float) = mundoAPantallaX(c, x, w)
     private fun sy(c: Camara, y: Float, h: Float) = mundoAPantallaY(c, y, h)
 
-    fun pintar(scope: DrawScope, cam: Camara, w: Float, h: Float, datos: DatosDeCuadro) {
-        with(scope) { pintarInterno(cam, w, h, datos) }
+    /**
+     * `vistaGeneral` (solo con la piel v4): el mapa sin acercar se ve por bloques de zona con su precio y los asientos no se dibujan
+     * ni se tocan hasta que la persona se acerca; es lo mismo que ya se ve en la miniatura de la ficha.
+     */
+    fun pintar(scope: DrawScope, cam: Camara, w: Float, h: Float, datos: DatosDeCuadro, vistaGeneral: Boolean = false) {
+        with(scope) { pintarInterno(cam, w, h, datos, vistaGeneral) }
     }
 
     private fun suavizar(t: Float): Float {
@@ -231,13 +235,14 @@ internal class PinturaMapa(
         return x * x * (3f - 2f * x)
     }
 
-    private fun DrawScope.pintarInterno(cam: Camara, w: Float, h: Float, datos: DatosDeCuadro) {
+    private fun DrawScope.pintarInterno(cam: Camara, w: Float, h: Float, datos: DatosDeCuadro, vistaGeneral: Boolean) {
         val s = cam.escala
         val visible = rectVisible(cam, w, h)
         val margenMundo = 4f * d / s
         val ventana = Rect(visible.minX - margenMundo, visible.minY - margenMundo, visible.maxX + margenMundo, visible.maxY + margenMundo)
         val pasoPx = mapa.pasoAsiento * s
-        val t = if (mapa.tieneAsientos) suavizar((pasoPx - ReglasCamara.ASIENTO_VISIBLE_DP * d) / (9f * d)) else 0f
+        val general = vistaGeneral && estilo != null
+        val t = if (mapa.tieneAsientos && !general) suavizar((pasoPx - ReglasCamara.ASIENTO_VISIBLE_DP * d) / (9f * d)) else 0f
         val hayElegida = datos.zonaElegida >= 0 || datos.zonaPastilla >= 0
 
         // Fondo: un resplandor suave en el centro para que el recinto «flote» y no se pierda en el negro.
@@ -313,7 +318,7 @@ internal class PinturaMapa(
 
         // ── Asientos (en pantalla, para que midan lo mismo con cualquier zoom) ──
         val enTecla = estilo != null && pasoPx >= TECLA_DESDE_DP * d
-        if (mapa.tieneAsientos && pasoPx >= ReglasCamara.ASIENTO_VISIBLE_DP * d) {
+        if (mapa.tieneAsientos && !general && pasoPx >= ReglasCamara.ASIENTO_VISIBLE_DP * d) {
             if (enTecla) asientosEnTecla(cam, w, h, pasoPx, ventana, datos) else asientos(cam, w, h, pasoPx, ventana, datos)
         }
         // Los asientos elegidos se ven siempre, aunque el mapa esté alejado.
@@ -401,7 +406,8 @@ internal class PinturaMapa(
             if (no > 0) {
                 pincelPuntos.color = ocupado; nativo.drawPoints(bufOcupados, 0, no, pincelPuntos)
                 // El estado no depende solo del color (MAPA-A4-03): con asientos de buen tamaño, el ocupado lleva ⊘.
-                if (diametro >= 9f * d && no <= 1200) marcarOcupados(bufOcupados, no, diametro)
+                // Con la piel v4 el ocupado es solo un punto apagado: la marca repetida pesaba más que los libres.
+                if (estilo == null && diametro >= 9f * d && no <= 1200) marcarOcupados(bufOcupados, no, diametro)
             }
             if (na > 0) {
                 pincelPuntos.color = apartado; nativo.drawPoints(bufApartados, 0, na, pincelPuntos)
@@ -437,20 +443,31 @@ internal class PinturaMapa(
 
     /** Una tecla: un cuadrado de esquinas redondeadas con labio abajo (volumen) y un brillo arriba. */
     private fun DrawScope.tecla(cx: Float, cy: Float, lado: Float, cara: Color, brillo: Boolean = true) {
-        val prof = max(1.5f * d, lado * 0.11f)
+        val prof = max(1.5f * d, lado * 0.13f)
         val x = cx - lado / 2f
         val y = cy - lado / 2f - prof / 2f
         val esquina = CornerRadius(lado * 0.27f)
-        drawRoundRect(lerp(cara, Color.Black, 0.30f), Offset(x, y + prof), Size(lado, lado), esquina)
+        drawRoundRect(lerp(cara, Color.Black, 0.32f), Offset(x, y + prof), Size(lado, lado), esquina)
         drawRoundRect(cara, Offset(x, y), Size(lado, lado), esquina)
         if (brillo && lado >= 16f * d) {
             drawRoundRect(
-                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.20f),
                 Offset(x + lado * 0.12f, y + lado * 0.07f),
                 Size(lado * 0.76f, lado * 0.26f),
                 CornerRadius(lado * 0.13f),
             )
         }
+    }
+
+    /** El asiento ocupado: una pieza plana y suave, sin labio ni brillo ni marca; que se note menos que los libres. */
+    private fun DrawScope.teclaPlana(cx: Float, cy: Float, lado: Float, cara: Color) {
+        val prof = max(1.5f * d, lado * 0.13f)
+        drawRoundRect(
+            cara,
+            Offset(cx - lado / 2f, cy - lado / 2f - prof / 2f + prof * 0.5f),
+            Size(lado, lado),
+            CornerRadius(lado * 0.27f),
+        )
     }
 
     private val estiloNumeroTecla = estiloNumero.copy(fontSize = estiloNumero.fontSize * 1.12f)
@@ -465,7 +482,6 @@ internal class PinturaMapa(
         val hayZonaElegida = datos.zonaElegida >= 0
         val caraOcupado = Color(e.ocupado)
         val caraApartado = Color(e.apartado)
-        val marcaOcupado = Color(e.ocupadoMarca)
         zonas.zonas.forEachIndexed { i, z ->
             val a = z.seccion.asientos ?: return@forEachIndexed
             if (!enVentana(z, ventana)) return@forEachIndexed
@@ -504,15 +520,8 @@ internal class PinturaMapa(
                         }
                     }
                     EstadoAsiento.VENDIDO -> {
-                        tecla(px, py, lado, caraOcupado, brillo = false)
-                        // El estado no depende solo del color (MAPA-A4-03): el ocupado lleva ⊘.
-                        if (lado >= 20f * d) {
-                            val r = lado * 0.22f
-                            val trazo = max(1.2f * d, lado * 0.05f)
-                            val cy = py - lado * 0.055f
-                            drawCircle(marcaOcupado, r, Offset(px, cy), style = Stroke(width = trazo))
-                            drawLine(marcaOcupado, Offset(px - r * 0.7f, cy + r * 0.7f), Offset(px + r * 0.7f, cy - r * 0.7f), strokeWidth = trazo, cap = StrokeCap.Round)
-                        }
+                        // Sin ⊘: repetida en cada asiento pesaba más que los libres. El ocupado se distingue porque es plano, apagado y sin número.
+                        teclaPlana(px, py, lado, caraOcupado)
                     }
                     null -> tecla(px, py, lado, colorZona.copy(alpha = 0.55f), brillo = false)
                 }
@@ -531,24 +540,22 @@ internal class PinturaMapa(
         }
     }
 
-    private val estiloLetrero = estiloNombre.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-
-    /** Los asientos elegidos como teclas negras con halo champaña, y encima un letrero con cuáles son («F 11 · F 12»). */
+    /**
+     * Los asientos elegidos como teclas negras con halo champaña. Cada uno lleva su nombre («F 11») dentro de la tecla, así no hay un
+     * letrero encima que tape las filas de arriba; si la tecla es muy chica para la fila y el número, lleva solo el número.
+     */
     private fun DrawScope.asientosElegidosEnTecla(cam: Camara, w: Float, h: Float, pasoPx: Float, datos: DatosDeCuadro) {
         val e = estilo ?: return
         if (datos.elegidos.isEmpty()) return
         val lado = (pasoPx * 0.80f).coerceAtLeast(14f * d)
         val cara = Color(e.elegidoCara)
         val tinta = Color(e.elegidoTinta)
-        var sumaX = 0f
-        var arriba = Float.MAX_VALUE
-        var visibles = 0
         for (el in datos.elegidos) {
             val px = sx(cam, el.x, w)
             val py = sy(cam, el.y, h)
             if (px < -lado * 2 || px > w + lado * 2 || py < -lado * 2 || py > h + lado * 2) continue
             val halo = lado * 0.17f
-            val prof = max(1.5f * d, lado * 0.11f)
+            val prof = max(1.5f * d, lado * 0.13f)
             drawRoundRect(
                 colorAro.copy(alpha = 0.34f),
                 Offset(px - lado / 2f - halo, py - lado / 2f - prof / 2f - halo),
@@ -557,27 +564,14 @@ internal class PinturaMapa(
             )
             tecla(px, py, lado, cara)
             if (lado >= 22f * d) {
-                val capa = medirCacheado(el.numero, estiloNumeroTecla)
+                val completo = medirCacheado((el.fila + " " + el.numero).trim(), estiloEtiquetaAsiento)
+                val capa = if (el.fila.isNotBlank() && completo.size.width <= lado * 0.9f) completo else medirCacheado(el.numero, estiloNumeroTecla)
                 drawText(capa, tinta, Offset(px - capa.size.width / 2f, py - capa.size.height / 2f - lado * 0.04f))
             }
-            sumaX += px
-            arriba = min(arriba, py - lado / 2f - lado * 0.2f)
-            visibles++
         }
-        if (visibles == 0 || lado < 22f * d) return
-        // El letrero: los primeros tres («F 11 · F 12 · F 13») o cuántos son; sobre el centro del grupo, con una línea punteada a los asientos.
-        val texto = if (datos.elegidos.size <= 3) datos.elegidos.joinToString(" · ") { (it.fila + " " + it.numero).trim() } else "${datos.elegidos.size} asientos"
-        val capa = medirCacheado(texto, estiloLetrero)
-        val ancho = capa.size.width + 28f * d
-        val alto = capa.size.height + 14f * d
-        val cx = (sumaX / visibles).coerceIn(ancho / 2f + 4f * d, max(ancho / 2f + 4f * d, w - ancho / 2f - 4f * d))
-        val y0 = arriba - 14f * d - alto
-        if (y0 < 4f * d) return
-        val punteado = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3f * d, 3f * d))
-        drawLine(colorAro, Offset(sumaX / visibles, y0 + alto), Offset(sumaX / visibles, arriba), strokeWidth = 1.4f * d, pathEffect = punteado)
-        drawRoundRect(cara, Offset(cx - ancho / 2f, y0), Size(ancho, alto), CornerRadius(alto / 2f))
-        drawText(capa, tinta, Offset(cx - capa.size.width / 2f, y0 + (alto - capa.size.height) / 2f))
     }
+
+    private val estiloEtiquetaAsiento = estiloNumero.copy(fontSize = estiloNumero.fontSize * 0.95f)
 
     /** Ocupado: ⊘ (aro con una raya), la misma forma que en iOS y en la leyenda: no depende solo del tono. */
     private fun DrawScope.marcarOcupados(buf: FloatArray, n: Int, diametro: Float) {

@@ -411,6 +411,8 @@ fun V4Fila(
     onClick: (() -> Unit)? = null,
     conLinea: Boolean = false,
     fin: (@Composable RowScope.() -> Unit)? = null,
+    /** Una acción pequeña pegada bajo el texto (p. ej. «Seguir»), dentro de la misma fila y no colgando debajo de ella. */
+    abajo: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = LocalV4.current
     Column(
@@ -430,6 +432,7 @@ fun V4Fila(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (subtitulo != null) Text(subtitulo, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (abajo != null) abajo()
             }
             if (fin != null) {
                 Spacer(Modifier.width(12.dp))

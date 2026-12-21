@@ -171,4 +171,23 @@ class CamaraTest {
         assertTrue(estaEnEncuadre(enc, enc))
         assertTrue(!estaEnEncuadre(Camara(enc.escala * 1.5f, enc.cx, enc.cy), enc))
     }
+
+    @Test
+    fun `la vista general llega hasta 1_3 veces el encuadre y de ahi ya se ven los asientos`() {
+        val enc = Camara(2f, 500f, 250f)
+        assertTrue(esVistaGeneral(enc, enc))
+        assertTrue(esVistaGeneral(Camara(2.5f, 500f, 250f), enc))
+        assertTrue(!esVistaGeneral(Camara(2.7f, 500f, 250f), enc))
+        assertTrue(!esVistaGeneral(Camara(3.6f, 500f, 250f), enc))
+    }
+
+    @Test
+    fun `un asiento en la parte de en medio no mueve el mapa y uno cerca del borde si`() {
+        // Marco de 1000 x 800: «en medio» es 280 px a cada lado en horizontal y 224 px en vertical.
+        assertTrue(estaEnElCentro(500f, 400f, 1000f, 800f))
+        assertTrue(estaEnElCentro(760f, 600f, 1000f, 800f))
+        assertTrue(!estaEnElCentro(790f, 400f, 1000f, 800f))
+        assertTrue(!estaEnElCentro(500f, 640f, 1000f, 800f))
+        assertTrue(!estaEnElCentro(40f, 60f, 1000f, 800f))
+    }
 }

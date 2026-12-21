@@ -56,6 +56,7 @@ import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.mapa.AccionesMapa
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 import mx.boletera.mobile.ui.mapa.EnfoqueMapa
 import mx.boletera.mobile.ui.mapa.EstiloPlano
@@ -140,13 +141,15 @@ internal fun MapaConVista3D(
      * lugar: nunca queda un rectángulo negro esperando el primer cuadro del visor.
      */
     vistaPrevia: Boolean = false,
+    /** Franja de controles propia, encima del plano y fuera de su dibujo (Elegir lugares v4): ver `MapaSeccion`. */
+    franja: (@Composable (AccionesMapa) -> Unit)? = null,
 ) {
     if (!hayVista3D(ui, zonas)) {
         MapaSeccion(
             ui = ui, zonas = zonas, ofertaElegidaId = ofertaElegidaId, asientosElegidos = asientosElegidos, enfoque = enfoque,
             maxAsientos = maxAsientos, onElegirZona = onElegirZona, onAsientos = onAsientos, onNecesitaAsientos = onNecesitaAsientos,
             onReintentarAsientos = onReintentarAsientos, modifier = modifier, alto = alto, aSangre = aSangre || vistaPrevia, controlesArriba = controlesArriba,
-            estilo = estilo, vistaPrevia = vistaPrevia,
+            estilo = estilo, vistaPrevia = vistaPrevia, franja = franja,
         )
         return
     }
@@ -190,7 +193,7 @@ internal fun MapaConVista3D(
                 modifier = (if (alto == null) Modifier.fillMaxSize() else Modifier).padding(top = reserva),
                 alto = alto?.let { (it - reserva).coerceAtLeast(160.dp) }, aSangre = aSangre || vistaPrevia,
                 controlesArriba = if (acostado) controlesArriba + ALTO_SEGMENTADO_VISTA else controlesArriba,
-                estilo = estilo, vistaPrevia = vistaPrevia,
+                estilo = estilo, vistaPrevia = vistaPrevia, franja = franja,
             )
             if (conSegmentado) SegmentadoVista(
                 en3D = false,

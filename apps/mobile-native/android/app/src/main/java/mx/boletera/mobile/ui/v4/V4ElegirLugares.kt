@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,6 +69,7 @@ import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.textoDisponibles
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import mx.boletera.mobile.ui.hayVista3D
+import mx.boletera.mobile.ui.mapa.AccionesMapa
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 import mx.boletera.mobile.ui.mapa.CapaPlano
 import mx.boletera.mobile.ui.mapa.EnfoqueMapa
@@ -177,6 +179,8 @@ internal fun V4ElegirLugares(
             else -> AlturaHoja.Reposo
         }
         val grande = letraGrande()
+        // En un teléfono angosto o con letra grande, Precio | Ocupación y los botones de acercar no caben en una sola línea.
+        val estrecho = grande || LocalConfiguration.current.screenWidthDp < 392
 
         Column(Modifier.fillMaxSize()) {
             // Volver y «Plano | 3D».
@@ -217,7 +221,8 @@ internal fun V4ElegirLugares(
                 }
             }
 
-            // El recinto, con sus controles flotando abajo.
+            // El recinto. Sus controles (Precio | Ocupación, Ver todo, + y −) van en una franja propia ENCIMA del dibujo y los niveles y
+            // «Desde tu asiento» en otra DEBAJO: nada flota sobre los asientos y el plano se mide con el alto que de verdad le queda.
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 MapaConVista3D(
                     ui = mapaUi,
@@ -239,57 +244,56 @@ internal fun V4ElegirLugares(
                     pausado = destino == AlturaHoja.Alta,
                     estilo = estilo,
                     conSegmentado = false,
+                    franja = { acciones ->
+                        V4FranjaDelPlano(
+                            capa = capa,
+                            onCapa = { capa = it },
+                            acciones = acciones,
+                            estrecho = estrecho,
+                        )
+                    },
                 )
-                if (zonas != null && zonas.zonas.isNotEmpty() && destino != AlturaHoja.Alta) {
-                    Column(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        FlowRow(
-                            Modifier.padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            V4Segmentado(
-                                opciones = listOf("Precio", "Ocupación"),
-                                indice = if (capa == CapaPlano.PRECIO) 0 else 1,
-                                onElegir = { capa = if (it == 0) CapaPlano.PRECIO else CapaPlano.OCUPACION },
-                                modifier = Modifier.widthIn(max = 260.dp),
-                            )
-                            // «Desde tu asiento» solo existe cuando hay un asiento elegido y el recinto tiene 3D.
-                            if (hay3D && asientosElegidos.isNotEmpty()) {
-                                V4PildoraDesdeTuAsiento { miraAlAbrir = asientosElegidos.first().id; onEn3D(true) }
-                            }
-                        }
-                        if (capa == CapaPlano.PRECIO) {
-                            if (niveles.isNotEmpty()) {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    items(niveles, key = { it.nombre }) { n ->
-                                        V4ChipDeNivel(
-                                            n = n,
-                                            seleccionado = elegida?.oferta?.id?.let { id -> n.zonas.any { it.ofertaId == id } } == true,
-                                        ) {
-                                            val unica = n.zonas.singleOrNull()
-                                            val oferta = unica?.oferta
-                                            if (unica != null && oferta != null && unica.elegible) onElegirDeLista(oferta) else altura = AlturaHoja.Alta
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            V4LeyendaDeOcupacion(Modifier.padding(horizontal = 16.dp))
-                        }
-                    }
-                }
                 if (destino == AlturaHoja.Alta) {
                     // La lista cubre el plano: un velo para que se note que está detrás y un toque la baja.
                     Box(
                         Modifier.fillMaxSize().background(c.scrim)
                             .clickable(role = Role.Button, onClickLabel = "Cerrar la lista de zonas") { altura = AlturaHoja.Reposo },
                     )
+                }
+            }
+            if (zonas != null && zonas.zonas.isNotEmpty() && destino != AlturaHoja.Alta) {
+                val conDesdeTuAsiento = hay3D && asientosElegidos.isNotEmpty()
+                if (capa == CapaPlano.PRECIO) {
+                    if (niveles.isNotEmpty() || conDesdeTuAsiento) {
+                        LazyRow(
+                            Modifier.padding(top = 6.dp, bottom = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            // «Desde tu asiento» solo existe cuando hay un asiento elegido y el recinto tiene 3D.
+                            if (conDesdeTuAsiento) {
+                                item(key = "desde-tu-asiento") {
+                                    V4PildoraDesdeTuAsiento { miraAlAbrir = asientosElegidos.first().id; onEn3D(true) }
+                                }
+                            }
+                            items(niveles, key = { it.nombre }) { n ->
+                                V4ChipDeNivel(
+                                    n = n,
+                                    seleccionado = elegida?.oferta?.id?.let { id -> n.zonas.any { it.ofertaId == id } } == true,
+                                ) {
+                                    val unica = n.zonas.singleOrNull()
+                                    val oferta = unica?.oferta
+                                    if (unica != null && oferta != null && unica.elegible) onElegirDeLista(oferta) else altura = AlturaHoja.Alta
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(Modifier.padding(top = 6.dp, bottom = 10.dp).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        V4LeyendaDeOcupacion(Modifier.weight(1f, fill = false))
+                        if (conDesdeTuAsiento) V4PildoraDesdeTuAsiento { miraAlAbrir = asientosElegidos.first().id; onEn3D(true) }
+                    }
                 }
             }
 
@@ -332,7 +336,50 @@ internal fun V4ElegirLugares(
     }
 }
 
-/* ── Controles sobre el plano ── */
+/* ── Controles del plano ── */
+
+/**
+ * La franja de arriba del plano: «Precio | Ocupación» a la izquierda y, a la derecha, «Ver todo», alejar y acercar. Está FUERA del
+ * dibujo (el mapa se mide debajo de ella), así que ningún botón tapa filas de asientos. «Ver todo» siempre ocupa su lugar: apagado
+ * mientras el mapa ya está completo, para que los demás botones no se muevan.
+ */
+@Composable
+private fun V4FranjaDelPlano(capa: CapaPlano, onCapa: (CapaPlano) -> Unit, acciones: AccionesMapa, estrecho: Boolean) {
+    val selector: @Composable (Modifier) -> Unit = { m ->
+        V4Segmentado(
+            opciones = listOf("Precio", "Ocupación"),
+            indice = if (capa == CapaPlano.PRECIO) 0 else 1,
+            onElegir = { onCapa(if (it == 0) CapaPlano.PRECIO else CapaPlano.OCUPACION) },
+            modifier = m,
+        )
+    }
+    val botones: @Composable () -> Unit = {
+        val completo = acciones.enEncuadre
+        V4BotonIcono(
+            V4Gl.ArrowsOut,
+            "Ver todo el recinto",
+            { if (!completo) acciones.verTodo() },
+            Modifier.alpha(if (completo) 0.38f else 1f),
+        )
+        V4BotonIcono(V4Gl.Minus, "Alejar el mapa", { acciones.alejar() })
+        V4BotonIcono(V4Gl.Plus, "Acercar el mapa", { acciones.acercar() })
+    }
+    if (estrecho) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            selector(Modifier.widthIn(max = 300.dp).fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { botones() }
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { selector(Modifier.widthIn(max = 260.dp).fillMaxWidth()) }
+            Spacer(Modifier.width(8.dp))
+            botones()
+        }
+    }
+}
 
 /** «Desde tu asiento»: champaña, con el ojo; abre el recinto en 3D mirando desde el asiento elegido. */
 @Composable
