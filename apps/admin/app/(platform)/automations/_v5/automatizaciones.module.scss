@@ -1,0 +1,335 @@
+@use '../../_listas/base' as *;
+
+// ------------------------------------------------------------------ banda de salud
+
+.banda {
+  --banda: var(--v4-ok);
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  padding: 24px;
+  border: 1px solid color-mix(in srgb, var(--banda) 25%, var(--v4-line));
+  border-left: 4px solid var(--banda);
+  border-radius: var(--v4-r-lg);
+  background: color-mix(in srgb, var(--banda) 9%, var(--v4-card));
+
+  &[data-tono='warn'] {
+    --banda: var(--v4-warn);
+  }
+
+  &[data-tono='danger'] {
+    --banda: var(--v4-bad);
+  }
+
+  @include medio {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 16px;
+  }
+}
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--v4-card);
+  color: var(--banda);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 8%);
+}
+
+.principal {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    @include display(24px, 700, -0.03em);
+  }
+
+  ul {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+  }
+
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+
+    &::before {
+      content: '';
+      flex: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--banda);
+      transform: translateY(-2px);
+    }
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--v4-tx-3);
+  }
+}
+
+.lado {
+  display: grid;
+  justify-items: end;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--v4-tx-3);
+
+  @include medio {
+    grid-column: 1 / -1;
+    grid-auto-flow: column;
+    justify-content: space-between;
+    justify-items: start;
+    align-items: center;
+  }
+
+  @include tel {
+    grid-auto-flow: row;
+    justify-items: stretch;
+  }
+}
+
+// ------------------------------------------------------------------ procesos
+
+.fila {
+  cursor: pointer;
+
+  &:hover td {
+    background: var(--v4-sunk);
+  }
+}
+
+.nombreProceso {
+  display: grid;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  @include foco;
+
+  strong {
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  span {
+    font-size: 12px;
+    color: var(--v4-tx-3);
+  }
+}
+
+.celdaEstado {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.fallas {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--v4-warn);
+}
+
+.cero {
+  color: var(--v4-tx-4);
+}
+
+// En el teléfono la cifra de fallas ya va junto al estado.
+.celdaFallas {
+  @include tel {
+    display: none !important;
+  }
+}
+
+// ------------------------------------------------------------------ listas de datos (avisos y conciliación)
+
+.datosLista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--v4-line);
+}
+
+.dato {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--v4-line);
+
+  > div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  span {
+    font-size: 12px;
+    color: var(--v4-tx-3);
+  }
+
+  b {
+    flex: none;
+    @include display(24px, 700, -0.03em);
+    font-variant-numeric: tabular-nums;
+
+    &[data-tono='bad'] {
+      color: var(--v4-bad);
+    }
+
+    &[data-tono='warn'] {
+      color: var(--v4-warn);
+    }
+  }
+
+  @include tel {
+    padding: 12px 16px;
+  }
+}
+
+.cuenta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--v4-warn) 14%, var(--v4-card));
+  color: var(--v4-warn);
+  font: 700 16px/1 var(--v4-f-text);
+  text-decoration: none;
+  @include foco;
+
+  &[data-tono='bad'] {
+    background: color-mix(in srgb, var(--v4-bad) 12%, var(--v4-card));
+    color: var(--v4-bad);
+  }
+}
+
+.pie {
+  margin: 0;
+  padding: 12px 24px;
+  font-size: 12px;
+  color: var(--v4-tx-3);
+
+  @include tel {
+    padding: 12px 16px;
+  }
+}
+
+// ------------------------------------------------------------------ detalle de un proceso
+
+.detalle {
+  display: grid;
+  gap: 16px;
+
+  h3 {
+    margin: 8px 0 0;
+    @include display(16px, 700, -0.02em);
+  }
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 24px;
+  margin: 0;
+  font-size: 14px;
+
+  dt {
+    color: var(--v4-tx-3);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+
+    dd {
+      margin-bottom: 12px;
+    }
+  }
+}
+
+.error {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--v4-r-md);
+  background: color-mix(in srgb, var(--v4-bad) 10%, var(--v4-card));
+  color: var(--v4-bad);
+  font: 500 12px/1.5 var(--v4-f-mono);
+  overflow-wrap: anywhere;
+}
+
+.nota {
+  margin: 0;
+  font-size: 14px;
+  color: var(--v4-tx-3);
+}
+
+.corridas {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 80px auto 1fr;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 48px;
+    border-top: 1px solid var(--v4-line);
+    font-size: 14px;
+  }
+}
+
+.hora {
+  font: 600 12px/1 var(--v4-f-mono);
+  color: var(--v4-tx-3);
+}
+
+.mensaje {
+  grid-column: 1 / -1;
+  padding-bottom: 8px;
+  font-size: 12px;
+  color: var(--v4-tx-3);
+  overflow-wrap: anywhere;
+}
