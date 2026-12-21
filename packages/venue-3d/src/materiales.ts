@@ -201,9 +201,9 @@ export function maderaListones(): THREE.CanvasTexture | null {
   const ancho = 32;
   for (let x = 0; x < N; x += ancho) {
     // Roble claro desaturado (la madera de un recinto moderno, no caoba).
-    const l = 40 + rnd() * 9;
-    const h = 30 + rnd() * 6;
-    g.fillStyle = `hsl(${h}, 24%, ${l}%)`;
+    const l = 44 + rnd() * 9;
+    const h = 32 + rnd() * 6;
+    g.fillStyle = `hsl(${h}, 13%, ${l}%)`;
     g.fillRect(x, 0, ancho, N);
     // Veta: hilos verticales finos, algunos más claros y otros más oscuros.
     for (let i = 0; i < 26; i++) {

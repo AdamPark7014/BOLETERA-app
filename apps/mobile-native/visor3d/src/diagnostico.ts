@@ -38,6 +38,10 @@ const medida: Vigilancia = {
 };
 let cuadros = 0;
 let primerCuadroDicho = false;
+/** Cuántas veces se ha dicho `primerCuadro` (campo `n` del aviso): la app compara con el último que vio. */
+let primerCuadroN = 0;
+/** Tras rearmar, los próximos cuadros se miran todos (la muestra normal es de potencias de dos: el siguiente podría tardar segundos). */
+let muestrasForzadas = 0;
 let veredictoDado = false;
 let lienzoMirado: HTMLCanvasElement | null = null;
 let contextoMirado: ContextoGl | null = null;
@@ -133,15 +137,18 @@ function alTerminarCuadro(): void {
   const gl = contextoMirado;
   if (!c || !gl || !c.isConnected) return;
   cuadros += 1;
-  if (!esCuadroDeMuestra(cuadros)) return;
+  if (muestrasForzadas <= 0 && !esCuadroDeMuestra(cuadros)) return;
+  if (muestrasForzadas > 0) muestrasForzadas -= 1;
   const r = mirarPixeles(c, gl);
   if (r.conImagen) {
     medida.imagenes += 1;
     if (!primerCuadroDicho) {
       primerCuadroDicho = true;
+      muestrasForzadas = 0;
+      primerCuadroN += 1;
       const detalle = `cuadro ${cuadros}, ${tamanoDe(c)}, ${r.texto}`;
       linea(`primer cuadro con imagen: ${detalle}`);
-      emitir({ tipo: 'primerCuadro', ms: Math.round(performance.now()), detalle });
+      emitir({ tipo: 'primerCuadro', ms: Math.round(performance.now()), detalle, n: primerCuadroN });
     }
   } else {
     medida.vacios += 1;
@@ -166,6 +173,16 @@ function envolverDibujo(proto: Record<string, unknown>, nombre: string): void {
     }
     return (original as (...a: unknown[]) => unknown).apply(this, args);
   };
+}
+
+/**
+ * Vuelve a esperar un cuadro con imagen y lo avisará otra vez (`primerCuadro` con `n` mayor). Se llama cuando el lienzo es otro
+ * (carga de datos, relevo de calidad o de nivel, recuperación tras perder el contexto) o cuando la página vuelve a verse.
+ */
+export function rearmarPrimerCuadro(): void {
+  primerCuadroDicho = false;
+  lienzoMirado = null;
+  muestrasForzadas = 6;
 }
 
 /** Llamadas de dibujo hechas al lienzo de la página (las del que no está en el documento no cuentan). */

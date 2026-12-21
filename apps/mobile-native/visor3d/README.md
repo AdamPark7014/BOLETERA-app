@@ -131,6 +131,29 @@ btVisor.movimientoReducido(true | false | null)
 `true`: las órdenes de cámara saltan, se apaga el giro automático y las animaciones. `false`: vuela aunque el sistema pida menos.
 `null` (por omisión): lo que diga el sistema.
 
+### Cuándo quitar la imagen de espera: `primerCuadro` (no `listo`)
+
+`listo` solo dice que el visor ya tiene los datos y dibujó sus primeros cuadros; **no prueba que haya algo en pantalla** (en un
+emulador sin GPU y en un iPhone llegó a haber `listo` y un rectángulo negro). La prueba es:
+
+```json
+{"tipo":"primerCuadro","ms":7665,"detalle":"cuadro 2, 388x842 css, 387x842 px, drawImage 1263/2304 con luz, máx 215","n":1}
+```
+
+- La página lee los píxeles del lienzo (no el DOM) y lo dice solo cuando hay al menos 3 con luz. `ms` cuenta desde que cargó la página,
+  `detalle` es solo texto de diagnóstico y `n` es el número de aviso (1, 2, 3…).
+- **Sale una vez por cada lienzo nuevo, así que puede llegar varias veces:** tras cada `cargar(...)`, cada relevo de calidad o de
+  nivel (`calidad` automática, nivel ligero), cada recuperación del contexto WebGL y cada vez que la página vuelve a verse tras
+  estar oculta. Cada vez llega DESPUÉS del `listo` de esa carga. La app guarda el último `n` que vio y espera uno mayor.
+- Qué hacer en la app: poner la imagen de espera (o el plano) al llamar `cargar`/`recentrar` y quitarla **solo** al recibir un
+  `primerCuadro` nuevo. Si pasan 6 s sin él, mostrar el plano con una frase (nunca un hueco negro). Para capturas: esperar ese
+  evento antes de fotografiar.
+- Si la página se da cuenta de que el lienzo no pintará nada, manda además un `error` (`contexto-no-creado`, `lienzo-cero`,
+  `sin-dibujo`, `lienzo-vacio` o `sin-primer-cuadro`); esos sí tiran el visor y la app cae al plano.
+- Con GPU por software o de gama baja el visor elige solo el **nivel ligero** (densidad 1, calidad `baja`, sin efectos, dibujo bajo
+  demanda) y lo avisa con `calidad` (motivo `automatica`); en Chrome con SwiftShader da imagen en la vista general y en «Desde tu asiento»
+  (`modo seat` y `camara vista`), con `primerCuadro` a continuación de `listo`. `cargar({ligero: true | false})` lo fuerza o lo prohíbe.
+
 ## Cómo llamarlos
 
 **iPhone** (`UI/Visor3D/Visor3DPuente.swift` y `ControlVisor3D`): `moverCamara(_:id:ms:cenital:subir:)`, `enfocarZona(_:atenuar:)`,

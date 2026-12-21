@@ -27,6 +27,7 @@ import { ConcertStage } from './ConcertStage';
 import { SportsCourt } from './SportsCourt';
 import { SceneEffects } from './SceneEffects';
 import { ApagarFuera, Demanda } from './Demanda';
+import { Publico } from './Publico';
 import { Gradas } from './Gradas';
 import { Butacas } from './Butacas';
 import { Resplandor, EntornoRecinto, FondoDegradado } from './Ambiente';
@@ -1094,6 +1095,8 @@ function Scene({
 }) {
   // Ambiente de concierto (teléfonos encendidos) solo con escenario y sin capas de datos encima.
   const concertMood = stageKind !== 'field' && !heatBySeat && !occupancyMode;
+  // Solo las butacas ya vendidas llevan público: las libres siempre se distinguen y se pueden tocar.
+  const vendidas = useMemo(() => seats.filter((st) => !st.decorative && st.status === 'sold'), [seats]);
   const viewport = useThree((st) => st.size);
   const canvasAspect = Math.round((viewport.width / Math.max(1, viewport.height)) * 10) / 10 || 1.6;
   const overview = useMemo(
@@ -1161,6 +1164,7 @@ function Scene({
         angle: cmd.angle,
         unit: seatSizeUnit,
         span: Math.max(b.rx, b.rz) * 2,
+        realista,
       });
     } else if (cmd.kind === 'seat' || cmd.kind === 'seatView') {
       const sd = cmd.seatId ? venueSeats.find((x) => x.id === cmd.seatId) : undefined;
@@ -1374,6 +1378,14 @@ function Scene({
             }}
             tapiz={stageKind === 'field' ? 'azul' : 'vino'}
             quality={quality}
+          />
+          <Publico
+            butacas={vendidas}
+            m={metro}
+            borroso={fromSeat}
+            sala={luminancia(theme.background) < 0.3 ? 0.62 : 0.95}
+            contorno={stageKind === 'field' ? '#fff3dc' : '#ffd9ad'}
+            animar={animate}
           />
         </>
       ) : (

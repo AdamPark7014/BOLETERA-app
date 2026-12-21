@@ -7,7 +7,7 @@
  * texturas se descargan; la letra de los rótulos (troika) va incrustada.
  */
 // El diagnóstico va primero: envuelve `getContext` y el dibujo antes de que three.js los use.
-import { dibujosHechos } from './diagnostico';
+import { dibujosHechos, rearmarPrimerCuadro } from './diagnostico';
 import { motivoGpuDebil, perfilDe, type PerfilGpu } from './gpu';
 import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -110,6 +110,8 @@ const suscribir = (f: () => void) => {
 };
 const leer = () => estado;
 function poner(parcial: Partial<Estado>): void {
+  // Otra generación = otro lienzo: la app vuelve a recibir `primerCuadro` cuando ese lienzo muestre imagen.
+  if (parcial.generacion !== undefined && parcial.generacion !== estado.generacion) rearmarPrimerCuadro();
   estado = { ...estado, ...parcial };
   oyentes.forEach((f) => f());
 }
@@ -853,6 +855,7 @@ function reanudar(): void {
     reanudando = false;
     if (lienzoPerdido()) return;
     despertarLienzo();
+    rearmarPrimerCuadro();
     avisarListo();
   };
   requestAnimationFrame(paso);

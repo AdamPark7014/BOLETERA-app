@@ -169,6 +169,6 @@ export type EventoVisor =
   /** Un renglón de lo que midió el diagnóstico (contexto, tamaño del lienzo, dibujos, píxeles…). Ver `diagnostico.ts`. */
   | { tipo: 'diagnostico'; texto: string }
   /** El lienzo tiene píxeles con luz por primera vez: ya se ve algo (a diferencia de `listo`, que solo dice que hay lienzo). */
-  | { tipo: 'primerCuadro'; ms: number; detalle: string };
+  | { tipo: 'primerCuadro'; ms: number; detalle: string; n: number };
 
 export const VERSION_PUENTE = '1.2.0';

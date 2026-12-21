@@ -64,6 +64,51 @@ const navegador = await chromium.launch({
         '--enable-webgl',
       ],
 });
+
+/**
+ * Reloj virtual para grabar video cuadro por cuadro: con `reloj:fijar` el tiempo de la página (performance.now, Date.now y
+ * requestAnimationFrame) solo avanza cuando se pide con `avanzar:ms`, así el video sale a 30 cuadros exactos por segundo
+ * aunque cada captura tarde medio segundo. Se instala solo si los pasos lo usan.
+ */
+const RELOJ = `(() => {
+  const nRaf = window.requestAnimationFrame.bind(window);
+  const nCaf = window.cancelAnimationFrame.bind(window);
+  const nAhora = performance.now.bind(performance);
+  const baseFecha = Date.now() - nAhora();
+  let fijo = false, t = 0, desfase = 0, id = 0;
+  const cola = new Map();
+  const ahora = () => (fijo ? t : nAhora() - desfase);
+  performance.now = ahora;
+  Date.now = () => baseFecha + ahora();
+  window.requestAnimationFrame = (cb) => {
+    const n = ++id;
+    const e = { cb, h: null };
+    if (!fijo) e.h = nRaf(() => { cola.delete(n); cb(ahora()); });
+    cola.set(n, e);
+    return n;
+  };
+  window.cancelAnimationFrame = (n) => {
+    const e = cola.get(n);
+    if (e) { if (e.h != null) nCaf(e.h); cola.delete(n); }
+  };
+  window.__reloj = {
+    fijar() {
+      t = ahora(); fijo = true;
+      for (const e of cola.values()) if (e.h != null) { nCaf(e.h); e.h = null; }
+    },
+    soltar() {
+      desfase = nAhora() - t; fijo = false;
+      for (const [n, e] of cola) if (e.h == null) e.h = nRaf(() => { cola.delete(n); e.cb(ahora()); });
+    },
+    avanzar(dt) {
+      t += dt;
+      const lista = [...cola.values()];
+      cola.clear();
+      for (const e of lista) e.cb(t);
+    },
+  };
+})();`;
+
 const contexto = await navegador.newContext({
   viewport: { width: ancho, height: alto },
   deviceScaleFactor: dpr,
@@ -71,6 +116,7 @@ const contexto = await navegador.newContext({
   hasTouch: ancho < 700,
 });
 const pagina = await contexto.newPage();
+if (/(^|;)(reloj|grabar)/.test(String(args[args.indexOf('--pasos') + 1] ?? ''))) await pagina.addInitScript(RELOJ);
 const consola = [];
 pagina.on('console', (m) => {
   if (['error', 'warning'].includes(m.type())) consola.push(`[${m.type()}] ${m.text().slice(0, 240)}`);
@@ -97,6 +143,12 @@ function asientoDe(sel) {
     const delFila = sec.seats.filter((a) => a.row === f && libre(a));
     return delFila[Math.floor(delFila.length / 2)] ?? sec.seats.find(libre);
   };
+  if (sel.startsWith('@sec~')) {
+    // @sec~<slug>~<índice de fila> → un asiento libre del medio de esa fila de esa sección.
+    const [, slug, fila = '5'] = sel.split('~');
+    const sec = secciones.find((x) => (x.slug ?? x.id) === slug) ?? secciones[0];
+    return enFila(sec, Number(fila))?.id;
+  }
   if (sel === '@central-medio') return enFila(central, Math.floor(filas(central).length / 2))?.id;
   if (sel === '@frente') return enFila(central, 1)?.id;
   if (sel === '@fondo') return enFila(central, filas(central).length - 2)?.id;
@@ -129,7 +181,7 @@ await pagina.evaluate(
     window.btVisor.cargar({ ...d, tema: t, calidad: c, realista: r, ligero: l });
     if (e === 'papel') window.btVisor.escena('papel');
   },
-  [datos, calidad, tema, escenaInicial, realista, args.includes('--ligero')]
+  [datos, calidad, tema, escenaInicial, realista, args.includes('--ligero') ? true : args.includes('--ligero-auto') ? undefined : false]
 );
 try {
   await pagina.waitForFunction(() => window.__btEventos.some((e) => e.tipo === 'listo'), null, {
@@ -141,6 +193,7 @@ try {
 const listo = (await pagina.evaluate(() => window.__btEventos)).find((e) => e.tipo === 'listo');
 console.log('listo', JSON.stringify(listo), `${Date.now() - t0} ms en total`);
 
+let grabacion = null;
 for (const paso of pasos) {
   const [verbo, ...resto] = paso.split(':');
   if (verbo === 'esperar') await pagina.waitForTimeout(Number(resto[0]));
@@ -189,6 +242,41 @@ for (const paso of pasos) {
     await pagina.mouse.click(x, y);
   } else if (verbo === 'consola') {
     consola.length = 0;
+  } else if (verbo === 'reloj') {
+    await pagina.evaluate((v) => (v === 'fijar' ? window.__reloj.fijar() : window.__reloj.soltar()), resto[0]);
+  } else if (verbo === 'grabar') {
+    // Empieza a juntar cuadros: cada `avanzar` los saca. `parar` los une en un mp4 a la velocidad real (30 cuadros por segundo).
+    const carpeta = join(salida, `.cuadros-${resto[0]}`);
+    rmSync(carpeta, { recursive: true, force: true });
+    mkdirSync(carpeta, { recursive: true });
+    grabacion = { nombre: resto[0], carpeta, n: 0, fps: Number(resto[1] ?? 30) };
+  } else if (verbo === 'avanzar') {
+    const [ms, extra] = resto;
+    const fps = grabacion?.fps ?? 30;
+    const pasosN = Math.max(1, Math.round((Number(ms) / 1000) * fps));
+    for (let i = 0; i < pasosN; i++) {
+      await pagina.evaluate((dt) => window.__reloj.avanzar(dt), 1000 / fps);
+      if (grabacion && extra !== 'sin-cuadro') {
+        // Un respiro real para que la tarjeta gráfica presente el cuadro antes de capturarlo.
+        await pagina.waitForTimeout(8);
+        await pagina.screenshot({
+          path: join(grabacion.carpeta, `c${String(grabacion.n++).padStart(5, '0')}.jpg`),
+          type: 'jpeg',
+          quality: 90,
+        });
+      }
+    }
+  } else if (verbo === 'parar') {
+    const mp4 = join(salida, `${prefijo}-${grabacion.nombre}.mp4`);
+    const r = spawnSync(
+      'ffmpeg',
+      ['-y', '-loglevel', 'error', '-framerate', String(grabacion.fps), '-i', join(grabacion.carpeta, 'c%05d.jpg'),
+        '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-pix_fmt', 'yuv420p', '-crf', '17', '-preset', 'slow', '-movflags', '+faststart', mp4],
+      { encoding: 'utf8' }
+    );
+    console.log('video', mp4, `${grabacion.n} cuadros`, r.status === 0 ? 'ok' : r.stderr);
+    rmSync(grabacion.carpeta, { recursive: true, force: true });
+    grabacion = null;
   } else if (verbo === 'video') {
     // Cuadros sueltos (JPEG) mientras pasa lo que ya se pidió; se juntan con ffmpeg a la velocidad con que salieron.
     const [nombre, ms, fps = '10'] = resto;
@@ -226,6 +314,14 @@ for (const paso of pasos) {
   } else console.log('paso desconocido:', paso);
 }
 
+if (args.includes('--eventos')) {
+  const todos = await pagina.evaluate(() =>
+    window.__btEventos
+      .filter((e) => ['listo', 'primerCuadro', 'calidad', 'error'].includes(e.tipo))
+      .map((e) => JSON.stringify(e).slice(0, 260))
+  );
+  console.log(todos.join('\n'));
+}
 const eventos = await pagina.evaluate(() => window.__btEventos.map((e) => e.tipo));
 console.log('eventos:', [...new Set(eventos)].join(' '));
 if (consola.length) console.log('consola:\n' + consola.slice(0, 12).join('\n'));

@@ -159,7 +159,7 @@ function ribbonTexture(): THREE.CanvasTexture | null {
 const _d = new THREE.Object3D();
 
 /** Estructura de techo (armaduras) y luminarias: solo se ve desde dentro del recinto. */
-function RoofRig({ b, roofY }: { b: VenueBounds; roofY: number }) {
+function RoofRig({ b, roofY, realista = false }: { b: VenueBounds; roofY: number; realista?: boolean }) {
   const group = useRef<THREE.Group>(null);
   const truss = useRef<THREE.InstancedMesh>(null);
   const lamps = useRef<THREE.InstancedMesh>(null);
@@ -220,11 +220,19 @@ function RoofRig({ b, roofY }: { b: VenueBounds; roofY: number }) {
   });
 
   return (
+    <>
+    {/* Techo: solo se ve desde adentro (su cara mira hacia abajo), así que desde arriba no tapa la sala ni aparece de golpe al bajar. */}
+    <mesh position={[b.cx, roofY, b.cz]} rotation={[Math.PI / 2, 0, 0]} scale={[b.rx, b.rz, 1]} visible={realista}>
+      <circleGeometry args={[1, 64]} />
+      <meshStandardMaterial color={realista ? '#3a322b' : '#0b0b0d'} roughness={0.95} />
+    </mesh>
     <group ref={group}>
-      <mesh position={[b.cx, roofY, b.cz]} rotation={[Math.PI / 2, 0, 0]} scale={[b.rx, b.rz, 1]}>
-        <circleGeometry args={[1, 64]} />
-        <meshStandardMaterial color="#0b0b0d" roughness={0.95} />
-      </mesh>
+      {!realista ? (
+        <mesh position={[b.cx, roofY, b.cz]} rotation={[Math.PI / 2, 0, 0]} scale={[b.rx, b.rz, 1]}>
+          <circleGeometry args={[1, 64]} />
+          <meshStandardMaterial color="#0b0b0d" roughness={0.95} />
+        </mesh>
+      ) : null}
       <instancedMesh ref={truss} args={[undefined, undefined, Math.max(1, beams.length)]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial color="#2a2a2e" roughness={0.45} metalness={0.8} wireframe={false} />
@@ -234,6 +242,7 @@ function RoofRig({ b, roofY }: { b: VenueBounds; roofY: number }) {
         <meshStandardMaterial color="#111" emissive="#ffe2b0" emissiveIntensity={0.55} />
       </instancedMesh>
     </group>
+    </>
   );
 }
 
@@ -477,7 +486,7 @@ export function VenueArchitecture({
         ))}
       </InsideOnly>
 
-      {showRoof ? <RoofRig b={b} roofY={roofY} /> : null}
+      {showRoof ? <RoofRig b={b} roofY={roofY} realista={realista} /> : null}
     </group>
   );
 }

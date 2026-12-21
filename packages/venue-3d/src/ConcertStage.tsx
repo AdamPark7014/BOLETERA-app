@@ -36,29 +36,32 @@ function useLedTexture(animate: boolean, sobrio = false) {
     const W = 512;
     const H = 256;
     if (sobrio) {
-      // Telón y pantalla de reposo: fondo profundo con luces de barrido suaves, sin orbe ni barras (ahí va el arte del evento).
-      const bgS = g.createLinearGradient(0, 0, 0, H);
-      bgS.addColorStop(0, '#0d0a12');
-      bgS.addColorStop(1, '#1d1626');
+      // Pantalla de espera ENCENDIDA (la del arte del evento mientras no llega): resplandor cálido al centro, rayos lentos y
+      // rejilla de LEDs fina. Sin orbe ni barras: eso era de maqueta.
+      const bgS = g.createRadialGradient(W * 0.5, H * 0.6, 0, W * 0.5, H * 0.6, W * 0.66);
+      bgS.addColorStop(0, '#ffd79a');
+      bgS.addColorStop(0.3, '#f4719f');
+      bgS.addColorStop(0.7, '#8a2f96');
+      bgS.addColorStop(1, '#2a1252');
       g.fillStyle = bgS;
       g.fillRect(0, 0, W, H);
+      g.save();
+      g.translate(W * 0.5, H * 0.62);
       g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 3; i++) {
-        const cx = W * (0.2 + 0.3 * i) + Math.sin(t * 0.35 + i * 2) * W * 0.06;
-        const beam = g.createLinearGradient(cx, 0, cx, H);
-        beam.addColorStop(0, 'rgba(200,180,255,0.20)');
-        beam.addColorStop(1, 'rgba(200,180,255,0)');
-        g.fillStyle = beam;
+      const rayos = 22;
+      for (let i = 0; i < rayos; i++) {
+        const a = ((i + t * 0.05) / rayos) * Math.PI * 2;
+        g.fillStyle = `rgba(255,236,214,${0.1 + 0.05 * Math.sin(t * 0.9 + i * 1.7)})`;
         g.beginPath();
-        g.moveTo(cx - 6, 0);
-        g.lineTo(cx + 6, 0);
-        g.lineTo(cx + 70, H);
-        g.lineTo(cx - 70, H);
+        g.moveTo(0, 0);
+        g.lineTo(Math.cos(a - 0.05) * W, Math.sin(a - 0.05) * W);
+        g.lineTo(Math.cos(a + 0.05) * W, Math.sin(a + 0.05) * W);
         g.closePath();
         g.fill();
       }
+      g.restore();
       g.globalCompositeOperation = 'source-over';
-      g.fillStyle = 'rgba(0,0,0,0.32)';
+      g.fillStyle = 'rgba(0,0,0,0.2)';
       for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
       for (let x = 0; x < W; x += 4) g.fillRect(x, 0, 1, H);
       tex.needsUpdate = true;
@@ -194,7 +197,10 @@ function MovingHeads({
   reach,
   animate,
   scale,
+  intenso = false,
 }: {
+  /** Haces anchos y bien visibles en el aire (dibujo realista). */
+  intenso?: boolean;
   count: number;
   span: number;
   y: number;
@@ -219,7 +225,7 @@ function MovingHeads({
             uniforms: {
               uColor: { value: new THREE.Color(c) },
               uLen: { value: reach },
-              uOpacity: { value: 0.2 },
+              uOpacity: { value: intenso ? 0.3 : 0.2 },
             },
             vertexShader: beamVertex,
             fragmentShader: beamFragment,
@@ -229,15 +235,15 @@ function MovingHeads({
             side: THREE.DoubleSide,
           })
       ),
-    [colors, reach]
+    [colors, reach, intenso]
   );
   const coneGeo = useMemo(() => {
-    const g = new THREE.ConeGeometry(reach * 0.09, reach, 28, 1, true);
+    const g = new THREE.ConeGeometry(reach * (intenso ? 0.05 : 0.09), reach, 28, 1, true);
     // Vértice del cono en el origen y el haz hacia abajo.
     g.rotateX(Math.PI);
     g.translate(0, -reach / 2, 0);
     return g;
-  }, [reach]);
+  }, [reach, intenso]);
 
   useFrame(({ clock }) => {
     const t = animate ? clock.getElapsedTime() : 2.4;
@@ -384,11 +390,17 @@ export function ConcertStage({
       {/* Tarima: piso negro brillante y canto con tira LED dorada. */}
       <mesh position={[0, deck / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[width, deck, depth]} />
-        <meshStandardMaterial color="#0e0e10" roughness={0.6} metalness={0.2} />
+        <meshStandardMaterial color={sobrio ? '#17130f' : '#0e0e10'} roughness={0.6} metalness={0.2} />
       </mesh>
       <mesh position={[0, deck + 0.004, 0]} receiveShadow>
         <boxGeometry args={[width * 0.985, 0.008, depth * 0.97]} />
-        <meshStandardMaterial color="#09090a" roughness={0.18} metalness={0.4} />
+        <meshStandardMaterial
+          color={sobrio ? '#17120f' : '#09090a'}
+          roughness={sobrio ? 0.6 : 0.18}
+          metalness={sobrio ? 0 : 0.4}
+          emissive={sobrio ? '#ff7fb0' : '#000'}
+          emissiveIntensity={sobrio ? 0.12 : 0}
+        />
       </mesh>
       <mesh position={[0, deck * 0.86, depth / 2 + 0.003]}>
         <boxGeometry args={[width, Math.max(0.012, deck * 0.06), 0.006]} />
@@ -471,16 +483,17 @@ export function ConcertStage({
         span={width * 1.05}
         y={trussY - ts * 0.6}
         z={depth * 0.32}
-        reach={trussY * 2.6}
+        reach={trussY * (sobrio ? 2.5 : 2.6)}
         animate={animate}
         scale={width * 0.12}
+        intenso={sobrio}
       />
 
       <spotLight
         position={[0, trussY * 1.6, depth * 1.4]}
         angle={0.55}
         penumbra={0.7}
-        intensity={46}
+        intensity={sobrio ? 10 : 46}
         color="#fff3dc"
         castShadow={quality !== 'low'}
         shadow-mapSize={[1024, 1024]}

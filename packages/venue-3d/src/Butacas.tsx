@@ -14,15 +14,19 @@ const MEDIA_M = 48;
 
 /** Tapiz de fábrica del recinto: vino para teatro y concierto, azul noche para arenas y deportes. */
 export type TapizBase = 'vino' | 'azul';
-const BASES: Record<TapizBase, string> = { vino: '#6a1c30', azul: '#1f3358' };
+const BASES: Record<TapizBase, string> = { vino: '#5a1226', azul: '#1b2e52' };
 
 const _frustum = new THREE.Frustum();
 const _pv = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
 const _o = new THREE.Object3D();
 const _zona = new THREE.Color();
+const _hsl = { h: 0, s: 0, l: 0 };
 
-const ocupado = (s: LaidOutSeat) => s.status === 'sold' || s.status === 'held';
+/** Vendida: lleva a alguien sentado (el público la dibuja aparte). Apartada o bloqueada: el asiento queda plegado y más oscuro. */
+const plegada = (s: LaidOutSeat) =>
+  s.status === 'held' || s.status === 'blocked' || Boolean(s.visibility?.blocked);
+const ocupado = (s: LaidOutSeat) => s.status === 'sold' || plegada(s);
 const deshabilitado = (s: LaidOutSeat) =>
   ocupado(s) || s.status === 'blocked' || Boolean(s.visibility?.blocked);
 
@@ -40,7 +44,10 @@ function tapizar(c: THREE.Color, base: TapizBase, ocupada: boolean, elegida: boo
   }
   _zona.copy(c);
   c.set(BASES[base]);
-  c.lerp(_zona, 0.2);
+  // El velo de zona es de tono, no de brillo: se desatura para que el tapiz siga siendo vino (o azul) y no se vuelva terracota.
+  _zona.getHSL(_hsl);
+  _zona.setHSL(_hsl.h, _hsl.s * 0.55, Math.min(_hsl.l, 0.5));
+  c.lerp(_zona, 0.14);
   if (ocupada) c.multiplyScalar(0.55);
 }
 
@@ -143,7 +150,7 @@ export function Butacas({
       if (heatBySeat?.get(s.id) || dim > 0) {
         // Capas de datos y enfoque: se respeta el color pedido, solo que como tapiz (sin brillo de pintura).
         if (!selectedIds.has(s.id)) c.multiplyScalar(0.8);
-      } else tapizar(c, tapiz, ocupado(s), selectedIds.has(s.id));
+      } else tapizar(c, tapiz, plegada(s), selectedIds.has(s.id));
       arr[i * 3] = c.r;
       arr[i * 3 + 1] = c.g;
       arr[i * 3 + 2] = c.b;
@@ -279,7 +286,7 @@ export function Butacas({
       const dz = z - cz;
       const d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < cercaM2 && nA + nP < capA) {
-        if (ocupado(s)) {
+        if (plegada(s)) {
           poner(altaPleg, nP, i);
           nP += 1;
         } else {

@@ -68,15 +68,23 @@ export function SeatViewCamera({
   const startedAt = useRef(0);
   const settleAt = useRef(0);
   const control = useRef(new THREE.Vector3());
+  // Mirada como rumbo y cabeceo (sin giro lateral): el horizonte siempre queda derecho, aunque el giro sea de 90° o más.
+  const mirada = useRef({ yaw0: 0, pitch0: 0, dYaw: 0, dPitch: 0 });
+  const eulerScratch = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
   const flying = useRef(false);
   const arrived = useRef(false);
   const onArriveRef = useRef(onArrive);
   onArriveRef.current = onArrive;
+  // Respirar: ya sentado el ojo sube y baja unos milímetros (y se mece apenas de lado); sin él la imagen parece una foto.
+  const respiro = useRef({ y: 0, x: 0 });
+  const quieto = useRef(false);
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
     const salida = fromRef.current;
     const reduced = reduceMotion ?? prefersReducedMotion();
+    quieto.current = reduced;
+    respiro.current = { y: 0, x: 0 };
     endFov.current = fov;
     startFov.current = salida && !reduced && durationMs > 0 ? salida.fov : fov;
     if (typeof persp.fov === 'number') {
@@ -112,12 +120,24 @@ export function SeatViewCamera({
       return;
     }
 
+    // Realista: la mirada gira como un cuerpo (rotación esférica), no moviendo un punto en línea recta: así un giro grande no pasa por
+    // un punto pegado a la cámara ni da bandazos.
+    const dirA = lookScratch.current.copy(startLook.current).sub(startPos.current).normalize();
+    const yaw0 = Math.atan2(-dirA.x, -dirA.z);
+    const pitch0 = Math.asin(Math.max(-1, Math.min(1, dirA.y)));
+    const dirB = lookScratch.current.copy(endLook.current).sub(endPos.current).normalize();
+    const yaw1 = Math.atan2(-dirB.x, -dirB.z);
+    const pitch1 = Math.asin(Math.max(-1, Math.min(1, dirB.y)));
+    // Por el camino corto: nunca da la vuelta larga.
+    const dYaw = ((((yaw1 - yaw0 + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    mirada.current = { yaw0, pitch0, dYaw, dPitch: pitch1 - pitch0 };
+
     // Arco: el punto de control sube sobre el tramo, así la cámara pasa por arriba de las gradas y cae sobre el asiento.
     const largo = startPos.current.distanceTo(endPos.current);
     control.current
       .copy(startPos.current)
       .lerp(endPos.current, 0.62)
-      .add(new THREE.Vector3(0, Math.max(1.2 * metro, largo * 0.38), 0));
+      .add(new THREE.Vector3(0, Math.min(Math.max(1.2 * metro, largo * 0.38), largo * 0.18), 0));
     settleAt.current = 0;
     startedAt.current = performance.now();
     flying.current = true;
@@ -155,7 +175,19 @@ export function SeatViewCamera({
       }
       return;
     }
-    if (!flying.current) return;
+    if (!flying.current) {
+      if (realista && arrived.current && !quieto.current) {
+        const t = performance.now() / 1000;
+        const y = 0.0065 * metro * Math.sin(t * 1.45);
+        const x = 0.004 * metro * Math.sin(t * 0.9 + 1.3);
+        // Relativo: los controles de «mirar alrededor» parten de donde esté la cámara, así que no se le fija una posición absoluta.
+        camera.position.y += y - respiro.current.y;
+        camera.position.x += x - respiro.current.x;
+        respiro.current = { y, x };
+      }
+      return;
+    }
+    respiro.current = { y: 0, x: 0 };
     const elapsed = performance.now() - startedAt.current;
     const t = Math.min(1, elapsed / Math.max(1, durationMs));
     const e = realista ? smootherstep(t) : easeInOutCubic(t);
@@ -174,7 +206,11 @@ export function SeatViewCamera({
       endLook.current,
       realista ? smootherstep(Math.min(1, t * 1.18)) : e
     );
-    camera.lookAt(lookScratch.current);
+    if (realista) {
+      const g = smootherstep(Math.min(1, t * 1.18));
+      const mi = mirada.current;
+      camera.quaternion.setFromEuler(eulerScratch.current.set(mi.pitch0 + mi.dPitch * g, mi.yaw0 + mi.dYaw * g, 0, 'YXZ'));
+    } else camera.lookAt(lookScratch.current);
     const persp = camera as THREE.PerspectiveCamera;
     if (startFov.current !== endFov.current && typeof persp.fov === 'number') {
       persp.fov = startFov.current + (endFov.current - startFov.current) * e;

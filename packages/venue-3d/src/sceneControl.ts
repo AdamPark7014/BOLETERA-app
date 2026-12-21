@@ -65,6 +65,8 @@ export function zoneFrame(
     unit?: number;
     /** Lado mayor del recinto: la cámara nunca se aleja más de ~1.6 veces esto. */
     span?: number;
+    /** Dibujo realista: más alto y de lado (casi perpendicular al escenario), para ver la zona y el escenario juntos y sin su armadura cruzando el cuadro. Con ese ángulo, sentarse después es girar 90°, no 180°. */
+    realista?: boolean;
   }
 ): CameraPose | null {
   if (points.length === 0) return null;
@@ -103,12 +105,16 @@ export function zoneFrame(
       look: 'orbit',
     };
   }
-  const elevation = 38 * DEG;
+  const elevation = (o.realista ? 56 : 38) * DEG;
+  // Realista: de lado, a unos 60° del eje con el escenario (hacia el lado más abierto de la sala).
+  const yaw = o.realista ? (cx >= 0 ? -1 : 1) * 62 * DEG : 0;
+  const rx = ux * Math.cos(yaw) - uz * Math.sin(yaw);
+  const rz = ux * Math.sin(yaw) + uz * Math.cos(yaw);
   return {
     eye: {
-      x: cx + ux * d * Math.cos(elevation),
+      x: cx + rx * d * Math.cos(elevation),
       y: cy + d * Math.sin(elevation),
-      z: cz + uz * d * Math.cos(elevation),
+      z: cz + rz * d * Math.cos(elevation),
     },
     lookAt,
     fov: o.fov,

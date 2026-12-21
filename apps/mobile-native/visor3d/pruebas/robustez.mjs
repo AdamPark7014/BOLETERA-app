@@ -127,6 +127,7 @@ const FATALES = /^error:(contexto-perdido|tiempo|render|datos|json|proceso-perdi
 
 const CASOS = {
   normal: { espera: 'dibuja' },
+  recarga: { espera: 'recarga' },
   'worker-lanza': { espera: 'dibuja' },
   'worker-mudo': { espera: 'dibuja' },
   'letra-rota': { espera: 'dibuja' },
@@ -263,8 +264,19 @@ async function probar(caso) {
     }
     const t = await tipos();
     if (t.some((x) => FATALES.test(x))) fallos.push(`errores graves: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+  } else if (espera === 'recarga') {
+    // Cada carga de datos es otro lienzo: la app debe recibir otro `primerCuadro` (con `n` mayor) cuando ese lienzo muestre imagen.
+    const nDe = () => pagina.evaluate(() => Math.max(0, ...(window.__btEventos ?? []).filter((e) => e.tipo === 'primerCuadro').map((e) => e.n ?? 0)));
+    const n1 = await nDe();
+    if (n1 !== 1) fallos.push(`el primer primerCuadro debía traer n=1 y trae ${n1}`);
+    await pagina.evaluate((d) => window.btVisor.cargar({ ...d, tema: 'noche', calidad: 'media', ligero: false }), datos);
+    await pagina.waitForFunction(() => (window.__btEventos ?? []).some((e) => e.tipo === 'primerCuadro' && e.n >= 2), null, { timeout: 14000 }).catch(() => {});
+    const n2 = await nDe();
+    nota = `primerCuadro n ${n1} → ${n2}`;
+    if (n2 < 2) fallos.push(`tras cargar otra vez no volvió a avisar primerCuadro (${nota})`);
   } else if (espera === 'oculto-pierde' || espera === 'oculto-vuelve') {
     const antes = await dibujos();
+    const primerosAntes = (await tipos()).filter((x) => x === 'primerCuadro').length;
     const listosAntes = (await tipos()).filter((x) => x === 'listo').length;
     // Con SwiftShader el vigilante de cuadros por segundo puede bajar la calidad por su cuenta: solo cuenta lo que pase al ocultarse.
     const calidadesAntes = (await tipos()).filter((x) => x === 'calidad').length;
@@ -292,6 +304,7 @@ async function probar(caso) {
     if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error que tira el 3D al volver a verse: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
     if (despues <= antes + 20) fallos.push(`no volvió a dibujar al volver a verse (${nota})`);
     if (listosDespues <= listosAntes) fallos.push(`no volvió a avisar «listo» por el puente (${nota})`);
+    if (t.filter((x) => x === 'primerCuadro').length <= primerosAntes) fallos.push(`no volvió a avisar primerCuadro al volver a verse (${nota})`);
     if (t.filter((x) => x === 'calidad').length > calidadesAntes + 1) fallos.push('bajó de calidad por haber estado oculta (no es falta de memoria)');
     const perdido = await pagina.evaluate(() => {
       const c = document.querySelector('canvas');
