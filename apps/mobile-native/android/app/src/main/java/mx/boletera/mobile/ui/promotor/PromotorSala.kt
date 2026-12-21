@@ -204,6 +204,7 @@ private fun ListaDeHilos(
     if (alCambiarEvento != null) BotonBT("Otro evento", alCambiarEvento, estilo = EstiloBoton.Texto)
 }
 
+@Composable
 private fun filaDeHilo(h: HiloDeSala, alAbrir: (String) -> Unit): DatosFila {
     val detalle = listOf(
         SalaLogica.etiquetaDeTema(h.tema),
