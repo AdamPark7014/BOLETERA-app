@@ -295,6 +295,9 @@ internal fun OrdenesPantalla(
     val eventoElegido = eventos.firstOrNull { it.id == f.eventoId }
     val claveFecha = claveDeFecha(f, ahora)
     val altoBajo = LocalConfiguration.current.screenHeightDp < 480
+    // Los cuatro filtros no caben en una fila de teléfono (el último, «Fecha», salía cortado): pasan a un segundo renglón. Con
+    // dos renglones el bloque fijo se come casi un tercio de una pantalla chica: ahí se va con la lista (BuscadorFijo).
+    val buscadorFijo = BuscadorFijo.sePuedeFijar(LocalConfiguration.current.screenHeightDp)
 
     Row(Modifier.fillMaxSize().background(piel.fondo)) {
     Column(Modifier.weight(if (enPanel) 0.5f else 1f).fillMaxHeight()) {
@@ -324,7 +327,7 @@ internal fun OrdenesPantalla(
                                 enfoque = enfoque,
                                 iconoInicial = Icons.Outlined.Search,
                             )
-                            FilaDeChips(envolver = enPanel) {
+                            FilaDeChips(envolver = true) {
                                 ChipFiltro(
                                     f.estado?.let { etiquetaEstadoOrden(it) } ?: "Estado",
                                     activo = f.estado != null, onClick = { hoja = Hoja.ESTADO }, desplegable = true,
@@ -362,7 +365,7 @@ internal fun OrdenesPantalla(
                 }
                 // Teléfono acostado: buscador y filtros se van con la lista; fijos ocupaban ~55 % del alto y dejaban ver una sola
                 // tarjeta (ADM-A4-08). En vertical y en tableta se quedan fijos.
-                if (altoBajo) item(key = "buscador") { buscador() } else stickyHeader(key = "buscador") { buscador() }
+                if (altoBajo || !buscadorFijo) item(key = "buscador") { buscador() } else stickyHeader(key = "buscador") { buscador() }
                 when (val e = lista.estado) {
                     EstadoOrdenes.Cargando -> items(6) {
                         Esqueleto(Modifier.fillMaxWidth().height(88.dp), RoundedCornerShape(Radio.Tarjeta))
@@ -404,7 +407,7 @@ internal fun OrdenesPantalla(
                             }
                         } else {
                             items(lista.ordenes, key = { it.id }) { o ->
-                                FilaOrden(o) { abierta = o }
+                                FilaOrden(o, estadoYaFiltrado = f.estado) { abierta = o }
                             }
                             if (lista.cargandoMas) {
                                 item(key = "cargando-mas") {
@@ -535,7 +538,7 @@ internal fun textoBoletosDeOrden(boletos: Int): String? = if (boletos > 0) Forma
 
 /** Una orden: quién, de qué evento, cuándo y por dónde compró, folio y su estado. */
 @Composable
-private fun FilaOrden(o: OrdenAdmin, onClick: () -> Unit) {
+private fun FilaOrden(o: OrdenAdmin, estadoYaFiltrado: String? = null, onClick: () -> Unit) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Tarjeta)
     val letraGrande = LocalDensity.current.fontScale > LETRA_GRANDE
@@ -580,10 +583,25 @@ private fun FilaOrden(o: OrdenAdmin, onClick: () -> Unit) {
                 // Un correo de relleno de taquilla no es de nadie: se marca para que no se intente escribirle (ola 3, syntheticEmail).
                 if (o.sinCorreoReal) Etiquetita("Sin correo", piel.tintaSuave)
                 // Todas las órdenes dicen su estado, no solo las que no están completadas: se distinguen a simple vista.
-                Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
+                // Con el filtro de estado puesto, el chip ya lo dice: repetirlo en cada renglón era ruido (chip, título y etiqueta).
+                if (!BuscadorFijo.estadoRepetido(estadoYaFiltrado, o.estado)) {
+                    Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
+                }
             }
         }
     }
+}
+
+/** Reglas del bloque de búsqueda y filtros de Órdenes (puras, para probarlas sin pantalla). */
+internal object BuscadorFijo {
+    /** Alto mínimo (dp) para que el bloque de dos renglones se quede fijo arriba; más bajo se desplaza con la lista. */
+    const val ALTO_MINIMO_DP = 700
+
+    fun sePuedeFijar(altoDp: Int): Boolean = altoDp >= ALTO_MINIMO_DP
+
+    /** El renglón no repite el estado cuando el filtro ya lo fija (mismo estado, sin importar mayúsculas). */
+    fun estadoRepetido(filtrado: String?, deLaOrden: String): Boolean =
+        !filtrado.isNullOrBlank() && filtrado.equals(deLaOrden, ignoreCase = true)
 }
 
 @Composable

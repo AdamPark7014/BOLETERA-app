@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -164,6 +166,8 @@ internal fun HojaPromotoresDeEvento(
     var guardada by remember { mutableStateOf(false) }
     var avisarSalida by remember { mutableStateOf(false) }
     var reabrir by remember { mutableIntStateOf(0) }
+    // El alta tiene un formulario de verdad: con algo escrito, cerrar la hoja pregunta antes de tirarlo (HojaDeGestion.conCambios).
+    var altaConCambios by remember { mutableStateOf(false) }
     val alCerrar: () -> Unit = {
         if (vista is VistaDePromotores.Credencial && !guardada) {
             avisarSalida = true
@@ -173,7 +177,7 @@ internal fun HojaPromotoresDeEvento(
         }
     }
 
-    key(reabrir) { HojaDeGestion("Promotores", eventoTitulo, alCerrar) {
+    key(reabrir) { HojaDeGestion("Promotores", eventoTitulo, alCerrar, conCambios = altaConCambios && vista is VistaDePromotores.Alta) {
         CargaVista(
             carga = carga,
             alReintentar = { alcance.launch { carga.cargar(conIndicador = true) } },
@@ -189,6 +193,7 @@ internal fun HojaPromotoresDeEvento(
                 is VistaDePromotores.Alta -> AltaDePromotor(
                     relleno = v.relleno,
                     accion = accion,
+                    alCambiar = { altaConCambios = it },
                     onCancelar = { accion.limpiar(); vista = VistaDePromotores.Lista },
                     onDarAcceso = { forma ->
                         alcance.launch {
@@ -273,19 +278,23 @@ private fun ListaDePromotores(lista: List<PromotorDeEvento>, onAbrir: (String) -
 private fun AltaDePromotor(
     relleno: PromotorDeEvento?,
     accion: AccionEnHoja,
+    alCambiar: (Boolean) -> Unit,
     onCancelar: () -> Unit,
     onDarAcceso: (FormaDePromotor) -> Unit,
 ) {
     val piel = LocalPiel.current
-    var f by remember(relleno?.userId) {
-        mutableStateOf(
-            FormaDePromotor(
-                correo = relleno?.correo.orEmpty(),
-                nombre = relleno?.nombre?.takeIf { it != relleno.correo }?.substringBefore(' ').orEmpty(),
-                apellido = relleno?.nombre?.takeIf { it != relleno.correo }?.substringAfter(' ', "").orEmpty(),
-            ),
+    val inicial = remember(relleno?.userId) {
+        FormaDePromotor(
+            correo = relleno?.correo.orEmpty(),
+            nombre = relleno?.nombre?.takeIf { it != relleno.correo }?.substringBefore(' ').orEmpty(),
+            apellido = relleno?.nombre?.takeIf { it != relleno.correo }?.substringAfter(' ', "").orEmpty(),
         )
     }
+    var f by remember(relleno?.userId) { mutableStateOf(inicial) }
+    // Lo que la persona escribió o cambió respecto de lo que la hoja le puso: eso es lo que se perdería al cerrar.
+    val hayCambios = f != inicial
+    LaunchedEffect(hayCambios) { alCambiar(hayCambios) }
+    DisposableEffect(Unit) { onDispose { alCambiar(false) } }
     var intentado by remember(relleno?.userId) { mutableStateOf(false) }
     val errores = validarPromotor(f)
 

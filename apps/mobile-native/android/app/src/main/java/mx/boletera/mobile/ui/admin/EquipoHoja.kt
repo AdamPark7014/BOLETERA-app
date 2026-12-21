@@ -21,12 +21,14 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.AdminOperacionApi
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.EQUIPO_SOLO_LECTURA
 import mx.boletera.mobile.data.InvitacionEquipo
 import mx.boletera.mobile.data.MiembroEquipo
 import mx.boletera.mobile.data.correoDeInvitacionValido
 import mx.boletera.mobile.data.etiquetaRolDeEquipo
 import mx.boletera.mobile.data.mensajeDeInvitacion
 import mx.boletera.mobile.data.motivoSinCambiarMiembro
+import mx.boletera.mobile.data.puedeGestionarEquipo
 import mx.boletera.mobile.data.rolesQueSePuedenInvitar
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.BotonBT
@@ -64,8 +66,12 @@ internal fun HojaEquipo(
     val carga = rememberCarga("equipo-$org", 0L, alSinSesion) { ops.equipo(org) to ops.invitaciones(org) }
     val accion = rememberAccionEnHoja(alSinSesion, org)
     var vista by remember { mutableStateOf<VistaDeEquipo>(VistaDeEquipo.Lista) }
+    // Quien solo mira (gerente de recinto) no ve acciones que el API le negaría con 403.
+    val gestiona = puedeGestionarEquipo(rolActor)
+    // El correo escrito vive aquí arriba para que cerrar la hoja a medias pregunte antes de tirarlo.
+    var correoNuevo by remember { mutableStateOf("") }
 
-    HojaDeGestion("Equipo", null, onCerrar) {
+    HojaDeGestion("Equipo", null, onCerrar, conCambios = vista == VistaDeEquipo.Invitar && correoNuevo.isNotBlank()) {
         if (organizacion == null) {
             Texto("Tu cuenta no tiene una organización: no hay equipo que mostrar.", color = piel.tintaSuave)
             return@HojaDeGestion
@@ -77,7 +83,7 @@ internal fun HojaEquipo(
         ) { (equipo, invitaciones) ->
             when (val v = vista) {
                 VistaDeEquipo.Lista -> ListaDeEquipo(
-                    equipo, invitaciones, accion,
+                    equipo, invitaciones, accion, gestiona,
                     onPersona = { accion.limpiar(); vista = VistaDeEquipo.Persona(it) },
                     onInvitar = { accion.limpiar(); vista = VistaDeEquipo.Invitar },
                     onRevocar = { id ->
@@ -87,13 +93,16 @@ internal fun HojaEquipo(
                 VistaDeEquipo.Invitar -> FormularioDeInvitacion(
                     rolActor = rolActor,
                     accion = accion,
-                    onVolver = { accion.limpiar(); vista = VistaDeEquipo.Lista },
+                    correo = correoNuevo,
+                    alCambiarCorreo = { correoNuevo = it },
+                    onVolver = { accion.limpiar(); correoNuevo = ""; vista = VistaDeEquipo.Lista },
                     onInvitar = { correo, rol ->
                         alcance.launch {
                             var enviada = false
                             val bien = accion.correr { enviada = ops.invitar(org, correo, rol) }
                             if (bien) {
                                 accion.aviso = mensajeDeInvitacion(correo, rol, enviada)
+                                correoNuevo = ""
                                 carga.cargar()
                                 vista = VistaDeEquipo.Lista
                             }
@@ -103,11 +112,11 @@ internal fun HojaEquipo(
                 is VistaDeEquipo.Persona -> {
                     val m = equipo.firstOrNull { it.id == v.id }
                     if (m == null) {
-                        ListaDeEquipo(equipo, invitaciones, accion, { vista = VistaDeEquipo.Persona(it) }, { vista = VistaDeEquipo.Invitar }, {})
+                        ListaDeEquipo(equipo, invitaciones, accion, gestiona, { vista = VistaDeEquipo.Persona(it) }, { vista = VistaDeEquipo.Invitar }, {})
                     } else {
                         DetalleDePersona(
                             m = m,
-                            motivo = motivoSinCambiarMiembro(rolActor, idActor, m),
+                            motivo = if (gestiona) motivoSinCambiarMiembro(rolActor, idActor, m) else EQUIPO_SOLO_LECTURA,
                             accion = accion,
                             onVolver = { accion.limpiar(); vista = VistaDeEquipo.Lista },
                             onCambiar = { activo ->
@@ -129,6 +138,7 @@ private fun ListaDeEquipo(
     equipo: List<MiembroEquipo>,
     invitaciones: List<InvitacionEquipo>,
     accion: AccionEnHoja,
+    gestiona: Boolean,
     onPersona: (String) -> Unit,
     onInvitar: () -> Unit,
     onRevocar: (String) -> Unit,
@@ -149,7 +159,9 @@ private fun ListaDeEquipo(
                 titulo = inv.correo,
                 icono = Ph.EnvelopeSimple,
                 subtitulo = etiquetaRolDeEquipo(inv.rol) + (inv.vence?.let { " · vence ${FormatoEquipo.fechaEvento(it)}" } ?: ""),
-                onClick = { revocando = inv },
+                // Solo quien gestiona puede cancelar una invitación: a quien solo mira, la fila no le abre nada.
+                chevron = gestiona,
+                onClick = if (gestiona) ({ revocando = inv }) else null,
             )
         },
     )
@@ -158,7 +170,8 @@ private fun ListaDeEquipo(
         filas = baja.map { filaDePersona(it, onPersona) },
     )
     MensajesDeAccion(accion)
-    BotonBT("Invitar a una persona", onInvitar, icono = Ph.Plus)
+    if (gestiona) BotonBT("Invitar a una persona", onInvitar, icono = Ph.Plus)
+    else Texto(EQUIPO_SOLO_LECTURA, tam = 14.sp, color = piel.tintaSuave)
     revocando?.let { inv ->
         ConfirmacionBT(
             titulo = "¿Cancelar la invitación de ${inv.correo}?",
@@ -222,17 +235,18 @@ private fun DetalleDePersona(
 private fun FormularioDeInvitacion(
     rolActor: String?,
     accion: AccionEnHoja,
+    correo: String,
+    alCambiarCorreo: (String) -> Unit,
     onVolver: () -> Unit,
     onInvitar: (String, String) -> Unit,
 ) {
     val piel = LocalPiel.current
     val roles = rolesQueSePuedenInvitar(rolActor)
-    var correo by remember { mutableStateOf("") }
     var rol by remember { mutableStateOf(roles.firstOrNull().orEmpty()) }
     var intentado by remember { mutableStateOf(false) }
     Cifra("Invitar a una persona", 24.sp, piel.tinta, peso = FontWeight.SemiBold)
     CampoBT(
-        correo, { correo = it }, "Correo",
+        correo, alCambiarCorreo, "Correo",
         error = if (intentado && !correoDeInvitacionValido(correo)) "Escribe un correo completo, como nombre@empresa.com." else null,
         ayuda = "Sin contraseña: la persona crea la suya al registrarse con este correo.",
         teclado = KeyboardOptions(keyboardType = KeyboardType.Email),

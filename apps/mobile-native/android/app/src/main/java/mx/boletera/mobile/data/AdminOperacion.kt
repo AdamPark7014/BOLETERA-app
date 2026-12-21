@@ -704,6 +704,20 @@ private val RANGO_DE_ROL = mapOf(
 
 fun rangoDeRol(rol: String?): Int = RANGO_DE_ROL[rol?.uppercase()] ?: 0
 
+/**
+ * Quién ve el equipo: lo mismo que `GET organizations/:id/team` (ADMIN, SUPER_ADMIN, PROMOTER y VENUE_MANAGER). Finanzas,
+ * Mercadotecnia, Soporte y Auditoría entran a la app de administración pero ahí el API les da 403: la fila no se ofrece.
+ */
+fun puedeVerEquipo(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN", "PROMOTER", "VENUE_MANAGER")
+
+/**
+ * Quién invita, da de alta o de baja: lo mismo que `POST` y `PATCH organizations/:id/team` (sin el gerente de recinto, que
+ * solo mira). A quien solo mira no se le ofrece «Invitar», ni «Dar de baja», ni cancelar invitaciones.
+ */
+fun puedeGestionarEquipo(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN", "PROMOTER")
+
+const val EQUIPO_SOLO_LECTURA = "Tu rol puede ver al equipo, pero solo quien administra la organización invita o da de baja."
+
 /** Nadie concede un rol por encima del suyo (el API lo rechaza igual): no se ofrece. */
 fun rolesQueSePuedenInvitar(rolDeQuienInvita: String?): List<String> =
     if (rolDeQuienInvita?.uppercase() == "SUPER_ADMIN") ROLES_QUE_SE_INVITAN

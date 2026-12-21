@@ -414,11 +414,20 @@ private fun HojaAjustesZona(vm: EditorVM, zonaId: String, onCerrar: () -> Unit) 
                     ),
                 )
             }
-            BotonBT("Listo", { alcance.launch { estado.hide() }.invokeOnCompletion { onCerrar() } })
+            // «Listo» solo cierra la hoja: el nivel y la protección quedan en el borrador, no en el servidor. Antes no lo decía.
+            val cerrar: () -> Unit = { alcance.launch { estado.hide() }.invokeOnCompletion { onCerrar() } }
+            if (z != null && vm.historial.sinGuardar) {
+                Text(TEXTO_AJUSTES_SIN_GUARDAR, style = Tipo.Secundario, color = piel.tintaSuave)
+                BotonBT("Guardar borrador", { vm.guardar { ok -> if (ok) cerrar() } }, cargando = vm.guardando)
+                BotonBT("Listo, guardo después", cerrar, estilo = EstiloBoton.Secundario, habilitado = !vm.guardando)
+            } else {
+                BotonBT("Listo", cerrar)
+            }
         }
     }
 }
 
+internal const val TEXTO_AJUSTES_SIN_GUARDAR = "Estos cambios quedan en el borrador de este teléfono. Guárdalos para que no se pierdan."
 internal const val TEXTO_NIVEL_DE_PRECIO = "El 1 es la zona más cara. Sirve para sugerir precios cuando armas un evento."
 internal const val TEXTO_PROTEGER_DE_LA_IA = "La IA no podrá cambiar esta zona (solo su color)."
 

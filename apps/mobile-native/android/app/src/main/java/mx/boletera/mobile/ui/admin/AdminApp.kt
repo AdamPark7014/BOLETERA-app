@@ -46,7 +46,9 @@ import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.puedeAdministrarEventos
 import mx.boletera.mobile.data.pestanasDeAdmin
 import mx.boletera.mobile.data.puedeElegirOrganizacion
+import mx.boletera.mobile.data.puedeGestionarEquipo
 import mx.boletera.mobile.data.puedeVerCalendario
+import mx.boletera.mobile.data.puedeVerEquipo
 import mx.boletera.mobile.data.puedeVerEventosAdmin
 import mx.boletera.mobile.data.destinosDeOrganizacion
 import mx.boletera.mobile.data.puedeVerRecintos
@@ -521,7 +523,13 @@ private fun AdminRaiz(
                                             GrupoPerfil(
                                                 "Mi organización",
                                                 listOfNotNull(
-                                                    DatosFila("Equipo", Ph.UsersThree, "Personas, invitaciones y bajas", onClick = { verEquipo = true }),
+                                                    if (puedeVerEquipo(rol)) {
+                                                        DatosFila(
+                                                            "Equipo", Ph.UsersThree,
+                                                            if (puedeGestionarEquipo(rol)) "Personas, invitaciones y bajas" else "Quién está en tu equipo",
+                                                            onClick = { verEquipo = true },
+                                                        )
+                                                    } else null,
                                                     if (puedeVerRecintos(rol)) {
                                                         DatosFila("Recintos y mapas", Ph.MapTrifold, "Crea y edita los mapas con IA, voz o la foto de un plano", onClick = { verRecintos = true })
                                                     } else null,
