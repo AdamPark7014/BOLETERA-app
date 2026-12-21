@@ -61,14 +61,28 @@ done
 adb shell input keyevent 3 || true   # inicio
 sleep 2
 
+# El log del teléfono se va escribiendo a un archivo DESDE ANTES del recorrido: si el emulador se congela (le pasó a «comprador» y «compra»
+# en tres corridas: ni la jerarquía de UI ni el pantallazo contestan y `adb logcat -d` se queda colgado), el archivo conserva lo que
+# pasó justo antes. Un «top» cada 30 s dice quién se come la CPU y la memoria.
+mkdir -p "$DBG_DIR"
+adb logcat -b all -v time > "$DBG_DIR/logcat-continuo-$PERFIL.txt" 2>&1 &
+PID_LOG=$!
+while true; do
+  { date -u +%T; timeout 20 adb shell "top -b -n 1 -m 8 2>/dev/null | head -16; cat /proc/meminfo | head -4"; } >> "$DBG_DIR/top-$PERFIL.txt" 2>&1
+  sleep 30
+done > /dev/null 2>&1 &
+PID_TOP=$!
+
 echo "== Recorrido: $PERFIL"
 python3 -u "$SCRIPTS/capturas.py" "$PERFIL"
 CODIGO=$?
 
 echo "== Cierre"
-adb shell screencap -p > /dev/null 2>&1 || true
-adb logcat -d -t 4000 > "$DBG_DIR/logcat-$PERFIL.txt" 2>&1 || true
-adb shell dumpsys meminfo "$PAQUETE" 2>/dev/null | head -30 > "$DBG_DIR/meminfo-$PERFIL.txt" || true
+# Con el emulador congelado estos comandos no deben colgar el trabajo: cada uno con su tope.
+timeout 20 adb shell screencap -p > /dev/null 2>&1 || true
+timeout 60 adb logcat -d -t 4000 > "$DBG_DIR/logcat-$PERFIL.txt" 2>&1 || true
+timeout 30 adb shell dumpsys meminfo "$PAQUETE" 2>/dev/null | head -30 > "$DBG_DIR/meminfo-$PERFIL.txt" || true
+kill "$PID_TOP" "$PID_LOG" 2>/dev/null || true
 echo "Salida del guion: $CODIGO"
 # Que falten capturas no tumba el trabajo: se suben las que hay y el resumen dice qué faltó.
 exit 0
