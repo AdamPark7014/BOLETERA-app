@@ -13,7 +13,7 @@ const TOPE = 8;
 
 function Chispa({ valores }: { valores: number[] }) {
   const max = Math.max(...valores, 1);
-  const w = 84;
+  const w = 72;
   const h = 24;
   const pts = valores
     .map(
