@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { formatEventDateTime } from '@boletera/ui';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { API_BASE as API } from '@/lib/api';
 import { authHeaders } from '@/lib/auth';
 import styles from './cuenta-v5.module.scss';
@@ -12,6 +14,8 @@ type Item = {
   slug: string;
   title: string;
   startsAt: string;
+  /** Zona IANA del evento (la manda la API): su hora se lee en la del recinto. */
+  timezone?: string | null;
   venue: string | null;
   city: string | null;
   because: string | null;
@@ -49,7 +53,8 @@ export function FollowingSection() {
               <strong>{e.title}</strong>
             </div>
             <p className={styles.cardMeta}>
-              {formatEventDateTime(new Date(e.startsAt))}
+              {formatEventDateTime(new Date(e.startsAt), zonaDelEvento(e))}
+              {notaDeHora(e) ? ` · ${notaDeHora(e)}` : ''}
               {e.venue ? ` · ${e.venue}` : ''}
             </p>
             {e.because ? <p className={styles.cardBecause}>Porque sigues a {e.because}</p> : null}

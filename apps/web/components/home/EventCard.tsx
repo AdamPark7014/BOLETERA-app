@@ -10,6 +10,7 @@ import {
   sizedImage,
   type OfferLite,
 } from '@/lib/event-display';
+import { zonaDelEvento } from '@/lib/tienda/zona';
 import styles from './home.module.scss';
 
 export type CardEvent = {
@@ -17,12 +18,14 @@ export type CardEvent = {
   slug: string;
   title: string;
   startsAt: string;
+  /** Zona IANA del evento (la manda la API): su día y hora se leen en la del recinto. */
+  timezone?: string | null;
   category?: string | null;
   image?: string | null;
   bannerImage?: string | null;
   minPrice: number | string;
   minPriceAllIn?: number;
-  venue?: { name: string; city: string };
+  venue?: { name: string; city: string; timezone?: string | null };
   offers?: OfferLite[];
   /** Evento con varias fechas; `dateCount` lo pone `onePerEvent` al juntarlas. */
   series?: { id: string; name?: string; dateCount?: number } | null;
@@ -39,7 +42,7 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
   const badge = status.label || event.dateMark || '';
   // Las fotos de Unsplash se piden grandes: la tarjeta es vertical y recorta una portada horizontal.
   const img = sizedImage(event.image || event.bannerImage, 1600);
-  const when = dateBlock(event.startsAt);
+  const when = dateBlock(event.startsAt, zonaDelEvento(event));
   const venueName = event.venue?.name?.trim() ?? '';
   const city = cityIfNew(event.venue?.name, event.venue?.city);
 

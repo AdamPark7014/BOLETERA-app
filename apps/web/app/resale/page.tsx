@@ -1,4 +1,6 @@
 import { formatEventDateTime, formatPrice } from '@boletera/ui';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -37,6 +39,8 @@ type Listing = {
       title?: string;
       slug?: string;
       startsAt?: string;
+      /** Zona IANA del evento (la manda la API): su hora se lee en la del recinto. */
+      timezone?: string | null;
     };
   };
   priceComparison?: {
@@ -228,7 +232,9 @@ export default async function ResalePage() {
                       <div className={styles.rlBd}>
                         <h3>{event?.title || 'Evento'}</h3>
                         <p className={styles.rlW}>
-                          {when ? formatEventDateTime(when) : 'Fecha por confirmar'}
+                          {when
+                            ? `${formatEventDateTime(when, zonaDelEvento(event))}${notaDeHora(event) ? ` · ${notaDeHora(event)}` : ''}`
+                            : 'Fecha por confirmar'}
                           {asiento ? ` · ${asiento}` : ''}
                         </p>
                         {typeof original === 'number' && original > 0 ? (

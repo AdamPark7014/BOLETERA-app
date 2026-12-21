@@ -9,6 +9,8 @@ import {
   sizedImage,
 } from '@/lib/event-display';
 import { venuePlace } from '@/lib/venue-place';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import type { CardEvent } from './EventCard';
 import styles from './home.module.scss';
 
@@ -72,7 +74,10 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
         </h1>
         {/* Fecha y recinto en dos bloques que no se parten: en el teléfono quedan uno bajo el otro y en escritorio, en un renglón. */}
         <p className={styles.heroLine}>
-          <span className={styles.heroWhen}>{longWhen(event.startsAt)}</span>
+          <span className={styles.heroWhen}>
+            {longWhen(event.startsAt, zonaDelEvento(event))}
+            {notaDeHora(event) ? ` · ${notaDeHora(event)}` : ''}
+          </span>
           {place ? (
             <span
               className={styles.heroPlace}

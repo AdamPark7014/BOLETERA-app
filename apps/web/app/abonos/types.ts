@@ -5,6 +5,8 @@ export type PublicPassEvent = {
   title: string;
   startsAt: string;
   image: string | null;
+  /** Zona IANA del evento (la manda la API): su hora se lee en la del recinto. */
+  timezone?: string | null;
 };
 
 export type PublicPass = {
@@ -18,7 +20,7 @@ export type PublicPass = {
   price: string;
   currency: string;
   benefits: unknown[];
-  venue: { name: string; city: string } | null;
+  venue: { name: string; city: string; timezone?: string | null } | null;
   soldOut: boolean;
   eventCount: number;
   events: PublicPassEvent[];
@@ -54,7 +56,7 @@ export type MyPass = {
     seasonLabel: string;
     startsAt: string;
     endsAt: string;
-    venue: { name: string; city: string } | null;
+    venue: { name: string; city: string; timezone?: string | null } | null;
   };
 };
 

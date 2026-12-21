@@ -16,6 +16,8 @@ import {
   formatPrice,
 } from '@boletera/ui';
 import { useTenantBrand } from '@/components/TenantBrand';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { EventPosterArt } from './EventPosterArt';
 import styles from './EventDiscoveryPanel.module.scss';
 
@@ -34,9 +36,11 @@ export type EventHit = {
   image?: string | null;
   bannerImage?: string | null;
   posterAspect?: string | null;
-  venue?: { name: string; city: string };
+  venue?: { name: string; city: string; timezone?: string | null };
   organization?: { name: string; slug: string };
   offerCount?: number;
+  /** Zona IANA del evento (la manda la API): su hora se lee en la del recinto, no en la del navegador. */
+  timezone?: string | null;
 };
 
 type SuggestHit = {
@@ -46,7 +50,8 @@ type SuggestHit = {
   startsAt: string;
   category?: string | null;
   subtitle?: string;
-  venue?: { name: string; city: string };
+  venue?: { name: string; city: string; timezone?: string | null };
+  timezone?: string | null;
 };
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -78,15 +83,18 @@ type SortKey = 'date' | 'price';
 type WhenKey = 'ALL' | 'WEEK' | 'WEEKEND' | 'MONTH';
 type InventoryState = 'available' | 'low' | 'sold-out';
 
-function fmtDate(iso: string) {
-  const label = formatEventDate(iso); // «Sáb 12 dic»
+/** Día y hora de un evento en la zona de su recinto; `nota` = «hora de Cancún» solo si no es Ciudad de México. */
+function fmtDate(iso: string, evento?: Parameters<typeof zonaDelEvento>[0]) {
+  const zona = zonaDelEvento(evento);
+  const label = formatEventDate(iso, zona); // «Sáb 12 dic»
   const [weekday = '', day = '', month = ''] = label.split(' ');
   return {
     day,
     month,
     weekday,
-    time: formatTime(iso),
+    time: formatTime(iso, zona),
     full: label,
+    nota: notaDeHora(evento),
   };
 }
 
@@ -319,7 +327,11 @@ export function EventDiscoveryPanel({
             <p className={styles.brandMark}>{brand.name}</p>
             <h1>{featured.title}</h1>
             <p className={styles.heroSupport}>
-              {fmtDate(featured.startsAt).full} · {fmtDate(featured.startsAt).time}
+              {fmtDate(featured.startsAt, featured).full} ·{' '}
+              {fmtDate(featured.startsAt, featured).time}
+              {fmtDate(featured.startsAt, featured).nota
+                ? ` ${fmtDate(featured.startsAt, featured).nota}`
+                : ''}
               {featured.venue?.name ? ` · ${featured.venue.name}` : ''}
               {cityIfNew(featured.venue?.name, featured.venue?.city)
                 ? `, ${featured.venue?.city}`
@@ -384,7 +396,7 @@ export function EventDiscoveryPanel({
                     aria-label="Sugerencias de búsqueda"
                   >
                     {suggestions.map((s, i) => {
-                      const d = fmtDate(s.startsAt);
+                      const d = fmtDate(s.startsAt, s);
                       return (
                         <li
                           key={s.id}
@@ -403,6 +415,7 @@ export function EventDiscoveryPanel({
                             <strong>{s.title}</strong>
                             <span>
                               {d.full} · {d.time}
+                              {d.nota ? ` ${d.nota}` : ''}
                               {s.subtitle ? ` · ${s.subtitle}` : ''}
                             </span>
                           </button>
@@ -550,7 +563,7 @@ export function EventDiscoveryPanel({
           {!isFiltering && !compact ? (
             <ul className={styles.posterGrid} aria-busy={loading}>
               {list.map((e, idx) => {
-                const d = fmtDate(e.startsAt);
+                const d = fmtDate(e.startsAt, e);
                 const stock = inventoryState(e.offerCount);
                 const categoryLabel = CATEGORY_LABEL[e.category || ''] ?? 'Evento';
                 return (
@@ -592,6 +605,7 @@ export function EventDiscoveryPanel({
                         <h3>{e.title}</h3>
                         <p>
                           {d.weekday} {d.day} {d.month} · {d.time}
+                          {d.nota ? ` ${d.nota}` : ''}
                           {e.venue?.city ? ` · ${e.venue.city}` : ''}
                         </p>
                         <span className={styles.posterPrice}>{fmtPrice(shownPrice(e))}</span>
@@ -604,7 +618,7 @@ export function EventDiscoveryPanel({
           ) : (
             <ul className={styles.list} aria-busy={loading}>
               {list.map((e) => {
-                const d = fmtDate(e.startsAt);
+                const d = fmtDate(e.startsAt, e);
                 const stock = inventoryState(e.offerCount);
                 return (
                   <li key={e.id}>
@@ -637,6 +651,7 @@ export function EventDiscoveryPanel({
                           {e.venue?.city ? ` · ${e.venue.city}` : ''}
                           <span className={styles.rowDot}>·</span>
                           {d.time}
+                          {d.nota ? ` ${d.nota}` : ''}
                         </p>
                       </div>
                       <div className={styles.rowSide}>

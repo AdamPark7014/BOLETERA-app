@@ -7,6 +7,8 @@ import { EventPurchaseClient } from './EventPurchaseClient';
 import { EventFicha, type ArtistaFicha, type OfertaFicha } from './EventFicha';
 import { availability, longWhen } from '@/lib/event-display';
 import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
+import { zonaValida } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { Icono } from '@/components/tienda/Icono';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import t from '@/components/tienda/tienda.module.scss';
@@ -23,6 +25,7 @@ export function EventStage({
   title,
   description,
   startsAt,
+  timezone,
   doorsAt,
   salesStartAt,
   genre,
@@ -57,6 +60,8 @@ export function EventStage({
   title: string;
   description: string | null;
   startsAt: string;
+  /** Zona IANA del evento (la manda la API): su hora se lee en la del recinto, no en la del navegador. */
+  timezone?: string | null;
   doorsAt?: string | null;
   salesStartAt?: string | null;
   genre?: string | null;
@@ -106,7 +111,11 @@ export function EventStage({
   const place = venuePlace(venueName, venueCity, ', ');
   const hasOffer = offers.length > 0;
   const stock = availability(orderedOffers);
-  const doors = doorsAt ? formatTime(doorsAt) : null;
+  const zona = zonaValida(timezone);
+  const doors = doorsAt ? formatTime(doorsAt, zona) : null;
+  // «Sábado, 14 de marzo, 21:00 · hora de Cancún»: la nota solo sale si el evento no es de la Ciudad de México.
+  const nota = notaDeHora({ timezone: zona });
+  const cuando = nota ? `${longWhen(startsAt, zona)} · ${nota}` : longWhen(startsAt, zona);
   const poster = image || bannerImage;
   // Igual que la API (6 h de gracia para la taquilla de la noche): una función que ya pasó no ofrece comprar.
   const isPast = Date.now() >= new Date(startsAt).getTime() + 6 * 3_600_000;
@@ -138,7 +147,7 @@ export function EventStage({
             <div className={l.cabTxt}>
               <h1>Elegir lugares</h1>
               <p>
-                {title} · {longWhen(startsAt)}
+                {title} · {cuando}
                 {place ? ` · ${place}` : ''}
                 {doors ? ` · Puertas ${doors}` : ''}
               </p>
@@ -160,6 +169,7 @@ export function EventStage({
             eventTitle={title}
             slug={slug}
             startsAt={startsAt}
+            timezone={zona}
             venueName={venueName}
             venueCity={venueCity}
             mapData={mapData}
@@ -186,6 +196,7 @@ export function EventStage({
       title={title}
       description={description}
       startsAt={startsAt}
+      timezone={zona}
       doorsAt={doorsAt}
       salesStartAt={salesStartAt}
       genre={genre}

@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatEventDateTime, formatTicketAmount } from '@boletera/ui';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { comun as c } from '@/components/inicio/Campo';
 import { Icono } from '@/components/inicio/Icono';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
@@ -56,7 +58,7 @@ type MyTicket = {
 
 type MineResponse = {
   status: string;
-  event: { title: string; startsAt: string; slug?: string };
+  event: { title: string; startsAt: string; slug?: string; timezone?: string | null };
   items?: {
     tickets?: {
       code: string;
@@ -101,7 +103,7 @@ export default function ResaleSellPage() {
               list.push({
                 code: t.code,
                 label: `${order.event.title}${seat ? ` · ${seat}` : ''}`,
-                when: formatEventDateTime(order.event.startsAt),
+                when: `${formatEventDateTime(order.event.startsAt, zonaDelEvento(order.event))}${notaDeHora(order.event) ? ` · ${notaDeHora(order.event)}` : ''}`,
                 evento: order.event.title,
                 slug: order.event.slug,
               });

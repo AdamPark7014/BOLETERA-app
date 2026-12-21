@@ -9,6 +9,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { API_BASE as API } from '@/lib/api';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { fetchWallet, ticketSeatText, type WalletEvent, type WalletTicket } from '@/lib/wallet';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import styles from './boleto.module.scss';
 
 /** El QR se vuelve a pedir cada tanto: si el boleto cambió de manos, el API deja de dárselo a este usuario. */
@@ -171,7 +172,12 @@ export default function ReceivedTicketPage() {
         {(phase === 'ready' || phase === 'cancelled' || phase === 'noqr') && event && ticket ? (
           <article className={styles.stub} aria-labelledby="boleto-titulo">
             <header className={styles.head}>
-              <p className={styles.when}>{formatEventDateTime(event.startsAt)}</p>
+              <p className={styles.when}>
+                {formatEventDateTime(event.startsAt, event.timezone)}
+                {notaDeHora({ timezone: event.timezone })
+                  ? ` · ${notaDeHora({ timezone: event.timezone })}`
+                  : ''}
+              </p>
               <h1 id="boleto-titulo">{event.title}</h1>
               {event.venue ? <p className={styles.venue}>{event.venue}</p> : null}
             </header>

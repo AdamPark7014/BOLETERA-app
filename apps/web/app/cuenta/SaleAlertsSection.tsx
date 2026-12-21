@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { formatEventDateTime } from '@boletera/ui';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { API_BASE as API } from '@/lib/api';
 import { authHeaders } from '@/lib/auth';
 import { formatShortDate } from '@/lib/refund-policy';
@@ -18,6 +20,8 @@ type Alert = {
     slug: string;
     title: string;
     startsAt: string;
+    /** Zona IANA del evento (la manda la API): su hora se lee en la del recinto. */
+    timezone?: string | null;
     salesStartAt: string | null;
   };
 };
@@ -90,7 +94,10 @@ export function SaleAlertsSection() {
                 {a.saleOpen ? 'Ya hay boletos' : 'Esperando la venta'}
               </span>
             </div>
-            <p className={styles.cardMeta}>{formatEventDateTime(new Date(a.event.startsAt))}</p>
+            <p className={styles.cardMeta}>
+              {formatEventDateTime(new Date(a.event.startsAt), zonaDelEvento(a.event))}
+              {notaDeHora(a.event) ? ` · ${notaDeHora(a.event)}` : ''}
+            </p>
             <p className={styles.cardBecause}>
               {a.saleOpen
                 ? a.notifiedAt

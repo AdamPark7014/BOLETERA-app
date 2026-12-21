@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatEventDateTime } from '@boletera/ui';
 import { fetchWallet, ticketSeatText, type WalletEvent } from '@/lib/wallet';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import styles from './cuenta-v5.module.scss';
 
 /** Igual que «Próximos» de las compras propias: sigue visible hasta 6 h después de empezar. */
@@ -68,7 +70,8 @@ export function ReceivedTickets({
                 <strong>{g.title}</strong>
               </div>
               <p className={styles.cardMeta}>
-                {formatEventDateTime(new Date(g.startsAt))}
+                {formatEventDateTime(new Date(g.startsAt), zonaDelEvento(g))}
+                {notaDeHora(g) ? ` · ${notaDeHora(g)}` : ''}
                 {g.venue ? ` · ${g.venue}` : ''}
               </p>
               <p className={styles.cardBecause}>{ticketSeatText(t)}</p>

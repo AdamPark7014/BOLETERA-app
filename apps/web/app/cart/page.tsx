@@ -18,6 +18,7 @@ import { formatCountdown } from '@/lib/payment-window';
 import { releaseHolds } from '@/lib/release-holds';
 import { compactSeatLabels, describeSeats, plainSeatLabel } from '@/components/seatmap/seat-labels';
 import { withoutNote } from '@/lib/zone-family';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { fetchCartPricing, formatMoney, type CartPricing } from '@/lib/pricing';
 import styles from './cart.module.scss';
 
@@ -28,9 +29,12 @@ function releaseItem(item: CartItem) {
   releaseHolds(holdIds);
 }
 
-function fmtDate(iso?: string) {
+/** «Sáb 2 ene · 21:00» en la hora del recinto; «· hora de Cancún» solo si no es Ciudad de México. */
+function fmtDate(iso?: string, timezone?: string) {
   if (!iso) return null;
-  return formatEventDateTime(iso);
+  const cuando = formatEventDateTime(iso, timezone);
+  const nota = notaDeHora({ timezone });
+  return nota ? `${cuando} · ${nota}` : cuando;
 }
 
 /** Aviso de vista («Visibilidad limitada») de los asientos del carrito, dicho una sola vez. */
@@ -247,7 +251,7 @@ export default function CartPage() {
                 const itemCurrency = item.currency || currency;
                 const seats = seatSummary(item);
                 const zones = lineBreakdown(item);
-                const when = fmtDate(item.startsAt);
+                const when = fmtDate(item.startsAt, item.timezone);
 
                 return (
                   <article key={item.eventId} className={styles.card}>

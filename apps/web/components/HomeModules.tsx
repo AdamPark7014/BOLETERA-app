@@ -8,6 +8,8 @@ import {
 import { Badge, Card, formatEventDateTime, formatPrice } from '@boletera/ui';
 import { EventPosterArt } from './EventPosterArt';
 import type { EventHit } from './EventDiscoveryPanel';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import styles from './HomeModules.module.scss';
 
 type CityFacet = { name: string; count: number };
@@ -21,8 +23,11 @@ type VenueHit = {
   eventCount: number;
 };
 
-function fmtDate(iso: string) {
-  return formatEventDateTime(iso);
+/** «Sáb 2 ene · 21:00» en la hora del recinto; «· hora de Cancún» solo si no es Ciudad de México. */
+function fmtDate(iso: string, evento?: Parameters<typeof zonaDelEvento>[0]) {
+  const cuando = formatEventDateTime(iso, zonaDelEvento(evento));
+  const nota = notaDeHora(evento);
+  return nota ? `${cuando} · ${nota}` : cuando;
 }
 
 function fmtPrice(n: number | string) {
@@ -97,7 +102,7 @@ export function HomeModules({
                       <div className={styles.trendMeta}>
                         <strong>{e.title}</strong>
                         <span>
-                          {fmtDate(e.startsAt)}
+                          {fmtDate(e.startsAt, e)}
                           {e.venue?.city ? ` · ${e.venue.city}` : ''}
                         </span>
                         <em>{fmtPrice(e.minPrice)}</em>

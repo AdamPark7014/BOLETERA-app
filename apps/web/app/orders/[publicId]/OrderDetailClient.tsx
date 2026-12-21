@@ -27,6 +27,8 @@ function ownEmail(buyerEmail: string | null | undefined): boolean {
   return Boolean(mine && buyerEmail && mine === buyerEmail.toLowerCase());
 }
 import { OrderAccessGate } from './OrderAccessGate';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import {
   EventCancelledBanner,
   OrderTimeline,
@@ -79,9 +81,16 @@ type OrderDetail = {
     slug: string;
     startsAt: string;
     endsAt?: string | null;
+    /** Zona IANA del evento, si la API la manda; sin ella, la hora de México. */
+    timezone?: string | null;
     status?: string | null;
     cancelledAt?: string | null;
-    venue?: { name: string; city: string; address?: string | null } | null;
+    venue?: {
+      name: string;
+      city: string;
+      address?: string | null;
+      timezone?: string | null;
+    } | null;
   } | null;
   items: {
     quantity?: number;
@@ -422,7 +431,8 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   {when ? (
                     <li>
                       <Icono nombre="calendario" tam={18} />
-                      {formatEventLong(when)}
+                      {formatEventLong(when, zonaDelEvento(order.event))}
+                      {notaDeHora(order.event) ? ` · ${notaDeHora(order.event)}` : ''}
                     </li>
                   ) : null}
                   {order.event.venue ? (
@@ -485,6 +495,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   ? {
                       title: order.event.title,
                       startsAt: order.event.startsAt,
+                      timezone: zonaDelEvento(order.event),
                       venueName: order.event.venue?.name,
                       image: eventImage,
                       slug: order.event.slug,

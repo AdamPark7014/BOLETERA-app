@@ -120,6 +120,7 @@ export function EventPurchaseClient({
   eventTitle,
   slug,
   startsAt,
+  timezone,
   venueName,
   venueCity,
   mapData,
@@ -138,6 +139,8 @@ export function EventPurchaseClient({
   eventTitle?: string;
   slug?: string;
   startsAt?: string;
+  /** Zona IANA del evento (la manda la API): la hora del carrito y del pago se lee en la del recinto. */
+  timezone?: string;
   venueName?: string;
   venueCity?: string;
   mapData: unknown;
@@ -669,6 +672,7 @@ export function EventPurchaseClient({
       eventTitle: eventTitle ?? 'Evento',
       slug,
       startsAt,
+      timezone,
       venueName,
       venueCity,
       image,
@@ -965,6 +969,7 @@ export function EventPurchaseClient({
           eventTitle={eventTitle}
           image={image}
           startsAt={startsAt}
+          timezone={timezone}
           venueName={venueName}
           offers={offers}
         />

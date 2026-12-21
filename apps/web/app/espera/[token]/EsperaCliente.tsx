@@ -9,6 +9,8 @@ import { comun as c } from '@/components/inicio/Campo';
 import { Icono } from '@/components/inicio/Icono';
 import { cartelDe } from '@/lib/inicio/datos';
 import type { Cartel, EventoInicio } from '@/lib/inicio/tipos';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import styles from './espera.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -27,6 +29,8 @@ export type Claim = {
     title: string;
     slug: string;
     startsAt: string;
+    /** Zona IANA del evento, si la API la manda; si no, se toma de la cartelera o es la de México. */
+    timezone?: string | null;
   };
 };
 
@@ -79,17 +83,20 @@ function Turno({
     '--fy': foco?.y ?? '35%',
   } as CSSProperties;
   const inicio = new Date(claim.event.startsAt);
+  // El turno se lee en la hora del recinto: la del cartel (viene de la cartelera) o la del propio turno.
+  const zona = cartel?.fecha.zona ?? zonaDelEvento(claim.event);
+  const nota = notaDeHora({ timezone: zona });
   const chip = cartel
     ? `${cartel.fecha.chip}`
     : new Intl.DateTimeFormat('es-MX', {
-        timeZone: 'America/Mexico_City',
+        timeZone: zona,
         weekday: 'short',
         day: 'numeric',
       }).format(inicio);
   const hora =
     cartel?.fecha.hora ??
     new Intl.DateTimeFormat('es-MX', {
-      timeZone: 'America/Mexico_City',
+      timeZone: zona,
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
@@ -109,7 +116,10 @@ function Turno({
           data-lado={foco && Number.parseFloat(foco.x) > 55 ? undefined : 'der'}
         >
           {chip}
-          <em>{hora}</em>
+          <em>
+            {hora}
+            {nota ? ` · ${nota}` : ''}
+          </em>
         </span>
       </figure>
       <div className={styles.wtC}>

@@ -11,6 +11,8 @@ import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { comun as c } from '@/components/inicio/Campo';
 import { Icono } from '@/components/inicio/Icono';
 import { IconoModulo } from '@/components/tienda/IconoModulo';
+import { zonaDelEvento, zonaValida } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import styles from '../membresias/membresias.module.scss';
 import { benefitLabels, type MyPass, type PublicPass, type SeasonCheckoutStatus } from './types';
 
@@ -25,25 +27,39 @@ const METHODS = [
 ] as const;
 type MethodId = (typeof METHODS)[number]['id'];
 
-const dateFmt = new Intl.DateTimeFormat('es-MX', {
-  timeZone: 'America/Mexico_City',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
-const showFmt = new Intl.DateTimeFormat('es-MX', {
-  timeZone: 'America/Mexico_City',
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  // 24 h como el resto de la tienda («20:00», no «8:00 p.m.»).
-  hourCycle: 'h23',
-});
+// Cada fecha se lee en la zona de su recinto (la que manda la API); sin ella, en la hora de México.
+const formatos = new Map<string, Intl.DateTimeFormat>();
+function formato(zona: string | null | undefined, tipo: 'dia' | 'funcion'): Intl.DateTimeFormat {
+  const timeZone = zonaValida(zona);
+  const clave = `${tipo}|${timeZone}`;
+  let f = formatos.get(clave);
+  if (!f) {
+    f =
+      tipo === 'dia'
+        ? new Intl.DateTimeFormat('es-MX', {
+            timeZone,
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })
+        : new Intl.DateTimeFormat('es-MX', {
+            timeZone,
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+            // 24 h como el resto de la tienda («20:00», no «8:00 p.m.»).
+            hourCycle: 'h23',
+          });
+    formatos.set(clave, f);
+  }
+  return f;
+}
 
-function range(a: string, b: string) {
-  return `${dateFmt.format(new Date(a))} al ${dateFmt.format(new Date(b))}`;
+function range(a: string, b: string, zona?: string | null) {
+  const f = formato(zona, 'dia');
+  return `${f.format(new Date(a))} al ${f.format(new Date(b))}`;
 }
 
 /** Elegir abono → cantidad y método → pagar. El cobro es el de las órdenes (Banorte). */
@@ -157,7 +173,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                     {m.quantity > 1 ? ` · ${m.quantity} abonos` : ''}
                   </b>
                   <span>
-                    {range(m.pass.startsAt, m.pass.endsAt)}
+                    {range(m.pass.startsAt, m.pass.endsAt, m.pass.venue?.timezone)}
                     {m.pass.venue ? ` · ${m.pass.venue.name}` : ''}
                   </span>
                 </div>
@@ -252,7 +268,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                       Funciones incluidas
                     </h2>
                     <p className={styles.abR}>
-                      {range(pass.startsAt, pass.endsAt)}
+                      {range(pass.startsAt, pass.endsAt, pass.venue?.timezone)}
                       {pass.venue ? ` · ${pass.venue.name}, ${pass.venue.city}` : ''}
                     </p>
                     <ul className={styles.fns}>
@@ -274,7 +290,10 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                             ) : null}
                             <span>
                               <b>{e.title}</b>
-                              <small>{showFmt.format(new Date(e.startsAt))}</small>
+                              <small>
+                                {formato(zonaDelEvento(e), 'funcion').format(new Date(e.startsAt))}
+                                {notaDeHora(e) ? ` · ${notaDeHora(e)}` : ''}
+                              </small>
                             </span>
                             <Icono nombre="caret-right-bold" tam={14} className={styles.ic} />
                           </Link>

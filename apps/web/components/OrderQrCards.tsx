@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { StageArt } from '@boletera/ui';
 import { shortWhen } from '@/lib/event-display';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { authHeaders } from '@/lib/auth';
 import {
   DEVICE_REQUIRED_CODE,
@@ -45,6 +46,8 @@ export type TicketSeat = {
 export type TicketEvent = {
   title: string;
   startsAt?: string | null;
+  /** Zona IANA del evento, si la API la manda; sin ella, la hora de México. */
+  timezone?: string | null;
   venueName?: string | null;
   image?: string | null;
   slug?: string | null;
@@ -348,7 +351,11 @@ function Stub({
       <div className={styles.mediaCopy}>
         <strong className={styles.eventTitle}>{event?.title ?? 'Tu evento'}</strong>
         <span>
-          {[event?.startsAt ? shortWhen(event.startsAt) : null, event?.venueName]
+          {[
+            event?.startsAt ? shortWhen(event.startsAt, event.timezone) : null,
+            event?.startsAt ? notaDeHora({ timezone: event.timezone }) : null,
+            event?.venueName,
+          ]
             .filter(Boolean)
             .join(' · ')}
         </span>

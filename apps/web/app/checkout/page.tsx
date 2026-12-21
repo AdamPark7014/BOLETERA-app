@@ -16,6 +16,7 @@ import {
   soltarIntentoDeOrden,
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { peekGuestSessionId } from '@/components/seatmap/session';
 import { decidirOrdenRepetida } from '@/lib/tienda/orden-repetida';
 import { destinoDeCompra } from '@/lib/tienda/conflicto-orden';
@@ -860,8 +861,10 @@ function CheckoutForm() {
   const payAmount = priceChange ? priceChange.to : total;
   const payLabel = deferred ? 'Generar referencia' : `Pagar ${formatTicketAmount(payAmount)}`;
   const ticketCount = holdIds.length;
-  const fecha = cartItem?.startsAt ? formatEventDate(cartItem.startsAt) : null;
-  const hora = cartItem?.startsAt ? formatTime(cartItem.startsAt) : null;
+  // La fecha y la hora del apartado se leen en la zona del recinto; la nota solo sale si no es Ciudad de México.
+  const fecha = cartItem?.startsAt ? formatEventDate(cartItem.startsAt, cartItem.timezone) : null;
+  const hora = cartItem?.startsAt ? formatTime(cartItem.startsAt, cartItem.timezone) : null;
+  const notaHora = cartItem?.startsAt ? notaDeHora({ timezone: cartItem.timezone }) : null;
   const pagarDeshabilitado = !canPay || !pricing || pricingLoading || !!typeError;
   // El aro del reloj se vacía desde el tiempo que había al abrir esta pantalla.
   const aro = tiempoInicial ? Math.max(0, Math.min(100, (remain / tiempoInicial) * 100)) : 100;
@@ -1382,7 +1385,9 @@ function CheckoutForm() {
                     {hora ? (
                       <div>
                         <dt>Hora</dt>
-                        <dd>{hora} h</dd>
+                        <dd>
+                          {hora} h{notaHora ? ` · ${notaHora}` : ''}
+                        </dd>
                       </div>
                     ) : null}
                     {cartItem?.venueName ? (

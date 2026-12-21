@@ -13,6 +13,7 @@ import { buildEventJsonLd, localPosterFallback } from '@/lib/seo/event-jsonld';
 import { absUrlWithOrigin, getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import type { ArteEvento } from '@/lib/tienda/arte';
+import { zonaDelEvento } from '@/lib/tienda/zona';
 
 /** Alineado con Cache-Control de discovery (s-maxage=30). */
 export const revalidate = 30;
@@ -26,6 +27,8 @@ type EventDetail = {
   description: string | null;
   startsAt: string;
   endsAt?: string | null;
+  /** Zona IANA del evento (la manda la API); sin ella, la hora de México. */
+  timezone?: string | null;
   doorsAt?: string | null;
   salesStartAt?: string | null;
   category?: string | null;
@@ -76,6 +79,7 @@ type EventDetail = {
     website?: string | null;
     /** Horario de taquilla; vacío = solo venta en línea. */
     boxOfficeHours?: string | null;
+    timezone?: string | null;
   };
   organization?: { name: string };
 };
@@ -100,7 +104,7 @@ export async function generateMetadata({
       getSiteOrigin(),
       fetchTenantCurrent(),
     ]);
-    const dateLabel = formatDateLong(event.startsAt);
+    const dateLabel = formatDateLong(event.startsAt, zonaDelEvento(event));
     const venue = [event.venue?.name, event.venue?.city].filter(Boolean).join(', ');
     const title = `${event.title} | Boletos oficiales`;
     const description =
@@ -196,6 +200,7 @@ export default async function EventPage({
           title={event.title}
           description={event.description}
           startsAt={event.startsAt}
+          timezone={zonaDelEvento(event)}
           doorsAt={event.doorsAt}
           salesStartAt={event.salesStartAt}
           genre={event.genre}

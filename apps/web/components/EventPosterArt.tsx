@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { StageArt, formatDayMonth } from '@boletera/ui';
 import styles from './EventPosterArt.module.scss';
 import { PosterImage } from './PosterImage';
+import { zonaDelEvento } from '@/lib/tienda/zona';
 
 export type PosterEvent = {
   id: string;
@@ -11,6 +12,9 @@ export type PosterEvent = {
   image?: string | null;
   bannerImage?: string | null;
   startsAt?: string;
+  /** Zona IANA del evento (la manda la API): el día del póster se lee en la del recinto. */
+  timezone?: string | null;
+  venue?: { timezone?: string | null } | null;
   /** aspect-ratio CSS que viene de la metadata en BD, p. ej. "3/4", "16/9", "1/1" */
   posterAspect?: string | null;
 };
@@ -112,8 +116,8 @@ export function EventPosterArt({
       )}
       {showDate && d && (
         <div className={styles.date}>
-          <strong>{formatDayMonth(d).split(' ')[0]}</strong>
-          <span>{formatDayMonth(d).split(' ').slice(1).join(' ')}</span>
+          <strong>{formatDayMonth(d, zonaDelEvento(event)).split(' ')[0]}</strong>
+          <span>{formatDayMonth(d, zonaDelEvento(event)).split(' ').slice(1).join(' ')}</span>
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { BrandLogo, StageArt, formatTicketAmount } from '@boletera/ui';
 import { shortWhen } from '@/lib/event-display';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import type { WaitingRoomState } from './useWaitingRoom';
 import styles from './WaitingRoomGate.module.scss';
 
@@ -64,6 +65,7 @@ export function WaitingRoomGate({
   eventTitle,
   image,
   startsAt,
+  timezone,
   venueName,
   offers = [],
 }: {
@@ -71,6 +73,8 @@ export function WaitingRoomGate({
   eventTitle?: string;
   image?: string | null;
   startsAt?: string;
+  /** Zona IANA del evento: su hora se lee en la del recinto. */
+  timezone?: string | null;
   venueName?: string;
   /** Disponibilidad por zona que ya trae la ficha (precio final y restantes). */
   offers?: WaitingRoomOffer[];
@@ -130,7 +134,13 @@ export function WaitingRoomGate({
     );
   }, [phase, status, opensAtMs]);
 
-  const subtitle = [startsAt ? shortWhen(startsAt) : null, venueName].filter(Boolean).join(' · ');
+  const subtitle = [
+    startsAt ? shortWhen(startsAt, timezone) : null,
+    startsAt ? notaDeHora({ timezone }) : null,
+    venueName,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const hero = (
     <div className={styles.hero} aria-hidden="true">

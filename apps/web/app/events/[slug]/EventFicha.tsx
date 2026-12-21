@@ -18,6 +18,8 @@ import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tiend
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
 import { relleno, tonosEvento } from '@/lib/tienda/tonos';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
+import { zonaValida } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { anchoTituloEm, partirTitulo } from '@/lib/tienda/titulo';
 import { ShareEventButton } from './ShareEventButton';
 import t from '@/components/tienda/tienda.module.scss';
@@ -42,8 +44,8 @@ export type OfertaFicha = {
 export type ArtistaFicha = { name: string; slug: string; role: 'HEADLINER' | 'SUPPORT' };
 
 /** Abre WhatsApp con la duda ya encabezada por el evento. */
-function whatsappHref(digits: string, title: string, startsAt: string): string {
-  const text = `Hola, tengo una duda sobre «${title}» (${longWhen(startsAt)}).`;
+function whatsappHref(digits: string, title: string, cuando: string): string {
+  const text = `Hola, tengo una duda sobre «${title}» (${cuando}).`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
@@ -109,6 +111,8 @@ export type EventFichaProps = {
   title: string;
   description: string | null;
   startsAt: string;
+  /** Zona IANA del evento (la manda la API): su hora se lee en la del recinto, no en la del navegador. */
+  timezone?: string | null;
   doorsAt?: string | null;
   salesStartAt?: string | null;
   genre?: string | null;
@@ -182,7 +186,11 @@ export function EventFicha(p: EventFichaProps) {
   const partido = partirTitulo(title);
   const lugar = venuePlace(venueName, venueCity, ', ');
   const anunciado = minPriceAllIn && minPriceAllIn > 0 ? minPriceAllIn : minPrice;
-  const doors = doorsAt ? formatTime(doorsAt) : null;
+  const zona = zonaValida(p.timezone);
+  const doors = doorsAt ? formatTime(doorsAt, zona) : null;
+  // «hora de Cancún» solo si el evento no es de la Ciudad de México; en Ciudad de México no se dice nada.
+  const nota = notaDeHora({ timezone: zona });
+  const cuando = nota ? `${longWhen(startsAt, zona)} · ${nota}` : longWhen(startsAt, zona);
   const salesSoon =
     salesStartAt && new Date(salesStartAt).getTime() > Date.now() ? salesStartAt : null;
   const about = description?.trim() || '';
@@ -373,9 +381,10 @@ export function EventFicha(p: EventFichaProps) {
               <li>
                 <IconoModulo id="calendario" tam={56} fijo="oscuro" className={f.icoInfo} />
                 <span>
-                  <b>{fechaConAnio(startsAt)}</b>
+                  <b>{fechaConAnio(startsAt, zona)}</b>
                   <small>
-                    {horaCorta(startsAt)} h{doors ? ` · Puertas ${doors}` : ''}
+                    {horaCorta(startsAt, zona)} h{nota ? ` · ${nota}` : ''}
+                    {doors ? ` · Puertas ${doors}` : ''}
                   </small>
                 </span>
               </li>
@@ -453,14 +462,14 @@ export function EventFicha(p: EventFichaProps) {
                 <ShareEventButton
                   icono={<Icono nombre="compartir" tam={20} />}
                   title={title}
-                  text={[title, longWhen(startsAt), lugar].filter(Boolean).join(' · ')}
+                  text={[title, cuando, lugar].filter(Boolean).join(' · ')}
                   className={f.enlaceBtn}
                 />
               </li>
               {supportWhatsapp ? (
                 <li>
                   <a
-                    href={whatsappHref(supportWhatsapp, title, startsAt)}
+                    href={whatsappHref(supportWhatsapp, title, cuando)}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -793,7 +802,8 @@ export function EventFicha(p: EventFichaProps) {
                 <div>
                   <dt>Inicio</dt>
                   <dd>
-                    {fechaConAnio(startsAt)}, {horaCorta(startsAt)} h
+                    {fechaConAnio(startsAt, zona)}, {horaCorta(startsAt, zona)} h
+                    {nota ? ` · ${nota}` : ''}
                   </dd>
                 </div>
                 {doors ? (
@@ -882,13 +892,13 @@ export function EventFicha(p: EventFichaProps) {
                 {/* Un título largo no cabe en una línea sin «…»: la barra usa fecha y recinto como encabezado. */}
                 {title.length > 44 ? (
                   <>
-                    <b>{longWhen(startsAt)}</b>
+                    <b>{cuando}</b>
                     <span>{venueName}</span>
                   </>
                 ) : (
                   <>
                     <b>{title}</b>
-                    <span>{[longWhen(startsAt), venueName].filter(Boolean).join(' · ')}</span>
+                    <span>{[cuando, venueName].filter(Boolean).join(' · ')}</span>
                   </>
                 )}
               </span>

@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Field, TicketButton, dayKey, formatTicketAmount, formatEventDateTime } from '@boletera/ui';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import styles from './purchase.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -43,13 +45,19 @@ function advertised(event: EventHit): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-function whenLabel(iso: string) {
-  return formatEventDateTime(iso);
+/** «Sáb 2 ene · 21:00» en la hora del recinto, y «hora de Cancún» al lado solo si no es Ciudad de México. */
+function whenLabel(event: EventHit) {
+  const nota = notaDeHora(event);
+  const cuando = formatEventDateTime(event.startsAt, zonaDelEvento(event));
+  return nota ? `${cuando} · ${nota}` : cuando;
 }
+
+// «Hoy», «fin de semana» y «este mes» se cuentan en México (la plataforma); el día de cada evento, en su recinto.
+const ZONA_PLATAFORMA = 'America/Mexico_City';
 
 function weekendKeys(now: Date): Set<string> {
   const weekdayName = now.toLocaleDateString('en-US', {
-    timeZone: 'America/Mexico_City',
+    timeZone: ZONA_PLATAFORMA,
     weekday: 'short',
   });
   const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekdayName);
@@ -61,16 +69,17 @@ function weekendKeys(now: Date): Set<string> {
 function matchesDate(event: EventHit, filter: DateFilter, now: Date): boolean {
   if (filter === 'all') return true;
   const start = new Date(event.startsAt);
-  const eventKey = dayKey(start);
+  const zona = zonaDelEvento(event);
+  const eventKey = dayKey(start, zona);
   if (filter === 'today') return eventKey === dayKey(now);
   if (filter === 'weekend') return weekendKeys(now).has(eventKey);
   const eventMonth = start.toLocaleDateString('en-CA', {
-    timeZone: 'America/Mexico_City',
+    timeZone: zona,
     year: 'numeric',
     month: '2-digit',
   });
   const nowMonth = now.toLocaleDateString('en-CA', {
-    timeZone: 'America/Mexico_City',
+    timeZone: ZONA_PLATAFORMA,
     year: 'numeric',
     month: '2-digit',
   });
@@ -339,7 +348,7 @@ export function CarteleraBoard({
                   </span>
                   <strong>{event.title}</strong>
                   <span className={styles.meta}>
-                    {whenLabel(event.startsAt)}
+                    {whenLabel(event)}
                     {event.venue?.name ? ` · ${event.venue.name}` : ''}
                     {cityIfNew(event.venue?.name, event.venue?.city)
                       ? ` · ${event.venue?.city}`
