@@ -23,6 +23,21 @@
   align-items: end;
 }
 
+.folioDate {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .folioDate {
+    display: inline;
+    margin-left: 8px;
+  }
+}
+
 .filterLabel {
   margin: 0 0 4px;
   color: var(--text-tertiary);
@@ -162,5 +177,130 @@
 
   @media (max-width: 640px) {
     display: inline;
+  }
+}
+
+/* ---- Ficha de la orden (2.ª pasada): arriba estado, total y acciones; abajo dos columnas. ---- */
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.summaryCell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.summaryLabel {
+  margin: 0;
+  color: var(--text-tertiary);
+  font: var(--caption);
+  letter-spacing: var(--caption-tracking);
+}
+
+.summaryValue {
+  margin: 0;
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.summaryMoney {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryHint {
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--body-sm);
+  overflow-wrap: anywhere;
+}
+
+.tone_ok {
+  color: var(--ok);
+}
+
+.tone_warn {
+  color: var(--warn);
+}
+
+.tone_danger {
+  color: color-mix(in srgb, var(--danger) 80%, #fff);
+}
+
+.summaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  max-width: 420px;
+}
+
+.ficha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  margin-top: 32px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+
+  > .block {
+    margin-top: 0;
+  }
+}
+
+.pairTotal {
+  .pairLabel,
+  .pairValue {
+    color: var(--text);
+    font-weight: 650;
+  }
+}
+
+@media (max-width: 1100px) {
+  .summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .summaryActions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  .ficha {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .summaryActions > * {
+    flex: 1 1 140px;
+  }
+
+  .summaryMoney {
+    font-size: 28px;
   }
 }

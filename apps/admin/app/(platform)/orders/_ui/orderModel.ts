@@ -212,6 +212,19 @@ export function buildOrderTimeline(order: OrderTimelineInput): TimelineStep[] {
     state: 'done',
   });
 
+  // Cancelada o vencida sin haber cobrado nada: no hubo intento de cobro que «fallara».
+  // Mostrar «Falló / Pendiente / Pendiente» confunde a soporte; se dice lo que pasó.
+  if (!payment && (status === 'CANCELLED' || status === 'EXPIRED') && order.ticketCount === 0) {
+    steps.push({
+      key: 'closed',
+      label: status === 'CANCELLED' ? 'Orden cancelada' : 'Orden vencida',
+      at: null,
+      detail: 'Se cerró antes de cobrar; el inventario apartado quedó libre.',
+      state: 'done',
+    });
+    return steps;
+  }
+
   const attemptedAt = payment?.createdAt ?? null;
   const paymentStatus = (payment?.status ?? '').toUpperCase();
   const paymentFailed = paymentStatus === 'FAILED' || paymentStatus === 'DECLINED';
@@ -250,15 +263,20 @@ export function buildOrderTimeline(order: OrderTimelineInput): TimelineStep[] {
     at: null,
     detail: order.ticketCount
       ? `${order.issuedTicketCount} de ${order.ticketCount}`
-      : 'Sin boletos asociados',
+      : status === 'REFUNDED'
+        ? 'Anulados con el reembolso'
+        : 'Sin boletos asociados',
     state:
       status === 'PENDING_REFUND'
         ? 'failed'
-        : issued && order.issuedTicketCount >= order.ticketCount
+        : // Reembolsada del todo: los boletos se anularon a propósito; no es un paso pendiente.
+          status === 'REFUNDED' && order.ticketCount === 0
           ? 'done'
-          : issued
-            ? 'current'
-            : 'pending',
+          : issued && order.issuedTicketCount >= order.ticketCount
+            ? 'done'
+            : issued
+              ? 'current'
+              : 'pending',
   });
 
   const anyRefund = refunds.length > 0;

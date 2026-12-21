@@ -117,6 +117,10 @@ function Buyers() {
     <section className={styles.page}>
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Compradores</h1>
+        <p className={styles.quiet}>
+          Historial de compradores del sistema anterior. Los compradores de ahora están en Órdenes y
+          Clientes.
+        </p>
       </header>
 
       <div className={own.mailing}>
@@ -165,6 +169,11 @@ function Buyers() {
         <TicketState
           kind="empty"
           title={q ? 'Nadie coincide con esa búsqueda' : 'Todavía no hay compradores guardados'}
+          body={
+            q
+              ? 'Prueba con otro nombre, correo o teléfono.'
+              : 'Aquí aparecen los compradores que se importan del sistema anterior.'
+          }
         />
       ) : (
         <>

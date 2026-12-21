@@ -8,8 +8,10 @@ import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
+import { SheetSelect } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
 import { asRecord, formatWhen, readNumber, readString } from '../events/_ticket/read';
+import own from './list.module.scss';
 
 const STATUS: Record<string, string> = {
   PENDING: 'Pendiente',
@@ -71,10 +73,109 @@ function readPayout(raw: unknown): Payout | null {
 function readPayouts(payload: unknown): Payout[] {
   const row = asRecord(payload);
   const list = Array.isArray(row.payouts) ? row.payouts : [];
+  // Sin una sola venta el API no sabe la moneda y la marca «ambigua»; con cero monedas no hay nada que mezclar.
+  const noSales = Array.isArray(row.currencies) && row.currencies.length === 0;
   return list.flatMap((item) => {
     const payout = readPayout(item);
-    return payout ? [payout] : [];
+    if (!payout) return [];
+    return [noSales ? { ...payout, ambiguous: false, currency: payout.currency ?? 'MXN' } : payout];
   });
+}
+
+/**
+ * Lo que de verdad significa cada liquidación (regla de la API, 20-12):
+ * - saldo a favor: neto mayor a cero, se paga.
+ * - saldo en contra: neto negativo (las devoluciones del mes superaron las ventas). No se paga ni se pierde: se
+ *   descuenta de la siguiente liquidación. Cuando ya se descontó queda COMPLETED con importe negativo y
+ *   `referenceId` «ARRASTRADO:<liquidación>»: es un saldo aplicado, no un pago.
+ * - sin saldo: neto en cero, no hay nada que pagar.
+ */
+type PayoutKind = 'favor' | 'contra' | 'aplicado' | 'cero';
+
+function payoutKind(payout: Payout): PayoutKind {
+  if (payout.net < 0) return payout.status === 'COMPLETED' ? 'aplicado' : 'contra';
+  if (payout.net === 0 && payout.status !== 'COMPLETED') return 'cero';
+  return 'favor';
+}
+
+function carriedTo(payout: Payout): string | null {
+  const ref = payout.referenceId ?? '';
+  return ref.startsWith('ARRASTRADO:') ? ref.slice('ARRASTRADO:'.length) : null;
+}
+
+/** «octubre de 2026» de una liquidación, en hora de México. */
+function monthOf(payout: Payout | undefined): string | null {
+  if (!payout?.periodStart) return null;
+  const date = new Date(payout.periodStart);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString('es-MX', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'America/Mexico_City',
+  });
+}
+
+const MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/** Los últimos 12 meses ya cerrados, en hora de México (el API rechaza el mes en curso). */
+function closedMonths(now = new Date()): { month: number; year: number; label: string }[] {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Mexico_City',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(now);
+  let year = Number(parts.find((part) => part.type === 'year')?.value);
+  let month = Number(parts.find((part) => part.type === 'month')?.value);
+  const list: { month: number; year: number; label: string }[] = [];
+  for (let i = 0; i < 12; i += 1) {
+    month -= 1;
+    if (month === 0) {
+      month = 12;
+      year -= 1;
+    }
+    list.push({ month, year, label: `${MONTHS[month - 1]} ${year}` });
+  }
+  return list;
+}
+
+type SettlementResult = {
+  period: string;
+  periodNet: number;
+  carriedBalance: number;
+  netAmount: number;
+  grossRevenue: number;
+  refunds: number;
+  commission: number;
+};
+
+function readSettlement(raw: unknown): SettlementResult | null {
+  const row = asRecord(raw);
+  const summary = asRecord(row.summary);
+  const periodNet = readNumber(summary.periodNet);
+  const netAmount = readNumber(summary.netAmount);
+  if (periodNet == null || netAmount == null) return null;
+  return {
+    period: readString(row.period) ?? '',
+    periodNet,
+    carriedBalance: readNumber(summary.carriedBalance) ?? 0,
+    netAmount,
+    grossRevenue: readNumber(summary.grossRevenue) ?? 0,
+    refunds: readNumber(summary.refunds) ?? 0,
+    commission: readNumber(summary.commission) ?? 0,
+  };
 }
 
 function failMessage(cause: unknown): string {
@@ -103,6 +204,9 @@ function LiquidacionesBody() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
+  const months = closedMonths();
+  const [monthKey, setMonthKey] = useState(`${months[0]!.year}-${months[0]!.month}`);
+  const [settlement, setSettlement] = useState<SettlementResult | null>(null);
   const token = session.token;
   const canSee = hasCapability(session.role, 'finance.view');
   const canSettle = session.role === 'ADMIN' || session.role === 'SUPER_ADMIN';
@@ -160,6 +264,30 @@ function LiquidacionesBody() {
     }
   }
 
+  async function generate() {
+    if (!token || busy || !session.orgId) return;
+    const [year, month] = monthKey.split('-').map(Number);
+    setBusy('generate');
+    setActionError(null);
+    setNotice(null);
+    setSettlement(null);
+    try {
+      const raw = await adminApi<unknown>(
+        `/analytics/promoters/${session.orgId}/settlement`,
+        token,
+        { method: 'POST', body: JSON.stringify({ month, year }) }
+      );
+      const parsed = readSettlement(raw);
+      if (parsed) setSettlement(parsed);
+      setNonce((current) => current + 1);
+    } catch (cause) {
+      // 400 (el mes no termina) y 409 (ya hay una liquidación de ese periodo) traen su explicación en español.
+      setActionError(failMessage(cause));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
   if (!canSee && session.status !== 'loading') {
@@ -193,10 +321,12 @@ function LiquidacionesBody() {
 
   const ambiguous = payouts.some((item) => item.ambiguous);
   const sameCurrency = !ambiguous && payouts.every((item) => item.currency === 'MXN');
+  // Solo lo que de verdad se paga: un saldo en contra no es «por pagar» ni un saldo aplicado es «pagado».
   const pending = payouts.filter(
-    (item) => item.status === 'PENDING' || item.status === 'PROCESSING'
+    (item) => (item.status === 'PENDING' || item.status === 'PROCESSING') && item.net > 0
   );
-  const done = payouts.filter((item) => item.status === 'COMPLETED');
+  const done = payouts.filter((item) => item.status === 'COMPLETED' && item.net > 0);
+  const against = payouts.filter((item) => payoutKind(item) === 'contra');
   const sum = (list: Payout[]) => list.reduce((total, item) => total + item.net, 0);
 
   return (
@@ -219,6 +349,11 @@ function LiquidacionesBody() {
               {pending.length}{' '}
               {pending.length === 1 ? 'liquidación abierta' : 'liquidaciones abiertas'}
             </span>
+            {against.length > 0 && sameCurrency ? (
+              <span style={{ display: 'block' }}>
+                Saldo en contra por descontar {formatTicketAmount(Math.abs(sum(against)))}
+              </span>
+            ) : null}
           </p>
         </div>
         <div className={styles.kpi}>
@@ -236,6 +371,59 @@ function LiquidacionesBody() {
         </div>
       </div>
 
+      {canSettle ? (
+        <div className={styles.detailRow} style={{ alignItems: 'flex-end' }}>
+          <div style={{ flex: '1 1 220px', display: 'grid', gap: 6 }}>
+            <SheetSelect
+              label="Generar la liquidación de un mes cerrado"
+              value={monthKey}
+              placeholder="Elige el mes"
+              options={months.map((item) => ({
+                value: `${item.year}-${item.month}`,
+                label: item.label,
+              }))}
+              onChange={(next) => {
+                setMonthKey(next);
+                setActionError(null);
+                setSettlement(null);
+              }}
+            />
+          </div>
+          <TicketButton
+            variant="ghost"
+            disabled={busy === 'generate'}
+            onClick={() => void generate()}
+          >
+            {busy === 'generate' ? 'Generando' : 'Generar liquidación'}
+          </TicketButton>
+        </div>
+      ) : null}
+      {settlement ? (
+        <div className={styles.chipOk} role="status" style={{ display: 'grid', gap: 4 }}>
+          <strong>Liquidación de {settlement.period.replace('/', ' / ')} generada</strong>
+          <span>
+            Neto del periodo {formatTicketAmount(settlement.periodNet)}
+            {settlement.carriedBalance !== 0
+              ? ` · saldo en contra arrastrado ${formatTicketAmount(settlement.carriedBalance)}`
+              : ''}{' '}
+            · {settlement.netAmount > 0 ? 'por pagar' : 'saldo'}{' '}
+            {formatTicketAmount(settlement.netAmount)}
+          </span>
+          {settlement.carriedBalance !== 0 ? (
+            <span>
+              Se restaron {formatTicketAmount(Math.abs(settlement.carriedBalance))} de saldos en
+              contra de meses anteriores (devoluciones por encima de las ventas). No se pagan por
+              separado.
+            </span>
+          ) : null}
+          {settlement.netAmount < 0 ? (
+            <span>
+              Queda un saldo en contra de {formatTicketAmount(Math.abs(settlement.netAmount))}: no
+              se paga y se resta de la siguiente liquidación.
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {payouts.length === 0 ? (
         <TicketState
           kind="empty"
@@ -268,14 +456,31 @@ function LiquidacionesBody() {
             <tbody>
               {payouts.map((payout) => {
                 const open = openId === payout.id;
-                const status = STATUS[payout.status] ?? payout.status;
+                const kind = payoutKind(payout);
+                const status =
+                  kind === 'aplicado'
+                    ? 'Saldo aplicado'
+                    : kind === 'contra'
+                      ? 'Saldo en contra'
+                      : kind === 'cero'
+                        ? 'Sin saldo'
+                        : (STATUS[payout.status] ?? payout.status);
+                const chip =
+                  kind === 'aplicado' || kind === 'cero'
+                    ? styles.chip
+                    : kind === 'contra'
+                      ? styles.chipWarn
+                      : (STATUS_CHIP[payout.status] ?? styles.chip);
                 const reference = refs[payout.id] ?? payout.referenceId ?? '';
+                // Solo se paga un saldo a favor: el API rechaza pasar a proceso uno en contra o en cero.
                 const actionable =
-                  canSettle && (payout.status === 'PENDING' || payout.status === 'PROCESSING');
+                  canSettle &&
+                  kind === 'favor' &&
+                  (payout.status === 'PENDING' || payout.status === 'PROCESSING');
                 return (
                   <Fragment key={payout.id}>
-                    <tr>
-                      <td>
+                    <tr className={own.row}>
+                      <td className={own.cellPeriod}>
                         <button
                           type="button"
                           className={styles.rowToggle}
@@ -284,28 +489,55 @@ function LiquidacionesBody() {
                         >
                           {formatWhen(payout.periodStart)} – {formatWhen(payout.periodEnd)}
                         </button>
+                        {kind === 'contra' ? (
+                          <p className={styles.rowMeta}>
+                            Las devoluciones superaron las ventas del periodo. No se paga: se resta
+                            de la siguiente liquidación.
+                          </p>
+                        ) : kind === 'aplicado' ? (
+                          <p className={styles.rowMeta}>
+                            Saldo en contra que ya se restó de una liquidación posterior. No es un
+                            pago.
+                          </p>
+                        ) : kind === 'cero' ? (
+                          <p className={styles.rowMeta}>
+                            Sin ventas ni devoluciones: no hay nada que pagar.
+                          </p>
+                        ) : null}
                         {payout.ambiguous ? (
                           <p className={styles.rowMeta}>Varias monedas</p>
                         ) : payout.currency && payout.currency !== 'MXN' ? (
                           <p className={styles.rowMeta}>{payout.currency}</p>
                         ) : null}
                       </td>
-                      <td className={styles.num}>
+                      <td className={`${styles.num} ${own.cellGross}`} data-label="Bruto">
                         {amountLabel(payout.gross, payout.currency, payout.ambiguous)}
                       </td>
-                      <td className={styles.num} style={{ color: 'var(--text-secondary)' }}>
+                      <td
+                        className={`${styles.num} ${own.cellComm}`}
+                        data-label="Comisión"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
                         − {amountLabel(payout.commission, payout.currency, payout.ambiguous)}
                       </td>
-                      <td className={styles.num}>
+                      <td className={`${styles.num} ${own.cellNet}`} data-label="Neto">
                         <strong>
                           {amountLabel(payout.net, payout.currency, payout.ambiguous)}
                         </strong>
                       </td>
-                      <td>
-                        <span className={STATUS_CHIP[payout.status] ?? styles.chip}>{status}</span>
+                      <td className={own.cellStatus}>
+                        <span className={chip}>{status}</span>
                       </td>
-                      <td>
-                        {payout.referenceId ? (
+                      <td className={own.cellRef}>
+                        {kind === 'aplicado' ? (
+                          <span className={styles.quiet}>
+                            Descontado en la liquidación de{' '}
+                            {monthOf(payouts.find((item) => item.id === carriedTo(payout))) ??
+                              'después'}
+                          </span>
+                        ) : kind === 'contra' ? (
+                          <span className={styles.quiet}>Se descuenta en la siguiente</span>
+                        ) : payout.referenceId ? (
                           <span className={styles.mono}>{payout.referenceId}</span>
                         ) : actionable ? (
                           <button

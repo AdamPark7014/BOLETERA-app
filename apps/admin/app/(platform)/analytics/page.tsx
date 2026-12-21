@@ -16,14 +16,14 @@ import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_s
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Segment } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
-import { formatCount } from '../events/_ticket/read';
+import { formatCount, formatWhen } from '../events/_ticket/read';
 import own from './analytics.module.scss';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH';
 
 const PERIODS: { value: Period; label: string; phrase: string }[] = [
   { value: 'DAY', label: 'Día', phrase: 'hoy' },
-  { value: 'WEEK', label: 'Semana', phrase: 'esta semana' },
+  { value: 'WEEK', label: 'Semana', phrase: 'de la semana (desde el domingo)' },
   { value: 'MONTH', label: 'Mes', phrase: 'este mes' },
 ];
 
@@ -57,7 +57,8 @@ function count(value: number | null | undefined): string {
 
 /** Parte de un total, escrita: «85 %», «<1 %» o raya si no hay total. */
 function share(part: number | null | undefined, total: number | null | undefined): string {
-  if (!total || !part) return '—';
+  if (!total) return '—';
+  if (!part) return '0 %';
   const pct = Math.round((part / total) * 100);
   return pct < 1 ? '<1 %' : `${pct} %`;
 }
@@ -179,13 +180,29 @@ function AnaliticaBody() {
               <div className={styles.rows}>
                 {events.slice(0, 20).map((event) => (
                   <div key={event.id} className={styles.row}>
-                    <p className={styles.rowTitle}>{event.title}</p>
+                    <div className={styles.rowMain}>
+                      <p className={styles.rowTitle}>{event.title}</p>
+                      {/* Varios eventos llevan el mismo título (gira, residencia): la fecha y la sala los distinguen. */}
+                      <p className={styles.rowMeta}>
+                        {[event.startsAt ? formatWhen(event.startsAt) : null, event.venue?.name]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
                     <span />
                     <Link className={own.link} href={`/events/${event.id}/analytics`}>
                       Ver embudo y enlaces
                     </Link>
                   </div>
                 ))}
+                {events.length > 20 ? (
+                  <p className={styles.quiet}>
+                    Se muestran 20 de {formatCount(events.length)} eventos.{' '}
+                    <Link className={own.link} href="/events">
+                      Ver todos
+                    </Link>
+                  </p>
+                ) : null}
               </div>
             )}
           </div>

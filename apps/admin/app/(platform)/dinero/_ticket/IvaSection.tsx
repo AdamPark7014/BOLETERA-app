@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ParameterCard, TicketButton } from '@boletera/ui';
+import { ParameterCard, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { Param, Stepper } from '../../events/_ticket/controls';
 import styles from '../../events/_ticket/frame.module.scss';
@@ -35,6 +35,10 @@ export function IvaSection({
 
   const taxDirty = tax !== percentPoints(rates.taxRate);
   const draftRate = rateFromPoints(tax);
+  // Con la tasa que se está editando; el boleto de ejemplo no es gravado, así que el IVA sale solo del cargo.
+  const exampleTaxes = taxDirty
+    ? Math.round(rates.example.fees * draftRate * 100) / 100
+    : rates.example.taxes;
 
   async function save() {
     if (!taxDirty || saving || !canSave) return;
@@ -60,6 +64,13 @@ export function IvaSection({
     <section>
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>IVA</h1>
+        <p className={styles.tertiary}>
+          IVA que se suma a los cargos del comprador. El boleto paga IVA solo si el evento está
+          marcado como gravado.{' '}
+          {rates.taxSaved
+            ? 'Esta organización tiene su propia tasa.'
+            : `Sin tasa propia: se usa la de Black Ticket (${percentLabel(rates.taxRate)}).`}
+        </p>
       </header>
       <div className={styles.stack}>
         <Param name="IVA">
@@ -89,6 +100,14 @@ export function IvaSection({
             ) : null}
           </ParameterCard>
         </Param>
+        <p className={styles.quiet}>
+          {taxDirty ? 'Así quedaría' : 'Ejemplo'}: boleto de{' '}
+          {formatTicketAmount(rates.example.base)} + cargo por servicio{' '}
+          {formatTicketAmount(rates.example.fees)} + IVA {formatTicketAmount(exampleTaxes)} ={' '}
+          <strong>
+            {formatTicketAmount(rates.example.base + rates.example.fees + exampleTaxes)} MXN
+          </strong>
+        </p>
         {error ? (
           <p className={styles.danger} role="alert">
             {error}

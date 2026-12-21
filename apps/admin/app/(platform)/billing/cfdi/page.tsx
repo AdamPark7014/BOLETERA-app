@@ -110,6 +110,41 @@ function sameProfile(left: Profile, right: Profile): boolean {
   );
 }
 
+/** RFC de persona moral (12) o física (13): letras, fecha de seis dígitos y homoclave. */
+const RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z\d]{3}$/;
+
+/** Regímenes fiscales del catálogo del SAT que más se usan, para que «601» diga qué es. */
+const REGIMEN_NAME: Record<string, string> = {
+  '601': 'General de Ley Personas Morales',
+  '603': 'Personas Morales con Fines no Lucrativos',
+  '605': 'Sueldos y Salarios e Ingresos Asimilados',
+  '606': 'Arrendamiento',
+  '612': 'Personas Físicas con Actividades Empresariales y Profesionales',
+  '616': 'Sin obligaciones fiscales',
+  '621': 'Incorporación Fiscal',
+  '625': 'Actividades Empresariales con ingresos a través de Plataformas Tecnológicas',
+  '626': 'Régimen Simplificado de Confianza',
+};
+
+type FieldKey = 'rfc' | 'cp' | 'regimen';
+
+function fieldProblems(draft: Profile): Record<FieldKey, string | null> {
+  const rfc = draft.rfc.trim().toUpperCase();
+  const cp = draft.cp.trim();
+  const regimen = draft.regimen.trim();
+  return {
+    rfc:
+      rfc && !RFC_RE.test(rfc)
+        ? 'El RFC lleva 12 o 13 caracteres, por ejemplo XAXX010101000.'
+        : null,
+    cp: cp && !/^\d{5}$/.test(cp) ? 'El código postal fiscal lleva 5 números.' : null,
+    regimen:
+      regimen && !/^\d{3}$/.test(regimen)
+        ? 'El régimen es una clave de 3 números, como 601.'
+        : null,
+  };
+}
+
 function failMessage(cause: unknown): string {
   if (cause instanceof ApiError) return cause.userMessage;
   return 'No se guardó. Revisa la conexión.';
@@ -138,6 +173,7 @@ function FacturacionBody() {
   const [error, setError] = useState<unknown>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [nonce, setNonce] = useState(0);
   const token = session.token;
   const orgId = session.status === 'ready' ? session.orgId : null;
@@ -196,8 +232,14 @@ function FacturacionBody() {
     key.trim() !== '' ||
     (saved == null &&
       (draft.rfc.trim() !== '' || draft.legalName.trim() !== '' || draft.cp.trim() !== ''));
+  const problems = fieldProblems(draft);
+  const hasProblems = Object.values(problems).some(Boolean);
   const ready =
-    dirty && draft.rfc.trim() !== '' && draft.legalName.trim() !== '' && draft.cp.trim() !== '';
+    dirty &&
+    !hasProblems &&
+    draft.rfc.trim() !== '' &&
+    draft.legalName.trim() !== '' &&
+    draft.cp.trim() !== '';
 
   function patch(partial: Partial<Profile>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -210,7 +252,7 @@ function FacturacionBody() {
     setSaving(true);
     setSaveError(null);
     const body: Record<string, unknown> = {
-      rfc: draft.rfc.trim(),
+      rfc: draft.rfc.trim().toUpperCase(),
       legalName: draft.legalName.trim(),
       regimenFiscal: draft.regimen.trim() || '601',
       codigoPostal: draft.cp.trim(),
@@ -298,7 +340,12 @@ function FacturacionBody() {
             <Field
               label="RFC"
               value={draft.rfc}
-              onChange={(event) => patch({ rfc: event.target.value })}
+              placeholder="XAXX010101000"
+              autoCapitalize="characters"
+              autoComplete="off"
+              error={touched.rfc ? (problems.rfc ?? undefined) : undefined}
+              onBlur={() => setTouched((t) => ({ ...t, rfc: true }))}
+              onChange={(event) => patch({ rfc: event.target.value.toUpperCase() })}
             />
           </ParameterCard>
         </Param>
@@ -311,6 +358,8 @@ function FacturacionBody() {
             <Field
               label="Razón social"
               value={draft.legalName}
+              placeholder="Como aparece en la constancia fiscal"
+              autoComplete="organization"
               onChange={(event) => patch({ legalName: event.target.value })}
             />
           </ParameterCard>
@@ -320,11 +369,17 @@ function FacturacionBody() {
             name="Régimen"
             value={draft.regimen.trim() || '601'}
             valueStyle="mono"
-            effect="Régimen fiscal del perfil."
+            effect={
+              REGIMEN_NAME[draft.regimen.trim()] ?? 'Clave del régimen fiscal del emisor (SAT).'
+            }
           >
             <Field
               label="Régimen"
               value={draft.regimen}
+              inputMode="numeric"
+              maxLength={3}
+              error={touched.regimen ? (problems.regimen ?? undefined) : undefined}
+              onBlur={() => setTouched((t) => ({ ...t, regimen: true }))}
               onChange={(event) => patch({ regimen: event.target.value })}
             />
           </ParameterCard>
@@ -339,7 +394,13 @@ function FacturacionBody() {
             <Field
               label="CP fiscal"
               value={draft.cp}
-              onChange={(event) => patch({ cp: event.target.value })}
+              placeholder="5 números"
+              inputMode="numeric"
+              maxLength={5}
+              autoComplete="postal-code"
+              error={touched.cp ? (problems.cp ?? undefined) : undefined}
+              onBlur={() => setTouched((t) => ({ ...t, cp: true }))}
+              onChange={(event) => patch({ cp: event.target.value.replace(/\D/g, '') })}
             />
           </ParameterCard>
         </Param>
@@ -387,6 +448,8 @@ function FacturacionBody() {
             <Field
               label="Proveedor de facturación"
               value={draft.provider}
+              placeholder="Quién timbra tus facturas"
+              autoComplete="off"
               onChange={(event) => patch({ provider: event.target.value })}
             />
           </ParameterCard>
@@ -414,11 +477,13 @@ function FacturacionBody() {
       ) : null}
       <div className={styles.saveBar}>
         <p className={styles.quiet} aria-live="polite">
-          {dirty && !ready
-            ? 'Faltan RFC, razón social o CP fiscal.'
-            : dirty
-              ? 'Sin guardar'
-              : (notice ?? '')}
+          {dirty && hasProblems
+            ? 'Corrige los campos marcados.'
+            : dirty && !ready
+              ? 'Faltan RFC, razón social o CP fiscal.'
+              : dirty
+                ? 'Sin guardar'
+                : (notice ?? '')}
         </p>
         <TicketButton disabled={!ready || saving} onClick={() => void save()}>
           Guardar cambios

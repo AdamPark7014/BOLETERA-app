@@ -12,17 +12,18 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Field, TicketButton, TicketSkeleton } from '@boletera/ui';
+import { Field, TicketButton, TicketSkeleton, formatTicketAmount } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
+import { buildDashboardRange } from '../dashboard/range';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { SheetSelect } from '../events/_ticket/controls';
 import { SortTh, useSort } from '../events/_ticket/SortHeader';
 import styles from '../events/_ticket/frame.module.scss';
 import { formatCount, formatWhen } from '../events/_ticket/read';
 import bt from './_bt/bt.module.scss';
-import { channelWord, readOrderRows, type OrderListRow } from './_bt/read';
+import { channelWord, readOrderRows, readSalesTotals, type OrderListRow } from './_bt/read';
 import { formatMoney } from './_ui/format';
 import { orderStatusMeta } from './_ui/orderModel';
 
@@ -30,6 +31,51 @@ import { orderStatusMeta } from './_ui/orderModel';
 const NEEDS_ACTION = new Set(['PENDING_REFUND', 'FAILED']);
 
 const FOLIO_RE = /^[A-Za-z0-9-]{4,}$/;
+
+/** Quienes leen el corte de venta (`GET /admin/reports/sales`): los mismos que ven la venta en Reportes. */
+const SALES_ROLES = new Set(['PROMOTER', 'ADMIN', 'SUPER_ADMIN']);
+
+/**
+ * Cifras del encabezado que vienen del servidor y no de la muestra cargada (las 50 más recientes): la venta de 30
+ * días —la misma de Reportes— y las órdenes que de verdad piden acción. Antes se sumaba lo cargado y salía
+ * «Cobrado $12,048,487» y «Requieren acción 0» con un reembolso obligado más abajo en la lista.
+ */
+function useOrdersSummary(token: string | null, enabled: boolean, canSales: boolean) {
+  const [summary, setSummary] = useState<{
+    attention: OrderListRow[] | null;
+    sales: { total: number; orders: number } | null;
+  }>({ attention: null, sales: null });
+  useEffect(() => {
+    if (!token || !enabled) return;
+    let alive = true;
+    const range = buildDashboardRange('30d');
+    const attention = Promise.all(
+      [...NEEDS_ACTION].map((status) =>
+        adminApi<unknown>(`/admin/orders?status=${status}&limit=50`, token, {
+          silent: true,
+        }).then((payload) => readOrderRows(payload).rows)
+      )
+    )
+      .then((lists) => lists.flat())
+      .catch(() => null);
+    const sales = canSales
+      ? adminApi<unknown>(
+          `/admin/reports/sales?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`,
+          token,
+          { silent: true }
+        )
+          .then(readSalesTotals)
+          .catch(() => null)
+      : Promise.resolve(null);
+    void Promise.all([attention, sales]).then(([a, s]) => {
+      if (alive) setSummary({ attention: a, sales: s });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [token, enabled, canSales]);
+  return summary;
+}
 
 export default function OrdersPage() {
   return (
@@ -91,6 +137,8 @@ function OrdenesBody() {
   const [query, setQuery] = useState('');
   const token = session.token;
   const canSee = hasCapability(session.role, 'orders.view');
+  // Se pide una sola vez por visita (aquí, no en la lista, que se vuelve a montar al cambiar de filtro).
+  const serverSummary = useOrdersSummary(token, canSee, SALES_ROLES.has(session.role ?? ''));
   // Abierta desde un evento («Órdenes» en su menú): solo las de ese evento.
   const eventId = useSearchParams().get('evento');
 
@@ -206,6 +254,7 @@ function OrdenesBody() {
       filters={filters}
       setFilters={setFilters}
       eventId={eventId}
+      serverSummary={serverSummary}
     />
   );
 }
@@ -225,6 +274,7 @@ function OrdersList({
   filters,
   setFilters,
   eventId,
+  serverSummary,
 }: {
   token: string;
   orders: OrderListRow[];
@@ -236,6 +286,7 @@ function OrdersList({
   filters: OrderFilters;
   setFilters: (update: (prev: OrderFilters) => OrderFilters) => void;
   eventId: string | null;
+  serverSummary: ReturnType<typeof useOrdersSummary>;
 }) {
   const router = useRouter();
   // De 12 en 12: la primera pantalla enseña lo que se alcanza a leer, aun en un monitor 2K; el resto está a un toque.
@@ -285,25 +336,18 @@ function OrdersList({
     []
   );
 
-  const attention = useMemo(() => orders.filter((o) => NEEDS_ACTION.has(o.status)), [orders]);
+  const loadedAttention = useMemo(() => orders.filter((o) => NEEDS_ACTION.has(o.status)), [orders]);
+  // Lo que pide acción se cuenta en el servidor (todo el histórico); si no llegó, lo cargado.
+  const attention = serverSummary.attention ?? loadedAttention;
   const completedCount = useMemo(
     () =>
       orders.filter((o) => o.status === 'COMPLETED' || o.status === 'PARTIALLY_REFUNDED').length,
     [orders]
   );
-
-  /**
-   * Totales solo de lo cargado. Se etiqueta como tal: sumar la muestra y
-   * llamarlo "ingresos" sería un reporte falso.
-   */
-  const totals = useMemo(() => {
-    const byCurrency = new Map<string, number>();
-    for (const o of orders) {
-      if (o.status !== 'COMPLETED' && o.status !== 'PARTIALLY_REFUNDED') continue;
-      byCurrency.set(o.currency, (byCurrency.get(o.currency) ?? 0) + o.amount);
-    }
-    return Array.from(byCurrency.entries());
-  }, [orders]);
+  const sales = serverSummary.sales;
+  const salesLabel = sales
+    ? formatTicketAmount(Math.round(sales.total)).replace(/\.00(?=\s|$)/, '')
+    : null;
 
   /** Busca el folio en el servidor cuando no está entre las recientes. */
   async function lookupFolio() {
@@ -343,7 +387,9 @@ function OrdersList({
         <p className={styles.quiet}>
           {total != null
             ? `${formatCount(total)} órdenes${filtering ? ' con este filtro' : ''}`
-            : `${formatCount(orders.length)}${hasMore ? '+' : ''} órdenes`}
+            : filtering
+              ? 'Resultado de la búsqueda, lo más reciente primero'
+              : 'Lo más reciente primero'}
         </p>
       </header>
 
@@ -377,7 +423,16 @@ function OrdersList({
       {/* Sin dinero: la suma de las órdenes cargadas no era el total de nada (revisión r14); el total con periodo
           vive en Reportes y aquí se enlaza. */}
       <p className={styles.phoneSummary}>
-        {formatCount(completedCount)} de {formatCount(orders.length)} completadas ·{' '}
+        {sales && salesLabel ? (
+          <>
+            {salesLabel} en 30 días · {formatCount(sales.orders)} órdenes ·{' '}
+          </>
+        ) : (
+          <>
+            {formatCount(completedCount)} de {formatCount(orders.length)} cargadas completadas
+            ·{' '}
+          </>
+        )}
         <Link href="/reports">Ver ventas ›</Link>
       </p>
       <div
@@ -385,18 +440,25 @@ function OrdersList({
         role="group"
         aria-label="Resumen de órdenes"
       >
-        <Link href="/reports" className={styles.kpi}>
-          <p className={styles.kpiLabel}>Cobrado</p>
-          <p className={styles.kpiValue}>
-            {totals.length > 0
-              ? totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')
-              : '—'}
-          </p>
-        </Link>
-        <button type="button" className={styles.kpi} onClick={() => setStatus('COMPLETED')}>
-          <span className={styles.kpiLabel}>Completadas</span>
-          <span className={styles.kpiValue}>{formatCount(completedCount)}</span>
-        </button>
+        {sales && salesLabel ? (
+          <>
+            <Link href="/reports" className={styles.kpi}>
+              <p className={styles.kpiLabel}>Venta de 30 días</p>
+              <p className={styles.kpiValue}>{salesLabel}</p>
+            </Link>
+            <Link href="/reports" className={styles.kpi}>
+              <p className={styles.kpiLabel}>Órdenes de 30 días</p>
+              <p className={styles.kpiValue}>{formatCount(sales.orders)}</p>
+            </Link>
+          </>
+        ) : (
+          <button type="button" className={styles.kpi} onClick={() => setStatus('COMPLETED')}>
+            <span className={styles.kpiLabel}>Completadas (de las cargadas)</span>
+            <span className={styles.kpiValue}>
+              {formatCount(completedCount)} de {formatCount(orders.length)}
+            </span>
+          </button>
+        )}
         <button type="button" className={styles.kpi} onClick={() => setStatus('PENDING_REFUND')}>
           <span className={styles.kpiLabel}>Requieren acción</span>
           <span
@@ -449,7 +511,7 @@ function OrdersList({
           <p className={styles.tertiary} role="status">
             {loading
               ? 'Buscando…'
-              : `${formatCount(Math.min(shown, filtered.length))} de ${formatCount(total ?? filtered.length)}`}
+              : `${formatCount(Math.min(shown, filtered.length))} de ${formatCount(total ?? filtered.length)}${total == null && hasMore ? '+' : ''}`}
           </p>
           {filtering ? (
             <TicketButton
@@ -476,8 +538,8 @@ function OrdersList({
           ) : (
             <p className={styles.quiet}>
               {canLookup
-                ? 'Nada con ese criterio. Si es un folio anterior a las recientes, búscalo en el servidor.'
-                : 'Nada con ese criterio. Prueba con el folio completo o quita algún filtro.'}
+                ? 'No hay órdenes con ese criterio. Si es un folio completo, también puedes buscarlo directo.'
+                : 'No hay órdenes con ese criterio. Prueba con el folio completo o quita algún filtro.'}
             </p>
           )}
           {canLookup ? (
@@ -487,7 +549,7 @@ function OrdersList({
                 disabled={lookup.busy}
                 onClick={() => void lookupFolio()}
               >
-                {lookup.busy ? 'Buscando' : `Buscar folio ${q.trim()} en el servidor`}
+                {lookup.busy ? 'Buscando' : `Abrir el folio ${q.trim()}`}
               </TicketButton>
             </div>
           ) : null}
@@ -540,10 +602,11 @@ function OrdersList({
                       >
                         {o.publicId}
                       </Link>
-                      <p className={styles.rowMeta}>
+                      {/* Fecha en su propio renglón y sin partirse: en una columna angosta salía «… 20» / «dic, 18:33». */}
+                      <span className={bt.folioDate}>
                         {/* El año solo si no es el actual: «19 dic, 06:21». */}
                         {formatWhen(o.createdAt).replace(` ${new Date().getFullYear()},`, ',')}
-                      </p>
+                      </span>
                     </td>
                     <td>
                       {/* Teléfono: la fila decía solo canal, evento y monto; ahora también la hora para

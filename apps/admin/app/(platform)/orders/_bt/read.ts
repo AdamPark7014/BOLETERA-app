@@ -87,6 +87,23 @@ export function readOrderRows(payload: unknown): {
   };
 }
 
+/**
+ * Suma del corte de venta por canal (`GET /admin/reports/sales`): la misma cuenta que «Venta de N días» y «Órdenes»
+ * de Reportes, para que Órdenes y Reportes digan lo mismo del mismo periodo.
+ */
+export function readSalesTotals(payload: unknown): { total: number; orders: number } | null {
+  if (!Array.isArray(payload)) return null;
+  let total = 0;
+  let orders = 0;
+  for (const item of payload) {
+    const row = asRecord(item);
+    total += readNumber(asRecord(row._sum).totalAmount) ?? 0;
+    const count = row._count;
+    orders += typeof count === 'number' ? count : (readNumber(asRecord(count)._all) ?? 0);
+  }
+  return { total, orders };
+}
+
 const CHANNEL: Record<string, string> = {
   WEB: 'Web',
   TAQUILLA: 'Taquilla',

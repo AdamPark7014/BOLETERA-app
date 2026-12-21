@@ -555,3 +555,8 @@
     transition: none;
   }
 }
+
+/* «Salud» seguía pegada a la tarjeta de arriba (sin aire entre dos bloques). */
+.healthHead {
+  margin-top: 40px;
+}

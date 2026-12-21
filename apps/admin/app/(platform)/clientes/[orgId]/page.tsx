@@ -38,6 +38,7 @@ function Body() {
   const tab = params.get('t') === 'accesos' ? 'accesos' : 'salas';
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [error, setError] = useState('');
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     if (!session.token) return;
@@ -54,6 +55,18 @@ function Body() {
   if (!client || !session.token) {
     return <div className={s.skeleton} style={{ height: 320 }} aria-busy="true" />;
   }
+
+  // Primero las salas con hilos o movimiento; las quietas (0 hilos, sin actividad) se pliegan tras las 5 primeras.
+  const ranked = [...client.events].sort(
+    (a, b) =>
+      b.openThreads - a.openThreads ||
+      Date.parse(b.lastActivityAt ?? '') - Date.parse(a.lastActivityAt ?? '') ||
+      0
+  );
+  const active = ranked.filter((e) => e.openThreads > 0 || e.lastActivityAt);
+  const quiet = ranked.filter((e) => !(e.openThreads > 0 || e.lastActivityAt));
+  const rooms = showAll ? [...active, ...quiet] : [...active, ...quiet.slice(0, 5)];
+  const hidden = showAll ? 0 : Math.max(quiet.length - 5, 0);
 
   return (
     <section className={s.page}>
@@ -91,7 +104,7 @@ function Body() {
           </div>
         ) : (
           <div className={s.cards}>
-            {client.events.map((e) => (
+            {rooms.map((e) => (
               <Link key={e.id} href={`/salas/${e.id}`} className={s.card}>
                 <div>
                   <h3>{e.title}</h3>
@@ -114,6 +127,21 @@ function Body() {
                 </div>
               </Link>
             ))}
+            {hidden > 0 ? (
+              <button
+                type="button"
+                className={s.tab}
+                style={{
+                  gridColumn: '1 / -1',
+                  minHeight: 44,
+                  border: '1px solid var(--line-strong)',
+                  borderRadius: 12,
+                }}
+                onClick={() => setShowAll(true)}
+              >
+                Ver los {hidden} eventos sin movimiento
+              </button>
+            ) : null}
           </div>
         )
       ) : (

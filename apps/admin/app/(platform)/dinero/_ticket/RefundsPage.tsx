@@ -9,8 +9,10 @@ import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { Param, Stepper } from '../../events/_ticket/controls';
 import styles from '../../events/_ticket/frame.module.scss';
-import { formatCount } from '../../events/_ticket/read';
+import { formatWhen } from '../../events/_ticket/read';
+import own from './refunds.module.scss';
 import {
+  actorLabel,
   businessDaysLabel,
   calendarDaysLabel,
   readRefundPolicy,
@@ -23,6 +25,30 @@ import {
   type RefundRow,
   type TransferRow,
 } from './refunds';
+
+const REFUND_TZ = 'America/Mexico_City';
+
+/** «20 dic, 18:46»; con el año solo si no es el actual. Hora de México. */
+function shortWhen(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('es-MX', { timeZone: REFUND_TZ, ...options }).format(date);
+  const year = part({ year: 'numeric' });
+  const thisYear = new Intl.DateTimeFormat('es-MX', {
+    timeZone: REFUND_TZ,
+    year: 'numeric',
+  }).format(new Date());
+  const body = part({
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  return year === thisYear ? body : body.replace(',', ` ${year},`);
+}
 
 export function RefundsPage() {
   return (
@@ -139,7 +165,7 @@ function RefundsBody() {
                 <tr>
                   <th scope="col">Orden</th>
                   <th scope="col">Motivo</th>
-                  <th scope="col">Pidió · procesó</th>
+                  <th scope="col">Pedido</th>
                   <th scope="col">Estado</th>
                   <th scope="col" className={styles.num}>
                     Monto
@@ -181,7 +207,7 @@ function RefundsBody() {
                   <th scope="col">Boleto</th>
                   <th scope="col">Estado</th>
                   <th scope="col" className={styles.num}>
-                    Versión del QR
+                    QR anterior anulado
                   </th>
                 </tr>
               </thead>
@@ -278,6 +304,13 @@ function DeadlineEditor({
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Reembolsos</h1>
       </header>
+      {/* Lo que se trabaja a diario (las devoluciones) va primero; los plazos se tocan casi nunca y quedan debajo. */}
+      <div className={styles.stack} style={{ gap: 20 }}>
+        {children}
+      </div>
+      <div className={styles.panelHead} style={{ marginTop: 40 }}>
+        <h2 className={styles.panelTitle}>Plazos de devolución</h2>
+      </div>
       <div className={styles.stack}>
         <Param name="Días para cerrar">
           <ParameterCard
@@ -361,9 +394,6 @@ function DeadlineEditor({
           </TicketButton>
         </div>
       ) : null}
-      <div className={styles.stack} style={{ marginTop: 24, gap: 20 }}>
-        {children}
-      </div>
     </section>
   );
 }
@@ -401,25 +431,40 @@ function RefundCards({
     }
   }
 
+  const closedBy = actorLabel(refund.processedBy);
+  const hasMore = Boolean(refund.processedAt || refund.notes);
+
   return (
-    <tr>
-      <td>
+    <tr className={own.row}>
+      <td className={own.cellOrder}>
         <span className={styles.mono}>{refund.publicId}</span>
         {refund.eventTitle ? <p className={styles.rowMeta}>{refund.eventTitle}</p> : null}
+        {refund.buyerName ? <p className={styles.rowMeta}>{refund.buyerName}</p> : null}
       </td>
-      <td>
+      <td className={own.cellReason}>
         {reasonLabel(refund.reason)}
-        {refund.notes ? (
-          <details>
-            <summary className={styles.rowMeta}>Detalle</summary>
-            <p className={styles.rowMeta}>{refund.notes}</p>
+        {hasMore ? (
+          <details className={own.more}>
+            <summary>Ver detalle</summary>
+            {refund.processedAt ? (
+              <p>
+                Cerrado {formatWhen(refund.processedAt)}
+                {closedBy ? ` por ${closedBy}` : ''}
+              </p>
+            ) : null}
+            {refund.notes ? <p>Nota: {refund.notes}</p> : null}
           </details>
         ) : null}
       </td>
-      <td className={styles.quiet}>
-        {refund.requestedBy ?? '—'} · {refund.processedBy ?? '—'}
+      <td className={`${styles.quiet} ${own.cellWhen}`}>
+        <span className={own.when}>{shortWhen(refund.requestedAt)}</span>
+        {actorLabel(refund.requestedBy) ? (
+          <span className={own.who} title={actorLabel(refund.requestedBy) ?? undefined}>
+            por {actorLabel(refund.requestedBy)}
+          </span>
+        ) : null}
       </td>
-      <td>
+      <td className={own.cellStatus}>
         <span
           className={
             pending ? styles.chipWarn : refund.status === 'COMPLETED' ? styles.chipOk : styles.chip
@@ -428,10 +473,10 @@ function RefundCards({
           {refundStatusLabel(refund.status)}
         </span>
       </td>
-      <td className={styles.num}>
+      <td className={`${styles.num} ${own.cellAmount}`}>
         <strong className={styles.out}>{formatTicketAmount(-refund.amount)}</strong>
       </td>
-      <td className={styles.num}>
+      <td className={`${styles.num} ${own.cellAction}`}>
         {pending && canRefund ? (
           confirming ? (
             <TicketButton variant="danger" disabled={busy} onClick={() => void complete()}>
@@ -463,7 +508,7 @@ function TransferCards({ transfer }: { transfer: TransferRow }) {
       <td>
         <span className={styles.chipGold}>{transferStatusLabel(transfer.status)}</span>
       </td>
-      <td className={styles.num}>{formatCount(transfer.keyEpoch)}</td>
+      <td className={styles.num}>{transfer.keyEpoch > 0 ? 'Sí' : 'No'}</td>
     </tr>
   );
 }

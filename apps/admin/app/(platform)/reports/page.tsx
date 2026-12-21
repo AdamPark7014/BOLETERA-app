@@ -2,6 +2,7 @@
 
 import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { TicketButton, formatTicketAmount } from '@boletera/ui';
 import { ApiError, adminApi, adminDownload } from '@/lib/api';
@@ -79,7 +80,11 @@ function ReportesBody() {
   const session = useSession();
   // Periodo elegible y con el mismo corte que el Tablero (días de calendario de México): antes era un «30 días» fijo
   // que no cuadraba con nada (revisión r13).
-  const [period, setPeriod] = useState<Exclude<DashboardRangeKey, 'today'>>('30d');
+  // `?periodo=7d|30d|90d` lo manda el tablero («Hoy» cuenta como 7 días, el menor que tiene este reporte).
+  const fromUrl = useSearchParams().get('periodo');
+  const [period, setPeriod] = useState<Exclude<DashboardRangeKey, 'today'>>(
+    fromUrl === '7d' || fromUrl === 'today' ? '7d' : fromUrl === '90d' ? '90d' : '30d'
+  );
   const [sales, setSales] = useState<SalesRow[] | null>(null);
   const [salesNote, setSalesNote] = useState<string | null>(null);
   // El corte enseña los canales que más venden (5, o 4 en el teléfono); el resto, al pedirlo.
@@ -174,7 +179,14 @@ function ReportesBody() {
     setExporting(true);
     setExportError(null);
     try {
-      await adminDownload(`/reports/export/sales/${orgId}`, token, 'ventas.csv');
+      // El archivo trae el mismo periodo que la pantalla: sin from/to el API entregaba todo el histórico (59 filas
+      // contra «48 órdenes» en pantalla).
+      const range = buildDashboardRange(period);
+      await adminDownload(
+        `/reports/export/sales/${orgId}?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`,
+        token,
+        `ventas-${period}.csv`
+      );
     } catch (cause) {
       setExportError(failMessage(cause));
     } finally {

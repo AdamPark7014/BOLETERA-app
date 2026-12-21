@@ -96,6 +96,10 @@ export function ComisionesSection({
     <section>
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Comisiones</h1>
+        <p className={styles.tertiary}>
+          La comisión de la organización se descuenta al liquidar cada venta. La de reventa se cobra
+          en cada anuncio vendido. El tope impide anuncios fuera del rango del precio original.
+        </p>
         {limitsNote ? <p className={styles.tertiary}>{limitsNote}</p> : null}
         {canSave && !canEditRates ? (
           <p className={styles.tertiary}>

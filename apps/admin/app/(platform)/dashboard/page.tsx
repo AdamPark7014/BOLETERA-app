@@ -2,6 +2,7 @@
 
 import { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { MetricsAlert } from '@boletera/shared';
 import { ApiError } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
@@ -22,7 +23,6 @@ import {
   formatRelative,
   formatSignedPercent,
   orderStatusLabel,
-  severityLabel,
   type DeltaView,
 } from './format';
 import {
@@ -65,6 +65,42 @@ const ALERT_FILTERS: { value: AlertFilter; label: string }[] = [
 const CHANNEL_COLORS = ['#FFFFFF', '#A8A29A', '#77777D', '#4A4A50', '#34343A'];
 
 /** 403 = el rol no puede leer esa fuente: se oculta la pieza, no se muestra un error. */
+/** A qué pantalla puede entrar cada rol: finanzas, por ejemplo, ve el tablero pero no eventos ni órdenes. */
+function canVisit(role: string | null | undefined, href: string): boolean {
+  if (href.startsWith('/events')) return hasCapability(role, 'events.view');
+  if (href.startsWith('/orders')) return hasCapability(role, 'orders.view');
+  if (href.startsWith('/reports')) return hasCapability(role, 'reports.view');
+  return true;
+}
+
+/** Enlace que solo es enlace si el rol puede abrir el destino; si no, queda como texto (nada de callejones). */
+function Open({
+  href,
+  role,
+  className,
+  title,
+  children,
+}: {
+  href: string;
+  role: string | null | undefined;
+  className?: string;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  if (!canVisit(role, href)) {
+    return (
+      <div className={className} title={title}>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <Link href={href} className={className} title={title}>
+      {children}
+    </Link>
+  );
+}
+
 function isForbidden(error: unknown): boolean {
   const status = (error as { status?: number | null } | null)?.status;
   if (status === 403) return true;
@@ -153,7 +189,18 @@ function TableroBody() {
 }
 
 function TableroDatos({ canChannels, canCreate }: { canChannels: boolean; canCreate: boolean }) {
-  const [rangeKey, setRangeKey] = useState<DashboardRangeKey>('7d');
+  // El periodo vive en la URL (`?periodo=30d`): recargar o volver atrás no lo pierde, y quien enlaza al tablero
+  // (el «Exportar» del encabezado) puede llevarse el mismo periodo.
+  const router = useRouter();
+  const params = useSearchParams();
+  const fromUrl = params.get('periodo');
+  const [rangeKey, setRangeKeyState] = useState<DashboardRangeKey>(
+    ['today', '7d', '30d', '90d'].includes(fromUrl ?? '') ? (fromUrl as DashboardRangeKey) : '7d'
+  );
+  const setRangeKey = (next: DashboardRangeKey) => {
+    setRangeKeyState(next);
+    router.replace(next === '7d' ? '/dashboard' : `/dashboard?periodo=${next}`, { scroll: false });
+  };
   const [metric, setMetric] = useState<DashboardMetric>('revenue');
   const range = useMemo(() => buildDashboardRange(rangeKey), [rangeKey]);
   const data = useDashboardData(range, metric);
@@ -243,6 +290,7 @@ function Indicadores({
   range: DashboardRange;
   withProjection: boolean;
 }) {
+  const { role } = useSession();
   const kpis = data.executive.data?.kpis;
   if (!kpis) {
     if (!data.executive.isPending) return null;
@@ -268,7 +316,9 @@ function Indicadores({
   return (
     <>
       <div
-        className={primary.length === 5 ? `${styles.kpis} ${styles.kpisFive}` : styles.kpis}
+        className={
+          primary.length === 5 ? `${styles.kpis} ${styles.kpisFive} ${own.kpisRow}` : styles.kpis
+        }
         role="group"
         aria-label="Indicadores del periodo"
       >
@@ -276,10 +326,11 @@ function Indicadores({
           const kpi = kpis[key]!;
           const delta = describeDelta(kpi.deltaPercent, kpi.previousValue);
           return (
-            <Link
+            <Open
               key={key}
+              role={role}
               href={/order/i.test(key) ? '/orders' : /ticket/i.test(key) ? '/events' : '/reports'}
-              className={styles.kpi}
+              className={`${styles.kpi} ${own.kpiTight}`}
               title={help}
             >
               <p className={styles.kpiLabel}>{label}</p>
@@ -296,7 +347,7 @@ function Indicadores({
                   }
                 />
               </p>
-            </Link>
+            </Open>
           );
         })}
       </div>
@@ -554,9 +605,63 @@ function Canales({ data }: { data: DashboardData }) {
   );
 }
 
+/** Renglones de alerta visibles antes de «Ver las N alertas» (computadora y teléfono): lo demás, a un toque. */
+const VISIBLE_ALERT_ROWS = 3;
+
+type AlertGroup = {
+  key: string;
+  title: string;
+  severity: MetricsAlert['severity'];
+  tip: string;
+  items: MetricsAlert[];
+};
+
+const SEVERITY_RANK: Record<MetricsAlert['severity'], number> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+};
+
+/** Agrupa por tipo («Ritmo de venta bajo», «Inventario bajo»…): la parte del título antes de « — ». */
+function groupAlerts(alerts: MetricsAlert[]): AlertGroup[] {
+  const groups = new Map<string, AlertGroup>();
+  for (const alert of alerts) {
+    const key = alert.title.split(' — ')[0] ?? alert.title;
+    const group = groups.get(key) ?? {
+      key,
+      title: key,
+      severity: alert.severity,
+      tip: alert.suggestedAction,
+      items: [],
+    };
+    if (SEVERITY_RANK[alert.severity] < SEVERITY_RANK[group.severity])
+      group.severity = alert.severity;
+    group.items.push(alert);
+    groups.set(key, group);
+  }
+  const list = [...groups.values()];
+  for (const group of list) {
+    group.items.sort((x, y) => SEVERITY_RANK[x.severity] - SEVERITY_RANK[y.severity]);
+  }
+  return list.sort((x, y) => SEVERITY_RANK[x.severity] - SEVERITY_RANK[y.severity]);
+}
+
+/** «El evento va 90% por debajo del ritmo esperado.» → «90% por debajo del ritmo esperado». */
+function alertDatum(alert: MetricsAlert): string {
+  const text = alert.explanation.replace(/^El evento va /, '').replace(/\.$/, '');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function alertShortAction(alert: MetricsAlert): string {
+  if (alert.entityType === 'event') return 'Abrir';
+  if (alert.entityType === 'order' || alert.domain === 'orders') return 'Ver';
+  return 'Revisar';
+}
+
 function Alertas({ data }: { data: DashboardData }) {
+  const { role } = useSession();
   const [filter, setFilter] = useState<AlertFilter>('all');
-  // En el teléfono se enseñan dos alertas; el resto, a un toque.
+  // Se enseñan los primeros renglones; el resto, a un toque.
   const [all, setAll] = useState(false);
   const payload = data.alerts.data;
   const alerts = useMemo(
@@ -565,6 +670,19 @@ function Alertas({ data }: { data: DashboardData }) {
   );
   // Se cuenta sobre la misma lista que se muestra, no sobre un total aparte del API (daba «5 críticas» con 6 filas).
   const counts = useMemo(() => (payload ? countAlerts(payload.alerts) : null), [payload]);
+  // Los renglones visibles se recortan antes de agrupar: el título del grupo cuenta todas las de su tipo.
+  const groups = useMemo(() => {
+    const full = groupAlerts(alerts);
+    if (all) return full.map((group) => ({ ...group, total: group.items.length }));
+    let left = VISIBLE_ALERT_ROWS;
+    const shown: (AlertGroup & { total: number })[] = [];
+    for (const group of full) {
+      if (left <= 0) break;
+      shown.push({ ...group, items: group.items.slice(0, left), total: group.items.length });
+      left -= group.items.length;
+    }
+    return shown;
+  }, [alerts, all]);
   if (payload && payload.alerts.length === 0) {
     return (
       <div className={styles.panelHead} style={{ marginBottom: 0 }}>
@@ -605,36 +723,52 @@ function Alertas({ data }: { data: DashboardData }) {
         </p>
       ) : null}
       {alerts.length > 0 ? (
-        <ul className={own.alerts} data-all={all || undefined}>
-          {alerts.map((alert) => (
-            <li
-              key={alert.id}
-              className={
-                alert.severity === 'critical'
-                  ? own.alertCritical
-                  : alert.severity === 'warning'
-                    ? own.alertWarn
-                    : own.alert
-              }
-            >
-              <p className={styles.rowMeta}>
-                {severityLabel(alert.severity)} · {formatRelative(alert.detectedAt)}
-              </p>
-              <p className={styles.rowTitle}>{alert.title}</p>
-              <p className={styles.quiet}>{alert.explanation}</p>
-              {/* La sugerencia es texto; la acción es un botón que abre lo que hay que mover (revisión r12:
-                  «la alerta crítica es un párrafo con una flecha»). */}
-              {alert.suggestedAction ? (
-                <p className={own.alertTip}>{alert.suggestedAction}</p>
-              ) : null}
-              <Link href={alertActionHref(alert)} className={own.alertAction}>
-                {alertActionLabel(alert)}
-              </Link>
-            </li>
+        <div className={own.alertGroups}>
+          {groups.map((group) => (
+            <section key={group.key} className={own.alertGroup} aria-label={group.title}>
+              <div className={own.alertGroupHead}>
+                <span
+                  className={
+                    group.severity === 'critical'
+                      ? own.dotCritical
+                      : group.severity === 'warning'
+                        ? own.dotWarn
+                        : own.dotInfo
+                  }
+                  aria-hidden="true"
+                />
+                <h3 className={own.alertGroupTitle}>{group.title}</h3>
+                <span className={own.alertGroupCount}>
+                  {formatCount(group.total)} {group.total === 1 ? 'alerta' : 'alertas'}
+                </span>
+                {group.tip ? <p className={own.alertTip}>{group.tip}</p> : null}
+              </div>
+              <ul className={own.alertRows}>
+                {group.items.map((alert) => (
+                  <li key={alert.id} className={own.alertRow}>
+                    <div className={own.alertRowMain}>
+                      <strong className={own.alertRowName}>
+                        {alert.entityLabel ?? alert.title.split(' — ')[1] ?? alert.title}
+                      </strong>
+                      <span className={own.alertRowDatum}>{alertDatum(alert)}</span>
+                    </div>
+                    {canVisit(role, alertActionHref(alert)) ? (
+                      <Link
+                        href={alertActionHref(alert)}
+                        className={own.alertRowAction}
+                        aria-label={`${alertActionLabel(alert)}: ${alert.entityLabel ?? alert.title}`}
+                      >
+                        {alertShortAction(alert)}
+                      </Link>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       ) : null}
-      {alerts.length > 1 && !all ? (
+      {alerts.length > VISIBLE_ALERT_ROWS && !all ? (
         <button type="button" className={own.moreAlerts} onClick={() => setAll(true)}>
           Ver las {formatCount(alerts.length)} alertas
         </button>
@@ -644,6 +778,7 @@ function Alertas({ data }: { data: DashboardData }) {
 }
 
 function Ritmo({ data }: { data: DashboardData }) {
+  const { role } = useSession();
   const payload = data.salesPace.data;
   const summary = paceSummary(payload, 6);
   return (
@@ -660,9 +795,11 @@ function Ritmo({ data }: { data: DashboardData }) {
             </p>
           ) : null}
         </div>
-        <Link href="/events" className={styles.panelLink}>
-          Ver eventos
-        </Link>
+        {canVisit(role, '/events') ? (
+          <Link href="/events" className={styles.panelLink}>
+            Ver eventos
+          </Link>
+        ) : null}
       </div>
       {data.salesPace.isPending && !payload ? (
         <div className={styles.skeleton} style={{ height: 440 }} aria-label="Cargando ritmo" />
@@ -683,7 +820,7 @@ function Ritmo({ data }: { data: DashboardData }) {
             const deviation = paceDeviation(row);
             return (
               <div key={row.eventId} role="listitem" className={own.paceItem}>
-                <Link href={`/events/${row.eventId}`} className={own.paceRow}>
+                <Open href={`/events/${row.eventId}`} role={role} className={own.paceRow}>
                   <span className={own.paceMain}>
                     <span className={styles.rowTitle}>{row.title}</span>
                     <span className={styles.rowMeta}>
@@ -712,13 +849,13 @@ function Ritmo({ data }: { data: DashboardData }) {
                       {formatSignedPercent(deviation / 100, 0)} vs ritmo
                     </span>
                   </span>
-                </Link>
+                </Open>
               </div>
             );
           })}
         </div>
       ) : null}
-      {summary.total > 2 ? (
+      {summary.total > 2 && canVisit(role, '/events') ? (
         <Link
           href="/events"
           className={`${styles.panelLink} ${own.paceMore}`}
@@ -732,12 +869,13 @@ function Ritmo({ data }: { data: DashboardData }) {
 }
 
 function Actividad({ data }: { data: DashboardData }) {
+  const { role } = useSession();
   const overview = data.overview.data;
   const orders = recentOrders(overview, 7);
   if (!overview && !data.overview.isPending) {
     return (
       <>
-        <h2 className={styles.panelTitle}>Ventas recientes</h2>
+        <h2 className={styles.panelTitle}>Órdenes recientes</h2>
         <p className={styles.quiet}>El detalle de órdenes no está disponible para tu rol.</p>
       </>
     );
@@ -745,13 +883,15 @@ function Actividad({ data }: { data: DashboardData }) {
   return (
     <>
       <div className={styles.panelHead}>
-        <h2 className={styles.panelTitle}>Ventas recientes</h2>
-        <Link href="/orders" className={styles.panelLink}>
-          Ver órdenes
-        </Link>
+        <h2 className={styles.panelTitle}>Órdenes recientes</h2>
+        {canVisit(role, '/orders') ? (
+          <Link href="/orders" className={styles.panelLink}>
+            Ver órdenes
+          </Link>
+        ) : null}
       </div>
       {data.overview.isPending && !overview ? (
-        <div className={styles.skeleton} style={{ height: 200 }} aria-label="Cargando ventas" />
+        <div className={styles.skeleton} style={{ height: 200 }} aria-label="Cargando órdenes" />
       ) : null}
       {overview && orders.length === 0 ? (
         <p className={styles.quiet}>Todavía no hay órdenes.</p>

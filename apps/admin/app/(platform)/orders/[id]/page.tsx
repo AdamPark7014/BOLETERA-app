@@ -12,13 +12,13 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Field, Money, ParameterCard, TicketButton } from '@boletera/ui';
+import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
 import { NotFound } from '../../events/_ticket/NotFound';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
-import { Param, SheetSelect } from '../../events/_ticket/controls';
+import { SheetSelect } from '../../events/_ticket/controls';
 import styles from '../../events/_ticket/frame.module.scss';
 import { formatCount, formatWhen } from '../../events/_ticket/read';
 import bt from '../_bt/bt.module.scss';
@@ -231,6 +231,9 @@ function OrderView({
   const [actionError, setActionError] = useState<string | null>(null);
 
   const currency = (order.currency || 'MXN').toUpperCase();
+  /** En pesos va sin el «MXN» en cada renglón (el título de la sección ya lo dice); otra moneda sí lleva su código. */
+  const money = (value: string | number | null | undefined, code: string = currency) =>
+    code === 'MXN' ? formatTicketAmount(toNumber(value)) : formatMoney(value, code);
   const meta = orderStatusMeta(order.status);
   const settlement = checkSettlement(order.totalAmount, order.payment, order.currency);
   const tickets = order.items.flatMap((i) => i.tickets);
@@ -253,6 +256,12 @@ function OrderView({
 
   /** Lo que aún se le debe al cliente si la orden quedó en reembolso obligado. */
   const owedToCustomer = Math.max((settlement.settled ?? 0) - refundedTotal, 0);
+  /** Lo que todavía se puede devolver: lo cobrado menos lo ya devuelto y lo que está por cerrar (como lo cuenta el API). */
+  const openRefundsTotal = openRefunds.reduce((s, r) => s + toNumber(r.amount), 0);
+  const refundable = Math.max(
+    (settlement.settled ?? toNumber(order.totalAmount)) - refundedTotal - openRefundsTotal,
+    0
+  );
   const affiliateRef =
     typeof order.posOps?.affiliateRef === 'string' ? order.posOps.affiliateRef : null;
   const canRefund =
@@ -260,18 +269,42 @@ function OrderView({
     order.status === 'PARTIALLY_REFUNDED' ||
     order.status === 'PENDING_REFUND';
 
+  /** El correo es la acción de siempre solo si hay boletos que reenviar; en una orden cerrada es secundaria. */
+  const mainIsResend = ['COMPLETED', 'PARTIALLY_REFUNDED', 'PENDING'].includes(order.status);
+
   function begin(key: string) {
     setBusy(key);
     setActionError(null);
     setNotice(null);
   }
 
-  async function requestRefund() {
-    const amount = refundAmount.trim() ? Number(refundAmount) : undefined;
+  /** Revisa el monto antes de pedir la confirmación: un dato inválido se dice aquí y no tras confirmar. */
+  function refundInputProblem(): string | null {
+    const amount = refundAmount.trim() ? Number(refundAmount.replace(/[$,\s]/g, '')) : undefined;
     if (amount !== undefined && (!Number.isFinite(amount) || amount <= 0)) {
-      setActionError('El monto a reembolsar debe ser un número mayor que cero.');
+      return 'El monto a reembolsar debe ser un número mayor que cero.';
+    }
+    if (amount !== undefined && amount - refundable > 0.009) {
+      return `Se pidió devolver ${formatMoney(amount, currency)} y solo quedan ${formatMoney(refundable, currency)} por devolver de esta orden.`;
+    }
+    if (refundable <= 0.009) return 'Ya no queda nada por devolver en esta orden.';
+    return null;
+  }
+
+  function prepareRefund() {
+    const problem = refundInputProblem();
+    setNotice(null);
+    setActionError(problem);
+    setConfirmRefund(problem === null);
+  }
+
+  async function requestRefund() {
+    const problem = refundInputProblem();
+    if (problem) {
+      setActionError(problem);
       return;
     }
+    const amount = refundAmount.trim() ? Number(refundAmount.replace(/[$,\s]/g, '')) : undefined;
     begin('refund');
     setNextStep(null);
     try {
@@ -427,42 +460,41 @@ function OrderView({
         </p>
       ) : null}
 
-      <div className={styles.stack}>
-        <Param name="Estado">
-          <ParameterCard name="Estado" value={meta.label} effect={meta.hint} />
-        </Param>
-        <Param name="Comprador">
-          <ParameterCard
-            name="Comprador"
-            value={order.buyerName || 'Sin nombre'}
-            effect={[order.buyerEmail || 'Sin correo', order.buyerPhone]
-              .filter(Boolean)
-              .join(' · ')}
-          />
-        </Param>
-        <Param name="Evento">
-          <ParameterCard
-            name="Evento"
-            value={order.event.title}
-            effect={[
-              `Canal ${channelWord(order.channel)}`,
-              affiliateRef ? `Ref. afiliado ${affiliateRef}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          />
-        </Param>
-        <Param name="Creada">
-          <ParameterCard name="Creada" value={formatWhen(order.createdAt)} />
-        </Param>
-      </div>
-
-      <div className={bt.block}>
-        <p className={styles.rowTitle}>Acciones</p>
-        <div className={bt.actions}>
-          <TicketButton variant="primary" disabled={busy !== null} onClick={() => void resend()}>
+      <div className={bt.summary}>
+        <div className={bt.summaryCell}>
+          <p className={bt.summaryLabel}>Estado</p>
+          <p className={`${bt.summaryValue} ${bt[`tone_${meta.tone}`] ?? ''}`}>{meta.label}</p>
+          <p className={bt.summaryHint}>{meta.hint}</p>
+        </div>
+        <div className={bt.summaryCell}>
+          <p className={bt.summaryLabel}>Total de la orden · {currency}</p>
+          <p className={`${bt.summaryValue} ${bt.summaryMoney}`}>{money(order.totalAmount)}</p>
+          <p className={bt.summaryHint}>
+            {settlement.settled === null
+              ? 'Sin pago registrado'
+              : `Cobrado ${money(settlement.settled, settlement.currency)}`}
+            {refundedTotal > 0 ? ` · devuelto ${money(refundedTotal)}` : ''}
+          </p>
+        </div>
+        <div className={bt.summaryActions}>
+          <TicketButton
+            variant={mainIsResend ? 'primary' : 'secondary'}
+            disabled={busy !== null}
+            onClick={() => void resend()}
+          >
             {busy === 'resend' ? 'Reenviando' : 'Reenviar correo'}
           </TicketButton>
+          {canRefund ? (
+            <TicketButton
+              variant="secondary"
+              disabled={busy !== null}
+              onClick={() =>
+                document.getElementById('reembolsos')?.scrollIntoView({ behavior: 'smooth' })
+              }
+            >
+              Reembolsar
+            </TicketButton>
+          ) : null}
           {order.status === 'PENDING' ? (
             confirmCancel ? (
               <>
@@ -496,298 +528,381 @@ function OrderView({
         </div>
       </div>
 
-      <div className={bt.block}>
-        <p className={styles.rowTitle}>Dinero</p>
-        <Money
-          label="Total de la orden"
-          amount={toNumber(order.totalAmount)}
-          currency
-          lines={moneyLines}
-        />
-        <div className={styles.rows}>
-          <div className={bt.pair}>
-            <p className={bt.pairLabel}>Cobrado (liquidado por la pasarela)</p>
-            <p className={bt.pairValue}>
-              {settlement.settled === null
-                ? 'Sin pago registrado'
-                : formatMoney(settlement.settled, settlement.currency)}
-            </p>
-          </div>
-          {settlement.mismatch ? (
-            <div className={bt.pair}>
-              <p className={bt.pairLabel}>Diferencia</p>
-              <p className={`${bt.pairValue} ${styles.danger}`}>
-                {formatMoneyDelta(settlement.difference, settlement.currency)}
-              </p>
-            </div>
-          ) : null}
-          {refundedTotal > 0 ? (
-            <div className={bt.pair}>
-              <p className={bt.pairLabel}>Reembolsado (completado)</p>
-              <p className={`${bt.pairValue} ${styles.out}`}>
-                −{formatMoney(refundedTotal, settlement.currency)}
-              </p>
-            </div>
-          ) : null}
-          {toNumber(order.commissionAmount) > 0 ? (
-            <div className={bt.pair}>
-              <p className={bt.pairLabel}>Comisión de la plataforma</p>
-              <p className={bt.pairValue}>{formatMoney(order.commissionAmount, currency)}</p>
-            </div>
-          ) : null}
-          <div className={bt.pair}>
-            <p className={bt.pairLabel}>Boletos emitidos</p>
-            <p className={bt.pairValue}>
-              {formatCount(issued)} de {formatCount(tickets.length)}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className={bt.block}>
-        <p className={styles.rowTitle}>Pago</p>
-        {order.payment ? (
-          <div className={styles.rows}>
-            <div className={bt.pair}>
-              <p className={bt.pairLabel}>Pasarela</p>
-              <p className={bt.pairValue}>{paymentGatewayWord(order.payment.gateway)}</p>
-            </div>
-            <div className={bt.pair}>
-              <p className={bt.pairLabel}>Estado</p>
-              <p className={bt.pairValue}>{paymentStatusWord(order.payment.status)}</p>
-            </div>
-            <div className={bt.pair}>
-              <p className={bt.pairLabel}>Método</p>
-              <p className={bt.pairValue}>{paymentMethod}</p>
-            </div>
-            <div className={bt.pair}>
-              <p className={bt.pairLabel}>Referencia</p>
-              <p className={`${bt.pairValue} ${styles.mono}`}>{order.payment.externalId ?? '—'}</p>
-            </div>
-            <div className={bt.pair}>
-              <p className={bt.pairLabel}>Liquidado</p>
-              <p className={bt.pairValue}>{formatWhen(order.payment.processedAt)}</p>
-            </div>
-            {order.payment.errorMessage ? (
+      <div className={bt.ficha}>
+        <div className={bt.col}>
+          <div className={bt.block}>
+            <p className={styles.rowTitle}>Comprador y evento</p>
+            <div className={styles.rows}>
               <div className={bt.pair}>
-                <p className={bt.pairLabel}>Error de la pasarela</p>
-                <p className={`${bt.pairValue} ${styles.danger}`}>{order.payment.errorMessage}</p>
+                <p className={bt.pairLabel}>Comprador</p>
+                <p className={bt.pairValue}>{order.buyerName || 'Sin nombre'}</p>
               </div>
-            ) : null}
-          </div>
-        ) : (
-          <p className={styles.quiet}>
-            No hay registro de pago para esta orden
-            {order.paymentMethod ? ` (método declarado: ${order.paymentMethod})` : ''}. Si el
-            cliente asegura haber pagado, revisa la conciliación SPEI antes de reembolsar.
-          </p>
-        )}
-      </div>
-
-      <div className={bt.block}>
-        <p className={styles.rowTitle}>Línea de tiempo</p>
-        <ol className={styles.rows}>
-          {timeline.map((step) => (
-            <li key={step.key} className={styles.row}>
-              <div className={styles.rowMain}>
-                <p className={styles.rowTitle}>{step.label}</p>
-                <p className={styles.rowMeta}>
-                  {[step.at ? formatWhen(step.at) : null, step.detail]
-                    .filter(Boolean)
-                    .join(' · ') || '—'}
-                </p>
+              <div className={bt.pair}>
+                <p className={bt.pairLabel}>Correo</p>
+                <p className={bt.pairValue}>{order.buyerEmail || 'Sin correo'}</p>
               </div>
-              <span />
-              <p
-                className={
-                  step.state === 'failed'
-                    ? styles.danger
-                    : step.state === 'done'
-                      ? styles.quiet
-                      : styles.tertiary
-                }
-              >
-                {STEP_LABEL[step.state]}
-              </p>
-            </li>
-          ))}
-        </ol>
-      </div>
-
-      <div className={bt.block} id="reembolsos">
-        <p className={styles.rowTitle}>Reembolsos</p>
-        <p className={styles.quiet}>
-          Dos pasos. Paso 1: registrar la solicitud aquí. Paso 2: ejecutarla en el portal Banorte y
-          marcarla como completada. En producción la pasarela no reembolsa por API: sin el paso 2 el
-          dinero no sale.
-        </p>
-
-        {canRefund ? (
-          <div className={styles.stack}>
-            <Field
-              label="Monto"
-              kind="money"
-              hint="Vacío = total liquidado."
-              placeholder={
-                settlement.settled !== null ? String(settlement.settled) : order.totalAmount
-              }
-              value={refundAmount}
-              onChange={(e) => setRefundAmount(e.target.value)}
-            />
-            <div>
-              <p className={bt.filterLabel}>Motivo</p>
-              <SheetSelect
-                label="Motivo"
-                value={refundReason}
-                placeholder="Motivo"
-                options={REFUND_REASON_OPTIONS}
-                onChange={setRefundReason}
-              />
-            </div>
-            <Field
-              label="Nota interna"
-              hint="Opcional."
-              value={refundNotes}
-              onChange={(e) => setRefundNotes(e.target.value)}
-            />
-            <div className={bt.actions}>
-              {confirmRefund ? (
-                <>
-                  <TicketButton
-                    variant="secondary"
-                    disabled={busy !== null}
-                    onClick={() => {
-                      setConfirmRefund(false);
-                      void requestRefund();
-                    }}
-                  >
-                    {busy === 'refund' ? 'Registrando' : 'Confirmar reembolso'}
-                  </TicketButton>
-                  <TicketButton
-                    variant="ghost"
-                    disabled={busy !== null}
-                    onClick={() => setConfirmRefund(false)}
-                  >
-                    Cancelar
-                  </TicketButton>
-                </>
-              ) : (
-                <TicketButton
-                  variant="secondary"
-                  disabled={busy !== null}
-                  onClick={() => setConfirmRefund(true)}
-                >
-                  Registrar reembolso
-                </TicketButton>
-              )}
+              {order.buyerPhone ? (
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Teléfono</p>
+                  <p className={bt.pairValue}>{order.buyerPhone}</p>
+                </div>
+              ) : null}
+              <div className={bt.pair}>
+                <p className={bt.pairLabel}>Evento</p>
+                <p className={bt.pairValue}>{order.event.title}</p>
+              </div>
+              <div className={bt.pair}>
+                <p className={bt.pairLabel}>Canal</p>
+                <p className={bt.pairValue}>{channelWord(order.channel)}</p>
+              </div>
+              {affiliateRef ? (
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Ref. afiliado</p>
+                  <p className={bt.pairValue}>{affiliateRef}</p>
+                </div>
+              ) : null}
+              <div className={bt.pair}>
+                <p className={bt.pairLabel}>Creada</p>
+                <p className={bt.pairValue}>{formatWhen(order.createdAt)}</p>
+              </div>
             </div>
           </div>
-        ) : null}
 
-        {nextStep ? <p className={styles.quiet}>Siguiente paso: {nextStep}</p> : null}
-
-        {order.refunds.length === 0 ? (
-          <p className={styles.quiet}>Sin reembolsos registrados para esta orden.</p>
-        ) : (
-          <ul className={styles.rows}>
-            {order.refunds.map((r) => {
-              const rmeta = refundStatusMeta(r.status);
-              const open = isRefundOpen(r.status);
-              return (
-                <li key={r.id} className={styles.stack}>
-                  <div className={styles.row}>
-                    <div className={styles.rowMain}>
-                      <p className={styles.rowTitle}>
-                        {rmeta.label} · {refundReasonWord(r.reason)}
-                      </p>
-                      <p className={styles.rowMeta}>
-                        {[
-                          `Solicitado ${formatWhen(r.requestedAt)}${r.requestedBy ? ` por ${r.requestedBy}` : ''}`,
-                          r.processedAt
-                            ? `cerrado ${formatWhen(r.processedAt)}${r.processedBy ? ` por ${r.processedBy}` : ''}`
-                            : null,
-                          r.notes ? `Nota: ${r.notes}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                      <p className={styles.rowMeta}>{rmeta.hint}</p>
-                      {r.payoutClabe ? (
-                        <p className={styles.rowMeta}>
-                          Cuenta del cliente:{' '}
-                          <span className={styles.mono}>
-                            {seesFullClabe ? r.payoutClabe : maskClabe(r.payoutClabe)}
-                          </span>
-                          {r.payoutAccountHolder ? ` · ${r.payoutAccountHolder}` : ''}
-                          {r.payoutClabeAt ? ` · registrada ${formatWhen(r.payoutClabeAt)}` : ''}
-                          {seesFullClabe ? '' : ' · Finanzas ve la CLABE completa'}
-                        </p>
-                      ) : null}
-                    </div>
-                    <span />
-                    <p className={`${styles.figure} ${styles.out}`}>
-                      {formatMoney(r.amount, currency)}
+          <div className={bt.block}>
+            <p className={styles.rowTitle}>Línea de tiempo</p>
+            <ol className={styles.rows}>
+              {timeline.map((step) => (
+                <li key={step.key} className={styles.row}>
+                  <div className={styles.rowMain}>
+                    <p className={styles.rowTitle}>{step.label}</p>
+                    <p className={styles.rowMeta}>
+                      {[step.at ? formatWhen(step.at) : null, step.detail]
+                        .filter(Boolean)
+                        .join(' · ') || '—'}
                     </p>
                   </div>
-                  {open ? (
-                    <div className={styles.stack}>
-                      <Field
-                        label="Referencia Banorte"
-                        hint="Opcional, pero ayuda a conciliar."
-                        value={references[r.id] ?? ''}
-                        onChange={(e) =>
-                          setReferences((current) => ({ ...current, [r.id]: e.target.value }))
-                        }
-                      />
-                      <div className={bt.actions}>
-                        <TicketButton
-                          variant="secondary"
-                          disabled={busy !== null}
-                          onClick={() => void completeRefund(r.id)}
-                        >
-                          {busy === r.id ? 'Cerrando' : 'Paso 2 · Marcar pagado en Banorte'}
-                        </TicketButton>
-                      </div>
-                    </div>
-                  ) : null}
+                  <span />
+                  <p
+                    className={
+                      step.state === 'failed'
+                        ? styles.danger
+                        : step.state === 'done'
+                          ? styles.quiet
+                          : styles.tertiary
+                    }
+                  >
+                    {STEP_LABEL[step.state]}
+                  </p>
                 </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+              ))}
+            </ol>
+          </div>
 
-      <div className={bt.block}>
-        <p className={styles.rowTitle}>Boletos · {formatCount(tickets.length)}</p>
-        {tickets.length === 0 ? (
-          <p className={styles.quiet}>
-            Esta orden no tiene boletos emitidos.
-            {order.status === 'PENDING_REFUND'
-              ? ' Ese es justamente el motivo del reembolso obligado.'
-              : ''}
-          </p>
-        ) : (
-          <ul className={styles.rows}>
-            {tickets.map((t) => (
-              <li key={t.id} className={styles.row}>
-                <div className={styles.rowMain}>
-                  <p className={styles.mono}>{t.code}</p>
-                  <p className={styles.rowMeta}>
-                    {[
-                      t.section,
-                      t.row && `Fila ${t.row}`,
-                      t.seatNumber && `Asiento ${t.seatNumber}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || 'General'}
+          <div className={bt.block}>
+            <p className={styles.rowTitle}>
+              Boletos · {formatCount(tickets.length)}
+              {tickets.length > 0 ? ` (${formatCount(issued)} emitidos)` : ''}
+            </p>
+            {tickets.length === 0 ? (
+              <p className={styles.quiet}>
+                Esta orden no tiene boletos emitidos.
+                {order.status === 'PENDING_REFUND'
+                  ? ' Ese es justamente el motivo del reembolso obligado.'
+                  : order.status === 'REFUNDED'
+                    ? ' Se anularon con el reembolso y los lugares quedaron libres.'
+                    : ''}
+              </p>
+            ) : (
+              <ul className={styles.rows}>
+                {tickets.map((t) => (
+                  <li key={t.id} className={styles.row}>
+                    <div className={styles.rowMain}>
+                      <p className={styles.mono}>{t.code}</p>
+                      <p className={styles.rowMeta}>
+                        {[
+                          t.section,
+                          t.row && `Fila ${t.row}`,
+                          t.seatNumber && `Asiento ${t.seatNumber}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || 'General'}
+                      </p>
+                    </div>
+                    <span />
+                    <p className={styles.quiet}>{ticketStatusWord(t.status)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        <div className={bt.col}>
+          <div className={bt.block}>
+            <p className={styles.rowTitle}>Dinero · {currency}</p>
+            <div className={styles.rows}>
+              {moneyLines.map((line) => (
+                <div key={line.label} className={bt.pair}>
+                  <p className={bt.pairLabel}>{line.label}</p>
+                  <p className={bt.pairValue}>{money(line.amount)}</p>
+                </div>
+              ))}
+              <div className={`${bt.pair} ${bt.pairTotal}`}>
+                <p className={bt.pairLabel}>Total de la orden</p>
+                <p className={bt.pairValue}>{money(order.totalAmount)}</p>
+              </div>
+              <div className={bt.pair}>
+                <p className={bt.pairLabel}>Cobrado (liquidado por la pasarela)</p>
+                <p className={bt.pairValue}>
+                  {settlement.settled === null
+                    ? 'Sin pago registrado'
+                    : money(settlement.settled, settlement.currency)}
+                </p>
+              </div>
+              {settlement.mismatch ? (
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Diferencia</p>
+                  <p className={`${bt.pairValue} ${styles.danger}`}>
+                    {formatMoneyDelta(settlement.difference, settlement.currency)}
                   </p>
                 </div>
-                <span />
-                <p className={styles.quiet}>{ticketStatusWord(t.status)}</p>
-              </li>
-            ))}
-          </ul>
-        )}
+              ) : null}
+              {refundedTotal > 0 ? (
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Reembolsado (completado)</p>
+                  <p className={`${bt.pairValue} ${styles.out}`}>
+                    −{money(refundedTotal, settlement.currency)}
+                  </p>
+                </div>
+              ) : null}
+              {canRefund && refundedTotal > 0 ? (
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Aún se puede devolver</p>
+                  <p className={bt.pairValue}>{money(refundable)}</p>
+                </div>
+              ) : null}
+              {toNumber(order.commissionAmount) > 0 ? (
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Comisión de la plataforma</p>
+                  <p className={bt.pairValue}>{money(order.commissionAmount)}</p>
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className={bt.block}>
+            <p className={styles.rowTitle}>Pago</p>
+            {order.payment ? (
+              <div className={styles.rows}>
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Pasarela</p>
+                  <p className={bt.pairValue}>{paymentGatewayWord(order.payment.gateway)}</p>
+                </div>
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Estado</p>
+                  <p className={bt.pairValue}>{paymentStatusWord(order.payment.status)}</p>
+                </div>
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Método</p>
+                  <p className={bt.pairValue}>{paymentMethod}</p>
+                </div>
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Referencia</p>
+                  <p className={`${bt.pairValue} ${styles.mono}`}>
+                    {order.payment.externalId ?? '—'}
+                  </p>
+                </div>
+                <div className={bt.pair}>
+                  <p className={bt.pairLabel}>Liquidado</p>
+                  <p className={bt.pairValue}>{formatWhen(order.payment.processedAt)}</p>
+                </div>
+                {order.payment.errorMessage ? (
+                  <div className={bt.pair}>
+                    <p className={bt.pairLabel}>Error de la pasarela</p>
+                    <p className={`${bt.pairValue} ${styles.danger}`}>
+                      {order.payment.errorMessage}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <p className={styles.quiet}>
+                No hay registro de pago para esta orden
+                {order.paymentMethod ? ` (método declarado: ${order.paymentMethod})` : ''}. Si el
+                cliente asegura haber pagado, revisa la conciliación SPEI antes de reembolsar.
+              </p>
+            )}
+          </div>
+
+          <div className={bt.block} id="reembolsos">
+            <p className={styles.rowTitle}>Reembolsos</p>
+            {order.status === 'CANCELLED' || order.status === 'EXPIRED' ? (
+              <p className={styles.quiet}>
+                Esta orden se cerró antes de cobrarse, así que no hay nada que reembolsar.
+              </p>
+            ) : (
+              <p className={styles.quiet}>
+                Dos pasos. Paso 1: registrar la solicitud aquí. Paso 2: ejecutarla en el portal
+                Banorte y marcarla como completada. En producción la pasarela no reembolsa por API:
+                sin el paso 2 el dinero no sale.
+              </p>
+            )}
+
+            {canRefund ? (
+              <div className={styles.stack}>
+                <Field
+                  label="Monto"
+                  kind="money"
+                  hint={
+                    refundable > 0
+                      ? `Vacío = lo que falta por devolver (${money(refundable)}).`
+                      : 'Ya no queda nada por devolver en esta orden.'
+                  }
+                  placeholder={refundable.toFixed(2)}
+                  value={refundAmount}
+                  onChange={(e) => {
+                    setRefundAmount(e.target.value);
+                    setConfirmRefund(false);
+                  }}
+                />
+                <div>
+                  <p className={bt.filterLabel}>Motivo</p>
+                  <SheetSelect
+                    label="Motivo"
+                    value={refundReason}
+                    placeholder="Motivo"
+                    options={REFUND_REASON_OPTIONS}
+                    onChange={setRefundReason}
+                  />
+                </div>
+                <Field
+                  label="Nota interna"
+                  hint="Opcional."
+                  value={refundNotes}
+                  onChange={(e) => setRefundNotes(e.target.value)}
+                />
+                {confirmRefund ? (
+                  <p className={styles.quiet} role="status">
+                    {(() => {
+                      const typed = refundAmount.trim()
+                        ? Number(refundAmount.replace(/[$,\s]/g, ''))
+                        : null;
+                      const asked = typed != null && Number.isFinite(typed) ? typed : refundable;
+                      const total = asked >= refundable - 0.009;
+                      return `Se registrará un reembolso ${total ? 'del resto' : 'parcial'} de ${formatMoney(asked, currency)}${
+                        total
+                          ? ''
+                          : `; quedarán ${formatMoney(Math.max(refundable - asked, 0), currency)} por devolver`
+                      }.`;
+                    })()}
+                  </p>
+                ) : null}
+                <div className={bt.actions}>
+                  {confirmRefund ? (
+                    <>
+                      <TicketButton
+                        variant="secondary"
+                        disabled={busy !== null}
+                        onClick={() => {
+                          setConfirmRefund(false);
+                          void requestRefund();
+                        }}
+                      >
+                        {busy === 'refund' ? 'Registrando' : 'Confirmar reembolso'}
+                      </TicketButton>
+                      <TicketButton
+                        variant="ghost"
+                        disabled={busy !== null}
+                        onClick={() => setConfirmRefund(false)}
+                      >
+                        Cancelar
+                      </TicketButton>
+                    </>
+                  ) : (
+                    <TicketButton
+                      variant="secondary"
+                      disabled={busy !== null}
+                      onClick={prepareRefund}
+                    >
+                      Registrar reembolso
+                    </TicketButton>
+                  )}
+                </div>
+              </div>
+            ) : null}
+
+            {nextStep ? <p className={styles.quiet}>Siguiente paso: {nextStep}</p> : null}
+
+            {order.refunds.length === 0 ? (
+              <p className={styles.quiet}>Sin reembolsos registrados para esta orden.</p>
+            ) : (
+              <ul className={styles.rows}>
+                {order.refunds.map((r) => {
+                  const rmeta = refundStatusMeta(r.status);
+                  const open = isRefundOpen(r.status);
+                  return (
+                    <li key={r.id} className={styles.stack}>
+                      <div className={styles.row}>
+                        <div className={styles.rowMain}>
+                          <p className={styles.rowTitle}>
+                            {rmeta.label} · {refundReasonWord(r.reason)}
+                          </p>
+                          <p className={styles.rowMeta}>
+                            {[
+                              `Solicitado ${formatWhen(r.requestedAt)}${r.requestedBy ? ` por ${r.requestedBy}` : ''}`,
+                              r.processedAt
+                                ? `cerrado ${formatWhen(r.processedAt)}${r.processedBy ? ` por ${r.processedBy}` : ''}`
+                                : null,
+                              r.notes ? `Nota: ${r.notes}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                          <p className={styles.rowMeta}>{rmeta.hint}</p>
+                          {r.payoutClabe ? (
+                            <p className={styles.rowMeta}>
+                              Cuenta del cliente:{' '}
+                              <span className={styles.mono}>
+                                {seesFullClabe ? r.payoutClabe : maskClabe(r.payoutClabe)}
+                              </span>
+                              {r.payoutAccountHolder ? ` · ${r.payoutAccountHolder}` : ''}
+                              {r.payoutClabeAt
+                                ? ` · registrada ${formatWhen(r.payoutClabeAt)}`
+                                : ''}
+                              {seesFullClabe ? '' : ' · Finanzas ve la CLABE completa'}
+                            </p>
+                          ) : null}
+                        </div>
+                        <span />
+                        <p className={`${styles.figure} ${styles.out}`}>{money(r.amount)}</p>
+                      </div>
+                      {open ? (
+                        <div className={styles.stack}>
+                          <Field
+                            label="Referencia Banorte"
+                            hint="Opcional, pero ayuda a conciliar."
+                            value={references[r.id] ?? ''}
+                            onChange={(e) =>
+                              setReferences((current) => ({ ...current, [r.id]: e.target.value }))
+                            }
+                          />
+                          <div className={bt.actions}>
+                            <TicketButton
+                              variant="secondary"
+                              disabled={busy !== null}
+                              onClick={() => void completeRefund(r.id)}
+                            >
+                              {busy === r.id ? 'Cerrando' : 'Paso 2 · Marcar pagado en Banorte'}
+                            </TicketButton>
+                          </div>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
       </div>
 
       {actionError || notice ? (

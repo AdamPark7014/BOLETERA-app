@@ -25,7 +25,7 @@ const STATUS_LABEL: Record<EgressOverviewVenue['status'], string> = {
   ok: 'OK',
   warn: 'Alerta',
   critical: 'Crítico',
-  'no-network': 'Sin red',
+  'no-network': 'Sin pasillos',
   empty: 'Vacío',
 };
 
@@ -34,7 +34,7 @@ const FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'critical', label: 'Críticos' },
   { value: 'warn', label: 'Alertas' },
   { value: 'ok', label: 'OK' },
-  { value: 'no-network', label: 'Sin red' },
+  { value: 'no-network', label: 'Sin pasillos' },
   { value: 'empty', label: 'Vacíos' },
 ];
 
@@ -48,11 +48,20 @@ function venueMeta(venue: EgressOverviewVenue): string {
     venue.topBottleneckUtilization != null
       ? `Cuello ${Math.round(venue.topBottleneckUtilization * 100)}%${venue.topBottleneckKind ? ` · ${venue.topBottleneckKind}` : ''}`
       : null;
+  // Sin pasillos dibujados no hay tiempo de vaciado ni ruta que medir: no se imprimen rayas.
+  const clearance =
+    venue.clearanceMinutes != null && Number.isFinite(venue.clearanceMinutes)
+      ? `Vaciado ${decimal(venue.clearanceMinutes)} min`
+      : null;
+  const path =
+    venue.maxPathLength != null && Number.isFinite(venue.maxPathLength)
+      ? `Ruta máx. ${decimal(venue.maxPathLength, 0)}`
+      : null;
   return [
     `${formatCount(venue.sections)} secciones`,
     `${formatCount(venue.unreachable)} sin acceso`,
-    `Vaciado ${decimal(venue.clearanceMinutes)} min`,
-    `Ruta máx. ${decimal(venue.maxPathLength, 0)}`,
+    clearance,
+    path,
     bottleneck,
   ]
     .filter((part): part is string => part != null)
@@ -202,7 +211,7 @@ function EgressBody() {
           <p className={own.figure}>{formatCount(counts?.critical ?? null)}</p>
         </div>
         <div className={own.count}>
-          <p className={styles.rowMeta}>Sin red o vacío</p>
+          <p className={styles.rowMeta}>Sin pasillos o vacío</p>
           <p className={own.figure}>{formatCount(offline)}</p>
         </div>
       </div>

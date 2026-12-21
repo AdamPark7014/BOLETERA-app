@@ -1,6 +1,7 @@
 'use client';
 
 import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
+import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { ParameterCard } from '@boletera/ui';
 import { adminApi } from '@/lib/api';
@@ -8,6 +9,7 @@ import { AnonymousView, NoOrgView, useSession } from '../events/_shared/api-stat
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Param } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
+import own from './platform.module.scss';
 import { asRecord, formatCount, formatWhen, readNumber, readString } from '../events/_ticket/read';
 
 const CHECK: Record<string, string> = {
@@ -134,10 +136,17 @@ function PlataformaBody() {
           />
         </Param>
       </div>
-      <header className={styles.sectionHead}>
+      <header className={`${styles.sectionHead} ${own.healthHead}`}>
         <h2 className={styles.sectionTitle}>Salud</h2>
         <p className={styles.quiet}>
-          {generatedAt ? `Reconciliación · ${formatWhen(generatedAt)}` : 'Reconciliación.'}
+          {generatedAt
+            ? `Toda la plataforma · reconciliación del ${formatWhen(generatedAt)}`
+            : 'Toda la plataforma · reconciliación.'}
+        </p>
+        <p className={styles.quiet}>
+          <Link className={styles.link} href="/platform/health">
+            Ver la de mi organización
+          </Link>
         </p>
         {healthError ? (
           <p className={styles.danger} role="alert">

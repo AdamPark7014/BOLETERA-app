@@ -19,6 +19,9 @@ export type RefundRow = {
   processedBy: string | null;
   publicId: string;
   eventTitle: string | null;
+  buyerName: string | null;
+  requestedAt: string | null;
+  processedAt: string | null;
 };
 
 export type TransferRow = {
@@ -63,6 +66,11 @@ export function refundStatusLabel(value: string): string {
 
 export function transferStatusLabel(value: string): string {
   return TRANSFER_STATUS[value] ?? value;
+}
+
+/** Quién lo pidió o cerró: solo se nombra a quien tiene correo; un identificador interno no le dice nada a nadie. */
+export function actorLabel(value: string | null): string | null {
+  return value && value.includes('@') ? value : null;
 }
 
 export function businessDaysLabel(days: number): string {
@@ -116,6 +124,9 @@ export function readRefunds(raw: unknown): { rows: RefundRow[]; hasMore: boolean
       processedBy: readString(row.processedBy),
       publicId: readString(order.publicId) ?? id,
       eventTitle: readString(event.title),
+      buyerName: readString(order.buyerName) ?? readString(order.buyerEmail),
+      requestedAt: readString(row.requestedAt),
+      processedAt: readString(row.processedAt),
     });
   }
   return { rows, hasMore: body.hasMore === true };
