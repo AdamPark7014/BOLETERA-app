@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { BlackTicketRoot, V4Button, V4Skeleton, V4State } from '@boletera/ui';
 import { ApiError } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { getChannelHealth, getEventHub, type EventHub } from '@/lib/platform-api';
@@ -11,7 +12,6 @@ import { AdminFrame, useAdminFrame } from '../_ticket/AdminFrame';
 import { AgendaSection } from '../_ticket/AgendaSection';
 import { NotFound } from '../_ticket/NotFound';
 import { ChannelsSection } from '../_ticket/ChannelsSection';
-import { EventSection } from '../_ticket/EventSection';
 import { HistorySection } from '../_ticket/HistorySection';
 import { readHistory } from '../_ticket/history';
 import { ApartadosSection } from '../_ticket/ApartadosSection';
@@ -22,6 +22,7 @@ import { ZonesSection } from '../_ticket/ZonesSection';
 import { asRecord, formatWhen, readString, statusLabel } from '../_ticket/read';
 import { NumbersSection } from '../_ticket/NumbersSection';
 import { PromotersSection } from '../_ticket/PromotersSection';
+import { ResumenV5 } from '../_v5/ResumenV5';
 import styles from '../_ticket/frame.module.scss';
 
 export default function EventHubPage() {
@@ -95,21 +96,100 @@ function EventBody() {
     if ((missing || archived) && id) markEventMissing?.(id);
   }, [missing, archived, id, markEventMissing]);
 
-  if (session.status === 'anonymous') return <AnonymousView />;
-  if (session.status === 'no-org') return <NoOrgView />;
+  // El resumen del evento ya va en el lenguaje v5 (marco claro): sus estados también.
+  const esV5 = frame.section === 'evento';
+  if (session.status === 'anonymous') {
+    if (!esV5) return <AnonymousView />;
+    return (
+      <V4State
+        title="Necesitas iniciar sesión"
+        icon="lock-simple"
+        action={
+          <V4Button as={Link} href="/login" variant="primary">
+            Iniciar sesión
+          </V4Button>
+        }
+      >
+        No hay una sesión válida en este navegador, o la que había ya venció.
+      </V4State>
+    );
+  }
+  if (session.status === 'no-org') {
+    if (!esV5) return <NoOrgView />;
+    return (
+      <V4State title="Tu usuario no tiene organización asignada" icon="users">
+        Pide a un administrador que te invite a la organización correcta.
+      </V4State>
+    );
+  }
   if (missing) {
-    return <NotFound title="No encontramos este evento" href="/events" linkLabel="Ver eventos" />;
+    if (!esV5) {
+      return <NotFound title="No encontramos este evento" href="/events" linkLabel="Ver eventos" />;
+    }
+    return (
+      <V4State
+        title="No encontramos este evento"
+        icon="calendar-blank"
+        action={
+          <V4Button as={Link} href="/events" variant="primary">
+            Ver eventos
+          </V4Button>
+        }
+      >
+        Puede que se haya eliminado o que el enlace esté mal.
+      </V4State>
+    );
   }
   if (error) {
+    if (!esV5) {
+      return (
+        <ApiErrorView
+          error={error}
+          context="abrir el evento"
+          onRetry={() => setNonce((current) => current + 1)}
+        />
+      );
+    }
+    const sinPermiso = error instanceof ApiError && error.isForbidden && !error.isOrgDenied;
     return (
-      <ApiErrorView
-        error={error}
-        context="abrir el evento"
-        onRetry={() => setNonce((current) => current + 1)}
-      />
+      <V4State
+        kind="error"
+        title={sinPermiso ? 'Tu rol no puede abrir este evento' : 'No se pudo abrir el evento'}
+        icon={sinPermiso ? 'lock-simple' : 'warning'}
+        action={
+          sinPermiso ? (
+            <V4Button as={Link} href="/events" variant="secondary">
+              Ver eventos
+            </V4Button>
+          ) : (
+            <V4Button variant="primary" onClick={() => setNonce((current) => current + 1)}>
+              Reintentar
+            </V4Button>
+          )
+        }
+      >
+        {sinPermiso
+          ? 'Pide a un administrador el permiso para ver los eventos.'
+          : 'Revisa tu conexión e inténtalo de nuevo.'}
+      </V4State>
     );
   }
   if (loading || !hub || !token || !id) {
+    if (esV5) {
+      return (
+        <div
+          style={{ display: 'grid', gap: 20 }}
+          aria-busy="true"
+          aria-label="Cargando evento"
+          role="status"
+        >
+          <V4Skeleton height={20} radius={8} />
+          <V4Skeleton height={340} radius={30} />
+          <V4Skeleton height={48} radius={12} />
+          <V4Skeleton height={380} radius={22} />
+        </div>
+      );
+    }
     return (
       <div className={styles.stack} aria-busy="true" aria-label="Cargando evento">
         <div className={styles.skeleton} style={{ height: 72 }} />
@@ -186,10 +266,17 @@ function EventBody() {
         </div>
       );
     }
-    if (history) return <HistorySection event={hub.event} eventId={id} history={history} />;
-    return (
-      <EventSection event={hub.event} hub={hub} eventId={id} token={token} role={session.role} />
-    );
+    // El archivo del evento aún usa el sistema anterior: va en su propia isla oscura dentro del marco claro.
+    if (history) {
+      return (
+        <BlackTicketRoot density="admin">
+          <div style={{ background: '#0b0b0d', borderRadius: 22, padding: 24 }}>
+            <HistorySection event={hub.event} eventId={id} history={history} />
+          </div>
+        </BlackTicketRoot>
+      );
+    }
+    return <ResumenV5 event={hub.event} hub={hub} eventId={id} token={token} role={session.role} />;
   };
 
   // Cada sección menos el resumen dice de qué evento es: antes "Zonas y precios" no nombraba el evento.
