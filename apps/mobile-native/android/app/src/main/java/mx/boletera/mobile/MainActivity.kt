@@ -93,6 +93,7 @@ import mx.boletera.mobile.ui.v4.V4PerfilLogica
 import mx.boletera.mobile.ui.v4.V4PerfilScreen
 import mx.boletera.mobile.ui.v4.V4CartelDeReventa
 import mx.boletera.mobile.ui.v4.V4EntradaComprador
+import mx.boletera.mobile.ui.v4.V4EsperaScreen
 import mx.boletera.mobile.ui.v4.V4HojaDeTransferencia
 import mx.boletera.mobile.ui.v4.V4TransferenciasScreen
 import mx.boletera.mobile.ui.v4.V4ResultadoDePago
@@ -615,6 +616,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val mapaUi by vm.mapa.collectAsState()
                 val guardados by vm.guardados.collectAsState()
                 val puntosDeVenta by vm.puntos.collectAsState()
+                // Los eventos a cuya lista de espera se apuntó en esta visita: la ficha lo dice en lugar de ofrecer otra vez el botón.
+                val apuntadosEnEspera = remember { mutableStateListOf<String>() }
                 LaunchedEffect(slug) { vm.cargarEvento(slug) }
                 val ev = det.event
                 if (ev == null && det.cargando) {
@@ -662,9 +665,11 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             onEspera = { offer ->
                                 vm.unirseEspera(ev.id, offer.id) {
                                     val c = vm.cuenta.value
+                                    if (c.error == null && c.aviso != null && ev.id !in apuntadosEnEspera) apuntadosEnEspera.add(ev.id)
                                     Toast.makeText(ctx, c.aviso ?: c.error ?: "Listo.", Toast.LENGTH_LONG).show()
                                 }
                             },
+                            esperaUnida = ev.id in apuntadosEnEspera,
                             onPuntosVenta = { nav.navigate("puntos") },
                             onArtista = { nav.navigate("artista/$it") },
                             // Cambia de fecha sin apilar fichas: «volver» regresa a la cartelera.
@@ -996,7 +1001,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val token = entry.arguments?.getString("token").orEmpty()
                 val w by vm.waitlist.collectAsState()
                 LaunchedEffect(token) { vm.abrirEspera(token) }
-                WaitlistClaimScreen(
+                V4EsperaScreen(
                     claim = w.claim,
                     cargando = w.cargando,
                     falla = w.falla,
@@ -1015,6 +1020,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onReintentar = { vm.abrirEspera(token) },
                     onVerCartelera = { irATab(Tab.Inicio.route) },
                     onVolver = { if (!nav.popBackStack()) irATab(Tab.Inicio.route) },
+                    // Con el turno vencido, la reventa de ese mismo evento es la salida.
+                    onVerReventa = w.claim?.takeIf { !it.eventId.isNullOrBlank() }?.let { c ->
+                        { nav.navigate("reventa?evento=${Uri.encode(c.eventTitle.orEmpty())}&eventoId=${Uri.encode(c.eventId.orEmpty())}") }
+                    },
                 )
             }
             composable(

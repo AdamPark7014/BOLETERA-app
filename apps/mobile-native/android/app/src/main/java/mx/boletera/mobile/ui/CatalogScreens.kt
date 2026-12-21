@@ -128,6 +128,8 @@ fun EventDetailScreen(
     /** `seatIds` va lleno cuando el comprador eligió asientos en el mapa (entonces `qty` es su cantidad). */
     onApartar: (offer: OfferCard, qty: Int, accessCode: String, best: Boolean, seatIds: List<String>) -> Unit,
     onEspera: (OfferCard) -> Unit,
+    /** Ya quedó apuntado en la lista de espera de este evento (la ficha lo dice en lugar de «Agotado»). */
+    esperaUnida: Boolean = false,
     onPuntosVenta: () -> Unit = {},
     /** Abre la página del artista (slug). */
     onArtista: (slug: String) -> Unit = {},
@@ -577,6 +579,7 @@ fun EventDetailScreen(
                 onEspera = {
                     event.offers.firstOrNull()?.let(onEspera) ?: onEspera(OfferCard("", "General", null, 0.0, 0.0, 0, false))
                 },
+                esperaUnida = esperaUnida,
                 hay3D = hay3D,
                 en3D = vista3D,
                 onEn3D = { elegida3D = it },

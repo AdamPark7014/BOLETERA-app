@@ -131,6 +131,8 @@ fun V4FichaEvento(
     seguirRecinto: (@Composable () -> Unit)?,
     /** Evento sin mapa del recinto: las zonas y la cantidad (las piezas de siempre) van en «Elige tu zona» en lugar del plano. */
     contenidoSinMapa: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Ya está en la lista de espera de este evento: en lugar de «Agotado» se dice que quedó apuntado (maqueta 87). */
+    esperaUnida: Boolean = false,
 ) {
     val matiz = rememberMatizDelEvento(event.arte, event.image)
     val escala = escalaDeLetra().coerceIn(1f, 1.3f)
@@ -186,7 +188,7 @@ fun V4FichaEvento(
 
                     when {
                         agotado && avisoVentaProxima != null -> avisoVentaProxima()
-                        agotado -> V4Agotado(onEspera)
+                        agotado -> if (esperaUnida) V4EsperaUnida() else V4Agotado(onEspera)
                         contenidoSinMapa != null -> V4EligeTuZona(contenidoSinMapa)
                         else -> V4EligeTuLugar(
                             niveles = niveles,
@@ -198,7 +200,7 @@ fun V4FichaEvento(
                         )
                     }
 
-                    if (event.allowResale) V4Reventa(onReventa)
+                    if (event.allowResale) V4TarjetaDeReventa(onReventa)
 
                     V4MasDelEvento(event, hayPuntosVenta, onPuntosVenta, onArtista, onWhatsapp)
 
@@ -603,29 +605,59 @@ private fun colorDeRampa(tinte: V4Tinte, posicion: Float): Color {
 private fun V4Agotado(onEspera: () -> Unit) {
     val c = LocalV4.current
     V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
-        Text("Agotado", color = c.tx, style = V4Letra.Section)
-        Text(
-            "Únete a la lista de espera y te avisamos si se libera un boleto.",
-            color = c.tx2,
-            style = V4Letra.Body,
-            modifier = Modifier.padding(top = 6.dp, bottom = 16.dp),
-        )
-        V4Boton("Lista de espera", onEspera)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+            V4PastillaDeGlifo(V4Gl.HourglassHighFill, c.warnBg, c.warn)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Agotado", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+                Text("Únete a la lista de espera y te avisamos si se libera un boleto.", color = c.tx2, style = V4Letra.Body)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        V4Boton("Lista de espera", onEspera, icono = V4Gl.BellFill)
     }
 }
 
+/** Ya quedó en la lista de espera (maqueta 87): lo dice y qué sigue; sin botón, no hay nada más que hacer. */
 @Composable
-private fun V4Reventa(onReventa: () -> Unit) {
+private fun V4EsperaUnida() {
     val c = LocalV4.current
     V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
-        Text("¿Prefieres un boleto de reventa?", color = c.tx, style = V4Letra.Strong)
-        Text(
-            "Boletos de otros compradores, verificados, con QR nuevo al comprar.",
-            color = c.tx2,
-            style = V4Letra.Label.copy(fontWeight = FontWeight.Normal),
-            modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
-        )
-        V4Boton("Ver boletos en reventa", onReventa, estilo = V4EstiloBoton.Secundario, alto = 48.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            V4PastillaDeGlifo(V4Gl.CheckCircleFill, c.okBg, c.ok)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Te apuntamos a la lista de espera.", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+                Text("Si se libera un boleto, te avisamos.", color = c.tx2, style = V4Letra.Body)
+            }
+        }
+    }
+}
+
+/** Cuadro redondeado con un glifo: el rótulo de una tarjeta de aviso (Agotado, Te apuntamos…). */
+@Composable
+internal fun V4PastillaDeGlifo(glifo: Int, fondo: Color, tinta: Color, tam: Dp = 56.dp) {
+    Box(Modifier.size(tam).clip(RoundedCornerShape(tam * 0.3f)).background(fondo), contentAlignment = Alignment.Center) {
+        V4Icono(glifo, tinta, tam = tam * 0.5f)
+    }
+}
+
+/** «¿Prefieres un boleto de reventa?»: otra salida cuando el evento está agotado o el turno de espera se acabó. */
+@Composable
+internal fun V4TarjetaDeReventa(onReventa: () -> Unit) {
+    val c = LocalV4.current
+    V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+            V4IconoModulo("reventa", tam = 48.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("¿Prefieres un boleto de reventa?", color = c.tx, style = V4Letra.Strong)
+                Text(
+                    "Boletos de otros compradores, verificados, con QR nuevo al comprar.",
+                    color = c.tx2,
+                    style = V4Letra.Label.copy(fontWeight = FontWeight.Normal),
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        V4Boton("Ver boletos en reventa", onReventa, estilo = V4EstiloBoton.Suave, alto = 48.dp)
     }
 }
 

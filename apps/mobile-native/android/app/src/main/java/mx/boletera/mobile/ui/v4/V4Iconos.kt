@@ -162,6 +162,9 @@ object V4Gl {
     val TagFill: Int get() = R.drawable.v4_gl_tag_fill
     val CalendarDots: Int get() = R.drawable.v4_gl_calendar_dots_regular
     val MapPin: Int get() = R.drawable.v4_gl_map_pin_regular
+    val HourglassHighFill: Int get() = R.drawable.v4_gl_hourglass_high_fill
+    val UsersThreeFill: Int get() = R.drawable.v4_gl_users_three_fill
+    val BellFill: Int get() = R.drawable.v4_gl_bell_fill
 }
 
 /** Un glifo de la interfaz teñido. `descripcion` null = decorativo. */

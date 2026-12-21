@@ -103,6 +103,8 @@ const GLIFOS = [
   // Reventa y transferencias (garantías, pago, quitar, depósito, código, bandeja, etiqueta, fecha y lugar)
   ['shield-check', 'fill'], ['credit-card', 'fill'], ['x-circle', 'fill'], ['currency-circle-dollar', 'fill'], ['key', 'fill'], ['tray', 'fill'],
   ['tag', 'fill'], ['calendar-dots', 'regular'], ['map-pin', 'regular'],
+  // Lista de espera (agotado, tiempo vencido, quiénes van, avisar)
+  ['hourglass-high', 'fill'], ['users-three', 'fill'], ['bell', 'fill'],
 ];
 
 const args = process.argv.slice(2);
