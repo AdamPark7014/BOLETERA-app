@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { USER_ROLE_VALUES, type UserRoleValue } from '@boletera/shared';
-import { TicketButton, TicketState } from '@boletera/ui';
+import { Modal, TicketButton, TicketState } from '@boletera/ui';
 import { ApiError, adminApi, decodeToken } from '@/lib/api';
 import {
   CAPABILITY_LABELS,
@@ -11,6 +11,7 @@ import {
   hasCapability,
   isKnownRole,
 } from '@/lib/permissions';
+import { actionMessage } from '@/lib/user-message';
 import { useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { SheetSelect } from '../events/_ticket/controls';
@@ -88,6 +89,8 @@ type Person = {
   firstName: string;
   lastName: string;
   role: string;
+  /** `false` = dado de baja: no puede entrar, pero su cuenta y su historial se conservan. */
+  active: boolean;
 };
 
 function isCatalogRole(role: string): role is UserRoleValue {
@@ -129,7 +132,7 @@ function readPeople(payload: unknown): Person[] {
     const lastName = readString(record.lastName);
     const role = readString(record.role);
     if (!id || !email || !firstName || !lastName || !role) return [];
-    return [{ id, email, firstName, lastName, role }];
+    return [{ id, email, firstName, lastName, role, active: record.active !== false }];
   });
 }
 
@@ -159,6 +162,10 @@ function EquipoBody() {
   // «Invitar» es la acción principal de Equipo; el formulario existía pero no estaba conectado (revisión r9).
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviting, setInviting] = useState(false);
+  // Dar de baja / reactivar: pide confirmación y deja la cuenta intacta (el API solo apaga `active`).
+  const [bajaTarget, setBajaTarget] = useState<{ person: Person; next: boolean } | null>(null);
+  const [bajaBusy, setBajaBusy] = useState(false);
+  const [bajaError, setBajaError] = useState<string | null>(null);
   const token = session.token;
   const orgId = session.orgId;
   const actorId = token ? (decodeToken(token)?.sub ?? null) : null;
@@ -246,11 +253,40 @@ function EquipoBody() {
       setNotice(`${payload.firstName} ${payload.lastName} ya es parte del equipo.`);
       setNonce((current) => current + 1);
     } catch (cause) {
+      // El API contesta 409 solo cuando el correo ya tiene cuenta: el texto genérico decía «Alguien más cambió esto».
       throw new Error(
-        cause instanceof ApiError ? cause.userMessage : 'No se pudo invitar. Revisa la conexión.'
+        cause instanceof ApiError && cause.status === 409
+          ? 'Ese correo ya tiene una cuenta. Usa otro correo.'
+          : cause instanceof ApiError
+            ? actionMessage(cause, 'No se pudo crear la cuenta.')
+            : 'No se pudo crear la cuenta. Revisa la conexión.'
       );
     } finally {
       setInviting(false);
+    }
+  }
+
+  async function confirmBaja() {
+    if (!token || !orgId || !bajaTarget || bajaBusy) return;
+    const { person, next } = bajaTarget;
+    setBajaBusy(true);
+    setBajaError(null);
+    try {
+      await adminApi(`/organization/${orgId}/team/${person.id}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: next }),
+      });
+      setBajaTarget(null);
+      setNotice(
+        next
+          ? `${person.firstName} ${person.lastName} se reactivó.`
+          : `${person.firstName} ${person.lastName} ya no puede entrar. Su cuenta se conserva.`
+      );
+      setNonce((current) => current + 1);
+    } catch (cause) {
+      setBajaError(actionMessage(cause, 'No se pudo cambiar. Revisa la conexión.'));
+    } finally {
+      setBajaBusy(false);
     }
   }
 
@@ -307,6 +343,9 @@ function EquipoBody() {
                       <th scope="col">Persona</th>
                       <th scope="col">Rol</th>
                       <th scope="col">Acceso</th>
+                      <th scope="col">
+                        <span className={frame.srOnly}>Acciones</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -314,8 +353,13 @@ function EquipoBody() {
                       const draft = drafts[person.id] ?? person.role;
                       const caps = isKnownRole(draft) ? capabilitiesFor(draft) : [];
                       const dirty = draft !== person.role;
+                      const editable = canModify(session.role, actorId, person);
                       return (
-                        <tr key={person.id} data-param={`${person.firstName} ${person.lastName}`}>
+                        <tr
+                          key={person.id}
+                          data-param={`${person.firstName} ${person.lastName}`}
+                          data-baja={person.active ? undefined : 'true'}
+                        >
                           <td className={styles.personCell}>
                             <span className={styles.avatar} aria-hidden="true">
                               {(person.firstName[0] ?? '') + (person.lastName[0] ?? '')}
@@ -326,7 +370,7 @@ function EquipoBody() {
                             <EmailText email={person.email} />
                           </td>
                           <td className={styles.roleCell}>
-                            {canModify(session.role, actorId, person) ? (
+                            {editable && person.active ? (
                               <SheetSelect
                                 label={`Rol de ${person.firstName} ${person.lastName}`}
                                 value={isCatalogRole(draft) ? draft : ''}
@@ -344,7 +388,9 @@ function EquipoBody() {
                                 title={
                                   actorId === person.id
                                     ? 'Tu propio rol no se cambia desde aquí'
-                                    : 'Tu rol no alcanza para cambiar este rol'
+                                    : editable
+                                      ? 'Reactívala para cambiar su rol'
+                                      : 'Tu rol no alcanza para cambiar este rol'
                                 }
                               >
                                 {roleName(person.role)}
@@ -366,7 +412,9 @@ function EquipoBody() {
                             )}
                           </td>
                           <td className={styles.accessCell}>
-                            {dirty ? (
+                            {!person.active ? (
+                              <span className={frame.chipWarn}>De baja</span>
+                            ) : dirty ? (
                               <span className={frame.chipGold}>Sin guardar</span>
                             ) : caps.length === 0 ? (
                               <span className={styles.access}>No entra al panel</span>
@@ -375,6 +423,20 @@ function EquipoBody() {
                                 {caps.length} {caps.length === 1 ? 'permiso' : 'permisos'}
                               </span>
                             )}
+                          </td>
+                          <td className={styles.actionCell}>
+                            {editable ? (
+                              <TicketButton
+                                variant="ghost"
+                                aria-label={`${person.active ? 'Dar de baja a' : 'Reactivar a'} ${person.firstName} ${person.lastName}`}
+                                onClick={() => {
+                                  setBajaError(null);
+                                  setBajaTarget({ person, next: !person.active });
+                                }}
+                              >
+                                {person.active ? 'Dar de baja' : 'Reactivar'}
+                              </TicketButton>
+                            ) : null}
                           </td>
                         </tr>
                       );
@@ -449,6 +511,41 @@ function EquipoBody() {
           </TicketButton>
         </div>
       ) : null}
+      <Modal
+        open={bajaTarget !== null}
+        onClose={() => (bajaBusy ? undefined : setBajaTarget(null))}
+        title={bajaTarget?.next ? 'Reactivar cuenta' : 'Dar de baja'}
+        description={
+          bajaTarget
+            ? bajaTarget.next
+              ? `${bajaTarget.person.firstName} ${bajaTarget.person.lastName} volverá a entrar con su rol de siempre.`
+              : `${bajaTarget.person.firstName} ${bajaTarget.person.lastName} ya no podrá entrar al panel ni a las apps. Sus ventas y su historial se conservan y puedes reactivarla cuando quieras.`
+            : undefined
+        }
+        size="md"
+        className={styles.bajaDialog}
+        dismissible={!bajaBusy}
+        footer={
+          <div className={styles.modalFooter}>
+            <TicketButton variant="ghost" disabled={bajaBusy} onClick={() => setBajaTarget(null)}>
+              Cancelar
+            </TicketButton>
+            <TicketButton
+              variant={bajaTarget?.next ? 'primary' : 'danger'}
+              disabled={bajaBusy}
+              onClick={() => void confirmBaja()}
+            >
+              {bajaBusy ? 'Guardando' : bajaTarget?.next ? 'Reactivar' : 'Dar de baja'}
+            </TicketButton>
+          </div>
+        }
+      >
+        {bajaError ? (
+          <p className={styles.formError} role="alert">
+            {bajaError}
+          </p>
+        ) : null}
+      </Modal>
       <InviteMemberModal
         open={inviteOpen}
         busy={inviting}

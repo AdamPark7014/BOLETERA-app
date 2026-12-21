@@ -164,7 +164,7 @@ export function buildMembershipAlerts(
     items.push({
       id: 'low-usage',
       tone: 'info',
-      text: `${lowUsage.length} beneficio${lowUsage.length === 1 ? '' : 's'} con baja utilización (<15%).`,
+      text: `${lowUsage.length === 1 ? 'Un beneficio casi no se usa' : `${lowUsage.length} beneficios casi no se usan`}: lo canjea menos del 15 % de los miembros.`,
     });
   }
   if (inactive.length > 0) {

@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { http } from '../http';
 import { queryKeys } from '../query-keys';
+import { useSession } from '../use-session';
 import type { PlatformOverview, RealtimeDashboard } from '../platform-api';
 
 export type AnalyticsPeriod = 'WEEK' | 'MONTH' | 'YEAR';
@@ -22,11 +23,27 @@ export type PromoterDashboard = {
   }[];
 };
 
+/**
+ * Roles a los que el API (`GET /admin/platform/overview`) les abre este resumen. Los demás recibían un 403 en cada
+ * carga del tablero (Finanzas lo abre para las métricas, no para esto). Solo evita la petición: no cambia
+ * quién ve qué; el API sigue siendo quien decide.
+ */
+const OVERVIEW_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'PROMOTER', 'VENUE_MANAGER']);
+
 export function usePlatformOverview() {
-  return useQuery({
-    queryKey: queryKeys.overview.platform(),
+  const { role } = useSession();
+  const allowed = role != null && OVERVIEW_ROLES.has(role.toUpperCase());
+  const query = useQuery({
+    queryKey: [...queryKeys.overview.platform(), allowed],
     queryFn: ({ signal }) => http<PlatformOverview>('/admin/platform/overview', { signal }),
+    enabled: allowed,
   });
+  // Una consulta apagada queda «pendiente» para siempre y el tablero se vería cargando sin fin: sin permiso se
+  // entrega ya resuelta y sin datos, que es como el tablero pinta «sin resumen».
+  // Mientras la sesión no trae el rol (`role == null`) se queda pendiente, como siempre.
+  return (
+    allowed || role == null ? query : { ...query, isPending: false, isLoading: false }
+  ) as typeof query;
 }
 
 export function usePromoterAnalytics(organizationId: string | null, period: AnalyticsPeriod) {

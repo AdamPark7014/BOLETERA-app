@@ -18,7 +18,7 @@ import {
   type SessionSnapshot,
   type SessionUser,
 } from './session';
-import { http, logoutSession, revokeAllSessions } from './http';
+import { HttpError, http, logoutSession, revokeAllSessions } from './http';
 
 import { PermissionKey } from '@boletera/shared';
 import { hasCapability, type Capability } from './permissions';
@@ -92,6 +92,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionSnapshot | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const refreshRequestId = useRef(0);
+  const meRetries = useRef(0);
+  const refreshSelf = useRef<() => Promise<void>>(async () => undefined);
 
   const refresh = useCallback(async () => {
     const requestId = ++refreshRequestId.current;
@@ -107,17 +109,38 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (user.organizationId) {
         getTokenStorage().setOrganizationId(user.organizationId);
       }
+      meRetries.current = 0;
       setSession(sessionFromUser(user));
     } catch (error) {
       if (requestId === refreshRequestId.current) {
-        clearSession();
-        setSession(null);
+        if (error instanceof HttpError && error.status === 401) {
+          // Sesión realmente vencida o revocada: ahora sí se sale.
+          clearSession();
+          setSession(null);
+        } else {
+          // Un 429, un 5xx o un tropiezo de red NO es una sesión vencida: antes cualquier error
+          // aquí borraba el token y mandaba a /login sin aviso (en plena venta o con el API
+          // reiniciándose). Se sigue con lo que dice el token y se vuelve a preguntar en unos segundos.
+          const token = getTokenStorage().getToken();
+          const provisional = token ? decodeSessionToken(token) : null;
+          if (provisional && !provisional.expired) {
+            setSession((current) => current ?? provisional);
+            if (meRetries.current < 5) {
+              meRetries.current += 1;
+              window.setTimeout(() => void refreshSelf.current().catch(() => undefined), 8_000);
+            }
+          } else {
+            clearSession();
+            setSession(null);
+          }
+        }
       }
       throw error;
     } finally {
       if (requestId === refreshRequestId.current) setHydrated(true);
     }
   }, []);
+  refreshSelf.current = refresh;
 
   useEffect(() => {
     void refresh().catch(() => undefined);

@@ -1,8 +1,9 @@
 'use client';
 
 import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
+import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
-import { Field, ParameterCard, TicketButton } from '@boletera/ui';
+import { Field, ParameterCard, TicketButton, TicketState } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
@@ -124,7 +125,7 @@ function PartnersBody() {
   async function save() {
     if (!token || !session.orgId || !dirty || saving) return;
     if (creating && scopes.length === 0) {
-      setActionError('La clave necesita al menos un permiso.');
+      setActionError('La llave necesita al menos un permiso.');
       return;
     }
     setSaving(true);
@@ -148,7 +149,7 @@ function PartnersBody() {
         const once = readString(created.secret);
         setSecret(once);
         setName('');
-        lines.push('Clave creada');
+        lines.push('Llave creada: cópiala ahora, no se vuelve a mostrar');
       }
       setNotice(lines.join(' · '));
       setNonce((current) => current + 1);
@@ -175,7 +176,7 @@ function PartnersBody() {
     return (
       <ApiErrorView
         error={error}
-        context="abrir partners"
+        context="abrir los socios comerciales"
         onRetry={() => setNonce((current) => current + 1)}
       />
     );
@@ -186,8 +187,22 @@ function PartnersBody() {
     <section>
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Socios comerciales</h1>
+        <p className={styles.quiet}>
+          Una llave deja que un socio (agencia, punto de venta u otro sistema) consulte tus eventos
+          o venda con ellos.{' '}
+          <Link href="/api-management" className={styles.goldLink}>
+            Llaves con límites y cuotas
+          </Link>
+        </p>
       </header>
-      {keys.length === 0 ? <p className={styles.quiet}>No hay claves.</p> : null}
+      {keys.length === 0 ? (
+        <TicketState
+          kind="empty"
+          align="start"
+          title="Todavía no hay llaves para socios"
+          body="Ponle nombre a la primera, elige qué puede hacer y guárdala."
+        />
+      ) : null}
       <div className={styles.stack}>
         {secret ? (
           <Param name="Clave">
@@ -222,9 +237,9 @@ function PartnersBody() {
                       effect={`Prefijo ${item.keyPrefix}. El secreto no vuelve a mostrarse.`}
                     />
                   </Param>
-                  <Param name="Scopes">
+                  <Param name="Permisos">
                     <ParameterCard
-                      name="Scopes"
+                      name="Permisos"
                       value={item.scopes.map(scopeLabel).join(' · ') || 'Ninguno'}
                       effect="Los permisos de una llave no cambian después de crearla."
                     />
@@ -256,7 +271,7 @@ function PartnersBody() {
           <ParameterCard
             name="Nombre de la clave"
             value={name.trim() || '—'}
-            effect="Vacío: Guardar no crea clave."
+            effect="Si lo dejas vacío, no se crea llave."
           >
             <Field
               label="Nombre de la clave"
@@ -293,7 +308,7 @@ function PartnersBody() {
           {actionError}
         </p>
       ) : null}
-      <div className={styles.saveBar}>
+      <div className={styles.saveBar} data-dirty={dirty ? 'true' : 'false'}>
         <p className={styles.quiet} aria-live="polite">
           {dirty ? 'Sin guardar' : (notice ?? '')}
         </p>

@@ -313,7 +313,7 @@ function MembresiasBody({ orgId }: { orgId: string }) {
             <p className={styles.rowMeta}>
               {kpis.retention12m != null
                 ? `Retención a 12 meses ${formatRatio(kpis.retention12m)}`
-                : `${formatCount(kpis.planCount)} planes en catálogo`}
+                : `${formatCount(kpis.planCount)} ${kpis.planCount === 1 ? 'plan' : 'planes'} en el catálogo`}
             </p>
           </div>
           <span />

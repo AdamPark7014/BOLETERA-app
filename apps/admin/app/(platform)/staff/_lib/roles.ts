@@ -22,8 +22,8 @@ export type RoleOption = {
 export const TEAM_ROLES: readonly RoleOption[] = [
   {
     value: 'ADMIN',
-    label: 'Admin',
-    summary: 'Configuración, equipo y finanzas',
+    label: 'Administrador',
+    summary: 'Todo el panel de la organización',
     tone: 'accent',
     permissions: [
       'Eventos',
@@ -37,28 +37,28 @@ export const TEAM_ROLES: readonly RoleOption[] = [
   {
     value: 'PROMOTER',
     label: 'Promotor',
-    summary: 'Eventos, campañas e inventario',
+    summary: 'Entra a su portal con sus eventos',
     tone: 'info',
     permissions: ['Eventos', 'Precios', 'Campañas', 'Reportes', 'Socios comerciales'],
   },
   {
     value: 'VENUE_MANAGER',
-    label: 'Venue manager',
-    summary: 'Venues, mapas y operaciones',
+    label: 'Gestor de recinto',
+    summary: 'Recintos, mapas y aforo',
     tone: 'success',
     permissions: ['Venues', 'Mapas', 'Aforo', 'Scanner'],
   },
   {
     value: 'TAQUILLA',
     label: 'Taquilla',
-    summary: 'Ventas POS y atención',
+    summary: 'Vende en ventanilla',
     tone: 'warning',
     permissions: ['POS', 'Órdenes', 'Clientes'],
   },
   {
     value: 'SCANNER',
-    label: 'Scanner',
-    summary: 'Entrada y validación',
+    label: 'Escáner',
+    summary: 'Revisa boletos en la puerta',
     tone: 'neutral',
     permissions: ['Acceso', 'Validación offline'],
   },

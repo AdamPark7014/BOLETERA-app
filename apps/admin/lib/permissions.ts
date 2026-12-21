@@ -86,24 +86,23 @@ const MATRIX: Record<Role, Capability[]> = {
   /** Personal de puerta: solo escanear. */
   SCANNER: ['access.scan'],
 
-  /** Taquilla: vende y opera inventario en sala; nada de finanzas ni mapas. */
-  TAQUILLA: ['boxoffice.operate', 'access.scan', 'events.view', 'orders.view', 'inventory.monitor'],
-
   /**
-   * Supervisor de taquilla: lo de taquilla más reembolsar y cancelar órdenes
-   * (`POST /admin/orders/:id/refund|cancel` lo admiten). No lista órdenes en el API.
+   * Taquilla: vende en su app (`apps/taquilla`) y en el panel solo abre el escáner. El API le cierra
+   * `admin/events`, `admin/orders`, el calendario y las alertas (403, comprobado el 20-12-2026): ofrecerle
+   * Eventos u Órdenes la mandaba a una pantalla de «sin acceso» desde el primer toque.
    */
-  TAQUILLA_SUPERVISOR: [
-    'boxoffice.operate',
-    'access.scan',
-    'events.view',
-    'inventory.monitor',
-    'orders.refund',
-  ],
+  TAQUILLA: ['boxoffice.operate', 'access.scan'],
 
   /**
-   * Finanzas: el API le abre las métricas (`/metrics`) y reembolsar órdenes;
-   * no le abre el listado de órdenes ni las liquidaciones.
+   * Supervisor de taquilla: lo de taquilla. El API le deja reembolsar y cancelar una orden
+   * (`POST /admin/orders/:id/refund|cancel`, lo que hace desde la app de taquilla), pero no listar órdenes
+   * ni reembolsos: con `orders.refund` el panel le abría «Reembolsos» y caía en «sin acceso» (comprobado 20-12-2026).
+   */
+  TAQUILLA_SUPERVISOR: ['boxoffice.operate', 'access.scan'],
+
+  /**
+   * Finanzas: métricas y reembolsar. El API también le abre el listado de órdenes (`GET admin/orders`),
+   * pero mostrárselo en el panel lo decide Adam; no le abre las liquidaciones ni la conciliación.
    */
   FINANCE: ['dashboard.view', 'orders.refund'],
 

@@ -3,6 +3,7 @@
 import { Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Field, TicketButton } from '@boletera/ui';
 import { ApiError } from '@/lib/api';
+import { hasCapability } from '@/lib/permissions';
 import { useAuditLog } from '@/lib/queries/audit';
 import {
   useApiManagementKeys,
@@ -16,6 +17,7 @@ import {
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Segment, SheetSelect } from '../events/_ticket/controls';
+import { NoAccess } from '../events/_ticket/NoAccess';
 import styles from '../events/_ticket/frame.module.scss';
 import { formatWhen } from '../events/_ticket/read';
 import { CreateKeyForm, type CreateKeyPayload } from './_components/CreateKeyForm';
@@ -68,6 +70,17 @@ function ApiBody() {
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
   if (session.status === 'loading') return <p className={styles.quiet}>Cargando API.</p>;
+  // Ruta fuera del menú: sin esta guarda cualquier rol con sesión veía «algo salió mal» (el API da 403).
+  if (!hasCapability(session.role, 'org.manage')) {
+    return (
+      <section>
+        <header className={styles.sectionHead}>
+          <h1 className={styles.sectionTitle}>Llaves de API</h1>
+          <NoAccess />
+        </header>
+      </section>
+    );
+  }
   return <GestionApi organizationId={session.orgId} />;
 }
 

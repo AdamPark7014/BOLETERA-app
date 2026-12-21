@@ -4,7 +4,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { memo, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Skeleton } from '@boletera/ui';
 import { usePrefetchNavigation } from '@/lib/prefetch';
+import { canAccessBackoffice } from '@/lib/permissions';
 import { useSession } from '@/lib/use-session';
+import { NoPanelAccess } from './NoPanelAccess';
 import { ShellCommandPalette, type CommandPaletteMode } from './ShellCommandPalette';
 import { ShellSidebar } from './ShellSidebar';
 import { ShellTopbar } from './ShellTopbar';
@@ -106,7 +108,7 @@ function ShellLoading() {
 function PlatformShellInner({ children }: PlatformShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { status, role } = useSession();
+  const { status, role, signOut } = useSession();
   const { linkProps } = usePrefetchNavigation();
   const prefs = useShellPrefs();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -167,6 +169,16 @@ function PlatformShellInner({ children }: PlatformShellProps) {
 
   if (status !== 'authenticated' || role === 'PROMOTER') {
     return null;
+  }
+
+  // Comprador, afiliado o un rol sin pantallas: una explicación y una salida, no un tablero vacío.
+  if (!canAccessBackoffice(role)) {
+    return (
+      <NoPanelAccess
+        role={role}
+        onSignOut={() => void signOut().finally(() => router.replace('/login'))}
+      />
+    );
   }
 
   if (isTicketSurface(pathname)) {

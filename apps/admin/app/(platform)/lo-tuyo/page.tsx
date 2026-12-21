@@ -63,7 +63,7 @@ function Body() {
             <p className={s.sub}>
               {items.length === 0
                 ? 'Nada pendiente'
-                : `${items.length} ${items.length === 1 ? 'hilo' : 'hilos'} · ${waiting} te esperan`}
+                : `${items.length} ${items.length === 1 ? 'conversación' : 'conversaciones'} · ${waiting === 1 ? '1 te espera' : `${waiting} te esperan`}`}
             </p>
           ) : null}
         </div>

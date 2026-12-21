@@ -4,20 +4,22 @@ import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { Field, ParameterCard, TicketButton, formatTicketAmount } from '@boletera/ui';
-import { ApiError, adminApi } from '@/lib/api';
+import { adminApi, adminDownload } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
+import { actionMessage } from '@/lib/user-message';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
-import { Param, Segment, SheetSelect, Stepper, Switch } from '../events/_ticket/controls';
+import { Param, Segment, SheetSelect, Stepper } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
 import { asRecord, formatCount, formatWhen, readNumber, readString } from '../events/_ticket/read';
-
-const STATUS: Record<string, string> = {
-  DRAFT: 'Borrador',
-  ACTIVE: 'Activa',
-  PAUSED: 'En pausa',
-  ENDED: 'Terminada',
-};
+import {
+  ConfirmCampaignDialog,
+  EditCampaignDialog,
+  type ConfirmKind,
+  type EditValues,
+} from './CampaignDialogs';
+import { campaignCodes, localInput, statusLabel, type Campaign } from './campaign-types';
+import actions from './campaign-actions.module.scss';
 
 const CAMPAIGN_TYPE: Record<string, string> = {
   presale: 'Preventa',
@@ -25,23 +27,7 @@ const CAMPAIGN_TYPE: Record<string, string> = {
   loyalty: 'Lealtad',
 };
 
-type EventRow = { id: string; title: string };
-
-type Campaign = {
-  id: string;
-  name: string;
-  type: string;
-  status: string;
-  startsAt: string | null;
-  endsAt: string | null;
-  allocation: number;
-  quantityPerUser: number;
-  discountType: string;
-  discountValue: number;
-  points: number | null;
-  codes: string[];
-  redeemed: number;
-};
+type EventRow = { id: string; title: string; label: string; selling: boolean };
 
 type Draft = {
   name: string;
@@ -118,11 +104,6 @@ function loyaltyCard(campaigns: Campaign[], now = new Date()): { value: string; 
   };
 }
 
-function localInput(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 function emptyDraft(): Draft {
   const start = new Date();
   const end = new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -143,7 +124,15 @@ function readEvent(raw: unknown): EventRow | null {
   const id = readString(row.id);
   const title = readString(row.title);
   if (!id || !title) return null;
-  return { id, title };
+  // Varias funciones comparten título: la fecha las distingue en el selector.
+  const startsAt = readString(row.startsAt);
+  const when = startsAt ? new Date(startsAt) : null;
+  const label =
+    when && !Number.isNaN(when.getTime())
+      ? `${title} · ${when.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}`
+      : title;
+  const status = readString(row.status);
+  return { id, title, label, selling: status !== 'DRAFT' && status !== 'CANCELLED' };
 }
 
 function readCampaign(raw: unknown): Campaign | null {
@@ -175,8 +164,7 @@ function readCampaign(raw: unknown): Campaign | null {
 }
 
 function failMessage(cause: unknown): string {
-  if (cause instanceof ApiError) return cause.userMessage;
-  return 'No se guardó. Revisa la conexión.';
+  return actionMessage(cause, 'No se guardó. Revisa la conexión.');
 }
 
 export default function CampaignsPage() {
@@ -194,13 +182,19 @@ function DescuentosBody() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [eventId, setEventId] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [paused, setPaused] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Campaign | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: ConfirmKind; campaign: Campaign } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const token = session.token;
   const canWrite = hasCapability(session.role, 'marketing.manage');
@@ -221,8 +215,11 @@ function DescuentosBody() {
           return event ? [event] : [];
         });
         setEvents(next);
+        // Un borrador no vende: la lista abre en el primer evento que sí.
         setEventId((current) =>
-          current && next.some((item) => item.id === current) ? current : (next[0]?.id ?? null)
+          current && next.some((item) => item.id === current)
+            ? current
+            : ((next.find((item) => item.selling) ?? next[0])?.id ?? null)
         );
       })
       .catch((cause: unknown) => {
@@ -249,7 +246,6 @@ function DescuentosBody() {
           return campaign ? [campaign] : [];
         });
         setCampaigns(next);
-        setPaused(Object.fromEntries(next.map((item) => [item.id, item.status === 'PAUSED'])));
       })
       .catch((cause: unknown) => {
         if (!alive) return;
@@ -260,11 +256,8 @@ function DescuentosBody() {
     };
   }, [token, eventId, canWrite, nonce]);
 
-  const pauseChanges = campaigns.filter(
-    (item) => (paused[item.id] ?? false) !== (item.status === 'PAUSED')
-  );
   const creating = draft.name.trim().length > 0;
-  const dirty = pauseChanges.length > 0 || creating;
+  const dirty = creating;
 
   async function save() {
     if (!token || !eventId || !session.orgId || !dirty || saving) return;
@@ -283,14 +276,6 @@ function DescuentosBody() {
     setActionError(null);
     const lines: string[] = [];
     try {
-      for (const item of pauseChanges) {
-        const next = paused[item.id] ?? false;
-        await adminApi(`/campaigns/${item.id}/${next ? 'pause' : 'resume'}`, token, {
-          method: 'POST',
-          body: '{}',
-        });
-        lines.push(`${item.name}: ${next ? 'En pausa' : 'Activa'}`);
-      }
       if (creating) {
         await adminApi(`/campaigns/create/${session.orgId}/${eventId}`, token, {
           method: 'POST',
@@ -305,7 +290,9 @@ function DescuentosBody() {
             discountValue: value,
           }),
         });
-        lines.push(`Descuento creado · ${draft.name.trim()}`);
+        lines.push(
+          `Campaña creada en borrador: ${draft.name.trim()}. Publícala para que su código valga en la tienda.`
+        );
         setDraft(emptyDraft());
       }
       setNotice(lines.join(' · '));
@@ -314,6 +301,94 @@ function DescuentosBody() {
       setActionError(failMessage(cause));
     } finally {
       setSaving(false);
+    }
+  }
+
+  /** Publicar, pausar y reanudar se deshacen con un toque: van directo, sin confirmar. */
+  async function runAction(item: Campaign, action: 'publish' | 'pause' | 'resume') {
+    if (!token || busyId) return;
+    setBusyId(item.id);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await adminApi(`/campaigns/${item.id}/${action}`, token, { method: 'POST', body: '{}' });
+      setNotice(
+        action === 'publish'
+          ? `«${item.name}» está publicada: su código ya vale en la tienda.`
+          : action === 'pause'
+            ? `«${item.name}» en pausa: su código no descuenta hasta reanudarla.`
+            : `«${item.name}» reanudada.`
+      );
+      setNonce((current) => current + 1);
+    } catch (cause) {
+      setActionError(failMessage(cause));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function saveEdit(values: EditValues) {
+    if (!token || !editing || editBusy) return;
+    setEditBusy(true);
+    setEditError(null);
+    try {
+      await adminApi(`/campaigns/${editing.id}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify(values),
+      });
+      setNotice(`«${values.name}» actualizada.`);
+      setEditing(null);
+      setNonce((current) => current + 1);
+    } catch (cause) {
+      setEditError(failMessage(cause));
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  async function runConfirm() {
+    if (!token || !confirm || confirmBusy) return;
+    setConfirmBusy(true);
+    setConfirmError(null);
+    try {
+      if (confirm.kind === 'end') {
+        await adminApi(`/campaigns/${confirm.campaign.id}/end`, token, {
+          method: 'POST',
+          body: '{}',
+        });
+        setNotice(`«${confirm.campaign.name}» terminada.`);
+      } else {
+        await adminApi(`/campaigns/${confirm.campaign.id}`, token, { method: 'DELETE' });
+        setNotice(`«${confirm.campaign.name}» eliminada.`);
+      }
+      setConfirm(null);
+      setNonce((current) => current + 1);
+    } catch (cause) {
+      setConfirmError(failMessage(cause));
+    } finally {
+      setConfirmBusy(false);
+    }
+  }
+
+  async function copyCodes(item: Campaign) {
+    const codes = campaignCodes(item);
+    if (codes.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(codes.join('\n'));
+      setNotice(
+        codes.length === 1 ? `Código ${codes[0]} copiado.` : `${codes.length} códigos copiados.`
+      );
+    } catch {
+      setActionError('No se pudo copiar. Descarga el archivo de códigos.');
+    }
+  }
+
+  async function downloadCodes(item: Campaign) {
+    if (!token) return;
+    try {
+      await adminDownload(`/campaigns/${item.id}/codes/export`, token, 'codigos-preventa.csv');
+    } catch (cause) {
+      setActionError(failMessage(cause));
     }
   }
 
@@ -347,11 +422,10 @@ function DescuentosBody() {
   const event = events.find((item) => item.id === eventId) ?? null;
   const loyalty = loyaltyCard(campaigns);
 
+  const now = new Date();
   const redeemedTotal = campaigns.reduce((sum, item) => sum + item.redeemed, 0);
-  const activeCount = campaigns.filter(
-    (item) => item.status === 'ACTIVE' && !(paused[item.id] ?? false)
-  ).length;
-  const codesTotal = campaigns.reduce((sum, item) => sum + item.codes.length, 0);
+  const activeCount = campaigns.filter((item) => statusLabel(item, now) === 'Activa').length;
+  const codesTotal = campaigns.reduce((sum, item) => sum + campaignCodes(item).length, 0);
 
   return (
     <section className={styles.page}>
@@ -366,7 +440,7 @@ function DescuentosBody() {
               label="Evento"
               value={eventId ?? ''}
               placeholder="Elige un evento"
-              options={events.map((item) => ({ value: item.id, label: item.title }))}
+              options={events.map((item) => ({ value: item.id, label: item.label }))}
               onChange={(next) => {
                 setEventId(next);
                 setNotice(null);
@@ -409,6 +483,12 @@ function DescuentosBody() {
         </div>
       ) : null}
 
+      {notice ? (
+        <p className={actions.notice} role="status">
+          {notice}
+        </p>
+      ) : null}
+
       {event && campaigns.length === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyTitle}>Este evento aún no tiene campañas</p>
@@ -431,22 +511,29 @@ function DescuentosBody() {
                 <th scope="col">Canjes</th>
                 <th scope="col">Vigencia</th>
                 <th scope="col">Estado</th>
-                <th scope="col">Pausa</th>
+                <th scope="col">
+                  <span className={styles.srOnly}>Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {campaigns.map((item) => {
-                const isPaused = paused[item.id] ?? false;
+                const label = statusLabel(item, now);
+                const codes = campaignCodes(item);
                 const cap = item.allocation > 0 ? item.allocation : null;
                 const pct = cap ? Math.min(100, (item.redeemed / cap) * 100) : 0;
                 const chip =
-                  item.status === 'ACTIVE' && !isPaused
+                  label === 'Activa'
                     ? styles.chipOk
-                    : item.status === 'PAUSED' || isPaused
+                    : label === 'En pausa' || label === 'Vencida' || label === 'Programada'
                       ? styles.chipWarn
-                      : item.status === 'DRAFT'
+                      : label === 'Borrador'
                         ? styles.chipGold
                         : styles.chip;
+                const busy = busyId === item.id;
+                const ended = item.status === 'ENDED';
+                const closable = item.status === 'ACTIVE' || item.status === 'PAUSED';
+                const removable = item.redeemed === 0 && (item.status === 'DRAFT' || ended);
                 return (
                   <tr key={item.id} data-param={item.name}>
                     <td>
@@ -457,19 +544,34 @@ function DescuentosBody() {
                       </p>
                     </td>
                     <td>
-                      {item.codes[0] ? (
-                        <span className={styles.mono}>
-                          {item.codes[0]}
-                          {item.codes.length > 1 ? ` +${item.codes.length - 1}` : ''}
-                        </span>
+                      {codes[0] ? (
+                        <div className={actions.codeLine}>
+                          <span className={styles.mono}>
+                            {codes[0]}
+                            {codes.length > 1 ? ` +${codes.length - 1}` : ''}
+                          </span>
+                          <span className={actions.codeButtons}>
+                            <TicketButton variant="ghost" onClick={() => void copyCodes(item)}>
+                              {codes.length > 1 ? 'Copiar todos' : 'Copiar'}
+                            </TicketButton>
+                            {item.type === 'presale' && codes.length > 1 ? (
+                              <TicketButton
+                                variant="ghost"
+                                onClick={() => void downloadCodes(item)}
+                              >
+                                Descargar
+                              </TicketButton>
+                            ) : null}
+                          </span>
+                        </div>
                       ) : (
                         <span className={styles.quiet}>Sin código</span>
                       )}
                     </td>
-                    <td className={styles.num}>
+                    <td className={`${styles.num} ${actions.labeled}`} data-label="Descuento">
                       <strong>{discountLabel(item.discountType, item.discountValue)}</strong>
                     </td>
-                    <td style={{ minWidth: 150 }}>
+                    <td style={{ minWidth: 150 }} className={actions.labeled} data-label="Canjes">
                       <div className={styles.shareCell}>
                         {cap ? (
                           <div className={styles.bar} style={{ flex: 1, height: 6 }}>
@@ -482,27 +584,79 @@ function DescuentosBody() {
                         </span>
                       </div>
                     </td>
-                    <td className={styles.quiet} style={{ whiteSpace: 'nowrap' }}>
+                    <td
+                      className={`${styles.quiet} ${actions.labeled}`}
+                      style={{ whiteSpace: 'nowrap' }}
+                      data-label="Vigencia"
+                    >
                       {formatWhen(item.startsAt)}
                       <br />
                       {formatWhen(item.endsAt)}
                     </td>
                     <td>
-                      <span className={chip}>
-                        {isPaused && item.status === 'ACTIVE'
-                          ? 'En pausa'
-                          : word(STATUS, item.status)}
-                      </span>
+                      <span className={chip}>{label}</span>
                     </td>
                     <td>
-                      <Switch
-                        label={`Pausar ${item.name}`}
-                        on={isPaused}
-                        onChange={(next) => {
-                          setPaused((current) => ({ ...current, [item.id]: next }));
-                          setNotice(null);
-                        }}
-                      />
+                      <div className={actions.rowActions}>
+                        {item.status === 'DRAFT' ? (
+                          <TicketButton
+                            disabled={busy}
+                            onClick={() => void runAction(item, 'publish')}
+                          >
+                            {busy ? 'Publicando' : 'Publicar'}
+                          </TicketButton>
+                        ) : null}
+                        {item.status === 'ACTIVE' ? (
+                          <TicketButton
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => void runAction(item, 'pause')}
+                          >
+                            Pausar
+                          </TicketButton>
+                        ) : null}
+                        {item.status === 'PAUSED' ? (
+                          <TicketButton
+                            disabled={busy}
+                            onClick={() => void runAction(item, 'resume')}
+                          >
+                            Reanudar
+                          </TicketButton>
+                        ) : null}
+                        {!ended ? (
+                          <TicketButton
+                            variant="ghost"
+                            onClick={() => {
+                              setEditError(null);
+                              setEditing(item);
+                            }}
+                          >
+                            Editar
+                          </TicketButton>
+                        ) : null}
+                        {closable ? (
+                          <TicketButton
+                            variant="ghost"
+                            onClick={() => {
+                              setConfirmError(null);
+                              setConfirm({ kind: 'end', campaign: item });
+                            }}
+                          >
+                            Terminar
+                          </TicketButton>
+                        ) : null}
+                        {removable ? (
+                          <TicketButton
+                            variant="ghost"
+                            onClick={() => {
+                              setConfirmError(null);
+                              setConfirm({ kind: 'delete', campaign: item });
+                            }}
+                          >
+                            Eliminar
+                          </TicketButton>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -536,7 +690,7 @@ function DescuentosBody() {
             <ParameterCard
               name="Tipo de campaña"
               value={word(CAMPAIGN_TYPE, draft.type)}
-              effect="La preventa genera códigos; la anticipada aplica el descuento a todos."
+              effect="La preventa da un código por boleto; la anticipada, un solo código que tú compartes. En ambas la persona lo escribe en la tienda."
             >
               <Segment
                 label="Tipo de campaña"
@@ -672,15 +826,31 @@ function DescuentosBody() {
         </p>
       ) : null}
       {canWrite ? (
-        <div className={styles.saveBar}>
+        <div className={styles.saveBar} data-dirty={dirty ? 'true' : 'false'}>
           <p className={styles.quiet} aria-live="polite">
-            {dirty ? 'Sin guardar' : (notice ?? '')}
+            {dirty
+              ? 'Se crea en borrador; la publicas desde la lista.'
+              : 'Escribe un nombre para crear una campaña.'}
           </p>
           <TicketButton disabled={!dirty || saving} onClick={() => void save()}>
-            Guardar cambios
+            {saving ? 'Creando' : 'Crear campaña'}
           </TicketButton>
         </div>
       ) : null}
+      <EditCampaignDialog
+        campaign={editing}
+        busy={editBusy}
+        error={editError}
+        onClose={() => setEditing(null)}
+        onSave={(values) => void saveEdit(values)}
+      />
+      <ConfirmCampaignDialog
+        target={confirm}
+        busy={confirmBusy}
+        error={confirmError}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => void runConfirm()}
+      />
     </section>
   );
 }

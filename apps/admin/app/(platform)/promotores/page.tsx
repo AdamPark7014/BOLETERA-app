@@ -121,7 +121,16 @@ function Promoters() {
           <div className={styles.skeleton} style={{ height: 320 }} />
         </div>
       ) : rows.length === 0 ? (
-        <TicketState kind="empty" title="Todavía no hay promotores guardados" />
+        <TicketState
+          kind="empty"
+          title="Todavía no hay promotores del historial"
+          body="Aquí se juntan los promotores de ventas pasadas. Para que un promotor nuevo entre a su portal, invítalo desde Equipo con el rol Promotor."
+          action={
+            <Link href="/staff" className={styles.goldLink}>
+              Ir a Equipo
+            </Link>
+          }
+        />
       ) : (
         <>
           <div className={own.search}>

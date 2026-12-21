@@ -3,12 +3,14 @@
 import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
 import { useEffect, useState } from 'react';
 import { Field, ParameterCard, TicketButton } from '@boletera/ui';
-import { ApiError, adminApi } from '@/lib/api';
+import { adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
+import { actionMessage } from '@/lib/user-message';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
 import { Param } from '../../events/_ticket/controls';
 import styles from '../../events/_ticket/frame.module.scss';
 import { asRecord, readString } from '../../events/_ticket/read';
+import { toPayload, validateBrandingDraft, type FieldErrors } from './branding-utils';
 
 type Slide = { url: string; label: string; alt: string };
 type Card = { title: string; subtitle: string; href: string; image: string };
@@ -120,11 +122,22 @@ function contentBody(content: Content): Record<string, unknown> {
 }
 
 function failMessage(cause: unknown): string {
-  if (cause instanceof ApiError) return cause.userMessage;
-  return 'No se guardó. Revisa la conexión.';
+  return actionMessage(cause, 'No se guardó. Revisa la conexión.');
 }
 
-export function MarcaBody({ title = 'Marca' }: { title?: string }) {
+/**
+ * «Marca» (colores, logo, subdominio) y «Contenido del sitio» (portada, tarjetas, WhatsApp) comparten
+ * carga y guardado, pero cada pantalla muestra y guarda solo lo suyo: antes las dos enseñaban el mismo formulario.
+ */
+export function MarcaBody({
+  title = 'Marca',
+  part = 'marca',
+}: {
+  title?: string;
+  part?: 'marca' | 'contenido';
+}) {
+  const showTheme = part === 'marca';
+  const showContent = part === 'contenido';
   const session = useSession();
   const [theme, setTheme] = useState<Theme | null>(null);
   const [color, setColor] = useState('#171717');
@@ -135,6 +148,7 @@ export function MarcaBody({ title = 'Marca' }: { title?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [nonce, setNonce] = useState(0);
@@ -176,22 +190,35 @@ export function MarcaBody({ title = 'Marca' }: { title?: string }) {
   }, [token, canEdit, session.status, nonce]);
 
   const themeDirty =
+    showTheme &&
     theme != null &&
     (color !== theme.primaryColor || logo !== theme.logoUrl || subdomain !== theme.subdomain);
-  const contentDirty = content != null && JSON.stringify(contentBody(content)) !== baseline;
+  const contentDirty =
+    showContent && content != null && JSON.stringify(contentBody(content)) !== baseline;
   const dirty = themeDirty || contentDirty;
 
   async function save() {
     if (!token || !dirty || saving) return;
+    // Se revisa aquí antes de molestar al servidor: el error sale junto al campo y en español.
+    const draft = { primaryColor: color, subdomain, logoUrl: logo };
+    if (themeDirty) {
+      const problems = validateBrandingDraft(draft);
+      if (Object.keys(problems).length > 0) {
+        setFieldErrors(problems);
+        return;
+      }
+    }
+    setFieldErrors({});
     setSaving(true);
     setActionError(null);
     const lines: string[] = [];
     try {
       if (themeDirty && theme) {
+        const clean = toPayload(draft);
         const body: Record<string, string> = {};
-        if (color !== theme.primaryColor) body.primaryColor = color.trim();
-        if (logo !== theme.logoUrl) body.logoUrl = logo.trim();
-        if (subdomain !== theme.subdomain) body.subdomain = subdomain.trim();
+        if (color !== theme.primaryColor) body.primaryColor = clean.primaryColor ?? color.trim();
+        if (logo !== theme.logoUrl) body.logoUrl = clean.logoUrl ?? '';
+        if (subdomain !== theme.subdomain) body.subdomain = clean.subdomain ?? subdomain.trim();
         await adminApi('/admin/branding', token, { method: 'POST', body: JSON.stringify(body) });
         lines.push('Marca actualizada');
       }
@@ -240,186 +267,204 @@ export function MarcaBody({ title = 'Marca' }: { title?: string }) {
         <h1 className={styles.sectionTitle}>{title}</h1>
       </header>
       <div className={styles.stack}>
-        <Param name="Color primario">
-          <ParameterCard
-            name="Color primario"
-            value={color || '—'}
-            valueStyle="mono"
-            effect="Color de tus páginas de venta."
-          >
-            <Field
-              label="Color primario"
-              value={color}
-              onChange={(event) => {
-                setColor(event.target.value);
-                setNotice(null);
-              }}
-            />
-          </ParameterCard>
-        </Param>
-        <Param name="Color secundario">
-          <ParameterCard
-            name="Color secundario"
-            value={text(theme.secondaryColor)}
-            valueStyle="mono"
-            effect="No se edita desde aquí."
-          />
-        </Param>
-        <Param name="Logo">
-          <ParameterCard
-            name="Logo"
-            value={logo || 'Sin imagen'}
-            effect="Dirección web de la imagen del logo."
-          >
-            <Field
-              label="Logo"
-              value={logo}
-              onChange={(event) => {
-                setLogo(event.target.value);
-                setNotice(null);
-              }}
-            />
-          </ParameterCard>
-        </Param>
-        <Param name="Favicon">
-          <ParameterCard
-            name="Favicon"
-            value={text(theme.faviconUrl)}
-            effect="No se edita desde aquí."
-          />
-        </Param>
-        <Param name="Dominio propio">
-          <ParameterCard
-            name="Dominio propio"
-            value={text(theme.customDomain)}
-            effect="Lo conecta Black Ticket: escríbenos para usar tu dominio."
-          />
-        </Param>
-        <Param name="Subdominio">
-          <ParameterCard
-            name="Subdominio"
-            value={subdomain || '—'}
-            valueStyle="mono"
-            effect="Subdominio de la cartelera."
-          >
-            <Field
-              label="Subdominio"
-              value={subdomain}
-              onChange={(event) => {
-                setSubdomain(event.target.value);
-                setNotice(null);
-              }}
-            />
-          </ParameterCard>
-        </Param>
-        <Param name="Titular">
-          <ParameterCard
-            name="Titular"
-            value={content.heroHeadline || '—'}
-            effect="Titular de la portada."
-          >
-            <Field
-              label="Titular"
-              value={content.heroHeadline}
-              onChange={(event) =>
-                setContent((current) => current && { ...current, heroHeadline: event.target.value })
-              }
-            />
-          </ParameterCard>
-        </Param>
-        <Param name="Subtítulo">
-          <ParameterCard
-            name="Subtítulo"
-            value={content.heroSubcopy || '—'}
-            effect="Texto bajo el titular de la portada."
-          >
-            <Field
-              label="Subtítulo"
-              value={content.heroSubcopy}
-              onChange={(event) =>
-                setContent((current) => current && { ...current, heroSubcopy: event.target.value })
-              }
-            />
-          </ParameterCard>
-        </Param>
-        <Param name="WhatsApp de atención">
-          <ParameterCard
-            name="WhatsApp de atención"
-            value={whatsappLabel(content.supportWhatsapp)}
-            effect="Botón «Dudas por WhatsApp» en cada evento, en la web y en la app. Vacío = sin botón."
-          >
-            <Field
-              label="WhatsApp de atención"
-              type="tel"
-              inputMode="tel"
-              placeholder="222 123 4567"
-              value={content.supportWhatsapp}
-              onChange={(event) =>
-                setContent(
-                  (current) => current && { ...current, supportWhatsapp: event.target.value }
-                )
-              }
-            />
-          </ParameterCard>
-        </Param>
-        {content.heroSlides.map((slide, index) => (
-          <HeroFields
-            key={`hero-${index}`}
-            slide={slide}
-            position={index + 1}
-            onChange={(next) =>
-              setContent((current) => {
-                if (!current) return current;
-                const heroSlides = current.heroSlides.slice();
-                heroSlides[index] = next;
-                return { ...current, heroSlides };
-              })
-            }
-          />
-        ))}
-        {content.curatedCards.map((card, index) => (
-          <CardFields
-            key={`card-${index}`}
-            card={card}
-            position={index + 1}
-            onChange={(next) =>
-              setContent((current) => {
-                if (!current) return current;
-                const curatedCards = current.curatedCards.slice();
-                curatedCards[index] = next;
-                return { ...current, curatedCards };
-              })
-            }
-          />
-        ))}
-        {content.cityImages.map((city) => (
-          <Param key={city.city} name={`Foto por ciudad ${city.city}`}>
-            <ParameterCard name="Foto por ciudad" value={city.url} effect={city.city}>
-              <Field
-                label={`Foto de ${city.city}`}
-                value={city.url}
-                onChange={(event) =>
+        {showTheme ? (
+          <>
+            <Param name="Color primario">
+              <ParameterCard
+                name="Color primario"
+                value={color || '—'}
+                valueStyle="mono"
+                effect="Color de tus páginas de venta."
+              >
+                <Field
+                  label="Color primario"
+                  value={color}
+                  error={fieldErrors.primaryColor}
+                  onChange={(event) => {
+                    setColor(event.target.value);
+                    setFieldErrors((current) => ({ ...current, primaryColor: undefined }));
+                    setNotice(null);
+                  }}
+                />
+              </ParameterCard>
+            </Param>
+            <Param name="Color secundario">
+              <ParameterCard
+                name="Color secundario"
+                value={text(theme.secondaryColor)}
+                valueStyle="mono"
+                effect="No se edita desde aquí."
+              />
+            </Param>
+            <Param name="Logo">
+              <ParameterCard
+                name="Logo"
+                value={logo || 'Sin imagen'}
+                effect="Dirección web de la imagen del logo."
+              >
+                <Field
+                  label="Logo"
+                  value={logo}
+                  error={fieldErrors.logoUrl}
+                  onChange={(event) => {
+                    setLogo(event.target.value);
+                    setFieldErrors((current) => ({ ...current, logoUrl: undefined }));
+                    setNotice(null);
+                  }}
+                />
+              </ParameterCard>
+            </Param>
+            <Param name="Favicon">
+              <ParameterCard
+                name="Favicon"
+                value={text(theme.faviconUrl)}
+                effect="No se edita desde aquí."
+              />
+            </Param>
+            <Param name="Dominio propio">
+              <ParameterCard
+                name="Dominio propio"
+                value={text(theme.customDomain)}
+                effect="Lo conecta Black Ticket: escríbenos para usar tu dominio."
+              />
+            </Param>
+            <Param name="Subdominio">
+              <ParameterCard
+                name="Subdominio"
+                value={subdomain || '—'}
+                valueStyle="mono"
+                effect="Subdominio de la cartelera."
+              >
+                <Field
+                  label="Subdominio"
+                  value={subdomain}
+                  error={fieldErrors.subdomain}
+                  onChange={(event) => {
+                    setSubdomain(event.target.value);
+                    setFieldErrors((current) => ({ ...current, subdomain: undefined }));
+                    setNotice(null);
+                  }}
+                />
+              </ParameterCard>
+            </Param>
+          </>
+        ) : null}
+        {showContent ? (
+          <>
+            <Param name="Titular">
+              <ParameterCard
+                name="Titular"
+                value={content.heroHeadline || '—'}
+                effect="Titular de la portada."
+              >
+                <Field
+                  label="Titular"
+                  value={content.heroHeadline}
+                  onChange={(event) =>
+                    setContent(
+                      (current) => current && { ...current, heroHeadline: event.target.value }
+                    )
+                  }
+                />
+              </ParameterCard>
+            </Param>
+            <Param name="Subtítulo">
+              <ParameterCard
+                name="Subtítulo"
+                value={content.heroSubcopy || '—'}
+                effect="Texto bajo el titular de la portada."
+              >
+                <Field
+                  label="Subtítulo"
+                  value={content.heroSubcopy}
+                  onChange={(event) =>
+                    setContent(
+                      (current) => current && { ...current, heroSubcopy: event.target.value }
+                    )
+                  }
+                />
+              </ParameterCard>
+            </Param>
+            <Param name="WhatsApp de atención">
+              <ParameterCard
+                name="WhatsApp de atención"
+                value={whatsappLabel(content.supportWhatsapp)}
+                effect="Botón «Dudas por WhatsApp» en cada evento, en la web y en la app. Vacío = sin botón."
+              >
+                <Field
+                  label="WhatsApp de atención"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="222 123 4567"
+                  value={content.supportWhatsapp}
+                  onChange={(event) =>
+                    setContent(
+                      (current) => current && { ...current, supportWhatsapp: event.target.value }
+                    )
+                  }
+                />
+              </ParameterCard>
+            </Param>
+            {content.heroSlides.map((slide, index) => (
+              <HeroFields
+                key={`hero-${index}`}
+                slide={slide}
+                position={index + 1}
+                onChange={(next) =>
                   setContent((current) => {
                     if (!current) return current;
-                    return {
-                      ...current,
-                      cityImages: current.cityImages.map((item) =>
-                        item.city === city.city ? { ...item, url: event.target.value } : item
-                      ),
-                    };
+                    const heroSlides = current.heroSlides.slice();
+                    heroSlides[index] = next;
+                    return { ...current, heroSlides };
                   })
                 }
               />
-            </ParameterCard>
-          </Param>
-        ))}
+            ))}
+            {content.curatedCards.map((card, index) => (
+              <CardFields
+                key={`card-${index}`}
+                card={card}
+                position={index + 1}
+                onChange={(next) =>
+                  setContent((current) => {
+                    if (!current) return current;
+                    const curatedCards = current.curatedCards.slice();
+                    curatedCards[index] = next;
+                    return { ...current, curatedCards };
+                  })
+                }
+              />
+            ))}
+            {content.cityImages.map((city) => (
+              <Param key={city.city} name={`Foto por ciudad ${city.city}`}>
+                <ParameterCard name="Foto por ciudad" value={city.url} effect={city.city}>
+                  <Field
+                    label={`Foto de ${city.city}`}
+                    value={city.url}
+                    onChange={(event) =>
+                      setContent((current) => {
+                        if (!current) return current;
+                        return {
+                          ...current,
+                          cityImages: current.cityImages.map((item) =>
+                            item.city === city.city ? { ...item, url: event.target.value } : item
+                          ),
+                        };
+                      })
+                    }
+                  />
+                </ParameterCard>
+              </Param>
+            ))}
+          </>
+        ) : null}
       </div>
       {actionError ? (
         <p className={styles.danger} role="alert">
           {actionError}
         </p>
       ) : null}
-      <div className={styles.saveBar}>
+      <div className={styles.saveBar} data-dirty={dirty ? 'true' : 'false'}>
         <p className={styles.quiet} aria-live="polite">
           {dirty ? 'Sin guardar' : (notice ?? '')}
         </p>

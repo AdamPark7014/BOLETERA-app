@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Button, Input, Modal, initialsOf } from '@boletera/ui';
+import { Button, Input, Modal } from '@boletera/ui';
 import { TEAM_ROLES, type TeamRole } from '../_lib/roles';
 import { INITIAL_INVITE, type InviteForm } from '../_lib/types';
 import styles from '../staff.module.scss';
@@ -43,7 +43,7 @@ export function InviteMemberModal({ open, busy, onClose, onSubmit }: InviteMembe
       await onSubmit(form);
       reset();
     } catch (error) {
-      setLocalError(error instanceof Error ? error.message : 'No se pudo invitar');
+      setLocalError(error instanceof Error ? error.message : 'No se pudo crear la cuenta.');
     }
   }
 
@@ -52,7 +52,7 @@ export function InviteMemberModal({ open, busy, onClose, onSubmit }: InviteMembe
       open={open}
       onClose={handleClose}
       title="Invitar miembro"
-      description="Crea la cuenta con contraseña temporal. El usuario podrá cambiarla al iniciar sesión."
+      description="Se crea la cuenta con una contraseña temporal. Pásasela a la persona: el sistema no le manda correo."
       size="lg"
       className={styles.inviteDialog}
       dismissible={!busy}
@@ -61,8 +61,8 @@ export function InviteMemberModal({ open, busy, onClose, onSubmit }: InviteMembe
           <Button type="button" variant="ghost" disabled={busy} onClick={handleClose}>
             Cancelar
           </Button>
-          <Button type="submit" form="staff-invite-member" loading={busy} loadingLabel="Invitando…">
-            Enviar invitación
+          <Button type="submit" form="staff-invite-member" loading={busy} loadingLabel="Creando…">
+            Crear cuenta
           </Button>
         </div>
       }
@@ -128,8 +128,9 @@ export function InviteMemberModal({ open, busy, onClose, onSubmit }: InviteMembe
             hint="Mínimo 8 caracteres"
           />
         </div>
-        <p className={styles.muted}>
-          Iniciales previstas: {initialsOf(`${form.firstName} ${form.lastName}`) || '—'}
+        <p className={styles.roleHint}>
+          Otros roles (supervisor de taquilla, finanzas, marketing…) se asignan en la lista de
+          Equipo una vez creada la cuenta.
         </p>
         {localError ? (
           <p className={styles.formError} role="alert">

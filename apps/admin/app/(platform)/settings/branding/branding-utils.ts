@@ -163,18 +163,17 @@ export function toPayload(draft: BrandDraft): Branding {
 export function validateBrandingDraft(draft: BrandDraft): FieldErrors {
   const errors: FieldErrors = {};
   if (!isValidHex(draft.primaryColor)) {
-    errors.primaryColor = 'Usa un color hexadecimal válido (#RGB o #RRGGBB).';
+    errors.primaryColor = 'Escribe el color así: #171717.';
   } else {
     const onWhite = contrastRatio(normalizeHex(draft.primaryColor), '#ffffff');
     if (onWhite < 3) {
-      errors.primaryColor = 'El contraste sobre fondo claro es insuficiente (mín. 3:1 para UI).';
+      errors.primaryColor = 'Ese color se ve muy claro sobre fondo blanco. Elige uno más oscuro.';
     }
   }
   if (!draft.subdomain.trim()) {
     errors.subdomain = 'El subdominio es obligatorio.';
   } else if (!isValidSubdomain(draft.subdomain)) {
-    errors.subdomain =
-      'Solo minúsculas, números y guiones (2–63 caracteres, sin empezar/terminar con guion).';
+    errors.subdomain = 'Usa solo minúsculas, números y guiones, de 2 a 63 caracteres.';
   }
   if (!isValidLogoUrl(draft.logoUrl)) {
     errors.logoUrl = draft.logoUrl.trim().startsWith('data:')
