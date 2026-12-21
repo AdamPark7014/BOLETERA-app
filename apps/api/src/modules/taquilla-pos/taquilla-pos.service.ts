@@ -1260,20 +1260,47 @@ export class TaquillaPosService {
     return report;
   }
 
-  async willcallLookup(q: string, organizationId?: string) {
-    const needle = q.trim().replace(/^RCP-/i, '');
-    if (!needle) throw new BadRequestException('Query required');
+  /**
+   * Sin texto: lo que falta entregar de las funciones de hoy en adelante, la más próxima primero.
+   * Las ventas de la propia taquilla no salen (el boleto se dio al cobrar). Sin organización no
+   * hay lista: nunca se enumeran órdenes de todas.
+   */
+  private async pendingPickupIds(organizationId: string): Promise<string[]> {
+    const since = new Date(Date.now() - 12 * 60 * 60 * 1000);
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT o.id
+        FROM "Order" o
+        JOIN "Event" e ON e.id = o."eventId"
+       WHERE o."organizationId" = ${organizationId}
+         AND o.status = 'COMPLETED'::"OrderStatus"
+         AND o.channel <> 'TAQUILLA'::"SalesChannel"
+         AND e."startsAt" >= ${since}
+         AND (o."posOps"->>'pickedUpAt') IS NULL
+       ORDER BY e."startsAt" ASC, o."createdAt" DESC
+       LIMIT 20`;
+    return rows.map((row) => row.id);
+  }
+
+  async willcallLookup(q?: string, organizationId?: string) {
+    const needle = (typeof q === 'string' ? q : '').trim().replace(/^RCP-/i, '');
+    if (!needle && !organizationId) throw new BadRequestException('Query required');
+    const pendingIds = needle ? null : await this.pendingPickupIds(organizationId as string);
+    if (pendingIds?.length === 0) return [];
 
     const orders = await this.prisma.order.findMany({
       where: {
         status: 'COMPLETED',
         ...(organizationId ? { organizationId } : {}),
-        OR: [
-          { publicId: { contains: needle, mode: 'insensitive' } },
-          { buyerEmail: { contains: needle, mode: 'insensitive' } },
-          { buyerName: { contains: needle, mode: 'insensitive' } },
-          { items: { some: { tickets: { some: { code: needle } } } } },
-        ],
+        ...(pendingIds
+          ? { id: { in: pendingIds } }
+          : {
+              OR: [
+                { publicId: { contains: needle, mode: 'insensitive' } },
+                { buyerEmail: { contains: needle, mode: 'insensitive' } },
+                { buyerName: { contains: needle, mode: 'insensitive' } },
+                { items: { some: { tickets: { some: { code: needle } } } } },
+              ],
+            }),
       },
       take: 20,
       orderBy: { createdAt: 'desc' },
@@ -1295,6 +1322,8 @@ export class TaquillaPosService {
         },
       },
     });
+
+    if (pendingIds) orders.sort((a, b) => pendingIds.indexOf(a.id) - pendingIds.indexOf(b.id));
 
     return orders.map((o) => {
       const ops = ((o as { posOps?: Record<string, unknown> }).posOps || {}) as {

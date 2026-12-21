@@ -97,7 +97,8 @@ export type VoidOrderDto = {
 };
 
 export type WillcallLookupDto = {
-  q: string;
+  /** Vacío = lo que falta entregar de las próximas funciones. */
+  q?: string;
   organizationId?: string;
 };
 

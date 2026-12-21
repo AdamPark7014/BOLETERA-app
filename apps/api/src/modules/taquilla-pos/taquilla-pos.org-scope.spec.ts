@@ -70,6 +70,27 @@ describe('TaquillaPosService · alcance por organización', () => {
     });
   });
 
+  it('sin texto lista lo pendiente de su organización, en el orden de las funciones', async () => {
+    const { service, prisma } = build();
+    const raw = jest.fn().mockResolvedValue([{ id: 'o2' }, { id: 'o1' }]);
+    Object.assign(prisma, { $queryRaw: raw });
+    const order = (id: string) => ({ id, publicId: id, totalAmount: 1, event: {}, items: [] });
+    prisma.order.findMany.mockResolvedValue([order('o1'), order('o2')]);
+    const list = await service.willcallLookup('  ', 'org-a');
+    expect(raw.mock.calls[0]).toContain('org-a');
+    expect(prisma.order.findMany.mock.calls[0][0].where).toMatchObject({
+      organizationId: 'org-a',
+      id: { in: ['o2', 'o1'] },
+    });
+    expect(list.map((o) => o.orderId)).toEqual(['o2', 'o1']);
+  });
+
+  it('sin texto ni organización no enumera nada', async () => {
+    const { service, prisma } = build();
+    await expect(service.willcallLookup('', undefined)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.order.findMany).not.toHaveBeenCalled();
+  });
+
   it('no entrega una orden de otra organización', async () => {
     const { service, prisma } = build();
     await expect(service.willcallFulfill('o1', 'cajero', 'term', 'org-a')).rejects.toBeInstanceOf(

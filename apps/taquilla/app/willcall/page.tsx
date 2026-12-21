@@ -39,11 +39,34 @@ export default function WillcallPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [verified, setVerified] = useState<Record<string, boolean>>({});
   const [searched, setSearched] = useState(false);
+  const [pending, setPending] = useState(false);
+  /** La última petición manda: una lista vieja no pisa una búsqueda nueva. */
+  const turnRef = useRef(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!getTaquillaToken()) router.replace('/login');
+    if (!getTaquillaToken()) {
+      router.replace('/login');
+      return;
+    }
+    void loadPending();
+    // Solo al abrir: después manda la búsqueda.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
+
+  /** Lo que falta entregar de las próximas funciones, sin tener que buscar. */
+  async function loadPending() {
+    const turn = ++turnRef.current;
+    try {
+      const data = (await willcallLookup('')) as Row[];
+      if (turn !== turnRef.current) return;
+      setRows(data);
+      setSelectedId(data[0]?.orderId ?? null);
+      setPending(true);
+    } catch {
+      // Servidor anterior: responde 400 sin texto. Queda el buscador de siempre.
+    }
+  }
 
   const selected = rows.find((r) => r.orderId === selectedId) ?? null;
 
@@ -89,15 +112,24 @@ export default function WillcallPage() {
 
   async function search(e?: FormEvent) {
     e?.preventDefault();
-    if (!q.trim()) return;
+    if (!q.trim()) {
+      setSearched(false);
+      setVerified({});
+      void loadPending();
+      return;
+    }
+    const turn = ++turnRef.current;
     setLoading(true);
     setSearched(true);
+    setPending(false);
     try {
       const data = (await willcallLookup(q.trim())) as Row[];
+      if (turn !== turnRef.current) return;
       setRows(data);
       setVerified({});
       setSelectedId(data[0]?.orderId ?? null);
     } catch (err) {
+      if (turn !== turnRef.current) return;
       setToast(friendlyError(err, 'No se pudo buscar'));
       setRows([]);
       setSelectedId(null);
@@ -164,6 +196,12 @@ export default function WillcallPage() {
           {loading ? <p className={styles.note}>Buscando.</p> : null}
           {!loading && searched && rows.length === 0 ? (
             <p className={styles.note}>Ninguna compra coincide con esa búsqueda.</p>
+          ) : null}
+
+          {pending ? (
+            <p className={styles.note}>
+              {rows.length === 0 ? 'No hay boletos por entregar.' : 'Por entregar'}
+            </p>
           ) : null}
 
           <ul className={styles.list}>
