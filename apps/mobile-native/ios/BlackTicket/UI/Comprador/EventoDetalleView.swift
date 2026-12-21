@@ -82,8 +82,9 @@ struct EventoDetalleView: View {
             }
         case .listo(let evento):
             EventoContenido(
-                modelo: modelo, evento: evento, conAsistente: asistenteActivo,
-                alHeroe: { (activo: Bool) in conHeroe = activo }
+                modelo: modelo, evento: evento,
+                alHeroe: { (activo: Bool) in conHeroe = activo },
+                conAsistente: asistenteActivo
             )
         }
     }
