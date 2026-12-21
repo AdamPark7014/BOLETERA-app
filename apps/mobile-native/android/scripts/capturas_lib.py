@@ -278,6 +278,7 @@ class Pantalla:
         self.W, self.H = self._tamano()
         self._n_dep = 0
         self.limite: float | None = None  # hora (time.time) después de la cual el guion se rinde
+        self.x_scroll: float | None = None  # fracción del ancho donde se desliza (con dos paneles: el de la lista o el del detalle); None = el centro
 
     # ------------------------------------------------------------------ dispositivo
     def _tamano(self) -> tuple[int, int]:
@@ -509,7 +510,7 @@ class Pantalla:
 
     def bajar(self, fraccion: float = 0.45) -> None:
         """Muestra lo de abajo (el dedo sube)."""
-        x = self.W // 2
+        x = int(self.W * self.x_scroll) if self.x_scroll else self.W // 2
         y1 = int(self.H * 0.74)
         y2 = int(y1 - self.H * fraccion)
         sh(f"input swipe {x} {y1} {x} {y2} 650")
@@ -517,7 +518,7 @@ class Pantalla:
 
     def subir(self, fraccion: float = 0.45) -> None:
         """Muestra lo de arriba (el dedo baja)."""
-        x = self.W // 2
+        x = int(self.W * self.x_scroll) if self.x_scroll else self.W // 2
         y1 = int(self.H * 0.26)
         y2 = int(y1 + self.H * fraccion)
         sh(f"input swipe {x} {y1} {x} {y2} 650")

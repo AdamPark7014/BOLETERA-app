@@ -245,6 +245,19 @@ private fun HoyContenido(
 @Composable
 private fun CabeceraDeHoy(titulo: String, subtitulo: String, onBuscar: () -> Unit) {
     val c = LocalV4.current
+    if (LocalConfiguration.current.screenHeightDp < 480) {
+        // Teléfono acostado: el logo, el saludo y la lupa en un solo renglón; apilados se comían media pantalla.
+        Row(Modifier.fillMaxWidth().heightIn(min = V4Dim.Tap), verticalAlignment = Alignment.CenterVertically) {
+            PlacaMarca(ancho = 44.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(titulo, color = c.tx, style = V4Letra.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitulo.isNotBlank()) Text(subtitulo, color = c.tx2, style = V4Letra.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            V4BotonIcono(V4Gl.LupaRegular, "Buscar una orden, boleto o persona", onBuscar, tam = 48.dp)
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = V4Dim.Tap), verticalAlignment = Alignment.CenterVertically) {
             PlacaMarca(ancho = 48.dp)

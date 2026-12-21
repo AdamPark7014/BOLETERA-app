@@ -10,23 +10,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -61,7 +56,6 @@ import mx.boletera.mobile.ui.GrupoPerfil
 import mx.boletera.mobile.ui.admin.organizacion.OrganizacionEnAdmin
 import mx.boletera.mobile.ui.admin.organizacion.iconoDeDestino
 import mx.boletera.mobile.ui.LocalPiel
-import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
 import mx.boletera.mobile.ui.admin.eventos.CrearEventoPantalla
@@ -71,8 +65,12 @@ import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.v4.V4
 import mx.boletera.mobile.ui.v4.V4BarraDeAdmin
+import mx.boletera.mobile.ui.v4.V4AdminGl
 import mx.boletera.mobile.ui.v4.V4CabeceraDeOrdenes
+import mx.boletera.mobile.ui.v4.V4Estado
 import mx.boletera.mobile.ui.v4.V4Paleta
+import mx.boletera.mobile.ui.v4.V4Piel
+import mx.boletera.mobile.ui.v4.V4RielDeAdmin
 import mx.boletera.mobile.ui.v4.v4PestanaDeRuta
 import mx.boletera.mobile.ui.v4.v4PestanasDeAdmin
 import mx.boletera.mobile.ui.v4.v4RutaDePestana
@@ -80,22 +78,6 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 private const val REFRESCO_MS = 30_000L
-
-/**
- * Hoy es negro con ícono dorado cuando está abierta y un ícono negro cuando no. En la piel oscura el negro no se
- * distingue del fondo: ahí es dorado con ícono negro, y el ícono apagado también dorado.
- */
-private fun destinoDe(pestana: Int, oscura: Boolean): DestinoEquipo = when (pestana) {
-    PESTANA_HOY -> if (oscura) {
-        DestinoEquipo("Hoy", Icons.Outlined.Insights, Marca.DoradoSuave, sobreColor = Color(0xFF141414), iconoInactivo = Marca.DoradoSuave)
-    } else {
-        DestinoEquipo("Hoy", Icons.Outlined.Insights, Color(0xFF141414), sobreColor = Marca.DoradoSuave, iconoInactivo = Color(0xFF141414))
-    }
-    PESTANA_EVENTOS -> DestinoEquipo("Eventos", Icons.Outlined.Event, MoradoEventos)
-    PESTANA_ORDENES -> DestinoEquipo("Órdenes", Icons.AutoMirrored.Outlined.ReceiptLong, AzulOrdenes)
-    PESTANA_REPORTES -> DestinoEquipo("Reportes", Icons.Outlined.BarChart, Marca.Exito)
-    else -> DestinoEquipo("Perfil", Icons.Outlined.Person, Color(0xFFC4572E))
-}
 
 // Los números son los de `PestanaAdmin` (data): la barra solo enseña las pestañas que el rol puede abrir, en su orden.
 private const val PESTANA_HOY = PestanaAdmin.HOY
@@ -303,8 +285,6 @@ private fun AdminRaiz(
         ordenes.pedirEnfoque()
     }
 
-    val destinos = remember(piel.oscura, pestanas) { pestanas.map { destinoDe(it, piel.oscura) } }
-    val posicion = pestanas.indexOf(pestana).coerceAtLeast(0)
     val alElegir = { elegida: Int ->
         // Tocar cualquier pestaña cierra el detalle; tocar la que ya está abierta también.
         eventoDeOrigen = null
@@ -373,9 +353,22 @@ private fun AdminRaiz(
             val sangraArriba = detalle != null && !creando && editando == null && !dosPaneles && !conRiel
             val aireDelAdmin = if (sangraArriba) PaddingValues(bottom = pad.calculateBottomPadding()) else pad
             Row(Modifier.padding(aireDelAdmin).consumeWindowInsets(aireDelAdmin).fillMaxSize()) {
-                if (conRiel && !enFlujo) RielEquipo(destinos, posicion, alElegir, Modifier.fillMaxHeight())
+                if (conRiel && !enFlujo) {
+                    // El riel flotante de Taquilla y Puerta (diseños 94 y 95): tarjeta con el logo arriba y la pestaña activa en cápsula.
+                    V4Piel {
+                        V4RielDeAdmin(
+                            pestanas = v4PestanasDeAdmin(pestanas),
+                            actual = v4RutaDePestana(pestana),
+                            onIr = { ruta -> alElegir(pestanas.indexOf(v4PestanaDeRuta(ruta)).coerceAtLeast(0)) },
+                        )
+                    }
+                }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    val abierto = detalle
+                    // En dos paneles el de la derecha nunca queda vacío: sin elegir, enseña el evento que viene (o el primero de la lista).
+                    val primeroDeLaLista = remember(listaEventos) {
+                        (separarProximos(listaEventos, System.currentTimeMillis()).first.firstOrNull() ?: listaEventos.firstOrNull())?.id
+                    }
+                    val abierto = detalle ?: if (dosPaneles && !(verCalendario && puedeCalendario)) primeroDeLaLista else null
                     if (creando) {
                         Centrado {
                             CrearEventoPantalla(
@@ -434,13 +427,15 @@ private fun AdminRaiz(
                                 if (abierto != null) {
                                     Centrado { detalleDe(abierto, false) }
                                 } else {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        EstadoVacio(
-                                            icono = Icons.Outlined.TouchApp,
-                                            titulo = "Elige un evento",
-                                            frase = "Toca uno de la lista para ver su venta, sus zonas y su dinero.",
-                                            color = MoradoEventos,
-                                        )
+                                    // Solo se ve con la lista vacía: con eventos, el panel ya trae el primero.
+                                    V4Piel {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            V4Estado(
+                                                glifo = V4AdminGl.EventosLinea,
+                                                titulo = "Elige un evento",
+                                                detalle = "Toca uno de la lista para ver su venta, sus zonas y su dinero.",
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -584,6 +579,16 @@ private fun AdminRaiz(
                                 }
                             }
                         }
+                    }
+                    // Con riel no hay barra de abajo que tape el borde: lo que se desplaza se desvanece en los 28 dp de abajo, no se corta en seco.
+                    if (conRiel && !enFlujo) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(28.dp)
+                                .background(Brush.verticalGradient(listOf(fondoDeLaPestana.copy(alpha = 0f), fondoDeLaPestana))),
+                        )
                     }
                 }
             }

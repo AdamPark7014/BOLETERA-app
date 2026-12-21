@@ -745,6 +745,12 @@ def admin(p: Pantalla) -> None:
     rec = lambda: volver_al_inicio(p, "admin")  # noqa: E731
     entrar(p, "admin")
     time.sleep(2)
+    # Tableta horizontal: Eventos y Órdenes van en dos paneles; se desliza sobre el de la lista (a ~30 % del ancho) o sobre el del detalle
+    # (a ~72 %), no sobre la raya del medio.
+    dos = os.environ.get("PANTALLA") == "tablet-h"
+    en_lista = lambda: setattr(p, "x_scroll", 0.3 if dos else None)  # noqa: E731
+    en_detalle = lambda: setattr(p, "x_scroll", 0.72 if dos else None)  # noqa: E731
+    al_centro = lambda: setattr(p, "x_scroll", None)  # noqa: E731
 
     with Paso(p, "hoy", rec):
         p.captura("hoy-arriba", ["Por atender", "Vendido hoy", "Todo al corriente"], t=40, extra_espera=2)
@@ -757,6 +763,7 @@ def admin(p: Pantalla) -> None:
     with Paso(p, "eventos", rec):
         pestana(p, "Eventos", ["Próximos", "Todos", "Aún no hay eventos"], t=25)
         time.sleep(1.5)
+        en_lista()
         p.captura("eventos-lista", ["Próximos", "Borradores", "Todos"], t=15)
         p.bajar(0.5)
         p.captura("eventos-lista-abajo", ["Próximos", "Pasados", "Borradores", "Todos"], t=10)
@@ -765,6 +772,7 @@ def admin(p: Pantalla) -> None:
         if n is None:
             raise RuntimeError("no vi «Gala en el Foro» en la lista de eventos")
         p.tocar_nodo(n)
+        en_detalle()
         p.captura("evento-ficha", ["Boletos vendidos", "Resumen"], t=40, extra_espera=1.5)
         p.bajar(0.5)
         p.captura("evento-ficha-medio", ["Disponibles", "Ya entraron", "Cobrado por órdenes", "% vendido"], t=10)
@@ -786,13 +794,16 @@ def admin(p: Pantalla) -> None:
             else:
                 p.omitir(f"evento-{nz(chip)}", f"no vi el chip «{chip}»", p.pantallazo())
         p.volcar()
+        al_centro()
         if not p.tocar_si_hay("Volver", campo="desc"):
             p.atras()
         time.sleep(1)
 
     with Paso(p, "crear-evento", rec):
         pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
+        en_lista()
         p.al_inicio(max_pasos=3)
+        al_centro()
         if p.tocar("Crear", t=8, exacto=True, ymax=0.3):
             p.captura("crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)
             if p.tocar("Paso a paso", t=8):
@@ -805,8 +816,10 @@ def admin(p: Pantalla) -> None:
     with Paso(p, "editar-evento", rec):
         volver_al_inicio(p, "admin")
         pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
+        en_lista()
         p.al_inicio(max_pasos=3)
         n = p.buscar_bajando("Gala en el Foro", ymin=0.12, ymax=0.85)
+        al_centro()
         if n is None:
             p.omitir("editar-evento", "no vi «Gala en el Foro» en la lista de eventos", p.pantallazo())
         else:
