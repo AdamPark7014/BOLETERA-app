@@ -25,21 +25,26 @@ struct PromotorTiposSeccion: View {
             EmptyView()
         case .fallo(let mensaje, let sinSenal):
             if !modelo.sinPermiso {
-                PromotorTituloSeccion("Por tipo de comprador")
-                PromotorTiposError(mensaje: mensaje, sinSenal: sinSenal) {
-                    Task { @MainActor in await modelo.cargar(api: api, eventoId: eventoId) }
+                V4PromotorTarjeta(espacio: 12) {
+                    V4PromotorTitulo(texto: "Por tipo de comprador")
+                    PromotorTiposError(mensaje: mensaje, sinSenal: sinSenal) {
+                        Task { @MainActor in await modelo.cargar(api: api, eventoId: eventoId) }
+                    }
                 }
             }
         case .listo(let datos):
             if datos.seMuestra {
-                PromotorTituloSeccion("Por tipo de comprador")
-                PromotorTiposLista(datos: datos, eventoId: eventoId)
+                V4PromotorTarjeta(relleno: EdgeInsets(top: 14, leading: 16, bottom: 6, trailing: 16), espacio: 4) {
+                    V4PromotorTitulo(texto: "Por tipo de comprador")
+                        .padding(.bottom, 4)
+                    PromotorTiposLista(datos: datos, eventoId: eventoId)
+                }
             }
         }
     }
 }
 
-/// El error de la sección, dentro de una tarjeta y con «Reintentar».
+/// El error de la sección, con su «Reintentar».
 private struct PromotorTiposError: View {
     @Environment(\.piel) private var piel
     let mensaje: String
@@ -47,8 +52,13 @@ private struct PromotorTiposError: View {
     let reintentar: () -> Void
 
     var body: some View {
-        EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal, reintentar: reintentar)
-            .tarjeta(piel)
+        VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            Text(sinSenal ? PromotorEstadosLista.detalleSinSenal : mensaje)
+                .font(V4Rol.cuerpo.font)
+                .foregroundStyle(piel.v4.tx2)
+                .fixedSize(horizontal: false, vertical: true)
+            V4Boton(titulo: "Reintentar", estilo: .tonal, alto: 48, ancho: false, accion: reintentar)
+        }
     }
 }
 
@@ -63,19 +73,23 @@ private struct PromotorTiposLista: View {
         VStack(spacing: 0) {
             ForEach(0..<datos.tipos.count, id: \.self) { (posicion: Int) in
                 let tipo: PromotorTipoVendido = datos.tipos[posicion]
-                if posicion > 0 { PromotorSeparador() }
+                if posicion > 0 {
+                    Rectangle()
+                        .fill(piel.v4.line)
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
+                }
                 PromotorFilaTipo(
                     tipo: tipo,
                     abierta: abierto == tipo.tipo,
                     alTocar: {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(V4Mov.suave) {
                             abierto = PromotorTiposLogica.alternar(abierto: abierto, tocado: tipo.tipo)
                         }
                     }
                 )
             }
         }
-        .tarjeta(piel, relleno: Esp.m)
         .onChange(of: eventoId) { _, _ in abierto = nil }
     }
 }
@@ -83,6 +97,8 @@ private struct PromotorTiposLista: View {
 /// Un tipo: nombre y porcentaje arriba, la barra, «N boletos» y el dinero. Si trae zonas, se abre al tocarlo.
 private struct PromotorFilaTipo: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Tinte) private var tinte
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let tipo: PromotorTipoVendido
     let abierta: Bool
     let alTocar: () -> Void
@@ -94,7 +110,7 @@ private struct PromotorFilaTipo: View {
             Button(action: alTocar) {
                 renglon
             }
-            .buttonStyle(EstiloPresionado())
+            .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(PromotorTiposLogica.descripcion(tipo))
             .accessibilityValue(abierta ? "Abierto" : "Cerrado")
@@ -108,56 +124,63 @@ private struct PromotorFilaTipo: View {
     }
 
     private var renglon: some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            EtiquetaValorBT {
+        let c: V4Colores = piel.v4
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
                 Text(tipo.tipo)
-                    .font(Tipo.cuerpoSemi)
-                    .foregroundStyle(piel.tinta)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-            } valor: {
-                HStack(spacing: Esp.mini) {
-                    Text(PromotorTiposLogica.porcentajeTexto(tipo.porcentaje))
-                        .font(Tipo.cuerpoNegrita)
-                        .foregroundStyle(piel.tinta)
-                        .tnum()
-                        .lineLimit(1)
-                    if conDetalle {
-                        Image(systemName: abierta ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(piel.tintaSuave)
-                            .accessibilityHidden(true)
-                    }
+                Spacer(minLength: V4Espacio.s2)
+                Text(PromotorTiposLogica.porcentajeTexto(tipo.porcentaje))
+                    .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline).monospacedDigit())
+                    .foregroundStyle(c.tx)
+                    .lineLimit(1)
+                if conDetalle {
+                    V4Glifo("caret-down", .regular, tam: 14)
+                        .foregroundStyle(c.tx3)
+                        .rotationEffect(.degrees(abierta ? 180 : 0))
                 }
             }
-            PromotorBarra(fraccion: PromotorTiposLogica.avance(tipo.porcentaje), color: ColorModulo.verde)
-            EtiquetaValorBT {
-                Text(Formato.boletos(tipo.boletos))
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.tintaSuave)
-                    .tnum()
-            } valor: {
-                Text(PromotorTiposLogica.ingresoTexto(tipo))
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.tintaSuave)
-                    .tnum()
-                    .lineLimit(1)
-            }
+            V4PromotorBarra(fraccion: PromotorTiposLogica.avance(tipo.porcentaje), color: tinte.ev)
+            dosTextos(Formato.boletos(tipo.boletos), PromotorTiposLogica.ingresoTexto(tipo))
             if abierta {
-                VStack(spacing: Esp.mini) {
-                    // PR4-04: las columnas de las zonas dicen qué son (antes eran dos números sueltos).
+                VStack(spacing: 2) {
+                    // Las columnas de las zonas dicen qué son (antes eran dos números sueltos).
                     PromotorEncabezadoZonasDeTipo()
                     ForEach(0..<tipo.zonas.count, id: \.self) { (posicion: Int) in
                         PromotorFilaZonaDeTipo(zona: tipo.zonas[posicion])
                     }
                 }
-                .padding(.leading, Esp.m)
-                .padding(.top, Esp.mini)
+                .padding(.leading, V4Espacio.s4)
+                .padding(.top, 2)
             }
         }
-        .padding(.vertical, Esp.s + Esp.mini)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    /// Los boletos a la izquierda y el dinero a la derecha; con letra grande, uno sobre otro.
+    private func dosTextos(_ izquierda: String, _ derecha: String) -> some View {
+        let c: V4Colores = piel.v4
+        return Group {
+            if Adaptable.esLetraGrande(tamanoLetra) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(izquierda)
+                    Text(derecha)
+                }
+            } else {
+                HStack(spacing: V4Espacio.s2) {
+                    Text(izquierda)
+                    Spacer(minLength: V4Espacio.s2)
+                    Text(derecha).lineLimit(1)
+                }
+            }
+        }
+        .font(V4Rol.meta.font.monospacedDigit())
+        .foregroundStyle(c.tx3)
     }
 }
 
@@ -179,7 +202,7 @@ private struct PromotorEncabezadoZonasDeTipo: View {
                 Text("Zonas de este tipo")
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                HStack(spacing: Esp.m) {
+                HStack(spacing: V4Espacio.s4) {
                     Text("Zona")
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text("Boletos")
@@ -191,8 +214,8 @@ private struct PromotorEncabezadoZonasDeTipo: View {
                 }
             }
         }
-        .font(Tipo.etiquetaNegrita)
-        .foregroundStyle(piel.tintaSuave)
+        .font(Font.custom(V4Fuente.medium, size: 12.5, relativeTo: .caption))
+        .foregroundStyle(piel.v4.tx3)
         .accessibilityHidden(true)
     }
 }
@@ -206,18 +229,24 @@ private struct PromotorFilaZonaDeTipo: View {
     var body: some View {
         Group {
             if Adaptable.esLetraGrande(tamanoLetra) {
-                VStack(alignment: .leading, spacing: Esp.mini) {
+                VStack(alignment: .leading, spacing: 2) {
                     nombre
-                    HStack(spacing: Esp.m) {
-                        boletosConPalabra
+                    HStack(spacing: V4Espacio.s4) {
+                        Text(Formato.boletos(zona.boletos))
+                            .font(V4Rol.meta.font.monospacedDigit())
+                            .foregroundStyle(piel.v4.tx)
+                            .lineLimit(1)
                         dinero
                     }
                 }
             } else {
-                HStack(spacing: Esp.m) {
+                HStack(spacing: V4Espacio.s4) {
                     nombre
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    boletos
+                    Text(Formato.entero(zona.boletos))
+                        .font(V4Rol.meta.font.monospacedDigit())
+                        .foregroundStyle(piel.v4.tx)
+                        .lineLimit(1)
                         .frame(width: PromotorColumnasZona.boletos, alignment: .trailing)
                     dinero
                         .minimumScaleFactor(0.7)
@@ -225,41 +254,23 @@ private struct PromotorFilaZonaDeTipo: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(zona.zona): \(Formato.boletos(zona.boletos)), \(Formato.pesos(zona.ingreso))")
     }
 
     private var nombre: some View {
         Text(zona.zona)
-            .font(Tipo.secundario)
-            .foregroundStyle(piel.tintaSuave)
+            .font(V4Rol.meta.font)
+            .foregroundStyle(piel.v4.tx2)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
     }
 
-    private var boletos: some View {
-        Text(Formato.entero(zona.boletos))
-            .font(Tipo.secundario)
-            .foregroundStyle(piel.tinta)
-            .tnum()
-            .lineLimit(1)
-    }
-
-    /// Con letra grande la cifra lleva su palabra («12 boletos»): sin columnas, un número suelto no dice qué cuenta.
-    private var boletosConPalabra: some View {
-        Text(Formato.boletos(zona.boletos))
-            .font(Tipo.secundario)
-            .foregroundStyle(piel.tinta)
-            .tnum()
-            .lineLimit(1)
-    }
-
     private var dinero: some View {
         Text(Formato.pesos(zona.ingreso))
-            .font(Tipo.secundario)
-            .foregroundStyle(piel.tintaSuave)
-            .tnum()
+            .font(V4Rol.meta.font.monospacedDigit())
+            .foregroundStyle(piel.v4.tx3)
             .lineLimit(1)
     }
 }
@@ -280,36 +291,41 @@ struct PromotorPuertaPorDia: View {
 
     var body: some View {
         if !dias.isEmpty {
-            VStack(alignment: .leading, spacing: Esp.s + Esp.mini) {
-                PromotorTituloSeccion("Puerta por día")
-                VStack(spacing: 0) {
-                    ForEach(dias) { (dia: PromotorDiaPuerta) in
-                        if dia.id != dias.first?.id { PromotorSeparador().padding(.vertical, Esp.s + Esp.mini) }
-                        fila(dia)
+            V4PromotorTarjeta(espacio: 0) {
+                V4PromotorTitulo(texto: "Puerta por día")
+                    .padding(.bottom, V4Espacio.s2)
+                ForEach(dias) { (dia: PromotorDiaPuerta) in
+                    if dia.id != dias.first?.id {
+                        Rectangle()
+                            .fill(piel.v4.line)
+                            .frame(height: 1)
+                            .padding(.vertical, V4Espacio.s3)
+                            .accessibilityHidden(true)
                     }
+                    fila(dia)
                 }
-                .tarjeta(piel)
             }
         }
     }
 
     private func fila(_ dia: PromotorDiaPuerta) -> some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
+        let c: V4Colores = piel.v4
+        return VStack(alignment: .leading, spacing: V4Espacio.s2) {
             Text(Formato.diaCorto(dia.dia))
-                .font(Tipo.cuerpoSemi)
-                .foregroundStyle(piel.tinta)
+                .font(V4Rol.fuerte.font)
+                .foregroundStyle(c.tx)
                 .lineLimit(1)
             if apilado {
-                VStack(spacing: Esp.s) {
-                    filaDato("Entraron", dia.entradas, piel.tinta)
-                    filaDato("Salieron", dia.salidas, piel.tinta)
-                    filaDato("Adentro", dia.adentro, ColorModulo.verde)
+                VStack(spacing: V4Espacio.s2) {
+                    filaDato("Entraron", dia.entradas, c.tx)
+                    filaDato("Salieron", dia.salidas, c.tx)
+                    filaDato("Adentro", dia.adentro, c.ok)
                 }
             } else {
-                HStack(alignment: .top, spacing: Esp.s) {
-                    cifra("Entraron", dia.entradas, piel.tinta)
-                    cifra("Salieron", dia.salidas, piel.tinta)
-                    cifra("Adentro", dia.adentro, ColorModulo.verde)
+                HStack(alignment: .top, spacing: V4Espacio.s2) {
+                    cifra("Entraron", dia.entradas, c.tx)
+                    cifra("Salieron", dia.salidas, c.tx)
+                    cifra("Adentro", dia.adentro, c.ok)
                 }
             }
         }
@@ -319,28 +335,28 @@ struct PromotorPuertaPorDia: View {
     }
 
     private func cifra(_ etiqueta: String, _ valor: Int, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: Esp.mini) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(Formato.entero(valor))
-                .font(Tipografia.cifra(24, .bold))
+                .v4(.cifraM)
                 .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(etiqueta)
-                .font(Tipo.secundario)
-                .foregroundStyle(piel.tintaSuave)
+                .font(V4Rol.meta.font)
+                .foregroundStyle(piel.v4.tx3)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func filaDato(_ etiqueta: String, _ valor: Int, _ color: Color) -> some View {
-        EtiquetaValorBT {
+        HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
             Text(etiqueta)
-                .font(Tipo.secundario)
-                .foregroundStyle(piel.tintaSuave)
-        } valor: {
+                .font(V4Rol.meta.font)
+                .foregroundStyle(piel.v4.tx3)
+            Spacer(minLength: V4Espacio.s2)
             Text(Formato.entero(valor))
-                .font(Tipografia.cifra(24, .bold))
+                .v4(.cifraM)
                 .foregroundStyle(color)
                 .lineLimit(1)
         }

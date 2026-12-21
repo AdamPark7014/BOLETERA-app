@@ -79,7 +79,8 @@ struct RootView: View {
         case .admin:
             AdminRaizView().conPiel(.admin)
         case .promotor:
-            PromotorRaizView().conPiel(.promotor)
+            // El promotor se pone su piel v4 (Marfil/Noche/Automática, `conPielDePromotor()`): una piel fija aquí no le dejaba seguir al teléfono.
+            PromotorRaizView()
         case .taquilla:
             TaquillaRaizView().conPiel(.taquilla)
         case .puerta:
