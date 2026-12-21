@@ -102,6 +102,7 @@ import mx.boletera.mobile.ui.mapa.construirZonas
 import mx.boletera.mobile.ui.mapa.resumenDeAsientos
 import mx.boletera.mobile.ui.visor3d.GestosVisor3D
 import mx.boletera.mobile.ui.v4.V4Compra
+import mx.boletera.mobile.ui.v4.V4ElegirLugares
 import mx.boletera.mobile.ui.v4.V4FichaEvento
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
@@ -385,20 +386,36 @@ fun EventDetailScreen(
         // En una columna el mapa ocupa media pantalla (entre 300 y 480 dp): se ve el recinto entero y queda lista debajo.
         val altoMapa = (maxHeight.value * 0.5f).coerceIn(300f, if (tabletaVertical) 680f else 480f).dp
         // El mapa a pantalla completa: en vertical con la hoja abajo, en un teléfono acostado con el panel a la derecha.
-        val pantallaMapa: @Composable () -> Unit = {
-            val zonaMapa = zonasMapa?.deOferta(offer?.id)
-            val elegidaHoja = offer?.let { o ->
-                ZonaElegidaHoja(
-                    oferta = o,
-                    nombre = resumenZona(niveles, o),
-                    color = zonaMapa?.let { z -> zonasMapa?.tramos?.getOrNull(z.tramo)?.let { Color(it.color) } },
-                    tieneAsientos = zonaMapa?.seccion?.tieneAsientos == true,
-                    cantidad = qty,
-                    tope = tope,
-                    total = totalPagar,
-                    asientos = asientos,
-                )
+        val zonaMapa = zonasMapa?.deOferta(offer?.id)
+        val elegidaHoja = offer?.let { o ->
+            ZonaElegidaHoja(
+                oferta = o,
+                nombre = resumenZona(niveles, o),
+                color = zonaMapa?.let { z -> zonasMapa?.tramos?.getOrNull(z.tramo)?.let { Color(it.color) } },
+                tieneAsientos = zonaMapa?.seccion?.tieneAsientos == true,
+                cantidad = qty,
+                tope = tope,
+                total = totalPagar,
+                asientos = asientos,
+            )
+        }
+        val verAsientosDeLaZona: () -> Unit = {
+            offer?.let { o ->
+                pedidosDeEnfoque += 1
+                enfoque = EnfoqueMapa(o.id, pedidosDeEnfoque, asientos = true)
             }
+        }
+        val apartarAhora: (Boolean) -> Unit = { mejor ->
+            val o = offer
+            if (o != null && !busy && !cargando) {
+                busy = true
+                mejorLugar = mejor
+                onApartar(o, cantidad, code, mejor, asientos.map { it.id })
+                busy = false
+            }
+        }
+        // El mapa con el marco anterior: lo usa el teléfono acostado y, mientras no le toca su turno, el recinto en 3D del diseño v4.
+        val pantallaMapaLegada: @Composable (String?, () -> Unit) -> Unit = { verAsientoAlAbrir, alVerAsientoAbierto ->
             PantallaMapa(
                 event = event,
                 mapaUi = mapaUi ?: MapaUi.SinMapa,
@@ -418,11 +435,7 @@ fun EventDetailScreen(
                 onQuitarAsientos = { asientos = emptyList() },
                 onCerrarZona = { selected = null; asientos = emptyList(); enfoque = null },
                 onVolver = { verMapa = false },
-                onVerAsientos = {
-                    val o = offer ?: return@PantallaMapa
-                    pedidosDeEnfoque += 1
-                    enfoque = EnfoqueMapa(o.id, pedidosDeEnfoque, asientos = true)
-                },
+                onVerAsientos = verAsientosDeLaZona,
                 onComprar = { _ ->
                     val o = offer
                     if (o != null && !busy && !cargando) {
@@ -450,6 +463,44 @@ fun EventDetailScreen(
                         conTitulo = false,
                     )
                 },
+                verAsientoAlAbrir = verAsientoAlAbrir,
+                alVerAsientoAbierto = alVerAsientoAbierto,
+            )
+        }
+        val pantallaMapa: @Composable () -> Unit = { pantallaMapaLegada(null) {} }
+        // Elegir lugares con el diseño v4 (plano con teclas, «Precio | Ocupación», hoja con un solo botón).
+        val pantallaMapaV4: @Composable () -> Unit = {
+            V4ElegirLugares(
+                event = event,
+                mapaUi = mapaUi ?: MapaUi.SinMapa,
+                elegida = elegidaHoja,
+                enfoque = enfoque,
+                maxAsientos = tope,
+                asientosElegidos = asientos,
+                onElegirZona = elegirDelMapa,
+                onElegirDeLista = elegirDeLista,
+                onAsientos = elegirAsientos,
+                onNecesitaAsientos = onNecesitaAsientos,
+                onReintentarAsientos = onReintentarAsientos,
+                en3D = vista3D,
+                onEn3D = { vista3D = it },
+                onEstados3D = onEstados3D,
+                onCantidad = { qty = it.coerceIn(1, tope) },
+                onQuitarAsientos = { asientos = emptyList() },
+                onQuitarAsiento = { a -> asientos = asientos.filter { it.id != a.id } },
+                onCerrarZona = { selected = null; asientos = emptyList(); enfoque = null },
+                onVolver = { verMapa = false },
+                onVerAsientos = verAsientosDeLaZona,
+                onComprar = apartarAhora,
+                mejorLugar = mejorLugar,
+                onModo = { mejorLugar = it },
+                cargando = cargando,
+                error = error,
+                codigo = code,
+                onCodigo = { code = it },
+                pideCodigo = pideCodigo,
+                resumenZonas = resumenDeZonas(event.offers),
+                vista3DLegada = pantallaMapaLegada,
             )
         }
         // Una columna (teléfono y tableta vertical) con el mapa a la vista o el evento agotado: la ficha con el diseño v4. Los
@@ -625,7 +676,7 @@ fun EventDetailScreen(
                     }
                 }
             } else if (mapaALaVista && verMapa) {
-                pantallaMapa()
+                pantallaMapaV4()
             } else {
                 Column(Modifier.fillMaxSize()) {
                     val desplazamiento = rememberScrollState()

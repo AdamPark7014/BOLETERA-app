@@ -125,6 +125,9 @@ internal fun PantallaMapa(
     resumenZonas: String,
     /** La lista completa de zonas, para la hoja alta. */
     listaDeZonas: @Composable (alElegir: () -> Unit) -> Unit,
+    /** Al abrir el 3D, entrar directo a «Desde tu asiento» con este asiento (el atajo de Elegir lugares v4). */
+    verAsientoAlAbrir: String? = null,
+    alVerAsientoAbierto: () -> Unit = {},
 ) {
     val bt = LocalBt.current
     var altura by rememberSaveable { mutableStateOf(AlturaHoja.Reposo) }
@@ -170,6 +173,8 @@ internal fun PantallaMapa(
                     pausado = destino == AlturaHoja.Alta,
                     // En 3D el botón de volver vive en el riel de controles (fuera del recinto); en el plano flota abajo.
                     botonVolver = if (con3D && en3D) ({ BotonVolverMapa(onVolver) }) else null,
+                    verAsientoAlAbrir = verAsientoAlAbrir,
+                    alVerAsientoAbierto = alVerAsientoAbierto,
                 )
                 if (con3D && !en3D) {
                     // Volver, a la derecha, en cristal: sobre el plano no tapa zonas (el segmentado y los botones de zoom van a la izquierda).
@@ -283,6 +288,8 @@ internal fun PantallaMapa(
                 modifier = Modifier.fillMaxSize(),
                 aSangre = true,
                 pausado = destino == AlturaHoja.Alta,
+                verAsientoAlAbrir = verAsientoAlAbrir,
+                alVerAsientoAbierto = alVerAsientoAbierto,
             )
             if (destino == AlturaHoja.Alta) {
                 // La hoja alta cubre el mapa: un velo para que se note que está detrás y un toque lo baja.

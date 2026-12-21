@@ -96,7 +96,7 @@ internal fun rememberLectorActivo(): Boolean {
 
 /** Botón redondo del mapa: 48 dp táctiles y 48 dp visibles (capataz r3, M-04: antes medía 40 dp). */
 @Composable
-internal fun BotonMapa(icono: ImageVector, descripcion: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BotonMapa(icono: ImageVector, descripcion: String, onClick: () -> Unit, modifier: Modifier = Modifier, estilo: EstiloPlano? = null) {
     Box(
         modifier
             .size(Alto.Toque)
@@ -105,15 +105,17 @@ internal fun BotonMapa(icono: ImageVector, descripcion: String, onClick: () -> U
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(Alto.Toque).background(Color(0xFF141414), CircleShape).border(1.dp, MedidasComprador.BordeChip, CircleShape),
+            Modifier.size(Alto.Toque)
+                .background(estilo?.let { Color(it.vidrio) } ?: Color(0xFF141414), CircleShape)
+                .border(1.dp, estilo?.let { Color(it.vidrioLinea) } ?: MedidasComprador.BordeChip, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(22.dp)) }
+        ) { Icon(icono, contentDescription = null, tint = estilo?.let { Color(it.tintaControl) } ?: Marca.DoradoSuave, modifier = Modifier.size(22.dp)) }
     }
 }
 
 /** «Ver todo»: vuelve al encuadre completo. */
 @Composable
-internal fun ChipVerTodo(icono: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ChipVerTodo(icono: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, estilo: EstiloPlano? = null) {
     Box(
         modifier
             .heightIn(min = Alto.Toque)
@@ -123,14 +125,15 @@ internal fun ChipVerTodo(icono: ImageVector, onClick: () -> Unit, modifier: Modi
         Row(
             Modifier
                 .heightIn(min = Alto.Toque)
-                .background(Color(0xFF141414), RoundedCornerShape(Radio.Chip))
-                .border(1.dp, MedidasComprador.BordeChip, RoundedCornerShape(Radio.Chip))
+                .background(estilo?.let { Color(it.vidrio) } ?: Color(0xFF141414), RoundedCornerShape(Radio.Chip))
+                .border(1.dp, estilo?.let { Color(it.vidrioLinea) } ?: MedidasComprador.BordeChip, RoundedCornerShape(Radio.Chip))
                 .padding(horizontal = Esp.S + Esp.Mini),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icono, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
+            val tinta = estilo?.let { Color(it.tintaControl) }
+            Icon(icono, contentDescription = null, tint = tinta ?: Marca.DoradoSuave, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(Esp.Mini + 2.dp))
-            Text("Ver todo", color = Marca.Tinta, style = Tipo.Secundario.seminegrita(), maxLines = 1)
+            Text("Ver todo", color = tinta ?: Marca.Tinta, style = Tipo.Secundario.seminegrita(), maxLines = 1)
         }
     }
 }

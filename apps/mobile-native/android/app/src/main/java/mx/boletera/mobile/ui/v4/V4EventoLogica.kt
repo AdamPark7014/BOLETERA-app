@@ -7,6 +7,7 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.ui.comprador.NivelZonas
 import mx.boletera.mobile.ui.comprador.diasParaEvento
 import mx.boletera.mobile.ui.comprador.horaDe
+import mx.boletera.mobile.ui.mapa.AsientoElegido
 
 /*
  * Lógica pura de la ficha del evento v4 (sin pantalla): se prueba en la JVM. Lo que se decide aquí es qué se enseña y con qué
@@ -85,5 +86,27 @@ object V4EventoLogica {
         n.libres == null -> ""
         n.libres == 1 -> "1 libre"
         else -> "${mx.boletera.mobile.data.miles(n.libres)} libres"
+    }
+
+    /**
+     * Lo que dice la hoja de Elegir lugares de los asientos elegidos: «Fila F · Asientos 11 y 12», «Palco 3 · Fila A · Asiento 7».
+     * Los números van de menor a mayor; con asientos de varias filas, cada fila va con los suyos.
+     */
+    fun textoDeAsientos(asientos: List<AsientoElegido>): String {
+        if (asientos.isEmpty()) return ""
+        return asientos.groupBy { it.palco to it.fila }.entries.joinToString(" · ") { (clave, lista) ->
+            val (palco, fila) = clave
+            val numeros = lista.map { it.numero }.sortedWith(compareBy({ it.toIntOrNull() ?: Int.MAX_VALUE }, { it }))
+            val cabeza = listOfNotNull(
+                palco.takeIf { it > 0 }?.let { "Palco $it" },
+                fila.takeIf { it.isNotBlank() }?.let { "Fila $it" },
+            ).joinToString(" · ")
+            val cuales = when (numeros.size) {
+                1 -> "Asiento ${numeros[0]}"
+                2 -> "Asientos ${numeros[0]} y ${numeros[1]}"
+                else -> "Asientos " + numeros.dropLast(1).joinToString(", ") + " y " + numeros.last()
+            }
+            if (cabeza.isEmpty()) cuales else "$cabeza · $cuales"
+        }
     }
 }

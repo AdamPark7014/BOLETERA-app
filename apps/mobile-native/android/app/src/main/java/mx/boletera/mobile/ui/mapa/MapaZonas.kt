@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.mapa
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import mx.boletera.mobile.data.AsientosMapa
 import mx.boletera.mobile.data.MapaRecinto
@@ -28,6 +29,8 @@ object PaletaMapa {
     /** SISTEMA-V2 §5.3: una rampa dorada de 5 niveles (BtMapa); cuanto más claro, más caro. El color solo ordena el precio. */
     val NIVELES: LongArray = BtMapa.Rampa.map { it.toArgb().toLong() and 0xFFFFFFFFL }.toLongArray()
     const val FONDO: Long = 0xFF050505
+    /** Negro puro para oscurecer contornos en Marfil. */
+    val NEGRO: Long = Color.Black.toArgb().toUInt().toLong()
     const val AGOTADA: Long = 0xFF1C1C1C
     const val AGOTADA_BORDE: Long = 0xFF3A3A3A
     const val SIN_VENTA: Long = 0xFF161616
@@ -59,6 +62,8 @@ class ZonaMapa(
     val relleno: Long,
     val borde: Long,
     val tinta: Long,
+    /** El color de la zona en la capa que se ve (precio u ocupación), sin mezclar con el fondo: el de sus asientos y el de su chip. */
+    val color: Long = borde,
 ) {
     /** Se puede elegir: tiene oferta y le quedan lugares. */
     val elegible: Boolean get() = oferta != null && !agotada
@@ -75,25 +80,34 @@ class MapaZonas(val zonas: List<ZonaMapa>, val tramos: List<TramoPrecio>) {
 }
 
 /** Une cada sección del mapa con su oferta (`slug == zone`) y reparte los colores por precio. */
-fun construirZonas(mapa: MapaRecinto, ofertas: List<OfferCard>): MapaZonas {
+fun construirZonas(mapa: MapaRecinto, ofertas: List<OfferCard>, estilo: EstiloPlano? = null): MapaZonas {
     val porZona = ofertas.filter { !it.zone.isNullOrBlank() }.associateBy { it.zone!! }
     val unidas = mapa.secciones.map { it to porZona[it.slug] }
     // Los colores salen de los precios de las zonas que se ven en el mapa y todavía se venden.
     val precios = unidas.mapNotNull { (_, o) -> o?.takeIf { !it.agotada }?.allInPrice }
-    val tramos = tramosDePrecio(precios)
+    val tramos = tramosDePrecio(precios, estilo)
 
     val zonas = unidas.map { (sec, oferta) ->
         val agotada = oferta != null && oferta.agotada
         val sinVenta = oferta == null
         val tramo = if (oferta == null || agotada) -1 else tramoDe(tramos, oferta.allInPrice)
+        // El color de la zona: el de su tramo de precio o, en la capa «Ocupación», el de cuánto se ha llenado.
+        val colorZona = when {
+            sinVenta || agotada -> 0L
+            estilo != null && estilo.capa == CapaPlano.OCUPACION ->
+                estilo.colorDeOcupacion(oferta?.remainingQuantity, sec.asientos?.cantidad?.takeIf { it > 0 } ?: sec.capacidad)
+            else -> tramos[tramo].color
+        }
         val base = when {
-            sinVenta -> PaletaMapa.SIN_VENTA
-            agotada -> PaletaMapa.AGOTADA
-            else -> mezclar(tramos[tramo].color, 0.86f, PaletaMapa.FONDO)
+            sinVenta -> estilo?.sinVenta ?: PaletaMapa.SIN_VENTA
+            agotada -> estilo?.agotada ?: PaletaMapa.AGOTADA
+            else -> mezclar(colorZona, estilo?.mezcla ?: 0.86f, estilo?.fondo ?: PaletaMapa.FONDO)
         }
         val borde = when {
-            sinVenta || agotada -> PaletaMapa.AGOTADA_BORDE
-            else -> aclarar(tramos[tramo].color, 0.28f)
+            sinVenta || agotada -> estilo?.agotadaBorde ?: PaletaMapa.AGOTADA_BORDE
+            // En Marfil el contorno se oscurece (sobre un fondo claro, aclararlo lo borraría).
+            estilo != null && !estilo.oscuro -> mezclar(PaletaMapa.NEGRO, 0.16f, colorZona)
+            else -> aclarar(colorZona, 0.28f)
         }
         val nombre = oferta?.name?.takeIf { it.isNotBlank() } ?: sec.nombre
         val corto = oferta?.let { interpretarZona(it).detalle.takeIf { d -> d.isNotBlank() } } ?: nombre
@@ -109,6 +123,7 @@ fun construirZonas(mapa: MapaRecinto, ofertas: List<OfferCard>): MapaZonas {
             relleno = base,
             borde = borde,
             tinta = tintaSobre(base),
+            color = if (sinVenta || agotada) borde else colorZona,
         )
     }
     return MapaZonas(zonas, tramos)
@@ -118,7 +133,7 @@ fun construirZonas(mapa: MapaRecinto, ofertas: List<OfferCard>): MapaZonas {
  * Hasta seis tramos de precio. Con seis precios distintos o menos, cada uno es su tramo; con más, se reparten
  * parejo (misma cantidad de precios por tramo) del más barato al más caro. Sin zonas a la venta, ningún tramo.
  */
-fun tramosDePrecio(precios: List<Double>): List<TramoPrecio> {
+fun tramosDePrecio(precios: List<Double>, estilo: EstiloPlano? = null): List<TramoPrecio> {
     val distintos = precios.map { (it * 100).roundToInt() / 100.0 }.distinct().sorted()
     if (distintos.isEmpty()) return emptyList()
     val n = min(distintos.size, PaletaMapa.NIVELES.size)
@@ -128,7 +143,8 @@ fun tramosDePrecio(precios: List<Double>): List<TramoPrecio> {
         distintos.subList(desde, max(hasta, desde + 1))
     }
     return grupos.mapIndexed { i, g ->
-        val color = if (n == 1) PaletaMapa.NIVELES[3]
+        val color = if (estilo != null) estilo.colorDeTramo(i, n)
+        else if (n == 1) PaletaMapa.NIVELES[3]
         else PaletaMapa.NIVELES[(i * (PaletaMapa.NIVELES.size - 1) / (n - 1).toDouble()).roundToInt()]
         TramoPrecio(i, g.first(), g.last(), color)
     }

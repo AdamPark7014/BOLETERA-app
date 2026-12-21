@@ -54,6 +54,7 @@ import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 import mx.boletera.mobile.ui.mapa.EnfoqueMapa
+import mx.boletera.mobile.ui.mapa.EstiloPlano
 import mx.boletera.mobile.ui.mapa.FaseMapa
 import mx.boletera.mobile.ui.mapa.MapaSeccion
 import mx.boletera.mobile.ui.mapa.MapaUi
@@ -123,12 +124,20 @@ internal fun MapaConVista3D(
     pausado: Boolean = false,
     /** Con el teléfono acostado y en 3D, el botón de volver va dentro del riel de controles y no flota sobre el recinto. */
     botonVolver: (@Composable () -> Unit)? = null,
+    /** La piel v4 del plano (null = el plano de siempre). */
+    estilo: EstiloPlano? = null,
+    /** El segmentado «Plano · 3D» sobre el plano; Elegir lugares v4 lo pone en su propia barra y lo apaga aquí. */
+    conSegmentado: Boolean = true,
+    /** Al abrir el 3D, entrar directo a «Desde tu asiento» con este asiento (el atajo de la pantalla del plano). */
+    verAsientoAlAbrir: String? = null,
+    alVerAsientoAbierto: () -> Unit = {},
 ) {
     if (!hayVista3D(ui, zonas)) {
         MapaSeccion(
             ui = ui, zonas = zonas, ofertaElegidaId = ofertaElegidaId, asientosElegidos = asientosElegidos, enfoque = enfoque,
             maxAsientos = maxAsientos, onElegirZona = onElegirZona, onAsientos = onAsientos, onNecesitaAsientos = onNecesitaAsientos,
             onReintentarAsientos = onReintentarAsientos, modifier = modifier, alto = alto, aSangre = aSangre, controlesArriba = controlesArriba,
+            estilo = estilo,
         )
         return
     }
@@ -148,12 +157,13 @@ internal fun MapaConVista3D(
                 },
                 onEstados3D = onEstados3D, gestos = gestos, pausado = pausado,
                 lateral = acostado && alto == null, botonVolver = botonVolver,
+                verAsientoAlAbrir = verAsientoAlAbrir, alVerAsientoAbierto = alVerAsientoAbierto,
                 modifier = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize(),
             )
         } else {
             // El segmentado flota arriba a la izquierda. A pantalla completa en vertical el plano empieza debajo de él (así no
             // lo tapa); en un teléfono acostado el plano llega hasta arriba y solo sus botones bajan.
-            val reserva = if (acostado) 0.dp else Esp.S + Esp.Mini + ALTO_SEGMENTADO_VISTA + Esp.S
+            val reserva = if (acostado || !conSegmentado) 0.dp else Esp.S + Esp.Mini + ALTO_SEGMENTADO_VISTA + Esp.S
             MapaSeccion(
                 ui = ui, zonas = zonas, ofertaElegidaId = ofertaElegidaId, asientosElegidos = asientosElegidos, enfoque = enfoque,
                 maxAsientos = maxAsientos, onElegirZona = onElegirZona, onAsientos = onAsientos, onNecesitaAsientos = onNecesitaAsientos,
@@ -161,8 +171,9 @@ internal fun MapaConVista3D(
                 modifier = (if (alto == null) Modifier.fillMaxSize() else Modifier).padding(top = reserva),
                 alto = alto?.let { (it - reserva).coerceAtLeast(160.dp) }, aSangre = aSangre,
                 controlesArriba = if (acostado) controlesArriba + ALTO_SEGMENTADO_VISTA else controlesArriba,
+                estilo = estilo,
             )
-            SegmentadoVista(
+            if (conSegmentado) SegmentadoVista(
                 en3D = false,
                 alPlano = {},
                 // Un teléfono que ya dijo «no puedo dibujar el 3D» no lo vuelve a intentar a cada toque: se le repite por qué.
@@ -176,7 +187,7 @@ internal fun MapaConVista3D(
                     onReintentar = if (aviso.puedeReintentar) ({ caida = null; onEn3D(true) }) else null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = Esp.S + Esp.Mini + ALTO_SEGMENTADO_VISTA + Esp.S, start = Esp.M, end = Esp.M),
+                        .padding(top = if (conSegmentado) Esp.S + Esp.Mini + ALTO_SEGMENTADO_VISTA + Esp.S else Esp.S, start = Esp.M, end = Esp.M),
                 )
             }
         }
@@ -240,10 +251,21 @@ private fun Mapa3D(
     pausado: Boolean,
     lateral: Boolean,
     botonVolver: (@Composable () -> Unit)?,
+    verAsientoAlAbrir: String?,
+    alVerAsientoAbierto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bt = LocalBt.current
     val control = rememberControlVisor3D()
+    // El atajo «Desde tu asiento» del plano: cuando el recinto termina de dibujar, se entra a la vista de ese asiento (una vez).
+    val alVerAsiento = rememberUpdatedState(alVerAsientoAbierto)
+    LaunchedEffect(verAsientoAlAbrir, control.fase) {
+        val id = verAsientoAlAbrir ?: return@LaunchedEffect
+        if (control.fase is FaseVisor3D.Listo) {
+            control.verDesdeAsiento(id)
+            alVerAsiento.value()
+        }
+    }
     val haptico = LocalHapticFeedback.current
     // «Atrás» desde «Desde tu asiento» vuelve a la vista general del recinto; solo de ahí sale del mapa.
     BackHandler(enabled = control.modo == ModoVisor3D.SEAT) { control.verRecinto() }

@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.v4
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.ui.comprador.agruparZonas
+import mx.boletera.mobile.ui.mapa.AsientoElegido
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -77,5 +78,21 @@ class V4EventoLogicaTest {
         assertEquals(1, uno.size)
         assertEquals(1.5f, uno[0].posicionEnRampa, 0f)
         assertTrue(V4EventoLogica.nivelesDePrecio(emptyList()).isEmpty())
+    }
+
+    private fun asiento(fila: String, numero: String, palco: Int = 0) =
+        AsientoElegido("a-$fila-$numero", "of", "Platea baja", fila, numero, palco, 0f, 0f)
+
+    @Test
+    fun losAsientosElegidosSeDicenCompletosYEnOrden() {
+        assertEquals("", V4EventoLogica.textoDeAsientos(emptyList()))
+        assertEquals("Fila F · Asiento 11", V4EventoLogica.textoDeAsientos(listOf(asiento("F", "11"))))
+        assertEquals("Fila F · Asientos 11 y 12", V4EventoLogica.textoDeAsientos(listOf(asiento("F", "12"), asiento("F", "11"))))
+        assertEquals("Fila A · Asientos 2, 9 y 10", V4EventoLogica.textoDeAsientos(listOf(asiento("A", "10"), asiento("A", "2"), asiento("A", "9"))))
+        assertEquals("Palco 3 · Fila B · Asiento 7", V4EventoLogica.textoDeAsientos(listOf(asiento("B", "7", palco = 3))))
+        // Dos filas: cada una con los suyos.
+        assertEquals("Fila F · Asiento 11 · Fila G · Asiento 3", V4EventoLogica.textoDeAsientos(listOf(asiento("F", "11"), asiento("G", "3"))))
+        // Sin fila ni palco (zona de pista numerada): solo los números.
+        assertEquals("Asientos 1 y 2", V4EventoLogica.textoDeAsientos(listOf(asiento("", "1"), asiento("", "2"))))
     }
 }

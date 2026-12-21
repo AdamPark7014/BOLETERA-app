@@ -47,6 +47,9 @@ import kotlin.math.min
 
 internal class VarianteMedida(val capas: List<TextLayoutResult>, val medida: VarianteLetrero)
 
+/** Con la piel v4, desde esta separación (dp) los asientos se dibujan como teclas con número; antes, como puntos. */
+private const val TECLA_DESDE_DP = 20f
+
 /** Lo que cambia entre cuadros y no es la cámara. */
 internal class DatosDeCuadro(
     val zonaElegida: Int,
@@ -66,6 +69,8 @@ internal class PinturaMapa(
     private val medidor: TextMeasurer,
     private val densidad: Density,
     escalaLetra: Float,
+    /** Piel v4 del plano (fondo de la pantalla, rampa del evento, asientos con volumen); null = el plano de siempre. */
+    private val estilo: EstiloPlano? = null,
 ) {
     private val d = densidad.density
     val rutas: List<Path> = mapa.secciones.map { s ->
@@ -203,7 +208,15 @@ internal class PinturaMapa(
         strokeCap = android.graphics.Paint.Cap.ROUND
     }
 
-    private val fondo = Color(PaletaMapa.FONDO)
+    private val fondo = Color(estilo?.fondo ?: PaletaMapa.FONDO)
+    private val alfaSombra = estilo?.sombra ?: 0.55f
+    private val colorAgotadaBorde = Color(estilo?.agotadaBorde ?: PaletaMapa.AGOTADA_BORDE)
+    private val colorAro = Color(estilo?.aro ?: PaletaMapa.ELEGIDA)
+    private val colorFila = estilo?.let { Color(it.fila) } ?: Color(0xFFB8B0A4)
+    private val pildoraFondo = estilo?.let { Color(it.pildora) } ?: Color(0xE6101010)
+    private val pildoraTinta = estilo?.let { Color(it.pildoraTinta) } ?: BtMapa.PrecioSobreOscuro
+    private val pildoraElegidaFondo = estilo?.let { Color(it.pildoraElegida) } ?: BtMapa.AroElegida
+    private val pildoraElegidaTinta = estilo?.let { Color(it.pildoraElegidaTinta) } ?: BtMapa.PrecioSobreClaro
 
     /** Posición en pantalla de un punto del mapa. */
     private fun sx(c: Camara, x: Float, w: Float) = mundoAPantallaX(c, x, w)
@@ -230,7 +243,7 @@ internal class PinturaMapa(
         // Fondo: un resplandor suave en el centro para que el recinto «flote» y no se pierda en el negro.
         drawRect(
             Brush.radialGradient(
-                listOf(Color(0xFF151413), Color(0xFF080808), fondo),
+                if (estilo != null) listOf(Color(estilo.fondoSuave), fondo) else listOf(Color(0xFF151413), Color(0xFF080808), fondo),
                 center = Offset(w / 2f, h / 2f),
                 radius = max(w, h) * 0.75f,
             ),
@@ -245,7 +258,7 @@ internal class PinturaMapa(
             if (rutaCono != null && brushCono != null) drawPath(rutaCono, brushCono)
             val e = escenario
             if (e != null && rutaEscenario != null && brushEscenario != null) {
-                translate(0f, 3f * d / s) { drawPath(rutaEscenario, Color.Black.copy(alpha = 0.6f)) }
+                translate(0f, 3f * d / s) { drawPath(rutaEscenario, Color.Black.copy(alpha = min(1f, alfaSombra * 1.1f))) }
                 drawPath(rutaEscenario, brushEscenario)
                 drawPath(rutaEscenario, Color.White.copy(alpha = 0.35f), style = Stroke(width = 1.2f * d / s))
                 if (e.tipo == TipoEscenario.CANCHA) lineasDeCancha(e, s)
@@ -256,7 +269,7 @@ internal class PinturaMapa(
                 if (!enVentana(z, ventana)) return@forEachIndexed
                 val profundidad = (1.6f + z.seccion.orden * 1.1f).coerceAtMost(6f) * d
                 translate(0f, profundidad / s) {
-                    drawPath(rutas[i], Color.Black.copy(alpha = 0.55f))
+                    drawPath(rutas[i], Color.Black.copy(alpha = alfaSombra))
                 }
             }
 
@@ -292,18 +305,19 @@ internal class PinturaMapa(
                 val k = 1f + (BtMapa.ElegidaEscala - 1f) * (1f - t)
                 withTransform({ scale(k, k, Offset(z.seccion.cx, z.seccion.cy)) }) {
                     drawPath(ruta, lerp(fondo, Color(z.relleno), 1f - 0.72f * t * (if (z.seccion.tieneAsientos) 1f else 0f)))
-                    drawPath(ruta, Color(PaletaMapa.ELEGIDA).copy(alpha = 0.22f), style = Stroke(width = 9f * d / s, join = StrokeJoin.Round))
-                    drawPath(ruta, Color(PaletaMapa.ELEGIDA), style = Stroke(width = BtMapa.AroAncho.value * d / s, join = StrokeJoin.Round))
+                    drawPath(ruta, colorAro.copy(alpha = 0.22f), style = Stroke(width = 9f * d / s, join = StrokeJoin.Round))
+                    drawPath(ruta, colorAro, style = Stroke(width = BtMapa.AroAncho.value * d / s, join = StrokeJoin.Round))
                 }
             }
         }
 
         // ── Asientos (en pantalla, para que midan lo mismo con cualquier zoom) ──
+        val enTecla = estilo != null && pasoPx >= TECLA_DESDE_DP * d
         if (mapa.tieneAsientos && pasoPx >= ReglasCamara.ASIENTO_VISIBLE_DP * d) {
-            asientos(cam, w, h, pasoPx, ventana, datos)
+            if (enTecla) asientosEnTecla(cam, w, h, pasoPx, ventana, datos) else asientos(cam, w, h, pasoPx, ventana, datos)
         }
         // Los asientos elegidos se ven siempre, aunque el mapa esté alejado.
-        asientosElegidos(cam, w, h, pasoPx, datos)
+        if (enTecla) asientosElegidosEnTecla(cam, w, h, pasoPx, datos) else asientosElegidos(cam, w, h, pasoPx, datos)
 
         // ── Letreros ──
         letreros(cam, w, h, t, datos)
@@ -336,7 +350,7 @@ internal class PinturaMapa(
         if (x1 <= x0 || y1 <= y0) return
         val paso = 7f * d / s
         val alto = y1 - y0
-        val color = Color(PaletaMapa.AGOTADA_BORDE)
+        val color = colorAgotadaBorde
         val grosor = 1.2f * d / s
         val total = ((x1 - x0 + alto) / paso).toInt()
         if (total > 400) return
@@ -354,8 +368,9 @@ internal class PinturaMapa(
         val diametro = (pasoPx * 0.74f).coerceAtLeast(2.4f * d)
         val margen = diametro
         val nativo = drawContext.canvas.nativeCanvas
-        val ocupado = Color(0xFF2E2E2E).toArgb()
-        val apartado = Color(0xFFE6C07B).copy(alpha = 0.5f).toArgb()
+        val ocupado = (estilo?.let { Color(it.ocupado) } ?: Color(0xFF2E2E2E)).toArgb()
+        val apartado = (estilo?.let { Color(it.apartado) } ?: Color(0xFFE6C07B).copy(alpha = 0.5f)).toArgb()
+        val hayZonaElegida = datos.zonaElegida >= 0
         pincelPuntos.strokeWidth = diametro
         val verNumeros = pasoPx >= 26f * d
         val verFilas = pasoPx >= ReglasCamara.ASIENTO_TOCABLE_DP * d
@@ -397,7 +412,12 @@ internal class PinturaMapa(
                 pincelPuntos.color = Color(z.borde).copy(alpha = 0.45f).toArgb()
                 nativo.drawPoints(bufDesconocidos, 0, nd, pincelPuntos)
             }
-            if (nl > 0) { pincelPuntos.color = Color(z.borde).toArgb(); nativo.drawPoints(bufLibres, 0, nl, pincelPuntos) }
+            if (nl > 0) {
+                // Con la piel, el punto lleva el color de su zona (atenuado si hay otra zona elegida); sin ella, el contorno de siempre.
+                pincelPuntos.color = if (estilo == null) Color(z.borde).toArgb()
+                else Color(z.color).copy(alpha = if (hayZonaElegida && i != datos.zonaElegida) 0.38f else 1f).toArgb()
+                nativo.drawPoints(bufLibres, 0, nl, pincelPuntos)
+            }
 
             if (verNumeros && z.elegible) numerosDeSeccion(z, a, cam, w, h, margen, datos)
             if (verFilas) {
@@ -409,15 +429,159 @@ internal class PinturaMapa(
                     val py = if (enPantalla) sy(cam, f.ay, h) + f.uy * separacion else sy(cam, f.y, h)
                     if (px < 0f || px > w || py < 0f || py > h) continue
                     val capa = medirCacheado(f.etiqueta, estiloFila)
-                    drawText(capa, Color(0xFFB8B0A4), Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
+                    drawText(capa, colorFila, Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
                 }
             }
         }
     }
 
+    /** Una tecla: un cuadrado de esquinas redondeadas con labio abajo (volumen) y un brillo arriba. */
+    private fun DrawScope.tecla(cx: Float, cy: Float, lado: Float, cara: Color, brillo: Boolean = true) {
+        val prof = max(1.5f * d, lado * 0.11f)
+        val x = cx - lado / 2f
+        val y = cy - lado / 2f - prof / 2f
+        val esquina = CornerRadius(lado * 0.27f)
+        drawRoundRect(lerp(cara, Color.Black, 0.30f), Offset(x, y + prof), Size(lado, lado), esquina)
+        drawRoundRect(cara, Offset(x, y), Size(lado, lado), esquina)
+        if (brillo && lado >= 16f * d) {
+            drawRoundRect(
+                Color.White.copy(alpha = 0.16f),
+                Offset(x + lado * 0.12f, y + lado * 0.07f),
+                Size(lado * 0.76f, lado * 0.26f),
+                CornerRadius(lado * 0.13f),
+            )
+        }
+    }
+
+    private val estiloNumeroTecla = estiloNumero.copy(fontSize = estiloNumero.fontSize * 1.12f)
+
+    /** Los asientos como teclas (con la piel v4): del color de su zona, apagados si hay otra zona elegida, grises si están ocupados. */
+    private fun DrawScope.asientosEnTecla(cam: Camara, w: Float, h: Float, pasoPx: Float, ventana: Rect, datos: DatosDeCuadro) {
+        val e = estilo ?: return
+        val lado = pasoPx * 0.80f
+        val margen = lado * 1.2f
+        val verNumeros = lado >= 22f * d
+        val verFilas = pasoPx >= ReglasCamara.ASIENTO_TOCABLE_DP * d
+        val hayZonaElegida = datos.zonaElegida >= 0
+        val caraOcupado = Color(e.ocupado)
+        val caraApartado = Color(e.apartado)
+        val marcaOcupado = Color(e.ocupadoMarca)
+        zonas.zonas.forEachIndexed { i, z ->
+            val a = z.seccion.asientos ?: return@forEachIndexed
+            if (!enVentana(z, ventana)) return@forEachIndexed
+            val atenuada = hayZonaElegida && i != datos.zonaElegida
+            val colorZona = Color(z.color)
+            val caraLibre = if (atenuada) lerp(fondo, colorZona, 0.30f) else colorZona
+            val tinta = Color(tintaSobre(z.color))
+            for (k in 0 until a.cantidad) {
+                val px = sx(cam, a.xs[k], w)
+                if (px < -margen || px > w + margen) continue
+                val py = sy(cam, a.ys[k], h)
+                if (py < -margen || py > h + margen) continue
+                val id = a.ids[k]
+                if (id in datos.idsElegidos) continue // se dibujan aparte, encima
+                val estado: EstadoAsiento? = when {
+                    !z.elegible -> EstadoAsiento.VENDIDO
+                    datos.asientosListos -> datos.estados[id] ?: EstadoAsiento.VENDIDO
+                    else -> null
+                }
+                when (estado) {
+                    EstadoAsiento.DISPONIBLE -> {
+                        tecla(px, py, lado, caraLibre)
+                        if (verNumeros && !atenuada) {
+                            val capa = medirCacheado(a.numeros[k], estiloNumeroTecla)
+                            drawText(capa, tinta, Offset(px - capa.size.width / 2f, py - capa.size.height / 2f - lado * 0.04f))
+                        }
+                    }
+                    EstadoAsiento.APARTADO -> {
+                        tecla(px, py, lado, caraApartado, brillo = false)
+                        if (lado >= 14f * d) {
+                            val punteado = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3f * d, 2f * d))
+                            drawRoundRect(
+                                colorAro, Offset(px - lado * 0.36f, py - lado * 0.36f - lado * 0.055f), Size(lado * 0.72f, lado * 0.72f),
+                                CornerRadius(lado * 0.2f), style = Stroke(width = max(1.2f * d, lado * 0.05f), pathEffect = punteado),
+                            )
+                        }
+                    }
+                    EstadoAsiento.VENDIDO -> {
+                        tecla(px, py, lado, caraOcupado, brillo = false)
+                        // El estado no depende solo del color (MAPA-A4-03): el ocupado lleva ⊘.
+                        if (lado >= 20f * d) {
+                            val r = lado * 0.22f
+                            val trazo = max(1.2f * d, lado * 0.05f)
+                            val cy = py - lado * 0.055f
+                            drawCircle(marcaOcupado, r, Offset(px, cy), style = Stroke(width = trazo))
+                            drawLine(marcaOcupado, Offset(px - r * 0.7f, cy + r * 0.7f), Offset(px + r * 0.7f, cy - r * 0.7f), strokeWidth = trazo, cap = StrokeCap.Round)
+                        }
+                    }
+                    null -> tecla(px, py, lado, colorZona.copy(alpha = 0.55f), brillo = false)
+                }
+            }
+            if (verFilas) {
+                val separacion = lado * 0.5f + 11f * d
+                for (f in a.letrerosDeFila) {
+                    val enPantalla = f.ux != 0f || f.uy != 0f
+                    val px = if (enPantalla) sx(cam, f.ax, w) + f.ux * separacion else sx(cam, f.x, w)
+                    val py = if (enPantalla) sy(cam, f.ay, h) + f.uy * separacion else sy(cam, f.y, h)
+                    if (px < 0f || px > w || py < 0f || py > h) continue
+                    val capa = medirCacheado(f.etiqueta, estiloFila)
+                    drawText(capa, colorFila, Offset(px - capa.size.width / 2f, py - capa.size.height / 2f))
+                }
+            }
+        }
+    }
+
+    private val estiloLetrero = estiloNombre.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+
+    /** Los asientos elegidos como teclas negras con halo champaña, y encima un letrero con cuáles son («F 11 · F 12»). */
+    private fun DrawScope.asientosElegidosEnTecla(cam: Camara, w: Float, h: Float, pasoPx: Float, datos: DatosDeCuadro) {
+        val e = estilo ?: return
+        if (datos.elegidos.isEmpty()) return
+        val lado = (pasoPx * 0.80f).coerceAtLeast(14f * d)
+        val cara = Color(e.elegidoCara)
+        val tinta = Color(e.elegidoTinta)
+        var sumaX = 0f
+        var arriba = Float.MAX_VALUE
+        var visibles = 0
+        for (el in datos.elegidos) {
+            val px = sx(cam, el.x, w)
+            val py = sy(cam, el.y, h)
+            if (px < -lado * 2 || px > w + lado * 2 || py < -lado * 2 || py > h + lado * 2) continue
+            val halo = lado * 0.17f
+            val prof = max(1.5f * d, lado * 0.11f)
+            drawRoundRect(
+                colorAro.copy(alpha = 0.34f),
+                Offset(px - lado / 2f - halo, py - lado / 2f - prof / 2f - halo),
+                Size(lado + halo * 2f, lado + prof + halo * 2f),
+                CornerRadius(lado * 0.27f + halo),
+            )
+            tecla(px, py, lado, cara)
+            if (lado >= 22f * d) {
+                val capa = medirCacheado(el.numero, estiloNumeroTecla)
+                drawText(capa, tinta, Offset(px - capa.size.width / 2f, py - capa.size.height / 2f - lado * 0.04f))
+            }
+            sumaX += px
+            arriba = min(arriba, py - lado / 2f - lado * 0.2f)
+            visibles++
+        }
+        if (visibles == 0 || lado < 22f * d) return
+        // El letrero: los primeros tres («F 11 · F 12 · F 13») o cuántos son; sobre el centro del grupo, con una línea punteada a los asientos.
+        val texto = if (datos.elegidos.size <= 3) datos.elegidos.joinToString(" · ") { (it.fila + " " + it.numero).trim() } else "${datos.elegidos.size} asientos"
+        val capa = medirCacheado(texto, estiloLetrero)
+        val ancho = capa.size.width + 28f * d
+        val alto = capa.size.height + 14f * d
+        val cx = (sumaX / visibles).coerceIn(ancho / 2f + 4f * d, max(ancho / 2f + 4f * d, w - ancho / 2f - 4f * d))
+        val y0 = arriba - 14f * d - alto
+        if (y0 < 4f * d) return
+        val punteado = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3f * d, 3f * d))
+        drawLine(colorAro, Offset(sumaX / visibles, y0 + alto), Offset(sumaX / visibles, arriba), strokeWidth = 1.4f * d, pathEffect = punteado)
+        drawRoundRect(cara, Offset(cx - ancho / 2f, y0), Size(ancho, alto), CornerRadius(alto / 2f))
+        drawText(capa, tinta, Offset(cx - capa.size.width / 2f, y0 + (alto - capa.size.height) / 2f))
+    }
+
     /** Ocupado: ⊘ (aro con una raya), la misma forma que en iOS y en la leyenda: no depende solo del tono. */
     private fun DrawScope.marcarOcupados(buf: FloatArray, n: Int, diametro: Float) {
-        val color = Color(0xFFA8A8A8)
+        val color = estilo?.let { Color(it.ocupadoMarca) } ?: Color(0xFFA8A8A8)
         val trazo = max(1.2f * d, diametro * 0.07f)
         val r = diametro * 0.5f
         val k = r * 0.62f
@@ -466,7 +630,7 @@ internal class PinturaMapa(
         // anillos encimados (MAPA-A4-05). Con asientos grandes lleva sombra; con chicos, solo el aro fino.
         val aro = 1.6f * d
         val radio = max(pasoPx * 0.5f - aro, 4.5f * d)
-        val oro = Color(PaletaMapa.ELEGIDA)
+        val oro = colorAro
         val conSombra = pasoPx >= 30f * d
         for (e in datos.elegidos) {
             val px = sx(cam, e.x, w)
@@ -574,14 +738,14 @@ internal class PinturaMapa(
             // Píldora: oscura opaca con letra clara (contraste de sobra sobre cualquier zona); la de la zona elegida es crema con letra oscura.
             val elegida = i == datos.zonaElegida
             drawRoundRect(
-                if (elegida) BtMapa.AroElegida else Color(0xE6101010),
+                if (elegida) pildoraElegidaFondo else pildoraFondo,
                 Offset(p.x - p.ancho / 2f, p.y - p.alto / 2f),
                 Size(p.ancho, p.alto),
                 CornerRadius(p.alto / 2f),
             )
             var y = p.y - v.medida.alto / 2f + 2.5f * d
-            val color = if (elegida) BtMapa.PrecioSobreClaro
-            else BtMapa.PrecioSobreOscuro.copy(alpha = if (zonas.zonas[i].elegible) 1f else 0.78f)
+            val color = if (elegida) pildoraElegidaTinta
+            else pildoraTinta.copy(alpha = if (zonas.zonas[i].elegible) 1f else 0.78f)
             for (capa in v.capas) {
                 drawText(capa, color, Offset(p.x - capa.size.width / 2f, y))
                 y += capa.size.height

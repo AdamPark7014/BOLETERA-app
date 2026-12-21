@@ -251,6 +251,8 @@ fun MapaSeccion(
     aSangre: Boolean = false,
     /** Qué tanto bajan los botones de acercar/alejar para no quedar bajo los controles de arriba (solo a sangre). */
     controlesArriba: Dp = 0.dp,
+    /** La piel v4 del plano (fondo, rampa del evento, asientos como teclas); null = el plano de siempre. */
+    estilo: EstiloPlano? = null,
 ) {
     val lienzo = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize()
     when {
@@ -275,6 +277,7 @@ fun MapaSeccion(
                 onAsientosALaVista = { asientosALaVista = it },
                 aSangre = aSangre,
                 controlesArriba = controlesArriba,
+                estilo = estilo,
             )
             if (!aSangre) LeyendaMapa(
                 zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos,
@@ -305,6 +308,7 @@ private fun ColumnScope.MapaLienzo(
     onAsientosALaVista: (Boolean) -> Unit = {},
     aSangre: Boolean = false,
     controlesArriba: Dp = 0.dp,
+    estilo: EstiloPlano? = null,
 ) {
     val densidad = LocalDensity.current
     val d = densidad.density
@@ -315,8 +319,8 @@ private fun ColumnScope.MapaLienzo(
     val lector = rememberLectorActivo()
     val zs = zonas.zonas
 
-    val pintura = remember(mapa, zonas, d, densidad.fontScale) {
-        PinturaMapa(mapa, zonas, medidor, densidad, densidad.fontScale.coerceIn(1f, 1.3f))
+    val pintura = remember(mapa, zonas, d, densidad.fontScale, estilo) {
+        PinturaMapa(mapa, zonas, medidor, densidad, densidad.fontScale.coerceIn(1f, 1.3f), estilo)
     }
     val control = remember(mapa) { ControlMapa(mapa, scope, d) }
     control.reducido = reducido
@@ -432,7 +436,7 @@ private fun ColumnScope.MapaLienzo(
     ) {
     Box(
         (if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxWidth().weight(1f))
-            .background(Color(PaletaMapa.FONDO))
+            .background(Color(estilo?.fondo ?: PaletaMapa.FONDO))
             .semantics {
                 contentDescription = textoDelMapa(mapa)
                 testTag = "mapa-recinto"
@@ -520,14 +524,15 @@ private fun ColumnScope.MapaLienzo(
         // Los controles flotan dentro del plano (MAPA-A4-01): la barra de compra de la página ya no los tapa. Acercar y
         // alejar, en la esquina de arriba a la derecha; «Ver todo» solo cuando hay algo que volver a ver (con zoom).
         Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini).padding(top = controlesArriba), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-            BotonMapa(Ph.Plus, "Acercar el mapa", { control.acercar(1.8f) })
-            BotonMapa(Ph.Minus, "Alejar el mapa", { control.acercar(1f / 1.8f) })
+            BotonMapa(Ph.Plus, "Acercar el mapa", { control.acercar(1.8f) }, estilo = estilo)
+            BotonMapa(Ph.Minus, "Alejar el mapa", { control.acercar(1f / 1.8f) }, estilo = estilo)
         }
         if (!control.enEncuadre) {
             ChipVerTodo(
                 Ph.ArrowsOut,
                 onClick = { pastilla = null; control.verTodo() },
                 modifier = Modifier.align(Alignment.TopStart).padding(Esp.Mini).padding(top = controlesArriba),
+                estilo = estilo,
             )
         }
 
