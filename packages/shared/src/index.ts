@@ -13,3 +13,4 @@ export * from './event-policies';
 export * from './permissions';
 export * from './payment-label';
 export * from './event-when';
+export * from './checkout-conflict';
