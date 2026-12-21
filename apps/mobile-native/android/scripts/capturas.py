@@ -912,7 +912,10 @@ def crear_evento_paso_a_paso(p) -> None:
         return
     p.captura("crear-evento-fecha", ["Paso 2 de 4", "Fecha y recinto"], t=15)
     # El primer recinto de la siembra (sus filas dicen «N lugares»).
-    if p.tocar("Elegir recinto", t=6):
+    # En el teléfono acostado el campo queda debajo de la fecha: se baja hasta verlo.
+    campo_recinto = p.buscar_bajando("Elegir recinto", max_pasos=4)
+    if campo_recinto is not None:
+        p.tocar_nodo(campo_recinto)
         time.sleep(1.2)
         p.volcar()
         filas = p.buscar(re.compile(r"lugares"), ymin=0.2)
