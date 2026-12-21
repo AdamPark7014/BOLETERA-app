@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -52,6 +53,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.visor3d.irAlVecino
+import mx.boletera.mobile.ui.visor3d.VecinosVisor3D
+import mx.boletera.mobile.ui.mapa.ubicarAsiento
+import mx.boletera.mobile.ui.mapa.nombreDeNegocio
+import mx.boletera.mobile.ui.mapa.MapaZonas
+import mx.boletera.mobile.ui.comprador.precio
+import mx.boletera.mobile.ui.comun.EstiloBoton
+import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.Alto
+import mx.boletera.mobile.data.CatalogEvent
+import mx.boletera.mobile.data.descripcionDeAsiento
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.seminegrita
@@ -154,6 +166,12 @@ internal fun BarraInferior3D(
     control: ControlVisor3D,
     asientos: List<AsientoElegido>,
     modifier: Modifier = Modifier,
+    /** Los asientos DISPONIBLES de al lado del que se mira (los calcula el visor); `null` = el visor no los manda y los botones se ocultan. */
+    vecinos: VecinosVisor3D? = null,
+    /** Para decir «Fila C · Asiento 28», la sección y el precio del asiento que se mira. */
+    zonas: MapaZonas? = null,
+    /** «Elegir este lugar»: el id del asiento que se mira pasa a ser el elegido (o, si ya lo era, se vuelve a la vista general). */
+    alElegirEsteLugar: (String) -> Unit = {},
 ) {
     val bt = LocalBt.current
     val enAsiento = control.modo == ModoVisor3D.SEAT
@@ -165,16 +183,7 @@ internal fun BarraInferior3D(
             verticalArrangement = Arrangement.spacedBy(Esp.Mini),
         ) {
             if (enAsiento) {
-                FilaDeAsiento(control, asientos)
-                FlowRow(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                    verticalArrangement = Arrangement.spacedBy(Esp.S),
-                ) {
-                    PildoraBarra("Vista general", Ph.MapTrifold, activa = true) { control.verRecinto() }
-                    PildoraBarra("Mirar atrás", Ph.ArrowUUpLeft) { control.mirarAtras() }
-                    PildoraBarra("Reiniciar", Ph.ArrowsClockwise) { control.recentrar() }
-                }
+                PanelDesdeTuAsiento(control, asientos, vecinos, zonas, alElegirEsteLugar)
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                     if (mirable != null) {
@@ -194,6 +203,133 @@ internal fun BarraInferior3D(
                 }
             }
         }
+    }
+}
+
+/** La cabecera de «Desde tu asiento» (maqueta 04): volver a la vista general, el título y de qué evento y recinto es. */
+@Composable
+internal fun CabeceraDeAsiento3D(evento: CatalogEvent, alVolver: () -> Unit, modifier: Modifier = Modifier) {
+    val bt = LocalBt.current
+    Row(
+        modifier.fillMaxWidth().background(bt.surface1).heightIn(min = ALTO_BARRA_3D).padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BotonRedondoBarra(Ph.ArrowLeft, "Volver a la vista general", alVolver)
+        Column(Modifier.weight(1f).padding(start = Esp.S + Esp.Mini)) {
+            Text("Desde tu asiento", style = Tipo.Cuerpo.seminegrita(), color = bt.text1, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            val sub = listOfNotNull(evento.title.takeIf { it.isNotBlank() }, evento.venueName?.takeIf { it.isNotBlank() }).joinToString(" · ")
+            if (sub.isNotEmpty()) Text(sub, style = Tipo.Etiqueta, color = bt.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Lo que se sabe del asiento que se mira: «Fila C · Asiento 28», la zona y el precio final de un boleto en ella. */
+private class AsientoVisto(val descripcion: String?, val zona: String?, val precio: Double?, val disponibles: Int?)
+
+private fun asientoVisto(control: ControlVisor3D, asientos: List<AsientoElegido>, zonas: MapaZonas?): AsientoVisto {
+    val id = control.asientoId
+    val elegido = asientos.firstOrNull { it.id == id }
+    val ubicado = if (id != null && zonas != null) ubicarAsiento(zonas, id, null) else null
+    val zona = ubicado?.first
+    val a = zona?.seccion?.asientos
+    val i = ubicado?.second
+    val descripcion = elegido?.descripcion
+        ?: if (a != null && i != null) descripcionDeAsiento(a.palcos[i], a.filas[i], a.numeros[i]) else null
+    val oferta = zona?.oferta
+    return AsientoVisto(
+        descripcion = descripcion,
+        zona = zona?.let { nombreDeNegocio(it) } ?: elegido?.zona,
+        precio = oferta?.let { it.desglose?.total ?: it.allInPrice },
+        disponibles = oferta?.remainingQuantity,
+    )
+}
+
+/** «Asiento 27» para el botón del vecino; sin dato, «Asiento anterior» o «Asiento siguiente». */
+private fun etiquetaDeVecino(zonas: MapaZonas?, id: String?, anterior: Boolean): String {
+    val generico = if (anterior) "Asiento anterior" else "Asiento siguiente"
+    if (id == null || zonas == null) return generico
+    val (zona, i) = ubicarAsiento(zonas, id, null) ?: return generico
+    val numero = zona.seccion.asientos?.numeros?.getOrNull(i)?.takeIf { it.isNotBlank() } ?: return generico
+    return "Asiento $numero"
+}
+
+/**
+ * «Desde tu asiento» (maqueta 04): los dos botones de al lado (el vecino DISPONIBLE, que calcula el visor), qué asiento es y
+ * cuánto cuesta, y UN botón dorado «Elegir este lugar». «Mirar atrás» y «Reiniciar» siguen a un toque, en texto.
+ */
+@Composable
+private fun PanelDesdeTuAsiento(
+    control: ControlVisor3D,
+    asientos: List<AsientoElegido>,
+    vecinos: VecinosVisor3D?,
+    zonas: MapaZonas?,
+    alElegirEsteLugar: (String) -> Unit,
+) {
+    val bt = LocalBt.current
+    val visto = asientoVisto(control, asientos, zonas)
+    val idVisto = control.asientoId
+    if (vecinos != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+            BotonDeVecino(etiquetaDeVecino(zonas, vecinos.anterior, anterior = true), Ph.CaretLeft, enIzquierda = true, activo = vecinos.anterior != null, modifier = Modifier.weight(1f)) {
+                control.irAlVecino(-1)
+            }
+            BotonDeVecino(etiquetaDeVecino(zonas, vecinos.siguiente, anterior = false), Ph.CaretRight, enIzquierda = false, activo = vecinos.siguiente != null, modifier = Modifier.weight(1f)) {
+                control.irAlVecino(1)
+            }
+        }
+    } else if (asientos.size > 1) {
+        // Sin los vecinos del visor, al menos se puede pasar entre los asientos ya elegidos.
+        FilaDeAsiento(control, asientos)
+    }
+    Row(Modifier.fillMaxWidth().padding(top = Esp.Mini), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                listOfNotNull(visto.zona, visto.descripcion).joinToString(" · ").ifEmpty { "Vista desde tu asiento" },
+                style = Tipo.Secundario.seminegrita(),
+                color = bt.text1,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            visto.disponibles?.let { Text(if (it == 1) "1 disponible en la zona" else "$it disponibles en la zona", style = Tipo.Etiqueta, color = bt.text2) }
+        }
+        visto.precio?.let { precioFinal ->
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = Esp.S)) {
+                Text(precio(precioFinal), style = BtLetra.Figure.estilo, color = bt.text1, maxLines = 1)
+                Text("con cargos e IVA", style = Tipo.Etiqueta, color = bt.text2, maxLines = 1)
+            }
+        }
+    }
+    BotonBT(
+        "Elegir este lugar",
+        onClick = { idVisto?.let(alElegirEsteLugar) },
+        habilitado = idVisto != null,
+        modifier = Modifier.padding(top = Esp.Mini),
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        BotonBT("Mirar atrás", onClick = { control.mirarAtras() }, estilo = EstiloBoton.Texto, anchoCompleto = false)
+        BotonBT("Reiniciar la vista", onClick = { control.recentrar() }, estilo = EstiloBoton.Texto, anchoCompleto = false)
+    }
+}
+
+@Composable
+private fun BotonDeVecino(texto: String, icono: ImageVector, enIzquierda: Boolean, activo: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(BtRadio.Pill)
+    val color = if (activo) bt.text1 else bt.textOff
+    Row(
+        modifier
+            .heightIn(min = Alto.Boton)
+            .clip(forma)
+            .background(bt.surface2)
+            .border(BorderStroke(1.dp, bt.line), forma)
+            .clickable(enabled = activo, role = Role.Button, onClick = alTocar)
+            .padding(horizontal = Esp.M),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (enIzquierda) Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        Text(texto, style = Tipo.Cuerpo.seminegrita(), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(horizontal = Esp.S))
+        if (!enIzquierda) Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
     }
 }
 

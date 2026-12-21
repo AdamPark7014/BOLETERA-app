@@ -68,6 +68,7 @@ import mx.boletera.mobile.ui.visor3d.EventoVisor3D
 import mx.boletera.mobile.ui.visor3d.FaseVisor3D
 import mx.boletera.mobile.ui.visor3d.GestosVisor3D
 import mx.boletera.mobile.ui.visor3d.ModoVisor3D
+import mx.boletera.mobile.ui.visor3d.VecinosVisor3D
 import mx.boletera.mobile.ui.visor3d.TemaVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
 import mx.boletera.mobile.ui.visor3d.rememberControlVisor3D
@@ -291,6 +292,8 @@ private fun Mapa3D(
         if (control.fase is FaseVisor3D.Cargando) alCaer.value(avisoDeCaida3D("carga-lenta"), false)
     }
 
+    // Los asientos libres de al lado del que se mira: los manda el visor (evento «vecinos»); fuera de «Desde tu asiento» no hay.
+    var vecinos by remember { mutableStateOf<VecinosVisor3D?>(null) }
     var aviso by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(aviso) {
         if (aviso != null) {
@@ -308,6 +311,25 @@ private fun Mapa3D(
     // arriba, otra abajo (o un riel con el teléfono acostado). Dentro de una página con scroll (`TOCAR_PARA_EXPLORAR`) se queda el
     // control mínimo del visor.
     val barrasPropias = gestos == GestosVisor3D.SIEMPRE
+    // «Elegir este lugar»: el asiento que se mira pasa a ser el elegido. Si ya lo era, solo se vuelve a la vista general; si había
+    // UN asiento elegido, el que se mira lo reemplaza (se compara «27» contra «28», no se compran los dos).
+    val elegirEsteLugar: (String) -> Unit = { id ->
+        val actuales = elegidosAhora.value
+        if (actuales.any { it.id == id }) {
+            control.verRecinto()
+        } else {
+            val base = if (actuales.size == 1) emptyList() else actuales
+            when (val r = resolverToque3D(zonas, base, maximoAhora.value, id, null, true)) {
+                is Toque3D.Cambio -> {
+                    haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    alAsientos.value(r.lista, r.zona)
+                    control.fijarSeleccion(r.lista.map { it.id })
+                    control.verRecinto()
+                }
+                is Toque3D.Rechazo -> { aviso = r.mensaje ?: "No pudimos elegir ese asiento." }
+            }
+        }
+    }
     val escena: @Composable (Modifier) -> Unit = { m ->
         Box(m.background(BtTemas.Noche.canvas)) {
             if (datos == null) {
@@ -345,6 +367,7 @@ private fun Mapa3D(
                                     else -> aviso = if (z.oferta == null) "Esa zona no está a la venta." else "Esa zona ya no tiene lugares."
                                 }
                             }
+                            is EventoVisor3D.Modo -> { vecinos = if (e.modo == ModoVisor3D.SEAT) e.vecinos else null }
                             else -> Unit
                         }
                     },
@@ -383,9 +406,18 @@ private fun Mapa3D(
             escena(Modifier.weight(1f).fillMaxHeight())
         }
         else -> Column(modifier.background(BtTemas.Noche.canvas)) {
-            BarraSuperior3D(control = control, alPlano = onVerPlano)
+            if (control.modo == ModoVisor3D.SEAT && control.fase is FaseVisor3D.Listo) {
+                CabeceraDeAsiento3D(evento = evento, alVolver = { control.verRecinto() })
+            } else {
+                BarraSuperior3D(control = control, alPlano = onVerPlano)
+            }
             escena(Modifier.weight(1f).fillMaxWidth())
-            if (control.fase is FaseVisor3D.Listo) BarraInferior3D(control = control, asientos = asientosElegidos)
+            if (control.fase is FaseVisor3D.Listo) {
+                BarraInferior3D(
+                    control = control, asientos = asientosElegidos,
+                    vecinos = vecinos, zonas = zonas, alElegirEsteLugar = elegirEsteLugar,
+                )
+            }
         }
     }
 }
