@@ -1370,7 +1370,7 @@ export function EventPurchaseClient({
                     setPedirAccesible(true);
                   }}
                 >
-                  <Icono nombre="persona" tam={18} />
+                  <Icono nombre="accesible" tam={18} />
                   Necesito un lugar accesible
                 </button>
               ) : null}
