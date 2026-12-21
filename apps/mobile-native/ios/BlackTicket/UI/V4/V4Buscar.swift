@@ -530,10 +530,12 @@ struct V4BuscarSugerencias: View {
     }
 
     private func grupo<Contenido: View>(_ titulo: String, @ViewBuilder _ contenido: () -> Contenido) -> some View {
-        VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+        // Se arma aquí, fuera del cierre de `V4Tarjeta` (que escapa): el parámetro no puede entrar en él.
+        let cuerpo: Contenido = contenido()
+        return VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
             V4TituloSeccion(titulo: titulo)
             V4Tarjeta(relleno: V4Espacio.s2) {
-                VStack(spacing: 0) { contenido() }
+                VStack(spacing: 0) { cuerpo }
             }
         }
     }
