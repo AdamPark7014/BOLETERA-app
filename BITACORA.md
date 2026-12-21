@@ -76,10 +76,15 @@ sesión y se dice «Entra con tu correo: te mandamos un código». Sin señal = 
   `app/config` con reintentos y recuerda lo último; `BajaCuentaViewModel` lo lee al abrir la hoja; Google no atendido en la baja pasa a «código al correo»
   (`FlujoBaja.alGoogleNoDisponible`, `actualizarGoogleDisponible`), nuevo `ResultadoGoogle.Falla.noAtendido`; mensajes de Google «Entra con tu correo».
   `MarcoEntrada` (Entrar del comprador): con letra grande o poco alto toda la página se desplaza y el botón ya no queda fijo tapando el correo.
-  Pruebas nuevas `AccesoSocialDisponibleTest` (21 casos).
+  Pruebas nuevas `AccesoSocialDisponibleTest` (23 casos). Además, con el pedido del coordinador: «Siguiendo» abre la ficha del evento y la confirmación del pago ofrece «Añadir al calendario» (`397dfaae`, `MainActivity.kt`).
 - **PASO 0:** `.github/workflows/android-build.yml` (`aee0cf13`, luego `4a6be8c6`: una corrida por commit para que los agentes no se cancelen entre sí; igual en
-  `ios-build.yml`, `ea201d42`). Corrida Android verde: 50713861441 (compila y pasa las pruebas unitarias en `4a6be8c6`); la de `ea201d42` es 50714409470.
-- iOS: corrida `ios-build.yml` de `ea201d42` = 50714425179 (macOS, ~45 min); sin ella no se sabe si el Swift nuevo compila. La anterior 50713512681 se cancelaron entre agentes.
+  `ios-build.yml`, `ea201d42`). Primera corrida verde: 50713861441 (`4a6be8c6`).
+- **iOS:** compila y pasa: corrida `ios-build.yml` 50720565423 en `b7788cc4` (incluye mis commits hasta `1b341d4e`): 3,125 pruebas, 0 fallas; ahí corrieron
+  `ConfigSocialTests`, `DisponibilidadSocialTests`, `MensajesSocialesTests`, `BajaApiTests` y `FlujoBajaTests`. La corrida 50714425179 había fallado en
+  `testUnProveedorSinConfigurarNoSeReintentaYMandaASoporte` (me faltó actualizar esa prueba al cambiar de «soporte» a «código al correo»); `1b341d4e` la cambia: ahora
+  exige `soloSoporte == false`, método `código`, mensaje con «código» y «correo», una sola petición sin reintento, y suma una prueba de punta a punta (503 → código
+  al correo → baja). Las corridas 50713512681 y 50718231098 no valen: una se canceló entre agentes y la otra cayó por `Mapa3DFicha.swift` de otro agente.
+- **Android:** verde en `origin/main` con todo lo mío: corrida 50720559519 (compila y pasa las pruebas unitarias). Antes: 50713861441 (`4a6be8c6`) y 50714409470 (`ea201d42`).
 - **Pendiente / no probado:** nada se vio en pantalla (sin Mac ni emulador): Entrar en Marfil, el botón fijo en Android con letra 2.0, la hoja de baja con Google
   escondido. Falta configurar la pantalla de consentimiento de Google (sigue en «Prueba») y probar con una cuenta real en un teléfono. Apple 4.8: si se ofrece
   Google debe ofrecerse Apple; producción ya tiene las dos variables. Publicar la API con `social` queda para el siguiente lote con el sí de Adam.
