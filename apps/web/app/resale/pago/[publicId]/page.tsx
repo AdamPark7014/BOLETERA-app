@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { NamedStatus, TicketButton } from '@boletera/ui';
-import { SiteHeader } from '@/components/SiteHeader';
+import { comun as c } from '@/components/inicio/Campo';
+import { Icono } from '@/components/inicio/Icono';
 import { API_BASE as API } from '@/lib/api';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
-import pago from './pago.module.scss';
-import purchase from '@/components/purchase/purchase.module.scss';
+import styles from '@/components/inicio/pago.module.scss';
 
 type ResaleCheckout = {
   id: string;
@@ -123,135 +122,169 @@ export default function ReventaPagoPage() {
   const left = checkout ? secondsLeft(checkout.expiresAt) : 0;
   const expired = pending && left <= 0;
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  const precioVendedor = checkout
+    ? Math.max(0, Number(checkout.amount) - Number(checkout.fee || 0))
+    : 0;
 
   return (
-    <>
-      <SiteHeader />
-      <main id="contenido" className={purchase.column}>
-        <div className={purchase.stack}>
-          <div className={purchase.chips}>
-            <NamedStatus status={checkout?.status === 'COMPLETED' ? 'cobrado' : 'pendiente'} />
+    <div className={styles.px}>
+      <div className={`${styles.wrap} ${styles.pgTop}`}>
+        <nav className={styles.crumbs} aria-label="Migas">
+          <Link href="/resale">Reventa oficial</Link>
+          <Icono nombre="caret-right-bold" tam={12} />
+          <span aria-current="page">Boleto de reventa</span>
+        </nav>
+      </div>
+      <div className={`${styles.wrap} ${styles.pgG}`}>
+        <section className={styles.pgM} aria-labelledby="pgh">
+          <div className={styles.pgC}>
+            {checkout?.status === 'FAILED' ? (
+              <span className={`${styles.st} ${styles.bad}`}>
+                <Icono nombre="x-circle-fill" tam={16} className={styles.ic} />
+                Rechazado
+              </span>
+            ) : (
+              <span className={`${styles.st} ${styles.wait}`}>
+                <i />
+                {checkout?.status === 'PENDING_REFUND' ? 'En devolución' : 'Pendiente'}
+              </span>
+            )}
             {pending && !expired ? (
-              <span className={purchase.clock} aria-live="polite">
+              <span className={`${styles.mono} ${styles.pgId}`} aria-live="polite">
                 Apartado {clock}
               </span>
             ) : null}
           </div>
-          <h1 className={purchase.title}>Boleto de reventa</h1>
+          <h1 id="pgh">Boleto de reventa</h1>
           {checkout ? (
-            <p className={purchase.lead}>
+            <p className={styles.pgD}>
               {checkout.eventTitle}
               {checkout.seat ? ` · ${checkout.seat}` : ''}
             </p>
           ) : null}
-        </div>
 
-        {notFound ? (
-          <div className={purchase.error} role="alert">
-            <span>No encontramos esta compra en tu cuenta.</span>
-            <Link href="/resale" className={purchase.link}>
-              Volver a la reventa
-            </Link>
-          </div>
-        ) : null}
-
-        {loadError ? (
-          <div className={purchase.error} role="alert">
-            <span>{loadError.message}</span>
-            <TicketButton type="button" variant="secondary" onClick={() => void load()}>
-              Reintentar
-            </TicketButton>
-          </div>
-        ) : null}
-
-        {!checkout && !notFound && !loadError ? (
-          <p className={purchase.caption} role="status">
-            Cargando tu compra.
-          </p>
-        ) : null}
-
-        {checkout ? (
-          <dl className={pago.breakdown} aria-label="Desglose del pago">
-            <div>
-              <dt>Precio del vendedor</dt>
-              <dd>
-                {formatMoney(
-                  Math.max(0, Number(checkout.amount) - Number(checkout.fee || 0)),
-                  checkout.currency
-                )}
-              </dd>
+          {notFound ? (
+            <div className={`${styles.pgE} ${styles.bad} ${styles.aviso}`} role="alert">
+              <Icono nombre="warning-circle-fill" tam={22} className={styles.ic} />
+              <span>No encontramos esta compra en tu cuenta.</span>
+              <Link href="/resale" className={`${c.btn} ${c.btnInk} ${c.sm}`}>
+                Volver a la reventa
+              </Link>
             </div>
-            <div>
-              <dt>Cargo por servicio</dt>
-              <dd>{formatMoney(checkout.fee, checkout.currency)}</dd>
-            </div>
-            <div className={pago.total}>
-              <dt>Total</dt>
-              <dd>{formatMoney(checkout.amount, checkout.currency)}</dd>
-            </div>
-            <div className={pago.note}>
-              El QR del vendedor deja de valer y recibes uno nuevo a tu nombre.
-            </div>
-          </dl>
-        ) : null}
+          ) : null}
 
-        {pending && !expired ? (
-          <p className={purchase.lead} aria-live="polite">
-            {demo
-              ? 'Pasarela en demostración: el cargo no cobra. Simula la confirmación del banco.'
-              : 'Esperando la confirmación del banco. No vuelvas a pagar: en cuanto llegue, el boleto aparece en tu cuenta.'}
-          </p>
-        ) : null}
+          {loadError ? (
+            <div className={`${styles.pgE} ${styles.bad} ${styles.aviso}`} role="alert">
+              <Icono nombre="warning-circle-fill" tam={22} className={styles.ic} />
+              <span>{loadError.message}</span>
+              <button
+                type="button"
+                className={`${c.btn} ${c.btnInk} ${c.sm}`}
+                onClick={() => void load()}
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : null}
 
-        {pending && !expired && demo ? (
-          <div className={purchase.stack}>
-            <TicketButton type="button" onClick={() => void simulate()} disabled={simulating}>
-              {simulating ? 'Simulando' : 'Simular pago (demo)'}
-            </TicketButton>
-            {simError ? (
-              <div className={purchase.error} role="alert">
-                <span>{simError}</span>
+          {!checkout && !notFound && !loadError ? (
+            <p className={styles.cargando} role="status">
+              Cargando tu compra.
+            </p>
+          ) : null}
+
+          {checkout ? (
+            <dl className={`${styles.pgF} ${styles.card}`} aria-label="Desglose del pago">
+              <div>
+                <dt>Precio del vendedor</dt>
+                <dd>{formatMoney(precioVendedor, checkout.currency)}</dd>
               </div>
-            ) : null}
-          </div>
-        ) : null}
+              <div>
+                <dt>Cargo por servicio</dt>
+                <dd>{formatMoney(checkout.fee, checkout.currency)}</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd className={styles.big}>{formatMoney(checkout.amount, checkout.currency)}</dd>
+              </div>
+            </dl>
+          ) : null}
 
-        {expired ? (
-          <div className={purchase.error} role="alert">
-            <span>Se acabó el tiempo del apartado. El boleto volvió a la reventa.</span>
-            <Link href="/resale" className={purchase.link}>
-              Volver a la reventa
+          {checkout ? (
+            <p className={styles.pgL}>
+              El QR del vendedor deja de valer y recibes uno nuevo a tu nombre.
+            </p>
+          ) : null}
+
+          {pending && !expired ? (
+            <p className={styles.pgL} aria-live="polite">
+              <span className={styles.pgW}>
+                <i className={styles.spin} aria-hidden="true" />
+                {demo
+                  ? 'Pasarela en demostración: el cargo no cobra. Simula la confirmación del banco.'
+                  : 'Esperando la confirmación del banco. No vuelvas a pagar: en cuanto llegue, el boleto aparece en tu cuenta.'}
+              </span>
+            </p>
+          ) : null}
+
+          {pending && !expired && demo ? (
+            <div className={styles.demo}>
+              <button
+                type="button"
+                className={`${c.btn} ${c.line}`}
+                onClick={() => void simulate()}
+                disabled={simulating}
+              >
+                {simulating ? 'Simulando…' : 'Simular pago (demo)'}
+              </button>
+              {simError ? (
+                <p className={styles.fallo} role="alert">
+                  {simError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {expired ? (
+            <div className={`${styles.pgE} ${styles.wait}`} role="alert">
+              <Icono nombre="warning-circle-fill" tam={22} className={styles.ic} />
+              <span>Se acabó el tiempo del apartado. El boleto volvió a la reventa.</span>
+              <Link href="/resale" className={`${c.btn} ${c.btnInk} ${c.sm}`}>
+                Volver a la reventa
+              </Link>
+            </div>
+          ) : null}
+
+          {checkout?.status === 'FAILED' ? (
+            <div className={`${styles.pgE} ${styles.bad}`} role="alert">
+              <Icono nombre="warning-circle-fill" tam={22} className={styles.ic} />
+              <span>El banco rechazó el pago. No se hizo ningún cargo.</span>
+              <Link href="/resale" className={`${c.btn} ${c.btnInk} ${c.sm}`}>
+                Intentar de nuevo
+              </Link>
+            </div>
+          ) : null}
+
+          {checkout?.status === 'PENDING_REFUND' ? (
+            <div className={`${styles.pgE} ${styles.wait}`} role="alert">
+              <Icono nombre="warning-circle-fill" tam={22} className={styles.ic} />
+              <span>
+                El cobro entró, pero el boleto ya no estaba disponible. Te devolvemos el dinero y te
+                escribimos por correo.
+              </span>
+            </div>
+          ) : null}
+
+          <p className={styles.pgA}>
+            <Link href="/cuenta" className={styles.lnk}>
+              Ir a mi cuenta
             </Link>
-          </div>
-        ) : null}
-
-        {checkout?.status === 'FAILED' ? (
-          <div className={purchase.error} role="alert">
-            <span>El banco rechazó el pago. No se hizo ningún cargo.</span>
-            <Link href="/resale" className={purchase.link}>
-              Intentar de nuevo
+            <Link href="/ayuda" className={styles.lnk}>
+              Necesito ayuda
             </Link>
-          </div>
-        ) : null}
-
-        {checkout?.status === 'PENDING_REFUND' ? (
-          <div className={purchase.error} role="alert">
-            <span>
-              El cobro entró, pero el boleto ya no estaba disponible. Te devolvemos el dinero y te
-              escribimos por correo.
-            </span>
-          </div>
-        ) : null}
-
-        <div className={purchase.actions}>
-          <Link href="/cuenta" className={purchase.link}>
-            Ir a mi cuenta
-          </Link>
-          <Link href="/ayuda" className={purchase.link}>
-            Necesito ayuda
-          </Link>
-        </div>
-      </main>
-    </>
+          </p>
+        </section>
+      </div>
+    </div>
   );
 }

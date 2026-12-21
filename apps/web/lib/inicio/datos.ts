@@ -475,6 +475,37 @@ export type EntradaInicio = {
   ahora: Date;
 };
 
+/** Lo que necesitan el encabezado y el pie en las pantallas que no son el Inicio: ciudades, menú y si hay membresías. */
+export type MarcoDatos = {
+  ciudades: { nombre: string; cuenta: number }[];
+  navCategorias: { clave: string; etiqueta: string; href: string }[];
+  hayMembresias: boolean;
+};
+
+/** El mismo menú del Inicio, sacado solo de las facetas de la API (sin traer la cartelera). */
+export function armarMarco(entrada: {
+  facetas: Faceta | null;
+  planes: PlanMembresia[] | null;
+}): MarcoDatos {
+  const ciudades = (entrada.facetas?.cities ?? [])
+    .filter((c) => c.name)
+    .map((c) => ({ nombre: c.name, cuenta: c.count }));
+  const claves = (entrada.facetas?.categories ?? []).filter((c) => c.count > 0).map((c) => c.key);
+  const cuentaDe = (k: string) => entrada.facetas?.categories.find((c) => c.key === k)?.count ?? 0;
+  const navCategorias = ordenCategorias(claves, cuentaDe)
+    .slice(0, 7)
+    .map((clave) => ({
+      clave,
+      etiqueta: ETIQUETA_CATEGORIA[clave] ?? ETIQUETA_CATEGORIA.OTHER!,
+      href: `/categoria/${encodeURIComponent(clave)}`,
+    }));
+  return {
+    ciudades,
+    navCategorias,
+    hayMembresias: Boolean(entrada.planes && entrada.planes.length > 0),
+  };
+}
+
 export function armarInicio(entrada: EntradaInicio): InicioDatos {
   const t = textos();
   const { ahora, ciudad, consulta } = entrada;

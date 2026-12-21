@@ -1,8 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect } from 'react';
-import { SiteHeader } from '@/components/SiteHeader';
-import { StatusScreen } from '@/components/status/StatusScreen';
+import { comun as c } from '@/components/inicio/Campo';
+import { BarraInferior } from '@/components/inicio/BarraInferior';
+import { Encabezado } from '@/components/inicio/Encabezado';
+import { InicioRaiz } from '@/components/inicio/InicioRaiz';
+import { PantallaEstado } from '@/components/inicio/PantallaEstado';
 
 export default function ErrorPage({
   error,
@@ -15,18 +19,32 @@ export default function ErrorPage({
     console.error(error);
   }, [error]);
 
+  // Esta pantalla no puede pedir datos (justo falló algo): encabezado sin menú ni ciudades, que no depende de la API.
   return (
-    <>
-      <SiteHeader />
-      <StatusScreen
-        title="No pudimos cargar esta pantalla"
-        body="Tus boletos y apartados siguen a salvo."
-        action={
-          <button type="button" onClick={() => reset()}>
-            Intentar de nuevo
-          </button>
-        }
-      />
-    </>
+    <InicioRaiz>
+      <Encabezado ciudad={null} ciudades={[]} categorias={[]} hayMembresias={false} />
+      <main id="contenido" tabIndex={-1} data-marco="">
+        <PantallaEstado
+          conIcono
+          titulo="No pudimos cargar esta pantalla"
+          texto="Tus boletos y apartados siguen a salvo."
+          acciones={
+            <>
+              <button
+                type="button"
+                className={`${c.btn} ${c.btnChamp} ${c.lg}`}
+                onClick={() => reset()}
+              >
+                Intentar de nuevo
+              </button>
+              <Link href="/" className={`${c.btn} ${c.btnGlass} ${c.lg}`}>
+                Ir a la cartelera
+              </Link>
+            </>
+          }
+        />
+      </main>
+      <BarraInferior activa="ninguna" />
+    </InicioRaiz>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 
-import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Field, TicketButton } from '@boletera/ui';
-import purchase from '@/components/purchase/purchase.module.scss';
+import { FormEvent, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Campo, comun as c } from '@/components/inicio/Campo';
+import { Icono } from '@/components/inicio/Icono';
 import { saveSession } from '@/lib/auth';
 import own from './login.module.scss';
 
@@ -33,7 +34,6 @@ export function CodeLogin({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [wait, setWait] = useState(0);
-  const codeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -65,7 +65,7 @@ export function CodeLogin({
       }
       setStep('code');
       setWait(RESEND_AFTER_S);
-      setTimeout(() => codeRef.current?.focus(), 50);
+      setTimeout(() => document.getElementById('code-digits')?.focus(), 50);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Revisa la conexión.');
     } finally {
@@ -101,84 +101,103 @@ export function CodeLogin({
     }
   }
 
-  if (step === 'email') {
-    return (
-      <form onSubmit={requestCode} className={purchase.stack} noValidate>
-        <p className={own.lead}>Te mandamos un código de 6 dígitos. Sin contraseña.</p>
-        <Field
-          id="code-email"
-          label="Correo"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          placeholder="nombre@dominio.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        {error ? (
-          <p className={purchase.error} role="alert">
-            <span>{error}</span>
-          </p>
-        ) : null}
-        <TicketButton type="submit" disabled={loading}>
-          {loading ? 'Enviando' : 'Mandar código'}
-        </TicketButton>
-        <button type="button" className={own.textButton} onClick={onBack}>
+  const aviso = error ? (
+    <p className={own.lgEr} role="alert">
+      <Icono nombre="warning-circle-fill" tam={20} className={own.ic} />
+      <span>{error}</span>
+    </p>
+  ) : null;
+
+  const pie = (
+    <>
+      <p className={own.lgP}>
+        <button type="button" className={own.enlace} onClick={onBack}>
           Entrar con contraseña
         </button>
-      </form>
+      </p>
+      <p className={own.lgH}>
+        <Link href="/ayuda">Ayuda, términos y privacidad</Link>
+      </p>
+    </>
+  );
+
+  if (step === 'email') {
+    return (
+      <>
+        <form onSubmit={requestCode} className={own.lgFm} noValidate>
+          <p className={own.lgL}>Te mandamos un código de 6 dígitos. Sin contraseña.</p>
+          <Campo
+            id="code-email"
+            etiqueta="Correo"
+            type="email"
+            autoComplete="email"
+            placeholder="nombre@dominio.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          {aviso}
+          <button
+            type="submit"
+            className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
+            disabled={loading}
+          >
+            {loading ? 'Mandando…' : 'Mandar código'}
+          </button>
+        </form>
+        {pie}
+      </>
     );
   }
 
   return (
-    <form onSubmit={verify} className={purchase.stack} noValidate>
-      <p className={own.lead}>
-        Si <strong>{email.trim()}</strong> tiene cuenta, ya le llegó un código. Revisa también
-        correo no deseado.
-      </p>
-      <Field
-        ref={codeRef}
-        id="code-digits"
-        label="Código"
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        pattern="[0-9]*"
-        maxLength={6}
-        placeholder="000000"
-        value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-        required
-      />
-      {error ? (
-        <p className={purchase.error} role="alert">
-          <span>{error}</span>
+    <>
+      <form onSubmit={verify} className={own.lgFm} noValidate>
+        <p className={own.lgL}>
+          Si <b>{email.trim()}</b> tiene cuenta, ya le llegó un código. Revisa también correo no
+          deseado.
         </p>
-      ) : null}
-      <TicketButton type="submit" disabled={loading || code.length !== 6}>
-        {loading ? 'Entrando' : 'Entrar'}
-      </TicketButton>
-      <div className={own.codeLinks}>
+        <Campo
+          id="code-digits"
+          etiqueta="Código"
+          className={c.cod}
+          inputMode="numeric"
+          maxLength={7}
+          placeholder="000000"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))}
+        />
+        {aviso}
         <button
-          type="button"
-          className={own.textButton}
-          disabled={wait > 0 || loading}
-          onClick={() => void requestCode()}
+          type="submit"
+          className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
+          disabled={loading || code.replace(/\D/g, '').length !== 6}
         >
-          {wait > 0 ? `Pedir otro en ${wait} s` : 'Pedir otro código'}
+          {loading ? 'Entrando…' : 'Entrar'}
         </button>
-        <button
-          type="button"
-          className={own.textButton}
-          onClick={() => {
-            setStep('email');
-            setCode('');
-            setError('');
-          }}
-        >
-          Cambiar correo
-        </button>
-      </div>
-    </form>
+        <div className={own.lg2}>
+          <button
+            type="button"
+            className={c.tl}
+            disabled={wait > 0 || loading}
+            onClick={() => void requestCode()}
+          >
+            {wait > 0 ? `Pedir otro en ${wait} s` : 'Pedir otro código'}
+          </button>
+          <button
+            type="button"
+            className={c.tl}
+            onClick={() => {
+              setStep('email');
+              setCode('');
+              setError('');
+            }}
+          >
+            Cambiar correo
+          </button>
+        </div>
+      </form>
+      {pie}
+    </>
   );
 }

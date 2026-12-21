@@ -1,9 +1,7 @@
 import { Suspense } from 'react';
-import { SiteHeader } from '@/components/SiteHeader';
+import { Marco } from '@/components/inicio/Marco';
 import { API_BASE as API, getTenantHostHeaders } from '@/lib/api';
 import { fetchTenantCurrent } from '@/lib/tenant';
-import { StageArt } from '@boletera/ui';
-import purchase from '@/components/purchase/purchase.module.scss';
 import styles from '../membresias/membresias.module.scss';
 import { AbonosClient } from './AbonosClient';
 import type { PublicPass } from './types';
@@ -28,29 +26,48 @@ async function loadPasses(slug: string): Promise<PassesState> {
 export default async function AbonosPage() {
   const tenant = await fetchTenantCurrent();
   const state = await loadPasses(tenant.slug);
+  // El año de la temporada que dice el primer abono; sin él, el año en curso.
+  const anio =
+    (state.kind === 'ok' ? /\d{4}/.exec(state.passes[0]?.seasonLabel ?? '')?.[0] : null) ??
+    String(new Date().getFullYear());
 
   return (
-    <>
-      <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={styles.page}>
-        <section className={styles.hero}>
-          <StageArt seed="abonos-temporada" fade={false} className={styles.heroArt} />
-          <span className={styles.heroShade} />
-          <div className={styles.heroCopy}>
-            <h1 className={styles.heroTitle}>Abonos de temporada</h1>
-          </div>
-        </section>
+    <Marco>
+      <div className={styles.px}>
+        <div className={styles.wrap}>
+          <section className={styles.mh} aria-labelledby="ah">
+            <div>
+              <p className={`${styles.kick} ${styles.gold}`}>Temporada</p>
+              <h1 id="ah">Abonos de temporada</h1>
+              <p className={styles.mhL}>Tu lugar en todas las funciones con un solo pago.</p>
+            </div>
+            <div className={styles.abSt} aria-hidden="true">
+              <div className={styles.abTk}>
+                <span>ABONO</span>
+                <b>{anio}</b>
+                <i />
+                <em>{state.kind === 'ok' ? (state.passes[0]?.venue?.name ?? '') : ''}</em>
+              </div>
+              <div className={`${styles.abTk} ${styles.b}`}>
+                <span>ABONO</span>
+                <b>{anio}</b>
+                <i />
+                <em>{state.kind === 'ok' ? (state.passes[0]?.venue?.name ?? '') : ''}</em>
+              </div>
+            </div>
+          </section>
 
-        {state.kind === 'error' ? (
-          <div className={purchase.error} role="alert">
-            <span>{state.message}</span>
-          </div>
-        ) : (
-          <Suspense fallback={null}>
-            <AbonosClient passes={state.passes} />
-          </Suspense>
-        )}
-      </main>
-    </>
+          {state.kind === 'error' ? (
+            <div className={styles.aviso} role="alert">
+              {state.message}
+            </div>
+          ) : (
+            <Suspense fallback={null}>
+              <AbonosClient passes={state.passes} />
+            </Suspense>
+          )}
+        </div>
+      </div>
+    </Marco>
   );
 }

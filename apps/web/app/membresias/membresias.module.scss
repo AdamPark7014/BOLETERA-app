@@ -1,419 +1,927 @@
-@use '../../styles/bt' as bt;
-
-// Membresías en el lenguaje Black Ticket: misma columna, tipo y tokens que el
-// checkout. Sin fondos propios: el lienzo lo pone `BlackTicketRoot`.
-
-.plans {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-
-  > li {
-    display: flex;
-  }
+// Membresías: portado de la maqueta web-v5 (membresias*.html). El marco (encabezado, pie, barra de abajo) es `Marco`; la
+// tarjeta que se inclina es la del Inicio (`TarjetaMembresia`).
+.px {
+  padding-top: var(--bt-hdr);
+  min-height: 70vh;
 }
 
-.plan {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  text-align: left;
-  font: var(--body);
-  color: var(--text);
-  background: var(--ink-raised);
-  border: 1px solid var(--line);
-  border-radius: var(--r-l);
-  cursor: pointer;
-
-  // Sin alto mínimo: con una descripción corta dejaba un hueco vacío debajo del texto (auditoría 20-12).
-  padding: 20px;
-  border-radius: 18px;
-
-  &[aria-pressed='true'] {
-    background: var(--elevated);
-    border: 2px solid var(--gold);
-    padding: 19px;
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    color: var(--text-tertiary);
-  }
+.wrap {
+  width: var(--bt-wrap);
+  margin-inline: auto;
 }
 
-.planHead {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 16px;
-
-  strong {
-    @include bt.headline(28px);
-    line-height: 1;
-  }
-}
-
-.planPrice {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.planMeta {
-  color: var(--text-tertiary);
-  font: var(--caption);
-  letter-spacing: var(--caption-tracking);
-}
-
-.planText {
-  color: var(--text-secondary);
-  font: var(--body-sm);
-}
-
-// «2 usos»: letra de la marca con números tabulares, no la monoespaciada de los códigos.
-.uses {
+.ic {
   flex: none;
-  color: var(--text-secondary);
-  font: var(--body-sm);
-  font-variant-numeric: tabular-nums;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
 }
 
-.benefit {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  color: var(--text);
+.aviso {
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(226, 76, 76, 0.1);
+  color: var(--bt-t1);
+  font-size: 16px;
 }
 
-.facts {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-
-  div {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  dt {
-    color: var(--text-secondary);
-    font: var(--body);
-  }
-
-  dd {
-    margin: 0;
-    color: var(--text);
-    font: var(--mono);
-    text-align: right;
-    overflow-wrap: anywhere;
-  }
+.fallo {
+  margin-top: 10px;
+  color: #b3261e;
+  font-size: 14.5px;
+  line-height: 1.4;
 }
 
-.copyValue {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+:global(html[data-bt-tema='oscuro']) .fallo {
+  color: #ff9a92;
+}
+
+.pagar {
+  margin-top: 4px;
+}
+
+.kick {
+  display: flex;
   align-items: center;
-  gap: 4px 16px;
-
-  button {
-    font: var(--body-sm);
-    min-height: 44px;
-  }
+  gap: 12px;
+  font: 600 14.5px/1 var(--bt-f-u);
+  letter-spacing: 0.01em;
+  color: var(--bt-gold-ink);
+  margin-bottom: 18px;
 }
-
-// —— Página: portada y columna ——
-.page {
-  @include bt.container;
-  padding-top: 24px;
-  padding-bottom: 160px;
+.kick::before {
+  content: '';
+  width: 30px;
+  height: 1.5px;
+  background: currentColor;
+}
+.kick.gold {
+  color: var(--bt-champ);
+}
+.mStage {
+  perspective: 1100px;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.mCard {
+  --rx: 0deg;
+  --ry: 0deg;
+  position: relative;
+  width: min(460px, 100%);
+  aspect-ratio: 1.586;
+  border-radius: 28px;
+  padding: 30px;
   display: flex;
   flex-direction: column;
-  gap: 32px;
-}
-
-.hero {
-  position: relative;
-  // 360 px de portada para decir una línea empujaban los planes bajo el pliegue (auditoría 20-12): 240 y 160 en teléfono.
-  min-height: 240px;
-  display: flex;
-  align-items: flex-end;
-  border: 1px solid var(--line);
-  border-radius: 24px;
+  justify-content: space-between;
+  background: linear-gradient(140deg, #2b2620 0%, #111113 46%, #1d1812 100%);
+  border: 1px solid rgba(216, 195, 163, 0.45);
+  box-shadow:
+    0 60px 90px -30px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 90px -20px rgba(216, 195, 163, 0.35);
+  transform: rotateY(var(--bt-ry)) rotateX(var(--bt-rx));
+  transform-style: preserve-3d;
+  transition: transform 0.5s var(--bt-ease);
   overflow: hidden;
 }
-
-.heroArt {
-  position: absolute !important;
-  inset: 0;
+.mCard .logo {
+  transform: translateZ(40px);
 }
-
-.heroShade {
+.mSheen {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 10%, rgba(0, 0, 0, 0.92) 85%);
+  inset: -30%;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    rgba(255, 236, 205, 0.3) 50%,
+    transparent 60%
+  );
+  translate: var(--bt-sx, -30%) 0;
+  transition: translate 0.6s var(--bt-ease);
+  pointer-events: none;
 }
-
-.heroCopy {
+.mRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  transform: translateZ(30px);
+}
+.mRow span {
+  display: block;
+  font: 500 13px/1 var(--bt-f-u);
+  color: rgba(216, 195, 163, 0.75);
+  margin-bottom: 8px;
+}
+.mRow b {
+  font: 600 17px/1 var(--bt-f-mono);
+  letter-spacing: 0.14em;
+  color: var(--bt-champ);
+}
+.mRow .mN {
+  font: 500 14px/1 var(--bt-f-mono);
+  letter-spacing: 0.1em;
+  margin: 0;
+  color: var(--bt-champ);
+}
+@media (max-width: 720px) {
+  .mStage {
+    padding: 6px 0;
+  }
+  .mCard {
+    padding: 20px;
+    border-radius: 22px;
+  }
+  .mRow b {
+    font-size: 14px;
+  }
+}
+.fine {
+  font-size: 13.5px;
+  color: var(--bt-t3);
+  margin-top: 14px;
+  line-height: 1.45;
+}
+.fine.c {
+  text-align: center;
+}
+.fine a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.card {
+  background: var(--bt-card);
+  border: 1px solid var(--bt-line);
+  border-radius: var(--bt-r5);
+  padding: 28px;
+}
+.card h2 {
+  font: 800 26px/1 var(--bt-f-d);
+  font-stretch: 110%;
+  letter-spacing: -0.045em;
+}
+.mts {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+.mt {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 720px;
-  padding: 40px;
-
-  @include bt.phone {
-    padding: 22px;
-  }
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px 16px 16px;
+  border-radius: 22px;
+  border: 1.5px solid var(--bt-line);
+  cursor: pointer;
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s,
+    background 0.25s;
 }
-
-.kicker {
-  @include bt.kicker;
+.mt:hover {
+  border-color: var(--bt-line2);
+  background: var(--bt-sunk);
 }
-
-.heroTitle {
-  @include bt.headline(72px);
-  line-height: 0.95;
+.mt input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
 }
-
-.hero {
-  @include bt.phone {
-    min-height: 168px;
-  }
+.mt.on {
+  border-color: var(--bt-ink);
+  background: var(--bt-card);
+  box-shadow: 0 0 0 5px rgba(216, 195, 163, 0.38);
 }
-
-.heroLead {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.5;
-  color: #e8e3dc;
+:global(html[data-bt-tema='oscuro']) .mt.on {
+  border-color: var(--bt-champ);
 }
-
-/* Pasada 2: sin bordes; la selección con filete blanco (el dorado es la acción). */
-.hero {
-  border: 0;
+.mtI {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #fff;
 }
-
-.plan {
-  border: 0;
-  background: var(--card);
-  transition: background 0.15s ease;
-
-  &:hover:not(:disabled) {
-    background: var(--elevated);
-  }
-
-  &[aria-pressed='true'] {
-    border: 0;
+.mtT {
+  flex: 1;
+  min-width: 0;
+}
+.mtT b {
+  display: block;
+  font: 700 18px/1.2 var(--bt-f-u);
+}
+.mtT small {
+  display: block;
+  font-size: 15px;
+  color: var(--bt-t2);
+  margin-top: 3px;
+}
+.mtR {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--bt-line2);
+  color: transparent;
+  flex: none;
+  transition: all 0.25s;
+}
+.mt.on .mtR {
+  background: var(--bt-ink);
+  border-color: var(--bt-ink);
+  color: var(--bt-champ);
+}
+:global(html[data-bt-tema='oscuro']) .mt.on .mtR {
+  background: var(--bt-champ);
+  border-color: var(--bt-champ);
+  color: #0b0b0d;
+}
+@media (max-width: 720px) {
+  .card {
     padding: 20px;
-    background: var(--elevated);
-    box-shadow: inset 0 0 0 1px var(--text);
+    border-radius: 24px;
+  }
+  .card h2 {
+    font-size: 23px;
+  }
+  .mt {
+    padding: 13px 14px 13px 13px;
+    gap: 13px;
+  }
+  .mtI {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+  }
+  .mtT b {
+    font-size: 17px;
+  }
+  .mtT small {
+    font-size: 14.5px;
+  }
+  .mtR {
+    width: 26px;
+    height: 26px;
   }
 }
-
-.planPrice {
-  color: var(--text);
+.mtI.i3t {
+  width: 60px;
+  height: 60px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  display: block;
 }
-
-.dockTotal {
+.i3 {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.i3 img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (max-width: 720px) {
+  .mtI.i3t {
+    width: 52px;
+    height: 52px;
+  }
+}
+.mh {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 40px;
+  margin-top: 14px;
+  padding: clamp(34px, 5vw, 84px);
+  border-radius: 36px;
+  background:
+    radial-gradient(60% 90% at 85% 20%, rgba(216, 195, 163, 0.24), transparent 65%),
+    radial-gradient(40% 60% at 0% 100%, rgba(216, 195, 163, 0.1), transparent 70%), #0b0b0d;
+  color: #fff;
+  overflow: hidden;
+}
+.mh h1 {
+  font: 800 clamp(46px, 6vw, 92px)/0.92 var(--bt-f-d);
+  font-stretch: 114%;
+  letter-spacing: -0.055em;
+}
+.mh .kick {
+  margin-bottom: 22px;
+}
+.mhL {
+  margin-top: 20px;
+  max-width: 480px;
+  font-size: 19px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+.mhM {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+  padding: 0 18px;
+  height: 46px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font: 600 16px/1 var(--bt-f-u);
+  color: var(--bt-champ);
+}
+.plG {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: clamp(24px, 3vw, 48px);
+  align-items: start;
+  margin-top: 56px;
+  padding-bottom: 120px;
+}
+.plC {
+  display: grid;
+  gap: 52px;
+  min-width: 0;
+}
+.payC {
+  position: sticky;
+  top: calc(var(--bt-hdr) + 24px);
+  padding: 30px;
+}
+.payC h2 {
+  font: 800 24px/1 var(--bt-f-d);
+  font-stretch: 110%;
+  letter-spacing: -0.045em;
+  margin-bottom: 18px;
+}
+.payC h2.mt2 {
+  margin-top: 30px;
+}
+.payC .mts {
+  margin-top: 0;
+}
+.mbp .mt {
+  padding: 12px 18px 12px 12px;
+}
+.mbp .mtI.i3t {
+  width: 52px;
+  height: 52px;
+}
+.mbp .mt:has(input:checked) {
+  border-color: var(--bt-ink);
+  background: var(--bt-card);
+  box-shadow: 0 0 0 5px rgba(216, 195, 163, 0.38);
+}
+:global(html[data-bt-tema='oscuro']) .mbp .mt:has(input:checked) {
+  border-color: var(--bt-champ);
+}
+.mbp .mt:has(input:checked) .mtR {
+  background: var(--bt-ink);
+  border-color: var(--bt-ink);
+  color: var(--bt-champ);
+}
+:global(html[data-bt-tema='oscuro']) .mbp .mt:has(input:checked) .mtR {
+  background: var(--bt-champ);
+  border-color: var(--bt-champ);
+  color: #0b0b0d;
+}
+.payT {
   display: flex;
-  flex-direction: column;
-  font-size: 24px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-
-  small {
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--text-secondary);
-  }
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 26px 0 20px;
 }
-
-.dockCta {
-  @include bt.pill-primary;
+.payT b {
+  display: block;
+  font: 650 16px/1.2 var(--bt-f-u);
 }
-
-/* Fecha de cada función del abono (revisor r3: «monoespaciada, parte p. m.»): letra de la marca, números
-   tabulares, un renglón y a la derecha. */
-.showDate {
-  margin-left: auto;
-  color: var(--text-secondary);
+.payT small {
+  display: block;
   font-size: 14px;
+  color: var(--bt-t3);
+  margin-top: 3px;
+}
+.payT strong {
+  font: 800 clamp(38px, 3.1vw, 48px)/1 var(--bt-f-d);
+  font-stretch: 114%;
+  letter-spacing: -0.055em;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+}
+.pls {
+  display: grid;
+  gap: 12px;
+}
+.pl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 24px;
+  border-radius: 28px;
+  border: 1.5px solid var(--bt-line);
+  background: var(--bt-card);
+  cursor: pointer;
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s,
+    transform 0.3s var(--bt-ease);
+}
+.pl:hover {
+  transform: translateY(-2px);
+}
+.pl input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.plT {
+  flex: 1;
+  min-width: 0;
+}
+.plT b {
+  display: block;
+  font: 800 25px/1.08 var(--bt-f-d);
+  font-stretch: 108%;
+  letter-spacing: -0.045em;
+}
+.plT small {
+  display: block;
+  margin-top: 7px;
+  font: 600 15.5px/1.2 var(--bt-f-u);
+  color: var(--bt-gold-ink);
+}
+.plT em {
+  display: block;
+  margin-top: 6px;
+  font: 500 15.5px/1.35 var(--bt-f-u);
+  font-style: normal;
+  color: var(--bt-t2);
+}
+.plP b {
+  font: 800 30px/1 var(--bt-f-d);
+  font-stretch: 110%;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-
-/* Sin planes a la venta (revisor r3 y auditoría 20-12: «se ve pobre»): título, qué trae la membresía en tres fichas
-   con su marca dorada y dos caminos de salida. */
-.emptyPlans {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 28px;
-  border-radius: 20px;
-  background: var(--card);
-
-  @include bt.phone {
-    padding: 20px;
-    gap: 20px;
-  }
+.plP small {
+  font: 500 14.5px var(--bt-f-u);
+  letter-spacing: 0;
+  color: var(--bt-t2);
 }
-
-.emptyHead {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.emptyTitle {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.emptyLead {
-  margin: 0;
-  color: var(--text-secondary);
-  font: var(--body);
-}
-
-.emptyPerks {
+.pl .mtR {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  place-items: center;
+  border: 1.5px solid var(--bt-line2);
+  color: transparent;
+  flex: none;
+  transition: all 0.25s;
+}
+.pl:has(input:checked) {
+  border-color: var(--bt-ink);
+  box-shadow:
+    0 0 0 6px rgba(216, 195, 163, 0.42),
+    0 30px 50px -36px rgba(11, 11, 13, 0.4);
+}
+.pl:has(input:checked) .mtR {
+  background: var(--bt-ink);
+  border-color: var(--bt-ink);
+  color: var(--bt-champ);
+}
+:global(html[data-bt-tema='oscuro']) .pl:has(input:checked) {
+  border-color: var(--bt-champ);
+}
+:global(html[data-bt-tema='oscuro']) .pl:has(input:checked) .mtR {
+  background: var(--bt-champ);
+  border-color: var(--bt-champ);
+  color: #0b0b0d;
+}
+.pl.sin {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.pl.sin:hover {
+  transform: none;
+}
+.bfs {
+  display: grid;
   gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  @include bt.phone {
+}
+.bfs li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 22px 18px 18px;
+  border-radius: 24px;
+  background: var(--bt-card);
+  box-shadow: 0 0 0 1px var(--bt-line);
+}
+.bfs .ib {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  background: var(--bt-ink);
+  border-color: var(--bt-ink);
+  color: var(--bt-champ);
+}
+:global(html[data-bt-tema='oscuro']) .bfs .ib {
+  background: var(--bt-champ);
+  border-color: var(--bt-champ);
+  color: #0b0b0d;
+}
+.bfs b {
+  display: block;
+  font: 700 18px/1.2 var(--bt-f-u);
+}
+.bfs span {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
+  color: var(--bt-t2);
+}
+@media (max-width: 1100px) {
+  .mh {
     grid-template-columns: 1fr;
   }
-
-  li {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 16px;
-    border-radius: 14px;
-    background: var(--ink-raised, rgba(255, 255, 255, 0.04));
-    box-shadow: inset 0 0 0 1px var(--line);
+  .plG {
+    grid-template-columns: 1fr;
   }
-
-  li::before {
-    content: '';
-    width: 28px;
-    height: 3px;
-    margin-bottom: 6px;
-    border-radius: 2px;
-    background: var(--bt-pro-gold, #d6b27a);
-  }
-
-  strong {
-    color: var(--text);
-    font-size: 16px;
-    font-weight: 600;
-  }
-
-  span {
-    color: var(--text-secondary);
-    font: var(--body-sm);
+  .payC {
+    position: static;
   }
 }
-
-.emptyActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.emptyGhost {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 20px;
-  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.24));
-  border-radius: 999px;
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.emptyAction {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 20px;
-  border-radius: 999px;
-  background: var(--bt-pro-gold-fill, #d6b27a);
-  color: #120e08;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-@include bt.phone {
-  .page {
-    gap: 16px;
-  }
-
-  .hero {
-    min-height: 160px;
-    border-radius: 16px;
-  }
-
-  .heroCopy {
-    padding: 16px;
-  }
-
-  .heroTitle {
-    font-size: 40px;
-  }
-}
-
-/* Sin planes a la venta no hay barra de compra fija: el hueco de 160 px que la libraba sobra. */
-.page:has(.emptyPlans) {
-  padding-bottom: 32px;
-}
-
-/* Abono agotado (revisor r5): tarjeta compacta, precio apagado, sin el hueco de 150 px. */
-.plan:disabled {
-  min-height: 0;
-  opacity: 0.55;
-
-  .planPrice {
-    color: var(--text-secondary);
-    text-decoration: line-through;
-  }
-}
-
-/* La fecha de cada función en la misma línea base que su título. */
-.showList.showList li {
-  align-items: center;
-
-  > * {
-    align-self: center;
-  }
-}
-
-/* Teléfono: la salida del estado vacío a lo ancho y de 48 px, como los demás botones dorados (revisión r15). */
 @media (max-width: 720px) {
-  .emptyAction.emptyAction {
-    align-self: stretch;
-    justify-content: center;
-    min-height: 48px;
+  .mh {
+    padding: 30px 22px;
+    border-radius: 30px;
   }
+  .mhL {
+    font-size: 17px;
+  }
+  .plG {
+    margin-top: 36px;
+    gap: 28px;
+    padding-bottom: 40px;
+  }
+  .plC {
+    gap: 38px;
+  }
+  .pl {
+    padding: 18px 18px;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .plT {
+    flex: 1 1 calc(100% - 44px);
+  }
+  .plP {
+    order: 3;
+    flex: 1;
+  }
+  .pl .mtR {
+    order: 2;
+  }
+  .plT b {
+    font-size: 22px;
+  }
+  .plP b {
+    font-size: 26px;
+  }
+  .payC {
+    padding: 24px 20px;
+  }
+  .bfs li {
+    padding: 14px 16px 14px 14px;
+    gap: 14px;
+  }
+}
+.vacH {
+  padding-block: clamp(30px, 4vw, 64px);
+}
+.vacH .abSt {
+  height: 230px;
+}
+.emp {
+  display: grid;
+  gap: 30px;
+  margin-top: 56px;
+  padding-bottom: 120px;
+}
+.empH h2 {
+  font: 800 clamp(34px, 3.6vw, 54px)/1 var(--bt-f-d);
+  font-stretch: 112%;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+.empH p {
+  margin-top: 14px;
+  max-width: 56ch;
+  font-size: 19px;
+  line-height: 1.5;
+  color: var(--bt-t2);
+}
+.empP {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.empP li {
+  align-items: flex-start;
+}
+.empA {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+@media (max-width: 1100px) {
+  .empP {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .emp {
+    margin-top: 36px;
+    padding-bottom: 40px;
+  }
+  .empA .btn {
+    flex: 1 1 100%;
+  }
+  .vacH .abSt {
+    height: 210px;
+  }
+}
+.vacH .abTk.b {
+  top: 132px;
+}
+
+// Abonos de temporada: boletos de la portada, «Mis abonos», funciones incluidas y cantidad. Portado de abonos*.html.
+.qty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 66px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--bt-sunk);
+}
+.qty button {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--bt-card);
+  box-shadow: 0 0 0 1px var(--bt-line);
+  transition: transform 0.2s;
+}
+.qty button:active {
+  transform: scale(0.94);
+}
+.qty b {
+  font: 700 20px/1 var(--bt-f-u);
+}
+.abSt {
+  position: relative;
+  height: 300px;
+}
+.abTk {
+  position: absolute;
+  right: 12%;
+  top: 18px;
+  width: min(360px, 80%);
+  height: 158px;
+  border-radius: 24px;
+  padding: 22px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(135deg, #eadbc0, #bca17f);
+  color: #1a1308;
+  rotate: -8deg;
+  box-shadow: 0 40px 60px -26px rgba(0, 0, 0, 0.8);
+}
+.abTk.b {
+  top: 112px;
+  right: 2%;
+  rotate: 5deg;
+  background: linear-gradient(135deg, #2b2620, #111113);
+  color: var(--bt-champ);
+  border: 1px solid rgba(216, 195, 163, 0.45);
+}
+.abTk span {
+  font: 700 14px/1 var(--bt-f-mono);
+  letter-spacing: 0.3em;
+}
+.abTk b {
+  font: 800 52px/1 var(--bt-f-d);
+  font-stretch: 114%;
+  letter-spacing: -0.05em;
+}
+.abTk i {
+  position: absolute;
+  right: 92px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px dashed currentColor;
+  opacity: 0.35;
+}
+.abTk em {
+  font: 600 15px/1 var(--bt-f-u);
+  font-style: normal;
+  opacity: 0.85;
+}
+.okB {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+  padding: 18px 24px;
+  border-radius: 22px;
+  background: rgba(47, 182, 122, 0.13);
+  font: 600 17.5px/1.4 var(--bt-f-u);
+}
+.okB .ic {
+  color: #2fb67a;
+  flex: none;
+}
+.mis {
+  margin-top: 44px;
+}
+.misL li {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 24px 18px 18px;
+  border-radius: 26px;
+  background: var(--bt-card);
+  box-shadow: 0 0 0 1px var(--bt-line);
+}
+.misL .ib {
+  width: 54px;
+  height: 54px;
+  border-radius: 17px;
+  background: var(--bt-ink);
+  border-color: var(--bt-ink);
+  color: var(--bt-champ);
+}
+.misL div {
+  flex: 1;
+  min-width: 0;
+}
+.misL b {
+  display: block;
+  font: 700 19px/1.25 var(--bt-f-u);
+}
+.misL span {
+  display: block;
+  margin-top: 4px;
+  color: var(--bt-t2);
+  font-size: 15.5px;
+}
+.misL strong {
+  font: 800 26px/1 var(--bt-f-d);
+  font-stretch: 108%;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.abR {
+  margin: -6px 0 16px;
+  color: var(--bt-t2);
+  font-size: 16.5px;
+}
+.fns {
+  display: grid;
+  gap: 10px;
+}
+.fns a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px 12px 12px;
+  border-radius: 22px;
+  background: var(--bt-card);
+  box-shadow: 0 0 0 1px var(--bt-line);
+  transition: box-shadow 0.2s;
+}
+.fns a:hover {
+  box-shadow:
+    0 0 0 1px var(--bt-line2),
+    0 24px 40px -30px rgba(11, 11, 13, 0.4);
+}
+.fns .th {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+}
+.fns span {
+  flex: 1;
+  min-width: 0;
+}
+.fns b {
+  display: block;
+  font: 700 18px/1.2 var(--bt-f-u);
+}
+.fns small {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  color: var(--bt-t2);
+}
+.fns .ic:last-child {
+  color: var(--bt-t3);
+}
+@media (max-width: 1100px) {
+  .abSt {
+    height: 240px;
+  }
+}
+@media (max-width: 720px) {
+  .abSt {
+    height: 210px;
+  }
+  .abTk {
+    width: 78%;
+    height: 132px;
+    right: 8%;
+    padding: 18px 22px;
+  }
+  .abTk.b {
+    top: 92px;
+    right: 0;
+  }
+  .abTk b {
+    font-size: 42px;
+  }
+  .misL li {
+    flex-wrap: wrap;
+  }
+  .misL strong {
+    margin-left: 72px;
+  }
+}
+@media (max-width: 720px) {
+  .misL div {
+    flex: 1 1 calc(100% - 74px);
+  }
+  .misL strong {
+    flex: 1 0 calc(100% - 72px);
+    margin-left: 72px;
+  }
+  .abTk.b {
+    top: 104px;
+    right: -2%;
+  }
+  .abSt {
+    height: 236px;
+  }
+}
+.abSt.mini {
+  height: auto;
+  padding: 12px 0;
+}
+.abSt.mini .abTk {
+  position: relative;
+  right: auto;
+  top: auto;
+  margin: 0 auto;
+  width: min(340px, 100%);
+  rotate: -5deg;
+}
+
+.sh {
+  font: 800 clamp(24px, 2.2vw, 30px) / 1 var(--bt-f-d);
+  font-stretch: 110%;
+  letter-spacing: -0.045em;
+  margin-bottom: 18px;
+}
+
+.usos {
+  margin-left: auto;
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--bt-sunk);
+  color: var(--bt-t2);
+  font: 600 13.5px/1 var(--bt-f-u);
 }

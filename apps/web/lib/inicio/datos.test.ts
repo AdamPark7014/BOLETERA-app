@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   armarInicio,
+  armarMarco,
   categoriaEnTitulo,
   disponibilidadDe,
   elegirDestacados,
@@ -308,4 +309,32 @@ test('membresía: solo con planes; precio desde el más barato; sin planes, nada
   assert.deepEqual(m?.precioDesde, { monto: 199, moneda: 'MXN', periodo: 'al mes' });
   assert.equal(armar([evento(1)], { planes: null }).membresia, null);
   assert.ok(armar([evento(1)], { planes: [{ name: 'Black', price: 100 }] }).membresia);
+});
+
+test('marco: el menú sale de las facetas, sin categorías vacías, de la que más tiene a la que menos', () => {
+  const m = armarMarco({
+    facetas: {
+      cities: [
+        { name: 'Puebla', count: 4 },
+        { name: '', count: 9 },
+      ],
+      categories: [
+        { key: 'THEATER', count: 2 },
+        { key: 'MUSIC', count: 7 },
+        { key: 'SPORTS', count: 0 },
+      ],
+    },
+    planes: [{ name: 'Black', price: 199 }],
+  });
+  assert.deepEqual(m.ciudades, [{ nombre: 'Puebla', cuenta: 4 }]);
+  assert.ok(!m.navCategorias.some((c) => c.clave === 'SPORTS'));
+  assert.equal(m.navCategorias.length, 2);
+  assert.ok(m.navCategorias.every((c) => c.href.startsWith('/categoria/') && c.etiqueta));
+  assert.equal(m.hayMembresias, true);
+});
+
+test('marco: sin facetas ni planes devuelve un menú vacío y no revienta', () => {
+  const m = armarMarco({ facetas: null, planes: null });
+  assert.deepEqual(m, { ciudades: [], navCategorias: [], hayMembresias: false });
+  assert.equal(armarMarco({ facetas: null, planes: [] }).hayMembresias, false);
 });

@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { TicketButton, formatPrice } from '@boletera/ui';
+import { formatPrice } from '@boletera/ui';
 import { networkError } from '@/lib/api-errors';
 import { leerMensaje } from '@/lib/api-message';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
-import purchase from '@/components/purchase/purchase.module.scss';
+import { comun as c } from '@/components/inicio/Campo';
+import { Icono } from '@/components/inicio/Icono';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import styles from '../membresias/membresias.module.scss';
 import { benefitLabels, type MyPass, type PublicPass, type SeasonCheckoutStatus } from './types';
 
@@ -16,9 +18,9 @@ const LOGIN_BACK = '/login?next=%2Fabonos';
 const MAX_QTY = 10;
 
 const METHODS = [
-  { id: 'CARD', label: 'Tarjeta' },
-  { id: 'SPEI', label: 'SPEI' },
-  { id: 'OXXO', label: 'OXXO' },
+  { id: 'CARD', label: 'Tarjeta', icono: 'tarjeta' },
+  { id: 'SPEI', label: 'SPEI', icono: 'spei' },
+  { id: 'OXXO', label: 'OXXO', icono: 'oxxo' },
 ] as const;
 type MethodId = (typeof METHODS)[number]['id'];
 
@@ -124,203 +126,263 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
     }
   }
 
+  const sinAbonos = passes.length === 0;
+  const textoTemporada = (p: PublicPass) =>
+    /^temporada/i.test(p.seasonLabel) ? p.seasonLabel : `Temporada ${p.seasonLabel}`;
+
   return (
     <>
       {justBought ? (
-        <p className={purchase.lead} role="status">
+        <p className={styles.okB} role="status">
+          <Icono nombre="check-circle-fill" tam={20} className={styles.ic} />
           Listo, tu abono quedó pagado. Lo ves abajo en «Mis abonos».
         </p>
       ) : null}
 
       {mine.length ? (
-        <section className={purchase.stack} aria-labelledby="mis-abonos">
-          <h2 id="mis-abonos" className={purchase.title}>
+        <section className={styles.mis} aria-labelledby="mis">
+          <h2 className={styles.sh} id="mis">
             Mis abonos
           </h2>
-          <ul className={purchase.seatList}>
+          <ul className={styles.misL}>
             {mine.map((m) => (
               <li key={m.id}>
-                <span className={styles.benefit}>
-                  <span>
+                <i className={styles.ib}>
+                  <Icono nombre="ticket-fill" tam={24} />
+                </i>
+                <div>
+                  <b>
                     {m.pass.name}
                     {m.quantity > 1 ? ` · ${m.quantity} abonos` : ''}
-                  </span>
-                  <span className={purchase.caption}>
+                  </b>
+                  <span>
                     {range(m.pass.startsAt, m.pass.endsAt)}
                     {m.pass.venue ? ` · ${m.pass.venue.name}` : ''}
                   </span>
-                </span>
-                <span className={purchase.mono}>{formatPrice(Number(m.totalAmount))}</span>
+                </div>
+                <strong>{formatPrice(Number(m.totalAmount))}</strong>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
 
-      {passes.length === 0 ? (
-        <section className={styles.emptyPlans} aria-labelledby="sin-abonos">
-          <div className={styles.emptyHead}>
-            <h2 id="sin-abonos" className={styles.emptyTitle}>
-              Por ahora no hay abonos a la venta
-            </h2>
-            <p className={styles.emptyLead}>
-              Cuando se abra una temporada la verás aquí. Esto es lo que trae un abono.
-            </p>
+      {sinAbonos ? (
+        <section className={styles.emp} aria-labelledby="sin-abonos">
+          <div className={styles.empH}>
+            <h2 id="sin-abonos">Por ahora no hay abonos a la venta</h2>
+            <p>Cuando se abra una temporada la verás aquí. Esto es lo que trae un abono.</p>
           </div>
-          <ul className={styles.emptyPerks}>
-            <li>
-              <strong>Un solo pago</strong>
-              <span>Toda la temporada en una compra.</span>
-            </li>
-            <li>
-              <strong>Tu mismo lugar</strong>
-              <span>El mismo asiento en cada función.</span>
-            </li>
-            <li>
-              <strong>Todo en tu cuenta</strong>
-              <span>Los boletos de la temporada, juntos.</span>
-            </li>
+          <ul className={`${styles.bfs} ${styles.empP}`}>
+            {[
+              ['tag', 'Un solo pago', 'Toda la temporada en una compra.'],
+              ['armchair', 'Tu mismo lugar', 'El mismo asiento en cada función.'],
+              ['user-circle', 'Todo en tu cuenta', 'Los boletos de la temporada, juntos.'],
+            ].map(([icono, titulo, texto]) => (
+              <li key={titulo}>
+                <i className={styles.ib}>
+                  <Icono nombre={icono as 'tag'} tam={24} />
+                </i>
+                <div>
+                  <b>{titulo}</b>
+                  <span>{texto}</span>
+                </div>
+              </li>
+            ))}
           </ul>
-          <div className={styles.emptyActions}>
-            <Link href="/" className={styles.emptyAction}>
+          <div className={styles.empA}>
+            <Link href="/" className={`${c.btn} ${c.btnInk} ${c.lg}`}>
               Ver la cartelera
             </Link>
-            <Link href="/membresias" className={styles.emptyGhost}>
+            <Link href="/membresias" className={`${c.btn} ${c.line} ${c.lg}`}>
               Ver membresías
             </Link>
           </div>
         </section>
       ) : (
-        <ul className={styles.plans} aria-label="Abonos">
-          {passes.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className={styles.plan}
-                aria-pressed={selected === p.id}
-                disabled={p.soldOut}
-                onClick={() => {
-                  setSelected(p.id);
-                  setQty(1);
-                }}
-              >
-                <span className={styles.planHead}>
-                  <strong>{p.name}</strong>
-                  <span className={styles.planPrice}>{formatPrice(Number(p.price))}</span>
-                </span>
-                <span className={styles.planMeta}>
-                  {/^temporada/i.test(p.seasonLabel) ? p.seasonLabel : `Temporada ${p.seasonLabel}`}{' '}
-                  · {p.eventCount} {p.eventCount === 1 ? 'función' : 'funciones'}
-                  {p.soldOut ? ' · Agotado' : ''}
-                </span>
-                {p.description ? <span className={styles.planText}>{p.description}</span> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+        <div className={styles.plG}>
+          <div className={styles.plC}>
+            <section aria-labelledby="abs">
+              <h2 className={styles.sh} id="abs">
+                Abonos
+              </h2>
+              <div className={styles.pls} role="radiogroup" aria-labelledby="abs">
+                {passes.map((p) => (
+                  <label
+                    key={p.id}
+                    className={`${styles.pl} ${selected === p.id ? styles.on : ''} ${p.soldOut ? styles.sin : ''}`}
+                  >
+                    <input
+                      type="radio"
+                      name="ab"
+                      value={p.id}
+                      checked={selected === p.id}
+                      disabled={p.soldOut}
+                      onChange={() => {
+                        setSelected(p.id);
+                        setQty(1);
+                      }}
+                    />
+                    <span className={styles.plT}>
+                      <b>{p.name}</b>
+                      <small>
+                        {textoTemporada(p)} · {p.eventCount}{' '}
+                        {p.eventCount === 1 ? 'función' : 'funciones'}
+                        {p.soldOut ? ' · Agotado' : ''}
+                      </small>
+                      {p.description ? <em>{p.description}</em> : null}
+                    </span>
+                    <span className={styles.plP}>
+                      <b>{formatPrice(Number(p.price))}</b>
+                    </span>
+                    <i className={styles.mtR}>
+                      <Icono nombre="check-bold" tam={14} />
+                    </i>
+                  </label>
+                ))}
+              </div>
+            </section>
 
-      {pass ? (
-        <section className={purchase.stack} aria-labelledby="abono-title">
-          <h2 id="abono-title" className={purchase.title}>
-            {pass.name}
-          </h2>
-          <p className={purchase.lead}>
-            {range(pass.startsAt, pass.endsAt)}
-            {pass.venue ? ` · ${pass.venue.name}, ${pass.venue.city}` : ''}
-          </p>
+            {pass ? (
+              <>
+                {pass.events.length ? (
+                  <section aria-labelledby="inc">
+                    <h2 className={styles.sh} id="inc">
+                      Funciones incluidas
+                    </h2>
+                    <p className={styles.abR}>
+                      {range(pass.startsAt, pass.endsAt)}
+                      {pass.venue ? ` · ${pass.venue.name}, ${pass.venue.city}` : ''}
+                    </p>
+                    <ul className={styles.fns}>
+                      {pass.events.map((e) => (
+                        <li key={e.slug}>
+                          <Link href={`/events/${e.slug}`}>
+                            {e.image ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- miniatura 1:1 de la imagen del evento
+                              <img src={e.image} alt="" width={64} height={64} loading="lazy" />
+                            ) : null}
+                            <span>
+                              <b>{e.title}</b>
+                              <small>{showFmt.format(new Date(e.startsAt))}</small>
+                            </span>
+                            <Icono nombre="caret-right-bold" tam={14} className={styles.ic} />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
 
-          {pass.events.length ? (
-            <ul
-              className={`${purchase.seatList} ${styles.showList}`}
-              aria-label="Funciones incluidas"
-            >
-              {pass.events.map((e) => (
-                <li key={e.slug}>
-                  <Link href={`/events/${e.slug}`} className={purchase.link}>
-                    {e.title}
-                  </Link>
-                  <span className={styles.showDate}>{showFmt.format(new Date(e.startsAt))}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          {benefitLabels(pass.benefits).length ? (
-            <ul className={purchase.seatList} aria-label="Beneficios">
-              {benefitLabels(pass.benefits).map((b) => (
-                <li key={b}>
-                  <span>{b}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          <div className={purchase.segment} role="group" aria-label="Cantidad de abonos">
-            <button
-              type="button"
-              aria-label="Uno menos"
-              disabled={qty <= 1}
-              onClick={() => setQty((q) => Math.max(1, q - 1))}
-            >
-              −
-            </button>
-            <button type="button" aria-live="polite" aria-pressed="true" tabIndex={-1}>
-              {qty} {qty === 1 ? 'abono' : 'abonos'}
-            </button>
-            <button
-              type="button"
-              aria-label="Uno más"
-              disabled={qty >= MAX_QTY}
-              onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}
-            >
-              +
-            </button>
-          </div>
-
-          <div className={purchase.segment} role="radiogroup" aria-label="Método de pago">
-            {METHODS.filter((m) => offered.includes(m.id)).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={method === m.id}
-                aria-pressed={method === m.id}
-                onClick={() => setMethod(m.id)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          {failure ? (
-            <div className={purchase.error} role="alert">
-              <span>{failure}</span>
-            </div>
-          ) : null}
-        </section>
-      ) : passes.length ? (
-        <p className={purchase.lead}>Todos los abonos están agotados por ahora.</p>
-      ) : null}
-
-      {pass ? (
-        <div className={purchase.dock}>
-          <div className={purchase.dockInner}>
-            <span className={styles.dockTotal}>
-              <small>Total</small>
-              {formatPrice(total)}
-            </span>
-            {signedIn ? (
-              <TicketButton type="button" onClick={() => void buy()} disabled={busy}>
-                {busy ? 'Preparando pago' : qty === 1 ? 'Pagar abono' : `Pagar ${qty} abonos`}
-              </TicketButton>
+                {benefitLabels(pass.benefits).length ? (
+                  <section aria-labelledby="ben">
+                    <h2 className={styles.sh} id="ben">
+                      Beneficios
+                    </h2>
+                    <ul className={styles.bfs}>
+                      {benefitLabels(pass.benefits).map((b) => (
+                        <li key={b}>
+                          <i className={styles.ib}>
+                            <Icono nombre="seal-check-fill" tam={24} />
+                          </i>
+                          <div>
+                            <b>{b}</b>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </>
             ) : (
-              <Link href={LOGIN_BACK} className={styles.dockCta}>
-                Entrar para comprar
-              </Link>
+              <p className={styles.mhL}>Todos los abonos están agotados por ahora.</p>
             )}
           </div>
+
+          {pass ? (
+            <aside className={`${styles.payC} ${styles.card}`} aria-label="Pago del abono">
+              <h2>Cantidad de abonos</h2>
+              <div className={styles.qty} role="group" aria-label="Cantidad de abonos">
+                <button
+                  type="button"
+                  aria-label="Uno menos"
+                  disabled={qty <= 1}
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                >
+                  <Icono nombre="minus-bold" tam={16} />
+                </button>
+                <b aria-live="polite">
+                  {qty}&nbsp;{qty === 1 ? 'abono' : 'abonos'}
+                </b>
+                <button
+                  type="button"
+                  aria-label="Uno más"
+                  disabled={qty >= MAX_QTY}
+                  onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}
+                >
+                  <Icono nombre="plus-bold" tam={16} />
+                </button>
+              </div>
+              <h2 className={styles.mt2}>Método de pago</h2>
+              <div
+                className={`${styles.mts} ${styles.mbp}`}
+                role="radiogroup"
+                aria-label="Método de pago"
+              >
+                {METHODS.filter((m) => offered.includes(m.id)).map((m) => (
+                  <label key={m.id} className={`${styles.mt} ${method === m.id ? styles.on : ''}`}>
+                    <input
+                      type="radio"
+                      name="metodo"
+                      value={m.id}
+                      checked={method === m.id}
+                      onChange={() => setMethod(m.id)}
+                    />
+                    <i className={styles.mtI}>
+                      <IconoModulo id={m.icono} tam={56} />
+                    </i>
+                    <span className={styles.mtT}>
+                      <b>{m.label}</b>
+                    </span>
+                    <i className={styles.mtR}>
+                      <Icono nombre="check-bold" tam={14} />
+                    </i>
+                  </label>
+                ))}
+              </div>
+              <div className={styles.payT}>
+                <span>
+                  <b>Total</b>
+                  <small>
+                    {qty} × {formatPrice(Number(pass.price))}
+                  </small>
+                </span>
+                <strong>{formatPrice(total)}</strong>
+              </div>
+              {failure ? (
+                <p className={styles.fallo} role="alert">
+                  {failure}
+                </p>
+              ) : null}
+              {signedIn ? (
+                <button
+                  type="button"
+                  className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
+                  onClick={() => void buy()}
+                  disabled={busy}
+                >
+                  {busy ? 'Preparando pago…' : qty === 1 ? 'Pagar abono' : `Pagar ${qty} abonos`}
+                </button>
+              ) : (
+                <Link href={LOGIN_BACK} className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}>
+                  Entrar para comprar
+                </Link>
+              )}
+              <p className={`${styles.fine} ${styles.c}`}>Hasta {MAX_QTY} abonos por compra.</p>
+            </aside>
+          ) : null}
         </div>
-      ) : null}
+      )}
     </>
   );
 }

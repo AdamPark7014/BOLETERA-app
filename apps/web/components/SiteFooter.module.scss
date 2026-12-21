@@ -198,3 +198,8 @@
     display: none;
   }
 }
+
+// Las pantallas con el marco nuevo (`Marco`: Buscar, Entrar, Reventa, Membresías…) traen su propio pie.
+:global(body):has([data-marco]) .footer {
+  display: none;
+}

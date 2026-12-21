@@ -2,8 +2,8 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
-import { Field, TicketButton } from '@boletera/ui';
-import { SiteHeader } from '@/components/SiteHeader';
+import { Campo, comun as c } from '@/components/inicio/Campo';
+import { Icono } from '@/components/inicio/Icono';
 import styles from '../login.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -55,15 +55,14 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <>
-      <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={styles.page}>
-        <form className={styles.simpleCard} onSubmit={onSubmit} noValidate>
-          <h1>Recuperar contraseña</h1>
-          <Field
+    <section className={styles.lgF}>
+      <div className={styles.lgIn}>
+        <h1>Recuperar contraseña</h1>
+        <form className={styles.lgFm} onSubmit={onSubmit} noValidate>
+          <Campo
             id="forgot-email"
             name="email"
-            label="Correo"
+            etiqueta="Correo"
             type="email"
             autoComplete="email"
             placeholder="nombre@dominio.com"
@@ -72,25 +71,30 @@ export default function ForgotPasswordPage() {
             error={showErrors ? emailError : undefined}
             required
           />
-          <TicketButton type="submit" disabled={loading}>
+          <button
+            type="submit"
+            className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
+            disabled={loading}
+          >
             {loading ? 'Enviando…' : 'Enviar enlace'}
-          </TicketButton>
-          {msg && (
-            <p className={styles.feedback} role="status">
-              {msg}
+          </button>
+          {msg ? (
+            <p className={styles.lgOk} role="status">
+              <Icono nombre="check-circle-fill" tam={20} className={styles.ic} />
+              <span>{msg}</span>
             </p>
-          )}
-          {devUrl && (
-            <p className={styles.feedback}>
+          ) : null}
+          {devUrl ? (
+            <p className={styles.lgL}>
               Enlace de desarrollo:{' '}
               <Link href={devUrl.replace(/^https?:\/\/[^/]+/, '')}>{devUrl}</Link>
             </p>
-          )}
-          <Link href="/login" className={styles.backLink}>
-            Volver a iniciar sesión
-          </Link>
+          ) : null}
         </form>
-      </main>
-    </>
+        <p className={styles.lgH}>
+          <Link href="/login">Volver a iniciar sesión</Link>
+        </p>
+      </div>
+    </section>
   );
 }

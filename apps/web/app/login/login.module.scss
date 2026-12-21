@@ -1,173 +1,224 @@
-@use '../../styles/bt' as bt;
-
-// Recuperar y crear contraseña en el lenguaje Black Ticket: misma columna y
-// controles (`Field`, `TicketButton`) que /login. Sin tarjeta ni fondo propio.
-
-.page {
-  width: 100%;
-  // La misma columna de /login (832 px): recuperar y crear contraseña no estiran el campo a todo el ancho.
-  max-width: 832px;
-  margin: 0 auto;
-  padding: 40px 56px 160px;
-
-  @media (max-width: 720px) {
-    padding: 24px 16px 160px;
-  }
+// Entrar, crear cuenta, código al correo y recuperar la contraseña: pantalla partida (arte del cartel a la izquierda,
+// formulario a la derecha). Portado de la maqueta web-v5 (entrar*.html); el matiz del arte sale del primer evento.
+.lgn {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  min-height: 100svh;
+  padding-top: var(--bt-hdr);
 }
-
-.simpleCard {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-
-  h1 {
-    @include bt.headline(40px);
-    line-height: 0.95;
-    color: var(--text);
-  }
+.lgArt {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(
+    110% 120% at 70% 20%,
+    hsl(var(--ev-h) 62% 20%),
+    hsl(var(--ev-h) 56% 9%) 55%,
+    #06060a
+  );
 }
-
-.sub {
-  margin: 0;
-  color: var(--text-secondary);
-  font: var(--body);
+.lgGlow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(38% 42% at 58% 52%, hsl(var(--ev-h) 90% 55% / 0.3), transparent 70%);
 }
-
-.hint {
-  margin: 0;
-  color: var(--text-tertiary);
-  font: var(--body-sm);
+.lgCol img {
+  position: absolute;
+  width: clamp(210px, 23vw, 340px);
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  border-radius: 32px;
+  box-shadow:
+    0 60px 90px -34px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(255, 255, 255, 0.16);
 }
-
-.feedback {
-  margin: 0;
-  color: var(--text-secondary);
-  font: var(--body-sm);
-  overflow-wrap: anywhere;
-
-  &[role='alert'] {
-    color: var(--danger);
-  }
-
-  a {
-    color: var(--text);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
+.lgCol .c1 {
+  left: 50%;
+  top: 12%;
+  translate: -46% 0;
+  rotate: 3deg;
+  z-index: 2;
+  width: clamp(240px, 27vw, 390px);
 }
-
-.backLink {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  min-height: 44px;
-  color: var(--text);
-  font: var(--body);
+.lgCol .c2 {
+  left: 7%;
+  top: 34%;
+  rotate: -9deg;
+}
+.lgCol .c3 {
+  right: 5%;
+  top: 45%;
+  rotate: 8deg;
+}
+.lgLg {
+  position: absolute;
+  left: clamp(28px, 4vw, 64px);
+  bottom: clamp(26px, 4vw, 56px);
+  z-index: 3;
+}
+.lgF {
+  display: grid;
+  place-items: center;
+  padding: 56px var(--bt-gut);
+}
+.lgIn {
+  width: min(440px, 100%);
+}
+.lgIn h1 {
+  font: 800 clamp(44px, 4.2vw, 64px)/0.96 var(--bt-f-d);
+  font-stretch: 114%;
+  letter-spacing: -0.055em;
+  margin-bottom: 34px;
+}
+.lgFm {
+  display: grid;
+  gap: 20px;
+}
+.lgP {
+  margin-top: 30px;
+  text-align: center;
+  font: 500 17px/1.4 var(--bt-f-u);
+  color: var(--bt-t2);
+}
+.lgP a {
+  color: var(--bt-t1);
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--bt-gold-ink);
+}
+.lgH {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 15px;
+}
+.lgH a {
+  color: var(--bt-t3);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-
-.primaryLink {
-  @include bt.pill-primary;
-  margin-top: 8px;
+.lgL {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--bt-t2);
 }
-
-// Entrar como pantalla de app (revisor r3: «enlaces subrayados grandes»): «Olvidé la contraseña» discreto y a la
-// derecha, bajo su campo; cambiar a «Crear cuenta» es un botón secundario de ancho completo, no un enlace.
-.forgot {
-  display: inline-flex;
-  align-self: flex-end;
-  align-items: center;
-  min-height: 44px;
-  margin-top: -8px;
-  color: var(--text-secondary);
-  font-size: 14px;
-  text-decoration: none;
-
-  &:hover,
-  &:focus-visible {
-    color: var(--text);
-  }
+.lgL b {
+  color: var(--bt-t1);
 }
-
-.switchMode {
-  width: 100%;
-  min-height: 52px;
-  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.24));
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
+.lgOk {
+  display: flex;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(47, 182, 122, 0.12);
+  color: var(--bt-t1);
   font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-
-  &:active {
-    background: rgba(255, 255, 255, 0.06);
-  }
-}
-
-/* «Ver / Ocultar» dentro del campo de contraseña (revisor r6). */
-.reveal {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  color: var(--bt-pro-gold, #d6b27a);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* Entrar con código al correo. */
-.lead {
-  margin: 0;
-  color: var(--text-secondary, #a1a1a6);
-  font-size: 15px;
   line-height: 1.45;
-
-  strong {
-    color: var(--text, #f5f5f7);
-    font-weight: 600;
-    overflow-wrap: anywhere;
+}
+.lgOk .ic {
+  color: #2fb67a;
+  margin-top: 1px;
+}
+.lg2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+@media (max-width: 1100px) {
+  .lgn {
+    grid-template-columns: 1fr;
+  }
+  .lgArt {
+    height: 320px;
+  }
+  .lgCol .c1 {
+    top: 8%;
+    translate: -50% 0;
+  }
+  .lgCol .c2 {
+    left: 6%;
+    top: 30%;
+  }
+  .lgCol .c3 {
+    right: 6%;
+    top: 32%;
+  }
+  .lgCol img {
+    width: 200px;
+  }
+  .lgCol .c1 {
+    width: 230px;
+  }
+  .lgF {
+    padding-block: 44px;
   }
 }
+@media (max-width: 720px) {
+  .lgArt {
+    height: 250px;
+  }
+  .lgCol .c1 {
+    width: 150px;
+    top: 12%;
+  }
+  .lgCol .c2,
+  .lgCol .c3 {
+    width: 118px;
+    top: 34%;
+  }
+  .lgCol .c2 {
+    left: 4%;
+  }
+  .lgCol .c3 {
+    right: 4%;
+  }
+  .lgLg {
+    display: none;
+  }
+  .lgF {
+    padding: 30px var(--bt-gut) 40px;
+    align-items: start;
+  }
+  .lgIn h1 {
+    margin-bottom: 26px;
+  }
+}
+.lgArt::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 34%;
+  background: linear-gradient(0deg, rgba(6, 6, 10, 0.9), transparent);
+  z-index: 2;
+  pointer-events: none;
+}
 
-.textButton {
-  align-self: center;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  background: none;
-  color: var(--bt-pro-gold, #d6b27a);
+.lgEr {
+  display: flex;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(226, 76, 76, 0.1);
+  color: var(--bt-t1);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.lgEr .ic {
+  color: #c93a32;
+  margin-top: 1px;
+}
+
+.lgSep {
+  height: 1px;
+  background: var(--bt-line);
+  margin: 4px 0;
+}
+
+// «Créala», «Ya tengo cuenta» y «Entrar con contraseña» son botones que cambian de modo, con la cara de un enlace.
+.enlace {
+  color: var(--bt-t1);
   font: inherit;
-  font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
+  border-bottom: 1.5px solid var(--bt-gold-ink);
+  padding: 0;
+  background: none;
   cursor: pointer;
-
-  &:disabled {
-    color: var(--text-secondary, #a1a1a6);
-    cursor: default;
-  }
-}
-
-.codeLinks {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 16px;
-}
-
-.helpLink {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-top: 24px;
-  color: var(--text-secondary);
-  font-size: 14px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

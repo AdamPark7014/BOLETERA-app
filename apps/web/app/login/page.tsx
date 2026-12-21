@@ -3,13 +3,12 @@
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Field, TicketButton } from '@boletera/ui';
-import { SiteHeader } from '@/components/SiteHeader';
+import { Campo, comun as c } from '@/components/inicio/Campo';
+import { Icono } from '@/components/inicio/Icono';
 import { saveSession } from '@/lib/auth';
 import { mensajeEnEspanol } from '@/lib/api-message';
 import own from './login.module.scss';
 import { CodeLogin } from './CodeLogin';
-import purchase from '@/components/purchase/purchase.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -93,11 +92,17 @@ export default function LoginPage() {
     }
   }
 
+  const aviso = error ? (
+    <p className={own.lgEr} role="alert">
+      <Icono nombre="warning-circle-fill" tam={20} className={own.ic} />
+      <span>{error}</span>
+    </p>
+  ) : null;
+
   return (
-    <>
-      <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={purchase.column}>
-        <h1 className={purchase.title}>{mode === 'login' ? 'Entrar' : 'Crear cuenta'}</h1>
+    <section className={own.lgF}>
+      <div className={own.lgIn}>
+        <h1>{mode === 'login' ? 'Entrar' : 'Crear cuenta'}</h1>
         {withCode && mode === 'login' ? (
           <CodeLogin
             initialEmail={email}
@@ -106,32 +111,32 @@ export default function LoginPage() {
           />
         ) : (
           <>
-            <form onSubmit={submit} className={purchase.stack} noValidate>
+            <form onSubmit={submit} className={own.lgFm} noValidate>
               {mode === 'register' ? (
-                <>
-                  <Field
+                <div className={c.fl2}>
+                  <Campo
                     id="login-firstName"
-                    label="Nombre"
+                    etiqueta="Nombre"
                     value={firstName}
                     autoComplete="given-name"
                     onChange={(e) => setFirstName(e.target.value)}
                     error={showErrors ? fieldErrors.firstName : undefined}
                     required
                   />
-                  <Field
+                  <Campo
                     id="login-lastName"
-                    label="Apellido"
+                    etiqueta="Apellido"
                     value={lastName}
                     autoComplete="family-name"
                     onChange={(e) => setLastName(e.target.value)}
                     error={showErrors ? fieldErrors.lastName : undefined}
                     required
                   />
-                </>
+                </div>
               ) : null}
-              <Field
+              <Campo
                 id="login-email"
-                label="Correo"
+                etiqueta="Correo"
                 type="email"
                 value={email}
                 autoComplete="email"
@@ -140,14 +145,22 @@ export default function LoginPage() {
                 error={showErrors ? fieldErrors.email : undefined}
                 required
               />
-              <Field
+              <Campo
                 id="login-password"
-                label="Contraseña"
+                etiqueta="Contraseña"
                 type={showPassword ? 'text' : 'password'}
-                trailing={
+                value={password}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                onChange={(e) => setPassword(e.target.value)}
+                error={showErrors ? fieldErrors.password : undefined}
+                ayuda={mode === 'register' ? 'Usa al menos 8 caracteres.' : undefined}
+                lado={
+                  mode === 'login' ? <Link href="/login/forgot">Olvidé la contraseña</Link> : null
+                }
+                boton={
                   <button
                     type="button"
-                    className={own.reveal}
+                    className={c.pwB}
                     aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((v) => !v)}
@@ -155,60 +168,58 @@ export default function LoginPage() {
                     {showPassword ? 'Ocultar' : 'Ver'}
                   </button>
                 }
-                value={password}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                onChange={(e) => setPassword(e.target.value)}
-                error={showErrors ? fieldErrors.password : undefined}
                 required
                 minLength={8}
               />
+              {aviso}
+              <button
+                type="submit"
+                className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
+                disabled={loading}
+              >
+                {loading ? 'Un momento…' : mode === 'login' ? 'Entrar' : 'Crear cuenta'}
+              </button>
               {mode === 'login' ? (
-                <Link href="/login/forgot" className={own.forgot}>
-                  Olvidé la contraseña
-                </Link>
-              ) : null}
-              {error ? (
-                <p className={purchase.error} role="alert">
-                  <span>{error}</span>
-                </p>
-              ) : null}
-              <TicketButton type="submit" disabled={loading}>
-                {mode === 'login' ? 'Entrar' : 'Crear cuenta'}
-              </TicketButton>
-              {mode === 'login' ? (
-                <button
-                  type="button"
-                  className={own.textButton}
-                  onClick={() => {
-                    setShowErrors(false);
-                    setError('');
-                    setWithCode(true);
-                  }}
-                >
-                  Entrar con un código al correo
-                </button>
+                <>
+                  <div className={c.or}>
+                    <span>o</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`${c.btn} ${c.line} ${c.lg} ${c.block}`}
+                    onClick={() => {
+                      setShowErrors(false);
+                      setError('');
+                      setWithCode(true);
+                    }}
+                  >
+                    <Icono nombre="envelope-simple" tam={20} />
+                    Entrar con un código al correo
+                  </button>
+                </>
               ) : null}
             </form>
+            <p className={own.lgP}>
+              {mode === 'login' ? '¿No tienes cuenta? ' : ''}
+              <button
+                type="button"
+                className={own.enlace}
+                onClick={() => {
+                  setShowErrors(false);
+                  setError('');
+                  setMode((current) => (current === 'login' ? 'register' : 'login'));
+                }}
+              >
+                {mode === 'login' ? 'Créala' : 'Ya tengo cuenta'}
+              </button>
+            </p>
+            {/* El pie no sale en el teléfono: Ayuda (con términos, privacidad y eliminar la cuenta) queda a un toque. */}
+            <p className={own.lgH}>
+              <Link href="/ayuda">Ayuda, términos y privacidad</Link>
+            </p>
           </>
         )}
-        <div className={purchase.actions}>
-          <button
-            type="button"
-            className={own.switchMode}
-            onClick={() => {
-              setShowErrors(false);
-              setError('');
-              setMode((current) => (current === 'login' ? 'register' : 'login'));
-            }}
-          >
-            {mode === 'login' ? '¿No tienes cuenta? Créala' : 'Ya tengo cuenta'}
-          </button>
-        </div>
-        {/* El pie no sale en el teléfono: Ayuda (con términos, privacidad y eliminar la cuenta) queda a un toque. */}
-        <Link href="/ayuda" className={own.helpLink}>
-          Ayuda, términos y privacidad
-        </Link>
-      </main>
-    </>
+      </div>
+    </section>
   );
 }

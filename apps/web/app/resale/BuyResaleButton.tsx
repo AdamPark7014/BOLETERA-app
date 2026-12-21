@@ -6,6 +6,7 @@ import { API_BASE as API } from '@/lib/api';
 import { networkError } from '@/lib/api-errors';
 import { leerMensaje } from '@/lib/api-message';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
+import { comun as c } from '@/components/inicio/Campo';
 import styles from './resale.module.scss';
 
 /**
@@ -58,8 +59,13 @@ export function BuyResaleButton({ listingId, label }: { listingId: string; label
   }
 
   return (
-    <>
-      <button type="button" className={styles.buy} onClick={() => void buy()} disabled={busy}>
+    <div className={styles.buy}>
+      <button
+        type="button"
+        className={`${c.btn} ${c.btnInk}`}
+        onClick={() => void buy()}
+        disabled={busy}
+      >
         {busy ? 'Apartando…' : label}
       </button>
       {error ? (
@@ -67,6 +73,6 @@ export function BuyResaleButton({ listingId, label }: { listingId: string; label
           {error}
         </p>
       ) : null}
-    </>
+    </div>
   );
 }

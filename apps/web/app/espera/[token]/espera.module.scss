@@ -1,69 +1,361 @@
-.page {
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding: 32px 20px 80px;
+// Lista de espera: tu turno para comprar, el aviso de últimos minutos, el turno vencido y el enlace que no existe. Portado
+// de la maqueta web-v5 (espera*.html). El marco (encabezado, pie, barra de abajo) es `Marco`.
+.px {
+  padding-top: var(--bt-hdr);
+  min-height: 70vh;
 }
 
-.card {
+.wrap {
+  width: var(--bt-wrap);
+  margin-inline: auto;
+}
+
+.ic {
+  flex: none;
+}
+
+.pChip[data-lado='der'] {
+  left: auto;
+  right: 18px;
+}
+
+.cargando {
+  min-height: 360px;
   display: grid;
+  place-items: center;
+  color: var(--bt-t2);
+}
+
+.pChip {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(10, 10, 14, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  font: 700 13.5px/1 var(--bt-f-u);
+  letter-spacing: 0.03em;
+}
+.pChip em {
+  font-style: normal;
+  font-weight: 500;
+  opacity: 0.8;
+}
+@media (max-width: 720px) {
+  .pChip {
+    top: 14px;
+    left: 14px;
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+.wtW {
+  padding-top: 34px;
+  padding-bottom: 120px;
+}
+.wt {
+  display: grid;
+  grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
+  gap: clamp(24px, 3vw, 44px);
+  align-items: stretch;
+}
+.wtPh {
+  position: relative;
+  margin: 0;
+  border-radius: 36px;
+  overflow: hidden;
+  min-height: 520px;
+  background: #06060a;
+  box-shadow: 0 40px 70px -44px hsl(var(--ev-h) 70% 26% / 0.7);
+}
+.wtPh img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wtPh .pChip {
+  top: 20px;
+  left: 20px;
+}
+.wtC {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(30px, 3.6vw, 60px);
+  border-radius: 36px;
+  color: #fff;
+  background: radial-gradient(
+    90% 100% at 90% 0,
+    hsl(var(--ev-h) calc(60% * var(--k)) 20%),
+    hsl(var(--ev-h) calc(52% * var(--k)) 9%) 58%,
+    #06060a
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.wtK {
+  font: 600 14px/1 var(--bt-f-mono);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--bt-champ);
+}
+.wtC h1 {
+  margin-top: 20px;
+  font: 800 clamp(46px, 5.2vw, 84px)/0.92 var(--bt-f-d);
+  font-stretch: 114%;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.wtM {
+  margin-top: 20px;
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.82);
+}
+.wtP {
+  margin-top: 8px;
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.82);
+}
+.wtP b {
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.wtClk {
+  position: relative;
+  align-self: center;
+  width: min(300px, 100%);
+  aspect-ratio: 1;
+  margin: 34px 0 6px;
+}
+.wtTm {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.wtTm b {
+  font: 700 clamp(46px, 4.6vw, 62px)/1 var(--bt-f-mono);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.wtTm span {
+  font-size: 15.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.wtClk.aviso .wtTm b {
+  color: #f2be5c;
+}
+.wtH {
+  align-self: center;
+  max-width: 44ch;
+  margin-top: 16px;
+  text-align: center;
+  font-size: 17px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.8);
+}
+.wtH.aviso {
+  color: #f6d9a0;
+}
+.wtH.aviso .ic {
+  vertical-align: -4px;
+  margin-right: 6px;
+  color: #f2be5c;
+}
+.wtA {
+  align-self: stretch;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 30px;
+}
+.ts {
+  display: grid;
+  justify-items: center;
   gap: 16px;
-  padding: 28px 24px;
-  background: var(--card, #1a1a1a);
-  border-radius: 16px;
+  max-width: 640px;
+  margin: 48px auto 0;
+  padding: clamp(40px, 5vw, 72px) clamp(24px, 4vw, 56px);
+  text-align: center;
+  border-radius: 38px;
+  background: var(--bt-card);
+  box-shadow:
+    0 0 0 1px var(--bt-line),
+    0 44px 70px -50px rgba(11, 11, 13, 0.45);
 }
-
-.eyebrow {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-secondary, #a8a29a);
+.tsI {
+  width: 88px;
+  height: 88px;
+  border-radius: 30px;
+  display: grid;
+  place-items: center;
+  background: var(--bt-sunk);
+  color: var(--bt-t2);
+  margin-bottom: 6px;
 }
-
-.title {
-  margin: 0;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: clamp(1.5rem, 4vw, 2rem);
-  line-height: 1.15;
-  color: var(--text, #fff);
+.ts.nu .tsI {
+  background: var(--bt-sunk);
+  color: var(--bt-t2);
 }
-
-.meta {
-  margin: 0;
-  color: var(--text-secondary, #a8a29a);
-  font-size: 16px;
+.ts.bad .tsI {
+  background: rgba(226, 76, 76, 0.13);
+  color: #b3261e;
 }
-
-.price {
-  margin: 0;
-  font-size: 16px;
-  color: var(--text, #fff);
-
-  strong {
-    font-weight: 700;
+.ts h1 {
+  font: 800 clamp(36px, 4.2vw, 56px)/0.98 var(--bt-f-d);
+  font-stretch: 112%;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+.ts p {
+  max-width: 44ch;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--bt-t2);
+}
+.ts > :is(a, button):last-child {
+  margin-top: 14px;
+}
+.tsL {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--bt-t1);
+  font: 600 16px/1 var(--bt-f-u);
+  border-bottom: 1.5px solid var(--bt-gold-ink);
+  padding-bottom: 5px;
+}
+@media (max-width: 1100px) {
+  .wt {
+    grid-template-columns: 1fr;
+  }
+  .wtPh {
+    min-height: 0;
+    aspect-ratio: 16/11;
+  }
+  .wtPh img {
+    object-position: 50% 40%;
+  }
+}
+@media (max-width: 720px) {
+  .wtW {
+    padding-top: 18px;
+    padding-bottom: 40px;
+  }
+  .wtPh {
+    aspect-ratio: 4/3;
+    border-radius: 30px;
+  }
+  .wtC {
+    padding: 28px 22px;
+    border-radius: 30px;
+  }
+  .wtA .btn {
+    flex: 1 1 100%;
+  }
+  .ts {
+    margin-top: 28px;
+    border-radius: 30px;
+  }
+}
+.wtPh .pChip {
+  color: #fff;
+  background: rgba(10, 10, 14, 0.62);
+}
+.wtSep {
+  white-space: pre;
+}
+.wtQ,
+.wtP b {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .wtW {
+    padding-top: 12px;
+  }
+  .wt {
+    gap: 12px;
+  }
+  .wtPh {
+    aspect-ratio: auto;
+    height: 116px;
+    border-radius: 26px;
+    min-height: 0;
+  }
+  .wtPh img {
+    object-position: 50% 36%;
+  }
+  .wtPh .pChip {
+    top: 12px;
+    left: 12px;
+    height: 30px;
+    font-size: 13px;
+  }
+  .wtC {
+    padding: 20px 20px 18px;
+    border-radius: 28px;
+  }
+  .wtC h1 {
+    margin-top: 10px;
+    font-size: clamp(32px, 9vw, 38px);
+    letter-spacing: -0.05em;
+  }
+  .wtM {
+    margin-top: 10px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .wtM .wtSep {
+    display: none;
+  }
+  .wtM .wtQ {
+    display: block;
+  }
+  .wtP {
+    margin-top: 2px;
+    font-size: 15px;
+  }
+  .wtClk {
+    width: 164px;
+    margin: 14px auto 2px;
+  }
+  .wtTm {
+    gap: 4px;
+  }
+  .wtTm b {
+    font-size: 36px;
+  }
+  .wtTm span {
+    font-size: 13px;
+  }
+  .wtH {
+    margin-top: 10px;
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+  .wtA {
+    margin-top: 14px;
+    gap: 8px;
+  }
+  .wtA .btn.lg {
+    height: 52px;
   }
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  margin-top: 8px;
-}
-
-.link,
-.ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 18px;
-  color: var(--text, #fff);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.ghost {
-  text-decoration: none;
-  border: 1px solid var(--line-strong, #34343a);
-  border-radius: 999px;
+.wtE {
+  overflow-wrap: anywhere;
 }

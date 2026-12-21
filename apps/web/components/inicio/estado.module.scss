@@ -1,0 +1,98 @@
+// Pantallas de estado de la tienda (404 y error): escenario oscuro con el matiz del evento. Portado de la maqueta
+// web-v5 (404.html, error.html); el botón principal es el champaña de `comun`.
+.es {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: max(100svh, 720px);
+  overflow: hidden;
+  isolation: isolate;
+  color: #fff;
+  text-align: center;
+  background: radial-gradient(
+    70% 80% at 50% 38%,
+    hsl(var(--ev-h) calc(62% * var(--k)) 20%),
+    hsl(var(--ev-h) calc(56% * var(--k)) 9%) 60%,
+    #06060a
+  );
+}
+.esSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.esIn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 150px var(--bt-gut) 150px;
+  max-width: 860px;
+}
+.esIc {
+  width: 72px;
+  height: 72px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--bt-champ);
+  margin-bottom: 26px;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.esK {
+  font: 600 15px/1 var(--bt-f-mono);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--bt-champ);
+  margin-bottom: 22px;
+}
+.es h1 {
+  font: 800 clamp(44px, 6.4vw, 96px)/0.94 var(--bt-f-d);
+  font-stretch: 114%;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.esT {
+  margin-top: 22px;
+  max-width: 560px;
+  font-size: clamp(17px, 1.5vw, 21px);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.82);
+  text-wrap: balance;
+}
+.esA {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 36px;
+}
+@media (max-width: 720px) {
+  .esIn {
+    padding: 120px var(--bt-gut) 230px;
+  }
+  .esA > * {
+    flex: 1 1 100%;
+  }
+}
+.esMic {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  width: min(320px, 62vw);
+  height: auto;
+  z-index: -1;
+}
+.esIn {
+  padding-bottom: 230px;
+}
+@media (max-width: 720px) {
+  body:has(.es) {
+    padding-bottom: 0;
+  }
+}

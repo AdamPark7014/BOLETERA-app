@@ -3,8 +3,9 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Field, TicketButton, formatEventDateTime, formatTicketAmount } from '@boletera/ui';
-import { SiteHeader } from '@/components/SiteHeader';
+import { formatEventDateTime, formatTicketAmount } from '@boletera/ui';
+import { comun as c } from '@/components/inicio/Campo';
+import { Icono } from '@/components/inicio/Icono';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { mensajeEnEspanol } from '@/lib/api-message';
 import styles from './vender.module.scss';
@@ -48,11 +49,14 @@ type MyTicket = {
   code: string;
   label: string;
   when: string;
+  /** Título del evento: con él se busca su foto en la cartelera. */
+  evento: string;
+  slug?: string;
 };
 
 type MineResponse = {
   status: string;
-  event: { title: string; startsAt: string };
+  event: { title: string; startsAt: string; slug?: string };
   items?: {
     tickets?: {
       code: string;
@@ -98,6 +102,8 @@ export default function ResaleSellPage() {
                 code: t.code,
                 label: `${order.event.title}${seat ? ` · ${seat}` : ''}`,
                 when: formatEventDateTime(order.event.startsAt),
+                evento: order.event.title,
+                slug: order.event.slug,
               });
             }
           }
@@ -105,6 +111,24 @@ export default function ResaleSellPage() {
         setMine(list);
       })
       .catch(() => setMine([]));
+    return () => controller.abort();
+  }, []);
+  // Foto de cada evento: la lista de boletos no la trae, se toma de la cartelera por nombre. Sin ella, solo texto.
+  const [fotos, setFotos] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API}/discovery/events?limit=100`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((lista: { title?: string; slug?: string; image?: string | null }[]) => {
+        const mapa: Record<string, string> = {};
+        for (const ev of Array.isArray(lista) ? lista : []) {
+          if (!ev.image) continue;
+          if (ev.title) mapa[ev.title] = ev.image;
+          if (ev.slug) mapa[ev.slug] = ev.image;
+        }
+        setFotos(mapa);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
   const [askingPrice, setAskingPrice] = useState('');
@@ -152,83 +176,145 @@ export default function ResaleSellPage() {
     }
   }
 
+  const precioConError = error !== '' && !error.startsWith('Tu sesión') && /precio/i.test(error);
+
   return (
-    <>
-      <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={styles.page}>
-        <h1>Vender boleto</h1>
+    <div className={styles.px}>
+      <div className={styles.wrap}>
+        <nav className={styles.crumbs} aria-label="Migas">
+          <Link href="/resale">Reventa oficial</Link>
+          <Icono nombre="caret-right-bold" tam={12} />
+          <span aria-current="page">Vender boleto</span>
+        </nav>
+        <div className={styles.vdG}>
+          <form onSubmit={submit} className={`${styles.card} ${styles.vdF}`}>
+            <h1>Vender boleto</h1>
 
-        <form onSubmit={submit} className={styles.form}>
-          {mine && mine.length > 0 ? (
-            <fieldset className={styles.picker}>
-              <legend>Tu boleto</legend>
-              {mine.map((t) => (
-                <label
-                  key={t.code}
-                  className={styles.pick}
-                  data-checked={ticketCode === t.code || undefined}
-                >
-                  <input
-                    type="radio"
-                    name="ticketPick"
-                    value={t.code}
-                    checked={ticketCode === t.code}
-                    onChange={() => setTicketCode(t.code)}
-                  />
-                  <span>
-                    <strong>{t.label}</strong>
-                    <small>{t.when}</small>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          ) : mine === null ? (
-            // Mientras llegan tus boletos no se enseña el campo del código: aparecía y se cambiaba por la lista.
-            <p role="status" aria-live="polite" className={styles.loadingHint}>
-              Buscando tus boletos…
+            {mine && mine.length > 0 ? (
+              <fieldset className={styles.vdS}>
+                <legend>Tu boleto</legend>
+                {mine.map((t) => {
+                  const foto = (t.slug && fotos[t.slug]) || fotos[t.evento];
+                  return (
+                    <label key={t.code} className={`${styles.vb} `}>
+                      <input
+                        type="radio"
+                        name="ticketPick"
+                        value={t.code}
+                        checked={ticketCode === t.code}
+                        onChange={() => setTicketCode(t.code)}
+                      />
+                      {foto ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- miniatura 1:1 del evento
+                        <img
+                          className={styles.th}
+                          src={foto}
+                          alt=""
+                          width={64}
+                          height={64}
+                          loading="lazy"
+                        />
+                      ) : null}
+                      <span>
+                        <b>{t.label}</b>
+                        <small>{t.when}</small>
+                      </span>
+                      <i>
+                        <Icono nombre="check-bold" tam={14} />
+                      </i>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            ) : mine === null ? (
+              // Mientras llegan tus boletos no se enseña el campo del código: aparecía y se cambiaba por la lista.
+              <p role="status" aria-live="polite" className={styles.cargando}>
+                Buscando tus boletos…
+              </p>
+            ) : (
+              <label className={c.fld} htmlFor="ticket-code">
+                <span>Código del boleto</span>
+                <input
+                  id="ticket-code"
+                  name="ticketCode"
+                  value={ticketCode}
+                  onChange={(e) => setTicketCode(e.target.value)}
+                  placeholder="BL-XXXX"
+                  autoComplete="off"
+                  required
+                />
+              </label>
+            )}
+
+            <label className={`${c.fld} ${precioConError ? c.err : ''}`} htmlFor="asking-price">
+              <span>Precio de reventa (MXN)</span>
+              <div className={c.mny}>
+                <i>$</i>
+                <input
+                  id="asking-price"
+                  name="askingPrice"
+                  type="number"
+                  inputMode="decimal"
+                  min={1}
+                  value={askingPrice}
+                  onChange={(e) => setAskingPrice(e.target.value)}
+                  aria-invalid={precioConError || undefined}
+                  aria-describedby={precioConError ? 'pr-err' : undefined}
+                  required
+                />
+              </div>
+              {precioConError ? (
+                <small id="pr-err" role="alert">
+                  <Icono nombre="warning-circle-fill" tam={16} />
+                  {error}
+                </small>
+              ) : null}
+            </label>
+
+            {error && !precioConError ? (
+              <p className={styles.error} role="alert">
+                {error}{' '}
+                {error.startsWith('Tu sesión') && <Link href={LOGIN_BACK}>Volver a entrar</Link>}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
+              disabled={loading}
+            >
+              {loading ? 'Publicando…' : 'Publicar listado'}
+            </button>
+            <p className={styles.vdL}>
+              <Link href="/resale">
+                <Icono nombre="arrow-left-bold" tam={16} />
+                Volver a reventa
+              </Link>
             </p>
-          ) : (
-            <Field
-              id="ticket-code"
-              name="ticketCode"
-              label="Código del boleto"
-              value={ticketCode}
-              onChange={(e) => setTicketCode(e.target.value)}
-              placeholder="BL-XXXX"
-              autoComplete="off"
-              required
-            />
-          )}
+          </form>
 
-          <Field
-            id="asking-price"
-            name="askingPrice"
-            label="Precio de reventa (MXN)"
-            kind="money"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            value={askingPrice}
-            onChange={(e) => setAskingPrice(e.target.value)}
-            required
-          />
-
-          {error && (
-            <p className={styles.error} role="alert">
-              {error}{' '}
-              {error.startsWith('Tu sesión') && <Link href={LOGIN_BACK}>Volver a entrar</Link>}
-            </p>
-          )}
-
-          <TicketButton type="submit" disabled={loading}>
-            {loading ? 'Publicando…' : 'Publicar listado'}
-          </TicketButton>
-        </form>
-
-        <Link href="/resale" className={styles.back}>
-          Volver a reventa
-        </Link>
-      </main>
-    </>
+          <aside className={styles.vdI} aria-label="Cómo funciona">
+            <h2 className={styles.sh}>Cómo funciona</h2>
+            <ol className={`${styles.cfL} ${styles.v}`}>
+              <li>
+                <b>1</b>
+                <p>Publicas tu boleto con un precio dentro del tope del evento.</p>
+              </li>
+              <li>
+                <b>2</b>
+                <p>Quien lo compra paga ese precio más un cargo por servicio.</p>
+              </li>
+              <li>
+                <b>3</b>
+                <p>
+                  Tu QR deja de valer, el comprador recibe uno nuevo y a ti te depositan lo de la
+                  venta.
+                </p>
+              </li>
+            </ol>
+          </aside>
+        </div>
+      </div>
+    </div>
   );
 }

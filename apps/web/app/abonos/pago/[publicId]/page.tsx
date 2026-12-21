@@ -1,288 +1,48 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { NamedStatus, TicketButton } from '@boletera/ui';
-import { SiteHeader } from '@/components/SiteHeader';
-import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
-import { authHeaders, clearSession, getToken } from '@/lib/auth';
-import { formatDeadline } from '@/lib/payment-window';
-import { formatMoney } from '@/lib/pricing';
-import purchase from '@/components/purchase/purchase.module.scss';
-import styles from '../../../membresias/membresias.module.scss';
-import type { SeasonCheckoutStatus as CheckoutStatus } from '../../types';
+import { PagoCheckout, type ConfigPago } from '@/components/inicio/PagoCheckout';
+import tarjetas from '../../../membresias/membresias.module.scss';
+import type { SeasonCheckoutStatus } from '../../types';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
+const CONFIG: ConfigPago<SeasonCheckoutStatus> = {
+  titulo: 'Pago de abono',
+  migas: { etiqueta: 'Abonos', href: '/abonos' },
+  ruta: 'season/checkout',
+  rutaPantalla: (id) => `/abonos/pago/${id}`,
+  alCompletar: '/abonos?comprado=1',
+  descripcion: (c) => `${c.passName}${c.quantity > 1 ? ` · ${c.quantity} abonos` : ''}`,
+  textos: {
+    sinCompra: 'No encontramos esta compra en tu cuenta.',
+    verMas: 'Ver abonos',
+    activaSola:
+      'Transfiere el importe exacto desde la app de tu banco con esta CLABE y concepto. El abono se activa solo cuando el banco acredita el pago.',
+    activaSolaOxxo:
+      'Paga el importe exacto en cualquier OXXO con esta referencia. El abono se activa solo cuando se acredita el pago.',
+    demoActivar:
+      'Pasarela en demostración: el cargo no cobra. Simula la confirmación del banco para activar tu abono.',
+    sinActivar:
+      'El cobro entró pero no pudimos activar el abono (se agotó mientras pagabas). Te devolvemos el dinero; te escribimos por correo.',
+  },
+  lateral: (c) =>
+    c
+      ? {
+          arte: (
+            <div className={`${tarjetas.abSt} ${tarjetas.mini}`} aria-hidden="true">
+              <div className={tarjetas.abTk}>
+                <span>ABONO</span>
+                {c.quantity > 1 ? <b>×{c.quantity}</b> : null}
+                <i />
+                <em>{c.passName}</em>
+              </div>
+            </div>
+          ),
+          nombre: c.passName,
+          detalle: c.quantity === 1 ? '1 abono' : `${c.quantity} abonos`,
+        }
+      : null,
+};
 
-const METHOD_LABEL: Record<string, string> = { CARD: 'Tarjeta', SPEI: 'SPEI', OXXO: 'OXXO' };
-
-/** Valor en mono con su botón de copiar (CLABE, concepto, referencia). */
-function CopyValue({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <span className={styles.copyValue}>
-      <span>{value}</span>
-      <button
-        type="button"
-        className={purchase.link}
-        onClick={() => {
-          void navigator.clipboard
-            ?.writeText(value.replace(/\s/g, ''))
-            .then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            })
-            .catch(() => {});
-        }}
-      >
-        {copied ? 'Copiado' : `Copiar ${label}`}
-      </button>
-    </span>
-  );
-}
-
-/**
- * Pago de un abono. El cobro es el de las órdenes: aquí se lee el estado de la
- * compra y se espera la confirmación (IPN Banorte, o la simulación en demo).
- * Confirmado, se vuelve a /abonos, donde aparece en «Mis abonos».
- */
+/** Pago de un abono: lee el estado de la compra y espera la confirmación del banco. */
 export default function AbonoPagoPage() {
-  const { publicId } = useParams<{ publicId: string }>();
-  const router = useRouter();
-  const [checkout, setCheckout] = useState<CheckoutStatus | null>(null);
-  const [loadError, setLoadError] = useState<ApiErrorInfo | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const [simulating, setSimulating] = useState(false);
-  const [simError, setSimError] = useState<string | null>(null);
-  const [gatewayDemo, setGatewayDemo] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!publicId) return null;
-    try {
-      const res = await fetch(`${API}/season/checkout/${encodeURIComponent(publicId)}`, {
-        headers: authHeaders(),
-        cache: 'no-store',
-      });
-      if (res.status === 401) {
-        clearSession();
-        router.replace(`/login?next=${encodeURIComponent(`/abonos/pago/${publicId}`)}`);
-        return null;
-      }
-      if (res.status === 404) {
-        setNotFound(true);
-        return null;
-      }
-      if (!res.ok) {
-        setLoadError(await readApiError(res, 'No pudimos leer tu compra'));
-        return null;
-      }
-      const data = (await res.json()) as CheckoutStatus;
-      setCheckout(data);
-      setLoadError(null);
-      if (data.status === 'COMPLETED') router.replace('/abonos?comprado=1');
-      return data;
-    } catch (e) {
-      setLoadError(networkError(e));
-      return null;
-    }
-  }, [publicId, router]);
-
-  useEffect(() => {
-    if (!getToken()) {
-      router.replace(`/login?next=${encodeURIComponent(`/abonos/pago/${publicId}`)}`);
-      return;
-    }
-    void load();
-    const controller = new AbortController();
-    fetch(`${API}/payments/config`, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((cfg: { demo?: boolean } | null) => setGatewayDemo(Boolean(cfg?.demo)))
-      .catch(() => {});
-    return () => controller.abort();
-  }, [load, publicId, router]);
-
-  // Mientras siga pendiente se sondea: el IPN puede tardar (OXXO, horas).
-  const pending = checkout?.status === 'PENDING';
-  useEffect(() => {
-    if (!pending) return;
-    const poll = setInterval(() => void load(), 4000);
-    return () => clearInterval(poll);
-  }, [pending, load]);
-
-  /** Solo demo: confirmación del propio comprador (misma lógica que las órdenes). */
-  async function simulate() {
-    if (!checkout) return;
-    setSimulating(true);
-    setSimError(null);
-    try {
-      // Ruta del comprador (solo demo). `/payments/confirm` es de administración
-      // y respondía 401 a cualquier comprador.
-      const res = await fetch(
-        `${API}/season/checkout/${encodeURIComponent(checkout.publicId)}/demo-confirm`,
-        { method: 'POST', headers: { ...authHeaders() }, cache: 'no-store' }
-      );
-      if (!res.ok) {
-        const info = await readApiError(res, 'No se pudo simular el pago');
-        setSimError(info.message);
-        return;
-      }
-      await load();
-    } catch (e) {
-      setSimError(networkError(e).message);
-    } finally {
-      setSimulating(false);
-    }
-  }
-
-  const method = (checkout?.paymentMethod ?? 'CARD').toUpperCase();
-  const deferred = method === 'SPEI' || method === 'OXXO';
-  const demo = gatewayDemo || checkout?.payment.demo === true;
-
-  return (
-    <>
-      <SiteHeader />
-      <main id="contenido" className={purchase.column}>
-        <div className={purchase.stack}>
-          <div className={purchase.chips}>
-            <NamedStatus status={checkout?.status === 'COMPLETED' ? 'cobrado' : 'pendiente'} />
-            {checkout ? <span className={purchase.clock}>{checkout.publicId}</span> : null}
-          </div>
-          <h1 className={purchase.title}>Pago de abono</h1>
-          {checkout ? (
-            <p className={purchase.lead}>
-              {checkout.passName}
-              {checkout.quantity > 1 ? ` · ${checkout.quantity} abonos` : ''}
-            </p>
-          ) : null}
-        </div>
-
-        {notFound ? (
-          <div className={purchase.error} role="alert">
-            <span>No encontramos esta compra en tu cuenta.</span>
-            <Link href="/abonos" className={purchase.link}>
-              Ver abonos
-            </Link>
-          </div>
-        ) : null}
-
-        {loadError ? (
-          <div className={purchase.error} role="alert">
-            <span>{loadError.message}</span>
-            <TicketButton type="button" variant="secondary" onClick={() => void load()}>
-              Reintentar
-            </TicketButton>
-          </div>
-        ) : null}
-
-        {!checkout && !notFound && !loadError ? (
-          <p className={purchase.caption} role="status">
-            Cargando tu compra.
-          </p>
-        ) : null}
-
-        {checkout ? (
-          <dl className={styles.facts}>
-            <div>
-              <dt>Método</dt>
-              <dd>{METHOD_LABEL[method] ?? method}</dd>
-            </div>
-            <div>
-              <dt>Importe exacto</dt>
-              <dd>{formatMoney(checkout.amount, checkout.currency)}</dd>
-            </div>
-            <div>
-              <dt>Paga antes de</dt>
-              <dd>{formatDeadline(checkout.expiresAt) || '—'}</dd>
-            </div>
-            {pending && deferred && checkout.payment.clabe ? (
-              <div>
-                <dt>CLABE</dt>
-                <dd>
-                  <CopyValue value={checkout.payment.clabe} label="CLABE" />
-                </dd>
-              </div>
-            ) : null}
-            {pending && deferred && (checkout.payment.concept || checkout.payment.reference) ? (
-              <div>
-                <dt>{method === 'SPEI' ? 'Concepto' : 'Referencia OXXO'}</dt>
-                <dd>
-                  <CopyValue
-                    value={
-                      (method === 'SPEI'
-                        ? checkout.payment.concept || checkout.payment.reference
-                        : checkout.payment.reference || checkout.payment.concept) ?? ''
-                    }
-                    label={method === 'SPEI' ? 'concepto' : 'referencia'}
-                  />
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : null}
-
-        {checkout && pending && deferred ? (
-          <p className={purchase.lead} aria-live="polite">
-            {method === 'SPEI'
-              ? 'Transfiere el importe exacto desde la app de tu banco con esta CLABE y concepto. El abono se activa solo cuando el banco acredita el pago.'
-              : 'Paga el importe exacto en cualquier OXXO con esta referencia. El abono se activa solo cuando se acredita el pago.'}
-            {demo ? ' Modo demo: datos de prueba, no transfieras dinero real.' : ''}
-          </p>
-        ) : null}
-
-        {checkout && pending && !deferred ? (
-          <p className={purchase.lead} aria-live="polite">
-            {demo
-              ? 'Pasarela en demostración: el cargo no cobra. Simula la confirmación del banco para activar tu abono.'
-              : 'Esperando la confirmación del banco (IPN Banorte). No vuelvas a pagar: en cuanto llegue te llevamos a tu cuenta.'}
-          </p>
-        ) : null}
-
-        {checkout && pending && demo ? (
-          <div className={purchase.stack}>
-            <TicketButton
-              type="button"
-              variant="secondary"
-              onClick={() => void simulate()}
-              disabled={simulating}
-            >
-              {simulating ? 'Simulando' : 'Simular pago (demo)'}
-            </TicketButton>
-            {simError ? (
-              <div className={purchase.error} role="alert">
-                <span>{simError}</span>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {checkout && checkout.status === 'FAILED' ? (
-          <div className={purchase.error} role="alert">
-            <span>El banco rechazó el pago. No se hizo ningún cargo.</span>
-            <Link href="/abonos" className={purchase.link}>
-              Intentar de nuevo
-            </Link>
-          </div>
-        ) : null}
-
-        {checkout && checkout.status === 'PENDING_REFUND' ? (
-          <div className={purchase.error} role="alert">
-            <span>
-              El cobro entró pero no pudimos activar el abono (se agotó mientras pagabas). Te
-              devolvemos el dinero; te escribimos por correo.
-            </span>
-          </div>
-        ) : null}
-
-        <div className={purchase.actions}>
-          <Link href="/cuenta" className={purchase.link}>
-            Ir a mi cuenta
-          </Link>
-          <Link href="/ayuda" className={purchase.link}>
-            Necesito ayuda
-          </Link>
-        </div>
-      </main>
-    </>
-  );
+  return <PagoCheckout config={CONFIG} />;
 }

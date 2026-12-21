@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { SiteHeader } from '@/components/SiteHeader';
+import { comun as c } from '@/components/inicio/Campo';
+import { Icono } from '@/components/inicio/Icono';
+import { Marco } from '@/components/inicio/Marco';
+import { TarjetaMembresia } from '@/components/inicio/TarjetaMembresia';
 import { API_BASE as API, getTenantHostHeaders } from '@/lib/api';
 import { fetchTenantCurrent } from '@/lib/tenant';
-import { StageArt } from '@boletera/ui';
-import purchase from '@/components/purchase/purchase.module.scss';
 import styles from './membresias.module.scss';
 import { PlanesClient } from './PlanesClient';
 import type { PublicPlan } from './types';
@@ -32,63 +33,89 @@ async function loadPlans(slug: string): Promise<PlansState> {
   }
 }
 
+const SIN_PLANES = [
+  {
+    icono: 'ticket',
+    titulo: 'Preventa',
+    texto: 'Compra antes que el público general.',
+  },
+  {
+    icono: 'crown-fill',
+    titulo: 'Beneficios',
+    texto: 'Ventajas en los eventos seleccionados.',
+  },
+  {
+    icono: 'user-circle',
+    titulo: 'Todo en una cuenta',
+    texto: 'Tus boletos y tu membresía juntos.',
+  },
+] as const;
+
 export default async function MembresiasPage() {
   const tenant = await fetchTenantCurrent();
   const state = await loadPlans(tenant.slug);
+  const sinPlanes = state.kind === 'ok' && state.plans.length === 0;
 
   return (
-    <>
-      <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={styles.page}>
-        <section className={styles.hero}>
-          <StageArt seed="membresia-black" fade={false} className={styles.heroArt} />
-          <span className={styles.heroShade} />
-          <div className={styles.heroCopy}>
-            <h1 className={styles.heroTitle}>Membresía Black</h1>
-          </div>
-        </section>
-
-        {state.kind === 'error' ? (
-          <div className={purchase.error} role="alert">
-            <span>{state.message}</span>
-          </div>
-        ) : state.plans.length === 0 ? (
-          <section className={styles.emptyPlans} aria-labelledby="sin-planes">
-            <div className={styles.emptyHead}>
-              <h2 id="sin-planes" className={styles.emptyTitle}>
-                Por ahora no hay planes a la venta
-              </h2>
-              <p className={styles.emptyLead}>
-                Cuando se abra uno lo verás aquí. Esto es lo que trae la membresía.
-              </p>
+    <Marco>
+      <div className={styles.px}>
+        <div className={styles.wrap}>
+          <section className={`${styles.mh} ${sinPlanes ? styles.vacH : ''}`} aria-labelledby="mh">
+            <div>
+              <p className={`${styles.kick} ${styles.gold}`}>Membresía</p>
+              <h1 id="mh">Membresía Black</h1>
+              {!sinPlanes ? (
+                <>
+                  <p className={styles.mhL}>
+                    Planes de membresía: preventa, accesos y beneficios en cada evento.
+                  </p>
+                  <p className={styles.mhM}>
+                    <Icono nombre="credit-card" tam={18} />
+                    Tarjeta · SPEI · OXXO
+                  </p>
+                </>
+              ) : null}
             </div>
-            <ul className={styles.emptyPerks}>
-              <li>
-                <strong>Preventa</strong>
-                <span>Compra antes que el público general.</span>
-              </li>
-              <li>
-                <strong>Beneficios</strong>
-                <span>Ventajas en los eventos seleccionados.</span>
-              </li>
-              <li>
-                <strong>Todo en una cuenta</strong>
-                <span>Tus boletos y tu membresía juntos.</span>
-              </li>
-            </ul>
-            <div className={styles.emptyActions}>
-              <Link href="/" className={styles.emptyAction}>
-                Ver la cartelera
-              </Link>
-              <Link href="/abonos" className={styles.emptyGhost}>
-                Ver abonos de temporada
-              </Link>
-            </div>
+            <TarjetaMembresia nombrePlan="Membresía Black" />
           </section>
-        ) : (
-          <PlanesClient plans={state.plans} />
-        )}
-      </main>
-    </>
+
+          {state.kind === 'error' ? (
+            <div className={styles.aviso} role="alert">
+              {state.message}
+            </div>
+          ) : sinPlanes ? (
+            <section className={styles.emp} aria-labelledby="sin-planes">
+              <div className={styles.empH}>
+                <h2 id="sin-planes">Por ahora no hay planes a la venta</h2>
+                <p>Cuando se abra uno lo verás aquí. Esto es lo que trae la membresía.</p>
+              </div>
+              <ul className={`${styles.bfs} ${styles.empP}`}>
+                {SIN_PLANES.map((p) => (
+                  <li key={p.titulo}>
+                    <i className={styles.ib}>
+                      <Icono nombre={p.icono} tam={24} />
+                    </i>
+                    <div>
+                      <b>{p.titulo}</b>
+                      <span>{p.texto}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className={styles.empA}>
+                <Link href="/" className={`${c.btn} ${c.btnInk} ${c.lg}`}>
+                  Ver la cartelera
+                </Link>
+                <Link href="/abonos" className={`${c.btn} ${c.line} ${c.lg}`}>
+                  Ver abonos de temporada
+                </Link>
+              </div>
+            </section>
+          ) : (
+            <PlanesClient plans={state.plans} />
+          )}
+        </div>
+      </div>
+    </Marco>
   );
 }

@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { TicketButton } from '@boletera/ui';
 import { networkError } from '@/lib/api-errors';
 import { leerMensaje } from '@/lib/api-message';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
-import purchase from '@/components/purchase/purchase.module.scss';
+import { comun as c } from '@/components/inicio/Campo';
+import { Icono } from '@/components/inicio/Icono';
+import type { NombreGlifo } from '@/components/inicio/glifos';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import styles from './membresias.module.scss';
 import { periodLabel, periodSuffix, type CheckoutStatus, type PublicPlan } from './types';
 import { formatPrice } from '@boletera/ui';
@@ -16,16 +18,21 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
 const LOGIN_BACK = '/login?next=%2Fmembresias';
 
 const METHODS = [
-  { id: 'CARD', label: 'Tarjeta' },
-  { id: 'SPEI', label: 'SPEI' },
-  { id: 'OXXO', label: 'OXXO' },
+  { id: 'CARD', label: 'Tarjeta', icono: 'tarjeta' },
+  { id: 'SPEI', label: 'SPEI', icono: 'spei' },
+  { id: 'OXXO', label: 'OXXO', icono: 'oxxo' },
 ] as const;
-type MethodId = (typeof METHODS)[number]['id'];
 
-function priceLine(plan: PublicPlan) {
-  const amount = formatPrice(Number(plan.price));
-  return `${amount} ${periodSuffix(plan.billingPeriod)}`;
+/** El icono del beneficio según lo que dice su tipo o su nombre; sin pista, el sello de verificado. */
+function iconoBeneficio(tipo: string, nombre: string): NombreGlifo {
+  const t = `${tipo} ${nombre}`.toLowerCase();
+  if (/socio|vip|black/.test(t)) return 'crown-fill';
+  if (/preventa|presale|early|anticip/.test(t)) return 'ticket';
+  if (/descuent|discount|%/.test(t)) return 'percent';
+  if (/acceso|access|lounge|sala/.test(t)) return 'lock-simple-fill';
+  return 'seal-check-fill';
 }
+type MethodId = (typeof METHODS)[number]['id'];
 
 /**
  * Elegir plan → método → pagar. El cobro es el de las órdenes (Banorte): el API
@@ -102,102 +109,142 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
     }
   }
 
+  const faltan = plans.every((p) => p.soldOut);
   return (
-    <>
-      <ul className={styles.plans} aria-label="Planes">
-        {plans.map((p) => (
-          <li key={p.id}>
-            <button
-              type="button"
-              className={styles.plan}
-              aria-pressed={selected === p.id}
-              disabled={p.soldOut}
-              onClick={() => setSelected(p.id)}
-            >
-              <span className={styles.planHead}>
-                <strong>{p.name}</strong>
-                <span className={styles.planPrice}>{priceLine(p)}</span>
-              </span>
-              <span className={styles.planMeta}>
-                {p.tier} · {periodLabel(p.billingPeriod)}
-                {p.soldOut ? ' · Sin cupo' : ''}
-              </span>
-              {p.description ? <span className={styles.planText}>{p.description}</span> : null}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {plan ? (
-        <section className={purchase.stack} aria-labelledby="beneficios-title">
-          <h2 id="beneficios-title" className={purchase.title}>
-            Beneficios de {plan.name}
+    <div className={styles.plG}>
+      <div className={styles.plC}>
+        <section aria-labelledby="pls">
+          <h2 className={styles.sh} id="pls">
+            Planes
           </h2>
-          {plan.benefits.length === 0 ? (
-            <p className={purchase.lead}>Este plan todavía no tiene beneficios publicados.</p>
-          ) : (
-            <ul className={purchase.seatList}>
-              {plan.benefits.map((b) => (
-                <li key={b.id}>
-                  <span className={styles.benefit}>
-                    <span>{b.name}</span>
-                    {b.description ? (
-                      <span className={purchase.caption}>{b.description}</span>
-                    ) : null}
-                  </span>
-                  {b.redemptionLimit != null ? (
-                    <span className={styles.uses}>
-                      {b.redemptionLimit} {b.redemptionLimit === 1 ? 'uso' : 'usos'}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className={purchase.segment} role="radiogroup" aria-label="Método de pago">
-            {METHODS.filter((m) => offered.includes(m.id)).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={method === m.id}
-                aria-pressed={method === m.id}
-                onClick={() => setMethod(m.id)}
+          <div className={styles.pls} role="radiogroup" aria-labelledby="pls">
+            {plans.map((p) => (
+              <label
+                key={p.id}
+                className={`${styles.pl} ${selected === p.id ? styles.on : ''} ${p.soldOut ? styles.sin : ''}`}
               >
-                {m.label}
-              </button>
+                <input
+                  type="radio"
+                  name="plan"
+                  value={p.id}
+                  checked={selected === p.id}
+                  disabled={p.soldOut}
+                  onChange={() => setSelected(p.id)}
+                />
+                <span className={styles.plT}>
+                  <b>{p.name}</b>
+                  <small>
+                    {p.tier} · {periodLabel(p.billingPeriod)}
+                    {p.soldOut ? ' · Sin cupo' : ''}
+                  </small>
+                  {p.description ? <em>{p.description}</em> : null}
+                </span>
+                <span className={styles.plP}>
+                  <b>
+                    {formatPrice(Number(p.price))} <small>{periodSuffix(p.billingPeriod)}</small>
+                  </b>
+                </span>
+                <i className={styles.mtR}>
+                  <Icono nombre="check-bold" tam={14} />
+                </i>
+              </label>
             ))}
           </div>
-          {failure ? (
-            <div className={purchase.error} role="alert">
-              <span>{failure}</span>
-            </div>
-          ) : null}
         </section>
-      ) : (
-        <p className={purchase.lead}>Todos los planes están sin cupo por ahora.</p>
-      )}
+
+        {plan ? (
+          <section aria-labelledby="bf">
+            <h2 className={styles.sh} id="bf">
+              Beneficios de {plan.name}
+            </h2>
+            {plan.benefits.length === 0 ? (
+              <p className={styles.mhL}>Este plan todavía no tiene beneficios publicados.</p>
+            ) : (
+              <ul className={styles.bfs}>
+                {plan.benefits.map((b) => (
+                  <li key={b.id}>
+                    <i className={styles.ib}>
+                      <Icono nombre={iconoBeneficio(b.type, b.name)} tam={24} />
+                    </i>
+                    <div>
+                      <b>{b.name}</b>
+                      {b.description ? <span>{b.description}</span> : null}
+                    </div>
+                    {b.redemptionLimit != null ? (
+                      <span className={styles.usos}>
+                        {b.redemptionLimit} {b.redemptionLimit === 1 ? 'uso' : 'usos'}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : faltan ? (
+          <p className={styles.mhL}>Todos los planes están sin cupo por ahora.</p>
+        ) : null}
+      </div>
 
       {plan ? (
-        <div className={purchase.dock}>
-          <div className={purchase.dockInner}>
-            <span className={styles.dockTotal}>
-              <small>Total</small>
-              {formatPrice(Number(plan.price))}
-            </span>
-            {signedIn ? (
-              <TicketButton type="button" onClick={() => void buy()} disabled={busy}>
-                {busy ? 'Preparando pago' : 'Pagar membresía'}
-              </TicketButton>
-            ) : (
-              <Link href={LOGIN_BACK} className={styles.dockCta}>
-                Entrar para comprar
-              </Link>
-            )}
+        <aside className={`${styles.payC} ${styles.card}`} aria-label="Pago de la membresía">
+          <h2>Método de pago</h2>
+          <div
+            className={`${styles.mts} ${styles.mbp}`}
+            role="radiogroup"
+            aria-label="Método de pago"
+          >
+            {METHODS.filter((m) => offered.includes(m.id)).map((m) => (
+              <label key={m.id} className={`${styles.mt} ${method === m.id ? styles.on : ''}`}>
+                <input
+                  type="radio"
+                  name="metodo"
+                  value={m.id}
+                  checked={method === m.id}
+                  onChange={() => setMethod(m.id)}
+                />
+                <i className={styles.mtI}>
+                  <IconoModulo id={m.icono} tam={56} />
+                </i>
+                <span className={styles.mtT}>
+                  <b>{m.label}</b>
+                </span>
+                <i className={styles.mtR}>
+                  <Icono nombre="check-bold" tam={14} />
+                </i>
+              </label>
+            ))}
           </div>
-        </div>
+          <div className={styles.payT}>
+            <span>
+              <b>Total</b>
+              <small>{plan.name}</small>
+            </span>
+            <strong>{formatPrice(Number(plan.price))}</strong>
+          </div>
+          {failure ? (
+            <p className={styles.fallo} role="alert">
+              {failure}
+            </p>
+          ) : null}
+          {signedIn ? (
+            <button
+              type="button"
+              className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
+              onClick={() => void buy()}
+              disabled={busy}
+            >
+              {busy ? 'Preparando pago…' : 'Pagar membresía'}
+            </button>
+          ) : (
+            <Link href={LOGIN_BACK} className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}>
+              Entrar para comprar
+            </Link>
+          )}
+          <p className={`${styles.fine} ${styles.c}`}>
+            Con tarjeta pagas en la página de tu banco; con SPEI u OXXO te damos una referencia.
+          </p>
+        </aside>
       ) : null}
-    </>
+    </div>
   );
 }
