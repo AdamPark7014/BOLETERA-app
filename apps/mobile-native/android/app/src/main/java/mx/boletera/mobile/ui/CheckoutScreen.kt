@@ -26,7 +26,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.vector.ImageVector
 import mx.boletera.mobile.ui.comprador.CartelEvento
@@ -44,6 +46,7 @@ import mx.boletera.mobile.data.CreatedOrder
 import mx.boletera.mobile.data.PaymentAction
 import mx.boletera.mobile.data.PaymentConfig
 import mx.boletera.mobile.data.avisoDeFalloDePago
+import mx.boletera.mobile.data.cotizacionImpideElPago
 import mx.boletera.mobile.data.fraseSegura
 import mx.boletera.mobile.data.correoPlausible
 import mx.boletera.mobile.data.puedePagar
@@ -103,6 +106,8 @@ fun CheckoutScreen(
     /** Cupón ya validado; quien llama lo guarda, vuelve a cotizar con él y lo manda al crear la orden (`promotionCode`). */
     codigoPromo: String? = null,
     onCodigoPromo: (String?) -> Unit = {},
+    /** Por qué se quitó el cupón («no descuenta nada en esta compra»): el servidor cotizó sin descuento. */
+    avisoCodigo: String? = null,
     /** Cuándo es el evento (ISO) y el lugar: con ellos la confirmación ofrece «Añadir al calendario». */
     eventoInicio: String? = null,
     eventoLugar: String = "",
@@ -129,7 +134,7 @@ fun CheckoutScreen(
     val showMsi = method == "CARD" && estimatedTotal >= msiMin
     // Avisa lo que el servidor rechazaría (p. ej. "Niño" sin ningún boleto general) antes de enviar.
     val avisoTipos = validarTipos(cantidad, tipos.map { it.type }, seleccion)
-    val cotizacionFallida = errorCotizacion != null && seleccion.isNotEmpty()
+    val cotizacionFallida = cotizacionImpideElPago(errorCotizacion, seleccion, codigoPromo)
 
     var remain by remember { mutableIntStateOf(secondsUntil(expiresAt)) }
     LaunchedEffect(expiresAt) {
@@ -380,6 +385,15 @@ fun CheckoutScreen(
             if (verCodigo || !codigoPromo.isNullOrBlank()) {
                 Spacer(Modifier.height(Esp.S))
                 CampoDeCodigo(eventId = eventId, correo = email, aplicado = codigoPromo, onCambio = onCodigoPromo)
+                if (codigoPromo.isNullOrBlank() && !avisoCodigo.isNullOrBlank()) {
+                    Spacer(Modifier.height(Esp.Mini))
+                    Text(
+                        avisoCodigo,
+                        color = Marca.Aviso,
+                        style = Tipo.Secundario,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             } else {
                 EnlaceDeAccion("¿Tienes un código de descuento?") { verCodigo = true }
             }

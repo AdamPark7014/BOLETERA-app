@@ -61,6 +61,37 @@ fun puedePagar(
 ): Boolean = !ocupado && !apartadoVencido && !calculandoTotal && avisoDeTipos == null && !cotizacionFallida &&
     nombre.isNotBlank() && correoPlausible(correo)
 
+/**
+ * ¿Un error de cotización frena el pago? Con tipos de comprador elegidos sí (el total sería otro). Con un cupón aplicado también:
+ * el total que se ve incluiría un descuento que el servidor no confirmó. Sin tipos ni cupón, el total estimado basta.
+ */
+fun cotizacionImpideElPago(errorCotizacion: String?, seleccion: Map<String, Int>, codigo: String?): Boolean =
+    errorCotizacion != null && (seleccion.isNotEmpty() || !codigo.isNullOrBlank())
+
+/* ── Cupón aplicado: el total lo dice el servidor ── */
+
+const val AVISO_CODIGO_SIN_DESCUENTO = "Ese código no descuenta nada en esta compra, así que lo quitamos. El total es el normal."
+
+/**
+ * El servidor ignora en silencio un código que no descuenta (de otra organización, bajo su monto mínimo, vencido a media compra):
+ * la cotización llega sin descuento. Con un cupón aplicado y descuento cero no se presume «aplicado»; se quita y se avisa.
+ */
+fun codigoSinEfecto(codigo: String?, descuento: Double): Boolean = !codigo.isNullOrBlank() && descuento <= 0.0
+
+/**
+ * El texto de error de un pago que no se pudo crear. Sin señal, sesión vencida y servidor caído salen de [textoDeFalla]; si el
+ * servidor da su propio motivo en español se muestra tal cual, y lo que [avisoDeFalloDePago] sabe leer aunque venga en inglés
+ * («Invalid or expired holds» = el apartado venció) se conserva para que siga llevando a «Elegir lugares de nuevo».
+ */
+fun textoDeFalloDePago(e: Throwable?): String {
+    val crudo = (e as? ApiException)?.message
+    if (e is ApiException && causaDeFalla(e) == CausaDeFalla.OTRA && crudo != null) {
+        val causa = avisoDeFalloDePago(crudo)?.causa
+        if (causa == CausaDePago.APARTADO_VENCIDO || causa == CausaDePago.TARJETA_RECHAZADA) return crudo
+    }
+    return textoDeFalla(e, "completar el pago")
+}
+
 /** Un toque a menos de [ventanaMs] del anterior es un doble toque: no se manda otra vez. */
 fun toqueRepetido(ahoraMs: Long, ultimoToqueMs: Long?, ventanaMs: Long = 2_000L): Boolean =
     ultimoToqueMs != null && ahoraMs - ultimoToqueMs in 0 until ventanaMs

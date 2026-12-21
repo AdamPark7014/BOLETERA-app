@@ -107,6 +107,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Spacer
@@ -357,7 +359,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
         contentWindowInsets = if (asangre) {
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         } else {
-            ScaffoldDefaults.contentWindowInsets
+            // Con el teléfono acostado la muesca de la cámara queda a un lado: el contenido no puede caer debajo de ella.
+            ScaffoldDefaults.contentWindowInsets.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
         },
         bottomBar = {
             // En vertical, barra abajo; con el teléfono horizontal pasa a un riel a la izquierda (más alto útil).
@@ -626,6 +629,13 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     eventDetail = chk.eventDetail,
                     eventoInicio = chk.eventoInicio,
                     eventoLugar = chk.eventoLugar,
+                    eventoImagen = chk.eventoImagen,
+                    defaultPhone = vm.session.userPhone().orEmpty(),
+                    onSeguirExplorando = { irATab(Tab.Inicio.route) },
+                    eventId = chk.eventId.takeIf { it.isNotBlank() },
+                    codigoPromo = chk.codigoPromo,
+                    onCodigoPromo = vm::aplicarCodigo,
+                    avisoCodigo = chk.avisoCodigo,
                     seatSummary = chk.seatSummary,
                     estimatedTotal = chk.estimatedTotal,
                     expiresAt = chk.expiresAt,
@@ -1067,6 +1077,8 @@ data class CheckoutState(
     /** Cuándo es el evento (ISO) y el recinto: con ellos la confirmación del pago ofrece «Añadir al calendario». */
     val eventoInicio: String? = null,
     val eventoLugar: String = "",
+    /** Cartel del evento para la miniatura del resumen. */
+    val eventoImagen: String? = null,
     val offerId: String? = null,
     val holdIds: List<String> = emptyList(),
     val seatSummary: String = "",
@@ -1086,6 +1098,13 @@ data class CheckoutState(
     val quote: CartQuote? = null,
     val quoting: Boolean = false,
     val quoteError: String? = null,
+    /**
+     * Cupón ya validado con el servidor. Va en la cotización y en la orden (`promotionCode`). Nace vacío con cada apartado nuevo:
+     * un cupón no pasa de un carrito a otro.
+     */
+    val codigoPromo: String? = null,
+    /** Por qué se quitó el cupón (la cotización llegó sin descuento). */
+    val avisoCodigo: String? = null,
 )
 
 data class ArtistState(
@@ -1770,6 +1789,18 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     fun recotizar() = cotizar()
 
     /**
+     * El cupón que la persona validó (o null al quitarlo). Se guarda aquí y se vuelve a cotizar con él: el total que se muestra y
+     * el que se cobra son los del servidor, nunca un descuento calculado en el teléfono.
+     */
+    fun aplicarCodigo(codigo: String?) {
+        val c = _checkout.value
+        val nuevo = codigo?.trim()?.takeIf { it.isNotEmpty() }
+        if (nuevo == c.codigoPromo) return
+        _checkout.value = c.copy(codigoPromo = nuevo, avisoCodigo = null, quoteError = null, error = null)
+        cotizar()
+    }
+
+    /**
      * El total sale del servidor (`pricing/calculate-cart`) con los tipos elegidos. Una combinación
      * que no vale vuelve como 400 con el motivo en español y se muestra tal cual.
      */
@@ -1788,26 +1819,31 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         }
         val seleccion = c.typeSelection
         val holds = c.holdIds
+        val codigo = c.codigoPromo
         quoteJob = viewModelScope.launch {
             _checkout.value = _checkout.value.copy(quoting = true, quoteError = null)
             try {
                 if (espera > 0) kotlinx.coroutines.delay(espera)
-                val q = buyer.calculateCart(c.eventId, offerId, c.quantity, seleccion)
-                if (_checkout.value.holdIds != holds) return@launch
+                val q = buyer.calculateCart(c.eventId, offerId, c.quantity, seleccion, codigo)
+                if (_checkout.value.holdIds != holds || _checkout.value.codigoPromo != codigo) return@launch
+                // El servidor ignora en silencio un cupón que no descuenta: sin descuento no se presume «aplicado».
+                val sinEfecto = codigoSinEfecto(codigo, q.discount)
                 _checkout.value = _checkout.value.copy(
                     quote = q,
                     estimatedTotal = q.total,
                     quoting = false,
                     quoteError = null,
+                    codigoPromo = if (sinEfecto) null else codigo,
+                    avisoCodigo = if (sinEfecto) AVISO_CODIGO_SIN_DESCUENTO else null,
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (_checkout.value.holdIds != holds) return@launch
+                if (_checkout.value.holdIds != holds || _checkout.value.codigoPromo != codigo) return@launch
                 _checkout.value = _checkout.value.copy(
                     quoting = false,
-                    // Sin tipos elegidos se conserva el total estimado y se puede pagar igual.
-                    quoteError = if (seleccion.isEmpty()) null
+                    // Sin tipos ni cupón se conserva el total estimado y se puede pagar igual.
+                    quoteError = if (seleccion.isEmpty() && codigo == null) null
                     else (e as? ApiException)?.message ?: "Sin señal para calcular el total. Intenta de nuevo.",
                 )
             }
@@ -2070,6 +2106,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     eventDetail = listOf(diaYHora(event.startsAt), event.venueName.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
                     eventoInicio = event.startsAt,
                     eventoLugar = event.venueName.orEmpty(),
+                    eventoImagen = event.image,
                     offerId = offer.id,
                     holdIds = hold.holdIds,
                     seatSummary = hold.resumen(),
@@ -2245,6 +2282,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     paymentMethod = method,
                     installments = installments,
                     buyerTypes = buyerTypeLines(c.offerId, c.typeSelection),
+                    promotionCode = c.codigoPromo,
                 )
                 order.accessToken?.let { /* guest access token kept client-side if needed */ }
                 // Si pagó de contado sin redirect, refrescar cartera.
@@ -2262,7 +2300,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             } catch (e: Exception) {
                 _checkout.value = _checkout.value.copy(
                     busy = false,
-                    error = (e as? ApiException)?.message ?: e.message,
+                    error = textoDeFalloDePago(e),
                 )
             }
         }
