@@ -1,0 +1,98 @@
+@use '../../_listas/base' as *;
+
+.resumen {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 24px 24px;
+  overflow: hidden;
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-r-md);
+  background: var(--v4-sunk);
+
+  div {
+    display: grid;
+    gap: 4px;
+    padding: 20px 24px;
+  }
+
+  div + div {
+    border-left: 1px solid var(--v4-line);
+  }
+
+  dt {
+    order: 2;
+    font-size: 14px;
+    color: var(--v4-tx-3);
+  }
+
+  dd {
+    order: 1;
+    margin: 0;
+    @include display(32px, 700, -0.045em);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+  }
+
+  @include tel {
+    margin: 0 16px 16px;
+    grid-template-columns: minmax(0, 1fr);
+
+    div + div {
+      border-left: 0;
+      border-top: 1px solid var(--v4-line);
+    }
+
+    div {
+      padding: 16px 20px;
+    }
+  }
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 0.7fr) 140px;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 64px;
+  padding: 8px 24px;
+  border-top: 1px solid var(--v4-line);
+  font-size: 14px;
+
+  @include medio {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 16px;
+  }
+}
+
+.vacio {
+  color: var(--v4-tx-3);
+}
+
+.desde {
+  text-align: right;
+  color: var(--v4-tx-3);
+
+  @include medio {
+    text-align: left;
+  }
+}
+
+.paginas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px 24px 8px;
+  font-size: 14px;
+  color: var(--v4-tx-3);
+}

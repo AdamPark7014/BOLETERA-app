@@ -1,0 +1,217 @@
+@use '../../../_listas/base' as *;
+
+.resumen {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 14px;
+  color: var(--v4-tx-3);
+
+  strong {
+    @include display(24px, 700, -0.04em);
+    color: var(--v4-tx);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.celdaOrden {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+
+  .evento {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .comprador {
+    font-size: 12px;
+    color: var(--v4-tx-3);
+  }
+}
+
+.folio {
+  font: 650 12px/1.3 var(--v4-f-mono);
+  letter-spacing: -0.02em;
+}
+
+.motivo {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.detalle {
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--v4-tx-2);
+  line-height: 1.4;
+}
+
+.pedido {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+
+  span:last-child {
+    font-size: 12px;
+    color: var(--v4-tx-3);
+    overflow-wrap: anywhere;
+  }
+}
+
+.accion {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.errorFila {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--v4-bad-text, var(--v4-bad));
+  white-space: normal;
+}
+
+.abajo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+
+  @include medio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.plazo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 20px 24px;
+  border-top: 1px solid var(--v4-line);
+
+  h3 {
+    margin: 0;
+    font: 650 14px/1.3 var(--v4-f-text);
+  }
+
+  p {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--v4-tx-3);
+  }
+
+  @include tel {
+    padding: 16px;
+  }
+}
+
+.plazoValor {
+  @include display(24px, 700, -0.04em);
+  font-variant-numeric: tabular-nums;
+}
+
+.paso {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--v4-line-strong, var(--v4-line));
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    background: none;
+    color: var(--v4-tx-2);
+    cursor: pointer;
+    @include foco;
+
+    &:hover:not(:disabled) {
+      background: var(--v4-sunk);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    @media (pointer: coarse) {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  output {
+    min-width: 48px;
+    text-align: center;
+    font: 700 16px/1 var(--v4-f-text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.guardar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 16px 24px 24px;
+  border-top: 1px solid var(--v4-line);
+
+  p {
+    margin: 0;
+    flex: 1 1 auto;
+    font-size: 14px;
+    color: var(--v4-tx-3);
+  }
+
+  @include tel {
+    padding: 16px;
+  }
+}
+
+.celdaBoton {
+  display: contents;
+}
+
+@include tel {
+  .celdaOrden {
+    grid-column: 1;
+  }
+
+  .celdaMonto {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .celdaMeta {
+    grid-column: 1 / -1;
+  }
+
+  .accion {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+}
+
+.avisoPlazos {
+  padding: 0 24px 16px;
+
+  @include tel {
+    padding: 0 16px 16px;
+  }
+}

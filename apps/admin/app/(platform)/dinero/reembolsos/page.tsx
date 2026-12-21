@@ -1,5 +1,5 @@
-import { RefundsPage } from '../_ticket/RefundsPage';
+import { ReembolsosPantalla } from './_v5/ReembolsosPantalla';
 
 export default function ReembolsosPage() {
-  return <RefundsPage />;
+  return <ReembolsosPantalla />;
 }

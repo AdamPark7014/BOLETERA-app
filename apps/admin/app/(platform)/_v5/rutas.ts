@@ -1,6 +1,9 @@
 // Qué pantallas del panel pintan el marco v5 (menú lateral claro, barra superior y barra inferior del teléfono).
 // El resto del panel sigue en el marco oscuro de siempre hasta que Adam apruebe cada pantalla.
 // Quien programe otra pantalla v5 agrega aquí su ruta, y solo cuando esa pantalla ya esté lista para main.
+// Las listas de administración (Clientes, Compradores, Liquidaciones, Reembolsos…) tienen su propia lista en
+// `_listas/rutas-listas.ts`.
+import { RUTAS_V5_LISTAS } from '../_listas/rutas-listas';
 
 /** Rutas exactas (sin barra final). */
 export const RUTAS_V5_EXACTAS: readonly string[] = ['/dashboard', '/events', '/orders', '/reports'];
@@ -26,6 +29,7 @@ export function esEventoPorDentro(pathname: string): boolean {
 export function usaMarcoV5(pathname: string, seccionParam: string | null): boolean {
   const ruta = sinBarra(pathname);
   if (RUTAS_V5_EXACTAS.includes(ruta)) return true;
+  if (RUTAS_V5_LISTAS.includes(ruta)) return true;
   if (RUTAS_V5_PREFIJOS.some((p) => ruta === p || ruta.startsWith(`${p}/`))) return true;
   if (esEventoPorDentro(ruta)) return SECCIONES_EVENTO_V5.includes(seccionParam ?? 'evento');
   return false;

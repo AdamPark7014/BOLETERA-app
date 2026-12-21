@@ -7,6 +7,8 @@ import { ReconciliationModule } from '../reconciliation/reconciliation.module';
 import { ResaleModule } from '../resale/resale.module';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
+import { CustomersController } from './customers.controller';
+import { CustomersService } from './customers.service';
 
 @Module({
   imports: [
@@ -17,7 +19,7 @@ import { AdminService } from './admin.service';
     ResaleModule,
     InventoryModule,
   ],
-  controllers: [AdminController],
-  providers: [AdminService],
+  controllers: [AdminController, CustomersController],
+  providers: [AdminService, CustomersService],
 })
 export class AdminModule {}
