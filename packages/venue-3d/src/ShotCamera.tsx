@@ -5,6 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SeatViewCamera } from './SeatViewCamera';
+import { aimSeatView, seatViewMaxPolar } from './seatViewAim';
 
 type Point = { x: number; y: number; z: number };
 
@@ -55,7 +56,14 @@ export function ShotCamera({
             Math.PI
         )
       : fov;
+  // Desde un nivel alto el escenario queda muy abajo del ojo: se baja la mirada para que el techo no se coma el cuadro
+  // (ver `seatViewAim.ts`). Se calcula con el mismo campo de visión con el que se dibuja.
+  const aimedLookAt =
+    look === 'first' && lookAt
+      ? aimSeatView({ x: target.x, y: target.y + 1.2, z: target.z }, lookAt, fitFov ?? 50)
+      : lookAt;
   const [orbitTarget, setOrbitTarget] = useState<[number, number, number] | null>(null);
+  const [maxPolar, setMaxPolar] = useState(Math.PI * 0.7);
   const [baseDistance, setBaseDistance] = useState(10);
   // drei no exporta un tipo estable del control; solo se usa object/target/update.
   const ref = useRef<any>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -67,6 +75,8 @@ export function ShotCamera({
       const dir = new THREE.Vector3();
       camera.getWorldDirection(dir);
       const t = camera.position.clone().addScaledVector(dir, LOOK_RADIUS);
+      // Si arranca mirando más abajo del tope de siempre, el tope se abre un poco más allá (sin tirón en el primer arrastre).
+      setMaxPolar(seatViewMaxPolar((Math.asin(Math.max(-1, Math.min(1, dir.y))) * 180) / Math.PI));
       setOrbitTarget([t.x, t.y, t.z]);
     } else {
       const t = lookAt ?? { x: 0, y: 0, z: 0 };
@@ -108,7 +118,7 @@ export function ShotCamera({
     <>
       <SeatViewCamera
         target={target}
-        lookAt={lookAt}
+        lookAt={aimedLookAt}
         fov={fitFov}
         durationMs={durationMs}
         onArrive={onArrive}
@@ -123,7 +133,7 @@ export function ShotCamera({
             // Arrastrar «toma» la escena: deslizar a la derecha mira a la izquierda, como en un visor 360°.
             rotateSpeed={-0.32}
             minPolarAngle={Math.PI * 0.28}
-            maxPolarAngle={Math.PI * 0.7}
+            maxPolarAngle={maxPolar}
             enableDamping
             dampingFactor={0.12}
             onStart={onUserInteract}

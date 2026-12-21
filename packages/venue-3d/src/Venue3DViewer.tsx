@@ -866,12 +866,16 @@ function Scene({
     [venueSeats, stagePose, stageZ, canvasAspect, phoneFraming]
   );
 
+  const fromSeat = Boolean(mode === 'seat' ? selectedSeat : cameraShot?.key.startsWith('asiento'));
+
   return (
     <>
       <color attach="background" args={['#0a0a0d']} />
       {/* Humo de concierto: lo lejano se funde en penumbra cálida. */}
       <fog attach="fog" args={['#0d0c11', 26, 70]} />
-      <ambientLight intensity={0.78} />
+      {/* Desde un asiento el recinto se ve de adentro y de lejos: un poco más de luz de relleno (sin sumar luces, que
+          recompilaría los materiales) para que los niveles altos y los bajo-balcón no se vean negros. */}
+      <ambientLight intensity={fromSeat ? 1.08 : 0.78} />
       {/* Luz de sala a media intensidad, cálida, desde el techo. */}
       <directionalLight
         position={[6, 18, 9]}
@@ -882,7 +886,11 @@ function Scene({
         shadow-bias={-0.0004}
       />
       <directionalLight position={[-8, 9, -6]} intensity={0.65} color="#9fb4ff" />
-      <hemisphereLight intensity={0.85} color="#fff4e0" groundColor="#16151a" />
+      <hemisphereLight
+        intensity={fromSeat ? 1.2 : 0.85}
+        color="#fff4e0"
+        groundColor={fromSeat ? '#2a2730' : '#16151a'}
+      />
 
       <VenueArchitecture
         seats={venueSeats}
