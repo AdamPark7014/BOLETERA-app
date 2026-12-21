@@ -517,7 +517,7 @@ enum ConstructorDeAspecto {
             familia: .rechazo,
             palabra: rechazo.titulo,
             chip: rechazo.sinRed ? "SIN SEÑAL" : nil,
-            icono: rechazo.yaEntro ? "person.fill.xmark" : "xmark.octagon.fill",
+            icono: iconoDeRechazo(titulo: rechazo.titulo, yaEntro: rechazo.yaEntro),
             nombre: nil,
             seccion: nil,
             filaYAsiento: nil,
@@ -534,6 +534,17 @@ enum ConstructorDeAspecto {
             haptico: .rechazo,
             sonido: .rechazo
         )
+    }
+
+    /// Cada rechazo con su ícono: un boleto de OTRA PUERTA o de OTRA FUNCIÓN no es un boleto falso, y la persona en la puerta tiene
+    /// que verlo de lejos (antes los tres eran el mismo octágono con una X). Los demás siguen con el octágono.
+    static func iconoDeRechazo(titulo: String, yaEntro: Bool) -> String {
+        if yaEntro { return "person.fill.xmark" }
+        switch titulo {
+        case "PUERTA INCORRECTA": return "arrow.triangle.turn.up.right.diamond.fill"
+        case "OTRA FUNCIÓN": return "calendar.badge.exclamationmark"
+        default: return "xmark.octagon.fill"
+        }
     }
 
     private static func aspectoDeAviso(_ aviso: AvisoPuerta) -> AspectoVeredicto {
