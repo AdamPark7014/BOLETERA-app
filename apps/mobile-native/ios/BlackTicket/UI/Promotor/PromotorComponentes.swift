@@ -111,7 +111,7 @@ struct PromotorTituloSeccion: View {
     }
 }
 
-/// Tarjeta con un dato grande: «Última hora  +35».
+/// Un dato grande, plano (filete arriba, sin caja): «Última hora  +35». Rediseño 20-12-2026: las dos cifras de cada fila miden lo mismo.
 struct PromotorDato: View {
     @Environment(\.piel) private var piel
     let etiqueta: String
@@ -129,7 +129,11 @@ struct PromotorDato: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
-        .tarjeta(piel)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) {
+            Rectangle().fill(piel.borde).frame(height: 1)
+        }
         .accessibilityElement(children: .combine)
     }
 }

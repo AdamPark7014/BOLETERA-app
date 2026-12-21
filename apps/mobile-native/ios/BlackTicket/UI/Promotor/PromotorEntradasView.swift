@@ -202,8 +202,11 @@ struct PromotorAdentroTarjeta: View {
                 HStack(alignment: .top, spacing: 12) { cifras }
             }
         }
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .tarjeta(piel)
+        .overlay(alignment: .top) {
+            Rectangle().fill(piel.borde).frame(height: 1)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             "Adentro ahora \(Formato.entero(conteo.adentro)). Han entrado \(Formato.entero(conteo.entraron)) y salieron \(Formato.entero(conteo.salieron))."
