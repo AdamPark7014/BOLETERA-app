@@ -90,6 +90,7 @@ import { Badge, Card } from '@boletera/ui';
 import { MapEditChat, type MapEditRequest } from './MapEditChat';
 import { GeneratorsModal, type GeneratorApplyPayload } from './SeatMap/GeneratorsModal';
 import { SeatCanvasLayer } from './SeatMap/SeatCanvasLayer';
+import { limitesDeNivel, nivelInicial } from '../app/(platform)/venues/_v5/plano-encuadre';
 import { conteoDeSeccion, resumenDeSeccion } from '../app/(platform)/venues/_v5/plano-seccion';
 import styles from './SeatMapEditor.module.scss';
 
@@ -582,7 +583,10 @@ export function SeatMapEditor({
     /** Comma-separated indices, or `every:N` for pasillo periódico */
     skipColumns: 'every:8',
   });
-  const [levelFilter, setLevelFilter] = useState<string | 'ALL'>('ALL');
+  // Un recinto grande de varios niveles abre en su nivel principal: todos juntos serían miles de puntos ilegibles.
+  const [levelFilter, setLevelFilter] = useState<string | 'ALL'>(() =>
+    nivelInicial(initial.venue?.levels ?? [], initial.sections)
+  );
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [viewHeat, setViewHeat] = useState(false);
   const [showCirculation, setShowCirculation] = useState(false);
@@ -823,20 +827,29 @@ export function SeatMapEditor({
     };
   }, [seatIndex, map.sections, map.venue]);
 
-  /** Encuadra todo el plano (butacas, zonas y escenario) en el lienzo. */
-  function fitAll() {
+  /**
+   * Encuadra el plano en el lienzo: entero, o un nivel (butacas y zonas de ese nivel; la platea, la primera de la
+   * lista, incluye el escenario).
+   */
+  function fitAll(nivel: string | 'ALL' = levelFilter) {
     const vw = viewportSize.width;
     const vh = viewportSize.height;
+    const stageDeNivel =
+      map.venue?.stage && (map.venue.levels ?? [])[0]?.id === nivel
+        ? ([
+            [map.venue.stage.x, map.venue.stage.y],
+            [map.venue.stage.x + map.venue.stage.width, map.venue.stage.y],
+          ] as [number, number][])
+        : [];
+    const b =
+      (nivel === 'ALL' ? null : limitesDeNivel(map.sections, nivel, 80, stageDeNivel)) ?? bounds;
     // En pantallas anchas las herramientas flotan sobre el borde izquierdo: el plano se encuadra a su derecha.
     const inset = vw > 600 ? 72 : 0;
     const aw = vw - inset;
-    const next = Math.max(
-      0.03,
-      Math.min(6, Math.min(aw / bounds.width, vh / bounds.height) * 0.94)
-    );
+    const next = Math.max(0.03, Math.min(6, Math.min(aw / b.width, vh / b.height) * 0.94));
     setScale(next);
-    setTx(inset + aw / 2 - (bounds.minX + bounds.width / 2) * next);
-    setTy(vh / 2 - (bounds.minY + bounds.height / 2) * next);
+    setTx(inset + aw / 2 - (b.minX + b.width / 2) * next);
+    setTy(vh / 2 - (b.minY + b.height / 2) * next);
   }
 
   // La rueda hace zoom en el plano y no desplaza la página. React registra `onWheel` como pasivo (el
@@ -1142,6 +1155,11 @@ export function SeatMapEditor({
     }
     return counts;
   }, [map.sections]);
+  // Si el plano cambia (plantilla, plano guardado) y el nivel elegido ya no existe, se vuelve a ver todo.
+  useEffect(() => {
+    if (levelFilter === 'ALL') return;
+    if (!(map.venue?.levels ?? []).some((lv) => lv.id === levelFilter)) setLevelFilter('ALL');
+  }, [map.venue?.levels, levelFilter]);
   const levelsWithSeats = useMemo(
     () => (map.venue?.levels ?? []).filter((lv) => (levelSeatCounts.get(lv.id) ?? 0) > 0),
     [map.venue?.levels, levelSeatCounts]
@@ -3427,7 +3445,10 @@ export function SeatMapEditor({
             </button>
             <select
               value={levelFilter}
-              onChange={(e) => setLevelFilter(e.target.value as string | 'ALL')}
+              onChange={(e) => {
+                setLevelFilter(e.target.value as string | 'ALL');
+                fitAll(e.target.value as string | 'ALL');
+              }}
               aria-label="Filtrar nivel"
             >
               <option value="ALL">Todos</option>
@@ -4472,7 +4493,7 @@ export function SeatMapEditor({
             label="Alejar"
             onClick={() => setScale((v) => Math.max(0.03, v / 1.15))}
           />
-          <RailButton icon="fit" label="Centrar la vista" onClick={fitAll} />
+          <RailButton icon="fit" label="Centrar la vista" onClick={() => fitAll()} />
         </div>
         {levelsWithSeats.length > 1 ? (
           <div className={styles.levelTabs} role="tablist" aria-label="Nivel del plano">
@@ -4481,7 +4502,10 @@ export function SeatMapEditor({
               role="tab"
               aria-selected={levelFilter === 'ALL'}
               className={levelFilter === 'ALL' ? styles.levelTabOn : styles.levelTab}
-              onClick={() => setLevelFilter('ALL')}
+              onClick={() => {
+                setLevelFilter('ALL');
+                fitAll('ALL');
+              }}
             >
               Todos <small>{seatCount.toLocaleString('es-MX')}</small>
             </button>
@@ -4492,7 +4516,10 @@ export function SeatMapEditor({
                 role="tab"
                 aria-selected={levelFilter === lv.id}
                 className={levelFilter === lv.id ? styles.levelTabOn : styles.levelTab}
-                onClick={() => setLevelFilter(lv.id)}
+                onClick={() => {
+                  setLevelFilter(lv.id);
+                  fitAll(lv.id);
+                }}
               >
                 {lv.name} <small>{(levelSeatCounts.get(lv.id) ?? 0).toLocaleString('es-MX')}</small>
               </button>
