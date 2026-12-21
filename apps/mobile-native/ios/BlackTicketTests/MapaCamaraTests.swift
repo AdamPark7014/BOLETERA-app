@@ -175,4 +175,35 @@ final class MapaCamaraTests: XCTestCase {
         XCTAssertEqual(ReglasCamara.asientoTocable, 14)
         XCTAssertEqual(ReglasCamara.toqueMin, 48)
     }
+
+    // MARK: Encuadre del marco de tableta (24 pt de aire)
+
+    func testEnUnMarcoDeTabletaElRecintoDeja24PtDeAire() {
+        for r in recintos {
+            for (w, h) in [(640.0, 525.0), (990.0, 1155.0), (670.0, 467.0)] {
+                let base = CamaraMapa.encuadre(r, ancho: w, alto: h)
+                let c = CamaraMapa.encuadreDelMarco(r, ancho: w, alto: h)
+                XCTAssertGreaterThanOrEqual(c.escala, base.escala - 1e-9, "nunca menos que el 86 % de siempre")
+                let o = CamaraMapa.ocupacion(c, limites: r, ancho: w, alto: h)
+                XCTAssertLessThanOrEqual(o, ReglasCamara.ocupacionMax + 1e-9, "sin pasar del 90 % (\(w)x\(h))")
+                // El recinto entero cabe con 24 pt por cada lado, salvo que el tope del 90 % pida más aire.
+                let ancho = r.ancho * c.escala, alto = r.alto * c.escala
+                let aireMenor = min((w - ancho) / 2, (h - alto) / 2)
+                XCTAssertGreaterThanOrEqual(aireMenor, min(ReglasCamara.margenDeEncuadre, (1 - ReglasCamara.ocupacionMax) / 2 * min(w, h)) - 1e-6)
+                XCTAssertEqual(c.cx, r.cx)
+                XCTAssertEqual(c.cy, r.cy)
+            }
+        }
+    }
+
+    func testEnElTelefonoElEncuadreNoCambia() {
+        for r in recintos {
+            for (w, h) in [(361.0, 300.0), (393.0, 930.0), (393.0, 420.0), (297.0, 357.0)] {
+                XCTAssertEqual(
+                    CamaraMapa.encuadreDelMarco(r, ancho: w, alto: h), CamaraMapa.encuadre(r, ancho: w, alto: h),
+                    "el teléfono (\(w)x\(h)) sigue al 86 %")
+            }
+        }
+    }
+
 }

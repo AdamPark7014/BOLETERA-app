@@ -55,8 +55,10 @@ enum V4EventoDisposicion: Equatable {
     /// Alto de la escena del recinto dentro de su tarjeta: lo que queda de la pantalla bajo el título de la sección, el selector Plano | 3D
     /// y la leyenda de zonas.
     static func altoDeLaEscena(alto: CGFloat, vertical: Bool) -> CGFloat {
-        if vertical { return min(max(alto * 0.34, 260), 460) }
-        return min(max(alto - 300, 240), 640)
+        // Un recinto suele ser más alto que ancho: en tableta vertical la escena crece (42 % del alto, hasta 520 pt) y en horizontal ocupa
+        // lo que deja el resto de la pantalla (antes quedaban ~95 pt vacíos debajo de la leyenda).
+        if vertical { return min(max(alto * 0.42, 300), 520) }
+        return min(max(alto - 250, 240), 680)
     }
 }
 

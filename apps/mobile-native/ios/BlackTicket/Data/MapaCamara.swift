@@ -23,6 +23,12 @@ enum ReglasCamara {
     /// Margen (pt) que el borde del recinto puede entrar al marco al arrastrar: el mapa nunca se pierde.
     static let margen: Double = 28
 
+    /// Un marco cuyo lado menor llega a esto (pt) es de tableta: ahí el recinto se encuadra con `margenDeEncuadre` y no con 86 %.
+    static let marcoDeTableta: Double = 420
+
+    /// El aire (pt) que el recinto deja a cada lado del marco en una tableta: 24.
+    static let margenDeEncuadre: Double = 24
+
     /// Un asiento se dibuja desde esta separación en pantalla (pt).
     static let asientoVisible: Double = 5
 
@@ -53,6 +59,20 @@ enum CamaraMapa {
         let h = max(limites.alto, 1)
         let escala = min(ancho * fraccion / w, alto * fraccion / h)
         return Camara(escala: escala, cx: limites.cx, cy: limites.cy)
+    }
+
+    /// El encuadre que usa la pantalla: en un marco de tableta (lado menor de 420 pt o más) el recinto deja 24 pt de aire por el lado que más
+    /// ocupa, sin pasar de 90 % (la regla del capataz) ni bajar de 86 %; en el teléfono es el `encuadre` de siempre. Sin este ajuste un
+    /// recinto alto en un marco ancho se dibujaba chico, con 14 % de negro por todos lados.
+    static func encuadreDelMarco(_ limites: LimitesMapa, ancho: Double, alto: Double) -> Camara {
+        let base: Camara = encuadre(limites, ancho: ancho, alto: alto)
+        guard min(ancho, alto) >= ReglasCamara.marcoDeTableta else { return base }
+        let w: Double = max(limites.ancho, 1)
+        let h: Double = max(limites.alto, 1)
+        let aire: Double = 2 * ReglasCamara.margenDeEncuadre
+        let conMargen: Double = min((ancho - aire) / w, (alto - aire) / h)
+        let tope: Double = min(ancho * ReglasCamara.ocupacionMax / w, alto * ReglasCamara.ocupacionMax / h)
+        return Camara(escala: max(base.escala, min(conMargen, tope)), cx: limites.cx, cy: limites.cy)
     }
 
     /// Qué parte del marco ocupa el recinto por su lado mayor (0 a 1).

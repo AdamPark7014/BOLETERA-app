@@ -687,6 +687,11 @@ struct EventoContenido: View {
                     .frame(maxWidth: .infinity)
                 }
                 .scrollIndicators(.hidden)
+                // La barra de estado queda limpia: lo que se desliza se corta bajo ella (sin esto el título y el plano pasaban por detrás
+                // del reloj en el iPad vertical).
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    Color.clear.frame(height: 0).background(piel.v4.bg)
+                }
                 .onChange(of: pulsoElegirBoletos) { _, _ in
                     traerAlMapa(lector, destino: Self.idDeLasZonas, ancla: .top)
                 }

@@ -582,7 +582,7 @@ struct BuscarView: View {
                     titulo: BuscarLogica.tituloResultados(texto: texto, categoria: categoria),
                     cuantos: BuscarLogica.textoResultados(lista.count)
                 )
-                CarteleraLista(eventos: lista, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
+                CarteleraLista(eventos: lista, columnas: CompradorMedidas.columnasDeResultados(panel: medidas.ancho, cuantos: lista.count))
                 masEnCartelera(excluyendo: lista)
             }
         }
@@ -617,7 +617,7 @@ struct BuscarView: View {
                     titulo: BuscarLogica.tituloResultados(texto: texto, categoria: categoria),
                     cuantos: BuscarLogica.textoResultados(filtradas.count)
                 )
-                CarteleraLista(eventos: filtradas, columnas: CompradorMedidas.columnas(panel: medidas.ancho))
+                CarteleraLista(eventos: filtradas, columnas: CompradorMedidas.columnasDeResultados(panel: medidas.ancho, cuantos: filtradas.count))
                 masEnCartelera(excluyendo: filtradas)
             } else {
                 let soloParecidos: Bool = busqueda.resultados.isEmpty && !busqueda.alternativas.isEmpty
@@ -647,7 +647,7 @@ struct BuscarView: View {
                         .accessibilityAddTraits(.isHeader)
                     CarteleraLista(
                         eventos: busqueda.alternativas,
-                        columnas: CompradorMedidas.columnas(panel: medidas.ancho)
+                        columnas: CompradorMedidas.columnasDeResultados(panel: medidas.ancho, cuantos: busqueda.alternativas.count)
                     )
                 }
             }

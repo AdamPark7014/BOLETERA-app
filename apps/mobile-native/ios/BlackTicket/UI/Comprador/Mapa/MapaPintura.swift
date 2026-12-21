@@ -261,7 +261,7 @@ final class PinturaMapa: @unchecked Sendable {
         let pasoPx = mapa.pasoAsiento * s
         // Con el recinto completo las zonas son bloques con su letrero; los asientos solo salen al acercar y entonces los
         // letreros de las zonas con asientos ya no están (`VistaAsientos`, MAPA-R4-03).
-        let encuadre: Camara = CamaraMapa.encuadre(mapa.limites, ancho: w, alto: h)
+        let encuadre: Camara = CamaraMapa.encuadreDelMarco(mapa.limites, ancho: w, alto: h)
         let zoom: Double = VistaAsientos.zoomRelativo(escala: s, escalaEncuadre: encuadre.escala)
         let avance: Double = mapa.tieneAsientos
             ? ModoDeAsientos.avance(pasoPx: pasoPx, zoomRelativo: zoom, modo: datos.modoAsientos)

@@ -44,6 +44,12 @@ enum CompradorMedidas {
         Adaptable.columnasLista(Adaptable.anchoUtil(ancho, maximo: Adaptable.anchoContenido))
     }
 
+    /// Columnas de los RESULTADOS de una búsqueda: nunca más que resultados. Con uno solo, la tarjeta va a todo el ancho y no a la mitad
+    /// con el resto vacío (iPad).
+    static func columnasDeResultados(panel ancho: CGFloat, cuantos: Int) -> Int {
+        min(columnas(panel: ancho), max(1, cuantos))
+    }
+
     /// Ancho que mide cada celda de una rejilla: lo que hay (con tope), sin márgenes ni espacios entre celdas.
     static func anchoDeCelda(panel ancho: CGFloat, columnas: Int, separacion: CGFloat = Esp.m) -> CGFloat {
         let n: Int = max(1, columnas)

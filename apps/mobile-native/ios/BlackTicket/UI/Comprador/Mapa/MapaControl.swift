@@ -122,7 +122,7 @@ final class ControlMapa {
         if camara != nil && escalaDeModo != nil { escalaDeModo = nil }
         ancho = w
         alto = h
-        let enc = CamaraMapa.encuadre(mapa.limites, ancho: w, alto: h)
+        let enc = CamaraMapa.encuadreDelMarco(mapa.limites, ancho: w, alto: h)
         let reajustar = camara == nil || enEncuadre
         encuadreCam = enc
         escMin = CamaraMapa.escalaMinima(enc)

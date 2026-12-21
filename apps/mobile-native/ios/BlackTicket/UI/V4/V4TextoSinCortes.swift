@@ -66,6 +66,7 @@ struct V4TextoSinCortes: View {
         Text(texto)
             .font(Font.custom(rol.fuente, fixedSize: tam))
             .tracking(rol.rastro * tam)
+            .lineSpacing(rol.interlinea)
             .lineLimit(maxLineas)
             .multilineTextAlignment(alineacion)
             .fixedSize(horizontal: false, vertical: true)

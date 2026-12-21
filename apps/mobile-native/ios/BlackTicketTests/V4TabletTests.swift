@@ -74,11 +74,14 @@ final class V4TabletTests: XCTestCase {
 
     func testLaEscenaDelRecintoLlenaSuTarjetaSinPasarseDeLaPantalla() {
         let horizontal: CGFloat = V4EventoDisposicion.altoDeLaEscena(alto: 820, vertical: false)
-        XCTAssertEqual(horizontal, 520)
+        // 820 pt de alto: lo que deja el resto de la pantalla (título, selector Plano | 3D y leyenda: 250 pt).
+        XCTAssertEqual(horizontal, 570)
         XCTAssertLessThan(horizontal, 820)
+        // Tableta vertical: 42 % del alto, para que un recinto más alto que ancho no se dibuje chico.
         let vertical: CGFloat = V4EventoDisposicion.altoDeLaEscena(alto: 1180, vertical: true)
-        XCTAssertGreaterThanOrEqual(vertical, 260)
-        XCTAssertLessThanOrEqual(vertical, 460)
+        XCTAssertGreaterThanOrEqual(vertical, 300)
+        XCTAssertLessThanOrEqual(vertical, 520)
+        XCTAssertGreaterThan(vertical, 460)
     }
 
     func testElPanelDeLugaresNoSeComeElPlano() {

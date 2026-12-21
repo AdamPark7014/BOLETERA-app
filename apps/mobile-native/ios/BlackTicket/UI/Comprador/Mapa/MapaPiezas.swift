@@ -117,10 +117,14 @@ struct ChipEscenario: View {
 /// El aviso de qué hacer ya no vive aquí: es uno solo, debajo del mapa (`HintDelMapa`, MAPA-R6-04).
 struct LeyendaMapa: View {
     @Environment(\.piel) private var piel
+    @Environment(\.medidasComprador) private var medidas
     let tramos: [TramoPrecio]
     let hayAgotadas: Bool
     /// Los estados de asiento que se explican (vacío: el mapa no tiene asientos a la vista).
     var estados: [EstadoVisualAsiento] = []
+
+    /// La letra de la leyenda: 12 pt es el mínimo de la escala; en una tableta (600 pt o más) sube a 14 para leerse sin acercarse.
+    private var letra: Font { medidas.ancho >= 600 ? Tipo.secundario : Tipo.etiqueta }
 
     var body: some View {
         CompradorFlujo {
@@ -130,7 +134,7 @@ struct LeyendaMapa: View {
                         .fill(Color(hex: t.color))
                         .frame(width: 12, height: 12)
                     Text(t.etiqueta)
-                        .font(Tipo.etiqueta)
+                        .font(letra)
                         .monospacedDigit()
                         .foregroundStyle(piel.tintaSuave)
                         .lineLimit(1)
@@ -142,7 +146,7 @@ struct LeyendaMapa: View {
                 HStack(spacing: 6) {
                     MuestraRayada().frame(width: 12, height: 12)
                     Text("Agotada")
-                        .font(Tipo.etiqueta)
+                        .font(letra)
                         .foregroundStyle(piel.tintaSuave)
                         .lineLimit(1)
                 }
@@ -168,7 +172,7 @@ extension LeyendaMapa {
             MuestraAsiento(estado: estado)
                 .frame(width: 18, height: 18)
             Text(texto)
-                .font(Tipo.etiqueta)
+                .font(letra)
                 .foregroundStyle(piel.tintaSuave)
                 .lineLimit(1)
         }

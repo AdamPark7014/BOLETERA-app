@@ -1098,7 +1098,52 @@ extension BoletoDetalleView {
 // MARK: Diseño v4 en tableta y con el teléfono acostado (maqueta 93)
 
 extension BoletoDetalleView {
+    /// Tableta vertical: una sola columna (la tarjeta ancha arriba, lo demás debajo). Teléfono acostado y tableta horizontal: dos paneles.
+    @ViewBuilder
     func contenidoV4Ancho(_ cartera: Wallet) -> some View {
+        if V4DisposicionInicio.para(ancho: medidas.ancho, alto: medidas.alto) == .tableta {
+            contenidoV4TabletaVertical(cartera)
+        } else {
+            contenidoV4DosPaneles(cartera)
+        }
+    }
+
+    /// iPad vertical (maqueta 93 en una columna): el boleto a 560 pt de ancho con el QR grande y, debajo, avisos, acciones y datos. En dos
+    /// columnas la tarjeta quedaba de 280 pt y media pantalla vacía.
+    private func contenidoV4TabletaVertical(_ cartera: Wallet) -> some View {
+        let lista: [WalletTicket] = boletos
+        let actual: Int = lista.firstIndex(where: { (b: WalletTicket) -> Bool in b.id == seleccion }) ?? 0
+        let subtitulo: String = boletoActual.map { (b: WalletTicket) -> String in
+            V4BoletoLogica.ubicacionCorta(celdas: CompradorBoletosLogica.celdas(de: b), respaldo: b.ubicacion)
+        } ?? ""
+        let columna: CGFloat = min(max(280, medidas.ancho - 2 * V4Espacio.margen), V4BoletoLogica.columnaDeTableta)
+        return VStack(spacing: 0) {
+            V4BoletoBarra(
+                titulo: BoletoLegible.titulo(numero: actual + 1, de: lista.count), subtitulo: subtitulo,
+                alVolver: { cerrar() })
+            ScrollView {
+                VStack(spacing: V4Espacio.s4) {
+                    if let boleto = boletoActual {
+                        avisos(boleto, cartera)
+                        tarjetaV4(boleto, cartera, ancho: columna)
+                        if lista.count > 1 {
+                            listaDeBoletosV4(lista)
+                        }
+                        accionesAnchoV4(boleto, cartera)
+                        V4BoletoDetalles(boleto: boleto, folio: boleto.orderPublicId)
+                    }
+                }
+                .frame(maxWidth: columna)
+                .frame(maxWidth: .infinity)
+                .padding(.top, V4Espacio.s2)
+                .padding(.bottom, V4Espacio.s8)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(.horizontal, V4Espacio.margen)
+    }
+
+    private func contenidoV4DosPaneles(_ cartera: Wallet) -> some View {
         let lista: [WalletTicket] = boletos
         let actual: Int = lista.firstIndex(where: { (b: WalletTicket) -> Bool in b.id == seleccion }) ?? 0
         let subtitulo: String = boletoActual.map { (b: WalletTicket) -> String in

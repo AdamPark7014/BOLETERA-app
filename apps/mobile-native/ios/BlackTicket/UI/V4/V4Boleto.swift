@@ -10,6 +10,19 @@ import UIKit
 // MARK: Lógica pura
 
 enum V4BoletoLogica {
+
+    /// El ancho del cartel chico de la cabeza de la tarjeta.
+    static let anchoDelCartel: CGFloat = 84
+
+    /// El ancho de la columna del boleto en tableta vertical: 560 pt centrada (el QR a 252 pt y «Admisión general» en un renglón).
+    static let columnaDeTableta: CGFloat = 560
+
+    /// La placa del QR según el ancho de la tarjeta: 140 a 184 pt en teléfono; en una tarjeta ancha (480 pt o más, tableta) hasta 252.
+    static func ladoDelQR(ancho: CGFloat) -> CGFloat {
+        let tope: CGFloat = ancho >= 480 ? 252 : 184
+        return min(tope, max(140, ((ancho - 2 * V4Espacio.s5) / 1.1).rounded(.down)))
+    }
+
     /// Los segundos que faltan para que el anillo pase a ámbar: el código está por cambiar.
     static let segundosDeAviso = 3
 
@@ -294,8 +307,14 @@ struct V4BoletoTarjeta: View {
     /// Ancho de la tarjeta: de él salen la columna del título y el lado del QR.
     let ancho: CGFloat
 
-    /// La placa del QR: grande para leerse de una pasada en la puerta, sin pasarse del ancho del teléfono.
-    private var ladoDelQR: CGFloat { min(184, max(140, ((ancho - 2 * V4Espacio.s5) / 1.1).rounded(.down))) }
+    /// La placa del QR: grande para leerse de una pasada en la puerta, sin pasarse del ancho del teléfono. En una tarjeta ancha (tableta)
+    /// crece hasta 252 pt: el QR es lo que se enseña en la puerta, no debe quedar chico en un iPad.
+    private var ladoDelQR: CGFloat {
+        V4BoletoLogica.ladoDelQR(ancho: ancho)
+    }
+
+    /// El ancho del cartel chico (84) y el aire que se le deja: el título nunca pasa por debajo de él.
+    private var reservaDelCartel: CGFloat { datos.modo == .cartel ? V4BoletoLogica.anchoDelCartel + V4Espacio.s3 : 0 }
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -352,12 +371,10 @@ struct V4BoletoTarjeta: View {
             VStack(alignment: .leading, spacing: V4Espacio.s2) {
                 LogoMarca(lado: 40)
                     .padding(.bottom, V4Espacio.s2)
-                Text(partes.principal)
-                    .v4(.titulo)
+                // El título va completo y a un lado del cartel, nunca detrás de él; una palabra larga baja de tamaño antes de partirse.
+                V4TextoSinCortes(partes.principal, rol: V4Rol.titulo, maxLineas: 3, minimo: 0.5)
                     .foregroundStyle(Color.white)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.62)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.trailing, reservaDelCartel)
                     .accessibilityAddTraits(.isHeader)
                 if let secundario = partes.secundario {
                     Text(secundario)
@@ -365,6 +382,7 @@ struct V4BoletoTarjeta: View {
                         .foregroundStyle(V4Oro.c300)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.trailing, reservaDelCartel)
                 }
                 Spacer(minLength: V4Espacio.s4)
                 VStack(alignment: .leading, spacing: 2) {
@@ -403,7 +421,7 @@ struct V4BoletoTarjeta: View {
     /// Un cartel que no es una foto de la persona (un póster con letras): va chico y entero, a la derecha, sin desvanecerse.
     private var cartelChico: some View {
         V4Arte(datos.fuente, glifo: datos.glifo)
-            .frame(width: 84, height: 112)
+            .frame(width: V4BoletoLogica.anchoDelCartel, height: 112)
             .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
             .accessibilityHidden(true)

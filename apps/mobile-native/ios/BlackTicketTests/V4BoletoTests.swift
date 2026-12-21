@@ -41,4 +41,25 @@ final class V4BoletoTests: XCTestCase {
     func testElAvisoDeAmbarEmpiezaEnLosUltimosTresSegundos() {
         XCTAssertEqual(V4BoletoLogica.segundosDeAviso, 3)
     }
+
+    // MARK: Tarjeta ancha (tableta)
+
+    func testElQRCreceEnUnaTarjetaAnchaYNoEnElTelefono() {
+        // Teléfono (350 pt de tarjeta): el de siempre, de 140 a 184.
+        XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: 350), 184)
+        XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: 300), 184)
+        XCTAssertGreaterThanOrEqual(V4BoletoLogica.ladoDelQR(ancho: 240), 140)
+        // Tableta vertical (560 pt): 252, y la placa con su anillo (x 1.1) cabe en la tarjeta con su aire.
+        XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: V4BoletoLogica.columnaDeTableta), 252)
+        XCTAssertLessThanOrEqual(252 * 1.1 + 2 * V4Espacio.s5, V4BoletoLogica.columnaDeTableta)
+    }
+
+    func testElCartelChicoNoSeLlevaElTitulo() {
+        // El título reserva el ancho del cartel (84) y su aire: en un teléfono de 350 pt le quedan 214 pt para el título.
+        let reserva: CGFloat = V4BoletoLogica.anchoDelCartel + V4Espacio.s3
+        let disponible: CGFloat = 350 - 2 * V4Espacio.s5 - reserva
+        XCTAssertGreaterThan(disponible, 200)
+        XCTAssertEqual(V4BoletoLogica.anchoDelCartel, 84)
+    }
+
 }
