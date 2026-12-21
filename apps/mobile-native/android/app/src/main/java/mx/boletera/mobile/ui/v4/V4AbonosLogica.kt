@@ -29,9 +29,9 @@ object V4AbonosLogica {
         temporada?.takeIf { it.isNotBlank() && !nombre.contains(it, ignoreCase = true) }
 
     /** «26 feb 2027 al 13 mar 2027 · Puebla»: las fechas y la sede (si el nombre ya la dice, no se repite). */
-    fun lineaDeFechas(empieza: String?, termina: String?, sede: String?, nombre: String): String? =
+    fun lineaDeFechas(empieza: String?, termina: String?, sede: String?, nombre: String, zona: String? = null): String? =
         listOfNotNull(
-            rangoDeTemporada(empieza, termina),
+            rangoDeTemporada(empieza, termina, zona),
             sede?.takeIf { it.isNotBlank() && !nombre.contains(it, ignoreCase = true) },
         ).joinToString(" · ").ifEmpty { null }
 

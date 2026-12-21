@@ -25,7 +25,14 @@ const val ABONOS_CANTIDAD_MAX = 10
 /** Cada cuánto se vuelve a preguntar si el banco ya acreditó el pago (igual que la web: 4 s). */
 const val ABONOS_SONDEO_MS = 4_000L
 
-data class AbonoEvento(val slug: String?, val titulo: String, val empieza: String?, val imagen: String?)
+data class AbonoEvento(
+    val slug: String?,
+    val titulo: String,
+    val empieza: String?,
+    val imagen: String?,
+    /** `timezone` (IANA) del evento; si no la trae, la del recinto del abono. Null = Ciudad de México. */
+    val zona: String? = null,
+)
 
 data class Abono(
     val id: String,
@@ -44,6 +51,8 @@ data class Abono(
     val agotado: Boolean,
     val numEventos: Int,
     val eventos: List<AbonoEvento>,
+    /** `venue.timezone` (IANA): el día en que empieza y termina la temporada es el de su recinto. Null = Ciudad de México. */
+    val zona: String? = null,
 )
 
 data class CatalogoAbonos(val organizacion: String?, val abonos: List<Abono>)
@@ -184,17 +193,17 @@ fun textoCantidadAbonos(n: Int): String = if (n == 1) "1 abono" else "$n abonos"
 
 private val LOCALE_MX: Locale = Locale.forLanguageTag("es-MX")
 
-private fun fechaConAnio(iso: String?): String? {
+private fun fechaConAnio(iso: String?, zona: String? = null): String? {
     val ms = FormatoEquipo.parseInstante(iso) ?: return null
     val f = SimpleDateFormat("d MMM yyyy", LOCALE_MX)
-    f.timeZone = TimeZone.getTimeZone("America/Mexico_City")
+    f.timeZone = ZonaDelEvento.zona(zona)
     return f.format(ms).replace(".", "")
 }
 
-/** «15 dic 2026 al 30 jun 2027»; null si el API no trae las dos fechas. */
-fun rangoDeTemporada(empieza: String?, termina: String?): String? {
-    val a = fechaConAnio(empieza) ?: return null
-    val b = fechaConAnio(termina) ?: return null
+/** «15 dic 2026 al 30 jun 2027» (los días de la zona del recinto; sin ella, Ciudad de México); null si el API no trae las dos fechas. */
+fun rangoDeTemporada(empieza: String?, termina: String?, zona: String? = null): String? {
+    val a = fechaConAnio(empieza, zona) ?: return null
+    val b = fechaConAnio(termina, zona) ?: return null
     return "$a al $b"
 }
 
@@ -235,6 +244,8 @@ fun parseCatalogoAbonos(raw: String): CatalogoAbonos {
         val p = arr.optJSONObject(i) ?: return@mapNotNull null
         val id = p.optStringOrNull("id") ?: return@mapNotNull null
         val evs = p.optJSONArray("events")
+        // La zona del recinto del abono: la de cada evento que no traiga la suya.
+        val zonaDelRecinto = p.optJSONObject("venue")?.optStringOrNull("timezone")
         val eventos = if (evs == null) emptyList() else (0 until evs.length()).mapNotNull { j ->
             val e = evs.optJSONObject(j) ?: return@mapNotNull null
             AbonoEvento(
@@ -242,6 +253,7 @@ fun parseCatalogoAbonos(raw: String): CatalogoAbonos {
                 titulo = e.optStringOrNull("title") ?: return@mapNotNull null,
                 empieza = e.optStringOrNull("startsAt"),
                 imagen = e.optStringOrNull("image"),
+                zona = e.optStringOrNull("timezone") ?: zonaDelRecinto,
             )
         }
         Abono(
@@ -259,6 +271,7 @@ fun parseCatalogoAbonos(raw: String): CatalogoAbonos {
             agotado = p.optBoolean("soldOut", false),
             numEventos = if (p.has("eventCount") && !p.isNull("eventCount")) p.optInt("eventCount") else eventos.size,
             eventos = eventos,
+            zona = zonaDelRecinto,
         )
     }
     return CatalogoAbonos(

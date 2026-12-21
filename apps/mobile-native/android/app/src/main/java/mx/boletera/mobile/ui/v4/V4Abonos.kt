@@ -293,7 +293,7 @@ private fun V4TarjetaDeAbono(a: Abono, nombre: String, elegido: Boolean, onClick
                     }
                 }
             }
-            V4AbonosLogica.lineaDeFechas(a.empieza, a.termina, a.sede, nombre)?.let {
+            V4AbonosLogica.lineaDeFechas(a.empieza, a.termina, a.sede, nombre, a.zona)?.let {
                 Text(it, color = c.tx2, style = V4Letra.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal))
             }
             a.descripcion?.takeIf { it.isNotBlank() }?.let {
@@ -381,7 +381,7 @@ private fun V4DetalleDeAbono(a: Abono) {
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(e.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            V4InicioBoletoLogica.fechaYHora(e.empieza).takeIf { it.isNotEmpty() }?.let {
+                            V4InicioBoletoLogica.fechaYHoraEn(e.empieza, e.zona).takeIf { it.isNotEmpty() }?.let {
                                 Text(it, color = c.tx2, style = V4Letra.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal))
                             }
                         }

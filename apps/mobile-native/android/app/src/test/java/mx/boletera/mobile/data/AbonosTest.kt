@@ -258,6 +258,41 @@ class AbonosTest {
     }
 
     @Test
+    fun laHoraDeCadaEventoDelAbonoEsLaDeSuRecinto() {
+        val crudo = """
+            {"organization":{"name":"Demo"},"passes":[
+              {"id":"p1","name":"Abono Cancún","seasonLabel":"2027","startsAt":"2026-12-15T05:30:00.000Z","endsAt":"2027-01-10T18:00:00.000Z",
+               "price":"1000","currency":"MXN","venue":{"name":"Foro Caribe","city":"Cancún","timezone":"America/Cancun"},"eventCount":3,
+               "events":[{"slug":"a","title":"Con zona propia","startsAt":"2026-12-16T02:00:00.000Z","timezone":"America/Tijuana"},
+                         {"slug":"b","title":"Sin zona propia","startsAt":"2026-12-17T02:00:00.000Z"}]},
+              {"id":"p2","name":"Abono sin sede","price":"500","currency":"MXN","venue":null,"eventCount":1,
+               "events":[{"slug":"c","title":"Sin nada","startsAt":"2026-12-17T02:00:00.000Z","timezone":null}]}
+            ]}
+        """.trimIndent()
+        val abonos = parseCatalogoAbonos(crudo).abonos
+        // El evento usa su propia zona; si no la trae, la del recinto del abono.
+        assertEquals("America/Cancun", abonos[0].zona)
+        assertEquals("America/Tijuana", abonos[0].eventos[0].zona)
+        assertEquals("America/Cancun", abonos[0].eventos[1].zona)
+        // Sin zona en ningún lado: nulo de verdad (= Ciudad de México), no el texto «null».
+        assertNull(abonos[1].zona)
+        assertNull(abonos[1].eventos[0].zona)
+    }
+
+    @Test
+    fun elRangoDeLaTemporadaCuentaLosDiasEnLaZonaDelRecinto() {
+        // 05:30 UTC: en Ciudad de México todavía es el 14 (23:30); en Cancún (UTC−5) ya es el 15 (00:30).
+        val ini = "2026-12-15T05:30:00.000Z"
+        val fin = "2027-01-10T18:00:00.000Z"
+        assertEquals("14 dic 2026 al 10 ene 2027", rangoDeTemporada(ini, fin))
+        assertEquals("14 dic 2026 al 10 ene 2027", rangoDeTemporada(ini, fin, null))
+        assertEquals("14 dic 2026 al 10 ene 2027", rangoDeTemporada(ini, fin, "Zona/Inventada"))
+        assertEquals("15 dic 2026 al 10 ene 2027", rangoDeTemporada(ini, fin, "America/Cancun"))
+        // La fecha de una compra sigue siendo la de Ciudad de México.
+        assertEquals("14 dic 2026", fechaDeCompraAbono(ini))
+    }
+
+    @Test
     fun laCantidadSeDiceEnSingularYPlural() {
         assertEquals("1 abono", textoCantidadAbonos(1))
         assertEquals("2 abonos", textoCantidadAbonos(2))
