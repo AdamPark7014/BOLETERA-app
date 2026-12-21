@@ -116,6 +116,9 @@ struct ReclamoEsperaView: View {
         }
         .environment(\.cerrarHojaCompra, { cerrar() })
         .presentationDragIndicator(.visible)
+        // La hoja abre a ~80 % de la pantalla (y se puede subir): con «Comprar ahora» fijo abajo, a pantalla completa quedaban ~300 pt de
+        // negro entre el texto y el botón (captura espera-aviso).
+        .presentationDetents([.fraction(0.8), .large])
         .task { await modelo.cargar(token: token, api: sesion.comprador) }
         // La cuenta atrás arranca cuando hay liga cargada, también si se cargó con «Reintentar» o al jalar.
         .task(id: modelo.estado.valor != nil) { await modelo.correrReloj() }

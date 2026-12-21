@@ -247,7 +247,11 @@ struct AbonosView: View {
     @ViewBuilder
     private var detalleYOpciones: some View {
         if let elegido = modelo.elegido {
-            AbonoDetalleTarjeta(abono: elegido)
+            // Con un solo abono a la venta su tarjeta de arriba ya dice el nombre: no se repite como título del detalle (captura a-la-venta).
+            AbonoDetalleTarjeta(
+                abono: elegido,
+                conNombre: modelo.abonos.count > 1 || (elegido.beneficios.isEmpty && elegido.eventos.isEmpty)
+            )
             AbonosOpciones(modelo: modelo)
         }
     }
@@ -404,13 +408,17 @@ struct AbonoDetalleTarjeta: View {
     @Environment(\.piel) private var piel
 
     let abono: Abono
+    /// El nombre del abono como título del detalle (con varios abonos a la venta); sin él, el detalle sigue a la tarjeta elegida.
+    var conNombre = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(abono.nombre)
-                .font(Tipo.subtitulo)
-                .foregroundStyle(piel.tinta)
-                .accessibilityAddTraits(.isHeader)
+            if conNombre {
+                Text(abono.nombre)
+                    .font(Tipo.subtitulo)
+                    .foregroundStyle(piel.tinta)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if !abono.beneficios.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     EtiquetaDeSeccionAbono(texto: "Incluye")

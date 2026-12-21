@@ -222,9 +222,10 @@ struct BuscarView: View {
                 VStack(alignment: .leading, spacing: Esp.m) {
                     // Sin título «BUSCAR»: la barra de búsqueda de arriba ya lo dice (COMP-R3-05). Solo la pista, y solo en reposo.
                     if modelo.fase == .reposo && !escribiendo {
+                        // Un renglón de ayuda que se lee: letra de cuerpo y tinta secundaria del sistema (antes gris diminuto, captura buscar).
                         Text("Escribe como hablas: «rock este fin en CDMX, menos de $800»")
-                            .font(Tipo.secundario)
-                            .foregroundStyle(piel.tintaSuave)
+                            .btRol(BtLetra.callout)
+                            .foregroundStyle(piel.bt.text2)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
