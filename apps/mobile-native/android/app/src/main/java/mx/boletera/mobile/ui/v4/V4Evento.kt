@@ -1022,9 +1022,10 @@ private fun V4FichaAncha(
                 V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver, Modifier.align(Alignment.TopStart).padding(12.dp), sobreArte = true)
             }
         }
-        val plano: @Composable (Modifier, Boolean) -> Unit = { m, conFranja ->
+        val plano: @Composable (Modifier, Boolean, Dp?) -> Unit = { m, conFranja, altoDelPlano ->
             V4PlanoGrande(
                 modifier = m,
+                altoDelPlano = altoDelPlano,
                 hay3D = hay3D,
                 en3D = en3D,
                 onEn3D = onEn3D,
@@ -1068,7 +1069,7 @@ private fun V4FichaAncha(
                         nombre()
                         fechas()
                         V4CuandoYDonde(event, ahora, onCalendario, onComoLlegar, seguirRecinto, enFila = true)
-                        if (hayVentaEspecial) venta() else plano(Modifier.fillMaxWidth().height(if (letraGrande()) 640.dp else 560.dp), true)
+                        if (hayVentaEspecial) venta() else plano(Modifier.fillMaxWidth(), true, if (letraGrande()) 480.dp else 400.dp)
                         extras()
                         Spacer(Modifier.height(with(densidad) { altoBarraPx.toDp() } + 16.dp))
                     }
@@ -1102,7 +1103,7 @@ private fun V4FichaAncha(
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Box(Modifier.weight(pesoCartel).fillMaxHeight().navigationBarsPadding().padding(bottom = 12.dp)) {
-                    if (cartelALaIzquierda) cartel(Modifier.fillMaxSize()) else plano(Modifier.fillMaxSize(), false)
+                    if (cartelALaIzquierda) cartel(Modifier.fillMaxSize()) else plano(Modifier.fillMaxSize(), false, null)
                 }
                 Column(Modifier.weight(1f - pesoCartel).fillMaxHeight()) {
                     Column(
@@ -1169,6 +1170,8 @@ private fun V4PlanoGrande(
     vista3D: (@Composable (alto: Dp) -> Unit)?,
     franja: List<V4NivelDePrecio>,
     onElegirLugares: () -> Unit,
+    /** Con alto fijo (tableta vertical, dentro de la página que se desplaza) el recinto mide eso; sin él, llena lo que deja la tarjeta. */
+    altoDelPlano: Dp? = null,
 ) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
@@ -1207,7 +1210,7 @@ private fun V4PlanoGrande(
                 Text("Mapa completo", color = tinte.ev, style = V4Letra.LabelStrong, maxLines = 1)
             }
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(if (altoDelPlano != null) Modifier.fillMaxWidth().height(altoDelPlano) else Modifier.weight(1f).fillMaxWidth()) {
             val alto = maxHeight
             if (vista3D != null) {
                 vista3D(alto)

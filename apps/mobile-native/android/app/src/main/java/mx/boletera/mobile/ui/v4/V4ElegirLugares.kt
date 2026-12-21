@@ -775,6 +775,47 @@ private fun ColumnScope.V4HojaConZona(
     val precioGrande = if (eligeAsientos) z.total / cantidad else z.total
     val precioNota = if (eligeAsientos) "c/u · cargos e IVA" else "${FormatoEquipo.boletos(cantidad)} · cargos e IVA"
 
+    // Los tres enlaces bajo «Elegir asientos». Con letra grande o con el teléfono acostado (poca altura) van DENTRO de la parte que se
+    // desplaza: fijos abajo se comían la hoja, el nombre, el precio y el contador de boletos quedaban sin sitio o cortados tras el botón.
+    val enlacesDentro = grande || LocalConfiguration.current.screenHeightDp < 500
+    val enlacesDeLugar: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .clickable(enabled = !cargando, role = Role.Button, onClick = onAccesible)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    V4Icono(V4Gl.Wheelchair, tinte.ev, tam = 20.dp)
+                    Text("Necesito un lugar accesible", color = tinte.ev, style = V4Letra.Strong, textAlign = TextAlign.Center)
+                }
+            }
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .clickable(enabled = !cargando, role = Role.Button, onClick = { onComprar(true) })
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    V4Icono(V4Gl.SparkleFill, tinte.ev, tam = 18.dp)
+                    Text(
+                        if (z.cantidad == 1) "Mejor lugar disponible" else "Mejor lugar · ${z.cantidad} juntos",
+                        color = tinte.ev,
+                        style = V4Letra.Strong,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .clickable(enabled = !cargando, role = Role.Button, onClick = { onComprar(false) })
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Lugar libre en la zona", color = c.tx3, style = V4Letra.LabelStrong, textAlign = TextAlign.Center) }
+        }
+    }
+
     // La información se desplaza si no cabe (letra grande); el botón de abajo no se mueve nunca.
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         val bloqueNombre: @Composable (Modifier) -> Unit = { m ->
@@ -877,6 +918,10 @@ private fun ColumnScope.V4HojaConZona(
         fraseSegura(error, "apartar tus lugares")?.let {
             Text(it, color = c.bad, style = V4Letra.Label, modifier = Modifier.padding(top = 12.dp))
         }
+        if (eligeAsientos && enlacesDentro) {
+            Spacer(Modifier.height(8.dp))
+            enlacesDeLugar()
+        }
     }
 
     Spacer(Modifier.height(14.dp))
@@ -889,45 +934,11 @@ private fun ColumnScope.V4HojaConZona(
         onClick = { if (eligeAsientos) onVerAsientos() else onComprar(mejorLugar) },
         habilitado = !cargando,
     )
-    if (eligeAsientos) {
+    if (eligeAsientos && !enlacesDentro) {
         // La compra sin elegir asiento: el sistema asigna. Texto, no otro botón principal (la maqueta lleva una sola salida).
         // Una acción por renglón y 12 dp de aire bajo el botón negro: en dos columnas se partían en dos líneas y lo tocaban.
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
-                    .clickable(enabled = !cargando, role = Role.Button, onClick = onAccesible)
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    V4Icono(V4Gl.Wheelchair, tinte.ev, tam = 20.dp)
-                    Text("Necesito un lugar accesible", color = tinte.ev, style = V4Letra.Strong, textAlign = TextAlign.Center)
-                }
-            }
-            Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
-                    .clickable(enabled = !cargando, role = Role.Button, onClick = { onComprar(true) })
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    V4Icono(V4Gl.SparkleFill, tinte.ev, tam = 18.dp)
-                    Text(
-                        if (z.cantidad == 1) "Mejor lugar disponible" else "Mejor lugar · ${z.cantidad} juntos",
-                        color = tinte.ev,
-                        style = V4Letra.Strong,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
-                    .clickable(enabled = !cargando, role = Role.Button, onClick = { onComprar(false) })
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("Lugar libre en la zona", color = c.tx3, style = V4Letra.LabelStrong, textAlign = TextAlign.Center) }
-        }
+        enlacesDeLugar()
     }
 }
 

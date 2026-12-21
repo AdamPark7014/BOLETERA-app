@@ -284,8 +284,10 @@ def lugares_especiales(p: Pantalla, pre: str = "") -> None:
     p.tocar_si_hay("Plano", exacto=True, ymax=0.6)
     time.sleep(1.5)
     p.esperar(["Acercar el mapa", "Mapa del recinto"], t=60)
-    if not p.tocar("Ver todas las zonas", t=10):
-        raise RuntimeError("no vi «Ver todas las zonas»")
+    # En tableta horizontal la lista de zonas ya está a la vista al lado del mapa: no hay botón que abrir.
+    p.volcar()
+    p.tocar_si_hay("Ver todas las zonas")
+    time.sleep(1)
     fila = p.buscar_bajando("Mezanine", exacto=True, campo="text", max_pasos=4)
     if fila is None:
         raise RuntimeError("no apareció la zona «Mezanine» (¿la semilla de CI no la trae?)")
@@ -444,6 +446,9 @@ def comprador(p: Pantalla) -> None:
         # ¿La ficha trae su propia escena 3D? La sonda dice si hay un WebView y si dibuja (si no hay, solo lo anota).
         time.sleep(3)
         sonda_3d(p, "ficha-3d")
+        # Teléfono acostado: la ficha se desplaza en la columna de la derecha, no sobre el cartel.
+        if os.environ.get("PANTALLA") == "telefono-h":
+            p.x_scroll = 0.72
         p.bajar(0.5)
         # La ficha abre el recinto en 3D si lo tiene (con el plano de relleno mientras llega el primer cuadro): para esta captura
         # se pide el plano, que no depende de la velocidad del emulador. El 3D tiene su paso aparte («ficha-3d»).
@@ -454,6 +459,7 @@ def comprador(p: Pantalla) -> None:
         p.al_final()
         p.captura("ficha-abajo", ["Imagen:", "Cómo llegar", "Añadir al calendario", "reventa", "Taquilla", "Con"], t=12)
         p.al_inicio()
+        p.x_scroll = None
 
     with Paso(p, "plano", lambda: (p.atras(), p.atras())):
         if not p.tocar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15):
@@ -554,19 +560,27 @@ def comprador(p: Pantalla) -> None:
         volver_al_inicio(p, "comprador")
         abrir_evento_por_busqueda(p, "concierto", "Concierto de Prueba 2026")
         p.esperar(["Concierto de Prueba 2026"], t=30)
+        if os.environ.get("PANTALLA") == "telefono-h":
+            p.x_scroll = 0.72
         p.buscar_bajando(["Elige tu zona", "Elige una zona"], max_pasos=5)  # con letra grande queda debajo del doblez
         p.captura("ficha-sin-mapa", ["Elige tu zona", "Elige una zona"], t=15, extra_espera=1.5)
         p.volcar()
-        fila = p.buscar("General", ymin=0.2, ymax=0.95) or p.buscar("VIP", ymin=0.2, ymax=0.95)
+        # Con letra grande la barra «Elige una zona» ocupa hasta un tercio de la pantalla: una fila bajo la barra no se puede tocar.
+        fila = p.buscar("General", ymin=0.2, ymax=0.7) or p.buscar("VIP", ymin=0.2, ymax=0.7)
         if not fila:
             p.bajar(0.4)
             p.volcar()
+            fila = p.buscar("General", ymin=0.2, ymax=0.7) or p.buscar("VIP", ymin=0.2, ymax=0.7)
+        if not fila:  # teléfono acostado: la lista de zonas puede quedar más abajo y la barra no la tapa
             fila = p.buscar("General", ymin=0.2, ymax=0.95) or p.buscar("VIP", ymin=0.2, ymax=0.95)
         if fila:
             p.tocar_nodo(fila[0])
             time.sleep(1)
             p.captura("zona-general-elegida", ["Tus boletos", "Elige tu zona"], t=15)
             p.bajar(0.45)  # «Tus boletos» y «¿Dónde te sientas?» quedan debajo de la lista de zonas
+            p.volcar()
+            if not p.hay(["¿Dónde te sientas?"]):
+                p.bajar(0.45)  # letra grande: una pantalla más
             p.captura("zona-general-cantidad", ["¿Dónde te sientas?", "Cantidad"], t=15)
             p.volcar()
             if p.tocar_si_hay("Ver desglose"):
@@ -577,6 +591,7 @@ def comprador(p: Pantalla) -> None:
         else:
             p.omitir("zona-general-cantidad", "no vi la fila «General» ni «VIP»", p.pantallazo())
             p.omitir("zona-general-desglose", "no se eligió zona", p.pantallazo())
+        p.x_scroll = None
         p.atras()
 
     # Maquetas 86 y 87: un evento AGOTADO («Clásico de prueba»): «Agotado» con «Lista de espera» y, al tocarlo, «Te apuntamos a la lista de espera».
