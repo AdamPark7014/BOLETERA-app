@@ -417,6 +417,16 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
   oscuro) se sube la exposición hasta ×1.2 con el mismo factor en los tres canales, y se descarta si quema canales o
   cambia el tono de piel. `source.jpg` conserva siempre el original.
 
+- **Cómo se ubican las cabezas**: a la IA se le manda la foto con una regla (bandas con 10…90 y cuadrícula cada 10 %) y
+  se le pide medir cada cara contra ella; con regla el error típico bajó de ~0.07 a ~0.03 del ancho y las respuestas
+  dejaron de variar entre corridas. Aun así los recortes de grupo guardan holgura (0.06 del ancho) y un corte de
+  cabeza pesa más que la holgura.
+- **Eventos que ya existían** (sin `artwork`): `pnpm --filter api art:backfill` (desde `apps/api`: `pnpm art:backfill`).
+  Sin opciones solo MIRA (`--dry-run`) y lista qué haría; con `--apply` genera uno por uno con pausa de 4 s (las
+  fuentes abiertas limitan las peticiones). Opciones: `--org <id>`, `--limit <n>`, `--artists`, `--all-status`
+  (por omisión se saltan eventos terminados o cancelados), `--pause-ms <ms>`. Respeta la imagen que el promotor puso
+  por su cuenta. Se puede repetir sin riesgo: lo que ya tiene arte no se toca. No se ha corrido en producción.
+
 ## 12. Panel (con sesión de PROMOTER, ADMIN o SUPER_ADMIN)
 
 Estas rutas devuelven el `artwork` guardado completo (con `offered` y `inputKey`), no el público.

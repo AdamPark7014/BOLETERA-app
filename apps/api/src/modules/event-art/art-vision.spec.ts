@@ -1,4 +1,11 @@
-import { attentionFocal, focalFrom, headsFrom, interpretVision, sanitizeBox } from './art-vision';
+import {
+  attentionFocal,
+  focalFrom,
+  headsFrom,
+  interpretVision,
+  sanitizeBox,
+  withRuler,
+} from './art-vision';
 
 import sharp from 'sharp';
 
@@ -121,5 +128,35 @@ describe('art-vision', () => {
     const solo = interpretVision({ ...base, faces: [{ x: 0.4, y: 0.1, w: 0.2, h: 0.2 }] });
     expect(solo.focal.faces).toBeUndefined();
     expect(interpretVision({ ...base }).focal.faces).toBeUndefined();
+  });
+
+  it('la regla agrega bandas con números y una cuadrícula, y deja la foto en su sitio', async () => {
+    const photo = await sharp({
+      create: { width: 400, height: 300, channels: 3, background: '#203040' },
+    })
+      .jpeg({ quality: 95 })
+      .toBuffer();
+    const ruled = await withRuler(photo, 400, 300);
+    const meta = await sharp(ruled).metadata();
+    expect(meta.width).toBe(400 + 38);
+    expect(meta.height).toBe(300 + 26);
+    const { data, info } = await sharp(ruled).raw().toBuffer({ resolveWithObject: true });
+    const px = (x: number, y: number) => {
+      const i = (y * info.width + x) * info.channels;
+      return [data[i], data[i + 1], data[i + 2]];
+    };
+    // Sobre la línea del 50 % (x = 38 + 200) hay amarillo; entre líneas el color de la foto sigue igual.
+    const [r, g, b] = px(38 + 200, 26 + 20);
+    expect(r).toBeGreaterThan(120);
+    expect(g).toBeGreaterThan(110);
+    expect(b).toBeLessThan(120);
+    const [r2, g2, b2] = px(38 + 20, 26 + 20);
+    expect(Math.abs(r2 - 0x20) + Math.abs(g2 - 0x30) + Math.abs(b2 - 0x40)).toBeLessThan(24);
+    // La banda de arriba tiene números (píxeles claros), y el rincón sin nada es negro.
+    let bright = 0;
+    for (let x = 38; x < info.width; x++)
+      for (let y = 0; y < 26; y++) if (px(x, y)[0] > 150) bright++;
+    expect(bright).toBeGreaterThan(80);
+    expect(px(3, 3)).toEqual([0, 0, 0]);
   });
 });

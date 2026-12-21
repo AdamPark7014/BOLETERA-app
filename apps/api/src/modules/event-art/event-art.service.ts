@@ -45,7 +45,7 @@ export type BuildResult = { artwork: Artwork | null; notes: string[] };
 
 type EventRow = NonNullable<Awaited<ReturnType<EventArtService['loadEvent']>>>;
 
-function isOurs(
+export function isOurs(
   image: string | null | undefined,
   meta: Record<string, unknown>,
   hasArtwork: boolean

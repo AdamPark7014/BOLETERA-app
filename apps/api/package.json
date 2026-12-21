@@ -16,6 +16,7 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "art:backfill": "node -r ts-node/register/transpile-only src/modules/event-art/art-backfill.cli.ts",
     "db:generate": "prisma generate"
   },
   "jest": {
