@@ -70,8 +70,11 @@ function calendarioHref(p: {
 const mapsHref = (partes: (string | null | undefined)[]) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(partes.filter(Boolean).join(', '))}`;
 
-/** Monta algo pesado solo cuando su caja está por entrar en pantalla (el mini plano de un recinto grande). */
-function useCercaDePantalla<T extends HTMLElement>(margen = '320px') {
+/**
+ * Monta algo pesado cuando su caja está por entrar en pantalla (el mini plano de un recinto grande) o, si nadie ha
+ * bajado hasta ahí, un rato después de abrir la página: un hueco con «Cargando…» a media ficha no sirve a nadie.
+ */
+function useCercaDePantalla<T extends HTMLElement>(margen = '320px', esperaMs = 2500) {
   const ref = useRef<T>(null);
   const [cerca, setCerca] = useState(false);
   useEffect(() => {
@@ -91,8 +94,12 @@ function useCercaDePantalla<T extends HTMLElement>(margen = '320px') {
       { rootMargin: margen }
     );
     io.observe(el);
-    return () => io.disconnect();
-  }, [cerca, margen]);
+    const espera = window.setTimeout(() => setCerca(true), esperaMs);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(espera);
+    };
+  }, [cerca, margen, esperaMs]);
   return [ref, cerca] as const;
 }
 
@@ -309,17 +316,19 @@ export function EventFicha(p: EventFichaProps) {
           <div className={f.fondo} aria-hidden="true" />
           {tieneArte ? (
             <div className={f.placa}>
-              <ArteEvento
-                arte={arte}
-                variante="web"
-                varianteTelefono="poster"
-                respaldo={respaldo}
-                alt={title}
-                prioridad
-                sizes="(max-width: 720px) 100vw, (min-width: 2200px) 1400px, 58vw"
-                sizesRespaldo="(max-width: 720px) 240vw, (max-width: 900px) 150vw, (min-width: 2000px) 2400px, 95vw"
-                className={f.placaImg}
-              />
+              <div className={f.placaFoto}>
+                <ArteEvento
+                  arte={arte}
+                  variante="web"
+                  varianteTelefono="poster"
+                  respaldo={respaldo}
+                  alt={title}
+                  prioridad
+                  sizes="(max-width: 720px) 100vw, (min-width: 2200px) 1400px, 58vw"
+                  sizesRespaldo="(max-width: 720px) 240vw, (max-width: 900px) 150vw, (min-width: 2000px) 2400px, 95vw"
+                  className={f.placaImg}
+                />
+              </div>
             </div>
           ) : null}
           <i className={f.velo} aria-hidden="true" />

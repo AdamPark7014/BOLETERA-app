@@ -36,7 +36,8 @@
   min-width: 0;
 
   h1 {
-    font: 800 40px / 1 var(--tv-f-d);
+    // Escala de títulos del sitio (--bt-h1): el mismo tamaño que el h1 de la ficha del evento.
+    font: 800 var(--bt-h1) / 1 var(--tv-f-d);
     font-stretch: 112%;
     letter-spacing: -0.05em;
   }
@@ -50,13 +51,13 @@
 
 .pasos {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
 
   li {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-height: 44px;
     padding: 0 20px 0 8px;
     border: 1px solid var(--tv-line);
@@ -121,8 +122,8 @@
 }
 
 .turno {
-  margin-bottom: 14px;
-  padding: 12px 18px;
+  margin-bottom: 16px;
+  padding: 12px 20px;
   border-radius: 16px;
   background: var(--tv-ok-soft);
   color: var(--tv-ok);
@@ -133,7 +134,7 @@
 .mapa {
   position: relative;
   min-width: 0;
-  padding: 22px 24px 24px;
+  padding: 24px 24px 24px;
   border-radius: var(--tv-r6);
   background: radial-gradient(
     110% 120% at 70% 22%,
@@ -167,7 +168,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
 }
 
 .seg {
@@ -184,29 +185,17 @@
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 22px;
+    padding: 0 24px;
     border-radius: 20px;
     color: rgb(255 255 255 / 78%);
     font: 600 16px / 1 var(--tv-f-u);
     transition:
       color 0.25s,
+      background-color 0.25s,
       transform 0.2s var(--tv-ease);
 
-    // El relleno del botón elegido es una pieza detrás del texto: elegir una vista no es la acción principal de la pantalla.
-    &::before {
-      content: '';
-      position: absolute;
-      z-index: -1;
-      inset: 0;
-      border-radius: inherit;
-      background: var(--tv-champ);
-      opacity: 0;
-      transition:
-        opacity 0.25s,
-        filter 0.25s;
-    }
-
     &:hover {
+      background-color: rgb(255 255 255 / 10%);
       color: #fff;
     }
 
@@ -214,15 +203,13 @@
       transform: scale(0.97);
     }
 
+    // Elegir una vista no es la acción principal de la pantalla: el relleno es un crema claro, no el champaña de los botones.
     &[aria-pressed='true'] {
+      background-color: #f2e4c9;
       color: #0b0b0d;
 
-      &::before {
-        opacity: 1;
-      }
-
-      &:hover::before {
-        filter: brightness(1.06);
+      &:hover {
+        background-color: #f6ebd5;
       }
     }
   }
@@ -236,6 +223,27 @@
   min-height: 280px;
 }
 
+// El visor 3D toma los controles del plano: píldoras en champaña sobre vidrio oscuro. El paquete deja sus colores en
+// variables (`--glass`, `--line`, `--gold`…); aquí solo se les da valor.
+.escena[data-vista='3d'] {
+  --r-s: 22px;
+  --glass: rgb(255 255 255 / 8%);
+  --line: rgb(255 255 255 / 18%);
+  --line-strong: rgb(255 255 255 / 34%);
+  --text: #fff;
+  --text-secondary: #e4e4ea;
+  --text-disabled: #8d8d99;
+  --ink-overlay: rgb(243 226 191 / 26%);
+  --gold: #f3e2bf;
+  --focus: #f3e2bf;
+  --body-sm: 650 15px / 1.2 var(--tv-f-u);
+
+  [role='toolbar'] button {
+    min-height: 44px;
+    padding: 0 20px;
+  }
+}
+
 .cargando {
   display: grid;
   place-items: center;
@@ -245,7 +253,7 @@
 
 .zonaHero {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   align-content: center;
   justify-items: start;
   min-height: 280px;
@@ -267,7 +275,7 @@
 }
 
 .aviso3d {
-  margin-top: 10px;
+  margin-top: 12px;
   color: rgb(255 255 255 / 78%);
   font-size: 14px;
 }
@@ -276,15 +284,21 @@
 .zonas {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
-  gap: 10px;
+  gap: 12px;
+
+  // Cada tarjeta ocupa todo el alto de su fila: el precio queda abajo, alineado entre columnas.
+  > li {
+    display: flex;
+  }
 }
 
 .zb {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 4px;
   width: 100%;
   min-height: 44px;
-  padding: 14px 16px 12px;
+  padding: 16px 16px 12px;
   border: 1.5px solid rgb(255 255 255 / 9%);
   border-radius: 20px;
   background: rgb(255 255 255 / 5%);
@@ -312,7 +326,8 @@
   }
 
   b {
-    margin-top: 2px;
+    margin-top: auto;
+    padding-top: 2px;
     font: 800 24px / 1.1 var(--tv-f-d);
     font-stretch: 108%;
     letter-spacing: -0.04em;
@@ -327,7 +342,7 @@
 .zbNom {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   font: 650 16px / 1.2 var(--tv-f-u);
 
@@ -354,12 +369,16 @@
   padding: 12px;
   border: 1px dashed rgb(255 255 255 / 18%);
   border-radius: 20px;
+
+  > div {
+    display: flex;
+  }
 }
 
 .leyenda {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 24px;
+  gap: 8px 24px;
   margin-top: 16px;
   color: rgb(255 255 255 / 78%);
   font-size: 14px;
@@ -377,8 +396,10 @@
   }
 }
 
-.lgLibre {
-  background: linear-gradient(90deg, #6aa8ff, #3b6fd0);
+.leyenda .lgLibre {
+  // El color lo pone la página según el modo (colores de las zonas en Precio, champaña en Ocupación).
+  width: 30px;
+  background: var(--tv-champ);
 }
 
 .lgOcupado {
@@ -439,7 +460,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 20px 22px;
+  padding: 20px 24px;
   border: 1px solid var(--tv-line);
   border-radius: var(--tv-r5);
   background: var(--tv-card);
@@ -467,7 +488,7 @@
 .selZona {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 
   h2 {
     font: 800 32px / 1 var(--tv-f-d);
@@ -476,7 +497,7 @@
   }
 
   p {
-    margin-top: 6px;
+    margin-top: 8px;
     color: var(--tv-t2);
     font-size: 16px;
   }
@@ -495,7 +516,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 18px 0 6px;
+  margin: 20px 0 8px;
 }
 
 .chip {
@@ -503,7 +524,7 @@
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  padding: 0 10px 0 14px;
+  padding: 0 12px 0 16px;
   border-radius: 24px;
   background: var(--tv-sunk);
   font: 650 16px / 1 var(--tv-f-u);
@@ -599,7 +620,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 
   button,
   a {
@@ -690,7 +711,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px 0 22px;
+  padding: 20px 0 24px;
 
   b {
     display: block;
@@ -714,13 +735,30 @@
   // Sin total todavía: un guion tenue, no una barra negra de 40 px.
   strong[data-vacio] {
     color: var(--tv-t3);
-    font-weight: 500;
+    font-weight: 600;
   }
+}
+
+// «Continuar al pago» sin selección: se ve apagado pero se lee (el 40 % de opacidad base lo dejaba casi invisible).
+.selCta.selCta:disabled {
+  border-color: var(--tv-line2);
+  background: var(--tv-sunk);
+  color: var(--tv-t2);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.compraBtn.compraBtn:disabled {
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 14%);
+  color: rgb(255 255 255 / 78%);
+  box-shadow: none;
+  opacity: 1;
 }
 
 .vacio {
   margin-top: 16px;
-  padding: 16px 18px;
+  padding: 16px 20px;
   border-radius: 16px;
   background: var(--tv-sunk);
   color: var(--tv-t2);
@@ -735,7 +773,7 @@
 
 .codigoBtn {
   display: block;
-  margin: 14px auto 0;
+  margin: 16px auto 0;
   min-height: 44px;
   padding: 0 8px;
   color: var(--tv-t2);
@@ -767,7 +805,7 @@
 }
 
 .nota {
-  margin-top: 14px;
+  margin-top: 16px;
   color: var(--tv-t3);
   font-size: 14px;
   line-height: 1.45;
@@ -810,7 +848,7 @@
     left: 0;
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     padding: 14px 16px max(14px, env(safe-area-inset-bottom));
     border-radius: 26px 26px 0 0;
     background: rgb(11 11 13 / 92%);
@@ -872,14 +910,14 @@
     padding: 3px;
 
     button {
-      gap: 6px;
-      padding: 0 11px;
+      gap: 8px;
+      padding: 0 12px;
       font-size: 14px;
     }
   }
 
   .cab {
-    gap: 14px;
+    gap: 16px;
     padding-bottom: 20px;
   }
 
@@ -912,7 +950,7 @@
   }
 
   .mapa {
-    padding: 14px 14px 16px;
+    padding: 16px 16px 16px;
     border-radius: 28px;
   }
 
@@ -922,7 +960,7 @@
   }
 
   .zb {
-    padding: 12px 14px;
+    padding: 12px 16px;
 
     b {
       font-size: 24px;
@@ -930,7 +968,7 @@
   }
 
   .sel {
-    padding: 22px 20px;
+    padding: 24px 20px;
     border-radius: 28px;
   }
 

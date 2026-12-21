@@ -13,7 +13,6 @@ import {
   useState,
 } from 'react';
 import { flushSync } from 'react-dom';
-import Image from 'next/image';
 import { formatEventDate, formatTicketAmount, formatTime } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
@@ -39,6 +38,7 @@ import t from '@/components/tienda/tienda.module.scss';
 import { Icono } from '@/components/tienda/Icono';
 import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
+import { ArteEvento as ArteImagen } from '@/components/tienda/ArteEvento';
 import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
 import { inicialesDe, lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import {
@@ -277,6 +277,13 @@ function CheckoutForm() {
   // Meses sin intereses: solo se ofrecen cuando el API los confirma; sin respuesta no se inventan planes.
   const [msiConfig, setMsiConfig] = useState<{ minTotal: number; plans: number[] } | null>(null);
   const [eventImage, setEventImage] = useState<string | null>(null);
+  /**
+   * El carrito vive en el navegador: en el servidor siempre está vacío. Sin esperar al montaje, el primer pintado era
+   * «No tienes un apartado activo» y un instante después el formulario: la página entera saltaba (CLS).
+   */
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
+  const [arte, setArte] = useState<ArteEvento | null>(null);
   const [tick, setTick] = useState(0);
 
   // ENCARGO08_MSI_FETCH
@@ -369,6 +376,7 @@ function CheckoutForm() {
         ) => {
           if (!data) return;
           setEventImage(data.image || data.bannerImage || null);
+          setArte(data.artwork ?? null);
           setTono(tonoDe(data.artwork ?? null));
           setBuyerTypes(data.buyerTypes ?? []);
           setZoneInfo(
@@ -711,6 +719,26 @@ function CheckoutForm() {
   }
 
   const backHref = cartItem?.slug ? `/events/${cartItem.slug}` : '/';
+
+  if (!montado) {
+    return (
+      <>
+        <SiteHeader compact />
+        <TiendaRaiz tono={tono}>
+          <main
+            id="contenido"
+            tabIndex={-1}
+            className={`${p.pagina} ${p.esperando}`}
+            aria-busy="true"
+          >
+            <span className={t.srOnly} role="status">
+              Cargando tu pago…
+            </span>
+          </main>
+        </TiendaRaiz>
+      </>
+    );
+  }
 
   // Sin apartado no hay nada que pagar: un estado claro con salida, nunca
   // un formulario con «Pagar $0.00».
@@ -1147,8 +1175,17 @@ function CheckoutForm() {
             <aside className={p.boletoCol} aria-label="Tu boleto">
               <div className={p.boleto}>
                 <div className={p.boletoImg}>
-                  {eventImage ? (
-                    <Image src={eventImage} alt="" fill sizes="(max-width: 1100px) 100vw, 420px" />
+                  {eventImage || arte ? (
+                    // Con `artwork`, el recorte vertical hecho para esta tarjeta; sin él, la foto de siempre pidiendo
+                    // más píxeles (una foto horizontal en un hueco de 5:4 se ampliaba y se veía borrosa).
+                    <ArteImagen
+                      arte={arte}
+                      variante="card"
+                      respaldo={eventImage}
+                      alt=""
+                      sizes="(max-width: 1100px) 100vw, 420px"
+                      sizesRespaldo="(max-width: 1100px) 250vw, 1000px"
+                    />
                   ) : (
                     <span className={p.boletoSinImg} aria-hidden="true" />
                   )}

@@ -40,3 +40,33 @@ test('hslAHex y la rampa dan hex válido', () => {
   assert.match(tonoDeRampa(212, 0.5), /^#[0-9a-f]{6}$/);
   assert.match(tonoDeRampa(38, 1, 0.42), /^#[0-9a-f]{6}$/);
 });
+
+function matizDe(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [
+    number,
+    number,
+    number,
+  ];
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  if (d === 0) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+test('las zonas se distinguen por matiz y no solo por brillo', () => {
+  const t = tonosEvento([o('a', 3090), o('b', 1674), o('c', 1116), o('d', 669.6)], 38);
+  const matices = ['b', 'c', 'd'].map((id) => matizDe(t.get(id)!));
+  for (let i = 1; i < matices.length; i++) {
+    const salto = Math.abs(matices[i]! - matices[i - 1]!);
+    assert.ok(Math.min(salto, 360 - salto) >= 15, `salto de matiz ${salto}`);
+  }
+});
+
+test('la zona más barata sigue siendo clara sobre fondo oscuro', () => {
+  const luz = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    return (Math.max(r!, g!, b!) + Math.min(r!, g!, b!)) / 2 / 255;
+  };
+  assert.ok(luz(tonoDeRampa(38, 1)) >= 0.45);
+});

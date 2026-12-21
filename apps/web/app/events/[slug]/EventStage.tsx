@@ -114,7 +114,10 @@ export function EventStage({
   // «Comprar boletos» del inicio llega con ?comprar=1 y abre directo los lugares: antes eran dos «Comprar boletos»
   // seguidos para llegar al mapa (revisión r12: «4–5 toques hasta elegir lugar»).
   useEffect(() => {
-    if (!canBuy || new URLSearchParams(window.location.search).get('comprar') !== '1') return;
+    const q = new URLSearchParams(window.location.search);
+    if (!canBuy || q.get('comprar') !== '1') return;
+    // `?vista=3d` abre los lugares ya en 3D (enlaces y capturas del recinto).
+    if (q.get('vista') === '3d') setOpen3d(true);
     setStage('zona');
   }, [canBuy]);
 

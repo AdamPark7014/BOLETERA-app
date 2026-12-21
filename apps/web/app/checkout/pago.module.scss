@@ -20,6 +20,11 @@
   --danger: var(--tv-bad);
 }
 
+// Antes de montar (el carrito vive en el navegador): ocupa la pantalla y no pinta nada, para que no haya salto al llegar el formulario.
+.esperando {
+  min-height: 100svh;
+}
+
 // ------------------------------------------------------------------ cabecera
 .cab {
   display: flex;
@@ -37,7 +42,8 @@
   min-width: 0;
 
   h1 {
-    font: 800 40px / 1 var(--tv-f-d);
+    // Escala de títulos del sitio (--bt-h1): el mismo tamaño que el h1 de la ficha del evento.
+    font: 800 var(--bt-h1) / 1 var(--tv-f-d);
     font-stretch: 112%;
     letter-spacing: -0.05em;
   }
@@ -51,13 +57,13 @@
 
 .pasos {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
 
   li {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-height: 44px;
     padding: 0 20px 0 8px;
     border: 1px solid var(--tv-line);
@@ -115,7 +121,7 @@
   align-items: center;
   gap: 12px;
   min-height: 52px;
-  padding: 0 20px 0 14px;
+  padding: 0 20px 0 16px;
   border-radius: 28px;
   background: #0b0b0d;
   color: var(--tv-champ);
@@ -151,7 +157,7 @@
 
 .aviso {
   margin-bottom: 16px;
-  padding: 14px 18px;
+  padding: 16px 20px;
   border-radius: 16px;
   background: var(--tv-warn-soft);
   color: var(--tv-warn);
@@ -164,7 +170,7 @@
   align-items: center;
   gap: 8px 16px;
   margin-bottom: 16px;
-  padding: 14px 18px;
+  padding: 16px 20px;
   border-radius: 16px;
   background: var(--tv-bad-soft);
   color: var(--tv-bad);
@@ -203,7 +209,7 @@
 }
 
 .titulo {
-  margin-bottom: 18px;
+  margin-bottom: 20px;
   font: 800 24px / 1.1 var(--tv-f-d);
   font-stretch: 108%;
   letter-spacing: -0.035em;
@@ -292,11 +298,11 @@
   input {
     min-height: 52px;
     padding: 0 16px;
-    border: 1.5px solid var(--tv-line2);
+    border: 1.5px solid var(--tv-borde-campo);
     border-radius: 16px;
     background: var(--tv-card);
     color: var(--tv-t1);
-    font: 500 16px / 1 var(--tv-f-u);
+    font: 600 16px / 1 var(--tv-f-u);
     transition: border-color 0.2s;
 
     &::placeholder {
@@ -304,7 +310,7 @@
     }
 
     &:hover {
-      border-color: var(--tv-t3);
+      border-color: var(--tv-t2);
     }
 
     &:focus-visible {
@@ -327,8 +333,8 @@
 .destino {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 12px;
+  margin-top: 20px;
   color: var(--tv-t2);
   font-size: 16px;
 
@@ -341,7 +347,7 @@
 // ------------------------------------------------------------------ método de pago
 .metodos {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .metodo {
@@ -351,29 +357,43 @@
   gap: 16px;
   width: 100%;
   min-height: 80px;
-  padding: 12px 20px 12px 14px;
+  padding: 12px 20px 12px 16px;
   border: 1.5px solid var(--tv-line);
   border-radius: 20px;
   background: var(--tv-card);
   text-align: left;
   transition:
     border-color 0.2s,
-    background 0.2s;
+    background 0.2s,
+    transform 0.15s var(--tv-ease);
 
   &:hover {
-    border-color: var(--tv-line2);
+    border-color: var(--tv-t3);
+    background: var(--tv-sunk);
+  }
+
+  &:active {
+    transform: scale(0.985);
     background: var(--tv-sunk);
   }
 
   &[aria-checked='true'] {
     border-color: var(--tv-t1);
     background: var(--tv-g50);
+
+    &:hover {
+      background: var(--tv-g100);
+    }
   }
 }
 
 :global(html[data-bt-tema='oscuro']) .metodo[aria-checked='true'] {
   border-color: var(--tv-champ);
   background: rgb(216 195 163 / 8%);
+
+  &:hover {
+    background: rgb(216 195 163 / 15%);
+  }
 }
 
 .metodoIco {
@@ -428,7 +448,7 @@
 
 .esqueleto {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 
   span {
     height: 80px;
@@ -451,7 +471,7 @@
 .nota {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   margin-top: 16px;
   color: var(--tv-t2);
   font-size: 16px;
@@ -477,21 +497,38 @@
   margin-top: 20px;
 }
 
+// Planes en renglones que se llenan: la última fila crece y no queda un plan huérfano con el resto vacío.
 .msiPlanes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
 }
 
 .msiPlan {
   display: grid;
+  flex: 1 1 140px;
   gap: 4px;
+  min-width: 0;
   min-height: 64px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1.5px solid var(--tv-line);
   border-radius: 16px;
   text-align: left;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    transform 0.15s var(--tv-ease);
+
+  &:hover {
+    border-color: var(--tv-t3);
+    background: var(--tv-sunk);
+  }
+
+  &:active {
+    transform: scale(0.985);
+    background: var(--tv-sunk);
+  }
 
   strong {
     font: 650 16px / 1.2 var(--tv-f-u);
@@ -505,19 +542,27 @@
   &[aria-pressed='true'] {
     border-color: var(--tv-t1);
     background: var(--tv-g50);
+
+    &:hover {
+      background: var(--tv-g100);
+    }
   }
 }
 
 :global(html[data-bt-tema='oscuro']) .msiPlan[aria-pressed='true'] {
   border-color: var(--tv-champ);
   background: rgb(216 195 163 / 8%);
+
+  &:hover {
+    background: rgb(216 195 163 / 15%);
+  }
 }
 
 .codigo {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 12px;
+  gap: 12px 12px;
   margin-top: 20px;
   padding-top: 20px;
   border-top: 1px dashed var(--tv-line2);
@@ -535,7 +580,7 @@
     min-width: 160px;
     min-height: 48px;
     padding: 0 16px;
-    border: 1.5px solid var(--tv-line2);
+    border: 1.5px solid var(--tv-borde-campo);
     border-radius: 16px;
     background: var(--tv-card);
     color: var(--tv-t1);
@@ -555,13 +600,13 @@
 }
 
 .ok {
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--tv-ok);
   font: 600 14px / 1.4 var(--tv-f-u);
 }
 
 .error {
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--tv-bad);
   font: 600 14px / 1.4 var(--tv-f-u);
 }
@@ -634,10 +679,13 @@
 .terminos {
   color: var(--tv-t3);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 24px;
   text-align: center;
 
+  // Cada enlace en un solo renglón: partido en dos, la caja de uno se encimaba con la del otro. Sigue siendo texto en línea
+  // (un enlace dentro de una frase no cuenta como objetivo aparte, WCAG 2.5.8).
   a {
+    white-space: nowrap;
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -647,10 +695,25 @@
   align-self: center;
   min-height: 44px;
   padding: 0 12px;
+  border-radius: 16px;
   color: var(--tv-t2);
   font: 600 16px / 1 var(--tv-f-u);
   text-decoration: underline;
   text-underline-offset: 3px;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.15s var(--tv-ease);
+
+  &:hover {
+    background: var(--tv-sunk);
+    color: var(--tv-t1);
+  }
+
+  &:active {
+    transform: scale(0.985);
+    background: var(--tv-sunk);
+  }
 }
 
 // ------------------------------------------------------------------ boleto
@@ -673,8 +736,12 @@
   background: #0b0b0d;
 
   img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    object-position: 50% 20%;
+    object-position: var(--pos-g, 50% 20%);
   }
 }
 
@@ -691,7 +758,7 @@
 }
 
 .boletoCuerpo {
-  padding: 24px 28px 22px;
+  padding: 24px 28px 24px;
 
   h3 {
     font: 800 24px / 1.1 var(--tv-f-d);
@@ -703,7 +770,7 @@
 .boletoDatos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 14px 18px;
+  gap: 16px 20px;
   margin-top: 16px;
 
   // Zona y asientos ocupan el renglón completo: nombres largos sin partirse en la etiqueta.
@@ -726,7 +793,7 @@
 }
 
 .boletoNota {
-  margin-top: 14px;
+  margin-top: 16px;
   color: var(--tv-t2);
   font-size: 14px;
 }
@@ -734,7 +801,7 @@
 .corte {
   position: relative;
   height: 0;
-  margin: 0 22px;
+  margin: 0 24px;
   border-top: 2px dashed var(--tv-line2);
 
   &::before,
@@ -760,7 +827,7 @@
 .boletoPie {
   display: grid;
   gap: 16px;
-  padding: 22px 28px 26px;
+  padding: 24px 28px 28px;
 
   p {
     display: flex;
@@ -856,7 +923,7 @@
   }
 
   .cab {
-    gap: 12px 14px;
+    gap: 12px 16px;
     padding-bottom: 20px;
   }
 
@@ -878,21 +945,31 @@
     }
   }
 
+  // El reloj va en el renglón del título (antes ocupaba uno entero): solo el ring y el tiempo.
   .reloj {
-    width: 100%;
-    justify-content: center;
-    margin-left: 0;
+    min-height: 48px;
+    padding: 0 16px 0 12px;
+    gap: 8px;
+    margin-left: auto;
+
+    small {
+      display: none;
+    }
+  }
+
+  .msiPlan {
+    flex-basis: calc(50% - 4px);
   }
 
   .tarjeta {
-    padding: 22px 20px;
+    padding: 24px 20px;
     border-radius: 28px;
   }
 
   .metodo {
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 12px;
-    padding: 12px 14px 12px 12px;
+    padding: 12px 16px 12px 12px;
   }
 
   .metodoCuando {
@@ -908,8 +985,16 @@
     display: none;
   }
 
+  .soltar {
+    align-self: stretch;
+  }
+
+  .boletoImg img {
+    object-position: var(--pos-t, 50% 20%);
+  }
+
   .boletoCuerpo {
-    padding: 22px 20px 20px;
+    padding: 24px 20px 20px;
   }
 
   .boletoPie {
@@ -924,7 +1009,7 @@
     left: 0;
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 16px;
     padding: 14px 16px max(14px, env(safe-area-inset-bottom));
     border-radius: 26px 26px 0 0;
     background: rgb(11 11 13 / 92%);

@@ -622,6 +622,11 @@
 }
 
 .listPicker {
+  // Cerrado no ocupa lugar: el selector tiene su propio display y dejaba una caja de ~400 px vacía.
+  &:not([open]) > :not(summary) {
+    display: none;
+  }
+
   summary {
     display: inline-flex;
     align-items: center;
@@ -748,7 +753,7 @@
   border-color: rgba(255, 255, 255, 0.1);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .sec:hover {
@@ -839,7 +844,7 @@
     border: 0;
 
     p {
-      font-weight: 500;
+      font-weight: 600;
       line-height: 1.3;
     }
   }

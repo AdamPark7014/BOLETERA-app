@@ -1,5 +1,7 @@
-// Color de cada zona del recinto en la tienda v5: una rampa de UN solo matiz (el del evento) donde lo más caro brilla
-// en champaña y lo más barato queda en el azul/tono profundo. Mismo precio, mismo color. Sin imports: se prueba con node --test.
+// Color de cada zona del recinto en la tienda v5: una rampa que sale del matiz del evento donde lo más caro brilla en
+// champaña y lo más barato queda en el tono profundo; el matiz se corre hacia el rojo/magenta conforme baja el precio
+// para que las zonas se distingan por color y no solo por brillo. Mismo precio, mismo color. Sin imports: se prueba
+// con node --test.
 
 export const CHAMPANA_ZONA = '#F3E2BF';
 
@@ -22,12 +24,19 @@ export function hslAHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
-/** Un tono de la rampa, en hex. `t` va de 0 (el escalón caro que sigue al champaña) a 1 (el más barato). */
+/** Cuánto se corre el matiz (en grados, hacia el rojo/magenta) del escalón más caro al más barato. */
+const DERIVA_MATIZ = 64;
+
+/**
+ * Un tono de la rampa, en hex. `t` va de 0 (el escalón caro que sigue al champaña) a 1 (el más barato).
+ * El brillo baja poco (74 → 52 %) para que una butaca libre se lea sobre fondo oscuro aun en la zona más barata.
+ */
 export function tonoDeRampa(hue: number, t: number, k = 1): string {
   const x = Math.min(1, Math.max(0, t));
-  const sat = (90 - 18 * x) * (0.72 + 0.28 * k);
-  const luz = 74 - 32 * x;
-  return hslAHex(((Math.round(hue) % 360) + 360) % 360, sat, luz);
+  const sat = (92 - 14 * x) * (0.72 + 0.28 * k);
+  const luz = 74 - 22 * x;
+  const matiz = Math.round(hue) - DERIVA_MATIZ * x;
+  return hslAHex(((matiz % 360) + 360) % 360, sat, luz);
 }
 
 /**

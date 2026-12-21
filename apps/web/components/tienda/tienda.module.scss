@@ -24,11 +24,13 @@
   --tv-t3: #62626e;
   --tv-line: rgb(11 11 15 / 10%);
   --tv-line2: rgb(11 11 15 / 18%);
+  // Borde de campos de texto: 3:1 contra el fondo (WCAG 1.4.11); --tv-line2 es solo para separadores.
+  --tv-borde-campo: #7d7d88;
   --tv-gold-ink: var(--tv-g700);
   --tv-foco: #0b0b0d;
   --tv-ok: #138a58;
   --tv-ok-soft: #e3f4ec;
-  --tv-warn: #a85c00;
+  --tv-warn: #944f00;
   --tv-warn-soft: #fbeeda;
   --tv-bad: #c42b2b;
   --tv-bad-soft: #fbe6e4;
@@ -125,6 +127,7 @@
   --tv-t3: #9a9aa6;
   --tv-line: rgb(255 255 255 / 10%);
   --tv-line2: rgb(255 255 255 / 20%);
+  --tv-borde-campo: rgb(255 255 255 / 46%);
   --tv-gold-ink: #d8c3a3;
   --tv-foco: #d8c3a3;
   --tv-ok: #4cc38a;

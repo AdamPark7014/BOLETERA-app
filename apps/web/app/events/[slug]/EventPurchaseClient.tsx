@@ -25,12 +25,13 @@ import {
 import { HoldErrorNotice } from '@/components/seatmap/HoldErrorNotice';
 import { flatSeats, normalizeSeatMap, resolveOfferForSection } from '@boletera/venue-engine';
 import type { Venue3DViewerProps } from '@boletera/venue-3d';
+import { detectarEntornoVisor, visorRealistaActivo } from '@/lib/tienda/visor';
 import Link from 'next/link';
 import { formatTicketAmount } from '@boletera/ui';
 import { useCartStore, type CartOfferLine } from '@/lib/cart-store';
 import { fetchCartPricing, pricingTotal, type CartPricing } from '@/lib/pricing';
 import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
-import { relleno, tonosEvento } from '@/lib/tienda/tonos';
+import { CHAMPANA_ZONA, relleno, tonosEvento } from '@/lib/tienda/tonos';
 import { lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import { Icono } from '@/components/tienda/Icono';
 import t from '@/components/tienda/tienda.module.scss';
@@ -176,6 +177,14 @@ export function EventPurchaseClient({
     () => groupByFamily(orderedOffers, (o) => o.name || o.zone),
     [orderedOffers]
   );
+  // Muestra de «Libre» en el modo Precio: los colores de las zonas del evento (nunca un azul que el plano no tiene).
+  const leyendaPrecio = useMemo(() => {
+    const unicos = [
+      ...new Set(orderedOffers.map((o) => tones.get(o.id)).filter(Boolean)),
+    ] as string[];
+    if (unicos.length <= 1) return unicos[0] ?? CHAMPANA_ZONA;
+    return `linear-gradient(90deg, ${unicos.map((c, i) => `${c} ${(i / unicos.length) * 100}% ${((i + 1) / unicos.length) * 100}%`).join(', ')})`;
+  }, [orderedOffers, tones]);
   const [openFamily, setOpenFamily] = useState<string | null>(null);
   /**
    * Sala de espera. Va por delante de todo lo demás: si el evento la tiene
@@ -195,6 +204,14 @@ export function EventPurchaseClient({
     null
   );
   const [viewer3dError, setViewer3dError] = useState<string | null>(null);
+  /**
+   * Dibujo 3D realista del visor. Un solo interruptor (`NEXT_PUBLIC_VISOR_REALISTA=0` lo apaga) y se apaga solo sin
+   * WebGL o en un equipo justo (`lib/tienda/visor.ts`): ahí queda el dibujo de siempre.
+   */
+  const [realista, setRealista] = useState(false);
+  useEffect(() => {
+    setRealista(visorRealistaActivo(detectarEntornoVisor()));
+  }, []);
   const [loading, setLoading] = useState(false);
   const [buyMode, setBuyMode] = useState<'map' | 'best' | 'ga'>(hasSeatMap ? 'best' : 'ga');
   const [qty, setQty] = useState(2);
@@ -802,13 +819,11 @@ export function EventPurchaseClient({
   const focusedRemaining = offers.find((o) => o.id === focusedOffer?.id)?.remainingQuantity;
   const payLabel = loading
     ? 'Apartando…'
-    : buyMode === 'map' && selected.length === 0
-      ? 'Elige tus asientos'
-      : !focusedOffer && buyMode !== 'map'
-        ? 'Elige una zona'
-        : pricingLoading
-          ? 'Calculando…'
-          : 'Continuar al pago';
+    : !focusedOffer && buyMode !== 'map'
+      ? 'Elige una zona'
+      : pricingLoading
+        ? 'Calculando…'
+        : 'Continuar al pago';
   const apart = () => (buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa());
   const payDisabled = loading || pricingLoading || !canApart || allIn == null || allIn <= 0;
   // En 3D la vista desde el asiento ya está arriba, en «Sentarme»: no se repite debajo.
@@ -988,6 +1003,7 @@ export function EventPurchaseClient({
                   <Venue3DViewer
                     mode="orbit"
                     categoria={categoria}
+                    realista={realista}
                     height={estrecho ? 400 : 560}
                     currency={currency}
                     seats={seatsFor3d}
@@ -1095,8 +1111,12 @@ export function EventPurchaseClient({
           {conMapa ? (
             <ul className={l.leyenda} aria-label="Leyenda del plano">
               <li>
-                <i className={l.lgLibre} aria-hidden="true" />
-                Libre
+                <i
+                  className={l.lgLibre}
+                  style={{ background: colorMode === 'ocupacion' ? CHAMPANA_ZONA : leyendaPrecio }}
+                  aria-hidden="true"
+                />
+                {colorMode === 'ocupacion' ? 'Libre' : 'Libre · color de su zona'}
               </li>
               <li>
                 <i className={l.lgOcupado} aria-hidden="true" />
@@ -1118,6 +1138,7 @@ export function EventPurchaseClient({
                   <Venue3DViewer
                     mode="seat"
                     categoria={categoria}
+                    realista={realista}
                     chrome={false}
                     height={estrecho ? 220 : 260}
                     currency={currency}
@@ -1280,15 +1301,14 @@ export function EventPurchaseClient({
                   </div>
                 ))}
               </dl>
-            ) : (
+            ) : buyMode === 'map' && selected.length === 0 ? null : (
+              // Con el plano vacío solo habla la línea de arriba («Toca tus asientos en el plano»).
               <p className={l.vacio}>
-                {buyMode === 'map' && selected.length === 0
-                  ? 'Elige tus asientos en el plano. Puedes acercarte con la rueda o con dos dedos.'
-                  : falloCotizacion
-                    ? 'Sin total por ahora.'
-                    : focusedOffer || selected.length
-                      ? 'Calculando tu total…'
-                      : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
+                {falloCotizacion
+                  ? 'Sin total por ahora.'
+                  : focusedOffer || selected.length
+                    ? 'Calculando tu total…'
+                    : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
               </p>
             )}
 

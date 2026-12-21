@@ -148,13 +148,21 @@ export function drawSectionLayer(
   size: CanvasSize,
   view: ViewTransform,
   paints: readonly SectionPaint[],
-  opts: { showLabels: boolean; faded: boolean }
+  opts: {
+    showLabels: boolean;
+    faded: boolean;
+    /** Opacidad de la mancha de zona cuando hay butacas encima (0.22 por omisión). */
+    fadedAlpha?: number;
+    /** Qué fracción de la opacidad conserva una zona apagada (0.3 por omisión). */
+    dimFactor?: number;
+  }
 ): void {
   ctx.clearRect(0, 0, size.width, size.height);
   const { scale, tx, ty } = view;
   // Con las butacas dibujadas encima, la mancha de zona pasa a ser contexto:
   // baja la opacidad para que no compita con el estado de cada asiento.
-  const baseAlpha = opts.faded ? 0.22 : 0.92;
+  const baseAlpha = opts.faded ? (opts.fadedAlpha ?? 0.22) : 0.92;
+  const dimFactor = opts.dimFactor ?? 0.3;
 
   for (const paint of paints) {
     const pts = paint.shape.points;
@@ -166,7 +174,7 @@ export function drawSectionLayer(
     }
     ctx.closePath();
 
-    ctx.globalAlpha = paint.dimmed ? baseAlpha * 0.3 : baseAlpha;
+    ctx.globalAlpha = paint.dimmed ? baseAlpha * dimFactor : baseAlpha;
     ctx.fillStyle = paint.fill;
     ctx.fill();
 
@@ -486,6 +494,10 @@ export function drawSeatLayer(
     ctx.strokeStyle = 'rgba(226,232,240,0.85)';
     ctx.lineWidth = Math.max(1, seatPx * 0.08);
     ctx.stroke(restrictedMarks);
+    // Elegida: aro blanco con un halo oscuro debajo, para que se separe de las libres aunque sean claras (champaña).
+    ctx.strokeStyle = 'rgba(9,9,11,0.88)';
+    ctx.lineWidth = 5;
+    ctx.stroke(selectedRings);
     ctx.strokeStyle = '#FFFFFF';
     ctx.lineWidth = 2;
     ctx.stroke(selectedRings);

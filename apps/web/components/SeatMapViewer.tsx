@@ -507,7 +507,7 @@ export function SeatMapViewer({
     for (const id of sectionMeta.keys()) {
       m.set(
         id,
-        mixColor(colorMode === 'ocupacion' ? CHAMPANA_LIBRE : zoneTone(id), '#101012', 0.74)
+        mixColor(colorMode === 'ocupacion' ? CHAMPANA_LIBRE : zoneTone(id), '#101012', DIM_COMPACTO)
       );
     }
     return m;
@@ -663,6 +663,8 @@ export function SeatMapViewer({
     conflictIndexes,
     accessibleOnly,
     vistaPrevia,
+    compact,
+    paintKey: `${colorMode}|${sectionFilter}|${levelFilter}`,
   });
   drawRef.current = {
     rowEnds,
@@ -677,6 +679,8 @@ export function SeatMapViewer({
     conflictIndexes,
     accessibleOnly,
     vistaPrevia,
+    compact,
+    paintKey: `${colorMode}|${sectionFilter}|${levelFilter}`,
   };
 
   const gesturesRef = useRef<{ requestFrame: () => void } | null>(null);
@@ -703,7 +707,7 @@ export function SeatMapViewer({
     // Cuando ya se ven butacas, la mancha de zona es fondo al 22 % de opacidad
     // y no merece 30 polígonos + texto por cada cambio de estado: en ese caso
     // el delta toca únicamente la capa de butacas.
-    const sig = `${view.scale.toFixed(4)}|${Math.round(view.tx)}|${Math.round(view.ty)}|${showSeats ? 1 : 0}|${size.width}x${size.height}`;
+    const sig = `${view.scale.toFixed(4)}|${Math.round(view.tx)}|${Math.round(view.ty)}|${showSeats ? 1 : 0}|${size.width}x${size.height}|${st.paintKey}`;
     const transformChanged = sig !== sectionSigRef.current;
     const paintsChanged = st.sectionPaints !== lastPaintsRef.current;
     const sectionCtx = sectionCtxRef.current;
@@ -715,6 +719,9 @@ export function SeatMapViewer({
         // de un teléfono las placas taparían zonas enteras: la lista de debajo ya dice cuál es cuál.
         showLabels: !showSeats && !(st.vistaPrevia && size.width < 560),
         faded: showSeats,
+        // Vista de la tienda: la mancha de cada zona se lee (el recinto se distingue por colores) y una zona
+        // apagada sigue teniendo su color, muy por encima de una butaca ocupada.
+        ...(st.compact ? { fadedAlpha: 0.36, dimFactor: 0.62 } : null),
       });
     }
 
@@ -1879,6 +1886,11 @@ export function SeatMapViewer({
 const TAKEN_GRAY = '#3F3F45';
 /** Libre en el modo «Ocupación»: el champaña de la marca. */
 const CHAMPANA_LIBRE = '#F3E2BF';
+/**
+ * Cuánto fondo se mezcla en una zona apagada de la vista de la tienda (0 = color pleno, 1 = fondo). Con 0.74 quedaba
+ * tan oscura como una butaca ocupada; con 0.42 sigue teniendo el color de su zona, claramente por debajo de una libre.
+ */
+const DIM_COMPACTO = 0.42;
 
 function LegendMark({
   kind,
