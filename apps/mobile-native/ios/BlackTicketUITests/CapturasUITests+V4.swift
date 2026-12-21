@@ -23,6 +23,53 @@ extension CapturasUITests {
         v4EventoConMapa()
         cerrarHojasAbiertas()
         v4Buscar()
+        v4BoletosYBoleto()
+    }
+
+    /// Boletos (maqueta 12) y el boleto (maqueta 06): la lista con sus tarjetas, el QR con su anillo, el segundo boleto si hay, los datos de
+    /// apoyo y el menú «Más». Solo se mira; no se transfiere ni se pone nada en reventa.
+    private func v4BoletosYBoleto() {
+        guard irAPestana("Boletos") else {
+            omitir("v4-boletos: no se encontró la pestaña Boletos")
+            return
+        }
+        pausa(2.5)
+        capturar("v4-boletos", nota: "Próximos y Pasados con sus tarjetas, «Reventa» y «¿Compraste sin cuenta?»")
+        desplazar(1)
+        capturarSiCambio("v4-boletos-abajo", motivo: "Boletos cabe en una pantalla")
+        subirAlInicio()
+        let titulos: [String] = ["Concierto de Prueba", "Noche Indie", "Gala en el Foro", "Stand-up", "Festival de Verano", "Función de hoy"]
+        guard abrirBoleto(titulos) else {
+            omitir("v4-boleto: no se abrió el detalle de ningún boleto de la cuenta de prueba")
+            volcar("sin-boleto-v4")
+            _ = irAPestana("Inicio")
+            return
+        }
+        pausa(2)
+        capturar("v4-boleto", nota: "tarjeta negra con el QR en su placa y el anillo dorado, «En vivo», zona/fila/asiento, titular y las acciones")
+        // El carrusel: un segundo boleto (si el evento trae más de uno).
+        let ventana = app.windows.firstMatch
+        let desde = ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.42))
+        let hasta = ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.10, dy: 0.42))
+        desde.press(forDuration: 0.05, thenDragTo: hasta)
+        pausa(1.2)
+        capturarSiCambio("v4-boleto-2", motivo: "este evento trae un solo boleto (no hay segundo que deslizar)")
+        desplazar(1)
+        capturarSiCambio("v4-boleto-abajo", motivo: "el boleto cabe en una pantalla")
+        subirAlInicio(2)
+        let mas = botonPorEtiqueta("Más acciones del boleto")
+        if mas.exists, mas.tocable, mas.isEnabled {
+            mas.tap()
+            pausa(1.2)
+            capturar("v4-boleto-mas", nota: "«Más»: repartir, calendario, reenviar y PDF")
+            ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+            pausa(0.8)
+        } else {
+            omitir("v4-boleto-mas: el menú «Más» no estaba a la vista o estaba apagado")
+        }
+        volver()
+        pausa(1)
+        _ = irAPestana("Inicio")
     }
 
     /// Buscar (maquetas 10 y 11): el reposo (recientes, populares, categorías y frases de prueba), los resultados de una palabra y lo que la
