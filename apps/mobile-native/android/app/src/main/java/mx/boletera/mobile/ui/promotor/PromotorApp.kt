@@ -50,12 +50,14 @@ import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.data.PromotorApi
+import mx.boletera.mobile.data.PromotorSalaApi
 import mx.boletera.mobile.data.RotulosPerfilPromotor
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
 import mx.boletera.mobile.ui.CifraPerfil
+import mx.boletera.mobile.ui.GrupoPerfil
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
@@ -77,6 +79,8 @@ import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberCarga
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
+import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
@@ -143,6 +147,10 @@ private fun PromotorRaiz(
     }
     var pestana by rememberSaveable { mutableIntStateOf(PESTANA_VENTAS) }
     var elegido by rememberSaveable { mutableStateOf<String?>(null) }
+    // «Sala» y «Accesos» (client-hub): dos hojas desde Perfil, para escribirle a Black Ticket y cortar un acceso perdido.
+    val salaApi = remember(api) { PromotorSalaApi(api) }
+    var verSala by rememberSaveable { mutableStateOf(false) }
+    var verAccesos by rememberSaveable { mutableStateOf(false) }
     var contenidoDesplazado by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     // Se vuelve a preguntar cada minuto: si el equipo le da acceso o cambia un evento, se entera solo.
@@ -196,6 +204,15 @@ private fun PromotorRaiz(
                     disponibles = perfilesDisponibles(session.userRole()),
                     onCambiar = onCambiarPerfil,
                     onSalir = onSalir,
+                    gruposExtra = listOf(
+                        GrupoPerfil(
+                            "Con Black Ticket",
+                            listOf(
+                                DatosFila("Sala", Ph.ChatCircle, "Escribe al equipo y sigue tus conversaciones", onClick = { verSala = true }),
+                                DatosFila("Accesos", Ph.Key, "Sucursales y contraseñas de tu organización", onClick = { verAccesos = true }),
+                            ),
+                        ),
+                    ),
                     cifras = listOf(
                         CifraPerfil(if (estadoEventos is EstadoCarga.Listo) FormatoEquipo.entero(lista.size) else "–", "Eventos"),
                         CifraPerfil(if (estadoEventos is EstadoCarga.Listo) FormatoEquipo.entero(lista.sumOf { it.vendidos }) else "–", RotulosPerfilPromotor.boletos(lista.size)),
@@ -219,6 +236,8 @@ private fun PromotorRaiz(
                     },
                 )
                 }
+                if (verSala) HojaSala(salaApi, lista, alSinSesion) { verSala = false }
+                if (verAccesos) HojaAccesos(salaApi, alSinSesion) { verAccesos = false }
             } else {
                 // El contenido no pasa de 720 dp y va centrado: en tableta ya no son botones y tarjetas de 1,450 px.
                 ColumnaCentrada(Modifier.background(piel.fondo), maximo = ANCHO_MAXIMO_CONTENIDO_DP.dp) {
