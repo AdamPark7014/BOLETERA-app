@@ -59,9 +59,11 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(210px, 0.74fr) minmax(0, 1fr);
+  grid-template-areas: 'izq foto der';
+  align-items: center;
   gap: 28px;
-  min-height: 600px;
+  min-height: 560px;
   padding: 40px;
   border-radius: 30px;
   overflow: hidden;
@@ -74,13 +76,13 @@
   );
   box-shadow: 0 44px 80px -40px hsl(var(--v4-ev-h) 90% 26% / 0.7);
 }
-.heroArte {
+// Ambiente: el mismo arte, muy desenfocado. Es solo color y luz; la cara nunca se lee ni lleva texto encima.
+.heroFondo {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: -12%;
   z-index: -2;
-  width: 66%;
-  border-radius: 0;
-  mask-image: linear-gradient(90deg, #000 58%, transparent 100%);
+  opacity: 0.85;
+  filter: blur(46px) saturate(1.35);
   > span {
     border-radius: 0;
   }
@@ -90,17 +92,29 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(
-      90deg,
-      rgba(6, 6, 10, 0.94) 0%,
-      rgba(6, 6, 10, 0.66) 34%,
-      rgba(6, 6, 10, 0.18) 58%,
-      rgba(6, 6, 10, 0.55) 78%,
-      rgba(6, 6, 10, 0.86) 100%
-    ),
-    linear-gradient(180deg, rgba(6, 6, 10, 0.1) 40%, rgba(6, 6, 10, 0.62) 100%);
+    linear-gradient(180deg, rgba(6, 6, 10, 0.22) 0%, rgba(6, 6, 10, 0.52) 100%),
+    radial-gradient(90% 80% at 50% 50%, rgba(6, 6, 10, 0.12), rgba(6, 6, 10, 0.5));
+}
+// La foto va en su propio marco: sin letras, botones ni paneles encima.
+.heroFoto {
+  grid-area: foto;
+  align-self: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 520px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: hsl(var(--v4-ev-h) 40% 12%);
+  box-shadow:
+    0 30px 60px -22px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.16);
+  > span {
+    border-radius: inherit;
+  }
 }
 .heroIzq {
+  grid-area: izq;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -228,6 +242,8 @@
   }
 }
 .heroDer {
+  grid-area: der;
+  align-self: stretch;
   min-width: 0;
   display: flex;
   padding: 22px;
@@ -255,14 +271,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 20px;
-  align-items: stretch;
-}
-.dosCol2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
   align-items: start;
 }
+.colIzq,
 .colDer {
   display: grid;
   gap: 20px;
@@ -341,7 +352,7 @@
 }
 .ventasVacia {
   position: relative;
-  min-height: 232px;
+  min-height: 168px;
   flex: 1;
   border-radius: 14px;
   background-image: repeating-linear-gradient(
@@ -368,6 +379,27 @@
   text-align: center;
   color: var(--v4-tx-3);
   pointer-events: none;
+}
+.semana {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--v4-line);
+}
+.semanaTitulo {
+  margin: 0;
+  font: 650 13.5px/1.2 var(--v4-f-text);
+  color: var(--v4-tx-2);
+}
+.semanaVacia {
+  margin: 0;
+  padding: 12px 0 4px;
+  font-size: 14px;
+  color: var(--v4-tx-3);
+}
+.ancla {
+  scroll-margin-top: 96px;
 }
 .ventasCuerpo > .sinDatos {
   margin: auto 0;
@@ -513,6 +545,13 @@
   padding: 0;
   list-style: none;
 }
+.ritmo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  > li:nth-child(even) .filaRitmo {
+    border-left: 1px solid var(--v4-line);
+  }
+}
 .filaEsqueleto {
   padding: 8px 24px 20px;
 }
@@ -543,6 +582,51 @@ a.filaRitmo {
 }
 .filaRitmo {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+.filaBoton {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--v4-line);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: var(--v4-card-2);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: -2px;
+  }
+  &[aria-expanded='true'] > svg:last-child {
+    transform: rotate(180deg);
+  }
+}
+.subAlertas {
+  margin: 0;
+  padding: 2px 0 8px;
+  list-style: none;
+  background: var(--v4-card-2);
+}
+.subFila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 24px 8px 78px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--v4-tx-2);
+  span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+a.subFila:hover {
+  color: var(--v4-tx);
+  background: var(--v4-card);
 }
 .filaTexto {
   display: grid;
@@ -850,22 +934,16 @@ a.filaRitmo {
 // ------------------------------------------------------------------ pantallas medianas y teléfono
 @media (max-width: 1280px) {
   .hero {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(190px, 36%) minmax(0, 1fr);
+    grid-template-areas:
+      'foto izq'
+      'der der';
+    align-items: start;
     min-height: 0;
     padding: 32px;
   }
-  .heroArte {
-    width: 100%;
-    inset: 0;
-    mask-image: none;
-  }
-  .heroVelo {
-    background: linear-gradient(
-      180deg,
-      rgba(6, 6, 10, 0.78) 0%,
-      rgba(6, 6, 10, 0.5) 40%,
-      rgba(6, 6, 10, 0.86) 100%
-    );
+  .heroFoto {
+    align-self: start;
   }
   .heroTitulo {
     max-width: 22ch;
@@ -882,9 +960,25 @@ a.filaRitmo {
 }
 
 @media (max-width: 1100px) {
-  .dosCol,
-  .dosCol2 {
+  .dosCol {
     grid-template-columns: minmax(0, 1fr);
+  }
+  // En una sola columna el orden es: ventas, por atender, órdenes y, al final, por canal.
+  .colIzq,
+  .colDer {
+    display: contents;
+  }
+  .canalCard {
+    order: 5;
+  }
+}
+
+@media (max-width: 900px) {
+  .ritmo {
+    grid-template-columns: minmax(0, 1fr);
+    > li:nth-child(even) .filaRitmo {
+      border-left: 0;
+    }
   }
 }
 
@@ -905,9 +999,22 @@ a.filaRitmo {
     }
   }
   .hero {
-    padding: 22px 18px 18px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'foto'
+      'izq'
+      'der';
+    padding: 14px 14px 18px;
     border-radius: 26px;
     gap: 18px;
+  }
+  .heroFoto {
+    aspect-ratio: 5 / 6;
+    max-height: 420px;
+    border-radius: 18px;
+  }
+  .heroIzq {
+    padding: 4px 6px 0;
   }
   .heroTitulo {
     font-size: clamp(34px, 11vw, 44px);

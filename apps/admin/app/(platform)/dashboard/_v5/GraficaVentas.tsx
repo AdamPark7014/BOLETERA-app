@@ -13,6 +13,8 @@ type Props = {
   /** Texto de la unidad del bloque: «hora», «día»… (leyenda de las barras). */
   unidad: string;
   descripcion: string;
+  /** Versión baja (7 días cuando hoy va en cero): sin la línea del periodo previo. */
+  compacta?: boolean;
 };
 
 /** Escala «bonita»: el menor 1, 2, 2.5, 5 × 10^n que cubre el máximo, en cuatro tramos. */
@@ -75,6 +77,7 @@ export function GraficaVentas({
   etiquetaPrevio,
   unidad,
   descripcion,
+  compacta: baja = false,
 }: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(640);
@@ -104,8 +107,8 @@ export function GraficaVentas({
   const izq = compacto ? 44 : 52;
   const der = 8;
   const arriba = 22;
-  const altoLinea = compacto ? 150 : 190;
-  const altoBarras = compacto ? 44 : 54;
+  const altoLinea = baja ? 92 : compacto ? 150 : 190;
+  const altoBarras = baja ? 36 : compacto ? 44 : 54;
   const sepBarras = 14;
   const abajoEtiquetas = 24;
   const alto = arriba + altoLinea + sepBarras + altoBarras + abajoEtiquetas;
@@ -211,11 +214,13 @@ export function GraficaVentas({
           <i className={s.leyLinea} />
           {etiquetaActual}, acumulado
         </li>
-        <li>
-          <i className={s.leyPrevia} />
-          {etiquetaPrevio}
-          {g.acumPrev.length ? ` · ${pesos(g.acumPrev[g.acumPrev.length - 1])}` : ''}
-        </li>
+        {etiquetaPrevio ? (
+          <li>
+            <i className={s.leyPrevia} />
+            {etiquetaPrevio}
+            {g.acumPrev.length ? ` · ${pesos(g.acumPrev[g.acumPrev.length - 1])}` : ''}
+          </li>
+        ) : null}
         <li>
           <i className={s.leyBarra} />
           Venta de cada {unidad}

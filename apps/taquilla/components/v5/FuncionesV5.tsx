@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import type { CSSProperties, Ref } from 'react';
 import { stockImageForCategory } from '@boletera/shared';
-import { ModuleIcon, V4Icon, formatTicketAmount } from '@boletera/ui';
+import { V4Icon, formatTicketAmount } from '@boletera/ui';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
+import { IconoV5 } from './IconoV5';
 import { ICONO_ENTREGAR } from './iconos';
 import { useShift } from './shift-context';
 import { haceCuanto, matizDelEvento } from './venta-helpers';
@@ -217,7 +218,7 @@ export function FuncionesV5({
       )}
 
       <Link href="/willcall" className={s.wc}>
-        <ModuleIcon id={ICONO_ENTREGAR} size={40} />
+        <IconoV5 id={ICONO_ENTREGAR} size={40} />
         <div>
           <b>Entregar boletos</b>
           <small>Nombre, correo o folio</small>

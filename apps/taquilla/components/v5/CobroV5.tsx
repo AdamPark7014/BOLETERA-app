@@ -1,12 +1,13 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { ModuleIcon, formatTicketAmount, v4ButtonClass } from '@boletera/ui';
+import { formatTicketAmount, v4ButtonClass } from '@boletera/ui';
 import { billLabel, changeBreakdownLabel, type CashState } from '@/lib/cash';
 import { MixedTenderPanel } from '../MixedTenderPanel';
 import type { PosReceipt } from '@/lib/pos';
 import { paymentLabel } from '../PrintableReceipt';
 import { Glifo } from './Glifos';
+import { IconoV5 } from './IconoV5';
 import { ICONO_PAGO } from './iconos';
 import type { Etapa, PayMethod, PosBuyerType } from './tipos-venta';
 import s from '../../app/venta/venta.module.scss';
@@ -239,7 +240,7 @@ export function CobroV5(p: CobroProps) {
                 </span>
               ) : null}
               <span className={s.tile}>
-                <ModuleIcon id={ICONO_PAGO[m.id]} size={28} />
+                <IconoV5 id={ICONO_PAGO[m.id]} size={28} />
               </span>
               {m.label}
             </button>

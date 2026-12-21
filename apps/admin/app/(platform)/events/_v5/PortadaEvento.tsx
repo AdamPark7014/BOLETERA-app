@@ -79,16 +79,25 @@ export function PortadaEvento({
       data-evento=""
       style={{ ['--v4-ev-h' as string]: matiz }}
     >
-      <div className={s.portadaArte} aria-hidden="true">
+      <div className={s.portadaFondo} aria-hidden="true">
+        <EventoArte
+          artwork={row.artwork}
+          imagen={readString(row.bannerImage) ?? readString(row.image)}
+          variante="icon"
+          sizes="400px"
+          ancho={256}
+        />
+      </div>
+      <div className={s.portadaVelo} aria-hidden="true" />
+      <div className={s.portadaFoto} aria-hidden="true">
         <EventoArte
           artwork={row.artwork}
           imagen={readString(row.bannerImage) ?? readString(row.image)}
           variante="web"
-          sizes="(max-width: 1100px) 100vw, 60vw"
-          ancho={1100}
+          sizes="(max-width: 720px) 92vw, 440px"
+          ancho={440}
         />
       </div>
-      <div className={s.portadaVelo} aria-hidden="true" />
 
       <div className={s.portadaTexto}>
         <div className={s.tituloFila}>

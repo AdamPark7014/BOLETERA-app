@@ -66,13 +66,13 @@ export function HeroEvento({
       data-evento=""
       style={{ ['--v4-ev-h' as string]: matiz }}
     >
-      <div className={s.heroArte} aria-hidden="true">
+      <div className={s.heroFondo} aria-hidden="true">
         <EventoArte
           artwork={evento.artwork}
           imagen={evento.imagen}
-          variante="web"
-          sizes="(max-width: 1100px) 100vw, 60vw"
-          ancho={1100}
+          variante="icon"
+          sizes="400px"
+          ancho={256}
         />
       </div>
       <div className={s.heroVelo} aria-hidden="true" />
@@ -114,6 +114,15 @@ export function HeroEvento({
             </a>
           ) : null}
         </div>
+      </div>
+      <div className={s.heroFoto} aria-hidden="true">
+        <EventoArte
+          artwork={evento.artwork}
+          imagen={evento.imagen}
+          variante="poster"
+          sizes="(max-width: 720px) 92vw, (max-width: 1280px) 38vw, 340px"
+          ancho={340}
+        />
       </div>
       <div className={s.heroDer}>
         {vivo.estado === 'error' ? (

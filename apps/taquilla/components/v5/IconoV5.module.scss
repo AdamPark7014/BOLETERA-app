@@ -1,0 +1,28 @@
+.icono {
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+  filter: drop-shadow(0 1px 1px rgba(20, 16, 8, 0.18));
+}
+
+.claro,
+.oscuro {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.oscuro {
+  display: none;
+}
+
+:global([data-v4-theme='dark']) {
+  .claro {
+    display: none;
+  }
+  .oscuro {
+    display: block;
+  }
+}

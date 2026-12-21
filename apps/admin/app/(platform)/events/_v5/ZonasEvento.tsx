@@ -5,11 +5,14 @@ import { useState } from 'react';
 import { V4Icon } from '@boletera/ui';
 import { entero } from '../../_v5/numeros';
 import type { ZonaVivo } from '../../_v5/useEventoVivo';
-import { dinero } from './util';
+import { dinero, useMovil } from './util';
 import type { VentaPorZona } from './useVentaPorZona';
 import s from './resumen.module.scss';
 
 const TOPE = 8;
+
+const pctTxt = (p: number) => (p > 0 && p < 1 ? '<1' : String(Math.round(p)));
+const TOPE_MOVIL = 3;
 
 function Chispa({ valores }: { valores: number[] }) {
   const max = Math.max(...valores, 1);
@@ -42,14 +45,28 @@ export function ZonasEvento({
   eventId: string;
 }) {
   const [todas, setTodas] = useState(false);
+  const movil = useMovil();
+  const tope = movil ? TOPE_MOVIL : TOPE;
   const conVenta = venta.estado === 'listo';
   // Con pocas zonas, de la más cara a la más barata; con muchas, primero las que más venden.
   const orden = [...zonas].sort((a, b) =>
-    zonas.length > TOPE
+    zonas.length > tope
       ? b.vendidos - a.vendidos || b.precio - a.precio || a.nombre.localeCompare(b.nombre, 'es')
       : b.precio - a.precio || a.nombre.localeCompare(b.nombre, 'es')
   );
-  const visibles = todas ? orden : orden.slice(0, TOPE);
+  // Con muchas zonas, las que ya venden van sueltas y las que no, juntas en una sola fila.
+  const conVentas = orden.filter((z) => z.vendidos > 0);
+  const sueltas =
+    zonas.length <= tope
+      ? orden
+      : conVentas.length > 0
+        ? conVentas.slice(0, tope)
+        : orden.slice(0, Math.min(tope, 3));
+  const idsSueltas = new Set(sueltas.map((z) => z.id));
+  const resto = todas ? [] : orden.filter((z) => !idsSueltas.has(z.id));
+  const visibles = todas ? orden : sueltas;
+  const restoSinVenta = resto.length > 0 && resto.every((z) => z.vendidos === 0);
+  const restoPrecios = resto.map((z) => z.precio).filter((p) => p > 0);
   const total = zonas.reduce((a, z) => a + z.total, 0);
   const vendidos = zonas.reduce((a, z) => a + z.vendidos, 0);
   const libres = zonas.reduce((a, z) => a + z.libres, 0);
@@ -87,8 +104,8 @@ export function ZonasEvento({
               </span>
             ) : null}
             {conVenta ? (
-              <span role="columnheader" className={s.der}>
-                Ingresos
+              <span role="columnheader" className={`${s.der} ${s.cabIngresos}`}>
+                Ingresos<small>sin cargos</small>
               </span>
             ) : null}
           </div>
@@ -115,7 +132,7 @@ export function ZonasEvento({
                   </span>
                   <span className={s.vendidosTxt}>
                     <b>{entero(z.vendidos)}</b> de {entero(z.total)}
-                    <em>{Math.round(z.pct)} %</em>
+                    <em>{pctTxt(z.pct)} %</em>
                   </span>
                 </span>
                 <span role="cell" className={`${s.der} ${agotada ? s.agotada : s.libres}`}>
@@ -141,12 +158,49 @@ export function ZonasEvento({
               </div>
             );
           })}
+          {resto.length > 0 ? (
+            <div role="row" className={`${s.fila} ${s.filaResumen}`}>
+              <span role="cell" className={s.zonaNombre}>
+                <i style={{ background: 'var(--v4-line-2)' }} />
+                <span>
+                  {entero(resto.length)} {resto.length === 1 ? 'zona más' : 'zonas más'}
+                  {restoSinVenta ? ' sin ventas' : ''}
+                </span>
+              </span>
+              <span role="cell" className={s.precio}>
+                {restoPrecios.length
+                  ? Math.min(...restoPrecios) === Math.max(...restoPrecios)
+                    ? dinero(restoPrecios[0]!)
+                    : `${dinero(Math.min(...restoPrecios))} – ${dinero(Math.max(...restoPrecios))}`
+                  : '—'}
+              </span>
+              <span role="cell" className={s.vendidos}>
+                <span className={s.vendidosTxt}>
+                  <b>{entero(resto.reduce((a, z) => a + z.vendidos, 0))}</b> de{' '}
+                  {entero(resto.reduce((a, z) => a + z.total, 0))}
+                </span>
+              </span>
+              <span role="cell" className={`${s.der} ${s.libres}`}>
+                {entero(resto.reduce((a, z) => a + z.libres, 0))}
+              </span>
+              {conVenta ? (
+                <span role="cell" className={s.colRitmo}>
+                  <small>{restoSinVenta ? 'Sin ventas' : ''}</small>
+                </span>
+              ) : null}
+              {conVenta ? (
+                <span role="cell" className={`${s.der} ${s.ingreso}`}>
+                  {dinero(resto.reduce((a, z) => a + (venta.porZona[z.id]?.ingresos ?? 0), 0))}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           <div role="row" className={`${s.fila} ${s.filaTotal}`}>
             <span role="cell">Total</span>
             <span role="cell" />
             <span role="cell" className={s.vendidosTxt}>
               <b>{entero(vendidos)}</b> de {entero(total)}
-              <em>{Math.round(pct)} %</em>
+              <em>{pctTxt(pct)} %</em>
             </span>
             <span role="cell" className={s.der}>
               {entero(libres)}
@@ -161,7 +215,7 @@ export function ZonasEvento({
         </div>
       )}
 
-      {orden.length > TOPE ? (
+      {orden.length > tope ? (
         <button
           type="button"
           className={s.verMas}

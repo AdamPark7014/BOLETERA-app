@@ -17,6 +17,7 @@ import { FichaEvento, PorCanal, VentasRecientes } from './OtrosEvento';
 import { PestanasEvento } from './PestanasEvento';
 import { PortadaEvento } from './PortadaEvento';
 import { useVentaPorZona, type CapaVenta } from './useVentaPorZona';
+import { useMovil } from './util';
 import { ZonasEvento } from './ZonasEvento';
 import s from './resumen.module.scss';
 
@@ -98,6 +99,7 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
   const titulo = readString(row.title) ?? 'Evento';
   const matiz = matizDeEvento(row.artwork);
   const ahora = useAhora();
+  const movil = useMovil();
 
   const puedeMetricas = hasCapability(role, 'dashboard.view');
   const puedeOrdenes = hasCapability(role, 'orders.view');
@@ -228,7 +230,7 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
               No se pudo leer el inventario. Vuelve a intentarlo en un momento.
             </p>
           ) : (
-            <PanelOcupacion vivo={vivo} matiz={matiz} sinEncabezado maxZonas={4} />
+            <PanelOcupacion vivo={vivo} matiz={matiz} sinEncabezado maxZonas={movil ? 2 : 4} />
           )}
         </section>
       </div>
@@ -241,21 +243,19 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
         ) : (
           <ZonasEvento zonas={vivo.zonas} venta={venta} colores={colores} eventId={eventId} />
         )}
-        <div className={s.colDer}>
-          <LoQueSigue
-            event={row}
-            eventId={eventId}
-            vendidos={vendidos}
-            puedeGestionar={puedeGestionar}
-            puedeMetricas={puedeMetricas}
-            puedePrecios={puedePrecios}
-            puedeAplicar={puedeAplicar}
-          />
-          <PorCanal hub={hub} />
-        </div>
+        <LoQueSigue
+          event={row}
+          eventId={eventId}
+          vendidos={vendidos}
+          puedeGestionar={puedeGestionar}
+          puedeMetricas={puedeMetricas}
+          puedePrecios={puedePrecios}
+          puedeAplicar={puedeAplicar}
+        />
       </div>
 
       <div className={s.tresCol}>
+        <PorCanal hub={hub} />
         {puedeOrdenes ? (
           <VentasRecientes eventId={eventId} zona={zona} />
         ) : (

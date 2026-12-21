@@ -3,6 +3,8 @@
 
 .marco {
   --lado: 276px;
+  // Borde de campo con 3:1 sobre el fondo (WCAG 1.4.11) y verde de «En vivo» con 4.5:1 en el tema claro.
+  --campo-borde: #85858f;
   display: grid;
   grid-template-columns: var(--lado) minmax(0, 1fr);
   min-height: 100vh;
@@ -13,6 +15,19 @@
 
 :where(.marco a) {
   text-decoration: none;
+}
+:global([data-v4-theme='light']) .marco {
+  --v4-ok: #0f7a4c;
+}
+:global([data-v4-theme='dark']) .marco {
+  --campo-borde: #70707b;
+}
+.marco kbd {
+  color: var(--v4-tx-2);
+}
+.marco input,
+.marco button {
+  font-family: inherit;
 }
 :where(.marco ul, .marco ol) {
   margin: 0;
@@ -133,7 +148,7 @@
 }
 .nav {
   display: grid;
-  gap: 1px;
+  gap: 4px;
   align-content: start;
 }
 .ni {
@@ -325,14 +340,14 @@
   position: relative;
   flex: 1;
   max-width: 560px;
-  height: 44px;
+  height: 46px;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 0 16px;
   border-radius: 12px;
   background: var(--v4-card);
-  border: 1px solid var(--v4-line);
+  border: 1px solid var(--campo-borde);
   color: var(--v4-tx-3);
   &:focus-within {
     border-color: var(--v4-gold);
@@ -698,5 +713,31 @@
   .ni,
   .titulo {
     transition: none;
+  }
+}
+
+// Tablet y teléfono táctiles: todo lo que se toca mide al menos 44 px y los destinos no quedan pegados.
+@media (pointer: coarse) {
+  .nav {
+    gap: 8px;
+  }
+  .ni,
+  .sub a {
+    min-height: 44px;
+  }
+  .sub {
+    gap: 4px;
+  }
+  .salir {
+    min-width: 44px;
+    height: 44px;
+  }
+  .marcaLink {
+    align-items: center;
+    min-height: 44px;
+  }
+  .cmdk,
+  .cmdkInput {
+    min-height: 44px;
   }
 }

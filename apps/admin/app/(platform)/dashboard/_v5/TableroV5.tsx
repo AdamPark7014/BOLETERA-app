@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  ModuleIcon,
   V4Button,
   V4Card,
   V4CardBody,
@@ -17,22 +16,25 @@ import {
   V4State,
   V4Tag,
 } from '@boletera/ui';
-import type { MetricsAlert } from '@boletera/shared';
+import type { MetricsAlert, MetricsAlertSeverity } from '@boletera/shared';
 import { ApiError } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { useEvents } from '@/lib/queries/events';
+import { useMetricsTimeseries } from '@/lib/queries';
 import { useSession as useCuenta } from '@/lib/use-session';
 import { useSession } from '../../events/_shared/api-state';
 import { EventoArte, matizDeEvento } from '../../_listas/EventoArte';
 import { pesos } from '../../_listas/dinero';
+import { IconoModulo } from '../../_v5/IconoModulo';
 import { diaDelMes, entero } from '../../_v5/numeros';
 import { useAvisos } from '../../events/_ticket/NotificationBell';
 import {
   channelRows,
-  countAlerts,
   filterAlerts,
   paceStatus,
   recentOrders,
+  seriesDeltaPercent,
+  toChartData,
   type ChartDatum,
 } from '../_lib/derive';
 import { useDashboardData, type DashboardData } from '../_lib/use-dashboard-data';
@@ -149,7 +151,19 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
       scroll: false,
     });
   };
-  const rango = useMemo(() => buildDashboardRange(clave), [clave]);
+  const rango = useMemo(() => {
+    const base = buildDashboardRange(clave);
+    if (clave !== 'today') return base;
+    // «Hoy» se compara con las mismas horas de ayer (a las 3 a. m. no se mide contra el día completo de ayer).
+    const DIA = 86_400_000;
+    return {
+      ...base,
+      previousFrom: new Date(Date.parse(base.from) - DIA).toISOString(),
+      previousTo: new Date(Date.parse(base.to) - DIA).toISOString(),
+      comparisonLabel: 'vs. ayer a esta hora',
+      comparisonShortLabel: 'Ayer a esta hora',
+    };
+  }, [clave]);
   const data = useDashboardData(rango, 'revenue');
   const eventos = useEvents();
   const porVenir = useMemo(() => eventosPorVenir(eventos.data), [eventos.data]);
@@ -226,7 +240,10 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
       )}
 
       <div className={s.dosCol}>
-        <VentasCard data={data} rango={rango} />
+        <div className={s.colIzq}>
+          <VentasCard data={data} rango={rango} />
+          <PorCanal data={data} rango={rango} role={role} />
+        </div>
         <div className={s.colDer}>
           <PorAtender data={data} token={token} role={role} />
           <OrdenesVivo data={data} role={role} />
@@ -235,15 +252,34 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
 
       {porVenir.length > 0 ? <Proximos eventos={porVenir} data={data} role={role} /> : null}
 
-      <div className={s.dosCol2}>
-        <PorCanal data={data} rango={rango} role={role} />
-        <Ritmo data={data} role={role} />
-      </div>
+      <Ritmo data={data} role={role} />
     </div>
   );
 }
 
 // ------------------------------------------------------------------ ventas
+
+const SIN_PUNTOS: readonly never[] = [];
+
+/** Últimos 7 días de venta: respaldo de la tarjeta cuando hoy todavía va en cero. */
+function useSemana(rango: ReturnType<typeof buildDashboardRange>) {
+  const r7 = useMemo(() => (rango.key === 'today' ? buildDashboardRange('7d') : rango), [rango]);
+  const q = useMetricsTimeseries({
+    from: r7.from,
+    to: r7.to,
+    granularity: r7.granularity,
+    metric: 'revenue',
+  });
+  const datos = useMemo(
+    () =>
+      toChartData(q.data?.series[0]?.points ?? SIN_PUNTOS, r7.granularity, {
+        from: r7.from,
+        to: r7.to,
+      }),
+    [q.data?.series, r7]
+  );
+  return { datos, cargando: q.isPending };
+}
 
 function VentasCard({
   data,
@@ -254,12 +290,31 @@ function VentasCard({
 }) {
   const k = data.executive.data?.kpis;
   const cargando = data.executive.isPending && !k;
-  const delta = k ? describeDelta(k.grossRevenue.deltaPercent, k.grossRevenue.previousValue) : null;
   const hoy = rango.key === 'today';
   const unidad =
     rango.granularity === 'hour' ? 'hora' : rango.granularity === 'day' ? 'día' : 'semana';
   const vacio = data.chartData.every((d: ChartDatum) => d.value === 0);
   const falla = prohibido(data.executive.error) ? null : data.executive.error;
+  const semana = useSemana(rango);
+
+  // Hoy se mide contra las mismas horas de ayer (la serie previa ya viene de esa ventana). Sin base, sin chip.
+  const total = k ? k.grossRevenue.value : 0;
+  const base = data.comparisonStats.total;
+  const delta = hoy
+    ? (() => {
+        const p = seriesDeltaPercent(data.stats.total, base);
+        return p == null ? null : describeDelta(p, base);
+      })()
+    : k
+      ? describeDelta(k.grossRevenue.deltaPercent, k.grossRevenue.previousValue)
+      : null;
+
+  // Hoy en cero: la tarjeta se achica y muestra la semana y la última venta en vez de una gráfica vacía.
+  const compacta = hoy && vacio && !cargando && !falla && !data.chartQuery.isPending;
+  const ultima = compacta
+    ? recentOrders(data.overview.data, 30).find((o) => o.status === 'COMPLETED')
+    : undefined;
+  const semanaVacia = semana.datos.every((d) => d.value === 0);
 
   return (
     <V4Card className={s.ventas} aria-labelledby="t-ventas">
@@ -282,41 +337,81 @@ function VentasCard({
           <p className={s.error}>No se pudo leer el resumen de ventas.</p>
         ) : (
           <div className={s.cifraFila}>
-            <p className={s.cifra} aria-label={`Ventas ${k ? pesos(k.grossRevenue.value) : ''}`}>
-              {k ? pesos(k.grossRevenue.value) : '—'}
+            <p className={s.cifra} aria-label={`Ventas ${k ? pesos(total) : ''}`}>
+              {k ? pesos(total) : '—'}
             </p>
             {delta && delta.kind !== 'none' ? (
-              <span className={delta.kind === 'down' ? `${s.delta} ${s.deltaBaja}` : s.delta}>
+              <span
+                className={
+                  delta.kind === 'down'
+                    ? total > 0
+                      ? `${s.delta} ${s.deltaBaja}`
+                      : `${s.delta} ${s.deltaNeutro}`
+                    : s.delta
+                }
+              >
                 <V4Icon name={delta.kind === 'down' ? 'trend-down' : 'trend-up'} size={14} />
                 {delta.text} {rango.comparisonLabel}
               </span>
-            ) : delta ? (
+            ) : !hoy && delta ? (
               <span className={`${s.delta} ${s.deltaNeutro}`}>{delta.text}</span>
             ) : null}
           </div>
         )}
-        <p className={s.nota}>
-          Venta bruta {hoy ? 'de hoy' : 'del periodo'} · cada barra de abajo es{' '}
-          {unidad === 'hora' ? 'una hora' : `un ${unidad}`}
-        </p>
-        {data.chartQuery.isPending && data.chartData.length === 0 ? (
-          <V4Skeleton height={280} radius={14} />
+        {compacta ? (
+          <>
+            <p className={s.nota}>
+              {ultima
+                ? `Hoy aún no hay ventas. La última fue ${formatRelative(ultima.createdAt)}: ${pesos(ultima.totalAmount)} en ${ultima.eventTitle}.`
+                : 'Hoy aún no hay ventas.'}
+            </p>
+            <div className={s.semana}>
+              <p className={s.semanaTitulo}>Últimos 7 días</p>
+              {semana.cargando ? (
+                <V4Skeleton height={150} radius={12} />
+              ) : semanaVacia ? (
+                <p className={s.semanaVacia}>Tampoco hubo ventas en los últimos 7 días.</p>
+              ) : (
+                <GraficaVentas
+                  datos={semana.datos}
+                  previo={SIN_PUNTOS}
+                  etiquetaActual="Semana"
+                  etiquetaPrevio=""
+                  unidad="día"
+                  compacta
+                  descripcion={`Ventas de los últimos 7 días: ${pesos(
+                    semana.datos.reduce((t, d) => t + d.value, 0)
+                  )}.`}
+                />
+              )}
+            </div>
+          </>
         ) : (
-          <div className={vacio ? s.ventasVacia : undefined}>
-            {vacio ? (
-              <p className={s.ventasVaciaTexto}>Aún no hay ventas en este periodo.</p>
-            ) : null}
-            <GraficaVentas
-              datos={data.chartData}
-              previo={data.comparisonData}
-              etiquetaActual={hoy ? 'Hoy' : 'Periodo'}
-              etiquetaPrevio={hoy ? 'Ayer' : 'Periodo previo'}
-              unidad={unidad}
-              descripcion={`Ventas acumuladas ${hoy ? 'de hoy' : rango.label.toLowerCase()}: ${pesos(data.stats.total)}${
-                data.stats.peakLabel ? `; mejor ${unidad}: ${data.stats.peakLabel}` : ''
-              }.`}
-            />
-          </div>
+          <>
+            <p className={s.nota}>
+              Venta bruta {hoy ? 'de hoy' : 'del periodo'} · cada barra de abajo es{' '}
+              {unidad === 'hora' ? 'una hora' : `un ${unidad}`}
+            </p>
+            {data.chartQuery.isPending && data.chartData.length === 0 ? (
+              <V4Skeleton height={280} radius={14} />
+            ) : (
+              <div className={vacio ? s.ventasVacia : undefined}>
+                {vacio ? (
+                  <p className={s.ventasVaciaTexto}>Aún no hay ventas en este periodo.</p>
+                ) : null}
+                <GraficaVentas
+                  datos={data.chartData}
+                  previo={data.comparisonData}
+                  etiquetaActual={hoy ? 'Hoy' : 'Periodo'}
+                  etiquetaPrevio={hoy ? 'Ayer a esta hora' : 'Periodo previo'}
+                  unidad={unidad}
+                  descripcion={`Ventas acumuladas ${hoy ? 'de hoy' : rango.label.toLowerCase()}: ${pesos(data.stats.total)}${
+                    data.stats.peakLabel ? `; mejor ${unidad}: ${data.stats.peakLabel}` : ''
+                  }.`}
+                />
+              </div>
+            )}
+          </>
         )}
       </V4CardBody>
       <dl className={s.tres}>
@@ -341,11 +436,84 @@ function VentasCard({
 
 function tileDeAlerta(
   a: MetricsAlert
-): 'a_reembolsos' | 'a_sinboletos' | 'a_atorados' | 'a_contracargos' {
+): 'a_reembolsos' | 'a_sinboletos' | 'a_atorados' | 'a_contracargos' | 'recintos' {
   if (a.domain === 'fraud') return 'a_contracargos';
+  if (a.domain === 'inventory') return 'recintos';
   if (a.domain === 'orders') return 'a_sinboletos';
   return 'a_atorados';
 }
+
+type GrupoAlerta = {
+  clave: string;
+  titulo: string;
+  detalle: string;
+  severidad: MetricsAlertSeverity;
+  items: MetricsAlert[];
+  /** Una sola alerta: su pantalla. Ritmo de venta bajo: baja a la tarjeta «Ritmo de venta». */
+  href: string | null;
+};
+
+const ETIQUETA_SEVERIDAD: Record<MetricsAlertSeverity, string> = {
+  critical: 'Crítica',
+  warning: 'Atención',
+  info: 'Aviso',
+};
+
+function tituloBase(a: MetricsAlert): string {
+  return (a.title.split(' — ')[0] ?? a.title).trim();
+}
+
+function nombreDe(a: MetricsAlert): string {
+  return a.entityLabel || (a.title.split(' — ')[1] ?? a.title).trim();
+}
+
+/** Junta las alertas del mismo tipo: «12 eventos venden lento» en vez de doce filas casi iguales. */
+function agruparAlertas(alertas: readonly MetricsAlert[]): GrupoAlerta[] {
+  const orden = filterAlerts(alertas, 'all', 500);
+  const mapa = new Map<string, MetricsAlert[]>();
+  for (const a of orden) {
+    const clave = `${a.domain}|${tituloBase(a)}`;
+    const lista = mapa.get(clave);
+    if (lista) lista.push(a);
+    else mapa.set(clave, [a]);
+  }
+  const grupos: GrupoAlerta[] = [];
+  for (const [clave, items] of mapa) {
+    const primero = items[0]!;
+    const n = items.length;
+    const base = tituloBase(primero);
+    const nombres = items.map(nombreDe);
+    const detalleLista = `${nombres.slice(0, 2).join(', ')}${n > 2 ? ` y ${n - 2} más` : ''}`;
+    if (n === 1) {
+      grupos.push({
+        clave,
+        titulo: primero.title,
+        detalle: primero.suggestedAction || primero.explanation,
+        severidad: primero.severity,
+        items,
+        href: alertHref(primero.entityType, primero.entityId) ?? null,
+      });
+      continue;
+    }
+    const ritmo = /ritmo de venta/i.test(base);
+    const titulo = ritmo
+      ? `${entero(n)} eventos venden lento`
+      : /inventario/i.test(base)
+        ? `${entero(n)} zonas con poco inventario`
+        : `${entero(n)} · ${base}`;
+    grupos.push({
+      clave,
+      titulo,
+      detalle: detalleLista,
+      severidad: primero.severity,
+      items,
+      href: ritmo ? '#ritmo-de-venta' : null,
+    });
+  }
+  return grupos;
+}
+
+const PESO_SEVERIDAD: Record<MetricsAlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
 function PorAtender({
   data,
@@ -358,12 +526,18 @@ function PorAtender({
 }) {
   const { alerts: avisos } = useAvisos(token, role);
   const reembolsos = avisos?.find((a) => a.key === 'reembolsos');
-  const [todas, setTodas] = useState(false);
+  const [abierto, setAbierto] = useState<string | null>(null);
   const carga = data.alerts.data;
-  const lista = useMemo(() => filterAlerts(carga?.alerts, 'all', 50), [carga?.alerts]);
-  const cuentas = useMemo(() => (carga ? countAlerts(carga.alerts) : null), [carga]);
-  const visibles = todas ? lista : lista.slice(0, reembolsos ? 2 : 3);
-  const total = lista.length + (reembolsos ? 1 : 0);
+  const grupos = useMemo(
+    () =>
+      agruparAlertas(carga?.alerts ?? []).sort(
+        (x, y) =>
+          PESO_SEVERIDAD[x.severidad] - PESO_SEVERIDAD[y.severidad] ||
+          y.items.length - x.items.length
+      ),
+    [carga?.alerts]
+  );
+  const total = grupos.length + (reembolsos ? 1 : 0);
   const oculto = prohibido(data.alerts.error) && !reembolsos;
 
   if (oculto) return null;
@@ -396,7 +570,7 @@ function PorAtender({
             {reembolsos ? (
               <li>
                 <Link href={reembolsos.href} className={s.filaAtender}>
-                  <ModuleIcon id="a_reembolsos" size={40} />
+                  <IconoModulo id="a_reembolsos" size={40} />
                   <span className={s.filaTexto}>
                     <b>{reembolsos.label}</b>
                     <span>Esperan tu decisión</span>
@@ -406,55 +580,92 @@ function PorAtender({
                 </Link>
               </li>
             ) : null}
-            {visibles.map((a) => {
-              const href = alertHref(a.entityType, a.entityId);
+            {grupos.map((g) => {
+              const varias = g.items.length > 1;
+              const interno = g.href?.startsWith('#') ?? false;
+              const enlace = g.href && (interno || puede(role, g.href)) ? g.href : null;
+              const expandible = varias && !enlace;
+              const desplegado = abierto === g.clave;
               const cuerpo = (
                 <>
-                  <ModuleIcon id={tileDeAlerta(a)} size={40} />
+                  <IconoModulo id={tileDeAlerta(g.items[0]!)} size={40} />
                   <span className={s.filaTexto}>
-                    <b>{a.title}</b>
-                    <span>{a.suggestedAction || a.explanation}</span>
+                    <b title={g.titulo}>{g.titulo}</b>
+                    <span>{g.detalle}</span>
                   </span>
                   <V4Tag
                     tone={
-                      a.severity === 'critical' ? 'bad' : a.severity === 'warning' ? 'warn' : 'info'
+                      g.severidad === 'critical'
+                        ? 'bad'
+                        : g.severidad === 'warning'
+                          ? 'warn'
+                          : 'info'
                     }
                   >
-                    {a.severity === 'critical'
-                      ? 'Crítica'
-                      : a.severity === 'warning'
-                        ? 'Atención'
-                        : 'Aviso'}
+                    {ETIQUETA_SEVERIDAD[g.severidad]}
                   </V4Tag>
-                  {href && puede(role, href) ? <V4Icon name="caret-right" size={16} /> : null}
+                  {enlace || expandible ? (
+                    <V4Icon name={expandible ? 'caret-down' : 'caret-right'} size={16} />
+                  ) : null}
                 </>
               );
               return (
-                <li key={a.id}>
-                  {href && puede(role, href) ? (
-                    <Link href={href} className={s.filaAtender}>
+                <li key={g.clave}>
+                  {enlace ? (
+                    <Link href={enlace} className={s.filaAtender}>
                       {cuerpo}
                     </Link>
+                  ) : expandible ? (
+                    <button
+                      type="button"
+                      className={`${s.filaAtender} ${s.filaBoton}`}
+                      aria-expanded={desplegado}
+                      onClick={() => setAbierto(desplegado ? null : g.clave)}
+                    >
+                      {cuerpo}
+                    </button>
                   ) : (
                     <div className={s.filaAtender}>{cuerpo}</div>
                   )}
+                  {expandible && desplegado ? (
+                    <ul className={s.subAlertas}>
+                      {g.items.map((a) => {
+                        const h = alertHref(a.entityType, a.entityId);
+                        const fila = (
+                          <>
+                            <span title={nombreDe(a)}>{nombreDe(a)}</span>
+                            <V4Tag
+                              tone={
+                                a.severity === 'critical'
+                                  ? 'bad'
+                                  : a.severity === 'warning'
+                                    ? 'warn'
+                                    : 'info'
+                              }
+                            >
+                              {ETIQUETA_SEVERIDAD[a.severity]}
+                            </V4Tag>
+                          </>
+                        );
+                        return (
+                          <li key={a.id}>
+                            {h && puede(role, h) ? (
+                              <Link href={h} className={s.subFila}>
+                                {fila}
+                              </Link>
+                            ) : (
+                              <div className={s.subFila}>{fila}</div>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
                 </li>
               );
             })}
           </ul>
         )}
-        {lista.length > visibles.length || todas ? (
-          <button
-            type="button"
-            className={s.verMas}
-            onClick={() => setTodas((v) => !v)}
-            aria-expanded={todas}
-          >
-            {todas
-              ? 'Ver menos'
-              : `Ver las ${lista.length} alertas${cuentas && cuentas.critical ? ` · ${cuentas.critical} críticas` : ''}`}
-          </button>
-        ) : null}
       </V4CardBody>
     </V4Card>
   );
@@ -673,7 +884,7 @@ function PorCanal({
   const max = Math.max(...filas.map((f) => f.revenue), 1);
   if (prohibido(data.executive.error)) return null;
   return (
-    <V4Card aria-labelledby="t-canal">
+    <V4Card className={s.canalCard} aria-labelledby="t-canal">
       <V4CardHead
         id="t-canal"
         title={`Por canal · ${rango.key === 'today' ? 'hoy' : rango.shortLabel}`}
@@ -724,11 +935,11 @@ function Ritmo({ data, role }: { data: DashboardData; role: string | null }) {
           peso[paceStatus(a)] - peso[paceStatus(b)] ||
           Date.parse(a.startsAt) - Date.parse(b.startsAt)
       )
-      .slice(0, 4);
+      .slice(0, 6);
   }, [data.salesPace.data]);
   if (prohibido(data.salesPace.error)) return null;
   return (
-    <V4Card aria-labelledby="t-ritmo">
+    <V4Card id="ritmo-de-venta" className={s.ancla} aria-labelledby="t-ritmo">
       <V4CardHead
         id="t-ritmo"
         title="Ritmo de venta"

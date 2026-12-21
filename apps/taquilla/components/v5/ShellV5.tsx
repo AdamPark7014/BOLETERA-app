@@ -3,12 +3,13 @@
 import '@boletera/ui/src/styles/v4.scss';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ModuleIcon, V4Avatar, V4Logo, V4Root, V4Segmented, type V4Theme } from '@boletera/ui';
+import { V4Avatar, V4Logo, V4Root, V4Segmented, type V4Theme } from '@boletera/ui';
 import { TOKEN_WARN_MINUTES } from '@/lib/auth';
 import { HotkeyBar } from '../HotkeyBar';
 import type { OpsStatus } from '../NetStatus';
 import type { Hotkey } from '@/lib/hotkeys';
 import { Glifo } from './Glifos';
+import { IconoV5 } from './IconoV5';
 import { ICONO_CORTE, ICONO_MENU } from './iconos';
 import type { ShiftInfo } from './shift-context';
 import s from './ShellV5.module.scss';
@@ -136,7 +137,7 @@ export function ShellV5({
         </div>
         {isDoorRole ? null : (
           <Link href="/buscar" className={s.find} aria-label="Buscar boleto, orden o folio (F3)">
-            <ModuleIcon id="buscar" size={22} />
+            <IconoV5 id="buscar" size={22} />
             <span>Buscar boleto, orden o folio</span>
             <kbd>F3</kbd>
           </Link>
@@ -177,7 +178,7 @@ export function ShellV5({
                 </Link>
               )}
               <Link href="/corte" className={s.cut}>
-                <ModuleIcon id={ICONO_CORTE} size={22} />
+                <IconoV5 id={ICONO_CORTE} size={22} />
                 Corte de caja
               </Link>
             </>
@@ -215,7 +216,7 @@ export function ShellV5({
                             className={pathname === item.href ? s.itemOn : s.item}
                             aria-current={pathname === item.href ? 'page' : undefined}
                           >
-                            <ModuleIcon id={ICONO_MENU[item.icon]} size={30} />
+                            <IconoV5 id={ICONO_MENU[item.icon]} size={30} />
                             <span>{item.label}</span>
                             {item.keys ? <kbd>{item.keys}</kbd> : null}
                           </Link>

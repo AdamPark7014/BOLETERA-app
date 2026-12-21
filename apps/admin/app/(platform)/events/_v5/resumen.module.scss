@@ -39,7 +39,13 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 34%, 440px);
+  grid-template-areas:
+    'texto foto'
+    'cifras cifras';
+  align-items: center;
+  column-gap: 36px;
+  row-gap: 28px;
   padding: 40px 40px 28px;
   border-radius: 30px;
   overflow: hidden;
@@ -52,12 +58,13 @@
   );
   box-shadow: 0 40px 70px -42px hsl(var(--v4-ev-h) 90% 26% / 0.65);
 }
-.portadaArte {
+// Ambiente: el mismo arte muy desenfocado (solo color y luz). La cara nunca lleva texto encima.
+.portadaFondo {
   position: absolute;
-  inset: 0 0 0 auto;
+  inset: -12%;
   z-index: -2;
-  width: 58%;
-  mask-image: linear-gradient(270deg, #000 52%, transparent 100%);
+  opacity: 0.85;
+  filter: blur(46px) saturate(1.35);
   > span {
     border-radius: 0;
   }
@@ -67,15 +74,25 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(
-      90deg,
-      rgba(6, 6, 10, 0.88) 0%,
-      rgba(6, 6, 10, 0.5) 42%,
-      rgba(6, 6, 10, 0.05) 78%
-    ),
-    linear-gradient(0deg, rgba(6, 6, 10, 0.78) 0%, transparent 46%);
+    linear-gradient(180deg, rgba(6, 6, 10, 0.22) 0%, rgba(6, 6, 10, 0.55) 100%),
+    radial-gradient(90% 80% at 50% 50%, rgba(6, 6, 10, 0.12), rgba(6, 6, 10, 0.5));
+}
+.portadaFoto {
+  grid-area: foto;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 20px;
+  overflow: hidden;
+  background: hsl(var(--v4-ev-h) 40% 12%);
+  box-shadow:
+    0 26px 50px -20px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.16);
+  > span {
+    border-radius: inherit;
+  }
 }
 .portadaTexto {
+  grid-area: texto;
   display: grid;
   align-content: start;
   gap: 14px;
@@ -240,6 +257,7 @@
 }
 
 .cifras {
+  grid-area: cifras;
   container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) minmax(0, 0.8fr) minmax(0, 1fr);
@@ -424,7 +442,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
 }
 .colDer {
   display: grid;
@@ -433,7 +451,7 @@
 }
 .tresCol {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
   align-items: stretch;
 }
@@ -753,11 +771,30 @@
 .tabla:not([data-con-venta]) .fila {
   grid-template-columns: minmax(0, 1.3fr) 92px minmax(140px, 1.5fr) 62px;
 }
+.cabIngresos {
+  display: grid;
+  justify-items: end;
+  line-height: 1.15;
+  small {
+    font: 500 11px/1.2 var(--v4-f-text);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--v4-tx-4);
+  }
+}
+.filaResumen {
+  background: var(--v4-card-2);
+  color: var(--v4-tx-2);
+  font-style: normal;
+}
 .filaCabeza {
   border-top: 0;
   padding-block: 4px 10px;
   font: 600 12.5px/1.2 var(--v4-f-text);
   color: var(--v4-tx-3);
+}
+.filaTotal em {
+  display: none;
 }
 .filaTotal {
   border-top: 1px solid var(--v4-line-2);
@@ -1080,13 +1117,16 @@
   .dosColInv {
     grid-template-columns: minmax(0, 1fr);
   }
-  .portada {
-    padding: 32px 28px 24px;
+  .tresCol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    > :last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
   }
-  .portadaArte {
-    width: 100%;
-    mask-image: none;
-    opacity: 0.55;
+  .portada {
+    grid-template-columns: minmax(0, 1fr) minmax(210px, 36%);
+    column-gap: 24px;
+    padding: 32px 28px 24px;
   }
   .cifras {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1110,9 +1150,21 @@
 }
 @media (max-width: 720px) {
   .portada {
-    gap: 20px;
-    padding: 24px 18px 18px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'foto'
+      'texto'
+      'cifras';
+    row-gap: 18px;
+    padding: 14px 14px 18px;
     border-radius: 24px;
+  }
+  .portadaFoto {
+    aspect-ratio: 16 / 10;
+    border-radius: 16px;
+  }
+  .portadaTexto {
+    padding: 0 4px;
   }
   .titulo {
     font-size: clamp(28px, 8.4vw, 38px);

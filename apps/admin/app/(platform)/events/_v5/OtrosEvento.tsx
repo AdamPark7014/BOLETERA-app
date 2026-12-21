@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { V4Skeleton } from '@boletera/ui';
 import type { EventHub } from '@/lib/platform-api';
 import { useOrders } from '@/lib/queries/orders';
@@ -14,7 +15,7 @@ import {
   readString,
   yesNo,
 } from '../_ticket/read';
-import { dinero, nombreCanal } from './util';
+import { dinero, nombreCanal, useMovil } from './util';
 import s from './resumen.module.scss';
 
 export function PorCanal({ hub }: { hub: EventHub }) {
@@ -27,6 +28,9 @@ export function PorCanal({ hub }: { hub: EventHub }) {
     }))
     .sort((a, b) => b.monto - a.monto);
   const bruto = canales.reduce((a, c) => a + c.monto, 0);
+  const movil = useMovil();
+  const [todos, setTodos] = useState(false);
+  const tope = movil && !todos ? 3 : canales.length;
   return (
     <section className={s.tarjeta} aria-labelledby="canal-titulo">
       <header className={s.tarjetaCabeza}>
@@ -36,7 +40,7 @@ export function PorCanal({ hub }: { hub: EventHub }) {
         <p className={s.vacio}>Todavía no hay órdenes cobradas en ningún canal.</p>
       ) : (
         <ul className={s.canales}>
-          {canales.map((c) => {
+          {canales.slice(0, tope).map((c) => {
             const parte = bruto > 0 ? (c.monto / bruto) * 100 : 0;
             return (
               <li key={c.clave}>
@@ -57,13 +61,24 @@ export function PorCanal({ hub }: { hub: EventHub }) {
           })}
         </ul>
       )}
+      {movil && canales.length > 3 ? (
+        <button
+          type="button"
+          className={s.verMas}
+          onClick={() => setTodos((v) => !v)}
+          aria-expanded={todos}
+        >
+          {todos ? 'Ver menos canales' : `Ver los ${entero(canales.length)} canales`}
+        </button>
+      ) : null}
     </section>
   );
 }
 
 export function VentasRecientes({ eventId, zona }: { eventId: string; zona: string }) {
-  const ordenes = useOrders({ eventId, limit: 6 });
-  const lista = (ordenes.data ?? []).slice(0, 6);
+  const ordenes = useOrders({ eventId, limit: 8 });
+  const movil = useMovil();
+  const lista = (ordenes.data ?? []).slice(0, movil ? 4 : 8);
   return (
     <section className={s.tarjeta} aria-labelledby="recientes-titulo">
       <header className={s.tarjetaCabeza}>
@@ -122,6 +137,9 @@ export function FichaEvento({ row, zona }: { row: Record<string, unknown>; zona:
   ];
   const cancelado = readString(row.cancellationReason);
   const descripcion = readString(row.description);
+  const movil = useMovil();
+  const [abierta, setAbierta] = useState(false);
+  const plegada = movil && !abierta;
   return (
     <section className={s.tarjeta} aria-labelledby="ficha-titulo">
       <header className={s.tarjetaCabeza}>
@@ -129,14 +147,26 @@ export function FichaEvento({ row, zona }: { row: Record<string, unknown>; zona:
       </header>
       {descripcion ? <p className={s.descripcion}>{descripcion}</p> : null}
       {cancelado ? <p className={s.cancelado}>Cancelado: {cancelado}</p> : null}
-      <dl className={s.ficha}>
-        {datos.map(([k, v]) => (
-          <div key={k} data-param={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
+      {plegada ? null : (
+        <dl className={s.ficha}>
+          {datos.map(([k, v]) => (
+            <div key={k} data-param={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {movil ? (
+        <button
+          type="button"
+          className={s.verMas}
+          onClick={() => setAbierta((v) => !v)}
+          aria-expanded={abierta}
+        >
+          {abierta ? 'Ver menos' : 'Ver todos los datos'}
+        </button>
+      ) : null}
     </section>
   );
 }

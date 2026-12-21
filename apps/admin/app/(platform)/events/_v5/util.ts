@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { pesos } from '../../_listas/dinero';
 import { entero } from '../../_v5/numeros';
 
@@ -55,4 +56,17 @@ const CANAL: Record<string, string> = {
 
 export function nombreCanal(raw: string): string {
   return CANAL[raw.toUpperCase()] ?? raw.charAt(0) + raw.slice(1).toLowerCase();
+}
+
+/** Teléfono (≤ 720 px): las tarjetas largas enseñan lo esencial y piden «Ver todo». Sin SSR: arranca en falso. */
+export function useMovil(): boolean {
+  const [movil, setMovil] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 720px)');
+    const leer = () => setMovil(q.matches);
+    leer();
+    q.addEventListener('change', leer);
+    return () => q.removeEventListener('change', leer);
+  }, []);
+  return movil;
 }
