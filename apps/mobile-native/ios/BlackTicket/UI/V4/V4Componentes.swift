@@ -213,6 +213,8 @@ struct V4Segmentado: View {
     let opciones: [String]
     @Binding var seleccion: Int
     var alto: CGFloat = 44
+    /// Sobre un arte o una escena: la pista es de vidrio (como la barra) en lugar del hueco liso.
+    var sobreArte = false
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -248,7 +250,15 @@ struct V4Segmentado: View {
             }
         }
         .padding(3)
-        .background(Capsule(style: .continuous).fill(c.bg2))
+        .background {
+            if sobreArte {
+                Capsule(style: .continuous).fill(.ultraThinMaterial)
+                    .overlay(Capsule(style: .continuous).fill(c.glass))
+                    .overlay(Capsule(style: .continuous).strokeBorder(c.glassLine, lineWidth: 1))
+            } else {
+                Capsule(style: .continuous).fill(c.bg2)
+            }
+        }
     }
 }
 

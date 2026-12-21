@@ -25,7 +25,8 @@ struct EventoDetalleView: View {
 
     var body: some View {
         contenido
-            .background(piel.fondo.ignoresSafeArea())
+            // Teléfono vertical (sistema v4): el fondo es el de Marfil o Noche del v4; el resto de las pantallas conserva el suyo.
+            .background((conHeroe ? piel.v4.bg : piel.fondo).ignoresSafeArea())
             // El detalle va a pantalla completa: sin la barra de pestañas, la barra de compra queda sola abajo (COMP-02).
             .ocultaBarraInferior()
             .navigationTitle(modelo.evento?.title ?? "Evento")
@@ -42,7 +43,7 @@ struct EventoDetalleView: View {
             .background { if conHeroe { HabilitarGestoDeVolver() } }
             .overlay(alignment: .top) {
                 if conHeroe, let evento = modelo.evento {
-                    EventoBarraFlotante(
+                    V4EventoBarraSuperior(
                         evento: evento, conAsistente: asistenteActivo,
                         alVolver: { cerrar() }, alAsistente: { verAsistente = true }
                     )
@@ -164,6 +165,8 @@ struct EventoContenido: View {
     /// Dónde termina el cartel en la pantalla (y global, en pt) mientras la franja ya está puesta pero el cartel todavía asoma bajo
     /// ella: la franja baja hasta ahí para tapar ese resto (en Marfil quedaba una cinta negra de ~10 pt bajo la franja).
     @State private var bajoDelHeroe: CGFloat = 0
+    /// Armar otra vez el 3D de la ficha tras cerrar el mapa completo (se cancela si se vuelve a abrir).
+    @State private var tareaDeCierreDelMapa: Task<Void, Never>?
 
     private var puedeElegir: Bool {
         if case .libre = modelo.fila { return true }
@@ -282,8 +285,29 @@ struct EventoContenido: View {
         .fullScreenCover(isPresented: $mapaCompleto) {
             MapaPantallaCompleta(modelo: modelo, evento: evento)
         }
-        // Mientras la pantalla completa está abierta, el visor 3D de la ficha se suelta; al volver se arma de nuevo.
-        .onChange(of: mapaCompleto) { _, abierta in modelo.vista3D.fijarPantallaCompleta(abierta) }
+        // Mientras la pantalla completa está abierta, el visor 3D de la ficha se suelta; al volver se arma de nuevo. Al CERRAR se espera a
+        // que la pantalla completa termine de irse: si el visor de la ficha se armaba a mitad de la animación nacía sin tamaño (lienzo de
+        // 300×150) o se le quitaba el contexto WebGL y la ficha decía «El 3D no se dibujó bien en este teléfono».
+        .onChange(of: mapaCompleto) { _, abierta in
+            tareaDeCierreDelMapa?.cancel()
+            if abierta {
+                modelo.vista3D.fijarPantallaCompleta(true)
+            } else {
+                tareaDeCierreDelMapa = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: Self.esperaAlCerrarElMapa)
+                    guard !Task.isCancelled, !mapaCompleto else { return }
+                    modelo.vista3D.fijarPantallaCompleta(false)
+                }
+            }
+        }
+    }
+
+    /// Lo que tarda en irse la pantalla completa (la animación del sistema dura ~0.4 s) antes de armar otra vez el 3D de la ficha.
+    private static let esperaAlCerrarElMapa: UInt64 = 550_000_000
+
+    /// El mapa completo se puede abrir desde «Elegir lugares»: hay 3D en la ficha o el plano ya cargó.
+    private var puedeAbrirMapaCompleto: Bool {
+        mapaALaVista && (conEscena3D || modelo.mapaUi.fase == .listo)
     }
 
     // MARK: Una columna
@@ -297,11 +321,12 @@ struct EventoContenido: View {
                     if mapaALaVista { traerAlMapa(lector, destino: MapaDeFicha.idDelMapa, ancla: .top) }
                 }
                 .onChange(of: pulsoElegirBoletos) { _, _ in
-                    // Con el 3D de portada, «Elegir lugares» abre el mapa a pantalla completa (donde se eligen zona y asientos).
-                    if conEscena3D {
+                    // Teléfono vertical (v4): «Elegir lugares» abre el mapa a pantalla completa (donde se eligen zona y asientos).
+                    if usaHeroe && puedeAbrirMapaCompleto {
                         mapaCompleto = true
                     } else {
-                        traerAlMapa(lector, destino: mapaALaVista ? MapaDeFicha.idDelMapa : Self.idDeLasZonas, ancla: .top)
+                        // En v4 el mapa vive a pantalla completa: si todavía no cargó, «Elegir lugares» lleva a la lista de zonas.
+                        traerAlMapa(lector, destino: (mapaALaVista && !usaHeroe) ? MapaDeFicha.idDelMapa : Self.idDeLasZonas, ancla: .top)
                     }
                 }
         }
@@ -327,23 +352,12 @@ struct EventoContenido: View {
     private var unaColumnaConDesplazamiento: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if conEscena3D {
-                    // v2 con 3D: el recinto en 3D es la portada; título, dónde y precios debajo de él.
-                    EventoEscena3DDeFicha(
-                        modelo: modelo, evento: evento, altoEscena: altoEscena3D,
-                        alAbrirMapa: { mapaCompleto = true },
-                        alMedirEscena: { (bajo: CGFloat) in medirEscena3D(bajo) }
-                    )
-                    cuerpoConMapa(altoMapa: CGFloat(disposicion.altoPlano ?? Double(altoMapaFicha)))
-                } else if usaHeroe {
-                    // v2: el cartel a sangre con el título; cuándo y dónde justo debajo, ANTES del mapa.
-                    EventoHeroeV2(evento: evento, alto: altoHeroe, superior: superiorDelHeroe)
+                if usaHeroe {
+                    // v4: el arte a sangre con el título; cuándo y dónde, «Elige tu lugar» con la escena del recinto y sus zonas, y debajo
+                    // lo de siempre (zonas con cantidad y código, datos, artistas, reventa).
+                    V4EventoCabecera(evento: evento, alto: altoHeroeV4, superior: superiorDelHeroe, ancho: medida.width)
                         .background { vigiaDelCartel }
-                    if mapaALaVista {
-                        cuerpoConMapa(altoMapa: CGFloat(disposicion.altoPlano ?? Double(altoMapaFicha)))
-                    } else {
-                        cuerpo(altoMapa: altoDelMapa)
-                    }
+                    cuerpoV4
                 } else if mapaALaVista {
                     // Cartel bajo, una línea de cuándo y dónde y el MAPA en la primera pantalla; la información completa
                     // baja debajo de la lista de zonas (MAPA-R3-03).
@@ -364,8 +378,58 @@ struct EventoContenido: View {
         }
         .overlay(alignment: .top) { if usaHeroe { franjaSuperior } }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EventoBarraAccion(modelo: modelo, evento: evento, alElegirBoletos: { pulsoElegirBoletos += 1 })
+            if usaHeroe {
+                V4EventoBarraAccion(modelo: modelo, evento: evento, alElegirLugares: { pulsoElegirBoletos += 1 })
+            } else {
+                EventoBarraAccion(modelo: modelo, evento: evento, alElegirBoletos: { pulsoElegirBoletos += 1 })
+            }
         }
+    }
+
+    /// Alto del arte de la ficha v4: más de la mitad de la pantalla, contando la barra de estado.
+    private var altoHeroeV4: CGFloat {
+        min(max(medida.height * 0.54, 420), 520)
+    }
+
+    /// Lo de debajo del arte en la ficha v4. Cada pieza de siempre sigue aquí: avisos, fila virtual, zonas (cantidad, modo, código de
+    /// preventa, lista de espera), datos, artistas y reventa.
+    private var cuerpoV4: some View {
+        VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+            V4EventoInfo(evento: evento)
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                EventoAvisoDeCambio(evento: evento)
+                if let aviso = modelo.avisoRefresco {
+                    BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
+                }
+                EventoFilaView(modelo: modelo)
+            }
+            if mapaALaVista {
+                V4EventoRecinto(modelo: modelo, evento: evento, alAbrirMapa: { if puedeAbrirMapaCompleto { mapaCompleto = true } })
+                EventoZonasView(
+                    modelo: modelo,
+                    evento: evento,
+                    altoMapa: nil,
+                    mapaAparte: true,
+                    pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
+                )
+                .id(Self.idDeLasZonas)
+            } else if puedeElegir {
+                EventoZonasView(
+                    modelo: modelo,
+                    evento: evento,
+                    altoMapa: altoDelMapa,
+                    conTarjetaDelMapa: false,
+                    pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
+                )
+                .id(Self.idDeLasZonas)
+            }
+            EventoDatos(evento: evento, parte: .resto)
+            EventoArtistas(artistas: evento.artists)
+            EventoReventa(evento: evento)
+        }
+        .padding(.horizontal, V4Espacio.margen)
+        .padding(.top, V4Espacio.s2)
+        .padding(.bottom, V4Espacio.s8)
     }
 
     /// Mide dónde termina el cartel en la pantalla (espacio global, sin línea base que recordar): cuando su borde de abajo ya
@@ -386,18 +450,18 @@ struct EventoContenido: View {
     /// Con el cartel fuera de la pantalla, los botones de vidrio y la hora ya no flotan sobre el contenido (tapaban el ícono de la
     /// fecha y el título del cartel pasaba bajo el reloj): una franja del color de la pantalla, con el título del evento al centro.
     private var franjaSuperior: some View {
-        let colores: BtColores = piel.bt
+        let c: V4Colores = piel.v4
         let base: CGFloat = superiorDelHeroe + Esp.mini + 48 + Esp.s
         // Hasta donde llega el cartel mientras todavía asoma bajo la franja (nunca menos que la franja, nunca más que donde empieza
         // a mostrarse); el título y la línea no se mueven: el título va a su sitio de siempre y la línea cierra el conjunto.
         let cubre: CGFloat = max(base, min(bajoDelHeroe, superiorDelHeroe + 140))
         return ZStack(alignment: .top) {
-            Rectangle().fill(colores.canvas)
+            Rectangle().fill(c.bg)
             // El título se queda entre el botón de volver (a la izquierda) y los botones de vidrio de la derecha (guardar y compartir, y el
             // asistente si está): antes tenía 72 pt a cada lado y el corazón le tapaba el final («Concierto de Prueba 202»).
             Text(evento.title)
-                .btRol(BtLetra.headline)
-                .foregroundStyle(colores.text1)
+                .font(Font.custom(V4Fuente.anchoSemibold, size: 17, relativeTo: .headline))
+                .foregroundStyle(c.tx)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -405,7 +469,7 @@ struct EventoContenido: View {
                 .padding(.trailing, FranjaDeFicha.margenDerecho(botones: conAsistente ? 3 : 2))
                 .frame(height: 48)
                 .padding(.top, superiorDelHeroe + Esp.mini)
-            Rectangle().fill(colores.hairline).frame(height: 1)
+            Rectangle().fill(c.line).frame(height: 1)
                 .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .frame(height: cubre)

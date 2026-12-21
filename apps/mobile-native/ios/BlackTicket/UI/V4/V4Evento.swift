@@ -1,0 +1,786 @@
+import SwiftUI
+
+// Ficha del evento v4 en iPhone vertical (maqueta `02-evento`): el arte a sangre que se funde con la pantalla, los botones de vidrio, el
+// título grande, la tarjeta de cuándo y dónde, «Elige tu lugar» con la escena del recinto y la leyenda de zonas, y la barra flotante
+// con el precio final. Todo sale de los mismos modelos de siempre (`EventoModelo`, `EventoCatalogo`); el mapa completo es el de siempre.
+
+// MARK: Botón redondo de vidrio oscuro (sobre el arte)
+
+/// Un círculo de vidrio OSCURO con glifo blanco: se lee sobre cualquier arte, claro u oscuro (el vidrio claro de la barra no).
+struct V4CaraRedonda: View {
+    @Environment(\.piel) private var piel
+    let glifo: String
+    var peso: V4Peso = .regular
+    var lado: CGFloat = 44
+    /// Corazón guardado: el glifo va relleno y en coral.
+    var activo = false
+    /// Fondo de tinta con letra champaña (el asistente).
+    var tinta = false
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        V4Glifo(glifo, peso, tam: lado * 0.46)
+            .foregroundStyle(tinta ? c.onInk : (activo ? V4Modulos.coral : Color.white))
+            .frame(width: lado, height: lado)
+            .background {
+                if tinta {
+                    Circle().fill(c.ink)
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                } else {
+                    Circle().fill(.ultraThinMaterial)
+                        .overlay(Circle().fill(Color.black.opacity(0.34)))
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                }
+            }
+            .frame(width: V4Espacio.toque, height: V4Espacio.toque)
+            .contentShape(Circle())
+    }
+}
+
+// MARK: Botones de arriba
+
+/// Volver a la izquierda; asistente, guardar y compartir a la derecha. Flotan sobre el arte (o sobre la franja con el título al bajar).
+struct V4EventoBarraSuperior: View {
+    @Environment(SessionStore.self) private var sesion
+    let evento: EventoCatalogo
+    let conAsistente: Bool
+    let alVolver: () -> Void
+    let alAsistente: () -> Void
+
+    var body: some View {
+        let guardado: Bool = GuardadosModelo.compartido.estaGuardado(evento.id)
+        HStack(spacing: V4Espacio.s1) {
+            Button {
+                Haptica.toque(.light)
+                alVolver()
+            } label: {
+                V4CaraRedonda(glifo: "caret-left", peso: .negrita)
+            }
+            .buttonStyle(V4EstiloPulsado())
+            .accessibilityLabel("Volver")
+            Spacer(minLength: 0)
+            if conAsistente {
+                Button {
+                    Haptica.toque(.light)
+                    alAsistente()
+                } label: {
+                    V4CaraRedonda(glifo: "sparkle", peso: .relleno, tinta: true)
+                }
+                .buttonStyle(V4EstiloPulsado())
+                .accessibilityLabel("Preguntar sobre este evento")
+            }
+            Button {
+                Haptica.toque(.light)
+                GuardadosModelo.compartido.alternar(evento.id, api: sesion.comprador)
+            } label: {
+                V4CaraRedonda(glifo: "heart", peso: guardado ? .relleno : .regular, activo: guardado)
+            }
+            .buttonStyle(V4EstiloPulsado())
+            .accessibilityLabel(guardado ? "Quitar de guardados" : "Guardar evento")
+            .accessibilityIdentifier(guardado ? "guardados.quitar" : "guardados.guardar")
+            ShareLink(
+                item: Configuracion.urlEvento(slug: evento.slug),
+                subject: Text(evento.title),
+                message: Text(CompraEnlaces.textoCompartir(evento))
+            ) {
+                V4CaraRedonda(glifo: "export")
+            }
+            .buttonStyle(V4EstiloPulsado())
+            .accessibilityLabel("Compartir evento")
+        }
+        .padding(.horizontal, V4Espacio.s2)
+    }
+}
+
+// MARK: Cabecera: arte, chips y título
+
+/// El arte a sangre (variante `phone`, anclada por su punto focal), fundido con el fondo de la pantalla; encima, al pie: la categoría y la
+/// edad en chips, el título grande, el subtítulo y el crédito de la foto si la licencia lo pide.
+struct V4EventoCabecera: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.displayScale) private var escala
+    let evento: EventoCatalogo
+    /// Alto TOTAL del arte, contando lo que mide la barra de estado (el arte sube hasta el borde de la pantalla).
+    let alto: CGFloat
+    /// Lo que mide la barra de estado: el arte sube esto para quedar a sangre.
+    let superior: CGFloat
+    /// Ancho de la pantalla (pt), para pedir la imagen al tamaño justo.
+    let ancho: CGFloat
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        let tinte: V4Tinte = V4Tinte(matiz: evento.artwork?.matiz, oscuro: c.oscuro)
+        let partes: (principal: String, secundario: String?) = V4EventoLogica.partirTitulo(evento.title)
+        ZStack(alignment: .bottomLeading) {
+            arte(c, tinte)
+                .frame(height: alto)
+                .frame(maxWidth: .infinity)
+                .clipped()
+                .padding(.top, -superior)
+            VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                chips(tinte, c)
+                Text(partes.principal)
+                    .v4(.display)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+                    .multilineTextAlignment(.leading)
+                    .accessibilityLabel(evento.title)
+                    .accessibilityAddTraits(.isHeader)
+                if let secundario = partes.secundario {
+                    Text(secundario)
+                        .font(Font.custom(V4Fuente.medium, size: 17, relativeTo: .body))
+                        .foregroundStyle(c.tx2)
+                        .lineLimit(2)
+                        .accessibilityHidden(true)
+                }
+                if let texto = evento.artwork?.creditoVisible {
+                    credito(texto, c)
+                }
+            }
+            .padding(.horizontal, V4Espacio.margen)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .environment(\.v4Tinte, tinte)
+    }
+
+    private func arte(_ c: V4Colores, _ tinte: V4Tinte) -> some View {
+        ZStack {
+            V4Arte(V4Imagen.fuente(evento, variante: "phone", ancho: ancho, escala: escala), glifo: V4Imagen.glifo(evento))
+                .environment(\.v4Tinte, tinte)
+            // El reloj y la hora se leen sobre cualquier arte.
+            LinearGradient(colors: [Color.black.opacity(0.38), Color.black.opacity(0)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.26))
+            // El arte se funde con la pantalla: el título queda sobre el fondo de siempre, legible en Marfil y en Noche.
+            LinearGradient(
+                stops: [
+                    .init(color: c.bg.opacity(0), location: 0.46),
+                    .init(color: c.bg.opacity(0.72), location: 0.78),
+                    .init(color: c.bg, location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    @ViewBuilder
+    private func chips(_ tinte: V4Tinte, _ c: V4Colores) -> some View {
+        let categoria: String = CategoriaEvento.nombre(evento.category)
+        let edad: String = (evento.ageSummary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let genero: String = (evento.genre ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !categoria.isEmpty || !edad.isEmpty || !genero.isEmpty {
+            CompradorFlujo {
+                if !categoria.isEmpty {
+                    chipDeCategoria(categoria, tinte)
+                }
+                if !genero.isEmpty {
+                    chipPlano(genero.capitalized, c)
+                }
+                if !edad.isEmpty {
+                    chipPlano(edad, c)
+                }
+            }
+        }
+    }
+
+    private func chipDeCategoria(_ categoria: String, _ tinte: V4Tinte) -> some View {
+        let modulo: V4Modulo = V4Catalogos.categoria(evento.category)
+        return HStack(spacing: 7) {
+            V4Glifo(modulo.glifo, .relleno, tam: 12)
+                .foregroundStyle(Color.white)
+                .frame(width: 20, height: 20)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(modulo.color))
+            Text(categoria)
+                .font(V4Rol.etiqueta.font)
+                .lineLimit(1)
+        }
+        .foregroundStyle(tinte.evInk)
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .frame(height: 32)
+        .background(Capsule(style: .continuous).fill(tinte.evSoft))
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func chipPlano(_ texto: String, _ c: V4Colores) -> some View {
+        Text(texto)
+            .font(V4Rol.etiqueta.font)
+            .foregroundStyle(c.tx)
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(Capsule(style: .continuous).fill(c.card))
+            .overlay(Capsule(style: .continuous).strokeBorder(c.line2, lineWidth: 1))
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// El crédito de la foto, obligatorio cuando la licencia lo pide (CC BY): 13 pt, con enlace a la página de la foto si la hay.
+    @ViewBuilder
+    private func credito(_ texto: String, _ c: V4Colores) -> some View {
+        if let enlace = evento.artwork?.enlaceDelCredito {
+            Link(destination: enlace) {
+                Text(texto)
+                    .font(V4Rol.meta.font)
+                    .underline()
+                    .foregroundStyle(c.tx3)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+        } else {
+            Text(texto)
+                .font(V4Rol.meta.font)
+                .foregroundStyle(c.tx3)
+                .lineLimit(2)
+        }
+    }
+}
+
+// MARK: Cuándo y dónde
+
+/// La tarjeta de cuándo y dónde: fecha larga con la hora y los días que faltan, y el recinto con el botón de «Cómo llegar».
+struct V4EventoInfo: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.v4Tinte) private var tinte
+    let evento: EventoCatalogo
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        let ahora: Date = Date()
+        let fecha: String = V4EventoLogica.fechaLarga(evento.startsAt)
+        let hora: String = V4EventoLogica.lineaDeHora(evento.startsAt, ahora: ahora)
+        V4Tarjeta(relleno: 0) {
+            VStack(spacing: 0) {
+                filaDeFecha(fecha.isEmpty ? "Fecha por confirmar" : fecha, hora, c)
+                if let recinto = evento.venueName, !recinto.isEmpty {
+                    Rectangle().fill(c.line).frame(height: 1)
+                        .padding(.leading, 68)
+                        .padding(.trailing, V4Espacio.s4)
+                    filaDeRecinto(recinto, c)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func textos(_ titulo: String, _ detalle: String, _ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(titulo)
+                .font(Font.custom(V4Fuente.anchoSemibold, size: 17, relativeTo: .headline))
+                .foregroundStyle(c.tx)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            if !detalle.isEmpty {
+                Text(detalle)
+                    .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
+                    .foregroundStyle(c.tx2)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func filaDeFecha(_ titulo: String, _ detalle: String, _ c: V4Colores) -> some View {
+        HStack(spacing: V4Espacio.s3) {
+            V4IconoModulo("calendario", lado: 38)
+            textos(titulo, detalle, c)
+        }
+        .padding(.horizontal, V4Espacio.s4)
+        .padding(.vertical, V4Espacio.s3)
+        .frame(minHeight: 56)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func filaDeRecinto(_ recinto: String, _ c: V4Colores) -> some View {
+        HStack(spacing: V4Espacio.s3) {
+            V4IconoModulo("recintos", lado: 38)
+            textos(recinto, V4EventoLogica.detalleDelRecinto(evento) ?? "", c)
+                .accessibilityElement(children: .combine)
+            comoLlegar
+        }
+        .padding(.horizontal, V4Espacio.s4)
+        .padding(.vertical, V4Espacio.s3)
+        .frame(minHeight: 56)
+    }
+
+    @ViewBuilder
+    private var comoLlegar: some View {
+        if let url = CompraEnlaces.urlMaps(
+            recinto: evento.venueName, ciudad: evento.city, latitud: evento.venueLat, longitud: evento.venueLng
+        ) {
+            Link(destination: url) {
+                V4Glifo("navigation-arrow", .relleno, tam: 20)
+                    .foregroundStyle(tinte.ev)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(tinte.evSoft))
+                    .frame(width: V4Espacio.toque, height: V4Espacio.toque)
+                    .contentShape(Circle())
+            }
+            .accessibilityLabel("Cómo llegar")
+            .accessibilityHint("Abre el mapa")
+        }
+    }
+}
+
+// MARK: Leyenda de zonas
+
+/// Las zonas del evento por nivel, de la más cara a la más barata: color de la rampa del evento, precio final, barra de lo que sigue
+/// libre y cuántos lugares quedan. Se desliza de lado si hay más de las que caben.
+struct V4LeyendaZonas: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.v4Tinte) private var tinte
+    let niveles: [V4NivelLeyenda]
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(niveles.enumerated()), id: \.element.id) { (item: (offset: Int, element: V4NivelLeyenda)) in
+                    columna(item.element, c)
+                        .overlay(alignment: .leading) {
+                            if item.offset > 0 {
+                                Rectangle().fill(c.line).frame(width: 1).padding(.vertical, 4)
+                            }
+                        }
+                }
+            }
+            .padding(.vertical, V4Espacio.s3 + 2)
+            .padding(.leading, V4Espacio.s2)
+        }
+    }
+
+    private func columna(_ nivel: V4NivelLeyenda, _ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(tinte.zona(nivel.puesto))
+                    .frame(width: 9, height: 9)
+                Text(nivel.nombre)
+                    .font(Font.custom(V4Fuente.medium, size: 13, relativeTo: .footnote))
+                    .foregroundStyle(c.tx2)
+                    .lineLimit(1)
+            }
+            Text(PrecioFicha.texto(nivel.desde))
+                .font(Font.custom(V4Fuente.semibold, size: 15, relativeTo: .subheadline).monospacedDigit())
+                .foregroundStyle(nivel.agotado ? c.tx3 : c.tx)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.top, 4)
+            if let fraccion = nivel.fraccionLibre, !nivel.agotado {
+                barra(fraccion, c)
+                    .padding(.top, 8)
+            }
+            if let libres = nivel.textoLibres {
+                Text(libres)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(nivel.agotado ? c.bad : c.tx3)
+                    .lineLimit(1)
+                    .padding(.top, 5)
+            }
+        }
+        .frame(width: 132, alignment: .leading)
+        .padding(.horizontal, V4Espacio.s3 + 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(etiqueta(nivel))
+    }
+
+    private func barra(_ fraccion: Double, _ c: V4Colores) -> some View {
+        GeometryReader { (geo: GeometryProxy) in
+            ZStack(alignment: .leading) {
+                Capsule(style: .continuous).fill(c.bg2)
+                Capsule(style: .continuous)
+                    .fill(tinte.ev)
+                    .frame(width: max(4, geo.size.width * CGFloat(fraccion)))
+            }
+        }
+        .frame(height: 4)
+    }
+
+    private func etiqueta(_ nivel: V4NivelLeyenda) -> String {
+        var partes: [String] = [nivel.nombre, "desde " + PrecioFicha.texto(nivel.desde)]
+        if let libres = nivel.textoLibres { partes.append(libres) }
+        return partes.joined(separator: ", ")
+    }
+}
+
+// MARK: Elige tu lugar
+
+/// «Elige tu lugar»: el título con «Mapa completo» y una tarjeta con la escena del recinto (3D si el evento lo trae; si no, la silueta),
+/// el selector Plano | 3D, «Explorar en 3D» y la leyenda de zonas. Todo lo que se toca abre el mapa a pantalla completa, donde se eligen
+/// la zona y los asientos.
+@MainActor
+struct V4EventoRecinto: View {
+    @Environment(SessionStore.self) private var sesion
+    @Environment(\.piel) private var piel
+    @Environment(\.v4Tinte) private var tinte
+    let modelo: EventoModelo
+    let evento: EventoCatalogo
+    let alAbrirMapa: () -> Void
+
+    private let altoEscena: CGFloat = 168
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Elige tu lugar")
+                    .v4(.seccion)
+                    .foregroundStyle(c.tx)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: V4Espacio.s3)
+                Button {
+                    Haptica.toque(.light)
+                    alAbrirMapa()
+                } label: {
+                    HStack(spacing: 6) {
+                        V4Glifo("arrows-out", .regular, tam: 16)
+                        Text("Mapa completo")
+                            .font(V4Rol.etiqueta.font)
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(c.info)
+                    .frame(minHeight: V4Espacio.toqueMinimo)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Mapa completo")
+                .accessibilityHint("Abre el mapa del recinto a pantalla completa")
+                .accessibilityIdentifier("ficha.mapa-completo")
+            }
+            tarjeta(c)
+        }
+    }
+
+    private func tarjeta(_ c: V4Colores) -> some View {
+        let niveles: [V4NivelLeyenda] = V4EventoLogica.niveles(ofertas: evento.offers, zonas: modelo.zonasMapa)
+        return VStack(spacing: 0) {
+            escena(c)
+            if let aviso = modelo.vista3D.avisoDeFallo {
+                Text(aviso)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx3)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, V4Espacio.s4)
+                    .padding(.top, V4Espacio.s3)
+            }
+            if !niveles.isEmpty {
+                V4LeyendaZonas(niveles: niveles)
+            }
+        }
+        .background {
+            RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
+                .fill(c.card)
+                .v4Sombra(2, radio: V4Radio.xl, c)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous))
+    }
+
+    /// La franja de arriba de la tarjeta: la escena en 3D (si ya está armada), la silueta del recinto si no, y encima los controles.
+    private func escena(_ c: V4Colores) -> some View {
+        let vista: Vista3DDeFicha = modelo.vista3D
+        let puede3D: Bool = modelo.puedeVer3D
+        let en3D: Bool = puede3D && vista.activa
+        return ZStack {
+            LinearGradient(colors: [tinte.evDeep, tinte.evDeepAlto], startPoint: .bottom, endPoint: .top)
+            if en3D {
+                Mapa3DDeFicha(modelo: modelo, alto: altoEscena, conControles: false, esquinas: false, alTocarEscena: alAbrirMapa)
+            } else {
+                Button(action: alAbrirMapa) {
+                    SiluetaDelRecinto(encendido: 0.6)
+                        .padding(.horizontal, V4Espacio.s8)
+                        .padding(.vertical, V4Espacio.s2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Abrir el mapa del recinto")
+                .accessibilityIdentifier("ficha.abrir-mapa")
+            }
+        }
+        .frame(height: altoEscena)
+        .frame(maxWidth: .infinity)
+        .clipped()
+        .overlay(alignment: .topLeading) {
+            if puede3D {
+                selector(en3D: en3D)
+                    .frame(width: 168)
+                    .padding(V4Espacio.s3)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            explorar
+                .padding(V4Espacio.s3)
+        }
+    }
+
+    private func selector(en3D: Bool) -> some View {
+        let alElegir: Binding<Int> = Binding<Int>(
+            get: { en3D ? 1 : 0 },
+            set: { (nuevo: Int) in
+                if nuevo == 1 {
+                    modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura)
+                } else {
+                    modelo.vista3D.elegirPlano()
+                }
+            }
+        )
+        return V4Segmentado(opciones: ["Plano", "3D"], seleccion: alElegir, alto: 36, sobreArte: true)
+    }
+
+    private var explorar: some View {
+        let en3D: Bool = modelo.puedeVer3D
+        return Button {
+            Haptica.toque(.light)
+            alAbrirMapa()
+        } label: {
+            HStack(spacing: 7) {
+                V4Glifo(en3D ? "cube" : "map-trifold", .regular, tam: 16)
+                Text(en3D ? "Explorar en 3D" : "Ver el mapa")
+                    .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Color.white)
+            .padding(.leading, 11)
+            .padding(.trailing, 14)
+            .frame(height: 36)
+            .background {
+                Capsule(style: .continuous).fill(.ultraThinMaterial)
+                    .overlay(Capsule(style: .continuous).fill(Color.black.opacity(0.42)))
+                    .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            }
+            .frame(minHeight: V4Espacio.toqueMinimo)
+            .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.96))
+        .accessibilityLabel(en3D ? "Explorar el recinto en 3D" : "Ver el mapa del recinto")
+        .accessibilityHint("Abre el mapa a pantalla completa")
+        .accessibilityIdentifier("ficha.explorar-3d")
+    }
+}
+
+// MARK: Barra de abajo
+
+/// La barra flotante de la ficha: «desde · precio final» y «Elegir lugares»; con zona elegida, el total con su desglose y «Comprar»;
+/// con lugares apartados, la cuenta atrás y «Continuar al pago». Mismos estados y mismas funciones que `EventoBarraAccion`.
+@MainActor
+struct V4EventoBarraAccion: View {
+    @Environment(SessionStore.self) private var sesion
+    @Environment(\.piel) private var piel
+    let modelo: EventoModelo
+    let evento: EventoCatalogo
+    /// «Elegir lugares»: abre el mapa a pantalla completa (o lleva a la lista de zonas si no hay mapa).
+    var alElegirLugares: () -> Void = {}
+    @State private var verDesglose = false
+
+    var body: some View {
+        if case .libre = modelo.fila {
+            let c: V4Colores = piel.v4
+            let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.xxl - 4, style: .continuous)
+            VStack(spacing: V4Espacio.s2) {
+                if let aviso = modelo.avisoVencido {
+                    BannerAviso(texto: aviso, tipo: .aviso)
+                }
+                if let error = modelo.errorApartar {
+                    BannerAviso(texto: error, tipo: .error)
+                }
+                if let apartado = modelo.apartado {
+                    apartadoActivo(apartado, c)
+                } else {
+                    accion(c)
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            .padding(V4Espacio.s4)
+            .background {
+                forma.fill(.ultraThinMaterial)
+                    .overlay(forma.fill(c.glass))
+                    .overlay(forma.strokeBorder(c.glassLine, lineWidth: 1))
+                    .v4Sombra(2, radio: V4Radio.xxl - 4, c)
+            }
+            .compradorAnchoLegible(Adaptable.anchoForma)
+            .padding(.horizontal, V4Espacio.s4)
+            .padding(.top, V4Espacio.s2)
+            .padding(.bottom, V4Espacio.s2)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .bottom) {
+                LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+            }
+            .sheet(isPresented: $verDesglose) {
+                if let oferta = modelo.ofertaElegida {
+                    CompradorHojaDesglose(
+                        zona: CompradorLogica.interpretarZona(oferta).rotulo,
+                        lineas: CompradorLogica.lineasDesglose(oferta, cantidad: modelo.cantidadEfectiva)
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: Estados
+
+    @ViewBuilder
+    private func accion(_ c: V4Colores) -> some View {
+        if evento.cancelado {
+            V4Boton(titulo: "Evento cancelado", glifo: "x-circle", estilo: .tonal) {}
+                .disabled(true)
+        } else if CompraZonas.ventaAunNoAbre(evento) {
+            AvisoDeVentaAccion(
+                eventId: evento.id,
+                cuando: CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: Date()) ?? "La venta abre el " + Formato.fechaHora(evento.salesStartAt)
+            )
+        } else if let oferta = modelo.ofertaElegida {
+            barraDeCompra(oferta, c)
+        } else if evento.offers.contains(where: { (o: Oferta) -> Bool in !o.agotada }) {
+            elegirLugares(c)
+        } else {
+            V4Boton(titulo: "Agotado", glifo: "x-circle", estilo: .tonal) {}
+                .disabled(true)
+        }
+    }
+
+    /// Sin zona elegida: «desde · precio final» a la izquierda y el botón de tinta a la derecha.
+    @ViewBuilder
+    private func elegirLugares(_ c: V4Colores) -> some View {
+        let desde: Double? = CarteleraLogica.estaAgotado(evento) || evento.minPriceAllIn <= 0 ? nil : evento.minPriceAllIn
+        let apoyo: (arriba: String, abajo: String?)? = FichaTresD.apoyoDeElegir(zonaAgotada: modelo.zonaAgotadaTocada, desde: desde)
+        let titulo: String = FichaTresD.botonDeElegir(zonaAgotada: modelo.zonaAgotadaTocada)
+        if let apoyo {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: V4Espacio.s3) {
+                    apoyoDePrecio(apoyo, c)
+                    Spacer(minLength: V4Espacio.s2)
+                    botonElegir(titulo, ancho: false)
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                    apoyoDePrecio(apoyo, c)
+                    botonElegir(titulo, ancho: true)
+                }
+            }
+        } else {
+            botonElegir(titulo, ancho: true)
+        }
+    }
+
+    private func botonElegir(_ titulo: String, ancho: Bool) -> some View {
+        V4Boton(titulo: titulo, estilo: .principal, ancho: ancho, accion: alElegirLugares)
+            .accessibilityHint("Abre el mapa para elegir la zona y los asientos")
+            .accessibilityIdentifier("comprar-elige-zona")
+    }
+
+    private func apoyoDePrecio(_ apoyo: (arriba: String, abajo: String?), _ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(apoyo.abajo == nil ? apoyo.arriba : apoyo.arriba + " · precio final")
+                .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
+                .foregroundStyle(c.tx2)
+                .lineLimit(2)
+            if let abajo = apoyo.abajo {
+                Text(abajo)
+                    .v4(.cifraL)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Con zona elegida: el total (se toca para ver de qué se compone) y «Comprar».
+    @ViewBuilder
+    private func barraDeCompra(_ oferta: Oferta, _ c: V4Colores) -> some View {
+        let cantidad: Int = modelo.cantidadEfectiva
+        let total: Double = CompradorLogica.totalVisible(oferta, cantidad: cantidad)
+        let zonaRotulo: String = CompradorLogica.interpretarZona(oferta).rotulo
+        let lugares: String? = modelo.asientosElegidos.isEmpty ? nil : SeleccionAsientos.resumen(modelo.asientosElegidos)
+        let apoyo: String = CompradorLogica.apoyoDeCompra(cantidad: cantidad, zona: zonaRotulo, asientos: lugares)
+        let lineaApoyo: String = TextoBarraMapa.linea(cantidad: cantidad, zona: zonaRotulo, asientos: modelo.asientosElegidos)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: V4Espacio.s3) {
+                totalYApoyo(total: total, lineaApoyo: lineaApoyo, apoyo: apoyo, c)
+                comprar(ancho: false)
+            }
+            VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                totalYApoyo(total: total, lineaApoyo: lineaApoyo, apoyo: apoyo, c)
+                comprar(ancho: true)
+            }
+        }
+        if modelo.apartando {
+            Text("Apartando tus lugares. A veces verificamos que eres una persona; tarda un momento.")
+                .font(V4Rol.meta.font)
+                .foregroundStyle(c.tx2)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private func totalYApoyo(total: Double, lineaApoyo: String, apoyo: String, _ c: V4Colores) -> some View {
+        Button {
+            verDesglose = true
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: V4Espacio.s1) {
+                    Text(PrecioFicha.texto(total))
+                        .v4(.cifraL)
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    V4Glifo("info", .regular, tam: 16)
+                        .foregroundStyle(c.tx3)
+                }
+                Text(lineaApoyo)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx2)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, minHeight: V4Espacio.toque, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
+        .accessibilityLabel(CompradorLogica.etiquetaDelTotal(total: total, apoyo: apoyo))
+        .accessibilityHint("Muestra de qué se compone el precio")
+    }
+
+    private func comprar(ancho: Bool) -> some View {
+        V4Boton(
+            titulo: modelo.apartando ? "Apartando…" : "Comprar", glifo: "ticket",
+            estilo: .principal, ancho: ancho, cargando: modelo.apartando
+        ) {
+            Task { await modelo.apartar(api: sesion.comprador) }
+        }
+    }
+
+    /// Lugares ya apartados: cuenta atrás y salida al pago.
+    private func apartadoActivo(_ apartado: CompraApartado, _ c: V4Colores) -> some View {
+        VStack(spacing: V4Espacio.s2) {
+            TimelineView(.periodic(from: Date(), by: 1)) { contexto in
+                let restantes: Int? = CompraReloj.segundosRestantes(expiraEn: apartado.expiresAt, ahora: contexto.date)
+                cuenta(apartado, restantes, c)
+            }
+            V4Boton(titulo: "Continuar al pago", glifo: "credit-card") {
+                modelo.continuarAlPago()
+            }
+            V4Boton(titulo: "Elegir otra vez", estilo: .texto, alto: V4Espacio.toque) {
+                modelo.olvidarApartado()
+            }
+        }
+    }
+
+    private func cuenta(_ apartado: CompraApartado, _ restantes: Int?, _ c: V4Colores) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+            V4Glifo("clock-countdown", .relleno, tam: 20)
+                .foregroundStyle(c.goldText)
+            if let restantes {
+                Text("Apartado: \(apartado.resumen) · vence en \(CompraReloj.texto(restantes))")
+                    .font(V4Rol.etiqueta.font.monospacedDigit())
+                    .foregroundStyle(CompraReloj.estaPorVencer(restantes) ? c.bad : c.tx)
+            } else {
+                Text("Apartado: \(apartado.resumen)")
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -106,7 +106,7 @@ enum V4InicioLogica {
     private static let cerrojo = NSLock()
     private static var formateadores: [String: DateFormatter] = [:]
 
-    private static func formatear(_ patron: String, _ fecha: Date) -> String {
+    static func formatear(_ patron: String, _ fecha: Date) -> String {
         cerrojo.lock()
         defer { cerrojo.unlock() }
         let f: DateFormatter

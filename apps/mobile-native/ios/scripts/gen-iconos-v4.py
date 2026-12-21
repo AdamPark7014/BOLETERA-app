@@ -32,7 +32,7 @@ PEDIDOS = {
         house magnifying-glass ticket user-circle calendar-star receipt chart-bar package calculator export heart
         cube arrows-out pencil-simple bell map-pin caret-down caret-right caret-left arrow-left x check sparkle eye
         navigation-arrow map-trifold dots-three arrow-counter-clockwise arrow-up-right trend-up trend-down armchair
-        qr-code
+        qr-code info
     """,
     "bold": """
         arrow-left caret-down caret-left caret-right x check plus minus dots-three arrows-out arrows-in trend-up
@@ -45,6 +45,11 @@ CONTENIDO = {
     "info": {"author": "xcode", "version": 1},
     "properties": {"preserves-vector-representation": True, "template-rendering-intent": "template"},
 }
+
+
+def escribir(ruta: Path, texto: str) -> None:
+    """Siempre con fin de línea LF (los archivos del repo son LF; en Windows `write_text` los dejaba CRLF)."""
+    ruta.write_bytes(texto.replace("\r\n", "\n").encode("utf8"))
 
 
 def convertir(svg: str) -> str:
@@ -79,13 +84,13 @@ def escribir_catalogo(mods, destino: Path) -> None:
         for (i, n, g, gl, c, f) in mods
     )
     destino.parent.mkdir(parents=True, exist_ok=True)
-    destino.write_text(
+    escribir(
+        destino,
         "// Generado por `ios/scripts/gen-iconos-v4.py` desde el `iconos.json` de la maqueta v4: un color y un glifo por módulo.\n"
         "// Cambiar: editar la lista de la maqueta y volver a correr el generador (no se edita a mano).\n"
         "import SwiftUI\n\n"
         "/// Los módulos del diseño v4 (mismos ids y colores que Android `V4Catalogo`).\n"
         "let V4Catalogo: [V4Modulo] = [\n" + filas + "\n]\n",
-        encoding="utf8",
     )
 
 
@@ -103,7 +108,7 @@ def main() -> int:
     destino.mkdir(parents=True, exist_ok=True)
     raiz = destino / "Contents.json"
     if not raiz.exists():
-        raiz.write_text(json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2) + "\n", encoding="utf8")
+        escribir(raiz, json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2) + "\n")
     hechos, faltan = 0, []
     for peso, nombres in PEDIDOS.items():
         for nombre in sorted(set(nombres.split())):
@@ -114,10 +119,10 @@ def main() -> int:
             base = "v4_" + nombre.replace("-", "_") + ("" if peso == "regular" else f"_{peso}")
             carpeta = destino / f"{base}.imageset"
             carpeta.mkdir(exist_ok=True)
-            (carpeta / f"{base}.svg").write_text(convertir(origen.read_text(encoding="utf8")), encoding="utf8")
+            escribir(carpeta / f"{base}.svg", convertir(origen.read_text(encoding="utf8")))
             c = json.loads(json.dumps(CONTENIDO))
             c["images"][0]["filename"] = f"{base}.svg"
-            (carpeta / "Contents.json").write_text(json.dumps(c, indent=2) + "\n", encoding="utf8")
+            escribir(carpeta / "Contents.json", json.dumps(c, indent=2) + "\n")
             hechos += 1
     print(f"{hechos} íconos escritos en {destino}")
     if faltan:
