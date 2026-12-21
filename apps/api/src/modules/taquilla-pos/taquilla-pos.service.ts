@@ -254,6 +254,23 @@ export class TaquillaPosService {
     }
   }
 
+  /**
+   * Si el total real superó el que el cajero confirmó (409 ORDER_TOTAL_CHANGED), los apartados que ESTA llamada creó se
+   * sueltan: el cajero confirma y reenvía, y sin esto cada intento dejaba otros lugares apartados hasta que vencieran.
+   * Los apartados que el cajero ya traía (`holdIds`) no se tocan: son suyos y reenviará con ellos.
+   */
+  private async rethrowReleasingNewHolds(
+    error: unknown,
+    holds: { holds: { id: string }[] },
+    createdHere: boolean
+  ): Promise<never> {
+    const code = (error as { getResponse?: () => { code?: string } })?.getResponse?.()?.code;
+    if (createdHere && code === 'ORDER_TOTAL_CHANGED') {
+      await Promise.allSettled(holds.holds.map((h) => this.inventory.releaseHold(h.id)));
+    }
+    throw error;
+  }
+
   async quickCheckout(
     terminalId: string,
     sessionId: string,
@@ -278,6 +295,8 @@ export class TaquillaPosService {
       paymentParts?: Array<{ method: 'CASH' | 'CARD' | 'COMP'; amount: number }>;
       cashReceived?: number;
       changeGiven?: number;
+      /** Total que el cajero confirmó en pantalla (opcional): si el real lo supera, 409 ORDER_TOTAL_CHANGED. */
+      expectedTotal?: number;
       /** Tipos de comprador de la venta; la zona es la de la venta (`offerId`). */
       buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
     },
@@ -373,47 +392,53 @@ export class TaquillaPosService {
 
     const idempotencyKey = data.clientSaleId || `pos-${sessionId}-${data.eventId}-${Date.now()}`;
 
-    const order = await this.orders.createOrder({
-      eventId: data.eventId,
-      offerId: data.offerId,
-      holdIds: holds.holds.map((h) => h.id),
-      // Mismas reglas que la web (common/buyer-types.ts): zona, máximo y «con un general».
-      buyerTypes: Array.isArray(data.buyerTypes)
-        ? data.buyerTypes
-            .filter((b) => b && typeof b.buyerTypeId === 'string')
-            .map((b) => ({
-              buyerTypeId: b.buyerTypeId,
-              offerId: data.offerId,
-              quantity: Number(b.quantity) || 0,
-            }))
-        : undefined,
-      buyerName,
-      buyerEmail,
-      buyerPhone: data.buyerPhone,
-      paymentMethod: isComp ? 'COMP' : primaryMethod === 'COMP' ? 'CASH' : primaryMethod,
-      promotionCode: data.discountCode,
-      channel: SalesChannel.TAQUILLA,
-      cashierId: data.cashierId,
-      idempotencyKey,
-      isComp,
-      compReason: data.compReason,
-      posOps: {
-        clientSaleId: data.clientSaleId,
-        terminalId,
-        sessionId,
-        seatIds: data.seatIds,
-        discountPercent: data.discountPercent,
-        ...(paymentParts.length ? { paymentParts } : {}),
-        ...(mixed ? { mixed: true } : {}),
-        ...(data.cashReceived != null && Number.isFinite(Number(data.cashReceived))
-          ? { cashReceived: Number(data.cashReceived) }
+    const order = await this.orders
+      .createOrder({
+        eventId: data.eventId,
+        offerId: data.offerId,
+        holdIds: holds.holds.map((h) => h.id),
+        // Mismas reglas que la web (common/buyer-types.ts): zona, máximo y «con un general».
+        buyerTypes: Array.isArray(data.buyerTypes)
+          ? data.buyerTypes
+              .filter((b) => b && typeof b.buyerTypeId === 'string')
+              .map((b) => ({
+                buyerTypeId: b.buyerTypeId,
+                offerId: data.offerId,
+                quantity: Number(b.quantity) || 0,
+              }))
+          : undefined,
+        buyerName,
+        buyerEmail,
+        buyerPhone: data.buyerPhone,
+        paymentMethod: isComp ? 'COMP' : primaryMethod === 'COMP' ? 'CASH' : primaryMethod,
+        promotionCode: data.discountCode,
+        channel: SalesChannel.TAQUILLA,
+        cashierId: data.cashierId,
+        idempotencyKey,
+        isComp,
+        compReason: data.compReason,
+        // Lo que el cajero confirmó en pantalla: si el total real lo supera, 409 ORDER_TOTAL_CHANGED (ver order-total.ts).
+        ...(data.expectedTotal != null && Number.isFinite(Number(data.expectedTotal))
+          ? { expectedTotal: Number(data.expectedTotal) }
           : {}),
-        ...(data.changeGiven != null && Number.isFinite(Number(data.changeGiven))
-          ? { changeGiven: Number(data.changeGiven) }
-          : {}),
-        ...(cashPart > 0 || cardPart > 0 ? { cashPart, cardPart } : {}),
-      },
-    });
+        posOps: {
+          clientSaleId: data.clientSaleId,
+          terminalId,
+          sessionId,
+          seatIds: data.seatIds,
+          discountPercent: data.discountPercent,
+          ...(paymentParts.length ? { paymentParts } : {}),
+          ...(mixed ? { mixed: true } : {}),
+          ...(data.cashReceived != null && Number.isFinite(Number(data.cashReceived))
+            ? { cashReceived: Number(data.cashReceived) }
+            : {}),
+          ...(data.changeGiven != null && Number.isFinite(Number(data.changeGiven))
+            ? { changeGiven: Number(data.changeGiven) }
+            : {}),
+          ...(cashPart > 0 || cardPart > 0 ? { cashPart, cardPart } : {}),
+        },
+      })
+      .catch((e: unknown) => this.rethrowReleasingNewHolds(e, holds, !data.holdIds?.length));
     if (!order) throw new BadRequestException('No se pudo crear la orden');
 
     // Las partes del cobro deben cuadrar con el total real (corte Z).

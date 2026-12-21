@@ -36,6 +36,12 @@ export type CheckoutDataDto = {
   paymentParts?: PosPaymentPart[];
   cashReceived?: number;
   changeGiven?: number;
+  /**
+   * Total que el cajero vio y confirmó en pantalla (OPCIONAL, nunca obligatorio). Si el total real es MAYOR, la venta no
+   * se cobra: 409 `ORDER_TOTAL_CHANGED` con el total nuevo (`expectedTotal`, `total`, `currency`) para que lo confirme y
+   * reenvíe. Uno menor o igual no pide confirmación. En pago mixto, el total completo (la suma de las partes).
+   */
+  expectedTotal?: number;
   /** Boletos de la venta con tipo de comprador (Niño, INAPAM…); el resto es general. */
   buyerTypes?: PosBuyerTypeLine[];
 };
