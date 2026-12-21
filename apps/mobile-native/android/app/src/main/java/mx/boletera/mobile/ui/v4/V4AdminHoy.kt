@@ -332,7 +332,7 @@ private fun PildoraDeDelta(d: DeltaHoy) {
 }
 
 @Composable
-private fun PildoraDeCambio(sentido: SentidoDelta, texto: String) {
+internal fun PildoraDeCambio(sentido: SentidoDelta, texto: String) {
     val c = LocalV4.current
     val (fondo, letra) = when (sentido) {
         SentidoDelta.SUBE -> c.okBg to c.ok
