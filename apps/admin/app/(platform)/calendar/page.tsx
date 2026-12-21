@@ -18,6 +18,7 @@ import {
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { PLATFORM_TIMEZONE, dayKeyInZone } from '@boletera/shared';
 import { TicketButton } from '@boletera/ui';
 import { HttpError } from '@/lib/http';
 import { useEventCalendar } from '@/lib/queries/events';
@@ -78,13 +79,23 @@ function localIso(date: Date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
+/** «Hoy» es el día de la plataforma (México), no el del navegador: un teléfono en Madrid a las 02:00 sigue en el día anterior. */
+function todayKey(): string {
+  return dayKeyInZone(new Date(), PLATFORM_TIMEZONE);
+}
+
+function todayDate(): Date {
+  const [year, month, day] = todayKey().split('-').map(Number);
+  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+}
+
 function parseRange(value: string | null) {
   if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split('-').map(Number);
     const parsed = new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
     if (!Number.isNaN(parsed.getTime()) && localIso(parsed) === value) return parsed;
   }
-  return new Date();
+  return todayDate();
 }
 
 function addDays(date: Date, amount: number) {
@@ -228,7 +239,7 @@ function CalendarContent() {
   useEffect(() => {
     const defaults: Record<string, string | null> = {};
     if (!searchParams.get('view')) defaults.view = 'month';
-    if (!searchParams.get('range')) defaults.range = localIso(new Date());
+    if (!searchParams.get('range')) defaults.range = todayKey();
     if (Object.keys(defaults).length > 0) updateUrl(defaults);
   }, [searchParams, updateUrl]);
 
@@ -263,7 +274,7 @@ function CalendarContent() {
         event.preventDefault();
         shiftRange(1);
       } else if (key === 't') {
-        updateUrl({ range: localIso(new Date()) });
+        updateUrl({ range: todayKey() });
       } else if (key === 'm') {
         updateUrl({ view: 'month' });
       } else if (key === 'w') {
@@ -352,7 +363,7 @@ function CalendarContent() {
   const capacity = visibleEvents.reduce((total, event) => total + event.capacity, 0);
   const venues = new Set(visibleEvents.map((event) => event.venue).filter(Boolean)).size;
   const activeFilters = Number(Boolean(statusFilter)) + Number(Boolean(venueFilter));
-  const today = localIso(new Date());
+  const today = todayKey();
   const perCell = density === 'compact' ? 2 : 4;
   const selectedEvents = selectedDate ? (eventsByDay.get(selectedDate) ?? []) : [];
 
@@ -374,10 +385,7 @@ function CalendarContent() {
           <TicketButton variant="ghost" aria-label="Rango anterior" onClick={() => shiftRange(-1)}>
             Anterior
           </TicketButton>
-          <TicketButton
-            variant="secondary"
-            onClick={() => updateUrl({ range: localIso(new Date()) })}
-          >
+          <TicketButton variant="secondary" onClick={() => updateUrl({ range: todayKey() })}>
             Hoy
           </TicketButton>
           <TicketButton variant="ghost" aria-label="Rango siguiente" onClick={() => shiftRange(1)}>

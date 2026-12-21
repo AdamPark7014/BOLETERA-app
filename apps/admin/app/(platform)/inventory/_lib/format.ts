@@ -1,11 +1,10 @@
+import { dayStartDaysAgo } from '@boletera/shared';
 import { formatNumber, formatPercent } from '@boletera/ui';
 import type { RangeKey } from './types';
 
+/** Medianoche (hora de México, la de la plataforma) de hace `days` días; no depende de la zona del navegador. */
 export function daysAgoIso(days: number): string {
-  const value = new Date();
-  value.setHours(0, 0, 0, 0);
-  value.setDate(value.getDate() - days);
-  return value.toISOString();
+  return dayStartDaysAgo(days).toISOString();
 }
 
 export function rangeLabel(range: RangeKey): string {

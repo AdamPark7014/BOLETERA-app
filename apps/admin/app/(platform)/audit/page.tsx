@@ -10,6 +10,12 @@
 
 import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import {
+  PLATFORM_TIMEZONE,
+  dayKeyInZone,
+  parseLocalDateTime,
+  zonedTimeToUtc,
+} from '@boletera/shared';
 import { Field, TicketButton } from '@boletera/ui';
 import { hasCapability } from '@/lib/permissions';
 import { getAuditLog } from '@/lib/platform-api';
@@ -67,11 +73,16 @@ const QUICK_RANGES: { value: QuickRange; label: string }[] = [
 
 const ALL_ACTIONS = '__todas__';
 
+/** Instante en que empieza (o termina) un día de la plataforma, sin depender de la zona del navegador. */
+function instantOfDay(day: string, time: string): Date {
+  return zonedTimeToUtc(parseLocalDateTime(`${day}T${time}`), PLATFORM_TIMEZONE);
+}
+
 function startOfQuickRange(range: QuickRange): Date | null {
   const now = new Date();
   switch (range) {
     case 'today':
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return instantOfDay(dayKeyInZone(now, PLATFORM_TIMEZONE), '00:00:00');
     case '7d':
       return new Date(now.getTime() - 7 * 86_400_000);
     case '30d':
@@ -170,9 +181,9 @@ function AuditoriaBody() {
 
   const filtered = useMemo(() => {
     const quickStart = startOfQuickRange(quick);
-    const fromDate = from ? new Date(`${from}T00:00:00`) : quickStart;
+    const fromDate = from ? instantOfDay(from, '00:00:00') : quickStart;
     // El día "hasta" se incluye entero.
-    const toDate = to ? new Date(`${to}T23:59:59.999`) : null;
+    const toDate = to ? new Date(instantOfDay(to, '23:59:59').getTime() + 999) : null;
     const needle = actor.trim().toLowerCase();
     return rows
       .filter((row) => {

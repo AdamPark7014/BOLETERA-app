@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start --port 3001",
     "check-types": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types \"app/(platform)/_listas/*.test.ts\" \"app/(platform)/orders/_v4/*.test.ts\" \"app/(platform)/events/_lista/*.test.ts\" \"app/(platform)/_v5/*.test.ts\""
+    "test": "node --test --experimental-strip-types \"app/(platform)/_listas/*.test.ts\" \"app/(platform)/orders/_v4/*.test.ts\" \"app/(platform)/events/_lista/*.test.ts\" \"app/(platform)/_v5/*.test.ts\" \"app/(platform)/season/_v5/*.test.ts\" \"app/(platform)/campaigns/_v5/*.test.ts\""
   },
   "dependencies": {
     "@boletera/shared": "workspace:*",
