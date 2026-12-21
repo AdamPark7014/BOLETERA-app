@@ -319,7 +319,7 @@ struct AdminOrdenesView: View {
             encabezadoLista(cantidad: filas.count)
             // Filas de `columnas` tarjetas del mismo alto: sin huecos bajo la tarjeta corta.
             let renglones: [[AdminOrdenFila]] = Adaptable.partirEnFilas(filas, columnas: columnas)
-            LazyVStack(spacing: 10) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(renglones.enumerated()), id: \.offset) { (_: Int, grupo: [AdminOrdenFila]) in
                     HStack(alignment: .top, spacing: 10) {
                         ForEach(grupo, id: \.id) { (fila: AdminOrdenFila) in
@@ -651,16 +651,10 @@ struct AdminOrdenRenglon: View {
                     descuadre
                 }
             }
-            // Con varias columnas todas las tarjetas de una fila miden lo mismo (ADM-09).
+            // Con varias columnas todos los renglones de una fila miden lo mismo (ADM-09).
             .frame(maxHeight: .infinity, alignment: .top)
-            .tarjeta(piel, relleno: 14)
-            .overlay {
-                if resaltada {
-                    RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-                        .stroke(piel.seleccionRelleno, lineWidth: 2)
-                }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .renglonPlano(resaltado: resaltada)
+            .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityHint("Abre el detalle de la orden")

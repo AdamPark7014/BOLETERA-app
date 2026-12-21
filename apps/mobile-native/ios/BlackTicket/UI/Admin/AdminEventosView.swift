@@ -92,12 +92,29 @@ struct AdminEventosView: View {
             .background(piel.fondo.ignoresSafeArea())
             .adminTituloBarra("Eventos")
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                if #available(iOS 26.0, *) {
+                    // En iOS 26 los elementos de un mismo grupo comparten una cápsula de vidrio: el calendario y «Crear» se leían
+                    // como un solo botón (capturas iPhone, ronda 1). Cada uno va solo y sin cápsula, como el título.
                     if puedeVerCalendario {
-                        AdminEvBotonCalendario { calendarioAbierto = true }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            AdminEvBotonCalendario { calendarioAbierto = true }
+                        }
+                        .sharedBackgroundVisibility(.hidden)
                     }
                     if puedeCrear {
-                        AdminEvBotonCrear { creando = true }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            AdminEvBotonCrear { creando = true }
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                    }
+                } else {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        if puedeVerCalendario {
+                            AdminEvBotonCalendario { calendarioAbierto = true }
+                        }
+                        if puedeCrear {
+                            AdminEvBotonCrear { creando = true }
+                        }
                     }
                 }
             }
@@ -204,14 +221,15 @@ struct AdminEventosView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             let lineas: [AdminLineaEventos] = AdminLineaEventos.armar(grupos: grupos, columnas: columnas)
-            LazyVStack(alignment: .leading, spacing: 12) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(lineas) { (linea: AdminLineaEventos) in
                     switch linea {
                     case .encabezado(let titulo):
                         Text(titulo)
                             .font(Tipo.secundarioNegrita)
                             .foregroundStyle(piel.tintaSuave)
-                            .padding(.top, Esp.s)
+                            .padding(.top, Esp.m)
+                            .padding(.bottom, Esp.s)
                             .accessibilityAddTraits(.isHeader)
                     case .fila(_, let fila):
                         HStack(alignment: .top, spacing: 12) {
@@ -328,16 +346,10 @@ struct AdminEventoFila: View {
                     AdminEventoAvanceResumen(ficha: ficha, conEstado: false)
                 }
             }
-            // Con dos columnas las tarjetas de una fila miden lo mismo (ADM-09).
+            // Con dos columnas los renglones de una fila miden lo mismo (ADM-09).
             .frame(maxHeight: .infinity, alignment: .top)
-            .tarjeta(piel, relleno: 14)
-            .overlay {
-                if resaltado {
-                    RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-                        .stroke(piel.seleccionRelleno, lineWidth: 2)
-                }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .renglonPlano(resaltado: resaltado)
+            .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityHint("Abre el detalle del evento")

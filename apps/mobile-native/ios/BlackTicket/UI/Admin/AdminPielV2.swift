@@ -239,3 +239,33 @@ struct AdminV2Cifra: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+// MARK: Renglón plano (rediseño 20-12-2026)
+
+/// Un renglón de lista sin caja: un filete arriba y aire a los lados del texto. Con `resaltado` (el elegido en el panel de una tableta)
+/// lleva un fondo tenue. Sustituye a la tarjeta de cada orden y de cada evento: una lista de cajas se leía como paredes.
+struct AdminRenglonPlanoModificador: ViewModifier {
+    @Environment(\.piel) private var piel
+    var resaltado = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if resaltado {
+                    RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
+                        .fill(piel.seleccionRelleno.opacity(0.16))
+                }
+            }
+            .overlay(alignment: .top) {
+                Rectangle().fill(piel.borde).frame(height: 1)
+            }
+    }
+}
+
+extension View {
+    func renglonPlano(resaltado: Bool = false) -> some View {
+        modifier(AdminRenglonPlanoModificador(resaltado: resaltado))
+    }
+}
