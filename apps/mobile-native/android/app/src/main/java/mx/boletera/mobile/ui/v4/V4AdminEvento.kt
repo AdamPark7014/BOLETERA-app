@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -332,6 +333,9 @@ internal fun V4CabeceraDeEvento(
     val t = LocalV4Tinte.current
     val forma = if (sangrado) RoundedCornerShape(bottomStart = V4Dim.R2xl, bottomEnd = V4Dim.R2xl) else RoundedCornerShape(30.dp)
     val fondo = lerp(V4Negro, t.evDeep, 0.30f)
+    // Teléfono acostado (menos de 480 dp de alto): la cabecera de 250 dp se comía toda la pantalla y no dejaba ver el contenido; ahí
+    // se vuelve una franja baja con volver a la izquierda y el texto a su lado.
+    val bajo = LocalConfiguration.current.screenHeightDp < 480
     Box(modifier.fillMaxWidth().clip(forma).background(fondo)) {
         Box(Modifier.matchParentSize()) {
             V4ImagenEvento(
@@ -352,7 +356,31 @@ internal fun V4CabeceraDeEvento(
                 ),
             )
         }
-        Column(
+        if (bajo) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (sangrado) Modifier.statusBarsPadding() else Modifier)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (mostrarVolver) V4BotonIcono(V4Gl.CaretLeft, "Volver a $volverA", onVolver, sobreArte = true, tam = 48.dp)
+                Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (estado != null) V4PildoraSobreOscuro(etiquetaEstadoEvento(estado), tonoDeEstadoEvento(estado), solida = true)
+                    Text(
+                        titulo,
+                        color = Color.White,
+                        style = V4Letra.Title.copy(fontSize = 26.sp, lineHeight = 30.sp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    val detalle = listOf(cuando, lugar).filter { it.isNotBlank() }.joinToString(" · ")
+                    if (detalle.isNotBlank()) Text(detalle, color = Color.White.copy(alpha = 0.88f), style = V4Letra.Label, maxLines = 2)
+                }
+            }
+        } else Column(
             Modifier
                 .fillMaxWidth()
                 .then(if (sangrado) Modifier.statusBarsPadding() else Modifier)
