@@ -1,190 +1,241 @@
-// Venta rápida (maqueta Taquilla.dc.html): izquierda funciones, secciones y
-// cantidad; derecha el panel de cobro con el botón dorado siempre visible.
+// Taquilla · venta (v5). Fuente de diseño: web-v4/fuente/pages-v5/taquilla-venta.html + v5-pos.css (Adam, 21-12-2026).
+// Idea: la sala grande, oscura y con luz del matiz del evento es la protagonista; todo lo demás la acompaña y una sola
+// acción clara: Cobrar. Todo con tokens `--v4-*` (V4Root, claro y oscuro). La sala es SIEMPRE una tarjeta oscura.
+// Taquilla no cobra cargo por servicio: solo se pinta si la cotización lo trae.
 
-@mixin display {
-  font-family: var(--font-display, 'Archivo'), sans-serif;
-  font-stretch: var(--headline-stretch, 72%);
-  font-weight: 900;
-  text-transform: uppercase;
-  line-height: 0.9;
+@use '../../components/v5/escala' as e;
+
+$champana: #f4dfb2;
+$champana-2: #e3cfa9;
+
+.venta {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--v4-tx);
+  font-family: var(--v4-f-text);
 }
 
-@mixin focus {
+.cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 284px minmax(0, 1fr) 392px;
+  gap: 18px;
+  padding: 16px 24px;
+
+  > * {
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
+// ---------------------------------------------------------------- avisos y toast
+
+.avisos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 24px 0;
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+  background: var(--v4-warn-bg);
+  color: var(--v4-warn);
+  border: 1px solid color-mix(in srgb, var(--v4-warn) 32%, transparent);
+
+  button {
+    flex: none;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 11px;
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}
+
+.avisoMal {
+  background: var(--v4-bad-bg);
+  color: var(--v4-bad);
+  border-color: color-mix(in srgb, var(--v4-bad) 32%, transparent);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  top: 76px;
+  z-index: 80;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 32px));
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: var(--v4-tx);
+  color: var(--v4-bg);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: var(--v4-sh-3);
+  animation: entra 260ms var(--v4-ease) both;
+}
+
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+// ---------------------------------------------------------------- columna izquierda
+
+.izq {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--v4-line-2) transparent;
+  padding: 2px 2px 2px 0;
+  margin: -2px 0;
+
+  > * {
+    flex: none;
+  }
+}
+
+.lab {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 2px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--v4-tx-3);
+
+  a,
+  button {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font: inherit;
+    font-weight: 650;
+    color: var(--v4-gold-text);
+    cursor: pointer;
+    text-decoration: none;
+  }
+}
+
+.filtro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--v4-card-2);
+  border: 1px solid var(--v4-line);
+  color: var(--v4-tx-3);
+
+  &:focus-within {
+    border-color: var(--v4-gold);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--v4-gold) 22%, transparent);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--v4-tx);
+    font: inherit;
+    font-size: 14.5px;
+
+    &::placeholder {
+      color: var(--v4-tx-3);
+    }
+  }
+
+  kbd {
+    font: 500 11.5px var(--v4-f-mono);
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--v4-sunk);
+    color: var(--v4-tx-3);
+  }
+}
+
+.fn {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+  width: 100%;
+  padding: 10px;
+  border-radius: 18px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform var(--v4-t-2) var(--v4-ease),
+    box-shadow var(--v4-t-2),
+    border-color var(--v4-t-1);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--v4-sh-2);
+  }
+
   &:focus-visible {
-    outline: 2px solid var(--gold, #a68a6b);
+    outline: 2px solid var(--v4-gold);
     outline-offset: 2px;
   }
 }
 
-@mixin kbd {
-  kbd {
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-secondary, #a8a29a);
-    padding: 1px 8px;
-    border: 1px solid var(--line-strong, #34343a);
-    border-radius: 6px;
-  }
+.fnOn {
+  border-color: var(--v4-tx);
+  box-shadow:
+    inset 0 0 0 1px var(--v4-tx),
+    0 14px 26px -18px hsl(var(--h, var(--v4-ev-h)) 80% 30% / 0.6);
 }
 
-.counter {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-
-.main {
+.fnImg {
   position: relative;
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  padding: 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.label {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-secondary, #a8a29a);
-}
-
-.toast {
-  // Abajo y fijo: arriba tapaba el nombre de la función y el aviso de «sin red», y en el teléfono quedaba
-  // fuera de la pantalla cuando la página estaba desplazada.
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 40;
-  margin: 0;
-  max-width: calc(100% - 44px);
-  padding: 12px 20px;
-  border-radius: var(--r-pill, 999px);
-  background: var(--elevated, #242424);
-  border: 1px solid var(--line-strong, #34343a);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.offline {
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--warn, #f5a524);
-  background: var(--warn-wash, rgba(245, 165, 36, 0.12));
-  color: var(--warn, #f5a524);
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.empty {
-  margin: 0;
-  padding: 28px;
-  border: 1px dashed var(--line-strong, #34343a);
-  border-radius: 16px;
-  color: var(--text-secondary, #a8a29a);
-  font-size: 18px;
-  text-align: center;
-}
-
-.block {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.headRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.filter {
-  width: min(360px, 100%);
-}
-
-/* --- Funciones --------------------------------------------------------- */
-
-.events {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
-}
-
-.eventSkeleton {
-  height: 80px;
-  border-radius: 16px;
-  background: var(--card, #1a1a1a);
-  border: 1px solid var(--line, #26262a);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.55;
-  }
-}
-
-.event,
-.eventOn,
-.eventCurrent {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 80px;
-  padding: 12px;
-  border-radius: 16px;
-  border: 1px solid var(--line, #26262a);
-  background: var(--card, #1a1a1a);
-  color: var(--text, #fff);
-  font: inherit;
-  text-align: left;
-}
-
-.event,
-.eventOn {
-  cursor: pointer;
-  @include focus;
-  @include kbd;
-
-  &:hover {
-    border-color: var(--line-strong, #34343a);
-    background: var(--elevated, #242424);
-  }
-
-  kbd {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-  }
-}
-
-.eventOn,
-.eventCurrent {
-  border: 2px solid var(--gold, #a68a6b);
-}
-
-.thumb {
-  position: relative;
-  width: 56px;
-  height: 56px;
-  flex: none;
-  border-radius: 10px;
+  width: 58px;
+  height: 72px;
   overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(
+    160deg,
+    hsl(var(--h, var(--v4-ev-h)) 56% 32%),
+    hsl(var(--h, var(--v4-ev-h)) 62% 13%)
+  );
+  box-shadow: 0 8px 16px -8px hsl(var(--h, var(--v4-ev-h)) 70% 25% / 0.6);
+  color: rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
 
   img {
     position: absolute;
@@ -195,1402 +246,2301 @@
   }
 }
 
-.eventText {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+.fnTxt {
   min-width: 0;
-  padding-right: 28px;
 
-  strong {
-    @include display;
-    font-size: 22px;
-    line-height: 1;
+  b {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
     overflow-wrap: anywhere;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  span {
+    display: block;
+    margin-top: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    color: var(--v4-tx-3);
+  }
+}
+
+.fnQ {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--v4-ok);
+
+  i {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: var(--v4-ok);
+    box-shadow: 0 0 0 3px var(--v4-ok-bg);
+  }
+}
+
+.fnOn .fnQ {
+  color: var(--v4-tx);
+}
+
+.fnNum {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  font: 500 11px var(--v4-f-mono);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--v4-sunk);
+  color: var(--v4-tx-3);
+}
+
+.fnMas {
+  height: 40px;
+  border-radius: 13px;
+  border: 1px dashed var(--v4-line-2);
+  background: transparent;
+  color: var(--v4-tx-2);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--v4-card);
+  }
+}
+
+.fnVacio {
+  margin: 0;
+  padding: 18px 14px;
+  border-radius: 16px;
+  border: 1px dashed var(--v4-line-2);
+  color: var(--v4-tx-3);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.fnEsq {
+  height: 92px;
+  border-radius: 18px;
+  background: linear-gradient(100deg, var(--v4-card) 30%, var(--v4-card-2) 50%, var(--v4-card) 70%);
+  background-size: 200% 100%;
+  border: 1px solid var(--v4-line);
+  animation: brillo 1.4s linear infinite;
+}
+
+@keyframes brillo {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.vts {
+  display: grid;
+  gap: 8px;
+}
+
+.vt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+
+  b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .m {
+    font-size: 14.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
   }
 
   small {
-    font-size: 18px;
-    color: var(--text-secondary, #a8a29a);
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--v4-tx-3);
+  }
+
+  small.r {
+    text-align: right;
+  }
+
+  small i {
+    font: 500 11px var(--v4-f-mono);
+    font-style: normal;
+    color: var(--v4-tx-4);
   }
 }
 
-.eventBar {
-  display: flex;
+.wc {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
-  align-items: stretch;
-}
-
-.eventCurrent {
-  flex: 1;
-  min-width: 0;
-  min-height: 76px;
-}
-
-.moreEvents {
-  width: 150px;
-  flex: none;
-  /* Con un nombre de función de seis renglones el botón se estiraba a un óvalo alto: se queda del alto de una fila. */
-  align-self: flex-start;
-  min-height: 76px;
-  border-radius: 16px;
-  border: 1px dashed var(--line-strong, #34343a);
-  background: transparent;
-  color: var(--text-secondary, #a8a29a);
-  font: inherit;
-  font-size: 18px;
-  cursor: pointer;
-  @include focus;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform var(--v4-t-2) var(--v4-ease),
+    box-shadow var(--v4-t-2);
 
   &:hover {
-    color: var(--text, #fff);
-    border-color: var(--text-secondary, #a8a29a);
+    transform: translateY(-2px);
+    box-shadow: var(--v4-sh-2);
   }
-}
 
-/* --- Secciones --------------------------------------------------------- */
-
-.pills {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.pill,
-.pillOn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 16px;
-  border-radius: var(--r-pill, 999px);
-  border: 1px solid var(--line-strong, #34343a);
-  background: transparent;
-  color: var(--text, #fff);
-  font: inherit;
-  font-size: 18px;
-  cursor: pointer;
-  max-width: 260px;
-  overflow-wrap: anywhere;
-  @include focus;
-  @include kbd;
-}
-
-.pillOn {
-  border-color: transparent;
-  background: var(--text, #fff);
-  color: #000;
-  font-weight: 600;
-}
-
-.sections {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 12px;
-
-  > li {
-    display: flex;
-    min-height: 0;
+  b {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
   }
-}
 
-.section,
-.sectionOn,
-.sectionOut {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 104px;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid var(--line-strong, #34343a);
-  background: var(--card, #1a1a1a);
-  color: var(--text, #fff);
-  font: inherit;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  text-align: left;
-  cursor: pointer;
-  @include focus;
-  @include kbd;
-
-  &:hover:not(:disabled) {
-    background: var(--elevated, #242424);
+  small {
+    font-size: 12.5px;
+    color: var(--v4-tx-3);
   }
 
   kbd {
-    position: absolute;
-    top: 10px;
-    right: 10px;
+    font: 500 11px var(--v4-f-mono);
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: var(--v4-sunk);
+    color: var(--v4-tx-3);
+    border: 1px solid var(--v4-line);
   }
 }
 
-.sectionOn {
-  border: 2px solid var(--gold, #a68a6b);
-  background: var(--elevated, #242424);
+.tn {
+  margin-top: auto;
+  padding: 16px 16px 14px;
+  border-radius: 22px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+  box-shadow: var(--v4-sh-1);
+
+  .t {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--v4-tx-3);
+  }
+
+  .big {
+    margin-top: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: 700 30px/1 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tsub {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--v4-tx-3);
+  }
+
+  .two {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--v4-line-2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+
+    b {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font: 700 18px/1.1 var(--v4-f-display);
+      font-stretch: 112%;
+      letter-spacing: -0.035em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    span {
+      font-size: 12.5px;
+      color: var(--v4-tx-3);
+    }
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 12px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--v4-card-2);
+    border: 1px solid var(--v4-line-2);
+    color: var(--v4-tx);
+    font-size: 14px;
+    font-weight: 650;
+    text-decoration: none;
+
+    &:hover {
+      background: var(--v4-sunk);
+    }
+  }
 }
 
-.sectionOut {
-  border: 1px dashed #4a4a50;
-  background: transparent;
-  color: #6a6a70;
-  cursor: not-allowed;
-}
-
-.sectionName {
-  width: 100%;
-  // Deja libre la esquina del atajo: el nombre se parte en renglones, nunca se corta ni se encima.
-  padding-right: 32px;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.sectionFoot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  width: 100%;
-  gap: 2px 8px;
-  margin-top: 8px;
-}
-
-.sectionPrice {
-  @include display;
-  font-size: 26px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
-  overflow: visible;
 }
 
-.sectionMeta {
-  font-size: 18px;
-  color: var(--text-secondary, #a8a29a);
-  white-space: nowrap;
+.tnSin {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--v4-tx-3);
 }
 
-.sectionOut .sectionMeta {
-  font-size: 18px;
-  color: inherit;
-}
+// ---------------------------------------------------------------- LA SALA
 
-.buyer {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--card, #1a1a1a);
-  border: 1px solid var(--line, #26262a);
-}
-
-/* --- Cantidad ---------------------------------------------------------- */
-
-.qtyPanel {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 16px 20px;
-  border-radius: 16px;
-  background: var(--card, #1a1a1a);
-  border: 1px solid var(--line, #26262a);
-}
-
-.qty {
+.sala {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px 18px;
+  border-radius: 28px;
+  color: #fff;
+  background: radial-gradient(
+    90% 74% at 50% 40%,
+    hsl(var(--v4-ev-h) 62% 20%) 0%,
+    hsl(var(--v4-ev-h) 56% 10%) 56%,
+    #06060a 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 44px 80px -44px hsl(var(--v4-ev-h) 90% 26% / 0.7);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(
+      50% 36% at 50% 0%,
+      hsl(var(--v4-ev-h) 80% 46% / 0.28),
+      transparent 72%
+    );
+    pointer-events: none;
+  }
+}
+
+.saH {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+
+  > div:first-child {
+    min-width: 0;
+  }
+
+  h2 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 700 21px/1.15 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.035em;
+  }
+
+  small {
+    display: block;
+    margin-top: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.64);
+  }
+}
+
+.saR {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+}
+
+.lg {
+  display: flex;
+  gap: 14px;
+  padding-top: 3px;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.68);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  i {
+    display: inline-block;
+    width: 11px;
+    height: 9px;
+    border-radius: 3px;
+  }
+
+  .l {
+    background: hsl(var(--v4-ev-h) 80% 64%);
+  }
+
+  .o {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .e {
+    background: $champana;
+    box-shadow: 0 0 0 3px rgba(244, 223, 178, 0.25);
+  }
+}
+
+.modo {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+
+  button {
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.72);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    &[aria-pressed='true'] {
+      background: rgba(227, 207, 169, 0.2);
+      color: $champana;
+      box-shadow: inset 0 0 0 1px rgba(227, 207, 169, 0.7);
+    }
+
+    &:focus-visible {
+      outline: 2px solid $champana;
+      outline-offset: 1px;
+    }
+  }
+}
+
+.zc {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
   gap: 8px;
 }
 
-.qtyRow {
+// Más de cuatro zonas: una tira que se desliza en lugar de comerse el alto del plano.
+.zcTira {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin: 0 -22px;
+  padding: 2px 22px;
 
-  strong {
-    @include display;
-    font-size: 56px;
-    line-height: 1;
-    min-width: 64px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > button {
+    flex: 0 0 184px;
+    scroll-snap-align: start;
   }
 }
 
-.minus,
-.plus {
-  width: 64px;
-  height: 64px;
+.zc > button {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 11px 13px 10px;
   border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: inherit;
   font: inherit;
-  font-size: 28px;
+  text-align: left;
   cursor: pointer;
-  @include focus;
+  transition:
+    background var(--v4-t-2),
+    border-color var(--v4-t-2),
+    transform var(--v4-t-2) var(--v4-ease);
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+    transform: translateY(-2px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $champana;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .nm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.88);
+
+    i {
+      width: 9px;
+      height: 9px;
+      border-radius: 3px;
+      flex: none;
+    }
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    kbd {
+      margin-left: auto;
+      font: 500 10.5px var(--v4-f-mono);
+      color: rgba(255, 255, 255, 0.5);
+    }
+  }
+
+  .pr {
+    margin-top: 3px;
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 700 22px/1.1 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+
+    small {
+      font: 600 12px var(--v4-f-text);
+      letter-spacing: 0;
+      color: rgba(255, 255, 255, 0.62);
+    }
+  }
+
+  .fr {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.62);
+
+    b {
+      color: #fff;
+      font-weight: 650;
+    }
+  }
 }
 
-.minus {
-  border: 1px solid var(--line-strong, #34343a);
-  background: var(--elevated, #242424);
-  color: var(--text, #fff);
+.zc > button[aria-pressed='true'] {
+  background: rgba(227, 207, 169, 0.12);
+  border-color: $champana-2;
+  box-shadow:
+    0 0 0 3px rgba(227, 207, 169, 0.14),
+    0 14px 28px -14px rgba(227, 207, 169, 0.5);
+
+  .fr {
+    color: $champana-2;
+  }
 }
 
-.plus {
-  border: 0;
-  background: var(--gold, #a68a6b);
-  color: #000;
+@for $i from 0 through e.$escalones - 1 {
+  .sw#{$i} {
+    background: e.tono($i);
+  }
 }
 
-.divider {
-  width: 1px;
-  align-self: stretch;
-  background: var(--line, #26262a);
-}
-
-/* Tipos de boleto (INAPAM, Niño…): mismos botones que la cantidad, un poco más chicos. */
-.typesPanel {
+.saMap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 20px;
-  border-radius: 16px;
-  background: var(--card, #1a1a1a);
-  border: 1px solid var(--line, #26262a);
+}
 
-  .qtyRow strong {
-    font-size: 32px;
-    min-width: 48px;
+// Cuando el plano no es lo que se muestra (sin plano, por cantidad, recibo, sin función).
+.saPanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vacia {
+  flex: 1 1 auto;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+
+  .ico {
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: $champana;
   }
 
-  .minus,
-  .plus {
-    width: 52px;
-    height: 52px;
-    font-size: 24px;
+  h3 {
+    margin: 4px 0 0;
+    font: 700 26px/1.1 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.04em;
+  }
+
+  p {
+    margin: 0;
+    max-width: 340px;
+    font-size: 14.5px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.66);
+  }
+}
+
+.secs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+// Pocas zonas y sin plano: tarjetas grandes en el centro de la sala, no una tira arriba y un vacío abajo.
+.saCentro {
+  justify-content: center;
+  align-items: stretch;
+}
+
+.secsGrandes {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  align-content: center;
+
+  .sec {
+    gap: 6px;
+    padding: 22px 22px 20px;
+    border-radius: 22px;
+
+    .pr {
+      font-size: 34px;
+    }
+  }
+}
+
+.secsPista {
+  margin: 0;
+  text-align: center;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.sec {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 14px 16px 13px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--v4-t-2),
+    transform var(--v4-t-2) var(--v4-ease);
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.11);
+    transform: translateY(-2px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $champana;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .nm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 650;
+
+    i {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex: none;
+    }
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    kbd {
+      margin-left: auto;
+      font: 500 10.5px var(--v4-f-mono);
+      color: rgba(255, 255, 255, 0.5);
+    }
+  }
+
+  .pr {
+    font: 700 24px/1.1 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fr {
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.62);
+  }
+}
+
+.secOn {
+  background: rgba(227, 207, 169, 0.13);
+  border-color: $champana-2;
+  box-shadow: 0 0 0 3px rgba(227, 207, 169, 0.14);
+
+  .fr {
+    color: $champana-2;
+  }
+}
+
+.mejor {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  text-align: center;
+
+  p {
+    margin: 0;
+    max-width: 380px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  button {
+    height: 44px;
+    padding: 0 22px;
+    border-radius: 14px;
+    border: 1px solid $champana-2;
+    background: rgba(227, 207, 169, 0.16);
+    color: $champana;
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(227, 207, 169, 0.26);
+    }
+  }
+}
+
+// Barra «Tu selección»
+.selBar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px 10px 18px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+
+  .tx {
+    min-width: 0;
+    flex: 1 1 auto;
+
+    small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.62);
+    }
+
+    b {
+      display: block;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 16.5px;
+      font-weight: 650;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+    }
+
+    b i {
+      font-style: normal;
+      color: $champana;
+    }
+  }
+
+  .tot {
+    flex: none;
+    max-width: 38%;
+    padding-left: 6px;
+    text-align: right;
+
+    small {
+      display: block;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.62);
+    }
+
+    b {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font: 700 28px/1.05 var(--v4-f-display);
+      font-stretch: 112%;
+      letter-spacing: -0.045em;
+      font-variant-numeric: tabular-nums;
+      color: $champana;
+    }
+  }
+}
+
+.stp {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.09);
+
+  button {
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    cursor: pointer;
+    transition:
+      background var(--v4-t-1),
+      transform var(--v4-t-1) var(--v4-ease);
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    &:active:not(:disabled) {
+      transform: scale(0.92);
+    }
 
     &:disabled {
       opacity: 0.35;
       cursor: not-allowed;
     }
-  }
-}
 
-.typeRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-
-  & + & {
-    padding-top: 12px;
-    border-top: 1px solid var(--line, #26262a);
-  }
-}
-
-.typeCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-
-  strong {
-    font-size: 18px;
-  }
-
-  small {
-    font-size: 18px;
-    color: var(--text-secondary, #b8b0a4);
-  }
-}
-
-.typeError {
-  margin: 0;
-  font-size: 18px;
-  color: var(--danger, #e57373);
-}
-
-.qtyInfo {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  strong {
-    font-size: 22px;
-    font-weight: 700;
-  }
-
-  small {
-    font-size: 18px;
-    color: var(--text-secondary, #a8a29a);
-  }
-}
-
-.mapPane {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  // No se encoge: si se encogía, el plano se salía de su recuadro.
-  flex: none;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--panel, #0c0c0d);
-  border: 1px solid var(--line, #26262a);
-}
-
-.mapHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  font-size: 18px;
-  color: var(--text-secondary, #a8a29a);
-}
-
-/* --- Panel de cobro ---------------------------------------------------- */
-
-.charge {
-  // El cobro acompaña; el boletaje manda. Antes eran 420 px fijos y en pantallas chicas se comía la venta.
-  width: clamp(320px, 27vw, 400px);
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px 20px;
-  border-left: 1px solid var(--line, #26262a);
-  background: var(--panel, #0c0c0d);
-}
-
-.orderHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-
-/* Recién cobrada: el folio es largo («RCP-ORD-XXXX-XXXX-XXXX»); debajo del título, en una línea. */
-.orderHeadDone {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-
-  .folio {
-    font-size: 16px;
-    overflow-wrap: anywhere;
-  }
-}
-
-.noShift {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  border: 1px solid var(--warn, #f5a524);
-  background: var(--warn-wash, rgba(245, 165, 36, 0.12));
-  font-size: 18px;
-
-  button {
-    min-height: 48px;
-    padding: 0 22px;
-    border-radius: 999px;
-    border: 0;
-    background: var(--gold, #a68a6b);
-    color: #000;
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-  }
-}
-
-/* Fila de familias de sección (Cielo, General, Oro…) en recintos con decenas de secciones. */
-.zoneChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chip,
-.chipOn {
-  min-height: 48px;
-  padding: 0 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong, #34343a);
-  background: transparent;
-  color: var(--text, #fff);
-  font: inherit;
-  font-size: 18px;
-  font-weight: 600;
-  cursor: pointer;
-  @include focus;
-
-  small {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-secondary, #a8a29a);
-  }
-}
-
-.chipOn {
-  border-color: var(--gold, #a68a6b);
-  background: rgba(166, 138, 107, 0.18);
-}
-
-.folio {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 18px;
-  color: var(--ok, #4cc38a);
-  overflow-wrap: anywhere;
-}
-
-.lines {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.line,
-.lineSub {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.line {
-  font-size: 16px;
-}
-
-.lineSub {
-  font-size: 18px;
-  color: var(--text-secondary, #a8a29a);
-}
-
-.lineIdle {
-  margin: 0;
-  font-size: 16px;
-  color: var(--text-secondary, #a8a29a);
-}
-
-.total {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line, #26262a);
-
-  span {
-    font-size: 18px;
-  }
-
-  strong {
-    @include display;
-    font-size: 52px;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-}
-
-.methods {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  flex: none;
-}
-
-.method,
-.methodOn {
-  position: relative;
-  height: 56px;
-  border-radius: 14px;
-  border: 1px solid var(--line-strong, #34343a);
-  background: transparent;
-  color: var(--text, #fff);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  @include focus;
-  @include kbd;
-
-  // Icono de color a la izquierda, nombre y atajo a la derecha (16-12: antes cuatro botones grises iguales).
-  --tone: var(--tone-gold);
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  min-width: 0;
-  height: 64px;
-  min-height: 64px;
-  padding: 0 12px 0 10px;
-  line-height: 1.1;
-  /* Cada forma de pago lleva su color en toda la cara (16-12): tinte suave y borde del tono, no solo el cuadrito del
-     icono. Lo elegido se marca con borde blanco y tinte más fuerte (ver abajo). */
-  background: color-mix(in srgb, var(--tone) 8%, var(--card, #1a1a1a)) var(--surface-lit);
-  border-color: color-mix(in srgb, var(--tone) 38%, transparent);
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    transform 120ms ease;
-
-  &:hover {
-    border-color: color-mix(in srgb, var(--tone) 45%, transparent);
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
-
-  kbd {
-    margin-left: auto;
-    padding: 2px 6px;
-    font-size: 12px;
-    line-height: 1;
-    border: 1px solid var(--line-strong, #34343a);
-    border-radius: 6px;
-    opacity: 0.8;
-  }
-}
-
-.methodLabel {
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.methodOn {
-  /* 2 px (1.5 px se pintaba de 1 px en pantallas normales): lo elegido se distingue de lejos. */
-  border: 2px solid var(--tone);
-  background: color-mix(in srgb, var(--tone) 18%, var(--card, #1a1a1a));
-  font-weight: 700;
-}
-
-/* Pasos de la venta cuando no hay orden: el actual en dorado, los que siguen apagados. */
-.steps {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  /* 8 px mínimo entre pasos (a 6 px se leían pegados); en teléfono 12 px. */
-  --step-gap: 8px;
-  gap: var(--step-gap);
-
-  @media (max-width: 640px) {
-    --step-gap: 12px;
-  }
-}
-
-.step,
-.stepOn,
-.stepDone {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 1px solid transparent;
-
-  /* Hilo entre un número y el siguiente: los tres pasos se leen como un recorrido, no como tres renglones sueltos.
-     Del borde de un círculo (32 px) al del siguiente, con 4 px de aire en cada punta. */
-  &:not(:last-child)::after {
-    content: '';
-    position: absolute;
-    left: 27px;
-    top: calc(50% + 20px);
-    width: 2px;
-    height: calc(100% - 40px + var(--step-gap, 8px));
-    border-radius: 2px;
-    background: var(--line-strong, #34343a);
-  }
-}
-
-.stepDone:not(:last-child)::after {
-  background: color-mix(in srgb, var(--tone-green) 60%, transparent);
-}
-
-.stepOn {
-  border-color: color-mix(in srgb, var(--tone-gold) 35%, transparent);
-  background: color-mix(in srgb, var(--tone-gold) 9%, transparent);
-}
-
-.stepNum {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong, #34343a);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary, #bab4ab);
-
-  .stepOn & {
-    border-color: var(--tone-gold);
-    background: var(--tone-gold);
-    color: #000;
-  }
-
-  .stepDone & {
-    border-color: color-mix(in srgb, var(--tone-green) 50%, transparent);
-    color: var(--tone-green);
-  }
-}
-
-.stepText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-
-  strong {
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--text-secondary, #bab4ab);
-
-    .stepOn & {
-      color: var(--text, #fff);
+    &:focus-visible {
+      outline: 2px solid $champana;
+      outline-offset: 1px;
     }
   }
 
-  small {
-    font-size: 15px;
-    color: var(--text-secondary, #bab4ab);
+  span {
+    min-width: 46px;
+    text-align: center;
+    font: 700 26px/1 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-.cashRow {
-  display: flex;
-  gap: 12px;
+.apartar {
   flex: none;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
 }
 
-.cashBox,
-.changeBox,
-.missingBox {
-  flex: 1;
-  min-width: 0;
+.hechoSala {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  scrollbar-width: thin;
+
+  > * {
+    width: min(100%, 520px);
+  }
+}
+
+// ---------------------------------------------------------------- cifras largas
+
+// Una cifra de ocho dígitos se achica en lugar de cortarse (ver ajusteCifra).
+.venta [data-cifra='l'],
+.bar [data-cifra='l'] {
+  zoom: 0.8;
+}
+
+.venta [data-cifra='xl'],
+.bar [data-cifra='xl'] {
+  zoom: 0.64;
+}
+
+.venta [data-cifra='xxl'],
+.bar [data-cifra='xxl'] {
+  zoom: 0.5;
+}
+
+// ---------------------------------------------------------------- cobro
+
+.co {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 16px;
-  border-radius: 14px;
-  background: var(--card, #1a1a1a);
-  border: 1px solid var(--line-strong, #34343a);
+  min-height: 0;
+  overflow: hidden;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+  border-radius: 26px;
+  box-shadow: var(--v4-sh-2);
 
-  span {
-    font-size: 11px;
-    color: var(--text-secondary, #a8a29a);
+  > * {
+    flex: none;
   }
 }
 
-.cashBox {
-  cursor: text;
+// Lo que se desplaza va aparte de «Cobrar»: el botón nunca tapa ni se come un renglón.
+.coScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 
-  &:focus-within {
-    border-color: var(--gold, #a68a6b);
+  > * {
+    flex: none;
+  }
+}
+
+.coH {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px 22px 0;
+
+  b {
+    font: 700 18px var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.03em;
+  }
+
+  span {
+    font-size: 13px;
+    color: var(--v4-tx-3);
+  }
+}
+
+.lns {
+  display: grid;
+}
+
+.ln {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 22px 0;
+  font-size: 15px;
+
+  > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+
+    small {
+      display: block;
+      margin-top: 2px;
+      font-weight: 400;
+      font-size: 13px;
+      color: var(--v4-tx-3);
+    }
+  }
+
+  > span:last-child {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+}
+
+.lnSub {
+  color: var(--v4-tx-3);
+  font-size: 13px;
+
+  > span:first-child {
+    font-weight: 500;
+  }
+}
+
+.pasos {
+  display: grid;
+  gap: 8px;
+  margin: 14px 22px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paso {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--v4-line);
+  color: var(--v4-tx-3);
+
+  .n {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--v4-sunk);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  b {
+    display: block;
+    font-size: 14px;
+    font-weight: 650;
+    color: inherit;
+  }
+
+  small {
+    font-size: 12.5px;
+  }
+}
+
+.pasoOn {
+  color: var(--v4-tx);
+  border-color: var(--v4-tx);
+  background: var(--v4-card-2);
+
+  .n {
+    background: var(--v4-tx);
+    color: var(--v4-bg);
+  }
+}
+
+.pasoOk .n {
+  background: var(--v4-ok-bg);
+  color: var(--v4-ok);
+}
+
+.tt {
+  margin-top: 12px;
+  padding: 14px 22px 16px;
+  border-top: 1px dashed var(--v4-line-2);
+  background: linear-gradient(180deg, var(--v4-card-2), var(--v4-card));
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+
+  span {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--v4-tx-2);
+  }
+
+  b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: 700 50px/1 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.ttMudo b {
+  color: var(--v4-tx-4);
+}
+
+.tipos {
+  display: grid;
+  gap: 8px;
+  margin: 12px 22px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--v4-card-2);
+  border: 1px solid var(--v4-line);
+
+  > small {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--v4-tx-3);
+  }
+}
+
+.tipo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  > span {
+    min-width: 0;
+
+    b {
+      display: block;
+      font-size: 14px;
+      font-weight: 650;
+      overflow-wrap: anywhere;
+    }
+
+    small {
+      font-size: 12px;
+      color: var(--v4-tx-3);
+    }
+  }
+}
+
+.mini {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--v4-sunk);
+
+  button {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 9px;
+    background: var(--v4-card);
+    color: var(--v4-tx);
+    cursor: pointer;
+    box-shadow: var(--v4-sh-1);
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: 1px;
+    }
+  }
+
+  span {
+    min-width: 30px;
+    text-align: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.errorTipo {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--v4-bad);
+}
+
+.pm {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 22px 0;
+
+  button {
+    position: relative;
+    height: 78px;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 4px;
+    min-width: 0;
+    border-radius: 16px;
+    border: 1px solid var(--v4-line-2);
+    background: var(--v4-card);
+    color: var(--v4-tx-2);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+      transform var(--v4-t-2) var(--v4-ease),
+      background var(--v4-t-2);
+
+    &:hover {
+      transform: translateY(-2px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: 2px;
+    }
+
+    .k {
+      position: absolute;
+      left: 7px;
+      top: 6px;
+      font: 500 10px var(--v4-f-mono);
+      color: var(--v4-tx-4);
+    }
+
+    .lk {
+      position: absolute;
+      right: 7px;
+      top: 6px;
+      color: var(--v4-tx-4);
+      display: inline-flex;
+    }
+
+    .tile {
+      display: inline-flex;
+      border-radius: 9px;
+    }
+  }
+
+  button[aria-checked='true'] {
+    background: var(--v4-tx);
+    color: var(--v4-bg);
+    border-color: var(--v4-tx);
+    box-shadow: 0 12px 22px -12px rgba(11, 11, 15, 0.6);
+
+    .k,
+    .lk {
+      color: color-mix(in srgb, var(--v4-bg) 58%, transparent);
+    }
+
+    .tile {
+      box-shadow: 0 0 0 2px var(--v4-gold-hi);
+    }
+  }
+}
+
+.dsc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 22px 0;
+  font-size: 13px;
+  color: var(--v4-tx-3);
+
+  b {
+    color: var(--v4-tx-2);
+    font-weight: 650;
+  }
+}
+
+.dscBtn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  > span {
+    min-width: 0;
+  }
+
+  &:hover b {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+}
+
+.nomBtn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--v4-line-2);
+  background: var(--v4-card);
+  color: var(--v4-tx-2);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--v4-card-2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 2px;
+  }
+}
+
+.nomOn {
+  background: var(--v4-gold-soft);
+  border-color: var(--v4-gold);
+  color: var(--v4-gold-text);
+}
+
+.campo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+
+  small {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--v4-tx-3);
   }
 
   input {
     width: 100%;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--text, #fff);
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--v4-line-2);
+    background: var(--v4-card);
+    color: var(--v4-tx);
     font: inherit;
-    font-size: 24px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    outline: none;
+    font-size: 14.5px;
 
-    &::placeholder {
-      color: #6a6a70;
+    &:focus {
+      outline: 0;
+      border-color: var(--v4-gold);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--v4-gold) 22%, transparent);
     }
   }
 }
 
-.changeBox {
-  border-color: var(--ok, #4cc38a);
+.comprador {
+  display: grid;
+  gap: 8px;
+  margin: 10px 22px 0;
+}
 
-  span,
-  strong {
-    color: var(--ok, #4cc38a);
+.bloque {
+  margin: 10px 22px 0;
+}
+
+.rc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 22px 0;
+
+  > div,
+  > label {
+    min-width: 0;
+    display: grid;
+    gap: 1px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: var(--v4-sunk);
+  }
+
+  small {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--v4-tx-3);
+  }
+
+  b,
+  input {
+    min-width: 0;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--v4-tx);
+    font: 700 30px/1.1 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input::placeholder {
+    color: var(--v4-tx-4);
+  }
+
+  > label:focus-within {
+    box-shadow: inset 0 0 0 2px var(--v4-gold);
+  }
+
+  .chg {
+    background: var(--v4-ok-bg);
+
+    b,
+    small {
+      color: var(--v4-ok);
+    }
+  }
+
+  .falta {
+    background: var(--v4-warn-bg);
+
+    b,
+    small {
+      color: var(--v4-warn);
+    }
   }
 }
 
-.missingBox {
-  border-color: var(--warn, #f5a524);
+.bl {
+  display: flex;
+  gap: 7px;
+  padding: 12px 22px 0;
 
-  span,
-  strong {
-    color: var(--warn, #f5a524);
+  button {
+    position: relative;
+    flex: 1 1 0;
+    height: 54px;
+    min-width: 0;
+    padding: 8px 0 0;
+    border-radius: 13px;
+    background: var(--v4-card);
+    border: 1px solid var(--v4-line-2);
+    color: var(--v4-tx);
+    font: 700 14px var(--v4-f-text);
+    letter-spacing: -0.03em;
+    cursor: pointer;
+    transition:
+      transform var(--v4-t-1) var(--v4-ease),
+      background var(--v4-t-1);
+
+    &:hover {
+      background: var(--v4-card-2);
+    }
+
+    &:active {
+      transform: scale(0.94);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: 2px;
+    }
+
+    small {
+      position: absolute;
+      right: 5px;
+      top: 3px;
+      font: 500 9px var(--v4-f-mono);
+      color: var(--v4-tx-4);
+    }
   }
 }
 
-.changeBox strong,
-.missingBox strong {
-  font-size: 24px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.bills {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.kp {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(52px, 1fr));
   gap: 8px;
-  flex: none;
-}
-
-.bill {
-  width: 100%;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: var(--r-pill, 999px);
-  border: 1px solid var(--line-strong, #34343a);
-  background: transparent;
-  color: var(--text, #fff);
-  font: inherit;
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  white-space: nowrap;
-  @include focus;
-
-  kbd {
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 10px;
-    font-weight: 400;
-    color: var(--text-secondary, #a8a29a);
-  }
-}
-
-.pad {
+  padding: 12px 22px 0;
   flex: 1 1 auto;
-  min-height: 200px;
-  overflow: hidden;
-  max-height: 264px;
+  min-height: 190px;
+
+  button {
+    height: 100%;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 13px;
+    background: var(--v4-sunk);
+    color: var(--v4-tx);
+    font: 650 19px var(--v4-f-text);
+    cursor: pointer;
+    transition:
+      transform var(--v4-t-1) var(--v4-ease),
+      background var(--v4-t-1);
+
+    &:hover {
+      background: var(--v4-line-2);
+    }
+
+    &:active {
+      transform: scale(0.95);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: 2px;
+    }
+  }
+
+  .w {
+    background: var(--v4-card);
+    border: 1px solid var(--v4-line-2);
+  }
+}
+
+.estado {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(44px, 1fr));
-  gap: 8px;
-}
-
-.key {
-  border-radius: 14px;
-  border: 1px solid var(--line-strong, #34343a);
-  background: var(--card, #1a1a1a);
-  color: var(--text, #fff);
-  font: inherit;
-  font-size: 22px;
-  font-weight: 600;
-  cursor: pointer;
-  @include focus;
-
-  &:active {
-    background: var(--elevated, #242424);
-  }
-}
-
-.statusBox,
-.statusWait,
-.compBox {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  border-radius: 14px;
-  background: var(--card, #1a1a1a);
-  border: 1px solid var(--line-strong, #34343a);
+  gap: 4px;
+  margin: 12px 22px 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--v4-card-2);
+  border: 1px solid var(--v4-line);
 
   strong {
-    font-size: 18px;
+    font-size: 15px;
+    font-weight: 700;
   }
 
   span {
-    font-size: 18px;
-    color: var(--text-secondary, #a8a29a);
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: var(--v4-tx-3);
   }
 }
 
-.statusWait {
-  border-color: var(--warn, #f5a524);
+.estadoEspera {
+  background: var(--v4-info-bg);
+  border-color: color-mix(in srgb, var(--v4-info) 35%, transparent);
 
   strong {
-    color: var(--warn, #f5a524);
+    color: var(--v4-info);
   }
 }
 
-.compState {
+.estadoMal {
+  background: var(--v4-bad-bg);
+  border-color: color-mix(in srgb, var(--v4-bad) 35%, transparent);
+
+  strong {
+    color: var(--v4-bad);
+  }
+}
+
+.apartado {
+  margin: 12px 22px 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--v4-warn-bg);
+  color: var(--v4-warn);
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.35;
 }
 
-.idle {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Con el motivo del botón apagado bajo «Cobrar» (28 px) y las formas de pago a 64 px, 120 px reservados hacían que
-     el panel se desplazara en 1366×768; el aviso de cambio crece solo si lo hay. */
-  min-height: 56px;
-}
-
-.idleText {
-  margin: 0;
-  font-size: 18px;
-  line-height: 1.5;
-  text-align: center;
-  color: var(--text-secondary, #a8a29a);
-}
-
-.lastChange {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 20px;
-  border-radius: 20px;
-  border: 1px solid var(--ok, #4cc38a);
-  background: var(--ok-wash, rgba(76, 195, 138, 0.1));
-  color: var(--ok, #4cc38a);
-  text-align: center;
-
-  span {
-    font-size: 18px;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
+.cambioPrev {
+  display: grid;
+  gap: 2px;
+  margin: 14px 22px 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--v4-ok-bg);
+  color: var(--v4-ok);
 
   strong {
-    @include display;
-    font-size: 64px;
-    line-height: 1;
+    font: 700 32px/1.1 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
   }
 
   small {
-    font-size: 18px;
-    color: var(--text-secondary, #a8a29a);
+    font-size: 12.5px;
   }
 }
 
-.releaseAsk {
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--warn, #f5a524);
-  color: var(--warn, #f5a524);
-  font-size: 18px;
-  font-weight: 600;
+.go {
+  padding: 14px 22px 20px;
+  border-top: 1px solid var(--v4-line);
+  background: var(--v4-card);
+
+  .motivo {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--v4-tx-3);
+  }
 }
 
-.chargeBtn {
-  flex: none;
-  height: 68px;
-  border-radius: 18px;
-  border: 0;
-  background: var(--gold, #a68a6b);
-  color: #000;
-  font: inherit;
+.cobrarTx {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+// Con una cifra larga la tecla «Enter» cede su lugar: el monto se lee completo.
+.cobrar:has(.cobrarTx[data-cifra]) kbd {
+  display: none;
+}
+
+.cobrar {
+  width: 100%;
+  height: 66px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 20px;
   font-size: 20px;
   font-weight: 700;
-  cursor: pointer;
-  @include focus;
+  box-shadow: 0 18px 30px -16px rgba(11, 11, 15, 0.7);
 
-  &:hover:not(:disabled) {
-    background: var(--gold-soft, #d9c2a3);
-  }
-
-  /* «Todavía no»: legible (≈8:1) y distinto del botón listo; la razón va en la línea de abajo. */
   &:disabled {
-    background: var(--disabled-bg);
-    color: var(--disabled-fg);
-    border: 1px dashed var(--disabled-border);
-    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  kbd {
+    font: 500 12px var(--v4-f-mono);
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    padding: 3px 9px;
+    border-radius: 8px;
   }
 }
 
-/* Pie del cobro: «Cobrar» y, encima, el motivo si está apagado. Anclado abajo del panel, también cuando el panel se
-   desplaza (formas de pago a 64 px + teclado en 1366×768 no caben juntos). */
-.chargeFoot {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  flex: none;
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 8px;
-  background: var(--panel, #0c0c0d);
-}
+.hecho {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 26px 22px 6px;
+  text-align: center;
 
-.charge .chargeReason {
-  flex: none;
-}
-
-/* Tablet apaisada (1024×768): panel más angosto y todo un poco más bajo
-   para que «Cobrar e imprimir» nunca quede bajo el pliegue. */
-@media (max-width: 1180px), (max-height: 820px) {
-  .charge {
-    width: 380px;
-    padding: 16px 16px;
-    gap: 8px;
+  .ok {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--v4-ok-bg);
+    color: var(--v4-ok);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--v4-ok) 10%, transparent);
   }
 
-  .method,
-  .methodOn {
+  h3 {
+    margin: 8px 0 0;
+    font: 700 22px var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.03em;
+  }
+
+  .folio {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font: 500 13px var(--v4-f-mono);
+    color: var(--v4-tx-3);
+  }
+
+  strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: 700 44px/1.05 var(--v4-f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .meta {
+    font-size: 14px;
+    color: var(--v4-tx-3);
+  }
+}
+
+.acciones {
+  display: grid;
+  gap: 10px;
+  margin: auto 22px 0;
+  padding-top: 18px;
+
+  .sec2 {
+    height: 48px;
+    width: 100%;
+    border-radius: 15px;
+    gap: 10px;
+    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+// ---------------------------------------------------------------- barra fija del teléfono
+
+.bar {
+  display: none;
+}
+
+// ---------------------------------------------------------------- tableta: sala y cobro lado a lado
+
+@media (max-width: 1400px) {
+  .cuerpo {
+    grid-template-columns: 252px minmax(0, 1fr) 372px;
+    gap: 14px;
+    padding: 14px 18px;
+  }
+
+  .avisos {
+    padding: 12px 18px 0;
+  }
+}
+
+@media (max-height: 920px) and (min-width: 1181px) {
+  .tt b {
+    font-size: 40px;
+  }
+
+  .pm button {
     height: 64px;
   }
 
-  /* Con una venta en efectivo o mixta el teclado ocupa la pantalla: las formas de pago bajan a 56 px (el canon de
-     quiosco) solo en alturas cortas, para que «Cobrar» siga a la vista. */
-  .charge[data-compact='true'] {
-    gap: 4px;
+  .bl button {
+    height: 46px;
+  }
 
-    .methods :is(.method, .methodOn) {
-      height: 56px;
-      min-height: 56px;
-    }
+  .kp {
+    min-height: 140px;
+    grid-template-rows: repeat(3, minmax(40px, 1fr));
+  }
 
-    .chargeBtn {
-      height: 56px;
-    }
+  .cobrar {
+    height: 58px;
+    font-size: 19px;
+  }
 
-    .chargeFoot {
-      padding-top: 4px;
-    }
+  .go {
+    padding-top: 12px;
+    padding-bottom: 16px;
+  }
 
-    .methods {
-      margin-block: 4px;
+  .rc b,
+  .rc input {
+    font-size: 25px;
+  }
+}
+
+// Portátil de 768 de alto: todo el cobro cabe sin desplazarse.
+@media (max-height: 800px) and (min-width: 1181px) {
+  .tt {
+    margin-top: 8px;
+    padding: 8px 22px 10px;
+
+    b {
+      font-size: 36px;
     }
   }
 
-  .total {
+  .pm {
+    padding-top: 10px;
+
+    button {
+      height: 58px;
+    }
+  }
+
+  .dsc {
+    margin-top: 6px;
+  }
+
+  .rc {
     padding-top: 8px;
+
+    > div,
+    > label {
+      padding: 8px 14px;
+    }
+
+    b,
+    input {
+      font-size: 22px;
+    }
   }
 
-  .total strong {
-    font-size: 44px;
+  .bl {
+    padding-top: 8px;
+
+    button {
+      height: 40px;
+    }
   }
 
-  .cashBox input,
-  .changeBox strong,
-  .missingBox strong {
-    font-size: 22px;
+  .kp {
+    padding-top: 8px;
+    min-height: 118px;
+    grid-template-rows: repeat(3, minmax(34px, 1fr));
+    gap: 6px;
   }
 
-  .chargeBtn {
-    height: 60px;
+  .cobrar {
+    height: 54px;
+    font-size: 18px;
   }
 
-  .section,
-  .sectionOn,
-  .sectionOut {
-    min-height: 92px;
+  .go {
+    padding-top: 10px;
+    padding-bottom: 14px;
+  }
+
+  .vts .vt:nth-of-type(n + 2) {
+    display: none;
   }
 }
 
 @media (max-width: 1180px) {
-  .moreEvents {
-    width: 120px;
+  .cuerpo {
+    grid-template-columns: minmax(0, 1fr) 372px;
+    grid-template-areas:
+      'izq izq'
+      'sala co';
+    align-items: start;
+    padding: 14px 18px 18px;
+  }
+
+  .izq {
+    grid-area: izq;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+    align-items: stretch;
+
+    .lab,
+    .filtro,
+    .fnVacio,
+    .fnMas {
+      grid-column: 1 / -1;
+    }
+
+    .vts,
+    .wc,
+    .tn,
+    .labU {
+      display: none;
+    }
+  }
+
+  .sala {
+    grid-area: sala;
+    min-height: 640px;
+  }
+
+  // La página se desplaza, pero el cobro se queda a la vista con su propio desplazamiento y «Cobrar» siempre abajo.
+  .co {
+    grid-area: co;
+    position: sticky;
+    top: 76px;
+    max-height: calc(100dvh - 92px);
+  }
+
+  .kp {
+    min-height: 200px;
   }
 }
 
-/* Teléfono o ventana angosta: una columna y el cobro debajo. */
 @media (max-width: 900px) {
-  .counter {
-    flex-direction: column;
+  .cuerpo {
+    grid-template-columns: minmax(0, 1fr) 324px;
+    gap: 12px;
+    padding: 12px 14px 16px;
   }
 
-  .main {
-    overflow: visible;
-    padding: 16px;
-    /* La lista de eventos llena la primera pantalla: el cobro queda abajo y no brinca cuando llegan los eventos. */
-    min-height: calc(100vh - 66px);
-    min-height: calc(100svh - 66px);
+  .sala {
+    min-height: max(560px, calc(100dvh - 300px));
+    padding: 18px 16px 14px;
   }
 
-  .charge {
+  .saH {
+    flex-wrap: wrap;
+    gap: 10px;
+
+    > div:first-child {
+      flex: 1 1 100%;
+    }
+
+    small {
+      display: none;
+    }
+  }
+
+  .saR {
+    flex: 1 1 100%;
+  }
+
+  .modo {
     width: 100%;
-    overflow: visible;
-    border-left: 0;
-    border-top: 1px solid var(--line, #26262a);
+
+    button {
+      flex: 1 1 0;
+      height: 36px;
+    }
   }
 
-  .pad {
-    max-height: none;
-    grid-template-rows: repeat(4, 56px);
+  // La barra de selección en dos renglones: qué elegiste arriba, cantidad y total abajo.
+  .selBar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 10px 12px 10px 16px;
+
+    .tx {
+      flex: 1 1 100%;
+    }
+
+    .tot {
+      max-width: none;
+      margin-left: auto;
+    }
   }
 
-  .buyer {
-    grid-template-columns: 1fr;
+  .rc b,
+  .rc input {
+    font-size: 24px;
   }
 
-  .qtyPanel {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-
-  .sectionFoot {
+  .tt {
     flex-wrap: wrap;
     row-gap: 2px;
+
+    b {
+      font-size: 42px;
+    }
   }
 
-  .sections {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  // Con la sala angosta las zonas van en una tira que se desliza.
+  .zc {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin: 0 -16px;
+    padding: 2px 16px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    > button {
+      flex: 0 0 150px;
+      scroll-snap-align: start;
+    }
+  }
+}
+
+// El teléfono (y el teléfono acostado): una mano, un paso a la vez, «Cobrar» fijo abajo.
+@media (max-width: 720px), (max-height: 520px) and (max-width: 1180px) {
+  .cuerpo {
+    padding-bottom: 104px;
   }
 
-  .section,
-  .sectionOn,
-  .sectionOut {
-    height: 100%;
-    min-height: 92px;
-    gap: 8px;
-  }
-
-  .divider {
+  .go,
+  .kp {
     display: none;
   }
 
-  .eventBar {
-    flex-direction: column;
-  }
-
-  .moreEvents {
-    width: 100%;
-    min-height: 48px;
-  }
-}
-
-/* Un solo dorado por vista («Cobrar»): lo elegido se marca en blanco (también con el puntero encima). */
-.eventOn,
-.eventCurrent,
-.sectionOn,
-.methodOn,
-.methodOn:hover {
-  border-color: #fff;
-}
-
-.plus {
-  border: 1px solid var(--line-strong, #34343a);
-  background: var(--elevated, #242424);
-  color: var(--text, #fff);
-}
-
-.cashBox:focus-within {
-  border-color: #fff;
-}
-
-/* Tarjetas de función parejas y precio sin cortar. */
-.events {
-  grid-auto-rows: 1fr;
-}
-
-.eventText small {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-/* «Cambiar función» como secundario estándar. */
-.moreEvents {
-  width: auto;
-  min-height: 44px;
-  padding: 0 20px;
-  border: 1px solid var(--line-strong, #34343a);
-  border-radius: 999px;
-  color: var(--text, #fff);
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease;
-
-  &:hover {
-    border-color: var(--text-secondary, #a8a29a);
-    background: var(--card, #1a1a1a);
-  }
-}
-
-/* Total en cero: apagado pero legible (antes #6a6a70 al 55 %, casi invisible). */
-.totalMuted strong {
-  color: var(--text-secondary, #bab4ab);
-}
-
-.mobileBar {
-  display: none;
-}
-
-/* En teléfono, total + «Cobrar» siempre a la vista. */
-@media (max-width: 767px) {
-  .main {
-    padding-bottom: 148px;
-  }
-
-  .charge {
-    padding-bottom: 148px;
-  }
-
-  .charge > .total,
-  .charge > .chargeFoot {
-    display: none;
-  }
-
-  .mobileBar {
+  .bar {
+    display: flex;
     position: fixed;
+    left: 0;
     right: 0;
     bottom: 0;
-    left: 0;
-    z-index: 30;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    padding: 12px 16px;
-    background: rgba(0, 0, 0, 0.92);
-    border-top: 1px solid var(--line, #26262a);
-    backdrop-filter: blur(12px);
-  }
-
-  .mobileTotal {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-
-    span {
-      font-size: 18px;
-      color: var(--text-secondary, #a8a29a);
-    }
-
-    strong {
-      @include display;
-      font-size: 28px;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-  }
-
-  .mobileTotalMuted strong {
-    color: var(--text-secondary, #bab4ab);
-  }
-
-  .mobileBar .chargeBtn {
-    position: static;
-    flex: 1;
-    height: 48px;
-    min-height: 48px;
-    box-shadow: none;
-    margin: 0;
-  }
-
-  /* El aviso va arriba de la barra de cobro, no detrás de ella. */
-  .toast {
-    bottom: 132px;
-    width: calc(100% - 32px);
-    max-width: 420px;
-    text-align: center;
-    border-radius: 18px;
-  }
-}
-
-/* Motivo del botón apagado, arriba de total + «Cobrar» en la barra del teléfono. */
-.mobileBar .mobileReason {
-  flex: 0 0 100%;
-  order: -1;
-  justify-content: flex-start;
-  min-height: 24px;
-  font-size: 16px;
-  line-height: 24px;
-}
-
-/* Atajos visibles solo con teclado (escritorio, ≥1024 y puntero fino). En móvil o táctil no aportan y ocupan. */
-@media (max-width: 1023px), (pointer: coarse) {
-  .event kbd,
-  .eventOn kbd,
-  .section kbd,
-  .sectionOn kbd,
-  .method kbd,
-  .methodOn kbd,
-  .bill kbd {
-    display: none;
-  }
-}
-
-/* Teléfono: formas de pago en dos por renglón, no cuatro apretadas. */
-@media (max-width: 640px) {
-  .methods {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* Panel de una venta ya cobrada: solo lo vendido y «Nueva venta» como botón principal. */
-.doneBox {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid var(--ok, #4cc38a);
-  background: var(--ok-wash, rgba(76, 195, 138, 0.1));
-}
-
-.doneFolio {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 16px;
-  color: var(--ok, #4cc38a);
-  overflow-wrap: anywhere;
-}
-
-.doneTotal {
-  @include display;
-  font-size: 44px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.doneMeta {
-  font-size: 18px;
-  color: var(--text-secondary, #a8a29a);
-}
-
-.secondaryAction {
-  flex: none;
-  height: 52px;
-  padding: 0 22px;
-  border-radius: 16px;
-  border: 1px solid var(--line-strong, #34343a);
-  background: transparent;
-  color: var(--text, #fff);
-  font: inherit;
-  font-size: 18px;
-  font-weight: 600;
-  cursor: pointer;
-  @include focus;
-
-  &:hover {
-    background: var(--elevated, #242424);
-  }
-}
-
-.chargeFoot .secondaryAction {
-  width: 100%;
-  margin-top: 4px;
-}
-
-@media (max-width: 767px) {
-  /* En teléfono el recibo de arriba ya dice folio, total y forma de pago: el panel solo deja los botones. */
-  .doneBox {
-    display: none;
-  }
-
-  .mobileBar .secondaryAction {
-    flex: none;
-    height: 48px;
-  }
-
-  /* En teléfono la lista de pasos no sirve para cobrar y se comía media pantalla: las pantallas ya dicen qué sigue. */
-  .steps {
-    display: none;
-  }
-
-  /* Secciones en renglones compactos (nombre a la izquierda, precio y lugares a la derecha), no tarjetas altas. */
-  .sections {
-    grid-template-columns: 1fr;
-    grid-auto-rows: auto;
-    gap: 8px;
-  }
-
-  .section,
-  .sectionOn,
-  .sectionOut {
-    height: auto;
-    min-height: 60px;
-    padding: 10px 14px;
-    flex-direction: row;
+    z-index: 90;
     align-items: center;
     justify-content: space-between;
+    gap: 14px;
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--v4-card) 92%, transparent);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid var(--v4-line);
+
+    > div {
+      min-width: 0;
+    }
+
+    small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--v4-tx-2);
+    }
+
+    b {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font: 700 28px/1.05 var(--v4-f-display);
+      font-stretch: 112%;
+      letter-spacing: -0.045em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      flex: none;
+      height: 56px;
+      padding: 0 30px;
+      border-radius: 18px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+  }
+
+  .toast {
+    top: 66px;
+  }
+}
+
+@media (max-width: 720px) {
+  .avisos {
+    padding: 10px 16px 0;
+  }
+
+  .cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'izq'
+      'sala'
+      'co';
+    gap: 14px;
+    padding: 14px 16px 104px;
+  }
+
+  .izq {
+    display: flex;
+    gap: 8px;
+
+    .fnImg {
+      width: 46px;
+      height: 58px;
+      border-radius: 10px;
+    }
+  }
+
+  .fn {
+    grid-template-columns: 46px minmax(0, 1fr);
+    padding: 9px;
     gap: 12px;
+    border-radius: 16px;
   }
 
-  .sectionName {
-    flex: 1 1 auto;
-    width: auto;
-    padding-right: 0;
-    font-size: 18px;
+  .sala {
+    min-height: 0;
+    padding: 16px 14px 14px;
+    border-radius: 26px;
+    gap: 11px;
   }
 
-  .sectionFoot {
+  .saH {
+    flex-wrap: wrap;
+    gap: 10px;
+
+    > div:first-child {
+      flex: 1 1 100%;
+    }
+
+    h2 {
+      font-size: 18px;
+    }
+
+    small {
+      display: none;
+    }
+  }
+
+  .saR {
+    flex: 1 1 100%;
+  }
+
+  .modo {
+    width: 100%;
+
+    button {
+      flex: 1 1 0;
+      height: 36px;
+    }
+  }
+
+  // En el teléfono las zonas son una tira que se desliza: el plano tiene que quedar a la vista sin bajar.
+  .zc {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin: 0 -14px;
+    padding: 2px 14px;
+    gap: 7px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    > button {
+      flex: 0 0 142px;
+      scroll-snap-align: start;
+      padding: 9px 12px 8px;
+      border-radius: 14px;
+    }
+
+    .pr {
+      font-size: 18px;
+      margin-top: 1px;
+    }
+
+    .nm {
+      font-size: 12.5px;
+    }
+  }
+
+  .zcTira {
+    display: flex;
+    margin: 0 -14px;
+    padding: 2px 14px;
+
+    > button {
+      flex-basis: 156px;
+    }
+  }
+
+  .saMap {
     flex: none;
-    width: auto;
-    margin-top: 0;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
+    height: 420px;
   }
 
-  .sectionPrice {
-    font-size: 22px;
+  .saPanel {
+    flex: none;
+    max-height: 420px;
   }
 
-  .sectionMeta,
-  .sectionOut .sectionMeta {
-    font-size: 16px;
+  .selBar {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding: 12px 12px 12px 14px;
+
+    .tx {
+      flex: 1 1 100%;
+    }
+
+    .tot {
+      margin-left: auto;
+      max-width: 55%;
+
+      b {
+        font-size: 26px;
+      }
+    }
   }
 
-  /* Nada se corta con «…»: el nombre de la función baja a tres renglones con letra menor, sin miniatura. */
-  .eventCurrent .thumb {
-    display: none;
+  .stp {
+    margin-left: 0;
   }
 
-  .eventText {
-    padding-right: 0;
+  .co {
+    border-radius: 24px;
+    padding-bottom: 16px;
   }
 
-  .eventText strong {
-    font-size: 16px;
-    line-height: 1.15;
+  .coH,
+  .ln,
+  .pm,
+  .rc,
+  .bl {
+    padding-inline: 16px;
   }
 
-  .eventText small {
-    font-size: 16px;
+  .pasos,
+  .tipos,
+  .bloque,
+  .comprador,
+  .estado,
+  .apartado,
+  .cambioPrev,
+  .dsc {
+    margin-inline: 16px;
   }
 
-  .eventCurrent {
-    height: auto;
-    min-height: 64px;
+  .tt {
+    padding-inline: 16px;
+
+    b {
+      font-size: 40px;
+    }
+  }
+
+  .rc {
+    gap: 8px;
+
+    > div,
+    > label {
+      padding: 11px 13px;
+    }
+
+    b,
+    input {
+      font-size: 25px;
+    }
+  }
+
+  .pm {
+    gap: 6px;
+
+    button {
+      height: 66px;
+      font-size: 12.5px;
+      border-radius: 14px;
+    }
+  }
+
+  .bl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    button {
+      height: 50px;
+    }
+  }
+
+  .acciones {
+    margin-inline: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .venta *,
+  .toast {
+    animation: none !important;
+    transition: none !important;
   }
 }

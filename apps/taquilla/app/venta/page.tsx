@@ -3,27 +3,15 @@
 import { friendlyError } from '@/lib/errors';
 import { dayKey, formatEventDate } from '@boletera/ui';
 import { formatTime as uiTime } from '@boletera/ui';
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { apiJson, getTaquillaToken } from '@/lib/auth';
 import { PosSeatMap, type PosMapData } from '@/components/PosSeatMap';
 import { PosShell } from '@/components/PosShell';
-import { ReasonNote } from '@/components/ReasonNote';
-import { IconTile } from '@/components/Glyph';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { enqueueSale } from '@/lib/offline-queue';
 import { anyDigitPressed, digitPressed, fKeyPressed, type Hotkey } from '@/lib/hotkeys';
 import {
-  billLabel,
-  changeBreakdownLabel,
   computeCash,
   mixedCashState,
   money,
@@ -53,39 +41,34 @@ import {
   type PosReceipt,
 } from '@/lib/pos';
 import { loadOfflineCatalog, saveOfflineCatalog } from '@/lib/offline-catalog';
-import { stockImageForCategory } from '@boletera/shared';
-import { Field, StageArt, formatTicketAmount } from '@boletera/ui';
-import { EventPicker } from '@/components/EventPicker';
-import { MixedTenderPanel, canChargeMixed } from '@/components/MixedTenderPanel';
+import { formatTicketAmount } from '@boletera/ui';
+import { canChargeMixed } from '@/components/MixedTenderPanel';
+import { PrintableReceipt } from '@/components/PrintableReceipt';
+import { CobroV5 } from '@/components/v5/CobroV5';
+import { FuncionesV5, libresDe, type FuncionV5 } from '@/components/v5/FuncionesV5';
 import {
-  PrintableReceipt,
-  paymentLabel as receiptPaymentLabel,
-} from '@/components/PrintableReceipt';
+  SalaV5,
+  SalaVaciaV5,
+  SeccionesV5,
+  type BarraV5,
+  type ChipV5,
+  type SeccionV5,
+} from '@/components/v5/SalaV5';
+import type { HintV5 } from '@/components/v5/ShellV5';
+import type { Etapa, PayMethod, PosBuyerType } from '@/components/v5/tipos-venta';
+import {
+  armarFamilias,
+  escalonesPorOferta,
+  matizDelEvento,
+  resumirSeleccion,
+  type Familia,
+} from '@/components/v5/venta-helpers';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import styles from './venta.module.scss';
 
-type PayMethod = 'CASH' | 'CARD' | 'COMP' | 'MIXED';
-
 type Offer = OrderableOffer;
 
-/** Tipo de comprador del evento (INAPAM, Niño…): descuento sobre el precio de la zona. */
-type PosBuyerType = {
-  id: string;
-  name: string;
-  discountPercent: number;
-  /** Vacío = todas las zonas. */
-  offerIds: string[];
-  maxPerOrder: number | null;
-  requiresGeneral: boolean;
-  doorNote: string | null;
-};
-
-type EventRow = {
-  id: string;
-  title: string;
-  startsAt: string;
-  category?: string | null;
-  venue?: { name: string };
+type EventRow = FuncionV5 & {
   offers?: Offer[];
   buyerTypes?: PosBuyerType[];
 };
@@ -94,14 +77,14 @@ type EventRow = {
  * Etapas del cobro. Una venta de 2 generales en efectivo pasa por
  * EVENT → TICKETS → TENDER → DONE sin tocar el ratón.
  */
-type Stage = 'EVENT' | 'ZONE' | 'TICKETS' | 'TENDER' | 'DONE';
+type Stage = Etapa;
 
 type PendingAuth = null | 'COMP' | 'DISCOUNT';
 
 const QTY_TYPING_WINDOW_MS = 900;
 const EVENTS_CACHE_KEY = 'boletera_pos_events';
-/** Con más secciones que esto, la lista se agrupa y se puede filtrar por familia (Cielo, General, Oro…). */
-const ZONE_GROUP_FROM = 12;
+/** Sin plano y con más secciones que esto, las secciones se agrupan en familias que filtran la lista. */
+const FAMILIAS_SIN_PLANO_DESDE = 12;
 
 /** Enter y N de «Nueva venta» no valen si el foco está en un campo o botón (p. ej. el correo del comprador). */
 function onInteractive(target: EventTarget | null): boolean {
@@ -109,20 +92,6 @@ function onInteractive(target: EventTarget | null): boolean {
     target instanceof HTMLElement &&
     Boolean(target.closest('input, textarea, select, button, a, form, [contenteditable="true"]'))
   );
-}
-
-/** «1 libre», «2 libres». */
-function libres(n: number) {
-  return `${n} ${n === 1 ? 'libre' : 'libres'}`;
-}
-
-/** Familia de una sección: «Cielo 301» → «Cielo», «Nivel 300 · 310» → «Nivel», «Palcos primeros · Centro» → «Palcos primeros». */
-function zoneFamily(name: string): string {
-  const head = name
-    .split(' · ')[0]
-    .replace(/\s+\d+$/, '')
-    .trim();
-  return head || name;
 }
 
 function VentaFlow() {
@@ -177,8 +146,10 @@ function VentaFlow() {
   const [releaseAsk, setReleaseAsk] = useState(false);
   /** Cambio del último cobro: se queda a la vista hasta la siguiente venta. */
   const [lastChange, setLastChange] = useState<number | null>(null);
-  /** Familia de secciones elegida en la lista larga (vacío = todas). */
-  const [zoneGroup, setZoneGroup] = useState('');
+  /** Familia de zonas elegida en los chips de la sala (vacío = todas): el plano se acerca a ella. */
+  const [focusFamily, setFocusFamily] = useState('');
+  /** Sube cada vez que se elige (o se suelta) una zona, para que el plano vuelva a encuadrar. */
+  const [focusKey, setFocusKey] = useState(0);
   /** Comprador de la última venta: sirve para entregar por correo/WhatsApp sin teclearlo otra vez. */
   const [lastBuyer, setLastBuyer] = useState<{ email?: string; phone?: string } | undefined>();
   /** Sin turno abierto (p. ej. tras cerrar el corte): no se vende hasta abrir uno con su fondo. */
@@ -194,6 +165,8 @@ function VentaFlow() {
   const qtyBuffer = useRef({ value: '', at: 0 });
   const filterRef = useRef<HTMLInputElement>(null);
   const chargeRef = useRef<HTMLButtonElement>(null);
+  /** Función cuyo plano ya abrió «Elegir en plano» por omisión (para no pisar lo que el cajero cambie después). */
+  const pickedAutoFor = useRef('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -273,29 +246,6 @@ function VentaFlow() {
     [offers, offerId]
   );
 
-  // Recintos grandes traen decenas de secciones: se agrupan por familia y se filtran con una fila de botones.
-  const zoneFamilies = useMemo(() => {
-    if (offers.length <= ZONE_GROUP_FROM) return [];
-    const map = new Map<string, { name: string; count: number; min: number; max: number }>();
-    for (const o of offers) {
-      const name = zoneFamily(o.name || o.zone || 'General');
-      const price = Number(o.basePrice) || 0;
-      const row = map.get(name) ?? { name, count: 0, min: price, max: price };
-      row.count += 1;
-      row.min = Math.min(row.min, price);
-      row.max = Math.max(row.max, price);
-      map.set(name, row);
-    }
-    return map.size > 1 ? [...map.values()] : [];
-  }, [offers]);
-  const zoneList = useMemo(
-    () =>
-      zoneGroup
-        ? offers.filter((o) => zoneFamily(o.name || o.zone || 'General') === zoneGroup)
-        : offers,
-    [offers, zoneGroup]
-  );
-
   // La zona la fija el catálogo, nunca la URL: el precio no puede venir de un
   // parámetro que el propio cajero puede editar en la barra de direcciones.
   useEffect(() => {
@@ -314,6 +264,26 @@ function VentaFlow() {
 
   const hasMap = Boolean(mapData?.sections?.length);
   const seatMode = hasMap && pickSeats;
+
+  // Con plano, la venta abre en «Elegir en el plano» (lo que el cajero vino a hacer); M y «Mejor disponible» siguen ahí.
+  useEffect(() => {
+    if (!hasMap || !eventId || pickedAutoFor.current === eventId) return;
+    pickedAutoFor.current = eventId;
+    setPickSeats(true);
+  }, [hasMap, eventId]);
+
+  // Etiqueta real de cada asiento del plano («F-11» → fila F, asiento 11) para decirlo en palabras de ventanilla.
+  const seatInfo = useMemo(() => {
+    const info = new Map<string, { id: string; label?: string; row?: string }>();
+    for (const sec of mapData?.sections ?? []) {
+      for (const seat of sec.seats ?? []) info.set(seat.id, seat);
+    }
+    return info;
+  }, [mapData]);
+  const seatResumen = useMemo(
+    () => resumirSeleccion(selectedSeats.map((id) => seatInfo.get(id) ?? { id })),
+    [selectedSeats, seatInfo]
+  );
 
   // --- holds --------------------------------------------------------------
   useEffect(() => {
@@ -522,7 +492,8 @@ function VentaFlow() {
       setLastChange(null);
       setChargedLine(null);
       setEventId(row.id);
-      setZoneGroup('');
+      setFocusFamily('');
+      setFocusKey((k) => k + 1);
       const list = sellableOffersSorted(row.offers);
       setOfferId(list[0]?.id ?? '');
       setSelectedSeats([]);
@@ -542,6 +513,29 @@ function VentaFlow() {
       goTickets();
     },
     [goTickets, releaseHolds]
+  );
+
+  const familias = useMemo(() => armarFamilias(offers), [offers]);
+  const familiaDeOferta = useCallback(
+    (id: string) => familias.find((f) => f.ofertas.some((o) => o.id === id))?.key ?? '',
+    [familias]
+  );
+
+  /** Chip de zona del plano: el plano se acerca a esa zona y la venta pasa a su primera sección con lugar. */
+  const pickFamily = useCallback(
+    (f: Familia) => {
+      const mismo = focusFamily === f.key;
+      setFocusFamily(mismo ? '' : f.key);
+      setFocusKey((k) => k + 1);
+      if (mismo) return;
+      if (f.ofertas.some((o) => o.id === offerId)) {
+        if (stage === 'ZONE') goTickets();
+        return;
+      }
+      const first = f.ofertas.find((o) => o.remainingQuantity !== 0 && o.isAvailable !== false);
+      selectOffer((first ?? f.ofertas[0]!).id);
+    },
+    [focusFamily, offerId, stage, goTickets, selectOffer]
   );
 
   const back = useCallback(() => {
@@ -574,6 +568,32 @@ function VentaFlow() {
     setFilter('');
     filterRef.current?.focus();
   }, [stage, offers.length, goTickets, releaseAsk]);
+
+  /** Sin plano: las secciones como tarjetas; con familias, las de la familia elegida. */
+  const sinPlanoFamilias =
+    !hasMap && offers.length > FAMILIAS_SIN_PLANO_DESDE && familias.length > 1;
+  const seccionesVisibles = useMemo(
+    () =>
+      sinPlanoFamilias && focusFamily
+        ? (familias.find((f) => f.key === focusFamily)?.ofertas ?? offers)
+        : offers,
+    [sinPlanoFamilias, focusFamily, familias, offers]
+  );
+  const chipFamilias = hasMap ? familias : sinPlanoFamilias ? familias : [];
+
+  /** Número 1–9 de la etapa «zona»: elige el chip (con plano) o la tarjeta de sección (sin plano). */
+  const elegirZona = useCallback(
+    (i: number) => {
+      if (hasMap) {
+        const f = familias[i];
+        if (f) pickFamily(f);
+        return;
+      }
+      const o = seccionesVisibles[i];
+      if (o && o.remainingQuantity !== 0 && o.isAvailable !== false) selectOffer(o.id);
+    },
+    [hasMap, familias, pickFamily, seccionesVisibles, selectOffer]
+  );
 
   const filteredEvents = useMemo(() => {
     if (!filter.trim()) return events.slice(0, 9);
@@ -949,8 +969,7 @@ function VentaFlow() {
           match: (e) => digitPressed(e) != null,
           run: (e) => {
             const n = digitPressed(e);
-            const target = n ? zoneList[n - 1] : undefined;
-            if (target) selectOffer(target.id);
+            if (n) elegirZona(n - 1);
           },
         },
         {
@@ -958,7 +977,7 @@ function VentaFlow() {
           label: 'Primera zona',
           whileTyping: true,
           match: (e) => e.key === 'Enter',
-          run: () => zoneList[0] && selectOffer(zoneList[0].id),
+          run: () => elegirZona(0),
         },
         {
           keys: 'Esc',
@@ -1005,7 +1024,7 @@ function VentaFlow() {
           ? [
               {
                 keys: 'M',
-                label: pickSeats ? 'Mejor disponible' : 'Elegir en mapa',
+                label: pickSeats ? 'Mejor disponible' : 'Elegir en el plano',
                 match: (e: KeyboardEvent) => e.key.toLowerCase() === 'm',
                 run: () => {
                   setPickSeats((v) => !v);
@@ -1148,7 +1167,7 @@ function VentaFlow() {
     stage,
     filter,
     filteredEvents,
-    zoneList,
+    elegirZona,
     seatMode,
     hasMap,
     pickSeats,
@@ -1270,7 +1289,7 @@ function VentaFlow() {
     if (!inSale || (method !== 'CASH' && method !== 'MIXED')) return;
     if (stage === 'TICKETS') setStage('TENDER');
     if (key === '⌫') setCashReceived((v) => v.slice(0, -1));
-    else if (key === '00') setCashReceived((v) => (v ? `${v}00`.slice(0, 9) : v));
+    else if (key === 'C') setCashReceived('');
     else pushCashDigit(Number(key));
   };
 
@@ -1278,6 +1297,284 @@ function VentaFlow() {
     if (holdRef.current.length) setReleaseAsk(true);
     else setStage('EVENT');
   };
+
+  const togglePick = () => {
+    setPickSeats((v) => !v);
+    setSelectedSeats([]);
+    void releaseHolds();
+  };
+
+  // Todo lo de abajo es presentación: pasa lo que ya calculó la venta a las piezas v5.
+  const mapOffers = useMemo(
+    () =>
+      offers.map((o) => ({
+        id: o.id,
+        zone: o.zone || '',
+        name: o.name,
+        basePrice: o.basePrice,
+      })),
+    [offers]
+  );
+  const tonos = useMemo(() => escalonesPorOferta(offers), [offers]);
+  const focusOfferIds = useMemo(
+    () =>
+      focusFamily
+        ? (familias.find((f) => f.key === focusFamily)?.ofertas.map((o) => o.id) ?? null)
+        : null,
+    [focusFamily, familias]
+  );
+  const eventHue = event && stage !== 'EVENT' ? matizDelEvento(event) : 228;
+  const precio0 = (n: number) =>
+    Number.isInteger(n) ? `$${n.toLocaleString('es-MX')}` : formatTicketAmount(n);
+  const cuenta = (n: number) => n.toLocaleString('es-MX');
+  const libresTxt = (n: number | null) =>
+    n == null ? 'En venta' : `${cuenta(n)} ${n === 1 ? 'libre' : 'libres'}`;
+  const holdClock =
+    holdExpiresAt && ttlLeft > 0
+      ? `${Math.floor(ttlLeft / 60)}:${String(ttlLeft % 60).padStart(2, '0')}`
+      : null;
+
+  const chips: ChipV5[] =
+    !event || stage === 'EVENT' || stage === 'DONE'
+      ? []
+      : chipFamilias.map((f, i) => ({
+          key: f.key,
+          nombre: f.nombre,
+          escalon: f.escalon,
+          precio: precio0(f.min),
+          desde: f.min !== f.max,
+          libres: libresTxt(f.libres),
+          agotada: f.agotada,
+          activa:
+            f.key === focusFamily ||
+            (hasMap && selectedSeats.length > 0 && f.ofertas.some((o) => o.id === offer?.id)),
+          numero: hasMap && stage === 'ZONE' && i < 9 ? i + 1 : undefined,
+        }));
+  const secciones: SeccionV5[] = seccionesVisibles.map((o, i) => ({
+    id: o.id,
+    nombre: offerName(o),
+    escalon: tonos.get(o.id) ?? 3,
+    precio: formatTicketAmount(Number(o.basePrice)),
+    libres: libresTxt(o.remainingQuantity ?? null),
+    agotada: o.remainingQuantity === 0 || o.isAvailable === false,
+    activa: stage !== 'ZONE' && o.id === offer?.id,
+    numero: stage === 'ZONE' && i < 9 ? i + 1 : undefined,
+  }));
+
+  const libresEvento = event ? libresDe(event) : null;
+  const detalleSala = event
+    ? [
+        event.title,
+        whenLabel(event.startsAt),
+        libresEvento != null
+          ? `${cuenta(libresEvento)} libres${seatInfo.size ? ` de ${cuenta(seatInfo.size)}` : ''}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : 'Elige la función que vas a vender';
+
+  const hayBarra =
+    Boolean(event && offers.length > 0) && (inSale || (seatMode && stage === 'ZONE'));
+  const barra: BarraV5 | null = hayBarra
+    ? seatMode
+      ? {
+          etiqueta: holdClock
+            ? `Apartados para esta caja · ${holdClock}`
+            : selectedSeats.length
+              ? `Tu selección · ${offerName(offer)}`
+              : 'Tu selección',
+          resumen: selectedSeats.length
+            ? (seatResumen.prefijo ?? seatResumen.filas)
+            : 'Toca los asientos en el plano',
+          destacado: selectedSeats.length ? seatResumen.numeros : undefined,
+          cantidad: selectedSeats.length,
+          onMenos: () => {
+            setSelectedSeats((prev) => prev.slice(0, -1));
+            void releaseHolds();
+          },
+          onMas: () => undefined,
+          menosOff: selectedSeats.length === 0,
+          masOff: true,
+          menosTitulo: 'Quitar el último asiento',
+          masTitulo: 'Toca otro asiento en el plano para agregarlo',
+          unitario: selectedSeats.length
+            ? `${selectedSeats.length} × ${formatTicketAmount(unitPrice)}`
+            : 'Sin asientos',
+          total: formatTicketAmount(estimate),
+          extra:
+            selectedSeats.length > 0 ? (
+              <button
+                type="button"
+                className={styles.apartar}
+                onClick={() => void reserveSelection()}
+              >
+                Apartar {selectedSeats.length}
+              </button>
+            ) : undefined,
+        }
+      : {
+          etiqueta: holdClock ? `Apartados para esta caja · ${holdClock}` : 'Tu selección',
+          resumen: `${offerName(offer)} · ${qty} ${qty === 1 ? 'boleto' : 'boletos'}`,
+          cantidad: qty,
+          onMenos: () => setQty((q) => Math.max(1, q - 1)),
+          onMas: () => setQty((q) => Math.min(999, q + 1)),
+          menosOff: qty <= 1,
+          masOff: qty >= 999,
+          menosTitulo: 'Quitar un boleto (−)',
+          masTitulo: 'Agregar un boleto (+)',
+          unitario: `${qty} × ${formatTicketAmount(unitPrice)}`,
+          total: formatTicketAmount(estimate),
+        }
+    : null;
+
+  const hints: HintV5[] = releaseAsk
+    ? [
+        { keys: ['Enter'], label: 'Soltar apartado' },
+        { keys: ['Esc'], label: 'Volver al cobro' },
+      ]
+    : stage === 'EVENT'
+      ? [
+          { keys: ['1', '9'], range: true, label: 'Elegir función' },
+          { keys: ['/'], label: 'Buscar' },
+          { keys: ['Enter'], label: 'La primera' },
+          { keys: ['Esc'], label: 'Soltar' },
+        ]
+      : stage === 'ZONE'
+        ? [
+            { keys: ['1', '9'], range: true, label: 'Elegir zona' },
+            { keys: ['Enter'], label: 'La primera' },
+            { keys: ['Esc'], label: 'Volver' },
+          ]
+        : stage === 'TICKETS'
+          ? [
+              { keys: ['Enter'], label: 'Cobrar' },
+              { keys: ['Esc'], label: 'Volver' },
+              ...(seatMode ? [] : [{ keys: ['0', '9'], range: true, label: 'Cantidad' }]),
+              ...(hasMap ? [{ keys: ['M'], label: pickSeats ? 'Mejor disponible' : 'Plano' }] : []),
+              { keys: ['E', 'T', 'X'], label: 'Forma de pago' },
+            ]
+          : stage === 'TENDER'
+            ? [
+                { keys: ['Enter'], label: 'Cobrar' },
+                { keys: ['Esc'], label: 'Volver' },
+                { keys: ['F1', 'F6'], range: true, label: 'Billetes' },
+                { keys: ['E', 'T', 'X'], label: 'Forma de pago' },
+                { keys: ['C'], label: 'Cortesía' },
+                ...(discountUnlocked ? [] : [{ keys: ['D'], label: 'Descuento' }]),
+              ]
+            : [
+                { keys: ['Enter'], label: 'Nueva venta' },
+                { keys: ['P'], label: 'Reimprimir' },
+                { keys: ['Esc'], label: 'Inicio' },
+              ];
+
+  const salaTitulo = event && stage !== 'EVENT' ? (event.venue?.name ?? event.title) : 'Taquilla';
+
+  let centro: ReactNode;
+  if (stage === 'EVENT') {
+    centro = eventsLoading ? (
+      <SalaVaciaV5
+        titulo="Cargando funciones"
+        texto="Un momento: estoy trayendo el catálogo de esta caja."
+        icono="reloj"
+      />
+    ) : events.length === 0 ? (
+      <SalaVaciaV5
+        titulo="No hay funciones en venta"
+        texto="Esta caja no tiene funciones con boletos para taquilla. Revisa la red o pide que activen la venta en taquilla."
+        icono="alerta"
+      />
+    ) : (
+      <SalaVaciaV5
+        titulo="Elige una función"
+        texto="Tócala en la lista o escribe su número. Con el plano abierto eliges los asientos tocándolos."
+      />
+    );
+  } else if (stage === 'DONE') {
+    centro = (
+      <div className={styles.hechoSala}>
+        {receipt ? (
+          <PrintableReceipt
+            receipt={receipt}
+            onClose={() => reset()}
+            buyer={lastBuyer}
+            hideActions
+          />
+        ) : (
+          <SalaVaciaV5
+            titulo="Venta registrada"
+            texto={
+              chargedLine
+                ? `${chargedLine}. Si fue sin red, el folio dirá «En cola» hasta que vuelva la conexión.`
+                : 'La venta quedó registrada.'
+            }
+          />
+        )}
+      </div>
+    );
+  } else if (offers.length === 0) {
+    centro = (
+      <SalaVaciaV5
+        titulo="Sin boletos para taquilla"
+        texto="Esta función no tiene boletos para vender en taquilla."
+        icono="alerta"
+      />
+    );
+  } else if (seatMode) {
+    centro = (
+      <div className={styles.saMap}>
+        <PosSeatMap
+          eventId={eventId}
+          mapData={mapData}
+          selected={selectedSeats}
+          focusOfferIds={focusOfferIds}
+          focusKey={String(focusKey)}
+          onToggle={(id, seatOfferId) => {
+            void releaseHolds();
+            // El precio sale de la ZONA elegida: un asiento de otra sección cobrado con la oferta actual se vendía
+            // al precio equivocado (Luneta $532 cobrada como Balcón $285). Al tocar un asiento de otra zona, la
+            // venta pasa a esa zona.
+            if (seatOfferId && seatOfferId !== offer?.id) {
+              const next = offers.find((o) => o.id === seatOfferId);
+              setOfferId(seatOfferId);
+              setSelectedSeats([id]);
+              if (focusFamily) setFocusFamily(familiaDeOferta(seatOfferId));
+              // Tocar un asiento sin haber elegido sección también abre la venta de esa sección.
+              if (stage === 'ZONE') goTickets();
+              if (next) {
+                showToast(
+                  `Zona ${next.name || next.zone || 'General'} · ${formatTicketAmount(Number(next.basePrice))}`
+                );
+              }
+              return;
+            }
+            setSelectedSeats((prev) =>
+              prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+            );
+          }}
+          offers={mapOffers}
+        />
+      </div>
+    );
+  } else if (hasMap) {
+    centro = (
+      <div className={styles.saPanel}>
+        <div className={styles.mejor}>
+          <p>
+            {holdIds.length
+              ? `${holdIds.length} lugares juntos apartados${holdClock ? ` · ${holdClock}` : ''}. Cobra o cambia la cantidad abajo.`
+              : `El sistema aparta ${qty} ${qty === 1 ? 'lugar' : 'lugares juntos'} en la mejor zona disponible. Si prefieres escoger, pasa a «En el plano».`}
+          </p>
+          <button type="button" onClick={() => void holdBestAvailable()}>
+            Apartar {qty} {qty === 1 ? 'lugar' : 'lugares'} juntos
+          </button>
+        </div>
+      </div>
+    );
+  } else {
+    centro = <SeccionesV5 secciones={secciones} onElegir={selectOffer} />;
+  }
 
   return (
     <PosShell
@@ -1288,739 +1585,153 @@ function VentaFlow() {
       hotkeys={hotkeys}
       escapeGoesBack={false}
       hotkeysEnabled={!pendingAuth}
-      fill
+      variant="v5"
+      eventHue={eventHue}
+      hints={hints}
+      footNote="Cortesía y descuento piden el PIN de un gerente"
     >
-      <div className={styles.counter}>
-        <div className={styles.main}>
-          {toast ? (
-            <p className={styles.toast} role="status">
-              {toast}
-            </p>
-          ) : null}
-          {offline ? (
-            <p className={styles.offline} role="status">
-              Sin red. La venta queda guardada en este equipo y el folio dirá «En cola».
-            </p>
-          ) : null}
-          {noShift ? (
-            <div className={styles.noShift} role="alert">
-              <span>
-                <strong>No hay turno abierto.</strong> Abre turno con tu fondo antes de vender: así
-                el corte cuadra.
-              </span>
-              <button type="button" onClick={() => router.push('/login')}>
-                Abrir turno
-              </button>
-            </div>
-          ) : null}
-
-          {stage === 'DONE' && receipt ? (
-            <PrintableReceipt
-              receipt={receipt}
-              onClose={() => reset()}
-              buyer={lastBuyer}
-              hideActions
-            />
-          ) : null}
-
-          {(stage === 'EVENT' || (stage === 'DONE' && !receipt)) && (
-            <EventPicker
-              events={events}
-              loading={eventsLoading}
-              filter={filter}
-              onFilterChange={setFilter}
-              selectedId={eventId}
-              onSelect={selectEvent}
-              filterInputRef={filterRef}
-              showHotkeys
-            />
-          )}
-
-          {stage !== 'EVENT' && stage !== 'DONE' && (
-            <>
-              <div className={styles.eventBar}>
-                <div className={styles.eventCurrent}>
-                  <span className={styles.thumb}>
-                    <StageArt seed={eventId} fade={false} />
-                    {event ? (
-                      <img src={stockImageForCategory(event.category, event.title)} alt="" />
-                    ) : null}
-                  </span>
-                  <span className={styles.eventText}>
-                    <strong>{event?.title ?? 'Función'}</strong>
-                    <small>
-                      {event ? whenLabel(event.startsAt) : ''}
-                      {event?.venue?.name ? ` · ${event.venue.name}` : ''}
-                    </small>
-                  </span>
-                </div>
-                <button type="button" className={styles.moreEvents} onClick={changeEvent}>
-                  Cambiar función
-                </button>
-              </div>
-
-              <div className={styles.headRow}>
-                <h2 className={styles.label}>
-                  {seatMode
-                    ? offer && stage !== 'ZONE' && selectedSeats.length > 0
-                      ? `Sección · ${offerName(offer)}`
-                      : 'Elige asiento'
-                    : stage === 'ZONE'
-                      ? 'Elige sección'
-                      : 'Sección'}
-                </h2>
-                <div className={styles.pills}>
-                  {hasMap && !pickSeats && stage !== 'ZONE' ? (
-                    <button
-                      type="button"
-                      className={styles.pillOn}
-                      onClick={() => void holdBestAvailable()}
-                    >
-                      Mejor disponible
-                    </button>
-                  ) : null}
-                  {hasMap ? (
-                    <button
-                      type="button"
-                      className={styles.pill}
-                      onClick={() => {
-                        setPickSeats((v) => !v);
-                        setSelectedSeats([]);
-                        void releaseHolds();
-                      }}
-                    >
-                      {pickSeats ? 'Por cantidad' : 'Elegir en mapa'}
-                    </button>
-                  ) : null}
-                  {stage !== 'ZONE' && offers.length > ZONE_GROUP_FROM && !seatMode ? (
-                    <button type="button" className={styles.pill} onClick={back}>
-                      Cambiar sección
-                    </button>
-                  ) : null}
-                  {stage !== 'ZONE' ? (
-                    <button
-                      type="button"
-                      className={buyerName ? styles.pillOn : styles.pill}
-                      aria-expanded={buyerOpen}
-                      onClick={() => setBuyerOpen((v) => !v)}
-                    >
-                      {buyerName ? buyerName : 'Nombre en el boleto'}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              {offers.length === 0 ? (
-                <p className={styles.empty}>Esta función no tiene boletos para taquilla.</p>
-              ) : seatMode ? null : (
-                <>
-                  {zoneFamilies.length > 0 && stage === 'ZONE' ? (
-                    <div className={styles.zoneChips} role="group" aria-label="Tipo de sección">
-                      <button
-                        type="button"
-                        className={zoneGroup === '' ? styles.chipOn : styles.chip}
-                        aria-pressed={zoneGroup === ''}
-                        onClick={() => setZoneGroup('')}
-                      >
-                        Todas <small>{offers.length}</small>
-                      </button>
-                      {zoneFamilies.map((f) => (
-                        <button
-                          key={f.name}
-                          type="button"
-                          className={zoneGroup === f.name ? styles.chipOn : styles.chip}
-                          aria-pressed={zoneGroup === f.name}
-                          onClick={() => setZoneGroup(zoneGroup === f.name ? '' : f.name)}
-                        >
-                          {f.name}{' '}
-                          <small>
-                            {f.min === f.max
-                              ? formatTicketAmount(f.min).replace(/\.00$/, '')
-                              : `desde ${formatTicketAmount(f.min).replace(/\.00$/, '')}`}
-                          </small>
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                  <ul className={styles.sections}>
-                    {(stage === 'ZONE'
-                      ? zoneList
-                      : offers.length > ZONE_GROUP_FROM
-                        ? offers.filter((o) => o.id === offer?.id)
-                        : offers
-                    ).map((o, i) => {
-                      const soldOut = o.remainingQuantity === 0;
-                      const on = stage !== 'ZONE' && o.id === offer?.id;
-                      return (
-                        <li key={o.id}>
-                          <button
-                            type="button"
-                            className={
-                              soldOut ? styles.sectionOut : on ? styles.sectionOn : styles.section
-                            }
-                            disabled={soldOut || o.isAvailable === false}
-                            aria-pressed={on}
-                            onClick={() => selectOffer(o.id)}
-                          >
-                            <span className={styles.sectionName}>{offerName(o)}</span>
-                            {stage === 'ZONE' && i < 9 ? <kbd>{i + 1}</kbd> : null}
-                            {soldOut ? (
-                              <span className={styles.sectionMeta}>Agotada</span>
-                            ) : (
-                              <span className={styles.sectionFoot}>
-                                <span className={styles.sectionPrice}>
-                                  {formatTicketAmount(Number(o.basePrice))}
-                                </span>
-                                <span className={styles.sectionMeta}>
-                                  {o.remainingQuantity != null
-                                    ? libres(o.remainingQuantity)
-                                    : 'En venta'}
-                                </span>
-                              </span>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
-
-              {buyerOpen && stage !== 'ZONE' ? (
-                <div className={styles.buyer}>
-                  <Field
-                    label="Nombre"
-                    hint="Nombre en el boleto"
-                    value={buyerName}
-                    onChange={(e) => setBuyerName(e.target.value)}
-                  />
-                  <Field
-                    label="Correo"
-                    type="email"
-                    value={buyerEmail}
-                    onChange={(e) => setBuyerEmail(e.target.value)}
-                  />
-                  <Field
-                    label="Teléfono"
-                    inputMode="tel"
-                    value={buyerPhone}
-                    onChange={(e) => setBuyerPhone(e.target.value.replace(/\D/g, ''))}
-                  />
-                </div>
-              ) : null}
-
-              {(stage === 'TICKETS' || stage === 'TENDER') && !seatMode ? (
-                <div className={styles.qtyPanel}>
-                  <div className={styles.qty}>
-                    <span className={styles.label}>Cantidad</span>
-                    <div className={styles.qtyRow}>
-                      <button
-                        type="button"
-                        className={styles.minus}
-                        onClick={() => setQty((q) => Math.max(1, q - 1))}
-                        aria-label="Quitar un boleto"
-                      >
-                        −
-                      </button>
-                      <strong aria-live="polite">{qty}</strong>
-                      <button
-                        type="button"
-                        className={styles.plus}
-                        onClick={() => setQty((q) => Math.min(999, q + 1))}
-                        aria-label="Agregar un boleto"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                  <span className={styles.divider} aria-hidden="true" />
-                  <div className={styles.qtyInfo}>
-                    <span className={styles.label}>
-                      {holdIds.length ? 'Apartados para esta caja' : 'Tu selección'}
-                    </span>
-                    <strong>
-                      {offerName(offer)} · {qty} {qty === 1 ? 'boleto' : 'boletos'}
-                    </strong>
-                    <small>
-                      {holdExpiresAt && ttlLeft > 0
-                        ? `${holdIds.length} lugares juntos apartados · ${Math.floor(ttlLeft / 60)}:${String(ttlLeft % 60).padStart(2, '0')}`
-                        : offer?.remainingQuantity != null
-                          ? `${libres(offer.remainingQuantity)} en la sección`
-                          : null}
-                    </small>
-                  </div>
-                </div>
-              ) : null}
-
-              {inSale && zoneTypes.length && ticketCount > 0 && method !== 'COMP' ? (
-                <div className={styles.typesPanel} role="group" aria-label="Tipos de boleto">
-                  <span className={styles.label}>
-                    Tipos de boleto · {ticketCount - typedCount} general
-                    {ticketCount - typedCount === 1 ? '' : 'es'}
-                  </span>
-                  {zoneTypes.map((t) => {
-                    const n = typeQty[t.id] ?? 0;
-                    const maxType = t.maxPerOrder ?? Infinity;
-                    const canAdd = typedCount < ticketCount && n < maxType;
-                    return (
-                      <div key={t.id} className={styles.typeRow}>
-                        <span className={styles.typeCopy}>
-                          <strong>
-                            {t.name} −{t.discountPercent}%
-                          </strong>
-                          {t.doorNote ? <small>{t.doorNote}</small> : null}
-                        </span>
-                        <div className={styles.qtyRow}>
-                          <button
-                            type="button"
-                            className={styles.minus}
-                            disabled={n <= 0}
-                            onClick={() =>
-                              setTypeQty((prev) => ({ ...prev, [t.id]: Math.max(0, n - 1) }))
-                            }
-                            aria-label={`Quitar un boleto ${t.name}`}
-                          >
-                            −
-                          </button>
-                          <strong aria-live="polite">{n}</strong>
-                          <button
-                            type="button"
-                            className={styles.plus}
-                            disabled={!canAdd}
-                            onClick={() => setTypeQty((prev) => ({ ...prev, [t.id]: n + 1 }))}
-                            aria-label={`Agregar un boleto ${t.name}`}
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {typeError ? (
-                    <p className={styles.typeError} role="alert">
-                      {typeError}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {seatMode ? (
-                <div className={styles.mapPane}>
-                  {selectedSeats.length > 0 || (holdExpiresAt && ttlLeft > 0) ? (
-                    <div className={styles.mapHead}>
-                      <span>
-                        {selectedSeats.length
-                          ? `${selectedSeats.length} ${selectedSeats.length === 1 ? 'asiento elegido' : 'asientos elegidos'}`
-                          : 'Toca los asientos en el plano'}
-                        {holdExpiresAt && ttlLeft > 0
-                          ? ` · ${holdIds.length} apartados · ${Math.floor(ttlLeft / 60)}:${String(ttlLeft % 60).padStart(2, '0')}`
-                          : ''}
-                      </span>
-                      {selectedSeats.length > 0 ? (
-                        <button
-                          type="button"
-                          className={styles.pill}
-                          onClick={() => void reserveSelection()}
-                        >
-                          Apartar {selectedSeats.length}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  <PosSeatMap
-                    eventId={eventId}
-                    mapData={mapData}
-                    selected={selectedSeats}
-                    onToggle={(id, seatOfferId) => {
-                      void releaseHolds();
-                      // El precio sale de la ZONA elegida: un asiento de otra
-                      // sección cobrado con la oferta actual se vendía al precio
-                      // equivocado (Luneta $532 cobrada como Balcón $285). Al
-                      // tocar un asiento de otra zona, la venta pasa a esa zona.
-                      if (seatOfferId && seatOfferId !== offer?.id) {
-                        const next = offers.find((o) => o.id === seatOfferId);
-                        setOfferId(seatOfferId);
-                        setSelectedSeats([id]);
-                        // Tocar un asiento sin haber elegido sección también abre la venta de esa sección.
-                        if (stage === 'ZONE') goTickets();
-                        if (next) {
-                          showToast(
-                            `Zona ${next.name || next.zone || 'General'} · ${formatTicketAmount(Number(next.basePrice))}`
-                          );
-                        }
-                        return;
-                      }
-                      setSelectedSeats((prev) =>
-                        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-                      );
-                    }}
-                    offers={offers.map((o) => ({
-                      id: o.id,
-                      zone: o.zone || '',
-                      name: o.name,
-                      basePrice: o.basePrice,
-                    }))}
-                  />
-                </div>
-              ) : null}
-            </>
-          )}
-        </div>
-
-        {stage === 'DONE' ? (
-          <aside className={styles.charge} aria-label="Venta cobrada" data-done="true">
-            <div className={styles.doneBox}>
-              <span className={styles.label}>Venta cobrada</span>
-              <span className={styles.doneFolio}>{receipt?.receiptNumber ?? chargedLine}</span>
-              {receipt ? (
-                <>
-                  <strong className={styles.doneTotal}>{formatTicketAmount(receipt.total)}</strong>
-                  <span className={styles.doneMeta}>
-                    {receipt.quantity} {receipt.quantity === 1 ? 'boleto' : 'boletos'} ·{' '}
-                    {receiptPaymentLabel(receipt)}
-                  </span>
-                </>
-              ) : null}
-            </div>
-            <div className={styles.chargeFoot}>
-              <button
-                type="button"
-                data-newsale
-                className={styles.chargeBtn}
-                onClick={() => reset()}
-              >
-                Nueva venta
-              </button>
-              {receipt ? (
-                <button
-                  type="button"
-                  className={styles.secondaryAction}
-                  onClick={() => printBrowserReceipt(receipt)}
-                >
-                  Imprimir
-                </button>
-              ) : null}
-            </div>
-            <div className={styles.mobileBar}>
-              <button
-                type="button"
-                data-newsale
-                className={styles.chargeBtn}
-                onClick={() => reset()}
-              >
-                Nueva venta
-              </button>
-              {receipt ? (
-                <button
-                  type="button"
-                  className={styles.secondaryAction}
-                  onClick={() => printBrowserReceipt(receipt)}
-                >
-                  Imprimir
-                </button>
-              ) : null}
-            </div>
-          </aside>
-        ) : (
-          <aside
-            className={styles.charge}
-            aria-label="Cobro"
-            data-compact={inSale && (method === 'CASH' || method === 'MIXED') ? 'true' : undefined}
-          >
-            <div className={chargedLine && !inSale ? styles.orderHeadDone : styles.orderHead}>
-              <span className={styles.label}>
-                {method === 'COMP' && inSale
-                  ? 'Cortesía'
-                  : !inSale && chargedLine
-                    ? 'Última venta'
-                    : 'Orden en curso'}
-              </span>
-              {chargedLine && !inSale ? <span className={styles.folio}>{chargedLine}</span> : null}
-            </div>
-
-            {inSale ? (
-              <div className={styles.lines}>
-                <div className={styles.line}>
-                  {/* Con el plano abierto y sin asientos aún no hay renglón que cobrar: «0 × sección» confundía. */}
-                  <span>
-                    {ticketCount > 0
-                      ? `${ticketCount} × ${offerName(offer)}`
-                      : 'Toca los asientos en el plano'}
-                  </span>
-                  <span>{ticketCount > 0 ? formatTicketAmount(subtotal) : ''}</span>
-                </div>
-                {extras.length ? (
-                  <div className={styles.lineSub}>
-                    <span>
-                      {extras.map((x) => `${x.label} ${formatTicketAmount(x.amount)}`).join(' · ')}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              /* Sin venta en curso: los tres pasos de la venta, con el actual encendido (antes, una frase gris).
-               Recién cobrada una venta los pasos no dicen nada y le quitan lugar al cambio: se ocultan. */
-              <ol className={styles.steps} aria-label="Pasos de la venta">
-                {[
-                  { key: 'EVENT', n: 1, title: 'Función', hint: 'Tócala o usa su número' },
-                  {
-                    key: 'ZONE',
-                    n: 2,
-                    title: 'Sección o asientos',
-                    hint: 'En el plano o la lista',
-                  },
-                  { key: 'PAY', n: 3, title: 'Cobro', hint: 'Efectivo, terminal o mixto' },
-                ].map((s) => {
-                  const current = s.key === (stage === 'ZONE' ? 'ZONE' : 'EVENT');
-                  const done = s.key === 'EVENT' && stage === 'ZONE';
-                  return (
-                    <li
-                      key={s.key}
-                      className={current ? styles.stepOn : done ? styles.stepDone : styles.step}
-                      aria-current={current ? 'step' : undefined}
-                    >
-                      <span className={styles.stepNum}>{done ? '✓' : s.n}</span>
-                      <span className={styles.stepText}>
-                        <strong>{s.title}</strong>
-                        <small>{s.hint}</small>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-
-            <div className={due > 0 ? styles.total : `${styles.total} ${styles.totalMuted}`}>
-              <span>Total a cobrar</span>
-              <strong>{formatTicketAmount(due)}</strong>
-            </div>
-
-            <div className={styles.methods} role="group" aria-label="Forma de pago">
-              {(
-                [
-                  { id: 'CASH', label: 'Efectivo', hot: 'E', glyph: 'cash', tone: 'green' },
-                  { id: 'CARD', label: 'Terminal', hot: 'T', glyph: 'card', tone: 'blue' },
-                  { id: 'MIXED', label: 'Mixto', hot: 'X', glyph: 'mixed', tone: 'violet' },
-                  { id: 'COMP', label: 'Cortesía', hot: 'C', glyph: 'gift', tone: 'gold' },
-                ] as const
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  aria-pressed={method === m.id && inSale}
-                  className={method === m.id && inSale ? styles.methodOn : styles.method}
-                  style={{ '--tone': `var(--tone-${m.tone})` } as CSSProperties}
-                  onClick={() => {
-                    setMethod(m.id);
-                    if (m.id === 'COMP' && !managerPin) setPendingAuth('COMP');
-                    if (m.id !== 'MIXED' && m.id !== 'CASH') setCashPart('');
-                  }}
-                >
-                  <IconTile name={m.glyph} tone={m.tone} size="sm" />
-                  <span className={styles.methodLabel}>{m.label}</span>
-                  <kbd>{m.hot}</kbd>
-                </button>
-              ))}
-            </div>
-
-            {method === 'MIXED' && inSale ? (
-              <MixedTenderPanel
-                due={due}
-                cashPart={cashPart}
-                onCashPartChange={setCashPart}
-                cashReceived={cashReceived}
-                onCashReceivedChange={setCashReceived}
-              />
-            ) : null}
-
-            {method === 'CASH' && inSale ? (
-              <>
-                <div className={styles.cashRow}>
-                  <label className={styles.cashBox}>
-                    <span>Recibido</span>
-                    <input
-                      inputMode="decimal"
-                      autoComplete="off"
-                      placeholder="$0"
-                      value={cashReceived}
-                      onChange={(e) => setCashReceived(e.target.value.replace(/[^\d.]/g, ''))}
-                    />
-                  </label>
-                  <div
-                    className={cash.sufficient ? styles.changeBox : styles.missingBox}
-                    title={
-                      cash.sufficient && cash.change > 0
-                        ? changeBreakdownLabel(cash.change)
-                        : undefined
-                    }
-                  >
-                    <span>{cash.sufficient ? 'Cambio' : 'Faltan'}</span>
-                    <strong>
-                      {formatTicketAmount(cash.sufficient ? cash.change : cash.missing)}
-                    </strong>
-                  </div>
-                </div>
-                <ul className={styles.bills}>
-                  {quickCash.slice(0, 4).map((amount, i) => (
-                    <li key={`${amount}-${i}`}>
-                      <button
-                        type="button"
-                        className={styles.bill}
-                        onClick={() => {
-                          if (stage === 'TICKETS') setStage('TENDER');
-                          setCashReceived(String(amount));
-                        }}
-                      >
-                        {amount === due ? 'Exacto' : billLabel(amount)}
-                        <kbd>F{i + 1}</kbd>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <div className={styles.pad} role="group" aria-label="Teclado de importe recibido">
-                  {['7', '8', '9', '4', '5', '6', '1', '2', '3', '00', '0', '⌫'].map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      className={styles.key}
-                      aria-label={k === '⌫' ? 'Borrar un dígito' : undefined}
-                      onClick={() => pressPad(k)}
-                    >
-                      {k}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : null}
-
-            {method === 'CARD' && inSale ? (
-              <div className={cardWaiting ? styles.statusWait : styles.statusBox} role="status">
-                <strong>
-                  {cardWaiting ? 'Esperando la terminal' : 'Cobro con terminal bancaria'}
-                </strong>
-                <span>
-                  {cardWaiting
-                    ? 'Esc cancela el cobro con tarjeta mientras no se haya enviado.'
-                    : 'Pasa la tarjeta en la terminal y confirma con Enter.'}
-                </span>
-              </div>
-            ) : null}
-
-            {method === 'COMP' && inSale ? (
-              <div className={styles.compBox}>
-                <span className={styles.compState}>
-                  {managerPin ? 'Autorizada por gerente' : 'Requiere PIN de gerente'}
-                </span>
-                <Field
-                  label="Motivo"
-                  value={compReason}
-                  onChange={(e) => setCompReason(e.target.value)}
-                />
-              </div>
-            ) : null}
-
-            {discountUnlocked ? (
-              <Field
-                label="Código de descuento"
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-              />
-            ) : null}
-
-            {!inSale ? (
-              <div className={styles.idle}>
-                {lastChange != null && lastChange > 0 ? (
-                  <div className={styles.lastChange} role="status">
-                    <span>Cambio de la última venta</span>
-                    <strong>{formatTicketAmount(lastChange)}</strong>
-                    <small>{changeBreakdownLabel(lastChange)}</small>
-                  </div>
-                ) : (
-                  <span aria-hidden="true" />
-                )}
-              </div>
-            ) : null}
-
-            {releaseAsk ? (
-              <p className={styles.releaseAsk} role="alert">
-                Hay lugares apartados. Enter suelta el último apartado; Esc vuelve al cobro.
+      <div className={styles.venta}>
+        {offline || noShift ? (
+          <div className={styles.avisos}>
+            {offline ? (
+              <p className={styles.aviso} role="status">
+                Sin red. La venta queda guardada en este equipo y el folio dirá «En cola».
               </p>
             ) : null}
-
-            {/* «Cobrar» va anclado abajo del panel (aunque el panel se desplace) y, si está apagado, el motivo va
-              justo encima: el botón no se mueve cuando el motivo aparece o desaparece. */}
-            <div className={styles.chargeFoot}>
-              <ReasonNote
-                id="cobrar-reason"
-                show={Boolean(chargeReason)}
-                reserve={false}
-                className={styles.chargeReason}
-              >
-                {chargeReason ?? ''}
-              </ReasonNote>
-              <button
-                ref={chargeRef}
-                type="button"
-                className={styles.chargeBtn}
-                disabled={releaseAsk ? false : !canCharge}
-                aria-describedby={chargeReason ? 'cobrar-reason' : undefined}
-                onClick={() => {
-                  if (releaseAsk) void releaseLast();
-                  else void sell();
-                }}
-              >
-                {releaseAsk
-                  ? 'Soltar apartado'
-                  : loading
-                    ? cardWaiting
-                      ? 'Esperando terminal…'
-                      : 'Cobrando…'
-                    : method === 'COMP'
-                      ? 'Emitir cortesía'
-                      : 'Cobrar'}
-              </button>
-            </div>
-
-            <div className={styles.mobileBar} aria-hidden={false}>
-              <ReasonNote
-                id="cobrar-reason-m"
-                show={Boolean(chargeReason)}
-                reserve={false}
-                className={styles.mobileReason}
-              >
-                {chargeReason ?? ''}
-              </ReasonNote>
-              <div
-                className={
-                  due > 0 ? styles.mobileTotal : `${styles.mobileTotal} ${styles.mobileTotalMuted}`
-                }
-              >
-                <span>Total</span>
-                <strong>{formatTicketAmount(due)}</strong>
+            {noShift ? (
+              <div className={`${styles.aviso} ${styles.avisoMal}`} role="alert">
+                <span>
+                  <strong>No hay turno abierto.</strong> Abre turno con tu fondo antes de vender:
+                  así el corte cuadra.
+                </span>
+                <button type="button" onClick={() => router.push('/login')}>
+                  Abrir turno
+                </button>
               </div>
-              <button
-                type="button"
-                className={styles.chargeBtn}
-                disabled={releaseAsk ? false : !canCharge}
-                aria-describedby={chargeReason ? 'cobrar-reason-m' : undefined}
-                onClick={() => {
-                  if (releaseAsk) void releaseLast();
-                  else void sell();
-                }}
-              >
-                {releaseAsk
-                  ? 'Soltar apartado'
-                  : loading
-                    ? cardWaiting
-                      ? 'Esperando…'
-                      : 'Cobrando…'
-                    : method === 'COMP'
-                      ? 'Emitir cortesía'
-                      : 'Cobrar'}
-              </button>
-            </div>
-          </aside>
-        )}
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className={styles.cuerpo}>
+          <FuncionesV5
+            events={events}
+            loading={eventsLoading}
+            eligiendo={stage === 'EVENT' || !event}
+            filtradas={filteredEvents}
+            filter={filter}
+            onFilter={setFilter}
+            filterRef={filterRef}
+            selectedId={eventId}
+            onSelect={(row) => selectEvent(row as EventRow)}
+            onCambiar={changeEvent}
+            whenLabel={whenLabel}
+            totalButacas={seatInfo.size || null}
+          />
+
+          <SalaV5
+            titulo={salaTitulo}
+            detalle={detalleSala}
+            chips={chips}
+            onChip={(key) => {
+              if (hasMap) {
+                const f = familias.find((x) => x.key === key);
+                if (f) pickFamily(f);
+              } else {
+                setFocusFamily((cur) => (cur === key ? '' : key));
+              }
+            }}
+            modo={
+              hasMap && stage !== 'EVENT' && stage !== 'DONE'
+                ? {
+                    plano: pickSeats,
+                    onCambiar: (plano) => {
+                      if (plano !== pickSeats) togglePick();
+                    },
+                  }
+                : undefined
+            }
+            barra={barra}
+          >
+            {centro}
+          </SalaV5>
+
+          <CobroV5
+            etapa={stage}
+            enVenta={inSale}
+            metodo={method}
+            onMetodo={(m) => {
+              setMethod(m);
+              if (m === 'COMP' && !managerPin) setPendingAuth('COMP');
+              if (m !== 'MIXED' && m !== 'CASH') setCashPart('');
+            }}
+            boletos={ticketCount}
+            renglon={`${ticketCount} × ${offerName(offer)}`}
+            detalle={seatMode && selectedSeats.length ? seatResumen.filas : ''}
+            subtotal={subtotal}
+            extras={extras}
+            due={due}
+            tipos={zoneTypes}
+            tipoCant={typeQty}
+            tiposContados={typedCount}
+            onTipo={(id, n) => setTypeQty((prev) => ({ ...prev, [id]: n }))}
+            tipoError={typeError}
+            compradorAbierto={buyerOpen}
+            onComprador={() => setBuyerOpen((v) => !v)}
+            nombre={buyerName}
+            correo={buyerEmail}
+            telefono={buyerPhone}
+            onNombre={setBuyerName}
+            onCorreo={setBuyerEmail}
+            onTelefono={setBuyerPhone}
+            descuentoAbierto={discountUnlocked}
+            codigo={promoCode}
+            onCodigo={setPromoCode}
+            onDescuento={() => setPendingAuth('DISCOUNT')}
+            recibido={cashReceived}
+            onRecibido={(v) => {
+              if (stage === 'TICKETS') setStage('TENDER');
+              setCashReceived(v);
+            }}
+            cash={cash}
+            billetes={quickCash}
+            onBillete={(monto) => {
+              if (stage === 'TICKETS') setStage('TENDER');
+              setCashReceived(String(monto));
+            }}
+            onTecla={pressPad}
+            parteEfectivo={cashPart}
+            onParteEfectivo={setCashPart}
+            esperandoTarjeta={cardWaiting}
+            autorizada={Boolean(managerPin)}
+            motivo={compReason}
+            onMotivo={setCompReason}
+            ultimoCambio={lastChange}
+            apartadoAviso={releaseAsk}
+            razon={chargeReason}
+            puedeCobrar={canCharge}
+            cobrando={loading}
+            onCobrar={() => {
+              if (releaseAsk) void releaseLast();
+              else void sell();
+            }}
+            cobrarRef={chargeRef}
+            resumenBarra={
+              inSale && ticketCount > 0
+                ? `${ticketCount} × ${offerName(offer)}${seatMode && seatResumen.globo ? ` · ${seatResumen.globo.replace(' · ', ' ')}` : ''}`
+                : 'Sin venta en curso'
+            }
+            recibo={receipt}
+            folio={chargedLine}
+            onNueva={() => reset()}
+            onImprimir={() => receipt && printBrowserReceipt(receipt)}
+          />
+        </div>
+
+        {toast ? (
+          <p className={styles.toast} role="status">
+            {toast}
+          </p>
+        ) : null}
       </div>
 
       <ManagerPinDialog
