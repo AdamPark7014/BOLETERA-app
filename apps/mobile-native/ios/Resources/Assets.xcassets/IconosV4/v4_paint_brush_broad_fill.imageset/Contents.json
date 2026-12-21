@@ -1,0 +1,16 @@
+{
+  "images": [
+    {
+      "filename": "v4_paint_brush_broad_fill.svg",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true,
+    "template-rendering-intent": "template"
+  }
+}

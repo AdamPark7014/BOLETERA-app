@@ -42,6 +42,9 @@ const CARPETAS = [
 const OMITIR = new Set(['build', '.gradle', '.kotlin', 'node_modules', 'DerivedData']);
 const CATEGORIAS = ['kotlinColor', 'kotlinHex', 'swiftColor', 'swiftHex'];
 const MARCA_GENERADO = 'GENERADO · NO EDITAR A MANO';
+// Sistema v4: sus colores viven en UN solo archivo por plataforma (tokens a mano, aparte de los generados para no mover
+// las pantallas en pausa). El candado sigue vigilando todo lo demás: una pantalla v4 con un color suelto falla.
+const ARCHIVOS_DE_TOKENS_V4 = /(^|\/)(UI|ui)\/V4\/V4Tokens\.(swift|kt)$/;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Limpieza: quita comentarios y el contenido de los textos (conserva los saltos de línea)
@@ -168,6 +171,7 @@ export function medir(raiz = raizRepo) {
     for (const archivo of recorrer(join(raiz, dir), ext)) {
       const src = readFileSync(archivo, 'utf8');
       if (src.slice(0, 600).includes(MARCA_GENERADO)) continue;
+      if (ARCHIVOS_DE_TOKENS_V4.test(relative(raiz, archivo).replace(/\\/g, '/'))) continue;
       const r = contar(src, lenguaje);
       if (Object.values(r.conteos).some((n) => n > 0))
         out[relative(raiz, archivo).replace(/\\/g, '/')] = r;
