@@ -280,6 +280,7 @@ exports.Prisma.SeatHoldScalarFieldEnum = {
   quotedFees: 'quotedFees',
   quotedTaxes: 'quotedTaxes',
   quotedTotal: 'quotedTotal',
+  orderId: 'orderId',
   createdAt: 'createdAt'
 };
 

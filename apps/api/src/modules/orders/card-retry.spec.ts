@@ -7,6 +7,8 @@ function build(opts: {
   intents?: Array<Record<string, unknown>>;
   holds?: Array<{ id: string; status: string; expiresAt: Date }>;
   createIntent?: jest.Mock;
+  /** Otra orden PENDING que tomó los lugares mientras esta estaba rechazada. */
+  rivalOrder?: { id: string } | null;
 }) {
   const inFive = new Date(Date.now() + 5 * 60_000);
   const order = {
@@ -20,6 +22,7 @@ function build(opts: {
     channel: 'WEB',
     buyerEmail: 'a@b.mx',
     buyerName: 'Ana',
+    eventId: 'ev1',
     event: { title: 'Gala', organizationId: 'org1' },
   };
   const intents = opts.intents ?? [
@@ -32,8 +35,17 @@ function build(opts: {
   ];
   const tx = {
     $queryRaw: jest.fn(),
+    // Reclamo de los lugares (hold-claim.ts): los dos siguen ACTIVE; `rivalOrder` simula que otra orden los tomó.
+    seatHold: {
+      findMany: jest.fn(async () => [
+        { id: 'h1', orderId: opts.rivalOrder ? opts.rivalOrder.id : null },
+        { id: 'h2', orderId: opts.rivalOrder ? opts.rivalOrder.id : null },
+      ]),
+      updateMany: jest.fn(async () => ({ count: 2 })),
+    },
     order: {
       updateMany: jest.fn(async (_args: { where: unknown; data: unknown }) => ({ count: 1 })),
+      findFirst: jest.fn(async () => opts.rivalOrder ?? null),
     },
     paymentIntent: {
       updateMany: jest.fn(),
@@ -102,6 +114,24 @@ describe('OrdersService.retryCardPayment', () => {
     expect(created.metadata.holdIds).toEqual(['h1', 'h2']);
     expect(created.idempotencyKey).toBe('retry:ord_1:2');
     expect(createIntent.mock.calls[0][0].orderId).toBe('ord_1-r2');
+  });
+
+  it('la orden vuelve a reclamar sus lugares al reintentar', async () => {
+    const { service, tx } = build({});
+    await service.retryCardPayment('pub-1', {} as never);
+    expect(tx.seatHold.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['h1', 'h2'] } },
+      data: { orderId: 'ord_1' },
+    });
+  });
+
+  it('si otra orden en curso tomó los lugares mientras estaba rechazada: 409 y no se abre venta', async () => {
+    const { service, createIntent, tx } = build({ rivalOrder: { id: 'ord_2' } });
+    const error = await service.retryCardPayment('pub-1', {} as never).catch((e) => e);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error.getResponse()).toMatchObject({ statusCode: 409, code: 'HOLDS_IN_ANOTHER_ORDER' });
+    expect(tx.paymentIntent.create).not.toHaveBeenCalled();
+    expect(createIntent).not.toHaveBeenCalled();
   });
 
   it('si el apartado ya venció no abre nada', async () => {

@@ -21843,6 +21843,7 @@ export namespace Prisma {
     quotedFees: Decimal | null
     quotedTaxes: Decimal | null
     quotedTotal: Decimal | null
+    orderId: string | null
     createdAt: Date | null
   }
 
@@ -21863,6 +21864,7 @@ export namespace Prisma {
     quotedFees: Decimal | null
     quotedTaxes: Decimal | null
     quotedTotal: Decimal | null
+    orderId: string | null
     createdAt: Date | null
   }
 
@@ -21883,6 +21885,7 @@ export namespace Prisma {
     quotedFees: number
     quotedTaxes: number
     quotedTotal: number
+    orderId: number
     createdAt: number
     _all: number
   }
@@ -21921,6 +21924,7 @@ export namespace Prisma {
     quotedFees?: true
     quotedTaxes?: true
     quotedTotal?: true
+    orderId?: true
     createdAt?: true
   }
 
@@ -21941,6 +21945,7 @@ export namespace Prisma {
     quotedFees?: true
     quotedTaxes?: true
     quotedTotal?: true
+    orderId?: true
     createdAt?: true
   }
 
@@ -21961,6 +21966,7 @@ export namespace Prisma {
     quotedFees?: true
     quotedTaxes?: true
     quotedTotal?: true
+    orderId?: true
     createdAt?: true
     _all?: true
   }
@@ -22068,6 +22074,7 @@ export namespace Prisma {
     quotedFees: Decimal | null
     quotedTaxes: Decimal | null
     quotedTotal: Decimal | null
+    orderId: string | null
     createdAt: Date
     _count: SeatHoldCountAggregateOutputType | null
     _avg: SeatHoldAvgAggregateOutputType | null
@@ -22107,6 +22114,7 @@ export namespace Prisma {
     quotedFees?: boolean
     quotedTaxes?: boolean
     quotedTotal?: boolean
+    orderId?: boolean
     createdAt?: boolean
     event?: boolean | EventDefaultArgs<ExtArgs>
     seat?: boolean | SeatHold$seatArgs<ExtArgs>
@@ -22129,6 +22137,7 @@ export namespace Prisma {
     quotedFees?: boolean
     quotedTaxes?: boolean
     quotedTotal?: boolean
+    orderId?: boolean
     createdAt?: boolean
     event?: boolean | EventDefaultArgs<ExtArgs>
     seat?: boolean | SeatHold$seatArgs<ExtArgs>
@@ -22151,6 +22160,7 @@ export namespace Prisma {
     quotedFees?: boolean
     quotedTaxes?: boolean
     quotedTotal?: boolean
+    orderId?: boolean
     createdAt?: boolean
     event?: boolean | EventDefaultArgs<ExtArgs>
     seat?: boolean | SeatHold$seatArgs<ExtArgs>
@@ -22173,10 +22183,11 @@ export namespace Prisma {
     quotedFees?: boolean
     quotedTaxes?: boolean
     quotedTotal?: boolean
+    orderId?: boolean
     createdAt?: boolean
   }
 
-  export type SeatHoldOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "seatId" | "offerId" | "userId" | "sessionId" | "channel" | "cashierId" | "quantity" | "expiresAt" | "releasedAt" | "status" | "quotedSubtotal" | "quotedFees" | "quotedTaxes" | "quotedTotal" | "createdAt", ExtArgs["result"]["seatHold"]>
+  export type SeatHoldOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "seatId" | "offerId" | "userId" | "sessionId" | "channel" | "cashierId" | "quantity" | "expiresAt" | "releasedAt" | "status" | "quotedSubtotal" | "quotedFees" | "quotedTaxes" | "quotedTotal" | "orderId" | "createdAt", ExtArgs["result"]["seatHold"]>
   export type SeatHoldInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     event?: boolean | EventDefaultArgs<ExtArgs>
     seat?: boolean | SeatHold$seatArgs<ExtArgs>
@@ -22216,6 +22227,12 @@ export namespace Prisma {
       quotedFees: Prisma.Decimal | null
       quotedTaxes: Prisma.Decimal | null
       quotedTotal: Prisma.Decimal | null
+      /**
+       * Orden que reclamó este apartado al abrirse (atómico, en la misma transacción que crea la orden). NULL = libre.
+       * Mientras esa orden siga PENDING, otra orden no puede tomar el mismo hold (409). Sin FK a propósito: es un
+       * reclamo, no una relación, y la orden nunca se borra antes que el hold.
+       */
+      orderId: string | null
       createdAt: Date
     }, ExtArgs["result"]["seatHold"]>
     composites: {}
@@ -22658,6 +22675,7 @@ export namespace Prisma {
     readonly quotedFees: FieldRef<"SeatHold", 'Decimal'>
     readonly quotedTaxes: FieldRef<"SeatHold", 'Decimal'>
     readonly quotedTotal: FieldRef<"SeatHold", 'Decimal'>
+    readonly orderId: FieldRef<"SeatHold", 'String'>
     readonly createdAt: FieldRef<"SeatHold", 'DateTime'>
   }
     
@@ -116029,6 +116047,7 @@ export namespace Prisma {
     quotedFees: 'quotedFees',
     quotedTaxes: 'quotedTaxes',
     quotedTotal: 'quotedTotal',
+    orderId: 'orderId',
     createdAt: 'createdAt'
   };
 
@@ -119316,6 +119335,7 @@ export namespace Prisma {
     quotedFees?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
+    orderId?: StringNullableFilter<"SeatHold"> | string | null
     createdAt?: DateTimeFilter<"SeatHold"> | Date | string
     event?: XOR<EventScalarRelationFilter, EventWhereInput>
     seat?: XOR<SeatNullableScalarRelationFilter, SeatWhereInput> | null
@@ -119338,6 +119358,7 @@ export namespace Prisma {
     quotedFees?: SortOrderInput | SortOrder
     quotedTaxes?: SortOrderInput | SortOrder
     quotedTotal?: SortOrderInput | SortOrder
+    orderId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     event?: EventOrderByWithRelationInput
     seat?: SeatOrderByWithRelationInput
@@ -119363,6 +119384,7 @@ export namespace Prisma {
     quotedFees?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
+    orderId?: StringNullableFilter<"SeatHold"> | string | null
     createdAt?: DateTimeFilter<"SeatHold"> | Date | string
     event?: XOR<EventScalarRelationFilter, EventWhereInput>
     seat?: XOR<SeatNullableScalarRelationFilter, SeatWhereInput> | null
@@ -119385,6 +119407,7 @@ export namespace Prisma {
     quotedFees?: SortOrderInput | SortOrder
     quotedTaxes?: SortOrderInput | SortOrder
     quotedTotal?: SortOrderInput | SortOrder
+    orderId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     _count?: SeatHoldCountOrderByAggregateInput
     _avg?: SeatHoldAvgOrderByAggregateInput
@@ -119413,6 +119436,7 @@ export namespace Prisma {
     quotedFees?: DecimalNullableWithAggregatesFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: DecimalNullableWithAggregatesFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: DecimalNullableWithAggregatesFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
+    orderId?: StringNullableWithAggregatesFilter<"SeatHold"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"SeatHold"> | Date | string
   }
 
@@ -127963,6 +127987,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
     event: EventCreateNestedOneWithoutHoldsInput
     seat?: SeatCreateNestedOneWithoutHoldsInput
@@ -127985,6 +128010,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
   }
 
@@ -128003,6 +128029,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     event?: EventUpdateOneRequiredWithoutHoldsNestedInput
     seat?: SeatUpdateOneWithoutHoldsNestedInput
@@ -128025,6 +128052,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -128045,6 +128073,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
   }
 
@@ -128063,6 +128092,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -128083,6 +128113,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -137754,6 +137785,7 @@ export namespace Prisma {
     quotedFees?: SortOrder
     quotedTaxes?: SortOrder
     quotedTotal?: SortOrder
+    orderId?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -137782,6 +137814,7 @@ export namespace Prisma {
     quotedFees?: SortOrder
     quotedTaxes?: SortOrder
     quotedTotal?: SortOrder
+    orderId?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -137802,6 +137835,7 @@ export namespace Prisma {
     quotedFees?: SortOrder
     quotedTaxes?: SortOrder
     quotedTotal?: SortOrder
+    orderId?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -154625,6 +154659,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
     event: EventCreateNestedOneWithoutHoldsInput
   }
@@ -154645,6 +154680,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
   }
 
@@ -154840,6 +154876,7 @@ export namespace Prisma {
     quotedFees?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
+    orderId?: StringNullableFilter<"SeatHold"> | string | null
     createdAt?: DateTimeFilter<"SeatHold"> | Date | string
   }
 
@@ -157695,6 +157732,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
     seat?: SeatCreateNestedOneWithoutHoldsInput
   }
@@ -157715,6 +157753,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
   }
 
@@ -179413,6 +179452,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
   }
 
@@ -179522,6 +179562,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     event?: EventUpdateOneRequiredWithoutHoldsNestedInput
   }
@@ -179542,6 +179583,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -179561,6 +179603,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -179816,6 +179859,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    orderId?: string | null
     createdAt?: Date | string
   }
 
@@ -180408,6 +180452,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     seat?: SeatUpdateOneWithoutHoldsNestedInput
   }
@@ -180428,6 +180473,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -180447,6 +180493,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 

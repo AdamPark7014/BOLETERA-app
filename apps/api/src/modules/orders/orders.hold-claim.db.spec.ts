@@ -1,0 +1,382 @@
+import { PrismaClient } from '@prisma/client';
+import { initDefaultProviders } from '@boletera/payments';
+import { OrdersService } from './orders.service';
+
+/**
+ * Dos órdenes, mismos apartados (21-12-2026). Contra Postgres de verdad: la carrera solo existe con dos conexiones.
+ *
+ * Antes: `openOrder` no marcaba los holds, que seguían ACTIVE mientras la primera orden estaba PENDING. Una segunda
+ * orden con OTRA llave de idempotencia (otra pestaña, la app, un reintento) los volvía a tomar; con captura inmediata
+ * cobraba y reventaba en la liquidación (`El boleto … ya no está disponible`): dinero cobrado sin boleto. Ahora la
+ * orden reclama sus holds en la misma transacción que la crea y la segunda recibe 409 `HOLDS_IN_ANOTHER_ORDER` sin
+ * tocar la pasarela.
+ *
+ * Solo corre si `HOLD_CLAIM_DB_URL` apunta a una base DESECHABLE (nombre terminado en `_test`) con las migraciones
+ * aplicadas (`prisma migrate deploy`); en la corrida normal se salta. Cada prueba siembra su propia organización.
+ *
+ *   HOLD_CLAIM_DB_URL=postgresql://postgres:…@127.0.0.1:5432/boletera_claim_test?schema=public \
+ *     node node_modules/jest/bin/jest.js orders.hold-claim.db
+ */
+const url = process.env.HOLD_CLAIM_DB_URL;
+const suite = url && /_test(\?|$)/.test(url) ? describe : describe.skip;
+
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'x'.repeat(64);
+
+const TAG = 'hcl';
+/** Las llaves de idempotencia son únicas en toda la base: cada corrida usa las suyas. */
+const RUN = Date.now().toString(36);
+const key = (name: string) => `${RUN}-${name}`;
+
+suite('OrdersService · reclamo de apartados por orden · contra Postgres', () => {
+  let prisma: PrismaClient;
+  const orgs: string[] = [];
+  let seq = 0;
+
+  beforeAll(() => {
+    initDefaultProviders();
+    prisma = new PrismaClient({ datasources: { db: { url: url! } } });
+  });
+
+  afterAll(async () => {
+    if (!prisma) return;
+    for (const id of orgs) {
+      const events = await prisma.event.findMany({
+        where: { organizationId: id },
+        select: { id: true },
+      });
+      const eventIds = events.map((e) => e.id);
+      const orders = await prisma.order.findMany({
+        where: { organizationId: id },
+        select: { id: true, paymentId: true },
+      });
+      const orderIds = orders.map((o) => o.id);
+      await prisma.ticket.updateMany({
+        where: { eventId: { in: eventIds } },
+        data: { orderItemId: null },
+      });
+      await prisma.paymentIntent.deleteMany({
+        where: { orderId: { in: orderIds } },
+      });
+      await prisma.orderItem.deleteMany({ where: { order: { organizationId: id } } });
+      await prisma.order.deleteMany({ where: { organizationId: id } });
+      await prisma.payment.deleteMany({
+        where: { id: { in: orders.map((o) => o.paymentId).filter((p): p is string => !!p) } },
+      });
+      await prisma.ticket.deleteMany({ where: { eventId: { in: eventIds } } });
+      await prisma.seatHold.deleteMany({ where: { eventId: { in: eventIds } } });
+      await prisma.offer.deleteMany({ where: { eventId: { in: eventIds } } });
+      await prisma.auditEvent.deleteMany({ where: { organizationId: id } });
+      await prisma.event.deleteMany({ where: { organizationId: id } });
+      await prisma.venue.deleteMany({ where: { organizationId: id } });
+      await prisma.user.deleteMany({ where: { organizationId: id } });
+      await prisma.organization.delete({ where: { id } });
+    }
+    await prisma.$disconnect();
+  });
+
+  /** Evento de admisión general con `n` lugares ya apartados (hold ACTIVE + boleto HELD, 1 a 1). */
+  async function seed(n: number, opts: { guestSession?: string } = {}) {
+    seq += 1;
+    const slug = `${TAG}-${Date.now().toString(36)}-${seq}`;
+    const org = await prisma.organization.create({
+      data: { name: slug, slug, email: `${slug}@${TAG}.test`, country: 'MX' },
+    });
+    orgs.push(org.id);
+    const venue = await prisma.venue.create({
+      data: {
+        organizationId: org.id,
+        name: slug,
+        slug,
+        address: 'Calle 1',
+        city: 'Puebla',
+        state: 'Puebla',
+        country: 'MX',
+        timezone: 'America/Mexico_City',
+        totalCapacity: 100,
+      },
+    });
+    const event = await prisma.event.create({
+      data: {
+        slug,
+        organizationId: org.id,
+        venueId: venue.id,
+        title: `Evento ${slug}`,
+        startsAt: new Date(Date.now() + 30 * 86_400_000),
+        timezone: 'America/Mexico_City',
+        totalCapacity: 100,
+      },
+    });
+    const offer = await prisma.offer.create({
+      data: {
+        eventId: event.id,
+        name: 'General',
+        zone: 'General',
+        basePrice: '100.00',
+        totalQuantity: 50,
+        remainingQuantity: 50,
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 30 * 86_400_000),
+      },
+    });
+    const holdIds: string[] = [];
+    for (let i = 0; i < n; i += 1) {
+      await prisma.ticket.create({
+        data: {
+          code: `${slug}-t${i}`,
+          eventId: event.id,
+          offerId: offer.id,
+          status: 'HELD',
+        },
+      });
+      const hold = await prisma.seatHold.create({
+        data: {
+          eventId: event.id,
+          offerId: offer.id,
+          quantity: 1,
+          expiresAt: new Date(Date.now() + 10 * 60_000),
+          sessionId: opts.guestSession,
+          quotedSubtotal: '100.00',
+          quotedFees: '15.00',
+          quotedTaxes: '2.40',
+          quotedTotal: '117.40',
+        },
+      });
+      holdIds.push(hold.id);
+    }
+    return { org, event, offer, holdIds };
+  }
+
+  function makeService() {
+    const audit = { log: jest.fn(async (_entry: { action: string }) => undefined) };
+    const createIntent = jest.fn(async (ctx: { orderId: string }) => ({
+      intentId: `ci-${ctx.orderId}`,
+      externalId: `ci-${ctx.orderId}`,
+      redirectUrl: `https://pay.centum.test/${ctx.orderId}`,
+      metadata: { redirectUrl: `https://pay.centum.test/${ctx.orderId}` },
+    }));
+    const gateways = {
+      accountForSale: jest.fn(async () => ({ id: 'acc-prueba' })),
+      provider: { createIntent },
+    };
+    const service = new OrdersService(
+      prisma as never,
+      {
+        calculatePrice: jest.fn(async ({ quantity }: { quantity: number }) => ({
+          subtotal: 100 * quantity,
+          fees: 15 * quantity,
+          taxes: 2.4 * quantity,
+          total: 117.4 * quantity,
+          discount: 0,
+          lines: [],
+          breakdown: { appliedRules: [] },
+        })),
+      } as never,
+      {
+        analyzeFraud: jest.fn(async () => ({ recommendedAction: 'ALLOW', flags: [], score: 0 })),
+      } as never,
+      {
+        enqueueOrderConfirmation: jest.fn(async () => undefined),
+        enqueuePaymentPending: jest.fn(async () => undefined),
+        enqueueFraudAlert: jest.fn(async () => undefined),
+      } as never,
+      audit as never,
+      {
+        loyaltyChargeCode: jest.fn(async () => null),
+        recordPromotionUse: jest.fn(async () => undefined),
+        awardLoyaltyForPaidOrder: jest.fn(async () => undefined),
+      } as never,
+      { assertAvailable: jest.fn(async () => undefined), consume: jest.fn() } as never,
+      {} as never,
+      {} as never,
+      { assertCanBuy: jest.fn(async () => undefined) } as never,
+      { holdsHaveQueuePass: jest.fn(async () => true) } as never,
+      { isSaleClosed: jest.fn(async () => false), isGated: jest.fn(async () => false) } as never,
+      gateways as never
+    );
+    return { service, audit, createIntent };
+  }
+
+  /** Respuesta de creación tal como la ve el cliente. */
+  type Created = { id: string; status: string; paymentAction?: { gateway?: string } };
+  const create = (service: OrdersService, dto: unknown) =>
+    service.createOrder(dto as never) as unknown as Promise<Created>;
+
+  const buyer = (n: string) => ({
+    buyerName: 'Ana Pérez',
+    buyerEmail: `ana-${n}@${TAG}.test`,
+  });
+
+  /** Compra pública en línea: tarjeta con CentumPay (la orden queda PENDING hasta el aviso de la pasarela). */
+  function online(
+    s: { event: { id: string }; offer: { id: string }; holdIds: string[] },
+    key: string,
+    extra: Record<string, unknown> = {}
+  ) {
+    return {
+      eventId: s.event.id,
+      offerId: s.offer.id,
+      holdIds: s.holdIds,
+      ...buyer(s.event.id),
+      paymentMethod: 'CARD',
+      untrustedRequest: true,
+      idempotencyKey: key,
+      ...extra,
+    };
+  }
+
+  /** Venta de taquilla con captura inmediata: la que cobraba y reventaba en la liquidación. */
+  function counter(
+    s: { event: { id: string }; offer: { id: string }; holdIds: string[] },
+    key: string
+  ) {
+    return {
+      eventId: s.event.id,
+      offerId: s.offer.id,
+      holdIds: s.holdIds,
+      ...buyer(s.event.id),
+      paymentMethod: 'CASH',
+      channel: 'TAQUILLA' as never,
+      idempotencyKey: key,
+    };
+  }
+
+  const holdsCode = (e: unknown) =>
+    (e as { getResponse?: () => { code?: string } }).getResponse?.().code;
+
+  it('dos llaves, mismos holds, EN SECUENCIA (tarjeta en línea): la segunda es 409 y no toca la pasarela', async () => {
+    const s = await seed(2);
+    const { service, createIntent } = makeService();
+
+    const first = await create(service, online(s, key('k-seq-1')));
+    expect(first.paymentAction?.gateway).toBe('CENTUMPAY');
+
+    const second = await create(service, online(s, key('k-seq-2'))).catch((e) => e);
+    expect(second).toMatchObject({ status: 409 });
+    expect(holdsCode(second)).toBe('HOLDS_IN_ANOTHER_ORDER');
+
+    expect(createIntent).toHaveBeenCalledTimes(1);
+    expect(await prisma.order.count({ where: { eventId: s.event.id } })).toBe(1);
+    const claims = await prisma.seatHold.findMany({ where: { id: { in: s.holdIds } } });
+    expect(claims.map((h) => h.orderId)).toEqual([first.id, first.id]);
+  });
+
+  it('dos llaves, mismos holds, SIMULTÁNEAS (tarjeta en línea): solo una orden nace', async () => {
+    const s = await seed(2);
+    const { service, createIntent } = makeService();
+
+    const results = await Promise.allSettled([
+      create(service, online(s, key('k-par-1'))),
+      create(service, online(s, key('k-par-2'))),
+    ]);
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(lost.reason).toMatchObject({ status: 409 });
+    expect(holdsCode(lost.reason)).toBe('HOLDS_IN_ANOTHER_ORDER');
+    expect(createIntent).toHaveBeenCalledTimes(1);
+    expect(await prisma.order.count({ where: { eventId: s.event.id } })).toBe(1);
+  });
+
+  it('dos llaves SIMULTÁNEAS con captura inmediata (taquilla): una sola cobra, la otra no llega a cobrar', async () => {
+    const s = await seed(2);
+    const { service, audit } = makeService();
+
+    const results = await Promise.allSettled([
+      create(service, counter(s, key('k-cash-1'))),
+      create(service, counter(s, key('k-cash-2'))),
+    ]);
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    // Según quién llegue primero a la base, la perdedora choca con el reclamo (409) o ya encuentra los
+    // lugares convertidos (400). Las dos salidas son antes de cobrar; lo que no puede ser es la liquidación rota.
+    const reason = lost.reason as { message?: string };
+    expect(
+      holdsCode(reason) === 'HOLDS_IN_ANOTHER_ORDER' ||
+        /Invalid or expired holds/.test(String(reason.message))
+    ).toBe(true);
+    // Lo que fallaba: cobro hecho y liquidación rota.
+    expect(
+      audit.log.mock.calls.filter(([a]) => a.action === 'order.settlement_failed')
+    ).toHaveLength(0);
+    expect(
+      await prisma.payment.count({ where: { orders: { some: { eventId: s.event.id } } } })
+    ).toBe(1);
+    expect(await prisma.order.count({ where: { eventId: s.event.id, status: 'COMPLETED' } })).toBe(
+      1
+    );
+    expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(2);
+  });
+
+  it('pago rechazado: la persona puede intentar con otra tarjeta en una orden nueva (el reclamo se suelta solo)', async () => {
+    const s = await seed(1);
+    const { service, createIntent } = makeService();
+
+    const first = await create(service, online(s, key('k-rej-1')));
+    // Lo que hace PaymentService cuando CentumPay rechaza.
+    await prisma.order.update({ where: { id: first.id }, data: { status: 'FAILED' } });
+
+    const second = await create(service, online(s, key('k-rej-2')));
+    expect(second.id).not.toBe(first.id);
+    expect(createIntent).toHaveBeenCalledTimes(2);
+    const hold = await prisma.seatHold.findUniqueOrThrow({ where: { id: s.holdIds[0] } });
+    expect(hold.orderId).toBe(second.id);
+  });
+
+  it('orden CANCELLED o vencida: sus holds, si siguen vivos, se pueden reclamar de nuevo', async () => {
+    const s = await seed(1);
+    const { service } = makeService();
+    const first = await create(service, online(s, key('k-can-1')));
+    await prisma.order.update({ where: { id: first.id }, data: { status: 'CANCELLED' } });
+    const second = await create(service, online(s, key('k-can-2')));
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it('apartado vencido: no se reclama (el comprador debe volver a elegir)', async () => {
+    const s = await seed(1);
+    await prisma.seatHold.updateMany({
+      where: { id: { in: s.holdIds } },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const { service, createIntent } = makeService();
+    await expect(create(service, online(s, key('k-exp-1')))).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(createIntent).not.toHaveBeenCalled();
+  });
+
+  it('la misma llave NO es una segunda orden: se devuelve la que ya existe y no se reclama otra vez', async () => {
+    const s = await seed(1);
+    const { service, createIntent } = makeService();
+    const first = await create(service, online(s, key('k-same')));
+    const again = await create(service, online(s, key('k-same')));
+    expect(again.id).toBe(first.id);
+    expect(createIntent).toHaveBeenCalledTimes(1);
+    expect(await prisma.order.count({ where: { eventId: s.event.id } })).toBe(1);
+  });
+
+  it('SPEI: el apartado se extiende al plazo de pago y otra orden sigue sin poder tomarlo', async () => {
+    const env = { ...process.env };
+    process.env.PAYMENTS_DEMO = '1'; // Banorte sin credenciales: la referencia se arma en demo
+    try {
+      const s = await seed(1);
+      const { service } = makeService();
+      // Sin cuenta propia de CentumPay la compra cae en Banorte (SPEI/OXXO son de Banorte).
+      (service as unknown as { gateways: { accountForSale: jest.Mock } }).gateways.accountForSale =
+        jest.fn(async () => null);
+      const first = await service.createOrder(
+        online(s, key('k-spei-1'), { paymentMethod: 'SPEI' }) as never
+      );
+      const hold = await prisma.seatHold.findUniqueOrThrow({ where: { id: s.holdIds[0] } });
+      expect(hold.orderId).toBe(first.id);
+      expect(hold.expiresAt.getTime()).toBeGreaterThan(Date.now() + 60 * 60_000);
+      const second = await create(
+        service,
+        online(s, key('k-spei-2'), { paymentMethod: 'SPEI' })
+      ).catch((e) => e);
+      expect(holdsCode(second)).toBe('HOLDS_IN_ANOTHER_ORDER');
+    } finally {
+      process.env = env;
+    }
+  });
+});

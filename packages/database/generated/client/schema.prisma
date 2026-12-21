@@ -277,12 +277,17 @@ model SeatHold {
   quotedFees     Decimal?     @db.Decimal(12, 2)
   quotedTaxes    Decimal?     @db.Decimal(12, 2)
   quotedTotal    Decimal?     @db.Decimal(12, 2)
+  /// Orden que reclamó este apartado al abrirse (atómico, en la misma transacción que crea la orden). NULL = libre.
+  /// Mientras esa orden siga PENDING, otra orden no puede tomar el mismo hold (409). Sin FK a propósito: es un
+  /// reclamo, no una relación, y la orden nunca se borra antes que el hold.
+  orderId        String?
   createdAt      DateTime     @default(now())
 
   @@index([eventId])
   @@index([seatId])
   @@index([expiresAt])
   @@index([status])
+  @@index([orderId])
   /// inventory/orders: active unexpired holds for an event
   @@index([eventId, status, expiresAt])
   /// taquilla: session hold sweep

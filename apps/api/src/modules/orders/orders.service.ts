@@ -71,6 +71,7 @@ import { BillingService } from '../billing/billing.service';
 import type { OrderRequester } from './orders.dto';
 import { DEVICE_REQUIRED_CODE, issueDeviceToken, verifyDeviceToken } from './order-device';
 import { maskClabe } from './clabe';
+import { HoldsClaimedError, claimHolds, holdsInAnotherOrder } from './hold-claim';
 import { walletTicketFields } from './ticket-wallet-fields';
 
 initDefaultProviders();
@@ -364,18 +365,28 @@ export class OrdersService {
       const guestEmail = String(dto.buyerEmail ?? '')
         .trim()
         .toLowerCase();
-      let user = await this.prisma.user.findFirst({
-        where: { email: { equals: guestEmail, mode: 'insensitive' } },
-        orderBy: { createdAt: 'asc' },
-      });
-      if (!user) {
-        user = await this.prisma.user.create({
-          data: {
-            email: guestEmail,
-            firstName: buyerName.split(' ')[0] ?? 'Guest',
-            lastName: buyerName.split(' ').slice(1).join(' ') || 'Buyer',
-          },
+      const findGuest = () =>
+        this.prisma.user.findFirst({
+          where: { email: { equals: guestEmail, mode: 'insensitive' } },
+          orderBy: { createdAt: 'asc' },
         });
+      let user = await findGuest();
+      if (!user) {
+        try {
+          user = await this.prisma.user.create({
+            data: {
+              email: guestEmail,
+              firstName: buyerName.split(' ')[0] ?? 'Guest',
+              lastName: buyerName.split(' ').slice(1).join(' ') || 'Buyer',
+            },
+          });
+        } catch (e) {
+          // Dos pestañas (o la app y la web) con el mismo correo nuevo a la vez: la otra petición ya lo creó.
+          // Sin esto la perdedora salía en 500 en vez de seguir (o recibir el 409 de los lugares ya tomados).
+          if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
+          user = await findGuest();
+          if (!user) throw e;
+        }
       }
       userId = user.id;
     }
@@ -747,6 +758,10 @@ export class OrdersService {
             include: { items: true },
           });
 
+          // Reclamo atómico de los apartados: si otra orden PENDING ya los tiene, esta transacción se
+          // deshace entera (409) y no se llega a ninguna pasarela. Ver hold-claim.ts.
+          await claimHolds(tx, { orderId: created.id, eventId: event.id, holdIds });
+
           // El intent se persiste también en la rama síncrona: antes solo
           // existía en la asíncrona, así que un reintento con la misma clave
           // no encontraba nada y cobraba dos veces (F1-07).
@@ -812,6 +827,7 @@ export class OrdersService {
         if (replay) return replay;
         throw new ConflictException('Ya existe una orden en curso con esa clave de idempotencia');
       }
+      if (e instanceof HoldsClaimedError) throw holdsInAnotherOrder();
       throw e;
     }
 
@@ -1548,6 +1564,8 @@ export class OrdersService {
           data: { status: OrderStatus.PENDING, expiresAt: holdsUntil },
         });
         if (moved.count === 0) throw new ConflictException('La orden acaba de cambiar.');
+        // Mientras la orden estuvo FAILED otra pudo reclamar estos lugares: se vuelve a reclamar aquí.
+        await claimHolds(tx, { orderId: order.id, eventId: order.eventId, holdIds });
         return tx.paymentIntent.create({
           data: {
             orderId: order.id,
@@ -1572,6 +1590,7 @@ export class OrdersService {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
           throw new ConflictException('La orden acaba de cambiar.');
         }
+        if (e instanceof HoldsClaimedError) throw holdsInAnotherOrder();
         throw e;
       });
 
