@@ -86,6 +86,16 @@ class LugarEstado(
     }
 
     private var ofertas by mutableStateOf<List<PosOferta>>(emptyList())
+
+    /** La piel v4 del plano (colores de la pantalla y del evento); null = la de siempre. Las zonas se pintan con ella. */
+    private var estiloPlano: mx.boletera.mobile.ui.mapa.EstiloPlano? = null
+
+    /** Cambia la piel del plano (Marfil o Noche) y vuelve a pintar las zonas con sus colores. */
+    fun usarEstilo(estilo: mx.boletera.mobile.ui.mapa.EstiloPlano) {
+        if (estiloPlano === estilo) return
+        estiloPlano = estilo
+        if (mapaUi.mapa != null) rearmarZonas()
+    }
     private var trabajoPlano: Job? = null
     private var trabajoAsientos: Job? = null
     private var pedidosDeEnfoque = 0
@@ -202,7 +212,7 @@ class LugarEstado(
                 }
                 // Las ofertas se leen AHORA: pudieron cambiar (cupo, agotada) mientras llegaba el plano.
                 val actuales = ofertas
-                val unidas = withContext(Dispatchers.Default) { construirZonas(mapa, actuales.map(LugarExacto::ofertaParaElPlano)) }
+                val unidas = withContext(Dispatchers.Default) { construirZonas(mapa, actuales.map(LugarExacto::ofertaParaElPlano), estiloPlano) }
                 if (eventId != funcionId) return@launch
                 mapaUi = MapaUi(funcionId, FaseMapa.LISTO, mapa, snapshotJson = texto)
                 zonas = unidas
@@ -233,7 +243,7 @@ class LugarEstado(
         val unidas = ofertas
         val funcionId = eventId
         scope.launch {
-            val nuevas = withContext(Dispatchers.Default) { construirZonas(mapa, unidas.map(LugarExacto::ofertaParaElPlano)) }
+            val nuevas = withContext(Dispatchers.Default) { construirZonas(mapa, unidas.map(LugarExacto::ofertaParaElPlano), estiloPlano) }
             if (eventId == funcionId) zonas = nuevas
         }
     }

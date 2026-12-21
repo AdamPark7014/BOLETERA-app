@@ -238,6 +238,8 @@ data class PosOferta(
     val disponible: Boolean,
     /** `zone` del API: con ella el plano del recinto une cada sección con su zona (`section.slug == zone`). */
     val zona: String? = null,
+    /** Cuántos boletos tuvo la zona (`totalQuantity`), si el servidor lo manda: la barra de disponibles de Vender. */
+    val total: Int? = null,
 ) {
     val agotada: Boolean get() = !disponible || (libres != null && libres <= 0)
 }
@@ -400,6 +402,7 @@ internal fun parsePosFunciones(raw: String): List<PosFuncion> {
                     libres = o.optIntOrNull("remainingQuantity"),
                     disponible = if (o.has("isAvailable") && !o.isNull("isAvailable")) o.optBoolean("isAvailable", true) else true,
                     zona = o.optStringOrNull("zone"),
+                    total = o.optIntOrNull("totalQuantity"),
                 )
             }.sortedWith(compareBy<PosOferta> { it.precio }.thenBy { it.nombre.lowercase() }),
             tipos = parseBuyerTypes(e.optJSONArray("buyerTypes")),

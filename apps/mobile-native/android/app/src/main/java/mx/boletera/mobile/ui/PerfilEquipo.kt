@@ -165,7 +165,8 @@ fun PerfilEquipoScreen(
         if (conTitulo) {
             // Acostado el título ocupa una sola fila de 48 dp y lleva un filete debajo: al desplazar, lo que pasa por abajo ya no se
             // corta sin separador (A6-PROMOTOR-03).
-            TopBarBT("Perfil", compacto = raizEnDosColumnas)
+            // El título en la letra de títulos v4 (Archivo ancho), no en el condensado viejo del TopBarBT.
+            mx.boletera.mobile.ui.v4.V4TituloDePantalla("Perfil", compacto = raizEnDosColumnas, margen = Esp.Margen)
             if (raizEnDosColumnas) Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
         } else {
             Spacer(Modifier.height(Esp.M))

@@ -329,14 +329,7 @@ private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mos
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        val calculado = vm.totalConfirmado && !cot.estimado && !vm.verificando && vm.errorVerificacion == null && vm.avisoDeTotal == null && vm.cortesia == null
-        if (calculado) {
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                V4Icono(V4Gl.CheckCircleFill, c.ok, tam = 20.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(TotalConfirmado.CALCULADO_CORTO, color = c.ok, style = V4Letra.LabelStrong.copy(fontSize = 15.sp))
-            }
-        }
+        // «Total calculado por el servidor» se quitó (Adam, 21-12-2026): es jerga. Si la orden fija otra cifra, `EstadoDelTotal` lo dice.
         EstadoDelTotal(vm)
     }
     Spacer(Modifier.height(20.dp))

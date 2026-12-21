@@ -39,6 +39,8 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
+import mx.boletera.mobile.ui.v4.fechaCorta24
+import mx.boletera.mobile.ui.v4.horaCorta24
 
 /**
  * Con letra del sistema enorme (2.0) la lista de zonas se dibuja como mucho a 1.5: así caben dos tarjetas junto a la barra de
@@ -129,7 +131,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
             ) {
                 ConLetraAcotada(LETRA_TOPE_ZONAS) {
                     BannerTurnoLargo(vm, onIrACorte, compacto = disp.apaisado || disp.letraGrande)
-                    SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.apaisado || disp.letraGrande) { eligiendoFuncion = true }
+                    SelectorDeFuncionV4(funcion, funciones.size > 1, compacta = disp.apaisado || disp.letraGrande) { eligiendoFuncion = true }
                     Spacer(Modifier.height(if (disp.apaisado) 10.dp else 16.dp))
                     if (funcion.ofertas.isEmpty()) {
                         Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
@@ -164,7 +166,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                 ) {
                     ConLetraAcotada(LETRA_TOPE_ZONAS) {
                         BannerTurnoLargo(vm, onIrACorte, compacto = disp.letraGrande)
-                        SelectorDeFuncion(funcion, funciones.size > 1, compacta = disp.letraGrande) { eligiendoFuncion = true }
+                        SelectorDeFuncionV4(funcion, funciones.size > 1, compacta = disp.letraGrande) { eligiendoFuncion = true }
                         Spacer(Modifier.height(12.dp))
                         // Sin rótulo «Zona» (v2): las filas se explican solas. Una fila de ancho completo por zona, con el precio grande
                         // y la cantidad dentro de la elegida.
@@ -249,86 +251,31 @@ private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit, comp
     }
 }
 
-@Composable
-private fun SelectorDeFuncion(funcion: PosFuncion, puedeCambiar: Boolean, compacta: Boolean, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(16.dp)
-    // Una sola tarjeta (la función en venta), con el vaivén ⇅ cuando hay otras que elegir; el resto de la pantalla son renglones planos.
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(piel.superficie, forma)
-            .border(1.dp, piel.borde, forma)
-            .clickable(enabled = puedeCambiar, role = Role.Button, onClickLabel = "Cambiar de función", onClick = onClick)
-            .heightIn(min = if (compacta) 56.dp else AlturaBoton)
-            .padding(horizontal = 16.dp, vertical = if (compacta) 6.dp else 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            // Compacta (letra grande o teléfono acostado): título y detalle de UNA línea cada uno, con elipsis; el nombre completo se ve
-            // al tocar (la hoja «¿Qué función vendes?»). Así la lista de zonas gana ≈ 100 dp (A6-TAQUILLA-07 y 12). Si solo hay una
-            // función no hay a dónde tocar: el título puede ir en dos renglones.
-            Texto(funcion.titulo, tamano = if (compacta) 18.sp else 20.sp, peso = FontWeight.Bold, maxLineas = if (compacta && puedeCambiar) 1 else 2)
-            val detalle = detalleDeFuncion(funcion)
-            if (detalle.isNotBlank()) Texto(detalle, color = piel.tintaSuave, maxLineas = if (compacta) 1 else 2)
-        }
-        if (puedeCambiar) {
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.Outlined.UnfoldMore, contentDescription = "Cambiar de función", tint = piel.tintaSuave, modifier = Modifier.size(30.dp))
-        }
-    }
-}
-
 /** «Hoy · 8:00 p. m. · Arena» (o «En curso · …»); otro día, «sáb 20 dic · 8:00 p. m. · Arena». */
 internal fun detalleDeFuncion(f: PosFuncion): String {
     val momento = momentoDeFuncion(f.inicio)
     val cuando = if (momento == MomentoFuncion.HOY || momento == MomentoFuncion.EN_CURSO) {
-        listOfNotNull(momento.etiqueta, horaCorta(f.inicio).takeIf { it.isNotBlank() }).joinToString(" · ")
+        listOfNotNull(momento.etiqueta, horaCorta24(f.inicio).takeIf { it.isNotBlank() }).joinToString(" · ")
     } else {
-        fechaCorta(f.inicio)
+        fechaCorta24(f.inicio)
     }
     return listOfNotNull(cuando.takeIf { it.isNotBlank() }, f.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }
 
-/** Lista de funciones con «En curso» y «Hoy» a la vista, y chevron de selección. */
+/** Lista de funciones con la miniatura de su arte, «En curso» y «Hoy» a la vista y la actual marcada. Sin rayas de tabla. */
 @Composable
 private fun HojaElegirFuncion(funciones: List<PosFuncion>, actualId: String?, onElegir: (String) -> Unit, onCerrar: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = mx.boletera.mobile.ui.v4.LocalV4.current
     val ordenadas = remember(funciones) { ordenarFuncionesParaElegir(funciones) }
     HojaInferior(onCerrar = onCerrar) {
-        Texto("¿Qué función vendes?", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
-        Linea()
-        ordenadas.forEach { f ->
-            val activa = f.id == actualId
-            val momento = momentoDeFuncion(f.inicio)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button) { onElegir(f.id) }
-                    .heightIn(min = AlturaBoton)
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    if (momento.etiqueta != null) {
-                        Pastilla(
-                            momento.etiqueta,
-                            if (momento == MomentoFuncion.EN_CURSO) piel.exito else piel.acento,
-                            conPunto = momento == MomentoFuncion.EN_CURSO,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    Texto(f.titulo, tamano = 19.sp, peso = FontWeight.Bold, maxLineas = 2)
-                    val detalle = listOfNotNull(fechaCorta(f.inicio).takeIf { it.isNotBlank() }, f.recinto).joinToString(" · ")
-                    if (detalle.isNotBlank()) Texto(detalle, color = piel.tintaSuave, maxLineas = 2)
-                }
-                Spacer(Modifier.width(8.dp))
-                if (activa) {
-                    Icon(Icons.Outlined.Check, contentDescription = "Función elegida", tint = piel.acento, modifier = Modifier.size(30.dp))
-                }
-            }
-            Linea()
-        }
+        androidx.compose.material3.Text(
+            "¿Qué función vendes?",
+            color = c.tx,
+            style = mx.boletera.mobile.ui.v4.V4Letra.Section,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
+        ordenadas.forEach { f -> FilaDeFuncionV4(f, f.id == actualId) { onElegir(f.id) } }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -674,13 +621,17 @@ private fun BarraDeCobro(vm: TaquillaViewModel, enLinea: Boolean, onOpciones: ((
                                     .clickable(enabled = desglose != null, role = Role.Button, onClickLabel = "Ver de dónde sale el total") { verDesglose = !verDesglose },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                // La flecha se mide primero (fija en 24 dp) y el total toma lo que sobra y baja de letra si hace falta:
+                                // con «$1,000.00» el total se la comía y la flecha se aplastaba contra el punto.
                                 Monto(
                                     total?.let { dinero(it) } ?: "—",
+                                    modifier = Modifier.weight(1f, fill = false),
                                     tamano = if (letraGrande) 32.sp else 36.sp,
                                     color = if (total != null) piel.tinta else piel.tintaSuave,
                                     alineacion = TextAlign.Start,
                                 )
                                 if (desglose != null) {
+                                    Spacer(Modifier.width(6.dp))
                                     Icon(
                                         if (verDesglose) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                         contentDescription = null,

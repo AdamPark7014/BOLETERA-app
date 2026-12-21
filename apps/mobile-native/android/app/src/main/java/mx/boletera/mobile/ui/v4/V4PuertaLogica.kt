@@ -51,6 +51,12 @@ fun hora24(ms: Long, zona: java.util.TimeZone): String {
     return String.format(java.util.Locale.US, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
 }
 
+/** «04:25» en hora de México (24 h); vacío si el texto no es una fecha. */
+fun horaCorta24(iso: String?): String {
+    val ms = mx.boletera.mobile.data.milisDeIso(iso) ?: return ""
+    return hora24(ms, mx.boletera.mobile.data.FormatoEquipo.zonaMx())
+}
+
 /** «lun 21 dic · 04:25» en hora de México (24 h); vacío si el texto no es una fecha. */
 fun fechaCorta24(iso: String?): String {
     val ms = mx.boletera.mobile.data.milisDeIso(iso) ?: return ""

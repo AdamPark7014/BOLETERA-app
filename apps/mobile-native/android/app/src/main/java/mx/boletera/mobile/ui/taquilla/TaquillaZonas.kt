@@ -193,162 +193,20 @@ private fun CuadriculaDeZonas(
     columnas: Int,
     nombreCompleto: Boolean,
     enFilas: Boolean = false,
-    /** Todas las zonas de la función: de ahí sale el tono de la barrita de cada una (por precio). */
+    /** Todas las zonas de la función: de ahí sale el color de cada una (por precio, igual que en el plano) y su barra. */
     todas: List<PosOferta> = zonas,
 ) {
-    if (enFilas) {
-        Linea()
-        zonas.forEach { o ->
-            FilaDeZona(vm, o, if (nombreCompleto) o.nombre else (partirZona(o.nombre).seccion ?: o.nombre), colorDeBarra(todas, o))
-            Linea()
+    fun titulo(o: PosOferta) = if (nombreCompleto) o.nombre else (partirZona(o.nombre).seccion ?: o.nombre)
+    if (enFilas || columnas <= 1) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            zonas.forEach { o -> TarjetaDeZonaV4(vm, o, titulo(o), todas) }
         }
         return
     }
     zonas.chunked(columnas.coerceAtLeast(1)).forEach { fila ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            fila.forEach { o ->
-                TarjetaDeZona(
-                    oferta = o,
-                    titulo = if (nombreCompleto) o.nombre else (partirZona(o.nombre).seccion ?: o.nombre),
-                    elegida = o.id == vm.zonaId,
-                    modifier = Modifier.weight(1f),
-                ) { vm.elegirZona(o.id) }
-            }
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            fila.forEach { o -> TarjetaDeZonaV4(vm, o, titulo(o), todas, Modifier.weight(1f)) }
             repeat(columnas.coerceAtLeast(1) - fila.size) { Spacer(Modifier.weight(1f)) }
-        }
-    }
-}
-
-/**
- * Una zona en un renglón plano de ancho completo (rediseño 20-12-2026, pantalla 09): una barrita del tono de su precio, el nombre y
- * «$3,490.00 · 12 disponibles»; a la derecha un «+» redondo. La elegida cambia ese «+» por − N + (el «+» relleno es el botón principal
- * del tema). Tocar el renglón elegido suma un boleto, como antes. Agotada: apagada y sin tocar, pero legible. Sin caja ni borde:
- * lo separa una línea fina.
- */
-@Composable
-private fun FilaDeZona(vm: TaquillaViewModel, oferta: PosOferta, titulo: String, barra: Color) {
-    val piel = LocalPiel.current
-    val elegida = oferta.id == vm.zonaId
-    val agotada = oferta.agotada
-    val libres = oferta.libres
-    val estado = when {
-        agotada -> "Agotado"
-        libres != null -> if (libres == 1) "1 disponible" else "$libres disponibles"
-        else -> null
-    }
-    val colorEstado = when {
-        agotada -> piel.peligro
-        libres != null && libres <= 20 -> piel.aviso
-        else -> piel.tintaSuave
-    }
-    val detalle = buildAnnotatedString {
-        append(dinero(oferta.precio))
-        if (estado != null) {
-            append(" · ")
-            withStyle(SpanStyle(color = colorEstado, fontWeight = if (agotada || (libres != null && libres <= 20)) FontWeight.SemiBold else FontWeight.Normal)) { append(estado) }
-        }
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 84.dp)
-            .semantics { selected = elegida }
-            .clickable(enabled = !agotada, role = Role.RadioButton) { if (elegida) vm.cambiarCantidad(1) else vm.elegirZona(oferta.id) }
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .width(if (elegida) 6.dp else 4.dp)
-                .height(48.dp)
-                .background(if (agotada) barra.copy(alpha = 0.35f) else barra, RoundedCornerShape(3.dp)),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Texto(
-                titulo,
-                peso = FontWeight.Bold,
-                tamano = 18.sp,
-                maxLineas = 2,
-                color = if (agotada) piel.tintaSuave else piel.tinta,
-            )
-            Text(
-                detalle,
-                color = piel.tintaSuave,
-                fontSize = 16.sp,
-                fontFamily = Fuentes.Texto,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        when {
-            agotada -> BotonPaso(mas = true, descripcion = "Zona agotada", onClick = {}, habilitado = false)
-            elegida -> ContadorPlano(
-                valor = vm.cantidad,
-                onMenos = { vm.cambiarCantidad(-1) },
-                onMas = { vm.cambiarCantidad(1) },
-                // Con lugar exacto la cantidad es la de asientos: para cambiarla se cambian los asientos.
-                puedeBajar = vm.asientos.isEmpty() && vm.cantidad > 1,
-                puedeSubir = vm.asientos.isEmpty() && vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
-            )
-            else -> BotonPaso(mas = true, descripcion = "Elegir $titulo", onClick = { vm.elegirZona(oferta.id) })
-        }
-    }
-}
-
-/** Tarjeta con nombre, precio y libres. Elegida = ✓ y borde grueso. Agotada = apagada y sin tocar, pero legible. */
-@Composable
-private fun TarjetaDeZona(oferta: PosOferta, titulo: String, elegida: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    val agotada = oferta.agotada
-    val forma = RoundedCornerShape(16.dp)
-    // Tableta (quiosco): tarjeta más alta y letra más grande, para que la lista de zonas llene el panel en lugar de un puñado
-    // de tarjetas chicas arriba y la mitad de la pantalla vacía (A6-TAQUILLA-08).
-    val tableta = mx.boletera.mobile.ui.comun.ventana().esTableta
-    Column(
-        modifier
-            .heightIn(min = if (tableta) 124.dp else 84.dp)
-            .background(if (elegida) fondoDeElegido() else piel.superficie, forma)
-            .border(if (elegida) 3.dp else 1.dp, if (elegida) piel.acento else piel.borde, forma)
-            .semantics { selected = elegida }
-            .clickable(enabled = !agotada, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Texto(
-                titulo,
-                peso = FontWeight.Bold,
-                tamano = if (tableta) 22.sp else 18.sp,
-                maxLineas = 2,
-                color = if (agotada) piel.tintaSuave else piel.tinta,
-                modifier = Modifier.weight(1f),
-            )
-            if (elegida) {
-                Spacer(Modifier.width(6.dp))
-                Icon(Icons.Outlined.Check, contentDescription = "Zona elegida", tint = piel.acento, modifier = Modifier.size(26.dp))
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        val precio = dinero(oferta.precio).removeSuffix(".00")
-        val estado = if (agotada) "Agotado" else oferta.libres?.let { "$it libres" } ?: "Disponible"
-        val colorEstado = if (agotada) piel.peligro else piel.tintaSuave
-        // Si el precio y los libres no caben en una línea (tarjeta angosta o letra grande), los libres bajan: nunca se encimen.
-        BoxWithConstraints {
-            // El texto crece con la letra: el umbral de «caben lado a lado» también (200 dp a 1.0; 300 a 1.5).
-            if (maxWidth < 200.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
-                Column {
-                    Monto(precio, tamano = if (tableta) 34.sp else 26.sp, color = if (agotada) piel.tintaSuave else piel.tinta)
-                    Texto(estado, color = colorEstado, maxLineas = 1)
-                }
-            } else {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Monto(precio, tamano = if (tableta) 34.sp else 26.sp, color = if (agotada) piel.tintaSuave else piel.tinta)
-                    Spacer(Modifier.weight(1f))
-                    Texto(estado, color = colorEstado, maxLineas = 1)
-                }
-            }
         }
     }
 }

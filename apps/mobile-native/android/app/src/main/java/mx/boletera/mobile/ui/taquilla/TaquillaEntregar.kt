@@ -33,6 +33,8 @@ import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Avatar
+import mx.boletera.mobile.ui.v4.lugaresDeEntrega
+import mx.boletera.mobile.ui.v4.resumenDeEntrega
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Icono
@@ -276,7 +278,7 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit, onEnviar: ()
             Row(verticalAlignment = Alignment.Top) {
                 V4Icono(V4Gl.Ticket, c.tx2, tam = 18.dp, modifier = Modifier.padding(top = 3.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(resumenDeBoletos(orden.boletos), color = c.tx, style = V4Letra.Strong.copy(fontSize = 15.sp, lineHeight = 21.sp), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(resumenDeEntrega(orden.boletos), color = c.tx, style = V4Letra.Strong.copy(fontSize = 15.sp, lineHeight = 21.sp), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -344,13 +346,16 @@ private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
             Text(orden.funcion, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp))
             Spacer(Modifier.height(8.dp))
             V4Linea()
-            orden.boletos.forEach { b ->
+            // Los boletos de una zona sin butacas van juntos («General · 2 boletos»); los de butaca, uno por línea con sus últimos cuatro.
+            lugaresDeEntrega(orden.boletos).forEach { lugar ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(c.info))
                     Spacer(Modifier.width(10.dp))
-                    Text(lugarLegible(b.lugar), color = c.tx, style = V4Letra.Strong.copy(fontSize = 16.sp), modifier = Modifier.weight(1f))
+                    Text(lugar.texto, color = c.tx, style = V4Letra.Strong.copy(fontSize = 16.sp), modifier = Modifier.weight(1f))
                     // El código técnico completo no le sirve a nadie en la ventanilla: los últimos cuatro bastan para distinguir.
-                    Text(codigoCorto(b.codigo), color = c.tx3, style = V4Letra.Meta.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+                    if (lugar.codigos.size == 1) {
+                        Text(codigoCorto(lugar.codigos[0]), color = c.tx3, style = V4Letra.Meta.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+                    }
                 }
             }
             if (orden.boletos.isEmpty()) {

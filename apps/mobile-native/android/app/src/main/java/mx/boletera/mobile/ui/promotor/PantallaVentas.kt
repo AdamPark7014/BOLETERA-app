@@ -54,7 +54,6 @@ import mx.boletera.mobile.ui.admin.FilaDato
 import mx.boletera.mobile.ui.admin.PullTodo
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.TituloSeccion
-import mx.boletera.mobile.ui.admin.VentasPorDia
 import mx.boletera.mobile.ui.admin.avisoZonasSinOrden
 import mx.boletera.mobile.ui.admin.ingresoDeZonaEnFila
 import mx.boletera.mobile.ui.admin.textoIngresoDelHero
@@ -72,7 +71,10 @@ import mx.boletera.mobile.ui.v4.V4BotonDeFila
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4BarrasPorDia
 import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.pesosCompactos
+import mx.boletera.mobile.ui.v4.ultimosDiasDeVentas
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -170,21 +172,19 @@ private fun ContenidoVentas(
         // (sin centavos). El anillo se repite en Entradas, donde sí es lo principal, pero con las personas que ya entraron.
         TarjetaDeVendido(r)
 
-        // Lo primero que se mira después del dinero: cómo ha ido día por día.
+        // Lo primero que se mira después del dinero: cómo ha ido día por día (gráfica de los últimos 7 días).
         TituloSeccion("Ventas por día")
-        VentasPorDia(r, VerdePromotor)
+        VentasPorDiaV4(r)
 
         RitmoDeVenta(r)
 
-        // Por zona: la que más deja, primero.
-        TituloSeccion("Por zona")
-        PorZona(r)
+        // Por zona, UNA sola sección: la que más deja primero; con ventas lleva el selector de canal, tipo o día (la «matriz de ventas»
+        // de la web del promotor) y sin ellas la lista simple de siempre. Antes eran dos secciones («Por zona» y «Ventas por zona») con
+        // lo mismo repetido.
+        SeccionPorZona(matriz, r.zonas, r.id) { PorZona(r) }
 
         // Adulto, niño, INAPAM…: solo con dos tipos o más y con ventas (ver SeccionTiposDeComprador).
         SeccionTiposDeComprador(tipos, r.id)
-
-        // Cada zona contra canal, tipo de comprador o día (la «matriz de ventas» de la web del promotor).
-        SeccionVentasPorZona(matriz, r.zonas, r.id)
 
         if (gestion != null) {
             // El Promotor solo tiene reportes (el grupo ya se titula «Reportes»): sin un título de más.
@@ -264,6 +264,49 @@ private fun TarjetaDeVendido(r: ResumenEvento) {
         )
         ingreso.segunda?.let {
             Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), modifier = Modifier.padding(top = Esp.Mini))
+        }
+    }
+}
+
+/**
+ * «Ventas por día» (diseño v4): lo cobrado en los últimos 7 días y una barra por día (los que no vendieron quedan en cero), con la
+ * cifra sobre cada barra y el día abajo; hoy en color pleno. Siempre lleva la gráfica, también con uno o dos días de venta.
+ */
+@Composable
+private fun VentasPorDiaV4(r: ResumenEvento) {
+    val c = LocalV4.current
+    val ahora = System.currentTimeMillis()
+    val dias = remember(r.dias, ahora / 3_600_000L) { ultimosDiasDeVentas(r.dias, ahora) }
+    val ingreso = dias.sumOf { it.ingreso }
+    val boletos = dias.sumOf { it.boletos }
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(Esp.L)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("Últimos 7 días", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
+                ConLetraAcotada {
+                    Text(FormatoEquipo.pesos(ingreso, 0), color = c.tx, style = V4Letra.FigL.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                }
+            }
+            Text(
+                FormatoEquipo.boletos(boletos),
+                color = c.tx2,
+                style = V4Letra.Body.copy(fontSize = 16.sp, fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                modifier = Modifier.padding(start = Esp.S, bottom = 6.dp),
+            )
+        }
+        Spacer(Modifier.height(Esp.M))
+        V4BarrasPorDia(
+            valores = dias.map { it.ingreso },
+            cifras = dias.map { pesosCompactos(it.ingreso) },
+            rotulos = dias.map { if (it.esHoy) "hoy" else it.rotulo },
+            resaltada = dias.lastIndex,
+            color = VerdePromotor,
+            alto = 168.dp,
+        )
+        if (ingreso <= 0.0) {
+            Spacer(Modifier.height(Esp.S))
+            Text("Todavía no hay ventas por orden en estos días.", color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp))
         }
     }
 }

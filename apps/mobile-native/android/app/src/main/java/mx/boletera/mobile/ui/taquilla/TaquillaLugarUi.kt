@@ -50,6 +50,19 @@ import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import mx.boletera.mobile.ui.mapa.CapaPlano
+import mx.boletera.mobile.ui.mapa.nombresDeTramos
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.LocalV4Tinte
+import mx.boletera.mobile.ui.v4.V4BotonIcono
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Segmentado
+import mx.boletera.mobile.ui.v4.v4EstiloPlano
 import mx.boletera.mobile.ui.mapa.FaseAsientos
 import mx.boletera.mobile.ui.mapa.MapaSeccion
 import mx.boletera.mobile.ui.mapa.ZonaMapa
@@ -141,6 +154,7 @@ internal fun PantallaDeLugar(vm: TaquillaViewModel) {
                 CabeceraDeLugar(vm, apaisado)
                 AvisoDeLugar(lugar)
                 Box(Modifier.weight(1f).fillMaxWidth()) { CuerpoDeLugar(vm) }
+                if (lugar.vista == VistaDeLugar.PLANO && lugar.hayPlano && !apaisado) LeyendaDeLugar(lugar)
                 PieDeLugar(vm, apaisado)
             }
         }
@@ -151,29 +165,29 @@ internal fun PantallaDeLugar(vm: TaquillaViewModel) {
 
 @Composable
 private fun CabeceraDeLugar(vm: TaquillaViewModel, apaisado: Boolean) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val lugar = vm.lugar
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (apaisado) 4.dp else 12.dp, bottom = if (apaisado) 4.dp else 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (apaisado) 4.dp else 8.dp, bottom = if (apaisado) 4.dp else 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .background(piel.superficie, CircleShape)
-                    .border(1.dp, piel.borde, CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = "Volver a la venta", onClick = vm::cerrarLugar),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Ph.ArrowLeft, contentDescription = "Volver a la venta", tint = piel.tinta)
-            }
+            V4BotonIcono(V4Gl.CaretLeft, "Volver a la venta", vm::cerrarLugar)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                ConLetraAcotada { Texto("Elegir lugar exacto", tamano = if (apaisado) 20.sp else 26.sp, peso = FontWeight.Bold, maxLineas = 1) }
+                ConLetraAcotada {
+                    Text(
+                        "Elegir lugar exacto",
+                        color = c.tx,
+                        style = if (apaisado) V4Letra.Section else V4Letra.Title.copy(fontSize = 24.sp, lineHeight = 30.sp),
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 val zona = lugar.oferta?.nombre
-                if (zona != null) Texto(zona, color = piel.tintaSuave, maxLineas = 1)
+                if (zona != null) Text(zona, color = c.tx2, style = V4Letra.Meta, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             if (apaisado && lugar.hayAsientosNumerados) {
                 Spacer(Modifier.width(12.dp))
-                SelectorDeVista(lugar, Modifier.width(280.dp))
+                SelectorDeVista(lugar, Modifier.width(240.dp))
             }
         }
         if (!apaisado && lugar.hayAsientosNumerados) {
@@ -185,16 +199,15 @@ private fun CabeceraDeLugar(vm: TaquillaViewModel, apaisado: Boolean) {
 
 @Composable
 private fun SelectorDeVista(lugar: LugarEstado, modifier: Modifier) {
-    SelectorSegmentado(
-        opciones = listOf("Plano" to Ph.MapTrifold, "Lista" to Ph.ListBullets),
-        elegida = if (lugar.vista == VistaDeLugar.PLANO) 0 else 1,
+    V4Segmentado(
+        opciones = listOf("Plano", "Lista"),
+        indice = if (lugar.vista == VistaDeLugar.PLANO) 0 else 1,
         onElegir = {
             lugar.vista = if (it == 0) VistaDeLugar.PLANO else VistaDeLugar.LISTA
             // La lista necesita saber qué asientos están libres: se piden si todavía no se han pedido.
             if (it == 1) lugar.cargarAsientos()
         },
         modifier = modifier,
-        conIconos = false,
         alto = 48.dp,
     )
 }
@@ -232,19 +245,37 @@ private fun CuerpoDeLugar(vm: TaquillaViewModel) {
             Texto(LugarExacto.SIN_PLANO, color = piel.aviso, peso = FontWeight.SemiBold)
         }
         lugar.vista == VistaDeLugar.LISTA && lugar.hayPlano -> ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) { ListaDeLugares(lugar) }
-        else -> MapaSeccion(
-            ui = lugar.mapaUi,
-            zonas = lugar.zonas,
-            ofertaElegidaId = lugar.ofertaId,
-            asientosElegidos = lugar.elegidos,
-            enfoque = lugar.enfoque,
-            maxAsientos = lugar.maximo,
-            onElegirZona = lugar::elegirDelMapa,
-            onAsientos = lugar::elegirAsientos,
-            onNecesitaAsientos = { lugar.cargarAsientos() },
-            onReintentarAsientos = { lugar.cargarAsientos(forzar = true) },
-            modifier = Modifier.fillMaxSize(),
-        )
+        else -> {
+            val c = LocalV4.current
+            val tinte = LocalV4Tinte.current
+            val estilo = remember(c, tinte) { v4EstiloPlano(c, tinte, CapaPlano.PRECIO) }
+            val marco = RoundedCornerShape(V4Dim.RXl)
+            // El plano va dentro de un marco con aire a los lados y esquinas redondas: ya no toca los bordes de la pantalla.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .clip(marco)
+                    .background(androidx.compose.ui.graphics.Color(estilo.fondo))
+                    .border(1.dp, c.line2, marco),
+            ) {
+                MapaSeccion(
+                    ui = lugar.mapaUi,
+                    zonas = lugar.zonas,
+                    ofertaElegidaId = lugar.ofertaId,
+                    asientosElegidos = lugar.elegidos,
+                    enfoque = lugar.enfoque,
+                    maxAsientos = lugar.maximo,
+                    onElegirZona = lugar::elegirDelMapa,
+                    onAsientos = lugar::elegirAsientos,
+                    onNecesitaAsientos = { lugar.cargarAsientos() },
+                    onReintentarAsientos = { lugar.cargarAsientos(forzar = true) },
+                    modifier = Modifier.fillMaxSize(),
+                    aSangre = true,
+                    estilo = estilo,
+                )
+            }
+        }
     }
 }
 
@@ -252,19 +283,33 @@ private fun CuerpoDeLugar(vm: TaquillaViewModel) {
 @Composable
 private fun PieDeLugar(vm: TaquillaViewModel, apaisado: Boolean) {
     val piel = LocalPiel.current
+    val c = LocalV4.current
     val lugar = vm.lugar
     val n = lugar.elegidos.size
-    Column(Modifier.fillMaxWidth().background(piel.fondo).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp)) {
+    Column(Modifier.fillMaxWidth().background(c.bg).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp)) {
+        val oferta = lugar.oferta
         if (n > 0) {
-            Texto(
-                listOfNotNull(LugarExacto.titulo(n), lugar.oferta?.nombre).joinToString(" · "),
-                peso = FontWeight.Bold,
-                maxLineas = 2,
+            Text(
+                listOfNotNull(LugarExacto.titulo(n), oferta?.nombre).joinToString(" · "),
+                color = c.tx,
+                style = V4Letra.Strong,
+                maxLines = 2,
             )
-            Texto(LugarExacto.resumen(lugar.elegidos), color = piel.tintaSuave, maxLineas = if (apaisado) 1 else 3)
+            Text(LugarExacto.resumen(lugar.elegidos), color = c.tx2, style = V4Letra.Meta, maxLines = if (apaisado) 1 else 3)
+            Spacer(Modifier.height(8.dp))
+        } else if (oferta != null) {
+            // La zona tocada en el plano: qué es, cuánto cuesta y cuántos quedan.
+            val libres = oferta.libres?.let { if (it == 1) "1 disponible" else "$it disponibles" }
+            Text(
+                listOfNotNull(oferta.nombre, dinero(oferta.precio), libres).joinToString(" · "),
+                color = c.tx,
+                style = V4Letra.Strong,
+                maxLines = 2,
+            )
+            if (!apaisado) Text("Toca los asientos que quieras.", color = c.tx2, style = V4Letra.Meta)
             Spacer(Modifier.height(8.dp))
         } else if (!apaisado) {
-            Texto("Toca una sección y luego los asientos. El precio lo calcula el servidor al volver a la venta.", color = piel.tintaSuave)
+            Text("Toca una sección y luego los asientos.", color = c.tx2, style = V4Letra.Body)
             Spacer(Modifier.height(8.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -280,6 +325,44 @@ private fun PieDeLugar(vm: TaquillaViewModel, apaisado: Boolean) {
                 BotonContorno("Quitar", lugar::quitarTodos, modifier = Modifier.width(if (apaisado) 140.dp else 120.dp), alto = AlturaBotonPrincipal)
             }
         }
+    }
+}
+
+/**
+ * La leyenda corta del plano (como la del comprador): un color por nivel de precio con su nombre y precio, y lo que significa un
+ * asiento ocupado o el elegido. Una sola franja; el color nunca va solo, cada punto dice qué es.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LeyendaDeLugar(lugar: LugarEstado) {
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    val estilo = remember(c, tinte) { v4EstiloPlano(c, tinte, CapaPlano.PRECIO) }
+    val zonas = lugar.zonas ?: return
+    ConLetraAcotada {
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val niveles = nombresDeTramos(zonas)
+            zonas.tramos.forEachIndexed { i, t ->
+                val nivel = niveles.getOrNull(i).orEmpty()
+                PuntoDeLeyenda(androidx.compose.ui.graphics.Color(t.color), if (nivel.isBlank()) t.etiqueta else "$nivel · ${t.etiqueta}")
+            }
+            PuntoDeLeyenda(androidx.compose.ui.graphics.Color(estilo.ocupado), "Ocupado")
+            PuntoDeLeyenda(c.ink, "Tu elección")
+        }
+    }
+}
+
+@Composable
+private fun PuntoDeLeyenda(color: androidx.compose.ui.graphics.Color, texto: String) {
+    val c = LocalV4.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(color).border(1.dp, c.line2, RoundedCornerShape(4.dp)))
+        Spacer(Modifier.width(6.dp))
+        Text(texto, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

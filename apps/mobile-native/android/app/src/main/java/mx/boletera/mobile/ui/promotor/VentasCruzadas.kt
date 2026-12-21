@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.DimensionDeMatriz
@@ -32,13 +33,13 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.admin.BarraAvance
 import mx.boletera.mobile.ui.admin.Carga
 import mx.boletera.mobile.ui.admin.Carta
-import mx.boletera.mobile.ui.admin.ChipFiltro
 import mx.boletera.mobile.ui.admin.Divisor
 import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.EstadoError
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.TituloSeccion
 import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.v4.V4Segmentado
 
 /**
  * «Ventas por zona» en Ventas: cada zona contra canal, tipo de comprador o día, en boletos o en dinero. Es la misma tabla que la web
@@ -49,22 +50,29 @@ import mx.boletera.mobile.ui.comun.Esp
  * salvo que la cuenta no tenga permiso.
  */
 @Composable
-internal fun SeccionVentasPorZona(matriz: Carga<MatrizDeVentas>, zonas: List<ZonaResumen>, eventoId: String) {
+internal fun SeccionPorZona(
+    matriz: Carga<MatrizDeVentas>,
+    zonas: List<ZonaResumen>,
+    eventoId: String,
+    /** La lista simple de zonas (la de siempre): es lo que se ve mientras carga el cruce, si no hay ventas o si no hay permiso. */
+    listaSimple: @Composable () -> Unit,
+) {
     val scope = rememberCoroutineScope()
+    // Una sola sección con un solo título: el cruce reemplaza a la lista (la repite con más detalle), no se pone debajo de ella.
+    TituloSeccion(TITULO_POR_ZONA)
     when (val e = matriz.estado) {
-        EstadoCarga.Cargando -> Unit
-        is EstadoCarga.Fallo -> if (e.error !is ErrorEquipo.SinPermiso) {
-            TituloSeccion(TITULO_VENTAS_POR_ZONA)
-            Carta { EstadoError(e.error, { scope.launch { matriz.cargar(conIndicador = true) } }) }
+        EstadoCarga.Cargando -> listaSimple()
+        is EstadoCarga.Fallo -> {
+            listaSimple()
+            if (e.error !is ErrorEquipo.SinPermiso) {
+                Carta { EstadoError(e.error, { scope.launch { matriz.cargar(conIndicador = true) } }) }
+            }
         }
-        is EstadoCarga.Listo -> if (e.dato.seMuestra) {
-            TituloSeccion(TITULO_VENTAS_POR_ZONA)
-            Carta { CruceDeZonas(e.dato, zonas, eventoId) }
-        }
+        is EstadoCarga.Listo -> if (e.dato.seMuestra) Carta { CruceDeZonas(e.dato, zonas, eventoId) } else listaSimple()
     }
 }
 
-private const val TITULO_VENTAS_POR_ZONA = "Ventas por zona"
+private const val TITULO_POR_ZONA = "Por zona"
 
 @Composable
 private fun CruceDeZonas(matriz: MatrizDeVentas, zonas: List<ZonaResumen>, eventoId: String) {
@@ -83,17 +91,24 @@ private fun CruceDeZonas(matriz: MatrizDeVentas, zonas: List<ZonaResumen>, event
         maxLineas = 3,
     )
     Spacer(Modifier.height(Esp.S))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-        DimensionDeMatriz.entries.forEach { d ->
-            ChipFiltro(d.titulo, activo = dimension == d, onClick = { dimension = d }, modifier = Modifier.weight(1f), color = VerdePromotor)
-        }
-    }
+    // Por qué se cruza (canal, tipo o día) y en qué unidad (boletos o dinero): dos selectores v4, cada uno de todo el ancho.
+    val dimensiones = DimensionDeMatriz.entries
+    V4Segmentado(
+        opciones = dimensiones.map { it.titulo },
+        indice = dimensiones.indexOf(dimension),
+        onElegir = { dimension = dimensiones[it] },
+        modifier = Modifier.fillMaxWidth(),
+        alto = 44.dp,
+    )
     Spacer(Modifier.height(Esp.S))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-        UnidadDeMatriz.entries.forEach { u ->
-            ChipFiltro(u.titulo, activo = unidad == u, onClick = { unidad = u }, modifier = Modifier.weight(1f), color = VerdePromotor)
-        }
-    }
+    val unidades = UnidadDeMatriz.entries
+    V4Segmentado(
+        opciones = unidades.map { it.titulo },
+        indice = unidades.indexOf(unidad),
+        onElegir = { unidad = unidades[it] },
+        modifier = Modifier.fillMaxWidth(),
+        alto = 44.dp,
+    )
     Spacer(Modifier.height(Esp.S))
     Texto(textoDeLaDimension(tabla, dimension), tam = 14.sp, color = piel.tintaSuave, maxLineas = 3)
 

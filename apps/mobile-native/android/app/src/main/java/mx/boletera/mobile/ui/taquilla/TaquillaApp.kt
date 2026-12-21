@@ -248,11 +248,37 @@ private fun TaquillaContenido(
                             PestanaTaquilla.PERFIL -> Unit
                         }
                     }
+                    // Lo que se desplaza se difumina al llegar a la cabecera y a la barra de abajo, en vez de cortarse en seco (Adam, 21-12-2026).
+                    val fondoDeCabecera = LocalPiel.current.fondo
+                    Box(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(12.dp)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(fondoDeCabecera, fondoDeCabecera.copy(alpha = 0f)))),
+                    )
+                    // Vender lleva su propia barra de cobro pegada abajo: ahí no se difumina.
+                    if (pestana != PestanaTaquilla.VENDER || verPerfil || !hayTurno) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(12.dp)
+                                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(fondoDeCabecera.copy(alpha = 0f), fondoDeCabecera))),
+                        )
+                    }
                 }
             }
         }
         // Cobrar es una página completa encima de Vender (con la cabecera y la barra cubiertas).
         if (vm.hojaCobro && hayTurno) PantallaDeCobro(vm)
+        // El plano de Elegir lugar exacto toma la piel de la pantalla (Marfil o Noche) y el color del evento, como el del comprador.
+        val colorV4 = LocalV4.current
+        val tinteV4 = mx.boletera.mobile.ui.v4.LocalV4Tinte.current
+        val estiloDelPlano = remember(colorV4, tinteV4) {
+            mx.boletera.mobile.ui.v4.v4EstiloPlano(colorV4, tinteV4, mx.boletera.mobile.ui.mapa.CapaPlano.PRECIO)
+        }
+        LaunchedEffect(estiloDelPlano) { vm.lugar.usarEstilo(estiloDelPlano) }
         // Elegir lugar exacto es otra página completa (plano y lista); nunca coincide con el cobro.
         if (vm.lugar.abierta && hayTurno && !vm.hojaCobro) PantallaDeLugar(vm)
     }

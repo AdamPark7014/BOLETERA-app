@@ -146,23 +146,59 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 Text("Efectivo que debe haber en caja", color = letraSuave, style = V4Letra.Label.copy(fontSize = 15.sp))
                 // La cifra que importa va en champaña y grande; baja de tamaño sola si no cabe (Monto).
                 ConLetraAcotada { Monto(dinero(r.efectivoEsperado), tamano = 48.sp, color = V4Oro.C300, modifier = Modifier.fillMaxWidth()) }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
+                // Cada renglón separado por un filete, como en el diseño (54).
+                val filete = letraSuave.copy(alpha = 0.22f)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(filete))
                 FilaEnHeroe("Fondo inicial", dinero(r.fondo), letraSuave, letraHeroe)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(filete))
                 FilaEnHeroe("Ventas en efectivo", dinero(r.efectivo), letraSuave, letraHeroe)
-                if (r.retiros > 0.004) FilaEnHeroe("Retiros", "−" + dinero(r.retiros), letraSuave, if (oscuro) c.warn else V4Oro.C300)
+                if (r.retiros > 0.004) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(filete))
+                    FilaEnHeroe("Retiros", "−" + dinero(r.retiros), letraSuave, if (oscuro) c.warn else V4Oro.C300)
+                }
             }
             Spacer(Modifier.height(14.dp))
-            // Las acciones del corte van arriba, sin desplazar (TQ-A4-12): «Cerrar turno» es lo principal y sale primero; «Retirar
-            // efectivo» (pide el PIN del gerente) es lo menos común y va debajo, en secundario.
-            BotonGrande(
-                "Cerrar turno",
-                onClick = vm::abrirCierre,
-                // Con ventas sin enviar el efectivo no cuadra con el servidor: primero se envían (T5).
-                habilitado = vm.pendientes == 0,
-                alto = AlturaBotonPrincipal,
-            )
+            // Total vendido (diseño 54): la etiqueta a la izquierda y la cifra a la derecha, la barra efectivo/tarjeta, cada método con su
+            // punto de color y, abajo, cortesías y ventas por enviar con el ícono de su módulo.
+            V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Total vendido", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
+                        Text(
+                            if (r.transacciones == 1) "1 venta" else "${r.transacciones} ventas",
+                            color = c.tx3,
+                            style = V4Letra.Meta.copy(fontSize = 14.sp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    ConLetraAcotada { Monto(dinero(r.ventaTotal), tamano = 32.sp, color = c.tx, alineacion = TextAlign.End, modifier = Modifier.weight(1.4f)) }
+                }
+                Spacer(Modifier.height(12.dp))
+                BarraDeMetodos(r.efectivo, r.tarjeta)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LeyendaDeMetodo("Efectivo", dinero(r.efectivo), c.ok, Modifier.weight(1f))
+                    LeyendaDeMetodo("Ventas con tarjeta", dinero(r.tarjeta), c.info, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(12.dp))
+                V4Linea()
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ConteoConIcono("cortesia", "Cortesías", r.cortesias.toString(), c.tx, Modifier.weight(1f))
+                    ConteoConIcono(
+                        "entregar",
+                        "Por enviar",
+                        vm.pendientes.toString(),
+                        if (vm.pendientes > 0) c.warn else c.tx,
+                        Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            // Las acciones, DESPUÉS de las cifras (diseño 54): «Cerrar turno» se toca con el total a la vista; «Retirar efectivo» (pide
+            // el PIN del gerente) es lo menos común y va en secundario a su izquierda.
             if (vm.pendientes > 0) {
-                Spacer(Modifier.height(8.dp))
                 Texto(VentaSinSenal.textoNoCerrar(vm.pendientes), color = piel.aviso, peso = FontWeight.SemiBold)
                 if (vm.rechazadas > 0) {
                     Texto(
@@ -173,22 +209,31 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 }
                 Spacer(Modifier.height(8.dp))
                 BotonContorno("Enviar ahora", onClick = { vm.enviarPendientes(incluirRechazadas = true) }, habilitado = !vm.enviandoPendientes, color = piel.aviso, icono = Ph.ArrowsClockwise)
-            }
-            Spacer(Modifier.height(10.dp))
-            BotonContorno("Retirar efectivo de la caja", onClick = vm::abrirRetiro, icono = Icons.Outlined.Savings)
-            Spacer(Modifier.height(14.dp))
-            V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
-                Text("Total vendido", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
-                ConLetraAcotada { Monto(dinero(r.ventaTotal), tamano = 36.sp, color = c.tx, modifier = Modifier.fillMaxWidth()) }
                 Spacer(Modifier.height(10.dp))
-                BarraDeMetodos(r.efectivo, r.tarjeta)
-                Spacer(Modifier.height(8.dp))
-                V4FilaDeCifra("Efectivo", dinero(r.efectivo), colorEtiqueta = c.tx2)
-                V4FilaDeCifra("Ventas con tarjeta", dinero(r.tarjeta), colorEtiqueta = c.tx2)
-                V4Linea(Modifier.padding(vertical = 4.dp))
-                V4FilaDeCifra("Ventas", r.transacciones.toString(), colorEtiqueta = c.tx2)
-                if (r.cortesias > 0) V4FilaDeCifra("Cortesías", r.cortesias.toString(), colorEtiqueta = c.tx2)
-                if (vm.pendientes > 0) V4FilaDeCifra("Por enviar (sin señal)", vm.pendientes.toString(), colorValor = c.warn, colorEtiqueta = c.tx2)
+            }
+            val apiladas = LocalDensity.current.fontScale >= 1.3f
+            val retirar: @Composable (Modifier) -> Unit = { m ->
+                BotonContorno("Retirar efectivo", onClick = vm::abrirRetiro, modifier = m, alto = AlturaBotonPrincipal)
+            }
+            val cerrar: @Composable (Modifier) -> Unit = { m ->
+                BotonGrande(
+                    "Cerrar turno",
+                    onClick = vm::abrirCierre,
+                    // Con ventas sin enviar el efectivo no cuadra con el servidor: primero se envían (T5).
+                    habilitado = vm.pendientes == 0,
+                    alto = AlturaBotonPrincipal,
+                    modifier = m,
+                )
+            }
+            if (apiladas) {
+                cerrar(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                retirar(Modifier.fillMaxWidth())
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    retirar(Modifier.weight(1f))
+                    cerrar(Modifier.weight(1f))
+                }
             }
         }
         val ventas: @Composable ColumnScope.() -> Unit = {
@@ -254,6 +299,33 @@ private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
             Spacer(Modifier.width(10.dp))
             Monto(dinero(v.total), tamano = 22.sp)
         }
+    }
+}
+
+/** Un método de pago de «Total vendido»: su punto de color (el mismo de la barra), el nombre y lo que sumó. */
+@Composable
+private fun LeyendaDeMetodo(etiqueta: String, valor: String, punto: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val c = LocalV4.current
+    Row(modifier, verticalAlignment = Alignment.Top) {
+        Box(Modifier.padding(top = 6.dp).size(12.dp).clip(RoundedCornerShape(4.dp)).background(punto))
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(etiqueta, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            ConLetraAcotada { Monto(valor, tamano = 20.sp, color = c.tx, modifier = Modifier.fillMaxWidth()) }
+        }
+    }
+}
+
+/** «Cortesías 4»: el ícono de su módulo, el nombre y la cuenta a la derecha. */
+@Composable
+private fun ConteoConIcono(modulo: String, etiqueta: String, valor: String, colorValor: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val c = LocalV4.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        mx.boletera.mobile.ui.v4.V4IconoModulo(modulo, tam = 40.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(etiqueta, color = c.tx2, style = V4Letra.Body.copy(fontSize = 15.sp), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(6.dp))
+        Text(valor, color = colorValor, style = V4Letra.FigM.copy(fontFeatureSettings = "tnum"), maxLines = 1)
     }
 }
 
