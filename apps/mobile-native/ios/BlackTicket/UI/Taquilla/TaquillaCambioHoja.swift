@@ -317,8 +317,10 @@ struct TaquillaCambioHoja: View {
             }
             .disabled(!puedeConfirmar)
             .accessibilityIdentifier("taquilla.cambio.confirmar")
-            TaquillaBotonCancelar(titulo: "No cambiar") { cerrar() }
+            // Del mismo alto y ancho que «Hacer el cambio» (igual que «No anular»).
+            BotonBT(titulo: "No cambiar", estilo: .secundario, alto: BtTamano.botonQuiosco) { cerrar() }
                 .disabled(cambiando)
+                .accessibilityIdentifier("taquilla.cambio.cancelar")
         }
     }
 

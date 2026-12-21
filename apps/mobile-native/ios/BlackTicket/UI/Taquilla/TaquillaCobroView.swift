@@ -887,7 +887,8 @@ struct TaquillaAutorizarHoja: View {
             ) {
                 autorizar()
             }
-            TaquillaBotonCancelar(titulo: "Cancelar") {
+            // Del mismo alto y ancho que el botón de arriba (igual que «No anular» y «No cambiar»).
+            BotonBT(titulo: "Cancelar", estilo: .secundario, alto: 64, tamano: 19) {
                 cerrar()
             }
             .disabled(modelo.verificandoPin)
