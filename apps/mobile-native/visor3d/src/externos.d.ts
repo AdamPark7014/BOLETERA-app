@@ -9,5 +9,7 @@ declare module 'troika-three-text' {
     unicodeFontsURL?: string;
     sdfGlyphSize?: number;
     textureWidth?: number;
+    /** `false`: arma las letras en el hilo principal (sin worker de blob). */
+    useWorker?: boolean;
   }): void;
 }

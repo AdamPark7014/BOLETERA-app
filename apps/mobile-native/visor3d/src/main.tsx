@@ -27,7 +27,10 @@ import {
 } from './tipos';
 
 // Rótulos 3D («Escenario», «SALIDA», precios): letra propia, sin ir a la CDN que troika usa por omisión.
-configureTextBuilder({ defaultFontURL: fuenteRotulos, sdfGlyphSize: 32 });
+// `useWorker: false`: troika arma las letras en un worker creado desde un blob y para eso serializa funciones con `toString()`; con el
+// código minificado el worker falla («Worker module function was called but `init` did not return a callable function», visto en
+// la corrida de capturas de iPhone) y ningún rótulo se dibuja. En el hilo principal no hay serialización y son pocos textos.
+configureTextBuilder({ defaultFontURL: fuenteRotulos, sdfGlyphSize: 32, useWorker: false });
 
 type NivelWeb = 'low' | 'medium' | 'high';
 const NIVEL: Record<Calidad, NivelWeb> = { baja: 'low', media: 'medium', alta: 'high' };
