@@ -434,6 +434,29 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
   una cabeza y en el cuerpo o el fondo llega a su largo completo.
 - **Fotos de grupo en el celular y la tarjeta**: si alguien de afuera queda casi pegado al borde de la ventana (la caja
   de la IA se queda corta y asoma media cara), la ventana se acerca (hasta 0.8) hasta dejar aire de 0.03 del ancho.
+- **El título grande es el del promotor.** El cartel `titled` escribe el título del evento tal como se capturó, partido
+  en nombre (antes de « · », « - » o «:») y subtítulo (el resto). El artista ligado al evento solo sustituye al nombre
+  si el título empieza con él (Daniel Boaventura · En Casa Tour); un partido o un evento con otro nombre no cambia su
+  título por el del equipo o el artista de la foto.
+- **Nunca banderas, escudos nacionales, escudos de clubes o ligas, sellos ni logotipos.** Los símbolos patrios tienen su
+  propia ley en México y un archivo de dominio público no la quita; los escudos de equipos y ligas son marcas. La
+  búsqueda en Commons los descarta por el título del archivo aunque Wikidata los dé como imagen principal del tema, y en
+  deportes descarta los dibujos vectoriales (SVG). No se aplican solos ni se ofrecen.
+- **Partido («A vs B», «A v. B», «A contra B»)** en el título del evento: no se busca foto de ninguno de los dos; el
+  arte es el escenario de estadio con los dos nombres. «Buscar otra» con un nombre escrito por el promotor sí busca ese
+  nombre (entonces vale la regla de permiso de siempre).
+- **Cabeza pegada al borde de arriba de la foto** (`focal.face.y < 0.12 × focal.face.h`, p. ej. Alejandro Fernández):
+  en `card`, `poster` y `phone` el recorte ya no puede subir más, así que se compone: la foto baja un poco sobre su fondo
+  y queda aire sobre el cabello (el mismo margen que ya tenía el celular). En `tablet`, `web` y `banner`, la foto
+  compuesta baja un 5 % del alto.
+- **Caja de la cara con dos lecturas.** Con un solo protagonista la IA lee dos veces y se promedian las cajas si hablan
+  de la misma cara (la caja varía hasta ~0.09 del alto entre corridas); con un grupo ya se juntaban dos lecturas. Una
+  caja de cara más ancha que alta (< 1.15× de ancho en píxeles) se alarga a 1.3× (cabeza completa, con barbilla).
+- **Fondo de la foto compuesta.** Si el retrato tiene un fondo liso se prolonga su color; si no (foto de escenario), el
+  fondo es la propia foto difuminada y oscurecida, no un gris liso.
+- **Datos del cartel en una columna angosta** (`web`, `tablet`, `banner`): fecha en un renglón, hora y recinto debajo; el
+  recinto lleva la ciudad abreviada («CIUDAD DE MÉXICO» → «CDMX») y no se parte en tres líneas. Una mayúscula con
+  acento en el primer renglón del nombre («MÉXICO») deja aire bajo el rótulo del tipo de evento.
 - **Eventos que ya existían** (sin `artwork`): `pnpm --filter api art:backfill` (desde `apps/api`: `pnpm art:backfill`).
   Sin opciones solo MIRA (`--dry-run`) y lista qué haría; con `--apply` genera uno por uno con pausa de 4 s (las
   fuentes abiertas limitan las peticiones). Opciones: `--org <id>`, `--limit <n>`, `--artists`, `--all-status`
