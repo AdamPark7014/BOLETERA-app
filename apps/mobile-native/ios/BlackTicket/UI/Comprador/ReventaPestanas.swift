@@ -126,6 +126,8 @@ struct ReventaClabeTarjeta: View {
     @Environment(SessionStore.self) private var sesion
 
     let modelo: ReventaModelo
+    /// La tarjeta y sus piezas en sistema v4 (teléfono vertical).
+    var v4 = false
 
     @State private var texto = ""
     @State private var editando = false
@@ -134,33 +136,56 @@ struct ReventaClabeTarjeta: View {
     @State private var recienGuardada = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: v4 ? V4Espacio.s4 : 12) {
             encabezado
             estado
             if recienGuardada {
-                BannerAviso(texto: "CLABE guardada para tus depósitos de reventa.", tipo: .exito)
+                if v4 {
+                    V4PagoAviso(texto: "CLABE guardada para tus depósitos de reventa.", tono: .info)
+                } else {
+                    BannerAviso(texto: "CLABE guardada para tus depósitos de reventa.", tipo: .exito)
+                }
             }
         }
-        .tarjeta(piel)
+        .tarjetaSegun(v4: v4)
         .onChange(of: texto) { _, nuevo in
             let limpio = String(CompradorBoletosLogica.clabeLimpia(nuevo).prefix(18))
             if limpio != nuevo { texto = limpio }
         }
     }
 
+    @ViewBuilder
     private var encabezado: some View {
-        HStack(spacing: 12) {
-            IconoCuadro(sistema: "dollarsign.circle.fill", color: BtAccion.marca, lado: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("CLABE para depósito")
-                    .font(Tipografia.texto(17, .bold))
-                    .foregroundStyle(piel.tinta)
-                    .accessibilityAddTraits(.isHeader)
-                Text("La usamos solo para depositarte lo de tus ventas.")
-                    .font(Tipografia.texto(13))
-                    .foregroundStyle(piel.tintaSuave)
+        if v4 {
+            let c: V4Colores = piel.v4
+            HStack(spacing: V4Espacio.s3) {
+                V4IconoDeAccion(clave: "clabe", glifo: "bank", color: V4Oro.c600, lado: 56)
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    Text("CLABE para depósito")
+                        .v4(.cifraS)
+                        .foregroundStyle(c.tx)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("La usamos solo para depositarte lo de tus ventas.")
+                        .font(V4Rol.cuerpo.font)
+                        .foregroundStyle(c.tx2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 12) {
+                IconoCuadro(sistema: "dollarsign.circle.fill", color: BtAccion.marca, lado: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("CLABE para depósito")
+                        .font(Tipografia.texto(17, .bold))
+                        .foregroundStyle(piel.tinta)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("La usamos solo para depositarte lo de tus ventas.")
+                        .font(Tipografia.texto(13))
+                        .foregroundStyle(piel.tintaSuave)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 
@@ -175,9 +200,16 @@ struct ReventaClabeTarjeta: View {
                     .foregroundStyle(piel.tintaSuave)
             }
         case .fallo(let mensaje):
-            BannerAviso(texto: mensaje, tipo: .error)
-            BotonTexto(titulo: "Reintentar") {
-                Task { await modelo.cargarClabe(comprador: sesion.comprador) }
+            if v4 {
+                V4PagoAviso(texto: mensaje, tono: .error)
+                V4Boton(titulo: "Reintentar", estilo: .texto, alto: V4Espacio.toque) {
+                    Task { await modelo.cargarClabe(comprador: sesion.comprador) }
+                }
+            } else {
+                BannerAviso(texto: mensaje, tipo: .error)
+                BotonTexto(titulo: "Reintentar") {
+                    Task { await modelo.cargarClabe(comprador: sesion.comprador) }
+                }
             }
         case .guardada(let enmascarada):
             if editando {
@@ -186,27 +218,59 @@ struct ReventaClabeTarjeta: View {
                 resumen(enmascarada)
             }
         case .faltante:
-            BannerAviso(
-                texto: "Aún no guardas tu CLABE. La necesitas para recibir el pago cuando se venda un boleto tuyo.",
-                tipo: .aviso
-            )
+            if v4 {
+                V4PagoAviso(
+                    texto: "Aún no guardas tu CLABE. La necesitas para recibir el pago cuando se venda un boleto tuyo.",
+                    tono: .aviso
+                )
+            } else {
+                BannerAviso(
+                    texto: "Aún no guardas tu CLABE. La necesitas para recibir el pago cuando se venda un boleto tuyo.",
+                    tipo: .aviso
+                )
+            }
             formulario
         }
     }
 
+    @ViewBuilder
     private func resumen(_ enmascarada: String) -> some View {
-        HStack(spacing: 10) {
-            IconoBT("checkmark.circle.fill", tam: 22).foregroundStyle(piel.exito)
-            Text(enmascarada)
-                .font(Tipografia.codigo(17))
-                .foregroundStyle(piel.tinta)
-            Spacer(minLength: 8)
-            BotonTexto(titulo: "Cambiar") {
-                recienGuardada = false
-                editando = true
+        if v4 {
+            let c: V4Colores = piel.v4
+            HStack(spacing: V4Espacio.s3) {
+                V4Glifo("check-circle", .relleno, tam: 24).foregroundStyle(c.ok)
+                Text(enmascarada)
+                    .font(V4Rol.mono.font)
+                    .foregroundStyle(c.tx)
+                Spacer(minLength: V4Espacio.s2)
+                Button {
+                    recienGuardada = false
+                    editando = true
+                } label: {
+                    Text("Cambiar")
+                        .font(V4Rol.fuerte.font)
+                        .foregroundStyle(c.tx)
+                        .padding(.horizontal, V4Espacio.s3)
+                        .frame(minHeight: V4Espacio.toqueMinimo)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.96))
             }
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack(spacing: 10) {
+                IconoBT("checkmark.circle.fill", tam: 22).foregroundStyle(piel.exito)
+                Text(enmascarada)
+                    .font(Tipografia.codigo(17))
+                    .foregroundStyle(piel.tinta)
+                Spacer(minLength: 8)
+                BotonTexto(titulo: "Cambiar") {
+                    recienGuardada = false
+                    editando = true
+                }
+            }
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -221,20 +285,41 @@ struct ReventaClabeTarjeta: View {
             error: errorClabe
         )
         if let fallo {
-            BannerAviso(texto: fallo, tipo: .error)
+            if v4 {
+                V4PagoAviso(texto: fallo, tono: .error)
+            } else {
+                BannerAviso(texto: fallo, tipo: .error)
+            }
         }
-        BotonPrincipal(titulo: "Guardar CLABE", icono: "checkmark.circle.fill", cargando: modelo.guardandoClabe, alto: 48, tamano: 16) {
-            tocarGuardar()
-        }
-        .disabled(modelo.guardandoClabe)
-        if case .guardada = modelo.clabe {
-            BotonTexto(titulo: "Cancelar", color: piel.tintaSuave) {
-                editando = false
-                intentado = false
-                fallo = nil
-                texto = ""
+        if v4 {
+            V4Boton(titulo: "Guardar CLABE", glifo: "check-circle", cargando: modelo.guardandoClabe) {
+                tocarGuardar()
             }
             .disabled(modelo.guardandoClabe)
+        } else {
+            BotonPrincipal(titulo: "Guardar CLABE", icono: "checkmark.circle.fill", cargando: modelo.guardandoClabe, alto: 48, tamano: 16) {
+                tocarGuardar()
+            }
+            .disabled(modelo.guardandoClabe)
+        }
+        if case .guardada = modelo.clabe {
+            if v4 {
+                V4Boton(titulo: "Cancelar", estilo: .texto, alto: V4Espacio.toque) {
+                    editando = false
+                    intentado = false
+                    fallo = nil
+                    texto = ""
+                }
+                .disabled(modelo.guardandoClabe)
+            } else {
+                BotonTexto(titulo: "Cancelar", color: piel.tintaSuave) {
+                    editando = false
+                    intentado = false
+                    fallo = nil
+                    texto = ""
+                }
+                .disabled(modelo.guardandoClabe)
+            }
         }
     }
 

@@ -16,6 +16,9 @@ struct TransferirHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
+    @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let boleto: BoletoResumen
     /// Se llama una sola vez, cuando el servidor aceptó la transferencia.
@@ -30,24 +33,34 @@ struct TransferirHoja: View {
 
     private static let maximoMensaje = 300
 
+    /// La hoja v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                encabezado
-                if let destino = enviadoA {
-                    exito(destino)
+            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s4 : 16) {
+                if usaV4 {
+                    V4HojaTitulo(titulo: "Transferir boleto", subtitulo: "\(boleto.evento) · \(boleto.ubicacion)", alCerrar: { cerrar() })
                 } else {
-                    formulario
+                    encabezado
+                }
+                if let destino = enviadoA {
+                    if usaV4 { exitoV4(destino) } else { exito(destino) }
+                } else {
+                    if usaV4 { formularioV4 } else { formulario }
                 }
             }
-            .padding(20)
+            .padding(usaV4 ? V4Espacio.margen : 20)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background(piel.fondo.ignoresSafeArea())
+        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(piel.fondo)
+        .presentationBackground(usaV4 ? piel.v4.bg : piel.fondo)
+        .presentationCornerRadius(usaV4 ? V4Radio.xxl : nil)
         .interactiveDismissDisabled(cargando)
         .onChange(of: mensaje) { _, nuevo in
             if nuevo.count > Self.maximoMensaje {
@@ -77,6 +90,51 @@ struct TransferirHoja: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    // MARK: Sistema v4
+
+    @ViewBuilder
+    private var formularioV4: some View {
+        V4PagoAviso(
+            texto: "Cuando la otra persona lo acepte, este boleto deja de ser tuyo y tu QR actual deja de funcionar. "
+                + "Mientras no lo acepte sigue siendo tuyo y puedes cancelar la transferencia.",
+            tono: .info
+        )
+        CampoBT(
+            titulo: "Correo de quien lo recibe",
+            texto: $correo,
+            marcador: "nombre@correo.com",
+            teclado: .emailAddress,
+            contenido: .emailAddress,
+            mayusculas: .never,
+            corregir: false,
+            error: errorCorreo
+        )
+        CampoBT(
+            titulo: "Mensaje (opcional)",
+            texto: $mensaje,
+            marcador: "Ej. Nos vemos en la puerta"
+        )
+        if let fallo {
+            V4PagoAviso(texto: fallo, tono: .error)
+        }
+        V4Boton(titulo: "Transferir boleto", glifo: "paper-plane-tilt", cargando: cargando) {
+            tocarTransferir()
+        }
+        .disabled(cargando)
+        V4Boton(titulo: "Cancelar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
+            .disabled(cargando)
+    }
+
+    @ViewBuilder
+    private func exitoV4(_ destino: String) -> some View {
+        V4ReventaResultado(
+            glifo: "check-circle", tono: .ok, titulo: "Transferencia enviada",
+            detalle: "Le mandamos un correo a \(destino) con la liga para aceptar el boleto. "
+                + "Hasta que lo acepte, el boleto sigue siendo tuyo y su QR funciona. "
+                + "Si te arrepientes, puedes cancelar la transferencia desde el boleto.")
+        V4Boton(titulo: "Listo") { cerrar() }
     }
 
     @ViewBuilder

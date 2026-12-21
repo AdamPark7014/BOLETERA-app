@@ -19,6 +19,9 @@ struct ReventaComprarHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
+    @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let anuncio: ReventaAnuncio
     /// Se llama una sola vez cuando el pago quedó confirmado, con el folio de la orden nueva si se conoce.
@@ -40,19 +43,29 @@ struct ReventaComprarHoja: View {
     /// Sube cada vez que la persona pide revisar el pago otra vez.
     @State private var intentoDeRevision = 0
 
+    /// La hoja v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                encabezado
+            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s4 : 16) {
+                if usaV4 {
+                    V4HojaCabecera(titulo: "Boleto de reventa", evento: anuncio.evento ?? "Evento", detalle: anuncio.lugar)
+                } else {
+                    encabezado
+                }
                 cuerpo
             }
-            .padding(20)
+            .padding(usaV4 ? V4Espacio.margen : 20)
         }
         .scrollIndicators(.hidden)
-        .background(piel.fondo.ignoresSafeArea())
+        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(piel.fondo)
+        .presentationBackground(usaV4 ? piel.v4.bg : piel.fondo)
+        .presentationCornerRadius(usaV4 ? V4Radio.xxl : nil)
         .interactiveDismissDisabled(estaIniciando)
         .task(id: idDeRevision) {
             await revisarPago()
@@ -102,18 +115,130 @@ struct ReventaComprarHoja: View {
     private var cuerpo: some View {
         switch fase {
         case .confirmar, .iniciando:
-            confirmacion
+            if usaV4 { confirmacionV4 } else { confirmacion }
         case .esperandoPago:
-            esperandoPago
+            if usaV4 { esperandoPagoV4 } else { esperandoPago }
         case .pagada:
-            pagada
+            if usaV4 { pagadaV4 } else { pagada }
         case .fallo(let mensaje):
-            fallo(mensaje)
+            if usaV4 { falloV4(mensaje) } else { fallo(mensaje) }
         case .devolucion:
-            devolucion
+            if usaV4 { devolucionV4 } else { devolucion }
         case .sinRespuesta:
-            sinRespuesta
+            if usaV4 { sinRespuestaV4 } else { sinRespuesta }
         }
+    }
+
+    // MARK: Sistema v4
+
+    /// El total que manda el API (precio + `fee` del anuncio), las tres garantías y «Pagar $…».
+    @ViewBuilder
+    private var confirmacionV4: some View {
+        let c: V4Colores = piel.v4
+        let total: Double = V4ReventaLogica.totalAPagar(precio: anuncio.precio, cargo: anuncio.cargo) ?? anuncio.precio
+        V4ReventaTotales(anuncio: anuncio)
+        V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                V4ReventaGarantia(glifo: "seal-check", texto: "Reventa oficial: el boleto sale de la misma boletera.")
+                V4ReventaGarantia(glifo: "shield-check", texto: "Verificado: el servidor revisa que el boleto siga vigente.")
+                V4ReventaGarantia(glifo: "qr-code", texto: "QR nuevo al comprar: el del vendedor deja de servir.")
+            }
+        }
+        Text(anuncio.cargo == nil
+            ? "Pagas con tarjeta en la página segura del banco. El total, con el cargo por servicio, lo calcula el servidor al empezar el pago."
+            : "Pagas con tarjeta en la página segura del banco.")
+            .font(V4Rol.cuerpo.font)
+            .foregroundStyle(c.tx2)
+            .fixedSize(horizontal: false, vertical: true)
+        V4Boton(
+            titulo: anuncio.cargo == nil ? "Comprar por \(Formato.precio(anuncio.precio))" : "Pagar \(Formato.precio(total))",
+            glifo: "lock-simple", cargando: estaIniciando
+        ) {
+            tocarComprar()
+        }
+        .disabled(estaIniciando)
+        V4Boton(titulo: "Cancelar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
+            .disabled(estaIniciando)
+    }
+
+    @ViewBuilder
+    private var esperandoPagoV4: some View {
+        let c: V4Colores = piel.v4
+        V4Tarjeta(relleno: V4Espacio.s5, radio: V4Radio.xl) {
+            VStack(spacing: V4Espacio.s3) {
+                ProgressView().controlSize(.large).tint(c.goldText)
+                Text("Esperando tu pago")
+                    .v4(.cifraM)
+                    .foregroundStyle(c.tx)
+                if let total = compra?.total {
+                    Text("Total a pagar: \(Formato.precio(total))")
+                        .font(V4Rol.fuerte.font)
+                        .foregroundStyle(c.tx)
+                }
+                Text("Termina el pago en la página del banco. En cuanto se confirme, el boleto aparece en Boletos. "
+                    + "Si cierras esta hoja, aparecerá ahí cuando el pago se confirme.")
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+        }
+        if let url = urlDePagoActual {
+            V4Boton(titulo: "Abrir la página de pago", glifo: "credit-card", estilo: .tonal) {
+                paginaPago = ReventaPaginaPago(url: url)
+            }
+        }
+        V4Boton(titulo: "Ya pagué, revisar ahora", glifo: "arrow-clockwise") {
+            intentoDeRevision += 1
+        }
+        V4Boton(titulo: "Cerrar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
+    }
+
+    @ViewBuilder
+    private var pagadaV4: some View {
+        V4ReventaResultado(
+            glifo: "check-circle", tono: .ok, titulo: "¡Listo, es tuyo!",
+            detalle: "Se confirmó el pago. Tu boleto ya está en Boletos, con un QR nuevo que solo funciona en este teléfono.")
+        V4Boton(titulo: "Ver mis boletos", glifo: "ticket") { cerrar() }
+    }
+
+    @ViewBuilder
+    private func falloV4(_ mensaje: String) -> some View {
+        V4ReventaResultado(glifo: "warning-octagon", tono: .malo, titulo: "No se pudo comprar", detalle: mensaje)
+        V4Boton(titulo: "Intentar de nuevo") {
+            compra = nil
+            fase = .confirmar
+        }
+        V4Boton(titulo: "Cerrar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
+    }
+
+    @ViewBuilder
+    private var devolucionV4: some View {
+        V4ReventaResultado(
+            glifo: "arrow-u-up-left", tono: .info, titulo: "Estamos devolviendo tu pago",
+            detalle: "El boleto ya no estaba disponible cuando se confirmó el pago. El servidor está regresando el importe a tu tarjeta.")
+        V4Boton(titulo: "Entendido") { cerrar() }
+    }
+
+    @ViewBuilder
+    private var sinRespuestaV4: some View {
+        V4ReventaResultado(
+            glifo: "clock-countdown", tono: .info, titulo: "Todavía no vemos tu pago",
+            detalle: "Si ya pagaste, puede tardar un poco en confirmarse: el boleto aparecerá en Boletos. "
+                + "Si no terminaste el pago, ábrelo otra vez.")
+        V4Boton(titulo: "Revisar de nuevo", glifo: "arrow-clockwise") {
+            fase = .esperandoPago
+            intentoDeRevision += 1
+        }
+        if let url = urlDePagoActual {
+            V4Boton(titulo: "Abrir la página de pago", glifo: "credit-card", estilo: .tonal) {
+                fase = .esperandoPago
+                paginaPago = ReventaPaginaPago(url: url)
+            }
+        }
+        V4Boton(titulo: "Cerrar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
     }
 
     // MARK: Confirmar

@@ -9,6 +9,9 @@ struct ReventaPublicarHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
+    @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let boleto: BoletoResumen
     /// Se llama una sola vez, cuando el servidor publicó el anuncio.
@@ -28,24 +31,34 @@ struct ReventaPublicarHoja: View {
     @State private var publicado = false
     @State private var clabe: EstadoClabe = .cargando
 
+    /// La hoja v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                encabezado
-                if publicado {
-                    exito
+            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s4 : 16) {
+                if usaV4 {
+                    V4HojaCabecera(titulo: "Poner en reventa", evento: boleto.evento, detalle: boleto.ubicacion)
                 } else {
-                    formulario
+                    encabezado
+                }
+                if publicado {
+                    if usaV4 { exitoV4 } else { exito }
+                } else {
+                    if usaV4 { formularioV4 } else { formulario }
                 }
             }
-            .padding(20)
+            .padding(usaV4 ? V4Espacio.margen : 20)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background(piel.fondo.ignoresSafeArea())
+        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(piel.fondo)
+        .presentationBackground(usaV4 ? piel.v4.bg : piel.fondo)
+        .presentationCornerRadius(usaV4 ? V4Radio.xxl : nil)
         .interactiveDismissDisabled(cargando)
         .task { await cargarClabe() }
         .onChange(of: precio) { _, nuevo in
@@ -75,6 +88,52 @@ struct ReventaPublicarHoja: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    // MARK: Sistema v4
+
+    @ViewBuilder
+    private var formularioV4: some View {
+        V4PagoAviso(
+            texto: "Tú pones el precio y el servidor revisa que esté dentro del tope de este evento. "
+                + "Al ponerlo en venta, el boleto sale de tu lista; si lo quitas de la venta, regresa. "
+                + "Quien lo compre recibe un QR nuevo.",
+            tono: .info
+        )
+        if clabe == .faltante {
+            V4PagoAviso(
+                texto: "Todavía no guardas tu CLABE. La necesitas para recibir el pago cuando se venda: "
+                    + "agrégala en Reventa, pestaña Vender.",
+                tono: .aviso
+            )
+        }
+        CampoBT(
+            titulo: "Precio del boleto (MXN)",
+            texto: $precio,
+            marcador: "850.00",
+            teclado: .decimalPad,
+            mayusculas: .never,
+            corregir: false,
+            error: errorPrecio
+        )
+        if let fallo {
+            V4PagoAviso(texto: fallo, tono: .error)
+        }
+        V4Boton(titulo: "Poner en venta", glifo: "tag", cargando: cargando) {
+            tocarPublicar()
+        }
+        .disabled(cargando)
+        V4Boton(titulo: "Cancelar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
+            .disabled(cargando)
+    }
+
+    @ViewBuilder
+    private var exitoV4: some View {
+        V4ReventaResultado(
+            glifo: "check-circle", tono: .ok, titulo: "Tu boleto está a la venta",
+            detalle: "Publicamos tu anuncio. Ya aparece en Mis ventas, donde puedes quitarlo cuando quieras. "
+                + "Cuando alguien lo compre, el depósito llega a tu CLABE.")
+        V4Boton(titulo: "Listo") { cerrar() }
     }
 
     @ViewBuilder

@@ -31,6 +31,10 @@ struct TransferenciasView: View {
     @Environment(\.piel) private var piel
     @Environment(SessionStore.self) private var sesion
     @Environment(CompradorNavegacion.self) private var nav
+    @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @Environment(\.dismiss) private var cerrar
 
     /// Lleva a la pestaña de boletos y cierra esta pantalla (lo decide quien la empujó).
     var alVerBoletos: () -> Void = {}
@@ -44,37 +48,53 @@ struct TransferenciasView: View {
     @State private var aviso: String?
     @State private var errorDeAccion: String?
 
+    /// Transferencias v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                EncabezadoPantalla(titulo: "Transferencias")
-                if let aviso { avisoDeExito(aviso) }
-                if let errorDeAccion { BannerAviso(texto: errorDeAccion, tipo: .error) }
-                tarjetaDeCodigo
+            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s4 : Esp.m) {
+                if usaV4 {
+                    V4PantallaTitulo(titulo: "Transferencias", alVolver: { cerrar() })
+                    if let aviso { V4TransferenciaExito(texto: aviso, alVerBoletos: alVerBoletos) }
+                    if let errorDeAccion { V4PagoAviso(texto: errorDeAccion, tono: .error) }
+                    V4TransferenciaCodigo { verCodigo = true }
+                } else {
+                    EncabezadoPantalla(titulo: "Transferencias")
+                    if let aviso { avisoDeExito(aviso) }
+                    if let errorDeAccion { BannerAviso(texto: errorDeAccion, tipo: .error) }
+                    tarjetaDeCodigo
+                }
                 contenido
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.mini)
-            .padding(.bottom, Esp.xl)
+            .padding(.horizontal, usaV4 ? V4Espacio.margen : Esp.margen)
+            .padding(.top, usaV4 ? V4Espacio.s2 : Esp.mini)
+            .padding(.bottom, usaV4 ? V4Espacio.s8 : Esp.xl)
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
         .scrollIndicators(.hidden)
         .refreshable { await modelo.cargar(sesion.cuenta) }
-        .background(piel.fondo.ignoresSafeArea())
+        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
         .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(piel.fondo, for: .navigationBar)
         .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .toolbar(usaV4 ? Visibility.hidden : Visibility.visible, for: .navigationBar)
+        .background { if usaV4 { HabilitarGestoDeVolver() } }
         .task { await modelo.cargar(sesion.cuenta) }
         .sheet(isPresented: $verCodigo) {
             CodigoDeTransferenciaHoja { alAceptarUnBoleto() }
         }
-        .hojaConfirmacion(
+        .hojaConfirmacionV4(
             $confirmandoCancelar,
+            v4: usaV4,
             titulo: "¿Cancelar esta transferencia?",
             mensaje: "El boleto sigue siendo tuyo y el código que mandaste deja de servir.",
             textoAccion: "Cancelar transferencia",
+            textoCancelar: "No, conservarla",
             peligro: true
         ) {
             if let t = aCancelar { Task { await cancelar(t) } }
@@ -121,10 +141,19 @@ struct TransferenciasView: View {
     private var contenido: some View {
         switch modelo.estado {
         case .inicial, .cargando:
-            EsqueletoLista(filas: 2, alto: 76)
-                .accessibilityLabel("Cargando tus transferencias")
+            if usaV4 {
+                V4EsqueletoLista(filas: 2, alto: 160)
+                    .accessibilityLabel("Cargando tus transferencias")
+            } else {
+                EsqueletoLista(filas: 2, alto: 76)
+                    .accessibilityLabel("Cargando tus transferencias")
+            }
         case .fallo(let mensaje, let sinSenal):
-            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) { Task { await modelo.cargar(sesion.cuenta) } }
+            if usaV4 {
+                V4EstadoError(mensaje: mensaje, sinSenal: sinSenal) { Task { await modelo.cargar(sesion.cuenta) } }
+            } else {
+                EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) { Task { await modelo.cargar(sesion.cuenta) } }
+            }
         case .listo(let datos):
             lista(datos)
         }
@@ -135,30 +164,36 @@ struct TransferenciasView: View {
         let porAceptar: [Transferencia] = datos.pendientesPorAceptar
         let recibidas: [Transferencia] = datos.recibidas.filter { $0.estado != .pendiente }
         if porAceptar.isEmpty && datos.enviadas.isEmpty && recibidas.isEmpty {
-            EstadoVacioView(
-                icono: "ph_paper_plane_tilt",
-                titulo: "Aún no hay transferencias",
-                detalle: "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
-                color: ColorModulo.azul,
-                accionTitulo: "Ver mis boletos",
-                accion: alVerBoletos
-            )
+            if usaV4 {
+                V4EstadoPantalla(
+                    clave: "transferencias", glifo: "paper-plane-tilt", color: V4Modulos.azul,
+                    titulo: "Aún no hay transferencias",
+                    detalle: "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
+                    accionTitulo: "Ver mis boletos", accion: alVerBoletos
+                )
+            } else {
+                EstadoVacioView(
+                    icono: "ph_paper_plane_tilt",
+                    titulo: "Aún no hay transferencias",
+                    detalle: "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
+                    color: ColorModulo.azul,
+                    accionTitulo: "Ver mis boletos",
+                    accion: alVerBoletos
+                )
+            }
         } else {
             if !porAceptar.isEmpty {
                 seccion("Por aceptar") {
                     ForEach(porAceptar) { (t: Transferencia) in
-                        FilaDeTransferencia(
-                            transferencia: t, enviada: false, accion: "Aceptar", trabajando: aceptando == t.id
-                        ) { Task { await aceptar(t) } }
+                        filaDe(t, enviada: false, accion: "Aceptar", trabajando: aceptando == t.id) { Task { await aceptar(t) } }
                     }
                 }
             }
             if !datos.enviadas.isEmpty {
                 seccion("Las que mandaste") {
                     ForEach(datos.enviadas) { (t: Transferencia) in
-                        FilaDeTransferencia(
-                            transferencia: t, enviada: true,
-                            accion: t.estado == .pendiente ? "Cancelar" : nil, trabajando: cancelando == t.id
+                        filaDe(
+                            t, enviada: true, accion: t.estado == .pendiente ? "Cancelar" : nil, trabajando: cancelando == t.id
                         ) {
                             aCancelar = t
                             confirmandoCancelar = true
@@ -169,20 +204,36 @@ struct TransferenciasView: View {
             if !recibidas.isEmpty {
                 seccion("Las que recibiste") {
                     ForEach(recibidas) { (t: Transferencia) in
-                        FilaDeTransferencia(transferencia: t, enviada: false, accion: nil, trabajando: false) {}
+                        filaDe(t, enviada: false, accion: nil, trabajando: false) {}
                     }
                 }
             }
         }
     }
 
+    @ViewBuilder
+    private func filaDe(
+        _ t: Transferencia, enviada: Bool, accion: String?, trabajando: Bool, alAccionar: @escaping () -> Void
+    ) -> some View {
+        if usaV4 {
+            V4TransferenciaFila(transferencia: t, enviada: enviada, accion: accion, trabajando: trabajando, alAccionar: alAccionar)
+        } else {
+            FilaDeTransferencia(transferencia: t, enviada: enviada, accion: accion, trabajando: trabajando, alAccionar: alAccionar)
+        }
+    }
+
+    @ViewBuilder
     private func seccion<Contenido: View>(_ titulo: String, @ViewBuilder _ contenido: () -> Contenido) -> some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            Text(titulo.uppercased())
-                .font(Tipo.etiquetaNegrita).foregroundStyle(piel.tintaSuave)
-                .padding(.leading, Esp.mini).padding(.top, Esp.s)
-                .accessibilityAddTraits(.isHeader)
-            contenido()
+        if usaV4 {
+            V4TransferenciaSeccion(titulo: titulo, contenido: contenido)
+        } else {
+            VStack(alignment: .leading, spacing: Esp.s) {
+                Text(titulo.uppercased())
+                    .font(Tipo.etiquetaNegrita).foregroundStyle(piel.tintaSuave)
+                    .padding(.leading, Esp.mini).padding(.top, Esp.s)
+                    .accessibilityAddTraits(.isHeader)
+                contenido()
+            }
         }
     }
 
@@ -303,6 +354,9 @@ private struct CodigoDeTransferenciaHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
+    @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let alAceptar: () -> Void
 
@@ -311,27 +365,57 @@ private struct CodigoDeTransferenciaHoja: View {
     @State private var fallo: String?
     @State private var enviando = false
 
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
+    }
+
     var body: some View {
-        HojaAjustada {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                Text("Aceptar un boleto").font(Tipo.grande).foregroundStyle(piel.tinta)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Escribe el código del correo que te mandaron (empieza con TRF). Tu cuenta debe usar ese mismo correo.")
-                    .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
-                    .fixedSize(horizontal: false, vertical: true)
-                CampoBT(
-                    titulo: "Código de transferencia",
-                    texto: Binding(get: { codigo }, set: { codigo = String($0.prefix(48)); errorDeCampo = nil }),
-                    marcador: "TRF-XXXXXXXX", teclado: .asciiCapable, mayusculas: .characters, corregir: false,
-                    error: errorDeCampo, alAceptar: { Task { await aceptar() } }
-                )
-                if let fallo { BannerAviso(texto: fallo, tipo: .error) }
-                BotonBT(titulo: "Aceptar boleto", cargando: enviando) { Task { await aceptar() } }
-                    .disabled(enviando)
-                BotonBT(titulo: "Cancelar", estilo: .texto) { cerrar() }.disabled(enviando)
+        if usaV4 {
+            HojaAjustada { cuerpoV4 }
+                .presentationBackground(piel.v4.bg)
+                .presentationCornerRadius(V4Radio.xxl)
+                .interactiveDismissDisabled(enviando)
+        } else {
+            HojaAjustada {
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    Text("Aceptar un boleto").font(Tipo.grande).foregroundStyle(piel.tinta)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Escribe el código del correo que te mandaron (empieza con TRF). Tu cuenta debe usar ese mismo correo.")
+                        .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                    campoCodigo
+                    if let fallo { BannerAviso(texto: fallo, tipo: .error) }
+                    BotonBT(titulo: "Aceptar boleto", cargando: enviando) { Task { await aceptar() } }
+                        .disabled(enviando)
+                    BotonBT(titulo: "Cancelar", estilo: .texto) { cerrar() }.disabled(enviando)
+                }
             }
+            .interactiveDismissDisabled(enviando)
         }
-        .interactiveDismissDisabled(enviando)
+    }
+
+    private var campoCodigo: some View {
+        CampoBT(
+            titulo: "Código de transferencia",
+            texto: Binding(get: { codigo }, set: { codigo = String($0.prefix(48)); errorDeCampo = nil }),
+            marcador: "TRF-XXXXXXXX", teclado: .asciiCapable, mayusculas: .characters, corregir: false,
+            error: errorDeCampo, alAceptar: { Task { await aceptar() } }
+        )
+    }
+
+    private var cuerpoV4: some View {
+        VStack(alignment: .leading, spacing: V4Espacio.s4) {
+            V4HojaTitulo(
+                titulo: "Aceptar un boleto",
+                subtitulo: "Escribe el código del correo que te mandaron (empieza con TRF). Tu cuenta debe usar ese mismo correo.",
+                alCerrar: { cerrar() }
+            )
+            campoCodigo
+            if let fallo { V4PagoAviso(texto: fallo, tono: .error) }
+            V4Boton(titulo: "Aceptar boleto", glifo: "check-circle", cargando: enviando) { Task { await aceptar() } }
+                .disabled(enviando)
+            V4Boton(titulo: "Cancelar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }.disabled(enviando)
+        }
     }
 
     private func aceptar() async {

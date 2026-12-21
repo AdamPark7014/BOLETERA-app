@@ -12,8 +12,15 @@ struct AbonosView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dismiss) private var cerrar
 
     @State private var modelo = AbonosModelo()
+
+    /// Abonos v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamano)
+    }
 
     private var disposicion: DisposicionAbonos {
         Abonos.disposicion(ancho: medidas.ancho, alto: medidas.alto)
@@ -30,16 +37,23 @@ struct AbonosView: View {
 
     var body: some View {
         contenidoPrincipal
-            .background(piel.fondo.ignoresSafeArea())
+            .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
             .ocultaBarraInferior()
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(piel.fondo, for: .navigationBar)
             .toolbarColorScheme(piel.esquema, for: .navigationBar)
+            .toolbar(usaV4 ? Visibility.hidden : Visibility.visible, for: .navigationBar)
+            .background { if usaV4 { HabilitarGestoDeVolver() } }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if hayCompra, disposicion == .barraFija {
-                    AbonosBarraPago(modelo: modelo, comprar: comprar)
-                        .modifier(AbonosFondoBarra())
+                    if usaV4 {
+                        V4AbonosBarra(modelo: modelo, comprar: comprar)
+                            .modifier(V4AbonosFondoBarra())
+                    } else {
+                        AbonosBarraPago(modelo: modelo, comprar: comprar)
+                            .modifier(AbonosFondoBarra())
+                    }
                 }
             }
             .task { await recargar() }
@@ -82,13 +96,13 @@ struct AbonosView: View {
             }
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s4 : 14) {
                     cabecera
                     contenidoDePestana
                 }
-                .padding(.horizontal, Esp.margen)
-                .padding(.top, Esp.mini)
-                .padding(.bottom, Esp.xl)
+                .padding(.horizontal, usaV4 ? V4Espacio.margen : Esp.margen)
+                .padding(.top, usaV4 ? V4Espacio.s2 : Esp.mini)
+                .padding(.bottom, usaV4 ? V4Espacio.s8 : Esp.xl)
                 .compradorAnchoLegible()
             }
             .scrollIndicators(.hidden)
@@ -96,11 +110,32 @@ struct AbonosView: View {
         }
     }
 
+    @ViewBuilder
     private var cabecera: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            EncabezadoPantalla(titulo: "Abonos de temporada", subtitulo: subtitulo)
-            selector
+        if usaV4 {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                V4PantallaTitulo(titulo: "Abonos de temporada", subtitulo: subtitulo ?? "", alVolver: { cerrar() })
+                selectorV4
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                EncabezadoPantalla(titulo: "Abonos de temporada", subtitulo: subtitulo)
+                selector
+            }
         }
+    }
+
+    /// «A la venta» y «Mis abonos» en una pista (v4).
+    private var selectorV4: some View {
+        let todas: [AbonosPestana] = AbonosPestana.allCases
+        let titulos: [String] = todas.map { (opcion: AbonosPestana) -> String in opcion.titulo }
+        let indice: Binding<Int> = Binding<Int>(
+            get: { () -> Int in todas.firstIndex(of: modelo.pestana) ?? 0 },
+            set: { (nuevo: Int) -> Void in
+                if nuevo >= 0 && nuevo < todas.count { modelo.pestana = todas[nuevo] }
+            }
+        )
+        return V4Segmentado(opciones: titulos, seleccion: indice, alto: 56)
     }
 
     // MARK: Selector
@@ -173,38 +208,66 @@ struct AbonosView: View {
         case .aLaVenta:
             pestanaALaVenta
         case .misAbonos:
-            AbonosMisAbonos(modelo: modelo, dosColumnas: disposicion == .dosPaneles, recargar: recargarMis)
+            AbonosMisAbonos(modelo: modelo, dosColumnas: disposicion == .dosPaneles, v4: usaV4, recargar: recargarMis)
         }
     }
 
     @ViewBuilder
     private var pestanaALaVenta: some View {
         if modelo.cargando {
-            EsqueletoLista(filas: 3, alto: 150)
+            if usaV4 { V4EsqueletoLista(filas: 2, alto: 300) } else { EsqueletoLista(filas: 3, alto: 150) }
         } else if let falla = modelo.falla {
-            EstadoErrorView(
-                mensaje: falla.esSinSenal ? "Revisa tu conexión e inténtalo otra vez." : "No pudimos cargar los abonos.",
-                sinSenal: falla.esSinSenal
-            ) {
-                Task { await recargarDeCero() }
+            if usaV4 {
+                V4EstadoError(
+                    mensaje: falla.esSinSenal ? "Revisa tu conexión e inténtalo otra vez." : "No pudimos cargar los abonos.",
+                    sinSenal: falla.esSinSenal
+                ) {
+                    Task { await recargarDeCero() }
+                }
+            } else {
+                EstadoErrorView(
+                    mensaje: falla.esSinSenal ? "Revisa tu conexión e inténtalo otra vez." : "No pudimos cargar los abonos.",
+                    sinSenal: falla.esSinSenal
+                ) {
+                    Task { await recargarDeCero() }
+                }
             }
         } else if modelo.sinOrganizacion {
-            EstadoVacioView(
-                icono: "building.2.fill",
-                titulo: "No encontramos los abonos",
-                detalle: "No pudimos saber de qué organización mostrarte los abonos. Inténtalo de nuevo en un momento.",
-                color: BtAccion.marca,
-                accionTitulo: "Reintentar"
-            ) {
-                Task { await recargarDeCero() }
+            if usaV4 {
+                V4EstadoPantalla(
+                    clave: "abonos", glifo: "ticket", color: V4Modulos.turquesa,
+                    titulo: "No encontramos los abonos",
+                    detalle: "No pudimos saber de qué organización mostrarte los abonos. Inténtalo de nuevo en un momento.",
+                    accionTitulo: "Reintentar", accionGlifo: "arrow-clockwise"
+                ) {
+                    Task { await recargarDeCero() }
+                }
+            } else {
+                EstadoVacioView(
+                    icono: "building.2.fill",
+                    titulo: "No encontramos los abonos",
+                    detalle: "No pudimos saber de qué organización mostrarte los abonos. Inténtalo de nuevo en un momento.",
+                    color: BtAccion.marca,
+                    accionTitulo: "Reintentar"
+                ) {
+                    Task { await recargarDeCero() }
+                }
             }
         } else if modelo.abonos.isEmpty {
-            EstadoVacioView(
-                icono: "ticket.fill",
-                titulo: "Por ahora no hay abonos a la venta",
-                detalle: "Cuando se abra una temporada, la verás aquí.",
-                color: BtAccion.marca
-            )
+            if usaV4 {
+                V4EstadoPantalla(
+                    clave: "abonos", glifo: "ticket", color: V4Modulos.turquesa,
+                    titulo: "Por ahora no hay abonos a la venta",
+                    detalle: "Cuando se abra una temporada, la verás aquí."
+                )
+            } else {
+                EstadoVacioView(
+                    icono: "ticket.fill",
+                    titulo: "Por ahora no hay abonos a la venta",
+                    detalle: "Cuando se abra una temporada, la verás aquí.",
+                    color: BtAccion.marca
+                )
+            }
         } else {
             ventaConAbonos
         }
@@ -214,7 +277,7 @@ struct AbonosView: View {
     /// pantalla es muy baja).
     @ViewBuilder
     private var ventaConAbonos: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s4 : 14) {
             listaDeAbonos
             if modelo.elegido != nil {
                 detalleYOpciones
@@ -227,19 +290,34 @@ struct AbonosView: View {
     }
 
     private var listaDeAbonos: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s3 : 12) {
             if modelo.elegido == nil {
-                BannerAviso(texto: "Todos los abonos están agotados por ahora.", tipo: .aviso)
+                if usaV4 {
+                    V4PagoAviso(texto: "Todos los abonos están agotados por ahora.", tono: .aviso)
+                } else {
+                    BannerAviso(texto: "Todos los abonos están agotados por ahora.", tipo: .aviso)
+                }
             }
             ForEach(modelo.abonos) { (abono: Abono) in
-                AbonoTarjeta(
-                    abono: abono,
-                    seleccionado: abono.id == modelo.elegido?.id,
-                    alTocar: {
-                        Haptica.toque(.light)
-                        modelo.elegir(abono)
-                    }
-                )
+                if usaV4 {
+                    V4AbonoTarjeta(
+                        abono: abono,
+                        seleccionado: abono.id == modelo.elegido?.id,
+                        alTocar: {
+                            Haptica.toque(.light)
+                            modelo.elegir(abono)
+                        }
+                    )
+                } else {
+                    AbonoTarjeta(
+                        abono: abono,
+                        seleccionado: abono.id == modelo.elegido?.id,
+                        alTocar: {
+                            Haptica.toque(.light)
+                            modelo.elegir(abono)
+                        }
+                    )
+                }
             }
         }
     }
@@ -248,11 +326,14 @@ struct AbonosView: View {
     private var detalleYOpciones: some View {
         if let elegido = modelo.elegido {
             // Con un solo abono a la venta su tarjeta de arriba ya dice el nombre: no se repite como título del detalle (captura a-la-venta).
-            AbonoDetalleTarjeta(
-                abono: elegido,
-                conNombre: modelo.abonos.count > 1 || (elegido.beneficios.isEmpty && elegido.eventos.isEmpty)
-            )
-            AbonosOpciones(modelo: modelo)
+            let conNombre: Bool = modelo.abonos.count > 1 || (elegido.beneficios.isEmpty && elegido.eventos.isEmpty)
+            if usaV4 {
+                V4AbonoDetalle(abono: elegido, conNombre: conNombre)
+                V4AbonosOpciones(modelo: modelo)
+            } else {
+                AbonoDetalleTarjeta(abono: elegido, conNombre: conNombre)
+                AbonosOpciones(modelo: modelo)
+            }
         }
     }
 
@@ -679,6 +760,8 @@ struct AbonosMisAbonos: View {
 
     let modelo: AbonosModelo
     let dosColumnas: Bool
+    /// Las tarjetas y los estados en sistema v4 (teléfono vertical).
+    var v4 = false
     let recargar: () -> Void
 
     private var cuantosAbonos: Int {
@@ -701,30 +784,53 @@ struct AbonosMisAbonos: View {
     var body: some View {
         if let lista = modelo.misAbonos {
             if lista.isEmpty {
-                EstadoVacioView(
-                    icono: "ticket.fill",
-                    titulo: "Todavía no tienes abonos",
-                    detalle: "Cuando pagues uno, aparece aquí.",
-                    color: BtAccion.marca,
-                    accionTitulo: "Ver abonos a la venta"
-                ) {
-                    modelo.pestana = .aLaVenta
+                if v4 {
+                    V4EstadoPantalla(
+                        clave: "abonos", glifo: "ticket", color: V4Modulos.turquesa,
+                        titulo: "Todavía no tienes abonos",
+                        detalle: "Cuando pagues uno, aparece aquí.",
+                        accionTitulo: "Ver abonos a la venta"
+                    ) {
+                        modelo.pestana = .aLaVenta
+                    }
+                } else {
+                    EstadoVacioView(
+                        icono: "ticket.fill",
+                        titulo: "Todavía no tienes abonos",
+                        detalle: "Cuando pagues uno, aparece aquí.",
+                        color: BtAccion.marca,
+                        accionTitulo: "Ver abonos a la venta"
+                    ) {
+                        modelo.pestana = .aLaVenta
+                    }
                 }
             } else {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: v4 ? V4Espacio.s3 : 12) {
                     if let error = modelo.errorMis {
-                        BannerAviso(
-                            texto: error.esSinSenal ? "Sin señal. Esto puede no estar al día." : "No se pudo actualizar.",
-                            tipo: .aviso
-                        )
-                    }
-                    LazyVGrid(columns: columnas, alignment: .leading, spacing: Esp.m) {
-                        ForEach(lista) { (compra: AbonoComprado) in
-                            AbonoCompradoTarjeta(
-                                compra: compra,
-                                eventos: AbonosRonda8.eventos(de: compra, catalogo: modelo.abonos),
-                                verCartelera: irACartelera
+                        if v4 {
+                            V4LineaSinSenal(texto: error.esSinSenal ? "Sin señal. Esto puede no estar al día." : "No se pudo actualizar.")
+                        } else {
+                            BannerAviso(
+                                texto: error.esSinSenal ? "Sin señal. Esto puede no estar al día." : "No se pudo actualizar.",
+                                tipo: .aviso
                             )
+                        }
+                    }
+                    LazyVGrid(columns: columnas, alignment: .leading, spacing: v4 ? V4Espacio.s3 : Esp.m) {
+                        ForEach(lista) { (compra: AbonoComprado) in
+                            if v4 {
+                                V4AbonoComprado(
+                                    compra: compra,
+                                    eventos: AbonosRonda8.eventos(de: compra, catalogo: modelo.abonos),
+                                    verCartelera: irACartelera
+                                )
+                            } else {
+                                AbonoCompradoTarjeta(
+                                    compra: compra,
+                                    eventos: AbonosRonda8.eventos(de: compra, catalogo: modelo.abonos),
+                                    verCartelera: irACartelera
+                                )
+                            }
                         }
                     }
                     .frame(
@@ -734,13 +840,21 @@ struct AbonosMisAbonos: View {
                 }
             }
         } else if let error = modelo.errorMis {
-            EstadoErrorView(
-                mensaje: error.esSinSenal ? "Revisa tu conexión e inténtalo otra vez." : "No pudimos cargar tus abonos.",
-                sinSenal: error.esSinSenal,
-                reintentar: recargar
-            )
+            if v4 {
+                V4EstadoError(
+                    mensaje: error.esSinSenal ? "Revisa tu conexión e inténtalo otra vez." : "No pudimos cargar tus abonos.",
+                    sinSenal: error.esSinSenal,
+                    reintentar: recargar
+                )
+            } else {
+                EstadoErrorView(
+                    mensaje: error.esSinSenal ? "Revisa tu conexión e inténtalo otra vez." : "No pudimos cargar tus abonos.",
+                    sinSenal: error.esSinSenal,
+                    reintentar: recargar
+                )
+            }
         } else {
-            EsqueletoLista(filas: 2, alto: 130)
+            if v4 { V4EsqueletoLista(filas: 2, alto: 220) } else { EsqueletoLista(filas: 2, alto: 130) }
         }
     }
 }

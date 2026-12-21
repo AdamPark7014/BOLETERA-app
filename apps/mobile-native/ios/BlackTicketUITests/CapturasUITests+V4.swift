@@ -25,6 +25,64 @@ extension CapturasUITests {
         v4Buscar()
         v4BoletosYBoleto()
         v4Perfil()
+        v4ReventaTransferenciasYAbonos()
+    }
+
+    /// Transferencias (66), Reventa (62 a 64 y 70 a 74) y Abonos (60 y 61): las pantallas con su lista y las hojas de comprar y de poner en
+    /// venta. Solo se miran: «Pagar», «Poner en venta», «Quitar anuncio» y «Pagar $…» de los abonos no se tocan nunca.
+    private func v4ReventaTransferenciasYAbonos() {
+        capturarFilaDelPerfil("Transferencias", nombre: "v4-transferencias")
+        reventaDesdeBoletos()
+        v4HojasDeReventa()
+        flujoDeAbonos()
+        _ = irAPestana("Inicio")
+    }
+
+    /// La hoja de comprar de un anuncio y la de poner un boleto en venta: se abren y se cierran sin confirmar nada.
+    private func v4HojasDeReventa() {
+        guard irAPestana("Boletos") else {
+            omitir("v4-reventa-hojas: no se encontró la pestaña Boletos")
+            return
+        }
+        pausa(1.2)
+        let entrada = botonPorEtiqueta("Reventa de boletos")
+        guard entrada.waitForExistence(timeout: 6), entrada.tocable, tocar(entrada) else {
+            omitir("v4-reventa-hojas: la pestaña Boletos no trae «Reventa de boletos»")
+            return
+        }
+        guard buscar([botonPorEtiqueta("Mis ventas")], timeout: 15) != nil else {
+            omitir("v4-reventa-hojas: el botón no abrió Reventa")
+            volver()
+            return
+        }
+        pausa(2)
+        let anuncio = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Reventa oficial")).firstMatch
+        if anuncio.waitForExistence(timeout: 5), anuncio.tocable {
+            tocarVisible(anuncio)
+            pausa(2)
+            capturar("v4-reventa-comprar-hoja", nota: "hoja del boleto de reventa: total a pagar, garantías y «Pagar» (no se toca)")
+            cerrarHojasAbiertas(maximo: 1)
+            pausa(1)
+        } else {
+            omitir("v4-reventa-comprar-hoja: no hay anuncios de reventa en la cuenta de prueba")
+        }
+        let vender = botonPorEtiqueta("Vender")
+        if vender.waitForExistence(timeout: 4), vender.tocable {
+            tocarVisible(vender)
+            pausa(2)
+            let poner = botonPorEtiqueta("Poner en venta")
+            if poner.waitForExistence(timeout: 5), poner.tocable {
+                tocarVisible(poner)
+                pausa(1.8)
+                capturar("v4-reventa-poner-en-venta", nota: "hoja de poner en venta: aviso, precio y «Poner en venta» (no se toca)")
+                cerrarHojasAbiertas(maximo: 1)
+                pausa(1)
+            } else {
+                omitir("v4-reventa-poner-en-venta: la cuenta de prueba no trae boletos que se puedan vender")
+            }
+        }
+        volver()
+        pausa(1)
     }
 
     /// Perfil (maquetas 13 y 14): la cabecera negra con el avatar y las cifras, Compras, y más abajo Mi cuenta, Ayuda, Legal y las dos salidas.

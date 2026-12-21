@@ -9,6 +9,10 @@ struct AbonoPagoView: View {
     @Environment(\.piel) private var piel
     @Environment(SessionStore.self) private var sesion
     @Environment(\.scenePhase) private var fase
+    @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @Environment(\.dismiss) private var cerrar
 
     let modelo: AbonosModelo
     let publicId: String
@@ -19,25 +23,36 @@ struct AbonoPagoView: View {
 
     private var pago: PagoAbono { modelo.pago }
 
+    /// El pago v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue el de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                EncabezadoPantalla(titulo: "Pago de tu abono", subtitulo: pago.compra?.nombre)
+            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s4 : 14) {
+                if usaV4 {
+                    V4PantallaTitulo(titulo: "Pago de tu abono", subtitulo: pago.compra?.nombre ?? "", alVolver: { cerrar() })
+                } else {
+                    EncabezadoPantalla(titulo: "Pago de tu abono", subtitulo: pago.compra?.nombre)
+                }
                 contenido
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.mini)
-            .padding(.bottom, Esp.xl)
+            .padding(.horizontal, usaV4 ? V4Espacio.margen : Esp.margen)
+            .padding(.top, usaV4 ? V4Espacio.s2 : Esp.mini)
+            .padding(.bottom, usaV4 ? V4Espacio.s8 : Esp.xl)
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
         .scrollIndicators(.hidden)
         .refreshable { await modelo.refrescarPago(api: sesion.comprador, publicId: publicId) }
-        .background(piel.fondo.ignoresSafeArea())
+        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
         .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(piel.fondo, for: .navigationBar)
         .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .toolbar(usaV4 ? Visibility.hidden : Visibility.visible, for: .navigationBar)
+        .background { if usaV4 { HabilitarGestoDeVolver() } }
         // Con la app en segundo plano no se pregunta; al volver se lee de inmediato.
         .task(id: "\(publicId)|\(fase == .active)|\(reintento)") {
             guard fase == .active else { return }
@@ -87,43 +102,120 @@ struct AbonoPagoView: View {
     @ViewBuilder
     private var contenido: some View {
         if let compra = pago.compra {
-            VStack(alignment: .leading, spacing: 14) {
-                AbonoEstadoTarjeta(compra: compra)
-                AbonoImporteTarjeta(compra: compra)
-                if compra.demo {
-                    BannerAviso(texto: "Modo demo: datos de prueba, no transfieras dinero real.", tipo: .info)
+            if usaV4 {
+                VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                    V4AbonoEstadoTarjeta(compra: compra)
+                    V4AbonoImporte(compra: compra)
+                    if compra.demo {
+                        V4PagoAviso(texto: "Modo demo: datos de prueba, no transfieras dinero real.", tono: .info)
+                    }
+                    if let error = pago.error {
+                        V4PagoAviso(
+                            texto: error.esSinSenal
+                                ? "Sin señal. Seguimos intentando."
+                                : "No pudimos revisar el pago. Seguimos intentando.",
+                            tono: .aviso
+                        )
+                    }
+                    if let errorSimular = pago.errorSimular {
+                        V4PagoAviso(texto: errorSimular, tono: .error)
+                    }
+                    botonesV4(compra)
                 }
-                if let error = pago.error {
-                    BannerAviso(
-                        texto: error.esSinSenal
-                            ? "Sin señal. Seguimos intentando."
-                            : "No pudimos revisar el pago. Seguimos intentando.",
-                        tipo: .aviso
-                    )
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    AbonoEstadoTarjeta(compra: compra)
+                    AbonoImporteTarjeta(compra: compra)
+                    if compra.demo {
+                        BannerAviso(texto: "Modo demo: datos de prueba, no transfieras dinero real.", tipo: .info)
+                    }
+                    if let error = pago.error {
+                        BannerAviso(
+                            texto: error.esSinSenal
+                                ? "Sin señal. Seguimos intentando."
+                                : "No pudimos revisar el pago. Seguimos intentando.",
+                            tipo: .aviso
+                        )
+                    }
+                    if let errorSimular = pago.errorSimular {
+                        BannerAviso(texto: errorSimular, tipo: .error)
+                    }
+                    botones(compra)
                 }
-                if let errorSimular = pago.errorSimular {
-                    BannerAviso(texto: errorSimular, tipo: .error)
-                }
-                botones(compra)
             }
         } else if let error = pago.error {
-            VStack(spacing: 8) {
-                EstadoErrorView(
-                    mensaje: error.esSinSenal
-                        ? "Revisa tu conexión e inténtalo otra vez."
-                        : "No pudimos cargar este pago.",
-                    sinSenal: error.esSinSenal
-                ) {
-                    reintento += 1
+            if usaV4 {
+                VStack(spacing: V4Espacio.s2) {
+                    V4EstadoError(
+                        mensaje: error.esSinSenal
+                            ? "Revisa tu conexión e inténtalo otra vez."
+                            : "No pudimos cargar este pago.",
+                        sinSenal: error.esSinSenal
+                    ) {
+                        reintento += 1
+                    }
+                    V4Boton(titulo: "Volver", estilo: .texto, alto: V4Espacio.toque) { modelo.cerrarPago() }
                 }
-                BotonTexto(titulo: "Volver") { modelo.cerrarPago() }
+            } else {
+                VStack(spacing: 8) {
+                    EstadoErrorView(
+                        mensaje: error.esSinSenal
+                            ? "Revisa tu conexión e inténtalo otra vez."
+                            : "No pudimos cargar este pago.",
+                        sinSenal: error.esSinSenal
+                    ) {
+                        reintento += 1
+                    }
+                    BotonTexto(titulo: "Volver") { modelo.cerrarPago() }
+                }
             }
         } else {
-            EsqueletoLista(filas: 2, alto: 110)
+            if usaV4 { V4EsqueletoLista(filas: 2, alto: 150) } else { EsqueletoLista(filas: 2, alto: 110) }
         }
     }
 
     // MARK: Botones por estado
+
+    @ViewBuilder
+    private func botonesV4(_ compra: CompraAbono) -> some View {
+        switch compra.estado {
+        case .pendiente:
+            VStack(spacing: V4Espacio.s2) {
+                if Abonos.debeAbrirBanco(compra), let url = Abonos.urlDelBanco(compra) {
+                    V4Boton(titulo: "Abrir el banco", glifo: "lock-simple") {
+                        paginaBanco = ReventaPaginaPago(url: url)
+                    }
+                }
+                // Solo pruebas: en lo que se publica (Release) este botón no existe, aunque el API diga `demo`.
+                #if DEBUG
+                if compra.demo {
+                    BotonSimularPago(identificador: "abono.simular-pago") {
+                        Task { await modelo.simularPago(api: sesion.comprador) }
+                    }
+                    .disabled(pago.simulando)
+                    .overlay(alignment: .trailing) {
+                        if pago.simulando { ProgressView().padding(.trailing, Esp.m) }
+                    }
+                }
+                #endif
+                V4Boton(titulo: "Revisar si ya se pagó", estilo: .texto, alto: V4Espacio.toque) {
+                    Task { await modelo.refrescarPago(api: sesion.comprador, publicId: publicId) }
+                }
+            }
+        case .pagada:
+            V4Boton(titulo: "Ver mis abonos", glifo: "ticket") {
+                modelo.verMisAbonos()
+            }
+        case .rechazada, .cerrada:
+            V4Boton(titulo: "Volver a intentar", glifo: "arrow-clockwise") {
+                modelo.cerrarPago()
+            }
+        case .enDevolucion:
+            V4Boton(titulo: "Entendido", glifo: "check-circle") {
+                modelo.cerrarPago()
+            }
+        }
+    }
 
     @ViewBuilder
     private func botones(_ compra: CompraAbono) -> some View {

@@ -45,6 +45,7 @@ struct ReventaView: View {
     @Environment(CompradorNavegacion.self) private var nav
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
 
     let eventId: String?
     let tituloEvento: String?
@@ -55,6 +56,8 @@ struct ReventaView: View {
     @State private var porQuitar: ReventaMiVenta?
     @State private var pagoCompletado = false
     @State private var ordenPagada: String?
+    /// Los carteles de la cartelera (v4): por id de evento, para ponerle su imagen a cada anuncio.
+    @State private var carteles: [String: EventoCatalogo] = [:]
 
     /// `pestanaInicial` deja abrir directo en «Mis ventas» (desde el Perfil).
     init(eventId: String? = nil, tituloEvento: String? = nil, pestanaInicial: ReventaPestana = .comprar) {
@@ -70,38 +73,57 @@ struct ReventaView: View {
         return "Boletos de otras personas, con QR nuevo al comprar"
     }
 
+    /// Reventa v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamano)
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                EncabezadoPantalla(titulo: "Reventa", subtitulo: subtitulo)
-                selector
+            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s4 : 14) {
+                if usaV4 {
+                    V4PantallaTitulo(titulo: "Reventa", subtitulo: subtitulo, alVolver: { cerrar() })
+                    selectorV4
+                } else {
+                    EncabezadoPantalla(titulo: "Reventa", subtitulo: subtitulo)
+                    selector
+                }
                 if let problema = modelo.errorRefresco {
-                    BannerAviso(texto: "No pudimos actualizar. \(problema)", tipo: .error)
+                    if usaV4 {
+                        V4PagoAviso(texto: "No pudimos actualizar. \(problema)", tono: .error)
+                    } else {
+                        BannerAviso(texto: "No pudimos actualizar. \(problema)", tipo: .error)
+                    }
                 }
                 contenido
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.mini)
-            .padding(.bottom, Esp.xl)
+            .padding(.horizontal, usaV4 ? V4Espacio.margen : Esp.margen)
+            .padding(.top, usaV4 ? V4Espacio.s2 : Esp.mini)
+            .padding(.bottom, usaV4 ? V4Espacio.s8 : Esp.xl)
             .compradorAnchoLegible()
         }
         .scrollIndicators(.hidden)
         .refreshable { await recargar(pestana) }
-        .background(piel.fondo.ignoresSafeArea())
+        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
         .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(piel.fondo, for: .navigationBar)
         .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .toolbar(usaV4 ? Visibility.hidden : Visibility.visible, for: .navigationBar)
+        .background { if usaV4 { HabilitarGestoDeVolver() } }
         .task(id: pestana) { await recargar(pestana) }
+        .task(id: usaV4) { await cargarCarteles() }
         .sheet(item: $hoja, onDismiss: { alCerrarHoja() }) { destino in
             hojaContenido(destino)
         }
-        .hojaConfirmacion(
+        .hojaConfirmacionV4(
             quitarPresentado,
+            v4: usaV4,
             titulo: "¿Quitar este anuncio?",
             mensaje: "El boleto deja de estar a la venta y regresa a tu lista de boletos.",
             textoAccion: "Quitar anuncio",
+            textoCancelar: "No, dejarlo",
             peligro: true,
             alConfirmar: { [venta = porQuitar] in
                 if let venta { quitar(venta) }
@@ -119,6 +141,19 @@ struct ReventaView: View {
     }
 
     // MARK: Selector
+
+    /// Las tres pestañas en una pista (v4).
+    private var selectorV4: some View {
+        let todas: [ReventaPestana] = ReventaPestana.allCases
+        let titulos: [String] = todas.map { (opcion: ReventaPestana) -> String in opcion.titulo }
+        let indice: Binding<Int> = Binding<Int>(
+            get: { () -> Int in todas.firstIndex(of: pestana) ?? 0 },
+            set: { (nuevo: Int) -> Void in
+                if nuevo >= 0 && nuevo < todas.count { pestana = todas[nuevo] }
+            }
+        )
+        return V4Segmentado(opciones: titulos, seleccion: indice, alto: 56)
+    }
 
     /// Tres pestañas en una fila; con letra grande, una debajo de otra para que «Mis ventas» no se encoja ni se corte.
     private var selector: some View {
@@ -200,9 +235,15 @@ struct ReventaView: View {
                     color: BtAccion.marca
                 )
             } else {
-                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (anuncio: ReventaAnuncio) in
-                    ReventaTarjetaAnuncio(anuncio: anuncio) {
-                        hoja = .comprar(anuncio)
+                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: usaV4 ? V4Espacio.s3 : Esp.s + Esp.mini) { (anuncio: ReventaAnuncio) in
+                    if usaV4 {
+                        V4ReventaAnuncio(anuncio: anuncio, evento: anuncio.eventoId.flatMap { (id: String) -> EventoCatalogo? in carteles[id] }) {
+                            hoja = .comprar(anuncio)
+                        }
+                    } else {
+                        ReventaTarjetaAnuncio(anuncio: anuncio) {
+                            hoja = .comprar(anuncio)
+                        }
                     }
                 }
             }
@@ -213,12 +254,13 @@ struct ReventaView: View {
 
     @ViewBuilder
     private var pestanaVender: some View {
-        ReventaClabeTarjeta(modelo: modelo)
+        ReventaClabeTarjeta(modelo: modelo, v4: usaV4)
             .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
         Text("TUS BOLETOS")
-            .font(Tipografia.texto(12, .bold))
-            .foregroundStyle(piel.tintaSuave)
-            .padding(.top, 6)
+            .font(usaV4 ? V4Rol.etiqueta.font : Tipografia.texto(12, .bold))
+            .tracking(usaV4 ? 0.8 : 0)
+            .foregroundStyle(usaV4 ? piel.v4.tx2 : piel.tintaSuave)
+            .padding(.top, usaV4 ? V4Espacio.s2 : 6)
             .accessibilityAddTraits(.isHeader)
         if let aviso = modelo.avisoVendibles {
             BannerAviso(texto: aviso, tipo: .aviso)
@@ -241,9 +283,15 @@ struct ReventaView: View {
                     color: BtAccion.marca
                 )
             } else {
-                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (vendible: ReventaVendible) in
-                    ReventaFilaVendible(vendible: vendible) {
-                        hoja = .publicar(vendible.resumen)
+                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: usaV4 ? V4Espacio.s3 : Esp.s + Esp.mini) { (vendible: ReventaVendible) in
+                    if usaV4 {
+                        V4ReventaVendible(vendible: vendible) {
+                            hoja = .publicar(vendible.resumen)
+                        }
+                    } else {
+                        ReventaFilaVendible(vendible: vendible) {
+                            hoja = .publicar(vendible.resumen)
+                        }
                     }
                 }
             }
@@ -263,11 +311,19 @@ struct ReventaView: View {
             }
         case .listo(let lista):
             if CompradorBoletosLogica.requiereClabe(ventas: lista, clabeGuardada: clabeGuardada) {
-                BannerAviso(
-                    texto: "Tienes ventas por depositar y todavía no guardas tu CLABE. "
-                        + "Guárdala en la pestaña Vender para recibir tu dinero.",
-                    tipo: .aviso
-                )
+                if usaV4 {
+                    V4PagoAviso(
+                        texto: "Tienes ventas por depositar y todavía no guardas tu CLABE. "
+                            + "Guárdala en la pestaña Vender para recibir tu dinero.",
+                        tono: .aviso
+                    )
+                } else {
+                    BannerAviso(
+                        texto: "Tienes ventas por depositar y todavía no guardas tu CLABE. "
+                            + "Guárdala en la pestaña Vender para recibir tu dinero.",
+                        tipo: .aviso
+                    )
+                }
             }
             if lista.isEmpty {
                 EstadoVacioView(
@@ -277,12 +333,20 @@ struct ReventaView: View {
                     color: BtAccion.marca
                 )
             } else {
-                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: Esp.s + Esp.mini) { (venta: ReventaMiVenta) in
-                    ReventaTarjetaVenta(
-                        venta: venta,
-                        quitando: modelo.quitando == venta.id,
-                        alQuitar: { porQuitar = venta }
-                    )
+                CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: usaV4 ? V4Espacio.s3 : Esp.s + Esp.mini) { (venta: ReventaMiVenta) in
+                    if usaV4 {
+                        V4ReventaVenta(
+                            venta: venta,
+                            quitando: modelo.quitando == venta.id,
+                            alQuitar: { porQuitar = venta }
+                        )
+                    } else {
+                        ReventaTarjetaVenta(
+                            venta: venta,
+                            quitando: modelo.quitando == venta.id,
+                            alQuitar: { porQuitar = venta }
+                        )
+                    }
                 }
             }
         }
@@ -352,6 +416,13 @@ struct ReventaView: View {
             await modelo.cargarClabe(comprador: comprador)
             await modelo.cargarVentas(comprador: comprador)
         }
+    }
+
+    /// Los carteles de la cartelera para ponerle imagen a cada anuncio (v4). Un fallo no molesta: la tarjeta lleva su glifo.
+    private func cargarCarteles() async {
+        guard usaV4, carteles.isEmpty else { return }
+        guard let lista = try? await sesion.comprador.eventos(limite: 40) else { return }
+        carteles = V4ReventaLogica.catalogoPorId(lista)
     }
 
     private func quitar(_ venta: ReventaMiVenta) {
