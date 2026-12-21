@@ -252,10 +252,9 @@ private fun V4EncabezadoDeBoletos(sinBoletos: Boolean, onReventa: () -> Unit) {
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Boletos", color = c.tx, style = V4Letra.Title, modifier = Modifier.semantics { heading() })
-            V4BotonReventa(onReventa)
+            Text("Boletos", color = c.tx, style = V4Letra.Title, modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() })
+            V4BotonReventa(onReventa, Modifier.align(Alignment.CenterVertically))
         }
         V4BoletosLogica.subtitulo(sinBoletos)?.let { Text(it, color = c.tx3, style = V4Letra.Body) }
     }
@@ -263,11 +262,11 @@ private fun V4EncabezadoDeBoletos(sinBoletos: Boolean, onReventa: () -> Unit) {
 
 /** «Reventa»: pastilla blanca con la etiqueta y el glifo de la etiqueta de precio. Mismo nombre accesible que siempre. */
 @Composable
-private fun V4BotonReventa(onClick: () -> Unit) {
+private fun V4BotonReventa(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(50)
     Row(
-        Modifier
+        modifier
             .heightIn(min = 52.dp)
             .v4Sombra(1, forma)
             .clip(forma)
@@ -382,7 +381,6 @@ private fun V4TarjetaDeBoletos(
                     Modifier.padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     chip?.let {
                         V4Insignia(
@@ -392,9 +390,14 @@ private fun V4TarjetaDeBoletos(
                                 V4TonoChipDeEvento.Aviso -> V4Tono.Atencion
                                 V4TonoChipDeEvento.Malo -> V4Tono.Error
                             },
+                            Modifier.align(Alignment.CenterVertically),
                         )
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        Modifier.align(Alignment.CenterVertically),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         V4Icono(V4Gl.Ticket, if (pasado) c.tx2 else c.tx, tam = 20.dp)
                         Text(
                             textoCantidadBoletos(grupo.boletos.size),
