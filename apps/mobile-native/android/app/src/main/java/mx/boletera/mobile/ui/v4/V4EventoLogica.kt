@@ -1,12 +1,13 @@
 package mx.boletera.mobile.ui.v4
 
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.ui.comprador.NivelZonas
 import mx.boletera.mobile.ui.comprador.diasParaEvento
-import mx.boletera.mobile.ui.comprador.horaDe
+import mx.boletera.mobile.ui.comprador.diaLargo
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 
 /*
@@ -38,9 +39,26 @@ object V4EventoLogica {
         return SimpleDateFormat("EEEE d 'de' MMMM yyyy", LOCALE_MX).also { it.timeZone = ZONA_MX }.format(ms)
     }
 
-    /** «9:00 p. m. · en 7 días», «9:00 p. m. · mañana», «9:00 p. m. · hoy»; un evento ya pasado lleva solo la hora. */
+    /** «21:00»: la hora en 24 h, de la Ciudad de México (la hora de toda la app, decisión del 21-12-2026); vacío si no hay fecha. */
+    fun hora24(inicio: String?): String {
+        val ms = FormatoEquipo.parseInstante(inicio) ?: return ""
+        val c = Calendar.getInstance(ZONA_MX, Locale.US)
+        c.timeInMillis = ms
+        return String.format(Locale.US, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+    }
+
+    /** «21:00 h», como en la maqueta de la ficha. */
+    fun hora24h(inicio: String?): String = hora24(inicio).let { if (it.isEmpty()) it else "$it h" }
+
+    /** «Sáb 27 feb · 21:00» (el día corto del comprador y la hora en 24 h); vacío si no hay fecha. */
+    fun diaYHora24(inicio: String?): String {
+        val d = diaLargo(inicio)
+        return if (d.isEmpty()) "" else "$d · ${hora24(inicio)}"
+    }
+
+    /** «21:00 h · en 7 días», «21:00 h · mañana», «21:00 h · hoy»; un evento ya pasado lleva solo la hora. */
     fun horaYProximidad(inicio: String?, ahora: Long): String {
-        val hora = horaDe(inicio)
+        val hora = hora24h(inicio)
         if (hora.isEmpty()) return ""
         val dias = diasParaEvento(inicio, ahora) ?: return hora
         val cuando = when {

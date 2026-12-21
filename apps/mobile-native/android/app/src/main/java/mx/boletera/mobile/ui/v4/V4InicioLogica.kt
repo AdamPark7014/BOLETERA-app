@@ -149,11 +149,11 @@ object V4InicioLogica {
     fun fechaDeHoy(ahora: Long): String =
         SimpleDateFormat("EEEE d 'de' MMMM", LOCALE_MX).also { it.timeZone = ZONA_MX }.format(ahora)
 
-    /** «sáb 27 feb · 9:00 p. m.», en minúsculas como en el diseño. */
-    fun fechaDelEvento(inicio: String?): String = diaYHora(inicio).lowercase(LOCALE_MX)
+    /** «sáb 27 feb · 21:00», en minúsculas como en el diseño. */
+    fun fechaDelEvento(inicio: String?): String = V4EventoLogica.diaYHora24(inicio).lowercase(LOCALE_MX)
 
     /** La hora sola, para el anillo del día del evento. */
-    fun horaDelEvento(inicio: String?): String = horaDe(inicio)
+    fun horaDelEvento(inicio: String?): String = V4EventoLogica.hora24(inicio)
 
     /** Franja horizontal y lista: «Esta semana» si hay eventos en los próximos 7 días; si no, «Próximos eventos». */
     fun secciones(base: List<EventoCard>, ahora: Long): V4SeccionesInicio {

@@ -19,7 +19,7 @@ class V4EventoLogicaTest {
 
     @Test
     fun laFechaSaleEnLetraLargaYElDiaDeMexico() {
-        // 28 de febrero 03:00 UTC = sábado 27 a las 9:00 p. m. en México.
+        // 28 de febrero 03:00 UTC = sábado 27 a las 21:00 en México.
         assertEquals("sábado 27 de febrero 2027", V4EventoLogica.fechaLarga("2027-02-28T03:00:00Z"))
         assertEquals("", V4EventoLogica.fechaLarga(null))
         assertEquals("", V4EventoLogica.fechaLarga("no es fecha"))
@@ -27,12 +27,18 @@ class V4EventoLogicaTest {
 
     @Test
     fun laHoraLlevaCuantoFalta() {
-        assertEquals("9:00 p. m. · en 7 días", V4EventoLogica.horaYProximidad("2027-02-28T03:00:00Z", ahora))
-        assertEquals("9:00 p. m. · mañana", V4EventoLogica.horaYProximidad("2027-02-22T03:00:00Z", ahora))
-        assertEquals("9:00 p. m. · hoy", V4EventoLogica.horaYProximidad("2027-02-21T03:00:00Z", ahora))
+        // La hora de toda la app va en 24 h (decisión del 21-12-2026), con «h» en la ficha.
+        assertEquals("21:00 h · en 7 días", V4EventoLogica.horaYProximidad("2027-02-28T03:00:00Z", ahora))
+        assertEquals("21:00 h · mañana", V4EventoLogica.horaYProximidad("2027-02-22T03:00:00Z", ahora))
+        assertEquals("21:00 h · hoy", V4EventoLogica.horaYProximidad("2027-02-21T03:00:00Z", ahora))
         // Ya pasó: solo la hora, sin «hace…».
-        assertEquals("9:00 p. m.", V4EventoLogica.horaYProximidad("2027-02-10T03:00:00Z", ahora))
+        assertEquals("21:00 h", V4EventoLogica.horaYProximidad("2027-02-10T03:00:00Z", ahora))
         assertEquals("", V4EventoLogica.horaYProximidad(null, ahora))
+        // Madrugada y mediodía: dos dígitos, sin «a. m.» ni «p. m.».
+        assertEquals("00:05", V4EventoLogica.hora24("2027-02-28T06:05:00Z"))
+        assertEquals("12:30", V4EventoLogica.hora24("2027-02-28T18:30:00Z"))
+        assertEquals("", V4EventoLogica.hora24(null))
+        assertEquals("sáb 27 feb · 21:00", V4EventoLogica.diaYHora24("2027-02-28T03:00:00Z").lowercase(java.util.Locale.forLanguageTag("es-MX")))
     }
 
     @Test

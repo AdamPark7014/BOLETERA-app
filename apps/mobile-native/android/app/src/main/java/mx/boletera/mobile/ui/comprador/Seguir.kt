@@ -38,6 +38,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.LocalV4Tinte
+import mx.boletera.mobile.ui.v4.V4Letra
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -112,8 +115,12 @@ fun BotonSeguir(
     objetivoId: String?,
     nombre: String,
     modifier: Modifier = Modifier,
+    /** Con la piel v4 (ficha del evento): píldora del color del evento, igual que los botones redondos de su tarjeta. */
+    v4: Boolean = false,
 ) {
     val bt = LocalBt.current
+    val c4 = LocalV4.current
+    val t4 = LocalV4Tinte.current
     val api = rememberApiPropia()
     val alcance = rememberCoroutineScope()
     var estado by remember(objetivoId) { mutableStateOf<EstadoSeguir?>(null) }
@@ -133,8 +140,11 @@ fun BotonSeguir(
                 Modifier
                     .heightIn(min = BtTamano.TactilMinimo)
                     .clip(forma)
-                    .background(if (siguiendo) bt.goldWash else Color.Transparent)
-                    .border(BorderStroke(1.dp, if (siguiendo) bt.goldDeep else bt.line), forma)
+                    .background(
+                        if (v4) (if (siguiendo) c4.ink else t4.evSoft)
+                        else if (siguiendo) bt.goldWash else Color.Transparent,
+                    )
+                    .then(if (v4) Modifier else Modifier.border(BorderStroke(1.dp, if (siguiendo) bt.goldDeep else bt.line), forma))
                     .semantics {
                         role = Role.Switch
                         selected = siguiendo
@@ -162,21 +172,21 @@ fun BotonSeguir(
                 Icon(
                     if (siguiendo) Ph.Check else Ph.Plus,
                     contentDescription = null,
-                    tint = if (siguiendo) bt.goldText else bt.text1,
+                    tint = if (v4) (if (siguiendo) c4.onInk else t4.evInk) else if (siguiendo) bt.goldText else bt.text1,
                     modifier = Modifier.size(BtTamano.IconoFila),
                 )
                 Text(
                     if (siguiendo) "Siguiendo" else "Seguir",
-                    style = BtLetra.BodyStrong.estilo,
-                    color = if (siguiendo) bt.goldText else bt.text1,
+                    style = if (v4) V4Letra.LabelStrong else BtLetra.BodyStrong.estilo,
+                    color = if (v4) (if (siguiendo) c4.onInk else t4.evInk) else if (siguiendo) bt.goldText else bt.text1,
                     maxLines = 1,
                 )
             }
             textoDeSeguidores(estado?.seguidores)?.let {
-                Text(it, style = BtLetra.Caption.estilo, color = bt.text2, maxLines = 1)
+                Text(it, style = if (v4) V4Letra.Meta else BtLetra.Caption.estilo, color = if (v4) c4.tx3 else bt.text2, maxLines = 1)
             }
         }
-        error?.let { Text(it, style = BtLetra.Caption.estilo, color = bt.danger) }
+        error?.let { Text(it, style = if (v4) V4Letra.Meta else BtLetra.Caption.estilo, color = if (v4) c4.bad else bt.danger) }
     }
 }
 

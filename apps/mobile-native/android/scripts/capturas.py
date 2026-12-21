@@ -145,6 +145,24 @@ def sonda_3d(p: Pantalla, nombre: str) -> None:
             p.guardar(f"{nombre}-webview", f.read())
 
 
+def cuadro_3d(p: Pantalla, t: float = 120, region=(0.0, 0.25, 1.0, 0.65)) -> bytes:
+    """Espera el primer cuadro REAL del visor 3D: repite el pantallazo hasta que el lienzo deje de ser negro (o se acabe el plazo).
+
+    En el emulador (SwiftShader) el WebView tarda decenas de segundos en presentar su primer cuadro aunque el visor ya avisó «listo»;
+    capturar antes da un rectángulo negro que no es del producto. Devuelve el último pantallazo (negro o no) para que quien llama decida.
+    """
+    fin = time.time() + t
+    png = p.pantallazo()
+    while time.time() < fin:
+        negro = p.negro(png, region)
+        if negro is None or negro < 0.9:
+            time.sleep(2.5)
+            return p.pantallazo()
+        time.sleep(3)
+        png = p.pantallazo()
+    return png
+
+
 def salir_de_pagina_completa(p: Pantalla) -> None:
     """Cobrar y Elegir lugar exacto son páginas completas que tapan la barra de pestañas: si quedó una abierta, se vuelve a Vender."""
     for _ in range(3):
@@ -251,6 +269,11 @@ def comprador(p: Pantalla) -> None:
         time.sleep(3)
         sonda_3d(p, "ficha-3d")
         p.bajar(0.5)
+        # La ficha abre el recinto en 3D si lo tiene (con el plano de relleno mientras llega el primer cuadro): para esta captura
+        # se pide el plano, que no depende de la velocidad del emulador. El 3D tiene su paso aparte («ficha-3d»).
+        p.volcar()
+        p.tocar_si_hay("Plano", exacto=True, ymin=0.15, ymax=0.9)
+        time.sleep(1.5)
         p.captura("ficha-medio", ["Mapa completo", "Cómo llegar", "Añadir al calendario", "Taquilla", "reventa", "Elegir boletos"], t=12)
         p.al_final()
         p.captura("ficha-abajo", ["Imagen:", "Cómo llegar", "Añadir al calendario", "reventa", "Taquilla", "Con"], t=12)
@@ -296,17 +319,17 @@ def comprador(p: Pantalla) -> None:
         # 3D
         if p.tocar("3D", t=8, exacto=True):
             p.esperar_que_no("Preparando el 3D", t=30)
-            ok3d = p.esperar("Recentrar el recinto", t=150, campo="desc")
+            # A pantalla completa el visor no pone «Recentrar el recinto» (los controles son de la app: «Reiniciar», «Desde tu asiento»).
+            ok3d = p.esperar(["Recentrar el recinto", "Reiniciar", "Desde tu asiento", "Mejor vista"], t=150, campo="ambos")
             if ok3d:
                 p.esperar_que_no("Cargando el recinto en 3D", t=60, campo="desc")
-                time.sleep(4)
                 sonda_3d(p, "plano-3d")
-            png = p.pantallazo()
+            png = cuadro_3d(p, t=120)
             negro = p.negro(png)
             if p.hay("No pudimos abrir el 3D"):
                 p.omitir("plano-3d", "la app dice «No pudimos abrir el 3D»", png)
             elif not ok3d:
-                p.omitir("plano-3d", "nunca apareció «Recentrar el recinto» (el 3D no terminó de dibujar)", png)
+                p.omitir("plano-3d", "nunca apareció ningún control del 3D (el 3D no terminó de dibujar)", png)
             elif negro is not None and negro > 0.93:
                 p.omitir("plano-3d", f"el lienzo 3D salió NEGRO ({negro:.0%} de píxeles negros)", png)
             else:
@@ -315,8 +338,7 @@ def comprador(p: Pantalla) -> None:
             # Desde tu asiento
             if p.tocar("Desde tu asiento", t=8):
                 p.esperar(["Vista general", "Mirar atrás"], t=20)
-                time.sleep(4)
-                png = p.pantallazo()
+                png = cuadro_3d(p, t=90)
                 negro = p.negro(png)
                 if negro is not None and negro > 0.93:
                     p.omitir("desde-tu-asiento", f"el lienzo salió NEGRO ({negro:.0%})", png)
@@ -325,8 +347,8 @@ def comprador(p: Pantalla) -> None:
                 else:
                     p.omitir("desde-tu-asiento", "no apareció «Vista general»", png)
                 p.tocar_si_hay("Vista general")
-                time.sleep(3)
-                p.captura("3d-vista-general", ["Recentrar el recinto", "Desde tu asiento"], t=12, campo="ambos")
+                cuadro_3d(p, t=90)
+                p.captura("3d-vista-general", ["Recentrar el recinto", "Desde tu asiento", "Reiniciar"], t=12, campo="ambos")
             else:
                 p.omitir("desde-tu-asiento", "no apareció la píldora «Desde tu asiento» (¿sin asiento elegido?)", p.pantallazo())
             p.tocar_si_hay("Plano", exacto=True, ymax=0.6)
@@ -433,9 +455,8 @@ def comprador(p: Pantalla) -> None:
         if p.tocar_si_hay("3D", exacto=True, ymin=0.2, ymax=0.9):
             p.esperar_que_no("Preparando el 3D", t=30)
             ok3d = p.esperar(["Explorar en 3D", "Recentrar el recinto"], t=150, campo="ambos")
-            time.sleep(4)
             sonda_3d(p, "ficha-3d-inline")
-            png = p.pantallazo()
+            png = cuadro_3d(p, t=90, region=(0.1, 0.3, 0.9, 0.7))
             negro = p.negro(png)
             if not ok3d:
                 p.omitir("ficha-3d-inline", "nunca apareció «Explorar en 3D» ni «Recentrar el recinto»", png)
@@ -446,6 +467,60 @@ def comprador(p: Pantalla) -> None:
         else:
             p.omitir("ficha-3d-inline", "no vi el segmento «3D» de la tarjeta (¿el evento no trae recinto en 3D?)", p.pantallazo())
         p.atras()
+
+    # Lo mismo en Noche (Perfil → Ajustes → «Oscura»): el diseño v4 arranca en Marfil y la apariencia oscura se elige a mano.
+    with Paso(p, "noche", rec):
+        def ir_a_ajustes() -> bool:
+            volver_al_inicio(p, "comprador")
+            pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
+            p.volcar()
+            n = p.buscar("Ajustes", ymin=0.3)
+            if not n:
+                p.bajar(0.5)
+                p.volcar()
+                n = p.buscar("Ajustes", ymin=0.3)
+            if not n:
+                return False
+            p.tocar_nodo(n[0])
+            time.sleep(1.5)
+            return True
+
+        if ir_a_ajustes() and p.tocar("Oscura", t=10, exacto=True):
+            time.sleep(2)
+            p.atras()
+            time.sleep(1)
+        volver_al_inicio(p, "comprador")
+        pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
+        time.sleep(2)
+        p.captura("noche-inicio", ["Buscar eventos", "Todas las ciudades"], t=20)
+        pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
+        campos = p.campos()
+        if campos:
+            p.escribir(campos[0], "gala")
+            p.tecla(66)
+        p.esperar(["Gala en el Foro"], t=20, ymin=0.12)
+        p.ocultar_teclado()
+        p.volcar()
+        if p.tocar_si_hay("Gala en el Foro", ymin=0.12):
+            p.captura("noche-ficha-arriba", ["Elegir lugares", "Elige tu lugar"], t=40, extra_espera=1.5)
+            p.bajar(0.5)
+            p.volcar()
+            p.tocar_si_hay("Plano", exacto=True, ymin=0.15, ymax=0.9)
+            time.sleep(1.5)
+            p.captura("noche-ficha-medio", ["Mapa completo", "Cómo llegar", "Añadir al calendario", "Taquilla", "reventa"], t=12)
+            p.al_inicio()
+            if p.tocar(["Elegir lugares", "Ver mapa y elegir"], t=15):
+                p.volcar()
+                p.tocar_si_hay("Plano", exacto=True, ymax=0.6)
+                time.sleep(1.5)
+                p.captura("noche-plano", ["Acercar el mapa", "Mapa del recinto"], t=60, extra_espera=2)
+                p.atras()
+            p.atras()
+        # De vuelta a Marfil, que es como lo ve quien no ha elegido nada.
+        if ir_a_ajustes():
+            p.tocar_si_hay("Clara", exacto=True)
+            time.sleep(1.5)
+            p.atras()
 
 
 # ---------------------------------------------------------------------------------------------------------------------

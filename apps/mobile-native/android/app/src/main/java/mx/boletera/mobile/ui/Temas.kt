@@ -94,9 +94,12 @@ object Pieles {
     /**
      * Perfiles que arrancan en Marfil si la persona no eligió apariencia: la Taquilla (rediseño del 20-12-2026), el Admin
      * (diseño v4 del 21-12-2026: sus pantallas v4 ya son Marfil por omisión y el resto no debe verse en otro tema) y el Promotor
-     * (diseño v4 del 21-12-2026; su fila «Apariencia» del Perfil dice «Clara» mientras no se elija otra cosa).
+     * (diseño v4 del 21-12-2026; su fila «Apariencia» del Perfil dice «Clara» mientras no se elija otra cosa) y el Comprador
+     * (diseño v4 del 21-12-2026: la ficha, Elegir lugares y el resto ya son Marfil por omisión; con el teléfono en Noche la ficha
+     * salía clara y las demás pantallas oscuras, y el texto blanco del botón «Seguir» quedaba sobre una tarjeta blanca: una sola piel).
      */
-    fun claroPorOmision(perfil: Perfil): Boolean = perfil == Perfil.TAQUILLA || perfil == Perfil.ADMIN || perfil == Perfil.PROMOTOR
+    fun claroPorOmision(perfil: Perfil): Boolean =
+        perfil == Perfil.TAQUILLA || perfil == Perfil.ADMIN || perfil == Perfil.PROMOTOR || perfil == Perfil.COMPRADOR
 }
 
 val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }

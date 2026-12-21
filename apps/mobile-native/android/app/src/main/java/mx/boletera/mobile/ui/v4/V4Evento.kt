@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -33,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -124,21 +128,30 @@ fun V4FichaEvento(
     avisoVentaProxima: (@Composable () -> Unit)?,
     /** «Seguir el recinto»; null si el recinto no tiene página. */
     seguirRecinto: (@Composable () -> Unit)?,
+    /** Evento sin mapa del recinto: las zonas y la cantidad (las piezas de siempre) van en «Elige tu zona» en lugar del plano. */
+    contenidoSinMapa: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val matiz = rememberMatizDelEvento(event.arte, event.image)
     val escala = escalaDeLetra().coerceIn(1f, 1.3f)
     val altoArte = (320f * escala).dp
     val desplazamiento = rememberScrollState()
     val densidad = LocalDensity.current
-    // Los íconos de la barra de estado van en claro mientras se ve el arte oscuro de arriba; al subirlo, vuelven a los del tema.
+    // El encabezado (volver, nombre, guardar, compartir) es de cristal sobre el arte y se vuelve sólido al subirlo: nada pasa por
+    // debajo del reloj ni de la señal. Los íconos de la barra de estado van en claro mientras se ve el arte oscuro de arriba.
     val limite = with(densidad) { (altoArte - 120.dp).toPx() }
-    V4Tema(matiz = matiz, barrasClaras = desplazamiento.value < limite, conLavado = true) {
+    val ventana = with(densidad) { 72.dp.toPx() }
+    val progreso = remember(desplazamiento, limite, ventana) {
+        { ((desplazamiento.value - (limite - ventana)) / ventana).coerceIn(0f, 1f) }
+    }
+    val sobreArte by remember(desplazamiento, limite, ventana) { derivedStateOf { progreso() < 0.5f } }
+    // Fondo neutro del sistema: el color del evento va solo en los acentos (nada de fondos teñidos que se ven sucios).
+    V4Tema(matiz = matiz, barrasClaras = sobreArte, conLavado = false) {
         val c = LocalV4.current
         val tinte = LocalV4Tinte.current
         var altoBarraPx by remember { mutableIntStateOf(0) }
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(desplazamiento)) {
-                V4CabeceraDeArte(event, altoArte, guardado, onVolver, onGuardar, onCompartir)
+                V4CabeceraDeArte(event, altoArte)
 
                 Column(
                     Modifier.fillMaxWidth().v4Solape(64.dp).padding(horizontal = V4Dim.Pad),
@@ -173,6 +186,7 @@ fun V4FichaEvento(
                     when {
                         agotado && avisoVentaProxima != null -> avisoVentaProxima()
                         agotado -> V4Agotado(onEspera)
+                        contenidoSinMapa != null -> V4EligeTuZona(contenidoSinMapa)
                         else -> V4EligeTuLugar(
                             niveles = niveles,
                             hay3D = hay3D,
@@ -211,12 +225,35 @@ fun V4FichaEvento(
                 Spacer(Modifier.height(with(densidad) { altoBarraPx.toDp() } + 16.dp))
             }
 
+            V4EncabezadoDeLaFicha(
+                titulo = event.title,
+                guardado = guardado,
+                progreso = progreso,
+                sobreArte = sobreArte,
+                onVolver = onVolver,
+                onGuardar = onGuardar,
+                onCompartir = onCompartir,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+
+            // Sin mapa no hay «Elegir lugares» que abrir: la barra solo sale cuando ya hay una zona elegida y se puede comprar.
+            val hayBarra = if (contenidoSinMapa != null) compra != null else (!agotado || compra != null)
+            if (hayBarra) {
+                // Velo hasta el borde de abajo: lo que se desplaza no se asoma entre la barra flotante y la barra de gestos.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(with(densidad) { altoBarraPx.toDp() } + 28.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.94f), c.bg))),
+                )
+            }
             V4BarraDeLaFicha(
                 desde = desde,
                 compra = compra,
                 onElegirLugares = onElegirLugares,
                 modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { altoBarraPx = it.height },
-                visible = !agotado || compra != null,
+                visible = hayBarra,
             )
         }
     }
@@ -232,15 +269,8 @@ private fun Modifier.v4Solape(arriba: Dp): Modifier = layout { medible, restricc
 /* ── Arte a sangre ── */
 
 @Composable
-private fun V4CabeceraDeArte(
-    event: CatalogEvent,
-    alto: Dp,
-    guardado: Boolean,
-    onVolver: () -> Unit,
-    onGuardar: () -> Unit,
-    onCompartir: () -> Unit,
-) {
-    val tinte = LocalV4Tinte.current
+private fun V4CabeceraDeArte(event: CatalogEvent, alto: Dp) {
+    val c = LocalV4.current
     Box(Modifier.fillMaxWidth().height(alto)) {
         V4ImagenEvento(
             url = event.image,
@@ -259,35 +289,64 @@ private fun V4CabeceraDeArte(
                 .height(140.dp)
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
         )
-        // Lavado de abajo: el arte se funde con el color del evento.
+        // Lavado de abajo: el arte se funde con el fondo neutro de la pantalla.
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(124.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, tinte.evWash.copy(alpha = 0.6f), tinte.evWash),
-                    ),
-                ),
+                .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.6f), c.bg))),
         )
+    }
+}
+
+/**
+ * Volver, el nombre, guardar y compartir. Sobre el arte son botones de cristal sin fondo; al desplazarse la ficha, el encabezado se
+ * llena con el fondo de la pantalla y el nombre aparece: el contenido nunca pasa por debajo del reloj ni de la señal.
+ */
+@Composable
+private fun V4EncabezadoDeLaFicha(
+    titulo: String,
+    guardado: Boolean,
+    progreso: () -> Float,
+    sobreArte: Boolean,
+    onVolver: () -> Unit,
+    onGuardar: () -> Unit,
+    onCompartir: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalV4.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .drawBehind { drawRect(c.bg, alpha = progreso()) }
+            .statusBarsPadding(),
+    ) {
         Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver, sobreArte = true)
+            V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver, sobreArte = sobreArte)
+            Text(
+                titulo,
+                color = c.tx,
+                style = V4Letra.Strong,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp).graphicsLayer { alpha = progreso() },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 V4BotonIcono(
                     if (guardado) V4Gl.HeartFill else V4Gl.Heart,
                     if (guardado) "Quitar de guardados" else "Guardar el evento",
                     onGuardar,
-                    sobreArte = true,
+                    sobreArte = sobreArte,
                     tinte = if (guardado) Color.hsl(352f, 0.86f, 0.66f) else null,
                 )
-                V4BotonIcono(V4Gl.Export, "Compartir", onCompartir, sobreArte = true)
+                V4BotonIcono(V4Gl.Export, "Compartir", onCompartir, sobreArte = sobreArte)
             }
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).graphicsLayer { alpha = progreso() }.background(c.line))
     }
 }
 
@@ -320,7 +379,7 @@ private fun V4EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(diaYHora(f.inicio), color = if (f.agotada) c.tx3 else c.tx, style = V4Letra.Strong, maxLines = 2)
+                    Text(V4EventoLogica.diaYHora24(f.inicio), color = if (f.agotada) c.tx3 else c.tx, style = V4Letra.Strong, maxLines = 2)
                     val lugar = listOfNotNull(f.recinto, f.ciudad).joinToString(", ")
                     if (lugar.isNotEmpty()) Text(lugar, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val nota = if (f.agotada) "Agotado" else f.marca
@@ -345,7 +404,7 @@ private fun V4CuandoYDonde(
     val fecha = V4EventoLogica.fechaLarga(event.startsAt)
     val hayLugar = event.venueName != null || event.city != null
     if (fecha.isEmpty() && !hayLugar) return
-    V4Tarjeta(radio = V4Dim.RXl) {
+    V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl) {
         if (fecha.isNotEmpty()) {
             V4Fila(
                 titulo = fecha,
@@ -407,27 +466,45 @@ private fun V4EligeTuLugar(
     Column {
         V4Seccion("Elige tu lugar", accion = "Mapa completo", glifoAccion = V4Gl.ArrowsOut, onAccion = onElegirLugares)
         Spacer(Modifier.height(V4Dim.TituloAContenido))
-        V4Tarjeta(radio = V4Dim.RXl) {
-            val altoVista = 196.dp
+        V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl) {
+            // El selector va FUERA del dibujo: nunca tapa el recinto.
+            if (hay3D && vista3D != null) {
+                V4Segmentado(
+                    opciones = listOf("Plano", "3D"),
+                    indice = if (en3D) 1 else 0,
+                    onElegir = { onEn3D(it == 1) },
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp).widthIn(max = 200.dp),
+                )
+            }
+            val altoVista = 220.dp
             Box(Modifier.fillMaxWidth().height(altoVista)) {
-                if (hay3D && en3D && vista3D != null) {
-                    // Con el 3D puesto, el visor trae sus propios controles («Plano · 3D», «Explorar en 3D»).
+                if (vista3D != null) {
+                    // El recinto de verdad: el plano en miniatura (con el color del evento) o el 3D, nunca un dibujo de relleno.
                     vista3D(altoVista)
-                } else {
-                    V4VistaPrevia(onClick = onElegirLugares)
-                    if (hay3D) {
-                        V4Segmentado(
-                            opciones = listOf("Plano", "3D"),
-                            indice = 0,
-                            onElegir = { if (it == 1) onEn3D(true) },
-                            modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
-                            sobreArte = true,
+                    // Con el plano, un toque abre el mapa completo; el 3D se explora ahí mismo con «Explorar en 3D».
+                    if (!(hay3D && en3D)) {
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .clickable(role = Role.Button, onClickLabel = "Ver el mapa y elegir tu lugar", onClick = onElegirLugares),
                         )
                     }
+                } else {
+                    V4VistaPrevia(onClick = onElegirLugares)
                 }
             }
             if (franja.isNotEmpty()) V4FranjaDePrecios(franja, onClick = onElegirLugares)
         }
+    }
+}
+
+/** Sin mapa del recinto: el título y las zonas con su cantidad, en una tarjeta a todo el ancho. */
+@Composable
+private fun V4EligeTuZona(contenido: @Composable ColumnScope.() -> Unit) {
+    Column {
+        V4Seccion("Elige tu zona")
+        Spacer(Modifier.height(V4Dim.TituloAContenido))
+        V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(16.dp), contenido = contenido)
     }
 }
 
@@ -450,26 +527,38 @@ private fun V4VistaPrevia(onClick: () -> Unit) {
     }
 }
 
-/** Un renglón por nivel: su color en el plano, el nombre, el precio final, una barra de cuántos quedan y «39 libres». */
+/**
+ * Un renglón por nivel: su color en el plano, el nombre, el precio final, una barra de cuántos quedan y «39 libres». Hasta tres
+ * niveles caben de frente; con más, se desliza de lado y la cuarta columna asoma con un desvanecido (se ve que hay más).
+ */
 @Composable
 private fun V4FranjaDePrecios(franja: List<V4NivelDePrecio>, onClick: () -> Unit) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
     val unaVista = franja.size <= 3 && !letraGrande()
-    val fila: @Composable (Modifier) -> Unit = { m ->
-        Row(m.height(IntrinsicSize.Min)) {
+    val desplazamiento = rememberScrollState()
+    BoxWithConstraints(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Elegir lugares", onClick = onClick)) {
+        // Con scroll, cada celda mide un poco menos de un tercio: tres completas y la cuarta asomando.
+        val ancho = (maxWidth / 3.4f).coerceAtLeast(124.dp)
+        Row((if (unaVista) Modifier.fillMaxWidth() else Modifier.horizontalScroll(desplazamiento)).height(IntrinsicSize.Min)) {
             franja.forEachIndexed { i, n ->
                 if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 14.dp).background(c.line))
                 V4CeldaDeNivel(
                     n = n,
                     color = colorDeRampa(tinte, n.posicionEnRampa),
-                    modifier = if (unaVista) Modifier.weight(1f) else Modifier.width(140.dp),
+                    modifier = if (unaVista) Modifier.weight(1f) else Modifier.width(ancho),
                 )
             }
         }
-    }
-    Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Elegir lugares", onClick = onClick)) {
-        if (unaVista) fila(Modifier.fillMaxWidth()) else fila(Modifier.horizontalScroll(rememberScrollState()))
+        if (!unaVista && desplazamiento.canScrollForward) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(40.dp)
+                    .fillMaxHeight()
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, c.card))),
+            )
+        }
     }
 }
 
@@ -504,7 +593,7 @@ private fun colorDeRampa(tinte: V4Tinte, posicion: Float): Color {
 @Composable
 private fun V4Agotado(onEspera: () -> Unit) {
     val c = LocalV4.current
-    V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
+    V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
         Text("Agotado", color = c.tx, style = V4Letra.Section)
         Text(
             "Únete a la lista de espera y te avisamos si se libera un boleto.",
@@ -519,7 +608,7 @@ private fun V4Agotado(onEspera: () -> Unit) {
 @Composable
 private fun V4Reventa(onReventa: () -> Unit) {
     val c = LocalV4.current
-    V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
+    V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
         Text("¿Prefieres un boleto de reventa?", color = c.tx, style = V4Letra.Strong)
         Text(
             "Boletos de otros compradores, verificados, con QR nuevo al comprar.",
@@ -544,7 +633,7 @@ private fun V4MasDelEvento(
     val c = LocalV4.current
     val edadLarga = event.ageSummary?.takeIf { it.isNotBlank() && it.length > 26 }
     if (event.artists.isEmpty() && edadLarga == null && event.boxOfficeHours == null && event.supportWhatsapp == null) return
-    V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
+    V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
         var hayAnterior = false
         if (event.artists.isNotEmpty()) {
             Text("Con", color = c.tx3, style = V4Letra.MetaStrong)

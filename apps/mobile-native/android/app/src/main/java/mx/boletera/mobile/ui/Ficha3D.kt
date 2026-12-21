@@ -131,15 +131,29 @@ internal fun MapaConVista3D(
     /** Al abrir el 3D, entrar directo a «Desde tu asiento» con este asiento (el atajo de la pantalla del plano). */
     verAsientoAlAbrir: String? = null,
     alVerAsientoAbierto: () -> Unit = {},
+    /**
+     * La miniatura de la ficha del evento: el plano solo se mira (sin gestos ni botones) y, mientras el 3D carga, el plano ocupa su
+     * lugar: nunca queda un rectángulo negro esperando el primer cuadro del visor.
+     */
+    vistaPrevia: Boolean = false,
 ) {
     if (!hayVista3D(ui, zonas)) {
         MapaSeccion(
             ui = ui, zonas = zonas, ofertaElegidaId = ofertaElegidaId, asientosElegidos = asientosElegidos, enfoque = enfoque,
             maxAsientos = maxAsientos, onElegirZona = onElegirZona, onAsientos = onAsientos, onNecesitaAsientos = onNecesitaAsientos,
-            onReintentarAsientos = onReintentarAsientos, modifier = modifier, alto = alto, aSangre = aSangre, controlesArriba = controlesArriba,
-            estilo = estilo,
+            onReintentarAsientos = onReintentarAsientos, modifier = modifier, alto = alto, aSangre = aSangre || vistaPrevia, controlesArriba = controlesArriba,
+            estilo = estilo, vistaPrevia = vistaPrevia,
         )
         return
+    }
+    // El plano de paso (siempre, no solo en la miniatura): mientras el visor no ha pintado, la persona ve el recinto y no un hueco negro.
+    val planoDePaso: @Composable () -> Unit = {
+        MapaSeccion(
+            ui = ui, zonas = zonas, ofertaElegidaId = ofertaElegidaId, asientosElegidos = asientosElegidos, enfoque = enfoque,
+            maxAsientos = maxAsientos, onElegirZona = onElegirZona, onAsientos = onAsientos, onNecesitaAsientos = onNecesitaAsientos,
+            onReintentarAsientos = onReintentarAsientos, modifier = Modifier, alto = alto, aSangre = true, estilo = estilo,
+            vistaPrevia = true,
+        )
     }
     // Si el 3D no abre o tarda de más, la ficha pasa sola al plano y lo dice: nunca queda un rectángulo negro esperando.
     var caida by remember(evento.id) { mutableStateOf<AvisoDeCaida3D?>(null) }
@@ -158,6 +172,7 @@ internal fun MapaConVista3D(
                 onEstados3D = onEstados3D, gestos = gestos, pausado = pausado,
                 lateral = acostado && alto == null, botonVolver = botonVolver,
                 verAsientoAlAbrir = verAsientoAlAbrir, alVerAsientoAbierto = alVerAsientoAbierto,
+                planoDePaso = planoDePaso,
                 modifier = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize(),
             )
         } else {
@@ -169,9 +184,9 @@ internal fun MapaConVista3D(
                 maxAsientos = maxAsientos, onElegirZona = onElegirZona, onAsientos = onAsientos, onNecesitaAsientos = onNecesitaAsientos,
                 onReintentarAsientos = onReintentarAsientos,
                 modifier = (if (alto == null) Modifier.fillMaxSize() else Modifier).padding(top = reserva),
-                alto = alto?.let { (it - reserva).coerceAtLeast(160.dp) }, aSangre = aSangre,
+                alto = alto?.let { (it - reserva).coerceAtLeast(160.dp) }, aSangre = aSangre || vistaPrevia,
                 controlesArriba = if (acostado) controlesArriba + ALTO_SEGMENTADO_VISTA else controlesArriba,
-                estilo = estilo,
+                estilo = estilo, vistaPrevia = vistaPrevia,
             )
             if (conSegmentado) SegmentadoVista(
                 en3D = false,
@@ -253,6 +268,8 @@ private fun Mapa3D(
     botonVolver: (@Composable () -> Unit)?,
     verAsientoAlAbrir: String?,
     alVerAsientoAbierto: () -> Unit,
+    /** El plano que se ve mientras el visor no ha pintado su primer cuadro (null = solo la tarjeta de carga). */
+    planoDePaso: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val bt = LocalBt.current
@@ -354,7 +371,10 @@ private fun Mapa3D(
     }
     val escena: @Composable (Modifier) -> Unit = { m ->
         Box(m.background(BtTemas.Noche.canvas)) {
+            // `Listo` llega cuando el lienzo ya pintó sus primeros cuadros: hasta entonces el plano tapa la escena, no un hueco negro.
+            val verPlanoDePaso = planoDePaso != null && control.fase !is FaseVisor3D.Listo
             if (datos == null) {
+                if (verPlanoDePaso) Box(Modifier.matchParentSize()) { planoDePaso?.invoke() }
                 AvanceDeCarga3D(paso = 1, alVerPlano = onVerPlano, modifier = Modifier.align(Alignment.Center).padding(Esp.M))
             } else {
                 Visor3D(
@@ -398,6 +418,7 @@ private fun Mapa3D(
                 val ids = asientosElegidos.map { it.id }
                 LaunchedEffect(ids) { control.fijarSeleccion(ids) }
                 LaunchedEffect(ofertaElegidaId) { control.resaltarZona(ofertaElegidaId) }
+                if (verPlanoDePaso) Box(Modifier.matchParentSize()) { planoDePaso?.invoke() }
                 if (control.fase is FaseVisor3D.Cargando) {
                     AvanceDeCarga3D(paso = 2, alVerPlano = onVerPlano, modifier = Modifier.align(Alignment.Center).padding(Esp.M))
                 }

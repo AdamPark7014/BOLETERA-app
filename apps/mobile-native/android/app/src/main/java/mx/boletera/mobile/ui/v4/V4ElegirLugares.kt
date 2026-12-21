@@ -210,7 +210,7 @@ internal fun V4ElegirLugares(
                 val sub = listOfNotNull(
                     event.title.takeIf { it.isNotBlank() },
                     diaLargo(event.startsAt).takeIf { it.isNotEmpty() },
-                    horaDe(event.startsAt).takeIf { it.isNotEmpty() && !grande },
+                    V4EventoLogica.hora24(event.startsAt).takeIf { it.isNotEmpty() && !grande },
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) {
                     Text(sub, color = c.tx3, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))

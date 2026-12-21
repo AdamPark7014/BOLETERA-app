@@ -253,6 +253,11 @@ fun MapaSeccion(
     controlesArriba: Dp = 0.dp,
     /** La piel v4 del plano (fondo, rampa del evento, asientos como teclas); null = el plano de siempre. */
     estilo: EstiloPlano? = null,
+    /**
+     * Vista previa dentro de una página con scroll (la ficha del evento): solo se mira. Sin gestos, sin botones de acercar, sin hoja
+     * ni leyenda; un toque encima lo resuelve quien la pone.
+     */
+    vistaPrevia: Boolean = false,
 ) {
     val lienzo = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize()
     when {
@@ -278,8 +283,9 @@ fun MapaSeccion(
                 aSangre = aSangre,
                 controlesArriba = controlesArriba,
                 estilo = estilo,
+                vistaPrevia = vistaPrevia,
             )
-            if (!aSangre) LeyendaMapa(
+            if (!aSangre && !vistaPrevia) LeyendaMapa(
                 zonas.tramos, zonas.hayAgotadas, ui.mapa.tieneAsientos,
                 nombresPorTramo = nombresDeTramos(zonas),
                 // Acostado en un teléfono no hay alto para una pista: el mapa y la tarjeta ya lo dicen todo (A6-MAPA-04, A6-MAPA-06).
@@ -309,6 +315,7 @@ private fun ColumnScope.MapaLienzo(
     aSangre: Boolean = false,
     controlesArriba: Dp = 0.dp,
     estilo: EstiloPlano? = null,
+    vistaPrevia: Boolean = false,
 ) {
     val densidad = LocalDensity.current
     val d = densidad.density
@@ -445,11 +452,13 @@ private fun ColumnScope.MapaLienzo(
         Canvas(
             Modifier
                 .fillMaxSize()
-                .pointerInput(control) {
-                    gestosDelMapa(
-                        control = control,
-                        alTocar = ::tocar,
-                    )
+                .pointerInput(control, vistaPrevia) {
+                    if (!vistaPrevia) {
+                        gestosDelMapa(
+                            control = control,
+                            alTocar = ::tocar,
+                        )
+                    }
                 }
                 .layout { medible, restricciones ->
                     val p = medible.measure(restricciones)
@@ -523,11 +532,11 @@ private fun ColumnScope.MapaLienzo(
 
         // Los controles flotan dentro del plano (MAPA-A4-01): la barra de compra de la página ya no los tapa. Acercar y
         // alejar, en la esquina de arriba a la derecha; «Ver todo» solo cuando hay algo que volver a ver (con zoom).
-        Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini).padding(top = controlesArriba), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+        if (!vistaPrevia) Column(Modifier.align(Alignment.TopEnd).padding(Esp.Mini).padding(top = controlesArriba), verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
             BotonMapa(Ph.Plus, "Acercar el mapa", { control.acercar(1.8f) }, estilo = estilo)
             BotonMapa(Ph.Minus, "Alejar el mapa", { control.acercar(1f / 1.8f) }, estilo = estilo)
         }
-        if (!control.enEncuadre) {
+        if (!vistaPrevia && !control.enEncuadre) {
             ChipVerTodo(
                 Ph.ArrowsOut,
                 onClick = { pastilla = null; control.verTodo() },
@@ -546,7 +555,7 @@ private fun ColumnScope.MapaLienzo(
     val p = pastilla
     // A sangre, la hoja de las zonas que se pueden comprar es la de la ficha (con cantidad y botón); aquí solo salen los
     // avisos: zona agotada o sin venta, un asiento tocado y los mensajes («Máximo 8 asientos», «Cargando…»).
-    if (p != null && p.zona in zs.indices && (!aSangre || !zs[p.zona].elegible || p.asiento >= 0 || p.mensaje != null)) {
+    if (!vistaPrevia && p != null && p.zona in zs.indices && (!aSangre || !zs[p.zona].elegible || p.asiento >= 0 || p.mensaje != null)) {
         val zona = zs[p.zona]
         key(p.zona, p.asiento) {
             HojaDeZona(

@@ -101,7 +101,11 @@ import mx.boletera.mobile.ui.mapa.asientosDeZona
 import mx.boletera.mobile.ui.mapa.construirZonas
 import mx.boletera.mobile.ui.mapa.resumenDeAsientos
 import mx.boletera.mobile.ui.visor3d.GestosVisor3D
+import mx.boletera.mobile.ui.mapa.CapaPlano
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.LocalV4Tinte
 import mx.boletera.mobile.ui.v4.V4Compra
+import mx.boletera.mobile.ui.v4.v4EstiloPlano
 import mx.boletera.mobile.ui.v4.V4ElegirLugares
 import mx.boletera.mobile.ui.v4.V4FichaEvento
 import mx.boletera.mobile.ui.comun.Ph
@@ -283,6 +287,37 @@ fun EventDetailScreen(
         )
     }
 
+    // Zonas y boletos: lo que se elige antes de comprar. Lo usan la lista de siempre y la ficha v4 de los eventos sin mapa.
+    val seccionesDeCompra: @Composable ColumnScope.((@Composable () -> Unit)?) -> Unit = { slotMapa ->
+        SeccionZonas(
+            niveles = niveles,
+            seleccionada = offer,
+            abiertos = abiertos,
+            edadEvento = event.eventMinAge ?: 0,
+            onAbrir = { n -> abiertos = if (n in abiertos) abiertos - n else abiertos + n },
+            onElegir = elegirDeLista,
+            mapa = slotMapa,
+            hayMapa = mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA,
+        )
+        if (offer != null) Spacer(Modifier.height(Esp.L))
+        if (offer != null) SeccionBoletos(
+            oferta = offer,
+            cantidad = qty,
+            tope = tope,
+            onCantidad = { qty = it.coerceIn(1, tope) },
+            mejorLugar = mejorLugar,
+            onModo = { mejorLugar = it },
+            codigo = code,
+            onCodigo = { code = it },
+            pideCodigo = pideCodigo,
+            asientos = asientos,
+            hayAsientosEnMapa = zonasMapa?.zonas?.any { it.elegible && it.seccion.tieneAsientos } == true,
+            onQuitarAsiento = { a -> asientos = asientos.filter { it.id != a.id } },
+            onQuitarTodos = { asientos = emptyList() },
+        )
+        
+    }
+
     val zonas: @Composable ColumnScope.(Dp?) -> Unit = { altoMapa ->
         val slotMapa: (@Composable () -> Unit)? = if (altoMapa != null) {
             @Composable { mapaEnLista(altoMapa) }
@@ -295,32 +330,7 @@ fun EventDetailScreen(
                 event.offers.firstOrNull()?.let(onEspera) ?: onEspera(OfferCard("", "General", null, 0.0, 0.0, 0, false))
             })
         } else {
-            SeccionZonas(
-                niveles = niveles,
-                seleccionada = offer,
-                abiertos = abiertos,
-                edadEvento = event.eventMinAge ?: 0,
-                onAbrir = { n -> abiertos = if (n in abiertos) abiertos - n else abiertos + n },
-                onElegir = elegirDeLista,
-                mapa = slotMapa,
-                hayMapa = mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA,
-            )
-            if (offer != null) Spacer(Modifier.height(Esp.L))
-            if (offer != null) SeccionBoletos(
-                oferta = offer,
-                cantidad = qty,
-                tope = tope,
-                onCantidad = { qty = it.coerceIn(1, tope) },
-                mejorLugar = mejorLugar,
-                onModo = { mejorLugar = it },
-                codigo = code,
-                onCodigo = { code = it },
-                pideCodigo = pideCodigo,
-                asientos = asientos,
-                hayAsientosEnMapa = zonasMapa?.zonas?.any { it.elegible && it.seccion.tieneAsientos } == true,
-                onQuitarAsiento = { a -> asientos = asientos.filter { it.id != a.id } },
-                onQuitarTodos = { asientos = emptyList() },
-            )
+            seccionesDeCompra(slotMapa)
         }
         // La reventa es la segunda opción, no compite con el botón de compra: tarjeta con contorno.
         if (event.allowResale) {
@@ -507,8 +517,10 @@ fun EventDetailScreen(
         }
         // Una columna (teléfono y tableta vertical) con el mapa a la vista o el evento agotado: la ficha con el diseño v4. Los
         // demás arreglos (dos paneles, teléfono acostado, evento sin mapa) conservan el diseño anterior hasta su turno.
-        val vistaV4 = (mapaALaVista || agotado) && !panelMapa && !telefonoAcostadoConMapa &&
-            !(dosColumnas && !(mapaALaVista && tabletaVertical)) && !(mapaALaVista && verMapa)
+        // Un evento sin mapa de recinto (teléfono vertical) también va con la ficha v4: sus zonas y su cantidad entran en «Elige tu zona».
+        val sinMapaV4 = !mapaALaVista && !agotado && !dosColumnas
+        val vistaV4 = sinMapaV4 || ((mapaALaVista || agotado) && !panelMapa && !telefonoAcostadoConMapa &&
+            !(dosColumnas && !(mapaALaVista && tabletaVertical)) && !(mapaALaVista && verMapa))
         if (vistaV4) {
             val ahoraFicha = remember { System.currentTimeMillis() }
             val compraV4 = if (!agotado && offer != null) {
@@ -530,7 +542,7 @@ fun EventDetailScreen(
                 )
             } else null
             val seguirRecinto: (@Composable () -> Unit)? = if (event.venueSlug != null && event.venueName != null) {
-                { BotonSeguir(TipoSeguido.RECINTO, rememberIdDeRecinto(event.venueSlug, event.venueId), event.venueName) }
+                { BotonSeguir(TipoSeguido.RECINTO, rememberIdDeRecinto(event.venueSlug, event.venueId), event.venueName, v4 = true) }
             } else null
             val avisoVenta: (@Composable () -> Unit)? = if (agotado && ventaProxima != null) {
                 { AvisoDeVentaProxima(eventId = event.id, cuando = ventaProxima) }
@@ -568,11 +580,16 @@ fun EventDetailScreen(
                 hay3D = hay3D,
                 en3D = vista3D,
                 onEn3D = { elegida3D = it },
-                vista3D = if (hay3D) {
+                // La miniatura de «Elige tu lugar» es el recinto de verdad (el plano con el color del evento o el 3D), no un dibujo de relleno.
+                vista3D = if (mapaUi != null && mapaUi.fase != FaseMapa.SIN_MAPA) {
                     { alto ->
+                        val c4 = LocalV4.current
+                        val t4 = LocalV4Tinte.current
+                        val estiloFicha = remember(c4, t4) { v4EstiloPlano(c4, t4, CapaPlano.PRECIO) }
+                        val zonasFicha = remember(mapaUi.mapa, event.offers, estiloFicha) { mapaUi.mapa?.let { construirZonas(it, event.offers, estiloFicha) } }
                         MapaConVista3D(
-                            ui = mapaUi ?: MapaUi.SinMapa,
-                            zonas = zonasMapa,
+                            ui = mapaUi,
+                            zonas = zonasFicha,
                             evento = event,
                             ofertaElegidaId = offer?.id,
                             asientosElegidos = asientos,
@@ -588,11 +605,15 @@ fun EventDetailScreen(
                             alto = alto,
                             // Dentro de la página con scroll: el 3D no estorba al desplazarte hasta que tocas «Explorar en 3D».
                             gestos = GestosVisor3D.TOCAR_PARA_EXPLORAR,
+                            estilo = estiloFicha,
+                            conSegmentado = false,
+                            vistaPrevia = true,
                         )
                     }
                 } else null,
                 avisoVentaProxima = avisoVenta,
                 seguirRecinto = seguirRecinto,
+                contenidoSinMapa = if (sinMapaV4) ({ seccionesDeCompra(null) }) else null,
             )
         }
         if (!vistaV4) ContenidoCentrado {
