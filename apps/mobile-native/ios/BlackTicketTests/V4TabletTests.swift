@@ -44,4 +44,40 @@ final class V4TabletTests: XCTestCase {
         XCTAssertEqual(396 + V4DisposicionInicio.dosPaneles(acostado: true).altoExtraDelHeroe, 358)
         XCTAssertEqual(V4DisposicionInicio.columnaDeTableta, 704)
     }
+
+    // MARK: Ficha del evento (maqueta 91)
+
+    func testLaFichaSeRepartePorElPanel() {
+        // Teléfono vertical: la ficha con el cartel a sangre de siempre.
+        XCTAssertNil(V4EventoDisposicion.para(ancho: 390, alto: 844))
+        XCTAssertNil(V4EventoDisposicion.para(ancho: 430, alto: 932))
+        // Tableta vertical (820 − riel): una sola columna.
+        XCTAssertEqual(V4EventoDisposicion.para(ancho: 700, alto: 1180), .tabletaVertical)
+        // Tableta horizontal (1180 − riel) y teléfono acostado (844 − riel).
+        XCTAssertEqual(V4EventoDisposicion.para(ancho: 1060, alto: 820), .tabletaHorizontal)
+        XCTAssertEqual(V4EventoDisposicion.para(ancho: 740, alto: 390), .telefonoAcostado)
+        XCTAssertEqual(V4EventoDisposicion.para(ancho: 640, alto: 430), .telefonoAcostado)
+        XCTAssertNil(V4EventoDisposicion.para(ancho: 0, alto: 0))
+    }
+
+    func testLaColumnaDeDatosTieneUnAnchoRazonable() {
+        let tableta: CGFloat = V4EventoDisposicion.anchoDeDatos(.tabletaHorizontal, ancho: 1060)
+        XCTAssertGreaterThanOrEqual(tableta, 380)
+        XCTAssertLessThanOrEqual(tableta, 480)
+        let acostado: CGFloat = V4EventoDisposicion.anchoDeDatos(.telefonoAcostado, ancho: 740)
+        // Cartel + datos caben en el panel con sus márgenes.
+        let cartel: CGFloat = V4EventoDisposicion.anchoDelCartel(ancho: 740)
+        XCTAssertLessThanOrEqual(cartel + acostado + 2 * V4Espacio.margen + V4Espacio.s5, 740)
+        XCTAssertGreaterThan(acostado, 380)
+        XCTAssertEqual(V4EventoDisposicion.anchoDeDatos(.tabletaVertical, ancho: 700), 700)
+    }
+
+    func testLaEscenaDelRecintoLlenaSuTarjetaSinPasarseDeLaPantalla() {
+        let horizontal: CGFloat = V4EventoDisposicion.altoDeLaEscena(alto: 820, vertical: false)
+        XCTAssertEqual(horizontal, 520)
+        XCTAssertLessThan(horizontal, 820)
+        let vertical: CGFloat = V4EventoDisposicion.altoDeLaEscena(alto: 1180, vertical: true)
+        XCTAssertGreaterThanOrEqual(vertical, 260)
+        XCTAssertLessThanOrEqual(vertical, 460)
+    }
 }

@@ -15,6 +15,8 @@ struct EventoDetalleView: View {
     @State private var conHeroe = false
     /// El arte ya salió de la pantalla: los botones de arriba van sobre la franja clara (blancos con ícono de tinta), no de vidrio.
     @State private var plegada = false
+    /// Tableta o teléfono acostado (v4, pantalla 91): la ficha trae sus propios botones de arriba, así que la barra del sistema se oculta.
+    @State private var conTabletaV4 = false
     @Environment(\.dismiss) private var cerrar
 
     /// `ofertaSugerida` y `cantidadSugerida` vienen del aviso de la lista de espera: la ficha abre con esa zona y esos
@@ -28,21 +30,21 @@ struct EventoDetalleView: View {
     var body: some View {
         contenido
             // Teléfono vertical (sistema v4): el fondo es el de Marfil o Noche del v4; el resto de las pantallas conserva el suyo.
-            .background((conHeroe ? piel.v4.bg : piel.fondo).ignoresSafeArea())
+            .background(((conHeroe || conTabletaV4) ? piel.v4.bg : piel.fondo).ignoresSafeArea())
             // El detalle va a pantalla completa: sin la barra de pestañas, la barra de compra queda sola abajo (COMP-02).
             .ocultaBarraInferior()
             .navigationTitle(modelo.evento?.title ?? "Evento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(piel.fondo, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar(conHeroe ? .hidden : .visible, for: .navigationBar)
+            .toolbar((conHeroe || conTabletaV4) ? .hidden : .visible, for: .navigationBar)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     botonAsistente
                     botonCompartir
                 }
             }
-            .background { if conHeroe { HabilitarGestoDeVolver() } }
+            .background { if conHeroe || conTabletaV4 { HabilitarGestoDeVolver() } }
             .overlay(alignment: .top) {
                 if conHeroe, let evento = modelo.evento {
                     V4EventoBarraSuperior(
@@ -88,6 +90,9 @@ struct EventoDetalleView: View {
                 modelo: modelo, evento: evento,
                 alHeroe: { (activo: Bool) in conHeroe = activo },
                 alPlegar: { (valor: Bool) in plegada = valor },
+                alTableta: { (activo: Bool) in conTabletaV4 = activo },
+                alVolver: { cerrar() },
+                alAsistente: { verAsistente = true },
                 conAsistente: asistenteActivo
             )
         }
@@ -157,6 +162,11 @@ struct EventoContenido: View {
     var alHeroe: (Bool) -> Void = { _ in }
     /// Avisa cuándo el arte sale de la pantalla (y la franja clara toma su lugar) y cuándo vuelve.
     var alPlegar: (Bool) -> Void = { _ in }
+    /// Avisa cuándo la ficha se dibuja en tableta o con el teléfono acostado (v4): ella oculta la barra de navegación y pone sus botones.
+    var alTableta: (Bool) -> Void = { _ in }
+    /// «Volver» y «Preguntar sobre este evento» de los botones de arriba que la ficha de tableta lleva dentro.
+    var alVolver: () -> Void = {}
+    var alAsistente: () -> Void = {}
     /// El asistente está encendido: hay un botón de vidrio más a la derecha (el título de la franja le deja su lugar).
     var conAsistente = false
     @State private var espera: EsperaPeticion?
@@ -223,6 +233,7 @@ struct EventoContenido: View {
     /// taparían el mapa, así que ahí se queda la barra de navegación del sistema.
     private var usaHeroe: Bool {
         guard piel.v2, medida.width > 0, medida.width < Adaptable.corteMedia else { return false }
+        if disposicionV4 != nil { return false }
         if conPanelDeMapa || columnasSinMapa { return false }
         if mapaALaVista && disposicion.modo == .columnaLetraGrande { return false }
         return true
@@ -257,7 +268,9 @@ struct EventoContenido: View {
 
     var body: some View {
         Group {
-            if conPanelDeMapa {
+            if let disposicion = disposicionV4 {
+                fichaV4(disposicion)
+            } else if conPanelDeMapa {
                 dosPaneles
             } else if columnasSinMapa {
                 dosColumnasSinMapa
@@ -276,6 +289,7 @@ struct EventoContenido: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: usaHeroe, initial: true) { _, activo in alHeroe(activo) }
+        .onChange(of: disposicionV4 != nil, initial: true) { _, activo in alTableta(activo) }
         .onChange(of: heroeFuera, initial: true) { _, fuera in alPlegar(fuera) }
         // Con el arte arriba, la hora y la batería van CLARAS (el arte es oscuro); al plegarse la franja es del color de la pantalla y
         // vuelven a la tinta. En Noche ya son claras. Con el mapa a pantalla completa abierto no se fuerza nada.
@@ -486,6 +500,197 @@ struct EventoContenido: View {
         .animation(sinMovimiento ? nil : .easeOut(duration: 0.18), value: heroeFuera)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    // MARK: Tableta y teléfono acostado (v4, pantalla 91)
+
+    /// La ficha en tableta o con el teléfono acostado, en el sistema v4 (maquetas 91): `nil` en el teléfono vertical, con letra grande
+    /// o sin el sistema v2 (ahí siguen la columna y los paneles de siempre).
+    private var disposicionV4: V4EventoDisposicion? {
+        guard piel.v2, !Adaptable.esLetraGrande(tamanoLetra) else { return nil }
+        return V4EventoDisposicion.para(ancho: medida.width, alto: medida.height)
+    }
+
+    /// «Elegir lugares»: abre el mapa a pantalla completa (donde se eligen zona y asientos); si el mapa todavía no cargó o el recinto no
+    /// tiene, lleva a la lista de zonas.
+    private func elegirLugaresV4() {
+        if puedeAbrirMapaCompleto {
+            mapaCompleto = true
+        } else {
+            pulsoElegirBoletos += 1
+        }
+    }
+
+    @ViewBuilder
+    private func fichaV4(_ disposicion: V4EventoDisposicion) -> some View {
+        Group {
+            switch disposicion {
+            case .tabletaVertical:
+                columnaTabletaV4
+            case .tabletaHorizontal, .telefonoAcostado:
+                panelesV4(disposicion)
+            }
+        }
+        .environment(\.v4Tinte, V4Tinte(evento: evento, oscuro: piel.v4.oscuro))
+        .background(piel.v4.bg.ignoresSafeArea())
+    }
+
+    /// Los avisos entre cuándo y dónde y el recinto (cambio de fecha, información de respaldo, fila virtual): los mismos del teléfono.
+    @ViewBuilder
+    private var avisosV4: some View {
+        if hayAvisosDeLaFicha {
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                EventoAvisoDeCambio(evento: evento)
+                if let aviso = modelo.avisoRefresco {
+                    BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
+                }
+                EventoFilaView(modelo: modelo)
+            }
+        }
+    }
+
+    /// Las zonas con su precio y lo que sigue de la ficha (datos, artistas, reventa): lo mismo que en el teléfono, en la columna de datos.
+    @ViewBuilder
+    private var zonasYRestoV4: some View {
+        if mapaALaVista {
+            EventoZonasView(
+                modelo: modelo, evento: evento, altoMapa: nil, mapaAparte: true,
+                pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
+            )
+            .id(Self.idDeLasZonas)
+        } else if puedeElegir {
+            EventoZonasView(
+                modelo: modelo, evento: evento, altoMapa: altoDelMapa, conTarjetaDelMapa: false,
+                pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
+            )
+            .id(Self.idDeLasZonas)
+        }
+        EventoDatos(evento: evento, parte: .resto)
+        EventoArtistas(artistas: evento.artists)
+        EventoReventa(evento: evento)
+    }
+
+    /// Tableta horizontal y teléfono acostado: a la izquierda el recinto (tableta) o el cartel (teléfono); a la derecha, los botones, el
+    /// título, cuándo y dónde, las zonas y la barra de compra.
+    private func panelesV4(_ disposicion: V4EventoDisposicion) -> some View {
+        let acostado: Bool = disposicion == .telefonoAcostado
+        let derecha: CGFloat = V4EventoDisposicion.anchoDeDatos(disposicion, ancho: medida.width)
+        let anchoCartel: CGFloat = V4EventoDisposicion.anchoDelCartel(ancho: medida.width)
+        let altoEscena: CGFloat = V4EventoDisposicion.altoDeLaEscena(alto: medida.height, vertical: false)
+        let conRecinto: Bool = !acostado && mapaALaVista
+        return HStack(alignment: .top, spacing: V4Espacio.s5) {
+            Group {
+                if conRecinto {
+                    ScrollView {
+                        V4EventoRecinto(
+                            modelo: modelo, evento: evento,
+                            alAbrirMapa: { if puedeAbrirMapaCompleto { mapaCompleto = true } },
+                            altoEscena: altoEscena
+                        )
+                        .padding(.bottom, V4Espacio.s4)
+                    }
+                    .scrollIndicators(.hidden)
+                    .frame(maxWidth: .infinity)
+                } else {
+                    V4EventoCartelLateral(evento: evento, ancho: anchoCartel)
+                        .overlay(alignment: .topLeading) {
+                            if acostado {
+                                V4EventoBarraSuperior(
+                                    evento: evento, conAsistente: false, conAcciones: false, margen: V4Espacio.s2,
+                                    alVolver: alVolver, alAsistente: alAsistente
+                                )
+                                .padding(.top, V4Espacio.s2)
+                            }
+                        }
+                        .frame(width: acostado ? anchoCartel : nil)
+                        .frame(maxWidth: acostado ? nil : CGFloat.infinity)
+                        .padding(.bottom, V4Espacio.s4)
+                }
+            }
+            VStack(spacing: 0) {
+                V4EventoBarraSuperior(
+                    evento: evento, conAsistente: conAsistente, plegada: true, conVolver: !acostado, margen: 0,
+                    alVolver: alVolver, alAsistente: alAsistente
+                )
+                ScrollViewReader { (lector: ScrollViewProxy) in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                            V4EventoTitular(
+                                evento: evento,
+                                miniatura: conRecinto ? CGSize(width: 88, height: 118) : nil,
+                                rol: V4Rol.titulo
+                            )
+                            V4EventoInfo(evento: evento)
+                            avisosV4
+                            zonasYRestoV4
+                        }
+                        .padding(.top, V4Espacio.s3)
+                        .padding(.bottom, V4Espacio.s6)
+                    }
+                    .scrollIndicators(.hidden)
+                    .onChange(of: pulsoElegirBoletos) { _, _ in
+                        traerAlMapa(lector, destino: Self.idDeLasZonas, ancla: .top)
+                    }
+                }
+                V4EventoBarraAccion(modelo: modelo, evento: evento, alElegirLugares: { elegirLugaresV4() })
+                    .padding(.horizontal, -V4Espacio.s4)
+            }
+            .frame(width: derecha)
+        }
+        .padding(.horizontal, V4Espacio.margen)
+        .padding(.top, V4Espacio.s2)
+    }
+
+    /// Tableta vertical: una sola columna centrada (la banda con el cartel, el título con los botones, cuándo y dónde, el recinto y las
+    /// zonas), con la barra de compra abajo.
+    private var columnaTabletaV4: some View {
+        let ancho: CGFloat = min(medida.width, 840)
+        let botones: CGFloat = CGFloat(conAsistente ? 3 : 2) * V4Espacio.toque + CGFloat(conAsistente ? 2 : 1) * V4Espacio.s1
+        return VStack(spacing: 0) {
+            ScrollViewReader { (lector: ScrollViewProxy) in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                        V4EventoBanda(evento: evento, ancho: ancho)
+                            .overlay(alignment: .topLeading) {
+                                V4EventoBarraSuperior(
+                                    evento: evento, conAsistente: false, conAcciones: false, margen: V4Espacio.s3,
+                                    alVolver: alVolver, alAsistente: alAsistente
+                                )
+                                .padding(.top, V4Espacio.s3)
+                            }
+                        HStack(alignment: .top, spacing: V4Espacio.s3) {
+                            V4EventoTitular(evento: evento, rol: V4Rol.display)
+                            V4EventoBarraSuperior(
+                                evento: evento, conAsistente: conAsistente, plegada: true, conVolver: false, margen: 0,
+                                alVolver: alVolver, alAsistente: alAsistente
+                            )
+                            .frame(width: botones)
+                        }
+                        V4EventoInfo(evento: evento)
+                        avisosV4
+                        if mapaALaVista {
+                            V4EventoRecinto(
+                                modelo: modelo, evento: evento,
+                                alAbrirMapa: { if puedeAbrirMapaCompleto { mapaCompleto = true } },
+                                altoEscena: V4EventoDisposicion.altoDeLaEscena(alto: medida.height, vertical: true)
+                            )
+                        }
+                        zonasYRestoV4
+                    }
+                    .padding(.horizontal, V4Espacio.margen)
+                    .padding(.top, V4Espacio.s2)
+                    .padding(.bottom, V4Espacio.s6)
+                    .frame(maxWidth: ancho)
+                    .frame(maxWidth: .infinity)
+                }
+                .scrollIndicators(.hidden)
+                .onChange(of: pulsoElegirBoletos) { _, _ in
+                    traerAlMapa(lector, destino: Self.idDeLasZonas, ancla: .top)
+                }
+            }
+            V4EventoBarraAccion(modelo: modelo, evento: evento, alElegirLugares: { elegirLugaresV4() })
+                .frame(maxWidth: ancho)
+        }
     }
 
     // MARK: Una columna con letra grande

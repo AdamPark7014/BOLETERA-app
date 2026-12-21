@@ -52,22 +52,28 @@ struct V4EventoBarraSuperior: View {
     let conAsistente: Bool
     /// El arte ya salió de la pantalla: los botones van sobre la franja clara y no sobre el arte.
     var plegada = false
+    /// Tableta y teléfono acostado: «Volver» y los botones de la derecha pueden ir en sitios distintos de la pantalla.
+    var conVolver = true
+    var conAcciones = true
+    var margen: CGFloat = V4Espacio.s2
     let alVolver: () -> Void
     let alAsistente: () -> Void
 
     var body: some View {
         let guardado: Bool = GuardadosModelo.compartido.estaGuardado(evento.id)
         HStack(spacing: V4Espacio.s1) {
-            Button {
-                Haptica.toque(.light)
-                alVolver()
-            } label: {
-                V4CaraRedonda(glifo: "caret-left", peso: .negrita, sobreBarra: plegada)
+            if conVolver {
+                Button {
+                    Haptica.toque(.light)
+                    alVolver()
+                } label: {
+                    V4CaraRedonda(glifo: "caret-left", peso: .negrita, sobreBarra: plegada)
+                }
+                .buttonStyle(V4EstiloPulsado())
+                .accessibilityLabel("Volver")
             }
-            .buttonStyle(V4EstiloPulsado())
-            .accessibilityLabel("Volver")
             Spacer(minLength: 0)
-            if conAsistente {
+            if conAcciones && conAsistente {
                 Button {
                     Haptica.toque(.light)
                     alAsistente()
@@ -77,26 +83,28 @@ struct V4EventoBarraSuperior: View {
                 .buttonStyle(V4EstiloPulsado())
                 .accessibilityLabel("Preguntar sobre este evento")
             }
-            Button {
-                Haptica.toque(.light)
-                GuardadosModelo.compartido.alternar(evento.id, api: sesion.comprador)
-            } label: {
-                V4CaraRedonda(glifo: "heart", peso: guardado ? .relleno : .regular, activo: guardado, sobreBarra: plegada)
+            if conAcciones {
+                Button {
+                    Haptica.toque(.light)
+                    GuardadosModelo.compartido.alternar(evento.id, api: sesion.comprador)
+                } label: {
+                    V4CaraRedonda(glifo: "heart", peso: guardado ? .relleno : .regular, activo: guardado, sobreBarra: plegada)
+                }
+                .buttonStyle(V4EstiloPulsado())
+                .accessibilityLabel(guardado ? "Quitar de guardados" : "Guardar evento")
+                .accessibilityIdentifier(guardado ? "guardados.quitar" : "guardados.guardar")
+                ShareLink(
+                    item: Configuracion.urlEvento(slug: evento.slug),
+                    subject: Text(evento.title),
+                    message: Text(CompraEnlaces.textoCompartir(evento))
+                ) {
+                    V4CaraRedonda(glifo: "export", sobreBarra: plegada)
+                }
+                .buttonStyle(V4EstiloPulsado())
+                .accessibilityLabel("Compartir evento")
             }
-            .buttonStyle(V4EstiloPulsado())
-            .accessibilityLabel(guardado ? "Quitar de guardados" : "Guardar evento")
-            .accessibilityIdentifier(guardado ? "guardados.quitar" : "guardados.guardar")
-            ShareLink(
-                item: Configuracion.urlEvento(slug: evento.slug),
-                subject: Text(evento.title),
-                message: Text(CompraEnlaces.textoCompartir(evento))
-            ) {
-                V4CaraRedonda(glifo: "export", sobreBarra: plegada)
-            }
-            .buttonStyle(V4EstiloPulsado())
-            .accessibilityLabel("Compartir evento")
         }
-        .padding(.horizontal, V4Espacio.s2)
+        .padding(.horizontal, margen)
     }
 }
 
@@ -126,7 +134,7 @@ struct V4EventoCabecera: View {
                 .clipped()
                 .padding(.top, -superior)
             VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                chips(tinte, c)
+                V4EventoChips(evento: evento, tinte: tinte)
                 Text(partes.principal)
                     .v4(.display)
                     .foregroundStyle(c.tx)
@@ -142,9 +150,7 @@ struct V4EventoCabecera: View {
                         .lineLimit(2)
                         .accessibilityHidden(true)
                 }
-                if let texto = evento.artwork?.creditoVisible {
-                    credito(texto, c)
-                }
+                V4EventoCredito(evento: evento)
             }
             .padding(.horizontal, V4Espacio.margen)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,6 +173,19 @@ struct V4EventoCabecera: View {
                 ],
                 startPoint: .top, endPoint: .bottom)
         }
+    }
+}
+
+// MARK: Chips y crédito del evento
+
+/// La categoría (con el color y el glifo de su módulo), el género y la edad, en chips que se acomodan en varias líneas.
+struct V4EventoChips: View {
+    @Environment(\.piel) private var piel
+    let evento: EventoCatalogo
+    let tinte: V4Tinte
+
+    var body: some View {
+        chips(tinte, piel.v4)
     }
 
     @ViewBuilder
@@ -219,8 +238,19 @@ struct V4EventoCabecera: View {
             .overlay(Capsule(style: .continuous).strokeBorder(c.line2, lineWidth: 1))
             .fixedSize(horizontal: true, vertical: false)
     }
+}
 
-    /// El crédito de la foto, obligatorio cuando la licencia lo pide (CC BY): 13 pt, con enlace a la página de la foto si la hay.
+/// El crédito de la foto, obligatorio cuando la licencia lo pide (CC BY): 13 pt, con enlace a la página de la foto si la hay.
+struct V4EventoCredito: View {
+    @Environment(\.piel) private var piel
+    let evento: EventoCatalogo
+
+    var body: some View {
+        if let texto = evento.artwork?.creditoVisible {
+            credito(texto, piel.v4)
+        }
+    }
+
     @ViewBuilder
     private func credito(_ texto: String, _ c: V4Colores) -> some View {
         if let enlace = evento.artwork?.enlaceDelCredito {
@@ -423,7 +453,8 @@ struct V4EventoRecinto: View {
     let evento: EventoCatalogo
     let alAbrirMapa: () -> Void
 
-    private let altoEscena: CGFloat = 168
+    /// Alto de la escena: 168 pt en el teléfono; en tableta crece para que el recinto llene su tarjeta.
+    var altoEscena: CGFloat = 168
 
     var body: some View {
         let c: V4Colores = piel.v4
