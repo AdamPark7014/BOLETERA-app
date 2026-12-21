@@ -33,13 +33,13 @@ export class SeasonService {
     // Auditoría 19-12-2026: `create` no cotejaba nada (sí `update`): un abono podía
     // incluir funciones o un recinto de otra organización y venderlas.
     const eventIds = data.eventIds === undefined ? undefined : readEventIds(data.eventIds);
+    const startsAt = readInstant(data.startsAt, 'Abono desde');
+    const endsAt = readInstant(data.endsAt, 'Abono hasta');
+    if (endsAt.getTime() <= startsAt.getTime()) {
+      throw new BadRequestException('El abono termina antes de empezar');
+    }
     if (eventIds && eventIds.length > 0) {
-      const found = await this.prisma.event.count({
-        where: { organizationId: orgId, id: { in: eventIds } },
-      });
-      if (found !== eventIds.length) {
-        throw new BadRequestException('Hay una función que no es de esta organización');
-      }
+      await this.assertFuncionesDelAbono(orgId, eventIds, startsAt, endsAt);
     }
     if (data.venueId) {
       const venue = await this.prisma.venue.findFirst({
@@ -56,8 +56,8 @@ export class SeasonService {
         slug: data.slug,
         description: data.description,
         seasonLabel: data.seasonLabel,
-        startsAt: new Date(data.startsAt),
-        endsAt: new Date(data.endsAt),
+        startsAt,
+        endsAt,
         price: data.price,
         maxQuantity: data.maxQuantity ?? 100,
         events: eventIds?.length ? { create: eventIds.map((eventId) => ({ eventId })) } : undefined,
@@ -73,6 +73,37 @@ export class SeasonService {
     });
 
     return pass;
+  }
+
+  /**
+   * Las funciones de un abono son de la organización y caen dentro de su vigencia: una función fuera de las fechas
+   * del abono se vendería como parte de él sin poder usarse (o se usaría fuera de temporada).
+   */
+  private async assertFuncionesDelAbono(
+    orgId: string,
+    eventIds: string[],
+    startsAt: Date,
+    endsAt: Date
+  ) {
+    const events = await this.prisma.event.findMany({
+      where: { organizationId: orgId, id: { in: eventIds } },
+      select: { id: true, title: true, startsAt: true },
+    });
+    if (events.length !== eventIds.length) {
+      throw new BadRequestException('Hay una función que no es de esta organización');
+    }
+    const fuera = events.filter(
+      (e) => e.startsAt.getTime() < startsAt.getTime() || e.startsAt.getTime() > endsAt.getTime()
+    );
+    if (fuera.length > 0) {
+      const nombres = fuera
+        .slice(0, 3)
+        .map((e) => e.title)
+        .join(', ');
+      throw new BadRequestException(
+        `Hay ${fuera.length === 1 ? 'una función' : `${fuera.length} funciones`} fuera de la vigencia del abono (${nombres}${fuera.length > 3 ? ' y más' : ''}). Ajusta la vigencia o quita ${fuera.length === 1 ? 'esa función' : 'esas funciones'}.`
+      );
+    }
   }
 
   async list(orgId: string) {
@@ -131,13 +162,25 @@ export class SeasonService {
     }
 
     const eventIds = body.eventIds === undefined ? undefined : readEventIds(body.eventIds);
-    if (eventIds && eventIds.length > 0) {
-      const found = await this.prisma.event.count({
-        where: { organizationId: orgId, id: { in: eventIds } },
-      });
-      if (found !== eventIds.length) {
-        throw new BadRequestException('Hay una función que no es de esta organización');
-      }
+    // Se cotejan las funciones nuevas, o las que ya tiene si cambian las fechas de vigencia.
+    const cambiaVigencia = data.startsAt !== undefined || data.endsAt !== undefined;
+    const aCotejar =
+      eventIds ??
+      (cambiaVigencia
+        ? (
+            await this.prisma.seasonPassEvent.findMany({
+              where: { seasonPassId: passId },
+              select: { eventId: true },
+            })
+          ).map((row) => row.eventId)
+        : []);
+    if (aCotejar.length > 0) {
+      await this.assertFuncionesDelAbono(
+        orgId,
+        aCotejar,
+        (data.startsAt as Date | undefined) ?? pass.startsAt,
+        (data.endsAt as Date | undefined) ?? pass.endsAt
+      );
     }
 
     try {

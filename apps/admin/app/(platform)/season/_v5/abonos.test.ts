@@ -151,3 +151,17 @@ test('el alta pide nombre, temporada, precio y una vigencia que termine después
   assert.equal(altaVacia(new Date(Date.UTC(2026, 11, 22, 5, 30))).desde, '2026-12-21');
   assert.equal(claveDe('Año Ñandú'), 'ano-nandu');
 });
+
+test('guardar no deja funciones fuera de la vigencia del abono y dice cuáles', () => {
+  const base = borradorDe(leerAbono(crudo())!, aLocal);
+  const conocidas = [
+    { id: 'e1', titulo: 'Daniel Boaventura', inicio: '2027-05-10T02:00:00.000Z' },
+    { id: 'e2', titulo: 'Cascanueces', inicio: '2026-12-22T02:00:00.000Z' },
+  ];
+  assert.match(problemaDe(base, aIso, conocidas) ?? '', /«Cascanueces».*fuera de la vigencia/);
+  // La vigencia del borrador manda: al ampliarla hacia atrás la función entra.
+  assert.equal(problemaDe({ ...base, desde: '2026-12-01T00:00' }, aIso, conocidas), null);
+  // Una función sin inicio conocido no se juzga, y sin lista conocida todo sigue como antes.
+  assert.equal(problemaDe(base, aIso, [{ id: 'e2', titulo: 'Cascanueces' }]), null);
+  assert.equal(problemaDe(base, aIso), null);
+});

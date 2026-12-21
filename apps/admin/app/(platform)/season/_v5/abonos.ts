@@ -22,7 +22,8 @@ export const MONEDAS = [
   'NZD',
 ] as const;
 
-export type Evento = { id: string; titulo: string };
+/** `inicio`: instante en que empieza la función (si la API lo manda); sirve para cotejarla con la vigencia del abono. */
+export type Evento = { id: string; titulo: string; inicio?: string | null };
 
 export type Abono = {
   id: string;
@@ -61,7 +62,9 @@ export function leerEvento(raw: unknown): Evento | null {
   const e = rec(raw);
   const id = texto(e.id);
   const titulo = texto(e.title);
-  return id && titulo ? { id, titulo } : null;
+  if (!id || !titulo) return null;
+  const inicio = texto(e.startsAt);
+  return inicio ? { id, titulo, inicio } : { id, titulo };
 }
 
 export function leerEventos(payload: unknown): Evento[] {
@@ -170,7 +173,12 @@ export function vigenciaTexto(a: Pick<Abono, 'desde' | 'hasta'>): string {
   return `${diaMes(d)} – ${diaMesAnio(h)}`;
 }
 
-export function problemaDe(b: Borrador, aIso: (local: string) => string): string | null {
+export function problemaDe(
+  b: Borrador,
+  aIso: (local: string) => string,
+  /** Funciones que se conocen (con su inicio), para cotejar las elegidas con la vigencia. */
+  conocidas: readonly Evento[] = []
+): string | null {
   if (!b.nombre.trim()) return 'El nombre del abono no puede quedar vacío.';
   if (!b.clave.trim()) return 'La clave del abono no puede quedar vacía.';
   if (!b.temporada.trim()) return 'La temporada no puede quedar vacía.';
@@ -180,6 +188,14 @@ export function problemaDe(b: Borrador, aIso: (local: string) => string): string
       return 'El abono termina antes de empezar.';
   } catch {
     return 'La fecha del abono no se leyó.';
+  }
+  const fuera = funcionesFueraDeVigencia(b, aIso, conocidas);
+  if (fuera.length > 0) {
+    const nombres = fuera
+      .slice(0, 2)
+      .map((e) => `«${e.titulo}» (${diaMes(claveDiaMx(e.inicio) ?? '')})`)
+      .join(' y ');
+    return `${fuera.length === 1 ? 'La función' : 'Las funciones'} ${nombres}${fuera.length > 2 ? ' y otras' : ''} ${fuera.length === 1 ? 'queda' : 'quedan'} fuera de la vigencia del abono. Ajusta las fechas o quita ${fuera.length === 1 ? 'esa función' : 'esas funciones'}.`;
   }
   const precio = Number(b.precio);
   if (b.precio.trim() === '' || !Number.isFinite(precio) || precio < 0)
@@ -194,6 +210,29 @@ export function problemaDe(b: Borrador, aIso: (local: string) => string): string
     }
   }
   return null;
+}
+
+/** Funciones elegidas cuyo inicio cae antes o después de la vigencia (solo se juzgan las que traen su inicio). */
+export function funcionesFueraDeVigencia(
+  b: Pick<Borrador, 'desde' | 'hasta' | 'eventos'>,
+  aIso: (local: string) => string,
+  conocidas: readonly Evento[]
+): Evento[] {
+  let desde: number;
+  let hasta: number;
+  try {
+    desde = Date.parse(aIso(b.desde));
+    hasta = Date.parse(aIso(b.hasta));
+  } catch {
+    return [];
+  }
+  if (!Number.isFinite(desde) || !Number.isFinite(hasta)) return [];
+  const porId = new Map(conocidas.map((e) => [e.id, e]));
+  return b.eventos.flatMap((id) => {
+    const e = porId.get(id);
+    const inicio = e?.inicio ? Date.parse(e.inicio) : NaN;
+    return e && Number.isFinite(inicio) && (inicio < desde || inicio > hasta) ? [e] : [];
+  });
 }
 
 /** Cuerpo del PATCH. Si no se pudo cargar la lista de funciones no se manda `eventIds` para no vaciarlas. */

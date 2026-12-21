@@ -137,7 +137,7 @@ function Cuerpo() {
     const b = borradores[abono.id];
     const base = bases[abono.id];
     if (!b || !base || guardando || !sesion.token || !sesion.orgId || !datos) return;
-    const problema = problemaDe(b, aIso);
+    const problema = problemaDe(b, aIso, [...(datos.eventos ?? []), ...abono.eventos]);
     if (problema) {
       setErrorAccion({ id: abono.id, texto: problema });
       return;
