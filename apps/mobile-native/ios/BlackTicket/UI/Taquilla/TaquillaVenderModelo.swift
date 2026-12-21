@@ -1175,8 +1175,7 @@ final class TaquillaVenderModelo {
             guardarIntento()
             let sinSenal = TaquillaErrores.esSinSenal(error)
             caja.notarSenal(sinSenal: sinSenal)
-            let causa = sinSenal ? "Sin señal. " : "El servidor no contestó bien. "
-            avisoCobro = causa + "No sabemos si llegó el cobro: toca «Cobrar» otra vez, no se cobra doble."
+            avisoCobro = TaquillaAsientos.avisoDeCobroIncierto(sinSenal: sinSenal, conAsientos: conAsientos)
         } else {
             // Rechazo definitivo del servidor: esa orden no existe (o quedó anulada). El siguiente intento es otra orden, con
             // otro `clientSaleId`: con el mismo, el servidor devolvería la orden anulada como si fuera la venta (TQ6-01).

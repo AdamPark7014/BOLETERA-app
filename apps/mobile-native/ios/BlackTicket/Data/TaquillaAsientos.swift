@@ -19,6 +19,20 @@ enum TaquillaAsientos {
     /// Elegir el asiento pide al servidor el plano y el estado de los lugares: sin señal se vende por zona.
     static let sinSenal = "Elegir el asiento necesita señal. Sin ella se vende por zona y cantidad."
 
+    /// El aviso cuando el cobro se corta y no se sabe si llegó: con señal perdida y un lugar exacto, además dice que ESA venta no se
+    /// guarda en el teléfono (la zona y cantidad sí; el asiento puede venderse a otra persona mientras tanto). Igual que Android.
+    static func avisoDeCobroIncierto(sinSenal: Bool, conAsientos: Bool) -> String {
+        let causa: String
+        if sinSenal {
+            causa = conAsientos
+                ? "Sin señal. Un boleto con asiento exacto no se guarda sin señal: se cobra cuando vuelva. "
+                : "Sin señal. "
+        } else {
+            causa = "El servidor no contestó bien. "
+        }
+        return causa + "No sabemos si llegó el cobro: toca «Cobrar» otra vez, no se cobra doble."
+    }
+
     /// Una compra no puede traer más asientos que boletos de la zona.
     static func maximo(libres: Int?) -> Int {
         let tope: Int = 99
