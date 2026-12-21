@@ -2,6 +2,7 @@ package mx.boletera.mobile.ui.v4
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,11 +58,14 @@ fun V4RielDelComprador(
     actual: String,
     onIr: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Las iniciales de quien tiene la sesión: el círculo de abajo (solo en tableta) lleva al Perfil. Null = sin círculo. */
+    iniciales: String? = null,
 ) {
     V4Piel {
         val c = LocalV4.current
         val compacto = v4Forma() == V4Forma.TELEFONO_H
         val forma = RoundedCornerShape(if (compacto) 26.dp else 32.dp)
+        val desplazamiento = rememberScrollState()
         ConLetraAcotada {
             Box(
                 modifier
@@ -80,7 +84,7 @@ fun V4RielDelComprador(
                         .clip(forma)
                         .background(c.card)
                         .border(1.dp, if (c.oscuro) c.line2 else c.glassLine, forma)
-                        .verticalScroll(rememberScrollState())
+                        .then(if (compacto) Modifier.verticalScroll(desplazamiento) else Modifier)
                         .padding(horizontal = 6.dp, vertical = if (compacto) 8.dp else 14.dp)
                         .selectableGroup(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -136,6 +140,22 @@ fun V4RielDelComprador(
                             }
                             Spacer(Modifier.height(2.dp))
                             Text(p.etiqueta, color = letra, style = V4Letra.Tab.copy(fontSize = if (compacto) 11.sp else 12.sp), maxLines = 1, softWrap = false)
+                        }
+                    }
+                    if (!compacto && !iniciales.isNullOrBlank()) {
+                        Spacer(Modifier.weight(1f))
+                        val perfilActivo = actual == "perfil"
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(c.bg2)
+                                .border(if (perfilActivo) 2.dp else 1.dp, if (perfilActivo) c.ink else c.line2, CircleShape)
+                                .clickable(role = Role.Button, onClickLabel = "Abrir el perfil") { onIr("perfil") }
+                                .semantics { contentDescription = "Perfil de $iniciales" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(iniciales, color = c.tx, style = V4Letra.LabelStrong, maxLines = 1)
                         }
                     }
                 }

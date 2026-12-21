@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -169,17 +172,16 @@ fun V4InicioScreen(
         }
     }
 
-    V4Tema(matiz = matiz) {
+    // Tableta y teléfono acostado (maquetas 90): el teléfono vertical conserva su columna; las demás formas usan el ancho.
+    val forma = v4Forma()
+    V4Tema(matiz = matiz, columna = forma == V4Forma.TELEFONO) {
         val arriba = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = arriba + 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
-        ) {
+        // La ciudad, la lupa y el saludo (con el aviso de cartelera vieja).
+        val cabecera: LazyListScope.(Boolean) -> Unit = { conSaludo ->
             item(key = "cabecera") {
                 Column(Modifier.padding(horizontal = V4Dim.Pad), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    V4BarraInicio(ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar)
-                    V4Saludo(nombre, ahora)
+                    V4BarraInicio(ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar, conLogo = !forma.conRiel)
+                    if (conSaludo) V4Saludo(nombre, ahora)
                     // Con la cartelera de la última vez en pantalla: decir que no es de ahora (maqueta 42), con su «Reintentar».
                     if (error != null && eventos.isNotEmpty()) {
                         V4AvisoDeBoletos(
@@ -192,7 +194,9 @@ fun V4InicioScreen(
                 }
             }
 
-            // La tarjeta de arriba: con boletos, el próximo evento; sin ellos, el evento destacado.
+        }
+        // La tarjeta de arriba (con sus accesos): con boletos, el próximo evento; sin ellos, el evento destacado.
+        val hero: LazyListScope.() -> Unit = {
             if (cargando && eventos.isEmpty() && principalBoleto == null) {
                 item(key = "hero-esqueleto") {
                     V4Esqueleto(Modifier.padding(horizontal = V4Dim.Pad).fillMaxWidth().height(244.dp), radio = V4Dim.RXl)
@@ -234,6 +238,9 @@ fun V4InicioScreen(
                 }
             }
 
+        }
+        // Categorías, «Esta semana» y la lista, o el estado que toque (sin cartelera, sin señal, sin eventos en la ciudad).
+        val cuerpo: LazyListScope.() -> Unit = {
             when {
                 cargando && eventos.isEmpty() -> item(key = "esqueleto") { V4EsqueletoInicio() }
 
@@ -276,29 +283,33 @@ fun V4InicioScreen(
                 }
 
                 else -> {
-                    item(key = "categorias") {
-                        Column {
-                            V4Seccion("Categorías", Modifier.padding(horizontal = V4Dim.Pad))
-                            Spacer(Modifier.height(V4Dim.TituloAContenido))
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                items(modulos, key = { it }) { id ->
-                                    V4Categoria(V4Mod.de(id).nombre, id, activa == id) {
-                                        seleccion = if (activa == id) null else id
-                                        limite = PASO_DE_LISTA
+                    val categoriasItem: LazyListScope.() -> Unit = {
+                        item(key = "categorias") {
+                            Column {
+                                V4Seccion("Categorías", Modifier.padding(horizontal = V4Dim.Pad))
+                                Spacer(Modifier.height(V4Dim.TituloAContenido))
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    items(modulos, key = { it }) { id ->
+                                        V4Categoria(V4Mod.de(id).nombre, id, activa == id) {
+                                            seleccion = if (activa == id) null else id
+                                            limite = PASO_DE_LISTA
+                                        }
                                     }
-                                }
-                                if (delGuardado.isNotEmpty()) item(key = GUARDADOS) {
-                                    V4Categoria("Guardados", GUARDADOS, activa == GUARDADOS) {
-                                        seleccion = if (activa == GUARDADOS) null else GUARDADOS
-                                        limite = PASO_DE_LISTA
+                                    if (delGuardado.isNotEmpty()) item(key = GUARDADOS) {
+                                        V4Categoria("Guardados", GUARDADOS, activa == GUARDADOS) {
+                                            seleccion = if (activa == GUARDADOS) null else GUARDADOS
+                                            limite = PASO_DE_LISTA
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                    // En pantalla ancha «Esta semana» va primero y las categorías debajo (o arriba si hay un filtro puesto).
+                    if (!forma.acostada || filtrados != null) categoriasItem()
 
                     if (filtrados == null) {
                         if (secciones.franja.isNotEmpty()) item(key = "franja") {
@@ -313,7 +324,11 @@ fun V4InicioScreen(
                                     },
                                 )
                                 Spacer(Modifier.height(V4Dim.TituloAContenido))
-                                LazyRow(
+                                if (forma.acostada) {
+                                    Column(Modifier.padding(horizontal = V4Dim.Pad), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        secciones.franja.forEach { e -> V4EventoAncho(e, e.id in guardados, { onAbrirEvento(e) }, { onGuardar(e) }) }
+                                    }
+                                } else LazyRow(
                                     contentPadding = PaddingValues(horizontal = V4Dim.Pad),
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
@@ -323,6 +338,7 @@ fun V4InicioScreen(
                                 }
                             }
                         }
+                        if (forma.acostada) categoriasItem()
                         if (secciones.resto.isNotEmpty()) item(key = "resto") {
                             V4ListaDeEventos(
                                 titulo = if (secciones.esSemana) "Próximos eventos" else "Más eventos",
@@ -363,6 +379,42 @@ fun V4InicioScreen(
                 }
             }
         }
+        val separacion = Arrangement.spacedBy(V4Dim.GapSec)
+        val relleno = PaddingValues(top = arriba + 8.dp, bottom = 28.dp)
+        if (!forma.acostada) {
+            // Teléfono vertical: la columna de siempre. Tableta vertical: una sola columna centrada a 704 dp.
+            LazyColumn(
+                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize(),
+                contentPadding = relleno,
+                verticalArrangement = separacion,
+            ) {
+                cabecera(true)
+                hero()
+                cuerpo()
+            }
+        } else {
+            // Acostada: a la izquierda tu próximo evento y sus accesos; a la derecha la cartelera. En teléfono acostado la ciudad y la
+            // lupa pasan a la derecha y el saludo se quita para no gastar el poco alto que hay.
+            val tabletaH = forma == V4Forma.TABLET_H
+            Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(
+                    Modifier.weight(if (tabletaH) 0.5f else 0.46f).fillMaxHeight(),
+                    contentPadding = relleno,
+                    verticalArrangement = separacion,
+                ) {
+                    if (tabletaH) cabecera(true)
+                    hero()
+                }
+                LazyColumn(
+                    Modifier.weight(if (tabletaH) 0.5f else 0.54f).fillMaxHeight(),
+                    contentPadding = relleno,
+                    verticalArrangement = separacion,
+                ) {
+                    if (!tabletaH) cabecera(false)
+                    cuerpo()
+                }
+            }
+        }
 
         // La hoja vive dentro del tema para heredar sus colores (se dibuja en su propia ventana, encima de la pantalla).
         if (verCiudades) {
@@ -394,12 +446,15 @@ private fun detalleSinEventos(titulo: String, ciudad: String?): String = buildSt
 
 /** Logo, la ciudad (toca para cambiarla) y la lupa que abre Buscar. Zonas táctiles de 48 dp. */
 @Composable
-private fun V4BarraInicio(ciudad: String?, onCiudad: () -> Unit, onBuscar: () -> Unit) {
+private fun V4BarraInicio(ciudad: String?, onCiudad: () -> Unit, onBuscar: () -> Unit, conLogo: Boolean = true) {
     val c = LocalV4.current
     val pastilla = RoundedCornerShape(20.dp)
     Row(Modifier.fillMaxWidth().heightIn(min = V4Dim.Tap), verticalAlignment = Alignment.CenterVertically) {
-        PlacaMarca(ancho = 48.dp)
-        Spacer(Modifier.width(12.dp))
+        // Con el riel lateral el logo ya está en el riel.
+        if (conLogo) {
+            PlacaMarca(ancho = 48.dp)
+            Spacer(Modifier.width(12.dp))
+        }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             Box(
                 Modifier
@@ -711,6 +766,47 @@ private fun V4TarjetaSemana(e: EventoCard, guardado: Boolean, onClick: () -> Uni
             modifier = Modifier.padding(top = 12.dp),
         )
         Text(lugarYPrecio(e), color = c.tx3, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** «Esta semana» en pantalla ancha: una tarjeta por evento con el cartel a la izquierda, sus datos y el precio abajo a la derecha. */
+@Composable
+private fun V4EventoAncho(e: EventoCard, guardado: Boolean, onClick: () -> Unit, onGuardar: () -> Unit) {
+    val c = LocalV4.current
+    val sub = listOfNotNull(diaLargo(e.inicio).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onClick, etiquetaDeToque = "Ver ${e.titulo}", relleno = PaddingValues(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            V4ImagenEvento(
+                url = e.imagen,
+                titulo = e.titulo,
+                modifier = Modifier.size(96.dp, 120.dp).clip(RoundedCornerShape(V4Dim.RMd)),
+                arte = e.arte,
+                uso = UsoArte.TARJETA,
+                anchoPx = 400,
+                tituloDeRespaldo = false,
+            )
+            Column(Modifier.weight(1f).heightIn(min = 120.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(e.titulo, color = c.tx, style = V4Letra.Section, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (sub.isNotEmpty()) Text(sub, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    V4BotonIcono(
+                        if (guardado) V4Gl.HeartFill else V4Gl.Heart,
+                        if (guardado) "Quitar de guardados" else "Guardar evento",
+                        onGuardar,
+                        tinte = if (guardado) c.bad else null,
+                        tam = 40.dp,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (e.agotado) {
+                        V4Insignia("Agotado", V4Tono.Atencion)
+                    } else e.precioDesde?.let {
+                        Text("desde ${precio(it)}", color = c.goldText, style = V4Letra.LabelStrong, maxLines = 1)
+                    }
+                }
+            }
+        }
     }
 }
 

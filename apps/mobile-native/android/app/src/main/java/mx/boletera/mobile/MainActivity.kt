@@ -96,6 +96,7 @@ import mx.boletera.mobile.ui.v4.V4AbonoPagoScreen
 import mx.boletera.mobile.ui.v4.V4AbonosScreen
 import mx.boletera.mobile.ui.v4.V4EntradaComprador
 import mx.boletera.mobile.ui.v4.V4RielDelComprador
+import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.v4.V4EsperaScreen
 import mx.boletera.mobile.ui.v4.V4HojaDeTransferencia
 import mx.boletera.mobile.ui.v4.V4TransferenciasScreen
@@ -418,7 +419,14 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
         val rutaDelRiel = if (route.startsWith("boleto/")) Tab.Boletos.route else route
         if ((showBar || rutaDelRiel != route) && horizontal) {
             // Tableta y teléfono acostado: el riel flotante del diseño v4 (Inicio · Buscar · Boletos · Perfil, con el globo de Boletos).
-            if (rutaDelRiel in PESTANAS_V4) V4RielDelComprador(v4PestanasComprador(proximos), rutaDelRiel, ::irATab)
+            if (rutaDelRiel in PESTANAS_V4) {
+                V4RielDelComprador(
+                    v4PestanasComprador(proximos),
+                    rutaDelRiel,
+                    ::irATab,
+                    iniciales = inicialesDe(vm.session.userName(), vm.session.userEmail()).takeIf { vm.session.userName() != null || vm.session.userEmail() != null },
+                )
+            }
             else RielComprador(items = barra, rutaActual = route, onIr = ::irATab)
         }
         NavHost(
