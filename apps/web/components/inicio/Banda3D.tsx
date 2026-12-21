@@ -45,9 +45,7 @@ export function Banda3D({ banda }: { banda: BandaRecinto }) {
         <div className={`${styles.bTx} ${styles.rv}`} data-rv>
           <p className={`${styles.kick} ${styles.kickGold}`}>{t.recintoEn3d}</p>
           <h2 id="inicio-recinto" className={styles.h2}>
-            {t.recintoTitulo1}
-            <br />
-            {t.recintoTitulo2}
+            {t.recintoTitulo1} {t.recintoTitulo2}
           </h2>
           <p className={styles.lead}>{t.recintoTexto}</p>
           <ul className={styles.zonas} aria-label={t.zonasAria(recinto)}>
@@ -78,7 +76,7 @@ export function Banda3D({ banda }: { banda: BandaRecinto }) {
             src={RANURAS.recintoAsiento.src}
             width={RANURAS.recintoAsiento.ancho}
             height={RANURAS.recintoAsiento.alto}
-            sizes="290px"
+            sizes="380px"
             alt={t.vistaDesdeAsientoAlt}
           />
           <figcaption>

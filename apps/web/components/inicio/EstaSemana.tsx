@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { ocultoEn, rejillaSemana } from '@/lib/inicio/rejilla';
 import { textos } from '@/lib/inicio/textos';
 import type { InicioDatos } from '@/lib/inicio/tipos';
 import { Cartel } from './Cartel';
@@ -24,6 +25,10 @@ export function EstaSemana({ semana, ciudad }: Props) {
   if (eventos.length === 0) return null;
   const visibles = dia ? eventos.filter((e) => e.fecha.dia === dia) : eventos;
   const resto = total - eventos.length;
+  const rejilla = rejillaSemana(visibles.length);
+  const recortado = [rejilla.ancha, rejilla.media, rejilla.tableta].some(
+    (p) => p.visibles < visibles.length
+  );
   const params = new URLSearchParams();
   if (modo === 'semana') params.set('q', 'esta semana');
   if (ciudad) params.set('city', ciudad);
@@ -69,16 +74,26 @@ export function EstaSemana({ semana, ciudad }: Props) {
         className={`${styles.prow} ${styles.rv}`}
         data-rv
         data-scroll-x
-        data-n={Math.min(visibles.length, 4)}
+        data-ca={rejilla.ancha.columnas}
+        data-cm={rejilla.media.columnas}
+        data-ct={rejilla.tableta.columnas}
+        style={
+          {
+            '--ca': rejilla.ancha.columnas,
+            '--cm': rejilla.media.columnas,
+            '--ct': rejilla.tableta.columnas,
+          } as CSSProperties
+        }
       >
-        {visibles.map((c) => (
-          <Cartel key={c.id} c={c} />
+        {visibles.map((c, i) => (
+          <Cartel key={c.id} c={c} oculto={ocultoEn(i, rejilla)} />
         ))}
       </div>
-      {resto > 0 ? (
+      {resto > 0 || recortado ? (
         <p className={styles.mas}>
           <Link className={styles.lnk} href={hrefTodos}>
-            {t.verMas(resto)}
+            {/* Con carteles escondidos en alguna pantalla el número no sería el mismo en todas: texto sin cifra. */}
+            {recortado ? t.verTodos : t.verMas(resto)}
             <Icono nombre="arrow-right-bold" tam={18} />
           </Link>
         </p>

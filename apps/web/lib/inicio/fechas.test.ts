@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { claveDia, cuandoEs, diasEntre, dinero, partesFecha } from './fechas.ts';
+import { claveDia, cuandoEs, diasEntre, dinero, numero, partesFecha } from './fechas.ts';
 
 const t = {
   hoy: 'Hoy',
@@ -43,4 +43,10 @@ test('el dinero siempre lleva centavos y cae a MXN si la moneda no existe', () =
 test('una fecha inválida no truena', () => {
   assert.equal(claveDia('no es fecha'), '');
   assert.equal(partesFecha('no es fecha').hora, '');
+});
+
+test('las cantidades llevan separador de miles', () => {
+  assert.equal(numero(6492), '6,492');
+  assert.equal(numero(1515), '1,515');
+  assert.equal(numero(870), '870');
 });

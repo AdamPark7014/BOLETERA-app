@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { dinero } from '@/lib/inicio/fechas';
+import { dinero, numero } from '@/lib/inicio/fechas';
 import { textos } from '@/lib/inicio/textos';
 import type { Destacado, Disponibilidad } from '@/lib/inicio/tipos';
 import { FotoEvento, MiniaturaEvento, focoCss } from './Arte';
@@ -30,7 +30,7 @@ function Disponible({ d }: { d: Disponibilidad }) {
           t.ultimoLugar
         ) : (
           <>
-            {t.ultimosPrefijo}&nbsp;<b>{d.restante}</b>&nbsp;{t.lugaresPlural}
+            {t.ultimosPrefijo}&nbsp;<b>{numero(d.restante)}</b>&nbsp;{t.lugaresPlural}
           </>
         )}
       </span>
@@ -39,7 +39,7 @@ function Disponible({ d }: { d: Disponibilidad }) {
   return (
     <span className={styles.avail}>
       <i className={styles.live} aria-hidden="true" />
-      <b>{d.restante}</b>&nbsp;{t.lugaresDisponibles(d.restante)}
+      <b>{numero(d.restante)}</b>&nbsp;{t.lugaresDisponibles(d.restante)}
     </span>
   );
 }
@@ -96,7 +96,7 @@ function Diapositiva({
             legado={{
               ancho: 1920,
               alto: 800,
-              sizes: '(max-width: 720px) 260vw, (max-width: 1100px) 100vw, 76vw',
+              sizes: '(max-width: 720px) 450vw, (max-width: 1100px) 260vw, 110vw',
             }}
           />
         )}

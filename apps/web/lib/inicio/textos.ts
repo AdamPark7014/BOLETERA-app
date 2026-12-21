@@ -1,6 +1,8 @@
 // Diccionario del Inicio. La tienda hoy habla un solo idioma (español de México); el diccionario va aparte para que
 // un idioma nuevo sea un archivo más y no una búsqueda de cadenas por los componentes.
 
+import { numero } from './fechas.ts';
+
 export type Idioma = 'es';
 export const IDIOMA: Idioma = 'es';
 
@@ -10,7 +12,7 @@ const es = {
   inicioAria: 'Black Ticket, inicio',
 
   // Encabezado
-  navAria: 'Categorías',
+  navAria: 'Navegación principal',
   misBoletos: 'Mis boletos',
   entrar: 'Entrar',
   cuenta: 'Mi cuenta',
@@ -74,7 +76,7 @@ const es = {
   filtrarDia: 'Filtrar por día',
   todos: 'Todos',
   verTodos: 'Ver todos los eventos',
-  verMas: (n: number) => (n === 1 ? 'Ver 1 evento más' : `Ver ${n} eventos más`),
+  verMas: (n: number) => (n === 1 ? 'Ver 1 evento más' : `Ver ${numero(n)} eventos más`),
   hoy: 'Hoy',
   mananaDia: 'Mañana',
   enDias: (n: number) => (n === 1 ? 'Mañana' : `En ${n} días`),
@@ -91,7 +93,7 @@ const es = {
   recintoTexto:
     'Gira la sala, compara el precio de cada zona y mira cómo se ve desde tu asiento antes de pagar.',
   zonasAria: (recinto: string) => `Zonas de ${recinto}`,
-  libres: (n: number) => (n === 1 ? '1 libre' : `${n} libres`),
+  libres: (n: number) => (n === 1 ? '1 libre' : `${numero(n)} libres`),
   probarCon: (recinto: string) => `Probar con ${recinto}`,
   vistaDesdeAsiento: 'Vista desde un asiento',
   vistaDesdeAsientoAlt:

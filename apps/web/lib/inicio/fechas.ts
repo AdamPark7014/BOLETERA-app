@@ -99,6 +99,13 @@ export function etiquetaDia(valor: Date | string | number): string {
 
 const MONEDAS = new Map<string, Intl.NumberFormat>();
 
+const ENTEROS = new Intl.NumberFormat('es-MX');
+
+/** Cantidades con separador de miles: «6,492». */
+export function numero(n: number): string {
+  return ENTEROS.format(n);
+}
+
 /** Dinero siempre con centavos: «$1,674.00». */
 export function dinero(monto: number, moneda = 'MXN'): string {
   let f = MONEDAS.get(moneda);
