@@ -33,6 +33,14 @@ struct TaquillaCobroHoja: View {
 
     private var compacto: Bool { return claseVertical == .compact }
 
+    /// Lo que hace falta para «Cambiar de zona o cantidad» tras cobrar: el evento y sus zonas. No se ofrece con asientos exactos
+    /// (el cambio por zona no los conserva), con cortesía ni con la venta guardada sin señal.
+    private var origenDelCambio: TaquillaCambioOrigen? {
+        guard let f = modelo.funcion else { return nil }
+        if modelo.conAsientos || modelo.guardadaSinSenal || modelo.metodoCobrado == .cortesia { return nil }
+        return TaquillaCambioOrigen(eventId: f.id, ofertas: f.ofertas, ofertaActualId: modelo.oferta?.id)
+    }
+
     private var metodo: TaquillaMetodoPago { return modelo.metodoEfectivo }
     /// Con tarjeta o mixto la cifra no se enseña hasta que el servidor la confirma (TQ5-01): antes sería una cotización sin
     /// verificar, y esa es la que el cajero teclearía en la terminal. Efectivo y cortesía: siempre.
@@ -60,7 +68,8 @@ struct TaquillaCobroHoja: View {
                     estimado: modelo.guardadaSinSenal && modelo.cotizacionEstimada,
                     caja: modelo.cajaDeLaVenta,
                     correo: TaquillaCompartir.correoRealDe(modelo.comprador),
-                    zona: modelo.oferta?.nombre ?? ""
+                    zona: modelo.oferta?.nombre ?? "",
+                    origenDelCambio: origenDelCambio
                 ) {
                     modelo.nuevaVenta()
                     cerrar()

@@ -45,11 +45,17 @@ struct TaquillaExitoView: View {
     var correo: String? = nil
     /// «General»: la zona de la venta, para la línea de resumen.
     var zona: String = ""
+    /// Las zonas del evento y la de esta venta, para «Cambiar de zona o cantidad». `nil` si esta venta no se puede cambiar así
+    /// (asientos exactos, cortesía o venta guardada sin señal).
+    var origenDelCambio: TaquillaCambioOrigen? = nil
     let nuevaVenta: () -> Void
 
     @State private var paraDar: TaquillaBoletoParaDar?
     @State private var paraAnular: TaquillaVentaParaAnular?
     @State private var anulada = false
+    @State private var paraCambiar: TaquillaCambioContexto?
+    /// El cambio de boletos ya hecho: la venta de antes se anuló y la orden nueva es la que vale.
+    @State private var cambiado: TaquillaCambioHecho?
 
     /// Los tres acomodos: de pie (una columna), teléfono acostado (dos columnas y barra abajo) y mostrador de iPad.
     private enum Acomodo {
@@ -96,17 +102,28 @@ struct TaquillaExitoView: View {
     }
 
     private var puedeEntregar: Bool {
-        return orden != nil && entregar != nil && !yaEntregada && !anulada && !guardadaSinSenal
+        return orden != nil && entregar != nil && !yaEntregada && !anulada && !guardadaSinSenal && cambiado == nil
+    }
+
+    /// La orden que vale: la nueva si ya se cambiaron los boletos; si no, la cobrada.
+    private var cobroVigente: TaquillaCobro {
+        return cambiado?.nueva ?? cobro
     }
 
     /// T1: hay una orden en el servidor y un servicio para pedir su recibo.
     private var puedeDarElBoleto: Bool {
-        return !cobro.orderId.isEmpty && !anulada && !guardadaSinSenal && caja?.servicio != nil
+        return !cobroVigente.orderId.isEmpty && !anulada && !guardadaSinSenal && caja?.servicio != nil
     }
 
-    /// T3: además, el turno sigue abierto (el servidor solo anula ventas del turno actual).
+    /// T3: además, el turno sigue abierto (el servidor solo anula ventas del turno actual). Tras un cambio, la orden nueva se
+    /// anula desde el Corte.
     private var puedeAnular: Bool {
-        return puedeDarElBoleto && caja?.turno != nil
+        return puedeDarElBoleto && caja?.turno != nil && cambiado == nil
+    }
+
+    /// Cambiar de zona o de cantidad: las mismas condiciones que anular (el servidor anula la venta de antes) y una sola vez.
+    private var puedeCambiar: Bool {
+        return puedeAnular && origenDelCambio != nil
     }
 
     private var tieneCambio: Bool {
@@ -116,6 +133,7 @@ struct TaquillaExitoView: View {
 
     private var titulo: String {
         if anulada { return "Venta anulada" }
+        if cambiado != nil { return "Boletos cambiados" }
         if guardadaSinSenal { return TaquillaSinSenal.guardadaTitulo }
         return metodo == .cortesia ? "Cortesía" : "Cobrado"
     }
@@ -144,6 +162,11 @@ struct TaquillaExitoView: View {
         .hojaAnularVenta($paraAnular, servicio: caja?.servicio, sessionId: caja?.turno?.sessionId) { (_: TaquillaAnulada) in
             anulada = true
         }
+        .hojaCambioDeBoletos(
+            $paraCambiar, servicio: caja?.servicio, sessionId: caja?.turno?.sessionId, terminalId: caja?.terminal?.id
+        ) { (hecho: TaquillaCambioHecho) in
+            cambiado = hecho
+        }
     }
 
     // MARK: Acomodos
@@ -166,6 +189,7 @@ struct TaquillaExitoView: View {
             avisoClave
             avisoEntregada
             avisoGuardada
+            avisoCambiado
             detalle
             accionesSecundarias
         }
@@ -183,6 +207,7 @@ struct TaquillaExitoView: View {
                 avisoClave
                 avisoEntregada
                 avisoGuardada
+                avisoCambiado
                 detalle
                 accionesSecundarias
             }
@@ -202,6 +227,7 @@ struct TaquillaExitoView: View {
                 avisoClave
                 avisoEntregada
                 avisoGuardada
+                avisoCambiado
                 detalle
                 VStack(spacing: BtEspacio.s3) {
                     botonPrincipal
@@ -335,6 +361,22 @@ struct TaquillaExitoView: View {
         }
     }
 
+    /// Tras cambiar los boletos: el folio nuevo y qué se hace con la diferencia de dinero.
+    @ViewBuilder
+    private var avisoCambiado: some View {
+        if let cambiado {
+            let diferencia: Double = TaquillaCambioReglas.diferencia(
+                nuevo: cambiado.nueva.total, anterior: cambiado.totalAnterior)
+            let pago: TaquillaPagoCambio = cambiado.nueva.metodo == "CARD" ? TaquillaPagoCambio.tarjeta : TaquillaPagoCambio.efectivo
+            BannerAviso(
+                texto: "Boletos cambiados: ahora valen \(Formato.moneda(cambiado.nueva.total, centavos: true)). "
+                    + TaquillaCambioReglas.textoDeDiferencia(diferencia, pago: pago) + ".",
+                tipo: .exito, tamano: TaquillaMostrador.letraDeAviso
+            )
+            .accessibilityIdentifier("taquilla.exito.cambiado")
+        }
+    }
+
     /// Qué hay que devolver al comprador cuando se anuló esta venta (efectivo, tarjeta o cortesía).
     private var devolucionDeLaAnulacion: String? {
         return TaquillaAnular.textoDeDevolucion(metodo: metodo.etiqueta, total: cobro.total > 0 ? cobro.total : total)
@@ -344,13 +386,13 @@ struct TaquillaExitoView: View {
     /// Sin tarjeta alrededor ni renglones que ya dice la línea de resumen.
     @ViewBuilder
     private var detalle: some View {
-        let hayFilas: Bool = !cobro.folio.isEmpty || (metodo == .mixto && efectivoMixto != nil) || !(referencia ?? "").isEmpty
+        let hayFilas: Bool = !cobroVigente.folio.isEmpty || (metodo == .mixto && efectivoMixto != nil) || !(referencia ?? "").isEmpty
         if hayFilas {
             VStack(spacing: BtEspacio.s2) {
-                if !cobro.folio.isEmpty {
+                if !cobroVigente.folio.isEmpty {
                     // TQ5-08: el folio en letra monoespaciada, en bloques de 4 y sin guion bajo (se lee en voz alta).
-                    TaquillaFilaDato(titulo: "Folio", valor: TaquillaFolio.legible(cobro.folio), codigo: true)
-                        .accessibilityLabel("Folio, " + TaquillaFolio.paraVoz(cobro.folio))
+                    TaquillaFilaDato(titulo: "Folio", valor: TaquillaFolio.legible(cobroVigente.folio), codigo: true)
+                        .accessibilityLabel("Folio, " + TaquillaFolio.paraVoz(cobroVigente.folio))
                 }
                 if metodo == .mixto, let efectivo = efectivoMixto {
                     TaquillaFilaDato(titulo: "En efectivo", valor: Formato.moneda(efectivo))
@@ -411,6 +453,12 @@ struct TaquillaExitoView: View {
                     .accessibilityLabel(TaquillaTextos.entregarBoletos)
                     .accessibilityHint("Registra que los boletos de esta venta ya se entregaron")
                 }
+                if puedeCambiar {
+                    BotonTexto(titulo: "Cambiar de zona o cantidad", tamano: 17) {
+                        cambiarBoletos()
+                    }
+                    .accessibilityIdentifier("taquilla.exito.cambiar")
+                }
                 if puedeAnular {
                     BotonTexto(titulo: "Anular venta", color: piel.peligro, tamano: 17) {
                         anularVenta()
@@ -426,14 +474,28 @@ struct TaquillaExitoView: View {
         entregar.pedirEntrega(orden)
     }
 
+    private func cambiarBoletos() {
+        guard let origenDelCambio else { return }
+        paraCambiar = TaquillaCambioContexto(
+            venta: TaquillaVentaParaAnular(
+                orderId: cobro.orderId,
+                folio: cobro.folio,
+                boletos: cobro.boletos,
+                total: cobro.total > 0 ? cobro.total : total,
+                metodo: metodo.etiqueta
+            ),
+            origen: origenDelCambio
+        )
+    }
+
     private func darElBoleto() {
         paraDar = TaquillaBoletoParaDar(
-            orderId: cobro.orderId,
-            folio: cobro.folio,
-            boletos: cobro.boletos,
-            total: cobro.total > 0 ? cobro.total : total,
+            orderId: cobroVigente.orderId,
+            folio: cobroVigente.folio,
+            boletos: cobroVigente.boletos,
+            total: cobroVigente.total > 0 ? cobroVigente.total : total,
             correo: correo,
-            enlace: cobro.shareUrl
+            enlace: cobroVigente.shareUrl
         )
     }
 
