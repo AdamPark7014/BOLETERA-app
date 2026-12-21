@@ -300,15 +300,18 @@ internal fun BotonRedondo(
     color: Color = LocalV4.current.tx,
     tamano: Dp = AlturaBoton,
     sobrePastilla: Boolean = false,
+    /** Filas de la lista (billetes del cierre, diseño 68): cuadrado redondeado blanco con filete y el símbolo en oro. */
+    cuadrado: Boolean = false,
 ) {
     val c = LocalV4.current
-    val forma = CircleShape
+    val forma = if (cuadrado) RoundedCornerShape(14.dp) else CircleShape
     Box(
         Modifier
             .size(tamano)
             .then(if (sobrePastilla) Modifier.v4Sombra(1, forma) else Modifier)
             .clip(forma)
-            .background(if (sobrePastilla) c.card else c.bg2)
+            .background(if (sobrePastilla || cuadrado) c.card else c.bg2)
+            .then(if (cuadrado) Modifier.border(1.dp, c.line2, forma) else Modifier)
             .clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -339,6 +342,8 @@ internal fun Contador(
     compacto: Boolean = false,
     /** Cantidad de la venta: − número + dentro de una pastilla gris, como el diseño 94. */
     enPastilla: Boolean = false,
+    /** Filas de una lista (billetes y monedas): botones cuadrados con filete, de 48 dp. */
+    cuadrado: Boolean = false,
 ) {
     // Quiosco (tableta): − y + de 72 dp, el doble de generoso que el mínimo de 56 (A6-TAQUILLA-08 y 20).
     val tableta = mx.boletera.mobile.ui.comun.ventana().esTableta
@@ -348,13 +353,13 @@ internal fun Contador(
         else -> AlturaBoton
     }
     val c = LocalV4.current
-    val boton = if (enPastilla && compacto) 48.dp else botonBase
+    val boton = if ((enPastilla || cuadrado) && compacto) 48.dp else botonBase
     Row(
         modifier.then(if (enPastilla) Modifier.clip(CircleShape).background(c.bg2).padding(if (compacto) 6.dp else 8.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        BotonRedondo("−", "Quitar uno", onMenos, puedeBajar, color, boton, enPastilla)
+        BotonRedondo("−", "Quitar uno", onMenos, puedeBajar, color, boton, enPastilla, cuadrado)
         Monto(
             valor.toString(),
             color = LocalPiel.current.tinta,
@@ -362,7 +367,7 @@ internal fun Contador(
             alineacion = TextAlign.Center,
             modifier = Modifier.widthIn(min = if (compacto) 44.dp else 72.dp),
         )
-        BotonRedondo("+", "Agregar uno", onMas, puedeSubir, color, boton, enPastilla)
+        BotonRedondo("+", "Agregar uno", onMas, puedeSubir, color, boton, enPastilla, cuadrado)
     }
 }
 
@@ -523,6 +528,8 @@ internal fun HojaInferior(
     ModalBottomSheet(
         onDismissRequest = onCerrar,
         sheetState = estado,
+        // Aunque sea muy alta, la hoja queda debajo de la barra de estado (diseños 68 y 79): sin esto se encimaba con la hora.
+        modifier = Modifier.statusBarsPadding(),
         // Diseño v4: la hoja es del color de la pantalla y las tarjetas blancas van encima; esquinas de 28 dp y asa suave.
         containerColor = piel.fondo,
         contentColor = piel.tinta,

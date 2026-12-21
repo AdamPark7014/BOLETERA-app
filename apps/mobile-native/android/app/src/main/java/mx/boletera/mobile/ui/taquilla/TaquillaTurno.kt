@@ -387,22 +387,18 @@ internal fun TurnoCerradoScreen(vm: TaquillaViewModel) {
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            // Diseño 69: sin cabecera, el bloque va al centro de la pantalla.
+            verticalArrangement = Arrangement.Center,
         ) {
-            Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier.size(88.dp).clip(CircleShape).background(v4.okBg),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.size(64.dp).clip(CircleShape).background(v4.ok), contentAlignment = Alignment.Center) {
-                    V4Icono(V4Gl.Check, v4.card, tam = 34.dp)
-                }
+            Box(Modifier.size(68.dp).clip(CircleShape).background(v4.ok), contentAlignment = Alignment.Center) {
+                V4Icono(V4Gl.Check, v4.card, tam = 36.dp)
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(20.dp))
             ConLetraAcotada {
                 Text(
-                    "TURNO CERRADO",
+                    "TURNO\nCERRADO",
                     color = v4.ok,
-                    style = V4Letra.Title,
+                    style = V4Letra.Display.copy(fontSize = 44.sp, lineHeight = 46.sp),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() },
                 )

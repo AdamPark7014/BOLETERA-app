@@ -462,24 +462,41 @@ private fun OpcionesExtra(vm: TaquillaViewModel, alTocar: () -> Unit = {}) {
     val piel = LocalPiel.current
     if (vm.zonaActual() == null) return
     Spacer(Modifier.height(12.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChipDeOpcion(
-            icono = Icons.Outlined.CardGiftcard,
-            texto = if (vm.cortesia != null) "Cortesía · Quitar" else "Cortesía",
-            activa = vm.cortesia != null,
-            modifier = Modifier.weight(1f),
-        ) {
-            alTocar()
-            if (vm.cortesia != null) vm.quitarCortesia() else vm.pedirAutorizacion(TipoAutorizacion.CORTESIA)
+    // En un panel angosto (tableta vertical, ~250 dp) dos fichas lado a lado partían «Cortesía» en «Cortesí / a»: ahí van una sobre otra.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val apiladas = maxWidth < 300.dp
+        val cortesia: @Composable (Modifier) -> Unit = { m ->
+            ChipDeOpcion(
+                icono = Icons.Outlined.CardGiftcard,
+                texto = if (vm.cortesia != null) "Cortesía · Quitar" else "Cortesía",
+                activa = vm.cortesia != null,
+                modifier = m,
+            ) {
+                alTocar()
+                if (vm.cortesia != null) vm.quitarCortesia() else vm.pedirAutorizacion(TipoAutorizacion.CORTESIA)
+            }
         }
-        ChipDeOpcion(
-            icono = Icons.Outlined.LocalOffer,
-            texto = if (vm.codigoPromo.isNotBlank()) "${vm.codigoPromo} · Quitar" else "Código",
-            activa = vm.codigoPromo.isNotBlank(),
-            modifier = Modifier.weight(1f),
-        ) {
-            alTocar()
-            if (vm.codigoPromo.isNotBlank()) vm.quitarCodigo() else vm.pedirAutorizacion(TipoAutorizacion.CODIGO)
+        val codigo: @Composable (Modifier) -> Unit = { m ->
+            ChipDeOpcion(
+                icono = Icons.Outlined.LocalOffer,
+                texto = if (vm.codigoPromo.isNotBlank()) "${vm.codigoPromo} · Quitar" else "Código",
+                activa = vm.codigoPromo.isNotBlank(),
+                modifier = m,
+            ) {
+                alTocar()
+                if (vm.codigoPromo.isNotBlank()) vm.quitarCodigo() else vm.pedirAutorizacion(TipoAutorizacion.CODIGO)
+            }
+        }
+        if (apiladas) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                cortesia(Modifier.fillMaxWidth())
+                codigo(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                cortesia(Modifier.weight(1f))
+                codigo(Modifier.weight(1f))
+            }
         }
     }
     if (vm.cortesia != null) {

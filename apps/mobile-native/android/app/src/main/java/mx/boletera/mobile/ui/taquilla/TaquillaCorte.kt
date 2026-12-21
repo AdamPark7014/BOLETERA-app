@@ -467,11 +467,12 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
         }
         val conteoUi: @Composable ColumnScope.() -> Unit = {
             if (porBilletes) {
-                V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                // Diseño 68: la lista va directo sobre el fondo, con un filete entre filas y botones cuadrados.
+                Column(Modifier.fillMaxWidth()) {
                     DENOMINACIONES.forEachIndexed { i, valor ->
                         val n = conteo[valor] ?: 0
-                        if (i > 0) V4Linea()
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        V4Linea()
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Monto(billete(valor), tamano = 24.sp, color = c.tx, modifier = Modifier.weight(1f))
                             Contador(
                                 valor = n,
@@ -480,7 +481,8 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
                                 puedeBajar = n > 0,
                                 puedeSubir = n < 999,
                                 compacto = true,
-                                color = c.tx,
+                                color = c.goldText,
+                                cuadrado = true,
                                 modifier = Modifier.width(190.dp),
                             )
                         }

@@ -195,7 +195,8 @@ private fun TaquillaContenido(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             containerColor = piel.fondo,
             topBar = {
-                if (sinCabecera) {
+                // El resumen del cierre (diseño 69) va sin cabecera: «Listo» ya regresa a abrir turno.
+                if (sinCabecera || vm.cierreMostrado != null) {
                     Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
                 } else Column {
                     Cabecera(

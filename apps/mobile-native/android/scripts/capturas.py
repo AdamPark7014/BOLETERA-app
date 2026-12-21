@@ -1293,10 +1293,13 @@ def taquilla(p: Pantalla) -> None:
             if p.tocar_si_hay("Contar por billetes y monedas"):
                 time.sleep(1)
                 p.volcar()
-                mas = p.buscar("Agregar uno", campo="desc")
-                if mas:
-                    p.tocar_nodo(mas[0])
-                    time.sleep(0.6)
+                # Los «+» de las filas son texto dentro de un botón (la etiqueta del clic no sale como descripción): se toca el de
+                # $1,000 y el de $500 para que la hoja muestre «Faltan» como el diseño 68.
+                mas = sorted((n for n in p.buscar("+", exacto=True) if n.cx > 0.7 * p.W), key=lambda n: n.cy)
+                for n in mas[:2]:
+                    p.tocar_nodo(n)
+                    time.sleep(0.5)
+                p.volcar()
                 p.captura("corte-cierre-billetes", ["Teclear el total", "$1,000"], t=10)
             p.volcar()
             p.tocar_si_hay("Cancelar")
