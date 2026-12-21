@@ -56,6 +56,8 @@ data class CatalogEvent(
     val fechasTotal: Int = 1,
     /** Arte del evento (siete recortes con punto focal, matiz y crédito); null = respaldo con `image`. */
     val arte: ArteEvento? = null,
+    /** Zona horaria del recinto (`America/Mexico_City`…); null = Ciudad de México. Con ella «hoy» y la cuenta regresiva cuadran en el recinto. */
+    val timezone: String? = null,
 )
 
 /** Una fecha del evento: abre su propia ficha, con su recinto y sus precios. */

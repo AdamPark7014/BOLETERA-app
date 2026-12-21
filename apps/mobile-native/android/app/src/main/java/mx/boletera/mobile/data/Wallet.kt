@@ -56,7 +56,16 @@ data class WalletEvent(
     val cancellationReason: String? = null,
     /** Fecha anterior, si el evento se reprogramó. */
     val rescheduledFrom: String? = null,
+    /** Imagen de siempre del evento, si el API la manda con la cartera. */
+    val image: String? = null,
+    /** El `artwork` del API tal como llegó (texto JSON): se guarda con la cartera para que el Inicio tenga foto aun sin señal. */
+    val artworkJson: String? = null,
 ) {
+    /** Arte por pantalla (recortes con punto focal y crédito); null si la cartera no lo trae o no se puede leer. */
+    val arte: ArteEvento? by lazy {
+        artworkJson?.let { runCatching { parseArteEvento(JSONObject(it)) }.getOrNull() }
+    }
+
     /** El evento se canceló: el QR ya no sirve para entrar. Se toma de `notice` y, en copias viejas, del estado. */
     val cancelado: Boolean get() = notice.equals("CANCELLED", ignoreCase = true) || status.equals("CANCELLED", ignoreCase = true)
 
@@ -75,6 +84,8 @@ fun parseWalletEvent(e: JSONObject): WalletEvent = WalletEvent(
     notice = e.optStringOrNull("notice"),
     cancellationReason = e.optStringOrNull("cancellationReason"),
     rescheduledFrom = e.optStringOrNull("rescheduledFrom"),
+    image = e.optStringOrNull("image"),
+    artworkJson = e.optJSONObject("artwork")?.toString(),
 )
 
 data class Wallet(
@@ -96,6 +107,8 @@ data class Wallet(
             put("notice", event.notice ?: JSONObject.NULL)
             put("cancellationReason", event.cancellationReason ?: JSONObject.NULL)
             put("rescheduledFrom", event.rescheduledFrom ?: JSONObject.NULL)
+            put("image", event.image ?: JSONObject.NULL)
+            put("artwork", event.artworkJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject.NULL)
         })
         put("tickets", JSONArray().apply {
             tickets.forEach { t ->

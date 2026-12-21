@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.v4
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import mx.boletera.mobile.data.ArteEvento
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.WalletTicket
@@ -31,10 +32,26 @@ data class V4ProximoEvento(
     val ubicacion: String,
     /** Días de calendario de México hasta el evento (0 = hoy). */
     val dias: Int?,
-    /** El primer boleto que se puede mostrar en la puerta: lo abre «Ver boleto». */
+    /** El primer boleto que se puede mostrar en la puerta: lo abre «Abrir QR». */
     val ticketId: String,
+    /** Cuándo empieza, en milisegundos; con él se calcula la cuenta regresiva en el teléfono. */
+    val inicioMs: Long? = null,
+    /** El evento cambió de fecha (y sigue en pie): la tarjeta lo dice. */
+    val reprogramado: Boolean = false,
+    /** Ese primer boleto se puede transferir (sirve y el evento sigue en pie). */
+    val transferible: Boolean = false,
+    /** Zona del recinto si se conoce; null = Ciudad de México. */
+    val zonaHoraria: String? = null,
+    /** Imagen y arte que trae la cartera (sirven sin señal, cuando la cartelera no bajó). */
+    val imagen: String? = null,
+    val arte: ArteEvento? = null,
+    /** «11 y 12»: los asientos, si todos son de una fila numerada; null en piso o con varias filas. */
+    val lugares: String? = null,
 ) {
     val esHoy: Boolean get() = dias == 0
+
+    /** El pie de la tarjeta: «Platea baja · Fila F · 11 y 12». */
+    val detalleDelPie: String get() = listOfNotNull(ubicacion.takeIf { it.isNotEmpty() }, lugares).joinToString(" · ")
 }
 
 /** Lo que va en la franja horizontal y en la lista de abajo. */
@@ -56,23 +73,40 @@ object V4InicioLogica {
     private val ZONA_MX: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
 
     /** El evento más próximo del que la cuenta tiene boletos que aún sirven (nunca uno cancelado o ya pasado). */
-    fun proximoEvento(carteras: List<Wallet>, ahora: Long): V4ProximoEvento? {
+    fun proximoEvento(carteras: List<Wallet>, ahora: Long): V4ProximoEvento? = proximosEventos(carteras, ahora).firstOrNull()
+
+    /**
+     * Todos los eventos con boletos que aún sirven (ni cancelados ni pasados), del que empieza antes al que empieza después. Con dos
+     * el mismo día, el Inicio elige el principal entre ellos (`V4InicioBoletoLogica.elegirPrincipal`).
+     */
+    fun proximosEventos(carteras: List<Wallet>, ahora: Long): List<V4ProximoEvento> {
+        val lista = mutableListOf<V4ProximoEvento>()
         for (grupo in agruparBoletos(carteras, ahora)) {
             if (grupo.pasado || grupo.evento.cancelado) continue
             val vigentes = grupo.boletos.map { it.boleto }.filter { it.esUtilizable }
             if (vigentes.isEmpty()) continue
-            return V4ProximoEvento(
+            val inicioMs = FormatoEquipo.parseInstante(grupo.evento.startsAt)
+            val zona = V4InicioBoletoLogica.zonaDe(null)
+            lista += V4ProximoEvento(
                 eventoId = grupo.evento.id,
                 titulo = grupo.evento.title,
                 inicio = grupo.evento.startsAt,
                 recinto = recintoCorto(grupo.evento.venue),
                 boletos = vigentes.size,
                 ubicacion = ubicacion(vigentes),
-                dias = diasParaEvento(grupo.evento.startsAt, ahora),
+                dias = if (inicioMs != null) V4InicioBoletoLogica.diasHasta(inicioMs, ahora, zona) else diasParaEvento(grupo.evento.startsAt, ahora),
                 ticketId = vigentes.first().id,
+                inicioMs = inicioMs,
+                reprogramado = grupo.evento.reprogramado,
+                // Lo mismo que decide el botón «Transferir» del boleto: sirve y el evento sigue en pie; ya empezada la función no se ofrece.
+                transferible = vigentes.first().esUtilizable && !grupo.evento.cancelado && (inicioMs == null || inicioMs > ahora),
+                imagen = grupo.evento.image,
+                arte = grupo.evento.arte,
+                lugares = V4InicioBoletoLogica.lugares(vigentes),
             )
         }
-        return null
+        // El orden por fecha de verdad (la lista agrupada ordena por el texto de la fecha); a igual hora, el orden de las compras.
+        return lista.sortedBy { it.inicioMs ?: Long.MAX_VALUE }
     }
 
     /** «Platea baja · Fila F»; con boletos de varias zonas, «3 zonas»; sin fila de verdad, «Admisión general». */

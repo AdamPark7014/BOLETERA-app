@@ -66,6 +66,8 @@ data class ArteEvento(
     val focalX: Float,
     val focalY: Float,
     val variantes: Map<String, ArteVariante>,
+    /** La imagen trae texto horneado (un cartel): no se desvanece ni se le pone texto encima. */
+    val conTexto: Boolean = false,
 ) {
     /** El archivo de ese uso: el titulado si se pidió y existe; si no, el limpio. */
     fun archivo(uso: UsoArte, titulado: Boolean = false): ArteArchivo? {
@@ -116,6 +118,7 @@ fun parseArteEvento(o: JSONObject?): ArteEvento? {
         focalX = (focal?.optDouble("x", 0.5) ?: 0.5).toFloat().coerceIn(0f, 1f),
         focalY = (focal?.optDouble("y", 0.5) ?: 0.5).toFloat().coerceIn(0f, 1f),
         variantes = mapa,
+        conTexto = o.optBoolean("hasText", o.optJSONObject("analysis")?.optBoolean("hasText", false) ?: false),
     )
 }
 

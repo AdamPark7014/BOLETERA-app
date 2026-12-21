@@ -49,6 +49,8 @@ data class EventoCard(
     val fechas: Int = 1,
     /** Arte del API (`artwork`): recortes por uso con punto focal y matiz; null = se pinta `imagen` como siempre. */
     val arte: ArteEvento? = null,
+    /** Zona horaria del recinto, si el API la manda; null = Ciudad de México. */
+    val zonaHoraria: String? = null,
 )
 
 fun CatalogEvent.aCard(): EventoCard = EventoCard(
@@ -65,6 +67,7 @@ fun CatalogEvent.aCard(): EventoCard = EventoCard(
     ventaAbre = salesStartAt,
     fechas = fechasTotal,
     arte = arte,
+    zonaHoraria = timezone,
 )
 
 /* ── Categorías ── */

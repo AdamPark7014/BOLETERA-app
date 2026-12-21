@@ -42,6 +42,7 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         seriesId = o.optJSONObject("series")?.optStringOrNull("id"),
         seriesDateCount = o.optJSONObject("series")?.optIntOrNull("dateCount"),
         arte = parseArteEvento(o.optJSONObject("artwork")),
+        timezone = venue?.optStringOrNull("timezone") ?: o.optStringOrNull("timezone"),
     )
 }
 

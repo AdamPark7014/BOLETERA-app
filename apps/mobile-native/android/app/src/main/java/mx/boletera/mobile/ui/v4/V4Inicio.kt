@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import mx.boletera.mobile.data.ArteEvento
 import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.data.detalleDeError
@@ -108,6 +109,12 @@ fun V4InicioScreen(
     onVerBoletos: () -> Unit,
     guardados: Set<String>,
     onGuardar: (EventoCard) -> Unit,
+    /** Todos los eventos con boleto vigente (el principal y el «más tarde hoy» salen de aquí). Vacío = solo `proximo`. */
+    proximos: List<V4ProximoEvento> = emptyList(),
+    /** «Abrir QR»: el QR del primer boleto de ese evento. Sin esto, abre `onAbrirBoleto(ticketId)`. */
+    onAbrirQr: ((V4ProximoEvento) -> Unit)? = null,
+    /** Mis boletos, Cómo llegar, Agregar al calendario o Transferir, del evento principal. */
+    onAcceso: (V4Acceso, V4ProximoEvento) -> Unit = { _, _ -> },
 ) {
     // null = sin filtro; «semana»; «guardados»; o el id de un módulo de categoría (musica, deportes…).
     var seleccion by rememberSaveable { mutableStateOf<String?>(null) }
@@ -130,10 +137,37 @@ fun V4InicioScreen(
         }
     }
 
+    // Con boleto: la hora corre sola (una vez por minuto, solo con la pantalla a la vista) y el principal es el evento más cercano; con
+    // dos el mismo día, tocar el compacto los intercambia.
+    // La zona del recinto sale de la cartelera si bajó; sin ella, Ciudad de México.
+    val lista = remember(proximos, proximo, eventos) {
+        proximos.ifEmpty { listOfNotNull(proximo) }.map { p ->
+            val zona = eventos.firstOrNull { it.id == p.eventoId }?.zonaHoraria
+            if (zona != null && zona != p.zonaHoraria) p.copy(zonaHoraria = zona) else p
+        }
+    }
+    val ahoraViva by rememberAhoraViva(activo = lista.isNotEmpty())
+    var elegidoId by rememberSaveable { mutableStateOf<String?>(null) }
+    val principalBoleto = remember(lista, elegidoId, ahoraViva) {
+        lista.firstOrNull { it.eventoId == elegidoId } ?: V4InicioBoletoLogica.elegirPrincipal(lista, ahoraViva)
+    }
+    val delMismoDia = remember(principalBoleto, lista) {
+        principalBoleto?.let { V4InicioBoletoLogica.delMismoDia(it, lista, V4InicioBoletoLogica.zonaDe(it.zonaHoraria)) }.orEmpty()
+    }
+    val otroHoy = remember(delMismoDia, ahoraViva) { delMismoDia.minByOrNull { abs((it.inicioMs ?: 0L) - ahoraViva) } }
+
     // El tinte de toda la pantalla sale del arte del evento de la tarjeta de arriba.
-    val eventoDelProximo = remember(proximo, eventos) { proximo?.let { p -> eventos.firstOrNull { it.id == p.eventoId } } }
+    val eventoDelProximo = remember(principalBoleto, eventos) { principalBoleto?.let { p -> eventos.firstOrNull { it.id == p.eventoId } } }
     val eventoHero = eventoDelProximo ?: principal
-    val matiz = rememberMatizDelEvento(eventoHero?.arte, eventoHero?.imagen)
+    val matiz = rememberMatizDelEvento(eventoDelProximo?.arte ?: principalBoleto?.arte ?: eventoHero?.arte, eventoDelProximo?.imagen ?: principalBoleto?.imagen ?: eventoHero?.imagen)
+    // Con boleto, «Destacado» baja justo debajo de los accesos (un evento distinto al del boleto).
+    val destacado = remember(enCiudad, lista, principalBoleto, activa) {
+        if (principalBoleto == null || activa != null) null
+        else {
+            val conBoleto = lista.map { it.eventoId }.toSet()
+            elegirDestacados(enCiudad, enCiudad.size).firstOrNull { it.id !in conBoleto }
+        }
+    }
 
     V4Tema(matiz = matiz) {
         val arriba = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -150,27 +184,26 @@ fun V4InicioScreen(
             }
 
             // La tarjeta de arriba: con boletos, el próximo evento; sin ellos, el evento destacado.
-            if (cargando && eventos.isEmpty() && proximo == null) {
+            if (cargando && eventos.isEmpty() && principalBoleto == null) {
                 item(key = "hero-esqueleto") {
                     V4Esqueleto(Modifier.padding(horizontal = V4Dim.Pad).fillMaxWidth().height(244.dp), radio = V4Dim.RXl)
                 }
-            } else if (proximo != null) {
-                item(key = "hero") {
-                    V4Hero(
-                        kicker = "Tu próximo evento",
-                        titulo = proximo.titulo,
-                        cuando = V4InicioLogica.fechaDelEvento(proximo.inicio).ifEmpty { null },
-                        lugar = proximo.recinto,
-                        imagen = eventoDelProximo?.imagen,
-                        arte = eventoDelProximo?.arte,
-                        dias = proximo.dias,
-                        hora = V4InicioLogica.horaDelEvento(proximo.inicio),
-                        pieTitulo = textoCantidadBoletos(proximo.boletos),
-                        pieDetalle = proximo.ubicacion.ifEmpty { null },
-                        textoBoton = "Ver boleto",
-                        onClick = { onAbrirBoleto(proximo.ticketId) },
-                        modifier = Modifier.padding(horizontal = V4Dim.Pad),
+            } else if (principalBoleto != null) {
+                item(key = "hero-boleto") {
+                    V4InicioConBoleto(
+                        principal = principalBoleto,
+                        eventos = eventos,
+                        otro = otroHoy,
+                        masHoy = (delMismoDia.size - 1).coerceAtLeast(0),
+                        ahora = ahoraViva,
+                        onAbrirQr = { onAbrirQr?.invoke(principalBoleto) ?: onAbrirBoleto(principalBoleto.ticketId) },
+                        onAcceso = { onAcceso(it, principalBoleto) },
+                        onIntercambiar = { otroHoy?.let { elegidoId = it.eventoId } },
+                        onVerHoy = onVerBoletos,
                     )
+                }
+                if (destacado != null) item(key = "destacado") {
+                    V4Destacado(destacado, { onAbrirEvento(destacado) }, Modifier.padding(horizontal = V4Dim.Pad))
                 }
             } else if (principal != null) {
                 item(key = "hero") {

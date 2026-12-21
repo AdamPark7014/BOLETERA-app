@@ -26,6 +26,8 @@ import mx.boletera.mobile.avisos.Recordatorios
 import mx.boletera.mobile.data.eventosRecordables
 import mx.boletera.mobile.ui.comprador.HojaDeTitular
 import mx.boletera.mobile.ui.comprador.HojaDeTransferencia
+import mx.boletera.mobile.ui.comun.abrirEnCalendario
+import mx.boletera.mobile.ui.comun.abrirEnMapa
 import mx.boletera.mobile.ui.comprador.TransferenciasScreen
 import mx.boletera.mobile.data.CuentaApi
 import mx.boletera.mobile.ui.comprador.AcercaDeScreen
@@ -80,6 +82,7 @@ import mx.boletera.mobile.ui.comprador.recientesCon
 import mx.boletera.mobile.ui.comprador.BuscarScreen
 import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.FiltroInicio
+import mx.boletera.mobile.ui.v4.V4Acceso
 import mx.boletera.mobile.ui.v4.V4BarraDelShell
 import mx.boletera.mobile.ui.v4.V4InicioLogica
 import mx.boletera.mobile.ui.v4.V4InicioScreen
@@ -389,8 +392,18 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val ciudad by vm.ciudad.collectAsState()
                 val guardados by vm.guardados.collectAsState()
                 val tarjetas = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
-                // «Tu próximo evento»: el más cercano del que hay boletos vigentes; «Ver boleto» abre su QR sin pasar por Boletos.
-                val proximo = remember(cartera.carteras, ahora) { V4InicioLogica.proximoEvento(cartera.carteras, ahora) }
+                // «Tu próximo evento»: el más cercano del que hay boletos vigentes; «Abrir QR» abre el del primer boleto sin pasar por Boletos.
+                val proximosConBoleto = remember(cartera.carteras, ahora) { V4InicioLogica.proximosEventos(cartera.carteras, ahora) }
+                val proximo = proximosConBoleto.firstOrNull()
+                // Transferir desde Inicio: la misma hoja que en el boleto, con el mismo servidor y los mismos avisos.
+                var transferirDesdeInicio by remember { mutableStateOf<WalletTicket?>(null) }
+                // La dirección para «Cómo llegar» y el calendario: la del catálogo si bajó; si no, la que guardó la cartera.
+                val lugarDe: (String) -> String? = { eventoId ->
+                    val deCatalogo = catalogo.events.firstOrNull { it.id == eventoId }?.let { e ->
+                        listOfNotNull(e.venueName, e.venueAddress ?: e.city).filter { it.isNotBlank() }.joinToString(", ")
+                    }?.takeIf { it.isNotBlank() }
+                    deCatalogo ?: cartera.carteras.firstOrNull { it.event.id == eventoId }?.event?.venue?.takeIf { it.isNotBlank() }
+                }
                 V4InicioScreen(
                     nombre = vm.session.userName(),
                     eventos = tarjetas,
@@ -413,7 +426,40 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onVerBoletos = { irATab(Tab.Boletos.route) },
                     guardados = guardados,
                     onGuardar = { vm.alternarGuardado(it.id) },
+                    proximos = proximosConBoleto,
+                    onAbrirQr = { p -> nav.navigate("boleto/${Uri.encode(p.ticketId)}") { launchSingleTop = true } },
+                    onAcceso = { acceso, p ->
+                        when (acceso) {
+                            V4Acceso.MIS_BOLETOS -> irATab(Tab.Boletos.route)
+                            V4Acceso.COMO_LLEGAR -> {
+                                val lugar = lugarDe(p.eventoId)
+                                if (lugar != null) abrirEnMapa(ctx, lugar)
+                                else Toast.makeText(ctx, "Todavía no tenemos la dirección de este evento.", Toast.LENGTH_LONG).show()
+                            }
+                            V4Acceso.CALENDARIO -> {
+                                val inicio = p.inicioMs
+                                if (inicio != null) abrirEnCalendario(ctx, p.titulo, lugarDe(p.eventoId), inicio)
+                                else Toast.makeText(ctx, "No pudimos leer la fecha del evento.", Toast.LENGTH_LONG).show()
+                            }
+                            V4Acceso.TRANSFERIR -> transferirDesdeInicio = cartera.carteras.flatMap { it.tickets }.firstOrNull { it.id == p.ticketId }
+                        }
+                    },
                 )
+                val enTransferencia = transferirDesdeInicio
+                if (enTransferencia != null) {
+                    val delEvento = cartera.carteras.firstOrNull { w -> w.tickets.any { it.id == enTransferencia.id } }
+                    HojaDeTransferencia(
+                        cuenta = cuentaApi,
+                        boleto = enTransferencia,
+                        hermanos = delEvento?.tickets?.filter { it.esUtilizable }.orEmpty().ifEmpty { listOf(enTransferencia) },
+                        onCerrar = { transferirDesdeInicio = null },
+                        onEnviado = { aviso ->
+                            transferirDesdeInicio = null
+                            Toast.makeText(ctx, aviso, Toast.LENGTH_LONG).show()
+                            vm.cargarCartera()
+                        },
+                    )
+                }
             }
             composable(Tab.Buscar.route) {
                 val b by vm.buscar.collectAsState()

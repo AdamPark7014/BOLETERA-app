@@ -78,6 +78,7 @@ object V4Mod {
  * Son negros y se tiñen desde Compose con `V4Icono(…, tinte)`.
  */
 object V4Gl {
+    val ArrowClockwise: Int get() = R.drawable.v4_gl_arrow_clockwise_bold
     val ArrowCounterClockwise: Int get() = R.drawable.v4_gl_arrow_counter_clockwise_bold
     val ArrowsOut: Int get() = R.drawable.v4_gl_arrows_out_bold
     val ArrowRight: Int get() = R.drawable.v4_gl_arrow_right_bold
@@ -85,6 +86,7 @@ object V4Gl {
     val Bell: Int get() = R.drawable.v4_gl_bell_regular
     val CalendarFill: Int get() = R.drawable.v4_gl_calendar_blank_fill
     val CalendarPlus: Int get() = R.drawable.v4_gl_calendar_plus_bold
+    val CalendarPlusFill: Int get() = R.drawable.v4_gl_calendar_plus_fill
     val CaretDown: Int get() = R.drawable.v4_gl_caret_down_bold
     val CaretLeft: Int get() = R.drawable.v4_gl_caret_left_bold
     val CaretRight: Int get() = R.drawable.v4_gl_caret_right_bold
@@ -108,9 +110,11 @@ object V4Gl {
     val MapTrifoldFill: Int get() = R.drawable.v4_gl_map_trifold_fill
     val Minus: Int get() = R.drawable.v4_gl_minus_bold
     val NavigationFill: Int get() = R.drawable.v4_gl_navigation_arrow_fill
+    val PaperPlaneTiltFill: Int get() = R.drawable.v4_gl_paper_plane_tilt_fill
     val Pencil: Int get() = R.drawable.v4_gl_pencil_simple_bold
     val Plus: Int get() = R.drawable.v4_gl_plus_bold
     val QrCode: Int get() = R.drawable.v4_gl_qr_code_bold
+    val QrCodeFill: Int get() = R.drawable.v4_gl_qr_code_fill
     val SparkleFill: Int get() = R.drawable.v4_gl_sparkle_fill
     val TicketFill: Int get() = R.drawable.v4_gl_ticket_fill
     val Ticket: Int get() = R.drawable.v4_gl_ticket_regular
