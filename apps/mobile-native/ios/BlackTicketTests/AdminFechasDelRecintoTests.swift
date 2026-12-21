@@ -14,6 +14,12 @@ final class AdminFechasDelRecintoTests: XCTestCase {
 
     private func zona(_ id: String) -> TimeZone { TimeZone(identifier: id) ?? .current }
 
+    /// Según la versión de iOS el reloj de 12 horas lleva un espacio fino sin corte (U+202F) o uno sin corte (U+00A0) antes de «p. m.»:
+    /// lo que se compara es el texto, no el tipo de espacio.
+    private func limpio(_ texto: String) -> String {
+        texto.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ")
+    }
+
     // MARK: La zona y su nota
 
     func testLaZonaEsLaDelEventoLuegoLaDelRecintoYLuegoMexico() {
@@ -68,32 +74,32 @@ final class AdminFechasDelRecintoTests: XCTestCase {
     func testLaHoraDeUnEventoEnTijuanaSeDiceEnTijuana() {
         // 03:00 UTC del 2 de julio: 8:00 p. m. del 1 en Tijuana (UTC−7) y 9:00 p. m. en la Ciudad de México.
         let iso = "2027-07-02T03:00:00.000Z"
-        let enTijuana = Formato.fechaHora(iso, zona: zona(tijuana))
+        let enTijuana = limpio(Formato.fechaHora(iso, zona: zona(tijuana)))
         XCTAssertTrue(enTijuana.contains("8:00 p. m."), enTijuana)
         XCTAssertTrue(enTijuana.contains("1 de jul"), enTijuana)
-        let enMexico = Formato.fechaHora(iso)
+        let enMexico = limpio(Formato.fechaHora(iso))
         XCTAssertTrue(enMexico.contains("9:00 p. m."), enMexico)
-        XCTAssertEqual(Formato.fechaHora(iso, zona: zona(mexico)), enMexico)
+        XCTAssertEqual(limpio(Formato.fechaHora(iso, zona: zona(mexico))), enMexico)
     }
 
     func testLaHoraDeUnEventoEnCancunSeDiceEnCancun() {
         // 01:00 UTC del 2 de julio: 8:00 p. m. del 1 en Cancún (UTC−5) y 7:00 p. m. en la Ciudad de México.
         let iso = "2027-07-02T01:00:00.000Z"
-        let enCancun = Formato.fechaHora(iso, zona: zona(cancun))
+        let enCancun = limpio(Formato.fechaHora(iso, zona: zona(cancun)))
         XCTAssertTrue(enCancun.contains("8:00 p. m."), enCancun)
         XCTAssertTrue(enCancun.contains("1 de jul"), enCancun)
-        XCTAssertTrue(Formato.fechaHora(iso).contains("7:00 p. m."))
+        XCTAssertTrue(limpio(Formato.fechaHora(iso)).contains("7:00 p. m."))
     }
 
     func testLasPiezasLlevanLaNotaDeZonaSoloFueraDeMexico() {
         let iso = "2027-07-02T03:00:00.000Z"
         let tj: [String] = AdminLineaDeDatosLogica.piezasDeFechaYHora(iso, zonaId: tijuana)
         XCTAssertEqual(tj.count, 3)
-        XCTAssertTrue(tj[1].contains("8:00 p. m."), tj[1])
+        XCTAssertTrue(limpio(tj[1]).contains("8:00 p. m."), tj[1])
         XCTAssertEqual(tj.last, "Hora de Tijuana")
         let mx: [String] = AdminLineaDeDatosLogica.piezasDeFechaYHora(iso, zonaId: mexico)
         XCTAssertEqual(mx.count, 2)
-        XCTAssertTrue(mx[1].contains("9:00 p. m."), mx[1])
+        XCTAssertTrue(limpio(mx[1]).contains("9:00 p. m."), mx[1])
         // Sin fecha no hay piezas inventadas con la nota sola.
         XCTAssertEqual(AdminEvFecha.piezasDeFechaYHora(nil, zonaId: cancun), [])
     }
