@@ -16,6 +16,7 @@ import {
   soltarIntentoDeOrden,
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
+import { peekGuestSessionId } from '@/components/seatmap/session';
 import { decidirOrdenRepetida } from '@/lib/tienda/orden-repetida';
 import { destinoDeCompra } from '@/lib/tienda/conflicto-orden';
 import {
@@ -265,6 +266,11 @@ function CheckoutForm() {
   /** Total que el comprador tiene delante; nunca se cobra otro sin confirmar. */
   const [quotedTotal, setQuotedTotal] = useState<number | null>(null);
   const [priceChange, setPriceChange] = useState<{ from: number; to: number } | null>(null);
+  /**
+   * Total que el servidor dijo (409 `ORDER_TOTAL_CHANGED`) y el comprador ya vio. Mientras esté puesto es el importe
+   * aprobado: se manda como `expectedTotal` y no se vuelve a discutir contra la cotización, que pudo salir distinta.
+   */
+  const [totalServidor, setTotalServidor] = useState<number | null>(null);
   const [failure, setFailure] = useState<ApiErrorInfo | null>(null);
   /** Una compra propia sigue en curso (el API la devolvió por llave repetida o en el 409 de lugares): «Continuar mi compra». */
   const [compraEnProceso, setCompraEnProceso] = useState<{ href: string; externo: boolean } | null>(
@@ -468,6 +474,7 @@ function CheckoutForm() {
         if (!data) return;
         setPricing(data);
         setQuotedTotal(pricingTotal(data));
+        setTotalServidor(null);
       })
       .finally(() => {
         if (!controller.signal.aborted) setPricingLoading(false);
@@ -613,18 +620,24 @@ function CheckoutForm() {
       let totalAprobado: number | null = priceChange ? priceChange.to : quotedTotal;
       if (fresh) {
         const freshTotal = pricingTotal(fresh);
-        // Con una confirmación pendiente, el importe aprobado es el de la
-        // confirmación: si volvió a moverse entre los dos clics hay que
-        // preguntar otra vez, no cobrar el tercero en silencio.
-        const approved = priceChange ? priceChange.to : (quotedTotal ?? freshTotal);
         setPricing(fresh);
-        setQuotedTotal(freshTotal);
-        if (!sameTotal(approved, freshTotal)) {
-          setPriceChange({ from: approved, to: freshTotal });
-          setLoading(false);
-          return false;
+        if (totalServidor != null && priceChange && sameTotal(priceChange.to, totalServidor)) {
+          // El servidor ya dijo cuánto cuesta esta compra y el comprador lo vio y volvió a tocar «Pagar»: ese es el
+          // importe aprobado (la cotización pudo salir distinta y no se discute otra vez en círculo).
+          totalAprobado = totalServidor;
+        } else {
+          // Con una confirmación pendiente, el importe aprobado es el de la
+          // confirmación: si volvió a moverse entre los dos clics hay que
+          // preguntar otra vez, no cobrar el tercero en silencio.
+          const approved = priceChange ? priceChange.to : (quotedTotal ?? freshTotal);
+          setQuotedTotal(freshTotal);
+          if (!sameTotal(approved, freshTotal)) {
+            setPriceChange({ from: approved, to: freshTotal });
+            setLoading(false);
+            return false;
+          }
+          totalAprobado = freshTotal;
         }
-        totalAprobado = freshTotal;
       }
       setPriceChange(null);
 
@@ -648,6 +661,9 @@ function CheckoutForm() {
         paymentMethod: method,
       };
       if (msiElegido) body.installments = msiElegido;
+      // Lo que el comprador aprobó en pantalla: si el total real es mayor, el API contesta 409 `ORDER_TOTAL_CHANGED`
+      // y no abre ni cobra nada.
+      if (totalAprobado != null) body.expectedTotal = Math.round(totalAprobado * 100) / 100;
       if (multiLine) {
         body.items = orderLines.map((l) => ({ offerId: l.offerId, holdIds: l.holdIds }));
       } else {
@@ -669,6 +685,9 @@ function CheckoutForm() {
           // Estable por intento: un reintento tras un timeout devuelve la orden
           // ya creada en vez de cobrar dos veces.
           'Idempotency-Key': getCheckoutIdempotencyKey(fingerprint),
+          // Prueba de que los lugares son de este comprador (la sesión firmada con la que los apartó): con ella una
+          // llave repetida o un 409 de lugares en otra orden le devuelven SU compra.
+          ...(peekGuestSessionId() ? { 'x-session-id': peekGuestSessionId() as string } : {}),
           ...authHeaders(),
         },
         body: JSON.stringify(body),
@@ -681,6 +700,7 @@ function CheckoutForm() {
           // El total real es mayor que el aprobado: no se creó nada. Se enseña antes y ahora y se pide confirmar.
           setPriceChange({ from: conflicto.esperado, to: conflicto.total });
           setQuotedTotal(conflicto.total);
+          setTotalServidor(conflicto.total);
           return false;
         }
         if (conflicto?.codigo === 'HOLDS_IN_ANOTHER_ORDER') {

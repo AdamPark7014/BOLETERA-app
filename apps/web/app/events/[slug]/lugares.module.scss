@@ -614,6 +614,22 @@
   }
 }
 
+// Debajo de las acciones cuando «Necesito un lugar accesible» está puesto.
+.accesibleNota {
+  margin: 8px 0 0;
+  color: var(--tv-t2);
+  font: 500 14px / 1.45 var(--tv-f-u);
+
+  button {
+    min-height: 44px;
+    padding: 0 4px;
+    color: var(--tv-t1);
+    font: 650 14px / 1 var(--tv-f-u);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
 .mas {
   min-height: 44px;
   padding: 0 8px;

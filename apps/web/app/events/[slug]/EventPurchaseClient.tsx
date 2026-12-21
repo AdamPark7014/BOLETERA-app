@@ -35,6 +35,7 @@ import { CHAMPANA_ZONA, relleno, tonosEvento } from '@/lib/tienda/tonos';
 import { lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import { Icono } from '@/components/tienda/Icono';
 import { AVISO_SIN_JUNTOS, pedirAvisoSinJuntos } from '@/lib/tienda/juntos';
+import { SIN_ACCESIBLES_SUFICIENTES, cuerpoApartadoPorCantidad } from '@/lib/tienda/apartado';
 import { releaseHolds } from '@/lib/release-holds';
 import { seatSummaryLines } from '@/components/seatmap/seat-labels';
 import t from '@/components/tienda/tienda.module.scss';
@@ -204,6 +205,8 @@ export function EventPurchaseClient({
   const sinJuntosBox = useRef<HTMLDivElement | null>(null);
   /** «Necesito un lugar accesible»: el visor abre «Elegir por lista» con el filtro puesto y avisa cuando ya lo hizo. */
   const [pedirAccesible, setPedirAccesible] = useState(false);
+  /** «Necesito un lugar accesible»: el mejor lugar se aparta SOLO entre butacas accesibles (solo cuenta en «mejor lugar»). */
+  const [soloAccesible, setSoloAccesible] = useState(false);
   const accesibleListo = useCallback(() => setPedirAccesible(false), []);
   /**
    * Sala de espera. Va por delante de todo lo demás: si el evento la tiene
@@ -731,10 +734,13 @@ export function EventPurchaseClient({
     try {
       const endpoint =
         buyMode === 'ga' ? `${API}/inventory/holds` : `${API}/inventory/holds/best-available`;
-      const body =
-        buyMode === 'ga'
-          ? { eventId, offerId: focusedOffer.id, quantity: qty }
-          : { eventId, offerId: focusedOffer.id, quantity: qty, contiguous: true };
+      const body = cuerpoApartadoPorCantidad({
+        eventId,
+        offerId: focusedOffer.id,
+        quantity: qty,
+        modo: buyMode,
+        accesible: soloAccesible,
+      });
       const holdData = await postHold(endpoint, body);
       const holds: { id: string }[] = holdData.holds ?? [];
       const rawSeatLabels: string[] | undefined = holdData.seats?.map(
@@ -804,6 +810,11 @@ export function EventPurchaseClient({
           message:
             'Alguien se llevó esos lugares justo antes que tú. Toca «Reintentar» y buscamos los siguientes mejores.',
         });
+        return false;
+      }
+      if (isInventoryError(e) && e.kind === 'invalid' && buyMode === 'best' && soloAccesible) {
+        // El API no aparta nada si las butacas accesibles no alcanzan: se dice en palabras de quien compra.
+        handleHoldFailure({ ...e, message: SIN_ACCESIBLES_SUFICIENTES });
         return false;
       }
       handleHoldFailure(e);
@@ -900,7 +911,7 @@ export function EventPurchaseClient({
   // Cambiar zona, cantidad o forma de comprar deja sin efecto el aviso: los lugares apartados se sueltan.
   useEffect(() => {
     descartarSinJuntos(true);
-  }, [focusedOffer?.id, qty, buyMode, descartarSinJuntos]);
+  }, [focusedOffer?.id, qty, buyMode, soloAccesible, descartarSinJuntos]);
   // Salir de la página con el aviso abierto también los suelta (si no, quedarían apartados hasta vencer).
   useEffect(() => () => descartarSinJuntos(true), [descartarSinJuntos]);
   useEffect(() => {
@@ -1363,11 +1374,15 @@ export function EventPurchaseClient({
                 <button
                   type="button"
                   className={l.accesible}
+                  aria-pressed={buyMode === 'best' && soloAccesible}
                   onClick={() => {
-                    // La lista vive en el mapa 2D: si estaba el 3D, se vuelve a él.
-                    setView3d(false);
-                    setBuyMode('map');
-                    setPedirAccesible(true);
+                    // Mejor lugar, pero solo entre butacas accesibles; otro toque lo quita.
+                    if (buyMode === 'best' && soloAccesible) {
+                      setSoloAccesible(false);
+                      return;
+                    }
+                    setBuyMode('best');
+                    setSoloAccesible(true);
                   }}
                 >
                   <Icono nombre="accesible" tam={18} />
@@ -1386,6 +1401,23 @@ export function EventPurchaseClient({
                 </button>
               ) : null}
             </div>
+            {conMapa && buyMode === 'best' && soloAccesible ? (
+              <p className={l.accesibleNota}>
+                Apartamos los mejores lugares accesibles de la zona.{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Prefiere verlos: la lista vive en el mapa 2D, con el filtro de accesibles puesto.
+                    setView3d(false);
+                    setSoloAccesible(false);
+                    setBuyMode('map');
+                    setPedirAccesible(true);
+                  }}
+                >
+                  Elegir por lista
+                </button>
+              </p>
+            ) : null}
             {moreOpen ? (
               <div className={l.masLista} id="mas-opciones">
                 {conMapa ? (
