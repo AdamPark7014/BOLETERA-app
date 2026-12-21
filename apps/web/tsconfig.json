@@ -5,6 +5,8 @@
     "lib": ["dom", "dom.iterable", "esnext"],
     "module": "esnext",
     "allowJs": true,
+    // Las funciones puras de `lib/inicio` se importan con su extensión (`./x.ts`) para que `node --test` las corra tal cual.
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "incremental": true,
     "skipLibCheck": true,

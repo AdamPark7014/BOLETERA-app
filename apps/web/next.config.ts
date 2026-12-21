@@ -16,7 +16,11 @@ const nextConfig: NextConfig = {
   // optimiza como imagen local y no hay que abrir otro dominio.
   async rewrites() {
     const api = (process.env.API_INTERNAL_URL || 'http://localhost:4000/api/v1').replace(/\/$/, '');
-    return [{ source: '/media/posters/:file', destination: `${api}/media/posters/:file` }];
+    return [
+      { source: '/media/posters/:file', destination: `${api}/media/posters/:file` },
+      // Arte del evento (`artwork`): la API lo sirve en sus anchos y formatos; la web lo pide por el mismo origen.
+      { source: '/media/art/:path*', destination: `${api}/media/art/:path*` },
+    ];
   },
   images: {
     formats: ['image/avif', 'image/webp'],

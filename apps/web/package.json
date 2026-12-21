@@ -10,6 +10,7 @@
     "check-types": "tsc --noEmit",
     "lint": "eslint app components lib --ext .ts,.tsx",
     "lint:fix": "eslint src --ext .ts,.tsx --fix",
+    "test": "node --test --experimental-strip-types \"lib/inicio/*.test.ts\"",
     "test:watch": "jest --watch"
   },
   "dependencies": {

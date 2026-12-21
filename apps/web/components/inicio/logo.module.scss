@@ -1,0 +1,37 @@
+.logo {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  color: currentColor;
+}
+
+.sc {
+  font:
+    400 var(--ls) / 0.86 var(--font-script, 'Pinyon Script'),
+    cursive;
+}
+
+.wd {
+  margin-top: 3px;
+  font:
+    500 calc(var(--ls) * 0.27) / 1 var(--bt-f-mono, ui-monospace),
+    monospace;
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  white-space: nowrap;
+
+  i {
+    font-style: normal;
+    color: var(--bt-star, var(--bt-champ, rgb(216 195 163)));
+  }
+}
+
+.grande {
+  align-items: flex-start;
+}
+
+.tinta {
+  align-items: flex-start;
+  color: var(--bt-champ, rgb(216 195 163));
+}

@@ -18,6 +18,8 @@ const PHONE_FOOTER_ROUTES = new Set<string>();
 
 export function SiteFooter() {
   const pathname = usePathname() ?? '/';
+  // El Inicio nuevo trae su propio pie (oscuro, con la marca grande): aquí no se repite.
+  if (pathname === '/') return null;
   return (
     <footer className={styles.footer} data-phone={PHONE_FOOTER_ROUTES.has(pathname) ? 'si' : 'no'}>
       <h2 className="sr-only">Pie de página</h2>
