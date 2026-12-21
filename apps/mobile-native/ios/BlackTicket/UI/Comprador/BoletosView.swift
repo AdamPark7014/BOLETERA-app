@@ -27,39 +27,26 @@ struct BoletosView: View {
 
     init() {}
 
+    /// Teléfono vertical con el sistema v2: Boletos se ve en el sistema v4 (maqueta 12). iPad y teléfono acostado siguen igual.
+    private var usaV4: Bool { piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) }
+
     var body: some View {
         NavigationStack(path: $ruta) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    encabezado
-                    avisos
-                    cuerpo
+            raiz
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: RutaBoletos.self) { destino in
+                    switch destino {
+                    case .evento(let eventoId):
+                        BoletoDetalleView(modelo: modelo, eventoId: eventoId)
+                    case .boleto(let eventoId, let boletoId, let accion):
+                        BoletoDetalleView(modelo: modelo, eventoId: eventoId, boletoInicial: boletoId, accionInicial: accion)
+                    case .reventa:
+                        ReventaView()
+                    }
                 }
-                .padding(.horizontal, Esp.margen)
-                .padding(.top, Esp.s)
-                .padding(.bottom, Esp.xl)
-                .compradorAnchoLegible()
-            }
-            .scrollIndicators(.hidden)
-            .refreshable { await cargar(abrirOrden: false) }
-            .background(piel.fondo.ignoresSafeArea())
-            // «Reventa» ya no vive en la barra de arriba: sin nada que poner en ella, la barra se esconde (como en Inicio)
-            // y lo que se desplaza no pasa por debajo del reloj.
-            .scrimBarraEstado()
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: RutaBoletos.self) { destino in
-                switch destino {
-                case .evento(let eventoId):
-                    BoletoDetalleView(modelo: modelo, eventoId: eventoId)
-                case .boleto(let eventoId, let boletoId, let accion):
-                    BoletoDetalleView(modelo: modelo, eventoId: eventoId, boletoInicial: boletoId, accionInicial: accion)
-                case .reventa:
-                    ReventaView()
+                .navigationDestination(item: $destinoSugerido) { (destino: CarteleraDestino) in
+                    CarteleraDestinoVista(destino: destino)
                 }
-            }
-            .navigationDestination(item: $destinoSugerido) { (destino: CarteleraDestino) in
-                CarteleraDestinoVista(destino: destino)
-            }
         }
         .task(id: nav.versionBoletos) {
             await cargar(abrirOrden: true)
@@ -70,6 +57,36 @@ struct BoletosView: View {
                 await agregarConCodigo(codigo)
             }
         }
+    }
+
+    @ViewBuilder
+    private var raiz: some View {
+        if usaV4 {
+            raizV4
+        } else {
+            raizDeSiempre
+        }
+    }
+
+    /// La pantalla de siempre (iPad, teléfono acostado y el sistema anterior).
+    private var raizDeSiempre: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                encabezado
+                avisos
+                cuerpo
+            }
+            .padding(.horizontal, Esp.margen)
+            .padding(.top, Esp.s)
+            .padding(.bottom, Esp.xl)
+            .compradorAnchoLegible()
+        }
+        .scrollIndicators(.hidden)
+        .refreshable { await cargar(abrirOrden: false) }
+        .background(piel.fondo.ignoresSafeArea())
+        // «Reventa» ya no vive en la barra de arriba: sin nada que poner en ella, la barra se esconde (como en Inicio)
+        // y lo que se desplaza no pasa por debajo del reloj.
+        .scrimBarraEstado()
     }
 
     // MARK: Encabezado
@@ -416,5 +433,129 @@ struct BoletosTarjetaEvento: View {
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         .background(Color.black.opacity(0.82))
+    }
+}
+
+// MARK: Boletos en el sistema v4 (maqueta 12)
+
+/// Solo la presentación del iPhone vertical: de dónde salen los boletos, el orden, la ruta de cada evento, «Reventa», el código de
+/// orden y las copias sin señal son los de arriba, sin cambios.
+extension BoletosView {
+    fileprivate var raizV4: some View {
+        let c: V4Colores = piel.v4
+        return ScrollView {
+            VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                encabezadoV4(c)
+                avisos
+                cuerpoV4(c)
+            }
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s2)
+            .padding(.bottom, V4Espacio.s8)
+        }
+        .scrollIndicators(.hidden)
+        .refreshable { await cargar(abrirOrden: false) }
+        .background(c.bg.ignoresSafeArea())
+        .v4ScrimBarraEstado()
+        .environment(\.v4Tinte, V4Tinte(oscuro: c.oscuro))
+    }
+
+    private func tituloV4(_ c: V4Colores) -> some View {
+        Text("Boletos")
+            .v4(.titulo)
+            .foregroundStyle(c.tx)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// «Boletos» y, a su lado, «Reventa»; si no caben en un renglón (letra grande), «Reventa» baja debajo del título.
+    private func encabezadoV4(_ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: V4Espacio.s2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: V4Espacio.s3) {
+                    tituloV4(c)
+                    Spacer(minLength: V4Espacio.s3)
+                    V4BotonReventa { ruta.append(.reventa) }
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                    tituloV4(c)
+                    V4BotonReventa { ruta.append(.reventa) }
+                }
+            }
+            if let subtitulo = EncabezadoBoletosRonda8.subtitulo(sinBoletos: sinBoletosGuardados) {
+                Text(subtitulo)
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func cuerpoV4(_ c: V4Colores) -> some View {
+        switch modelo.estado {
+        case .inicial, .cargando:
+            CompradorEsqueletoBoletos()
+        case .fallo(let mensaje, let sinSenal):
+            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
+                Task { await cargar(abrirOrden: false) }
+            }
+            V4SinCuentaTarjeta { agregandoCodigo = true }
+        case .listo(let carteras):
+            if carteras.isEmpty {
+                V4Vacio(
+                    glifo: "ticket",
+                    titulo: "Todavía no hay boletos aquí",
+                    detalle: "Cuando compres un boleto lo verás en esta pestaña, con su QR listo para la puerta.",
+                    accionTitulo: "Ver cartelera",
+                    accion: { nav.pestana = .inicio }
+                )
+                V4SinCuentaTarjeta { agregandoCodigo = true }
+            } else {
+                listaV4(carteras, c)
+            }
+        }
+    }
+
+    private func listaV4(_ carteras: [Wallet], _ c: V4Colores) -> some View {
+        let partes = CompradorBoletosLogica.separar(carteras)
+        let ahora: Date = Date()
+        return VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+            if !partes.proximos.isEmpty {
+                VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                    V4TituloConCuenta(titulo: "Próximos", cuenta: partes.proximos.count)
+                    tarjetasV4(partes.proximos, pasado: false, ahora: ahora)
+                }
+            } else if !partes.anteriores.isEmpty {
+                VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                    V4TituloSeccion(titulo: "Próximos")
+                    Text("No tienes boletos de eventos que vengan. Los de eventos que ya pasaron están abajo.")
+                        .font(V4Rol.cuerpo.font)
+                        .foregroundStyle(c.tx2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if !partes.anteriores.isEmpty {
+                VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                    V4TituloConCuenta(titulo: "Pasados", cuenta: partes.anteriores.count)
+                    tarjetasV4(partes.anteriores, pasado: true, ahora: ahora)
+                }
+            }
+            V4SinCuentaTarjeta { agregandoCodigo = true }
+        }
+    }
+
+    private func tarjetasV4(_ carteras: [Wallet], pasado: Bool, ahora: Date) -> some View {
+        VStack(spacing: V4Espacio.s3) {
+            ForEach(carteras, id: \.event.id) { (cartera: Wallet) in
+                Button {
+                    Haptica.toque(.light)
+                    ruta.append(.evento(cartera.event.id))
+                } label: {
+                    V4TarjetaBoletos(cartera: cartera, pasado: pasado, imagen: modelo.imagen(de: cartera.event), ahora: ahora)
+                }
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
+            }
+        }
     }
 }

@@ -32,7 +32,7 @@ PEDIDOS = {
         house magnifying-glass ticket user-circle calendar-star receipt chart-bar package calculator export heart
         cube arrows-out pencil-simple bell map-pin caret-down caret-right caret-left arrow-left x check sparkle eye
         navigation-arrow map-trifold dots-three arrow-counter-clockwise arrow-up-right trend-up trend-down armchair
-        qr-code info arrow-up-left clock-counter-clockwise
+        qr-code info arrow-up-left clock-counter-clockwise tag
     """,
     "bold": """
         arrow-left caret-down caret-left caret-right x check plus minus dots-three arrows-out arrows-in trend-up
