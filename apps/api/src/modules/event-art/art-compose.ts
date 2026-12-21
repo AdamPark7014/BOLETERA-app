@@ -577,6 +577,25 @@ function shrunk(r: Rect, by: number): Rect {
   };
 }
 
+/**
+ * Rectángulo agrandado por cada lado (fracción del ancho y del alto). La caja de la cabeza que da la IA suele
+ * quedar corta de los lados (cabello, orejas) y corrida hasta ~0.04: contra el texto se usa con holgura.
+ */
+function grown(r: Rect, fx: number, fy: number): Rect {
+  return {
+    left: r.left - r.width * fx,
+    top: r.top - r.height * fy,
+    width: r.width * (1 + 2 * fx),
+    height: r.height * (1 + 2 * fy),
+  };
+}
+
+/** Holgura con que una cabeza se compara contra el texto. */
+const HEAD_FX = 0.35;
+const HEAD_FY = 0.12;
+/** Con el título a un lado (web) hay que dejar aire de una cabeza: ahí suelen estar la mano y el micrófono. */
+const HEAD_FX_SIDE = 0.9;
+
 // ---------------------------------------------------------------------------------------------------------
 // Variante completa
 
@@ -650,16 +669,18 @@ export async function renderVariant(
     const r = (v: number) => Math.round(clamp(v, 0, 1) * 1000) / 1000;
     return { x: r(at.left / W), y: r(at.top / H) };
   };
+  const headFx = spec.textSide === 'left' ? HEAD_FX_SIDE : HEAD_FX;
   const blocked = (p: Placement): boolean => {
     const f = faceIn(p);
     if (!f || !textRect) return false;
     // Contra el texto choca la cabeza (cabello a barbilla); la zona amplia solo sirve para no cortarla.
-    const head = faceIn(p, focal.face ?? keep) ?? f;
+    const head = grown(faceIn(p, focal.face ?? keep) ?? f, headFx, HEAD_FY);
     // En un grupo, ninguna cabeza visible puede quedar bajo el texto o la etiqueta de la marca.
     const others = heads
       .map((h) => faceIn(p, h))
       .filter((r): r is Rect => Boolean(r))
-      .filter((r) => intersects(r, { left: 0, top: 0, width: W, height: H }));
+      .filter((r) => intersects(r, { left: 0, top: 0, width: W, height: H }))
+      .map((r) => grown(r, headFx, HEAD_FY));
     return (
       intersects(head, textRect) ||
       others.some((r) => intersects(r, textRect)) ||
