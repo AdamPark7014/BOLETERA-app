@@ -79,6 +79,42 @@ class PuertaApiTest {
     }
 
     @Test
+    fun elRechazoTraeDeQuienEsElBoletoSiElServidorLoManda() {
+        val ticket = """{"code":"BT-AB12CD","holderName":"Laura Mendez","section":"Platea baja","row":"F","seatNumber":"11","ticketType":"General"}"""
+        val equivocada = interpretarErrorEscaneo(
+            error(400, """{"code":"WRONG_GATE","correctGateLabel":"Norte","ticketCode":"BT-AB12CD","ticket":$ticket}"""),
+            ahora,
+        ) as ResultadoPuerta.Rechazo
+        assertEquals("Laura Mendez", equivocada.boleto?.titular)
+        assertEquals("Platea baja", equivocada.boleto?.seccion)
+        val yaEntro = interpretarErrorEscaneo(
+            error(409, """{"code":"TICKET_ALREADY_SCANNED","firstScanAt":"2026-12-20T03:00:00Z","ticket":$ticket}"""),
+            ahora,
+        ) as ResultadoPuerta.Rechazo
+        assertTrue(yaEntro.yaEntro)
+        assertEquals("F", yaEntro.boleto?.fila)
+        // Lo que dice el veredicto: nombre, lugar y tipo del boleto, además del motivo.
+        val datos = datosDeVeredicto(equivocada, ahora)
+        assertEquals("Laura Mendez", datos.nombre)
+        assertEquals("Platea baja", datos.seccion)
+        assertEquals("Fila\u00A0F · Asiento\u00A011", datos.filaAsiento)
+        assertEquals("General", datos.tipoDeBoleto)
+        assertEquals("Norte", datos.puertaCorrecta)
+    }
+
+    @Test
+    fun unServidorSinElTicketEnElRechazoSigueDiciendoSoloElMotivo() {
+        val r = interpretarErrorEscaneo(error(400, """{"code":"WRONG_GATE","correctGateLabel":"Norte","ticketCode":"BT-AB12CD"}"""), ahora) as ResultadoPuerta.Rechazo
+        assertNull(r.boleto)
+        val datos = datosDeVeredicto(r, ahora)
+        assertNull(datos.nombre)
+        assertNull(datos.seccion)
+        assertNull(datos.filaAsiento)
+        assertNull(datos.tipoDeBoleto)
+        assertEquals("BT-AB12CD", datos.codigo)
+    }
+
+    @Test
     fun qrFalsoVencidoOInexistente() {
         val vencido = interpretarErrorEscaneo(error(400, """{"statusCode":400,"message":"Invalid or expired QR","error":"Bad Request"}""", "Invalid or expired QR"), ahora) as ResultadoPuerta.Rechazo
         assertEquals("QR VENCIDO O FALSO", vencido.titulo)

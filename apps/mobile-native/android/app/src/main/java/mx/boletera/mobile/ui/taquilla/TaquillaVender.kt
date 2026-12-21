@@ -39,7 +39,18 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.LocalV4Tinte
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.colorDeZonaDeVenta
 import mx.boletera.mobile.ui.v4.fechaCorta24
+import mx.boletera.mobile.ui.v4.v4EstiloPlano
+import mx.boletera.mobile.ui.v4.v4Sombra
+import mx.boletera.mobile.ui.mapa.CapaPlano
 import mx.boletera.mobile.ui.v4.horaCorta24
 
 /**
@@ -112,14 +123,37 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
     var verOpciones by rememberSaveable { mutableStateOf(false) }
     // Columnas de zonas según lo que de verdad queda a la izquierda del carrito (TQ-A4-07: sin 40 % vacío en tableta).
     val anchoCarrito = disp.anchoCarritoDp
-    val anchoZonas = disp.anchoDp - (if (disp.usarRiel) 80 else 0) - anchoCarrito - 32
-    val columnasZonas = when {
-        disp.letraGrande -> 1
-        disp.dosPaneles -> (anchoZonas / 130).coerceIn(1, 3)
-        else -> 2
-    }
+    // Zonas de dos en dos en tableta y teléfono acostado (diseño 94); con letra grande, una por renglón.
+    val columnasZonas = if (disp.letraGrande) 1 else 2
 
-    if (disp.dosPaneles) {
+    if (disp.tabletVertical) {
+        // Tableta vertical (diseño 94): función, zonas 2×2 y debajo la venta a todo lo ancho en dos columnas; total y «Cobrar» fijos al pie.
+        ColumnaCentrada(Modifier, maximo = 1040.dp) {
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    ConLetraAcotada(LETRA_TOPE_ZONAS) {
+                        BannerTurnoLargo(vm, onIrACorte, compacto = disp.letraGrande)
+                        SelectorDeFuncionV4(funcion, funciones.size > 1, compacta = disp.letraGrande) { eligiendoFuncion = true }
+                        Spacer(Modifier.height(16.dp))
+                        if (funcion.ofertas.isEmpty()) {
+                            Texto("Esta función no tiene zonas a la venta.", color = LocalPiel.current.aviso)
+                        } else {
+                            SelectorDeZonas(vm, funcion.ofertas, columnasZonas)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        VentaEnDosColumnas(vm, funcion, apiladas = disp.letraGrande)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+                BarraDeCobro(vm, enLinea, onOpciones = null)
+            }
+        }
+    } else if (disp.dosPaneles) {
         // Tablet o teléfono acostado: zonas a la izquierda; cantidad, método y cobro a la derecha, siempre a la vista.
         Row(Modifier.fillMaxSize()) {
             Column(
@@ -140,7 +174,8 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                     }
                 }
             }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(LocalPiel.current.borde))
+            // El carrito es una tarjeta flotante con esquinas redondas (diseño 94), no una columna pegada con una raya.
+            val formaPanel = RoundedCornerShape(if (disp.apaisado) mx.boletera.mobile.ui.v4.V4Dim.RLg else mx.boletera.mobile.ui.v4.V4Dim.RXl)
             PanelDeCarrito(
                 vm = vm,
                 funcion = funcion,
@@ -149,7 +184,11 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                 onOpciones = { verOpciones = true },
                 modifier = Modifier
                     .width(anchoCarrito.dp)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .padding(top = 12.dp, bottom = 12.dp, end = 12.dp)
+                    .v4Sombra(1, formaPanel)
+                    .clip(formaPanel)
+                    .background(LocalPiel.current.superficie),
             )
         }
     } else {
@@ -480,6 +519,99 @@ private fun ChipDeOpcion(icono: ImageVector, texto: String, activa: Boolean, mod
 // ───────────────────────── Carrito (panel derecho) y barra de cobro ─────────────────────────
 
 /**
+ * La cabeza de «Venta» (diseño 94): el título, el punto del color de la zona con su nombre y el precio enorme con «c/u». Sin zona dice
+ * qué hacer. En teléfono acostado (`compacto`) el nombre y el precio van en un solo renglón para dejar lugar a lo demás.
+ */
+@Composable
+private fun CabezaDeVenta(vm: TaquillaViewModel, funcion: PosFuncion, compacto: Boolean) {
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    val zona = vm.zonaActual()
+    Text("Venta", color = c.tx, style = V4Letra.Section.copy(fontSize = if (compacto) 22.sp else 30.sp, lineHeight = if (compacto) 28.sp else 36.sp))
+    Spacer(Modifier.height(if (compacto) 6.dp else 8.dp))
+    if (zona == null) {
+        Text("Elige una zona.", color = c.tx2, style = V4Letra.Body)
+        return
+    }
+    val estilo = remember(c, tinte) { v4EstiloPlano(c, tinte, CapaPlano.PRECIO) }
+    val punto = remember(funcion.ofertas, zona, estilo) { Color(colorDeZonaDeVenta(funcion.ofertas, zona, estilo)) }
+    val precio = dinero(zona.precio).removeSuffix(".00")
+    val nombre: @Composable (Modifier) -> Unit = { m ->
+        Row(m, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(punto))
+            Spacer(Modifier.width(10.dp))
+            Text(zona.nombre, color = c.tx, style = V4Letra.Strong.copy(fontSize = if (compacto) 18.sp else 22.sp, lineHeight = 28.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+    if (compacto) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            nombre(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Monto(precio, tamano = 24.sp, color = c.tx)
+                Text(" c/u", color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), modifier = Modifier.padding(bottom = 3.dp))
+            }
+        }
+    } else {
+        nombre(Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.Bottom) {
+            ConLetraAcotada(1.3f) { Monto(precio, tamano = 48.sp, color = c.tx, modifier = Modifier.weight(1f, fill = false)) }
+            Text(" c/u", color = c.tx2, style = V4Letra.Body.copy(fontSize = 18.sp), modifier = Modifier.padding(bottom = 8.dp))
+        }
+    }
+}
+
+/**
+ * La venta de la tableta vertical (diseño 94): una tarjeta a todo lo ancho en dos columnas. A la izquierda la zona, su precio y la
+ * cantidad; a la derecha el lugar exacto, los descuentos y los datos del comprador. Con letra grande las dos columnas se apilan.
+ */
+@Composable
+private fun VentaEnDosColumnas(vm: TaquillaViewModel, funcion: PosFuncion, apiladas: Boolean) {
+    val c = LocalV4.current
+    val piel = LocalPiel.current
+    val zona = vm.zonaActual()
+    val izquierda: @Composable ColumnScope.() -> Unit = {
+        CabezaDeVenta(vm, funcion, compacto = false)
+        Spacer(Modifier.height(16.dp))
+        if (zona != null) {
+            Texto("Cantidad", color = piel.tintaSuave, peso = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            CantidadDeBoletos(vm, compacto = false)
+        }
+    }
+    val derecha: @Composable ColumnScope.() -> Unit = {
+        FilaDeLugarExacto(vm)
+        BloqueDeDescuentos(vm, funcion)
+        OpcionesExtra(vm)
+        if (zona != null) {
+            Spacer(Modifier.height(12.dp))
+            FilaDeComprador(vm)
+        }
+    }
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = mx.boletera.mobile.ui.v4.V4Dim.RXl, relleno = PaddingValues(24.dp)) {
+        if (apiladas) {
+            izquierda()
+            Spacer(Modifier.height(16.dp))
+            derecha()
+        } else {
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f), content = izquierda)
+                Spacer(Modifier.width(20.dp))
+                // La raya que separa las dos columnas se dibuja en el borde izquierdo de la derecha (sin medir alturas por adelantado).
+                val raya = c.line
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .drawBehind { drawLine(raya, Offset(0f, 0f), Offset(0f, size.height), strokeWidth = 1.dp.toPx()) }
+                        .padding(start = 20.dp),
+                    content = derecha,
+                )
+            }
+        }
+    }
+}
+
+/**
  * Panel derecho de tablet y teléfono acostado: lo vendido, cantidad y cobrar, siempre a la vista. En tableta traen
  * también el método y las opciones en el desplazamiento; en el teléfono acostado (360 dp de alto) la cantidad sube a la
  * barra y el método y las opciones van en la hoja de cobro y en «Más», para que nada quede fuera de alcance (TQ-B2).
@@ -489,21 +621,14 @@ private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: 
     val piel = LocalPiel.current
     val zona = vm.zonaActual()
     val compacto = disp.apaisado
-    Column(modifier.background(piel.fondo)) {
+    Column(modifier) {
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            Texto("Venta", tamano = 20.sp, peso = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            if (zona == null) {
-                Texto("Elige una zona a la izquierda.", color = piel.tintaSuave)
-            } else {
-                Texto(zona.nombre, tamano = 18.sp, peso = FontWeight.SemiBold, maxLineas = 2)
-                Monto(dinero(zona.precio).removeSuffix(".00") + " c/u", tamano = 24.sp)
-            }
+            CabezaDeVenta(vm, funcion, compacto)
             if (!compacto) {
                 Spacer(Modifier.height(14.dp))
                 Texto("Cantidad", color = piel.tintaSuave, peso = FontWeight.SemiBold)

@@ -147,7 +147,11 @@ import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Icono
 import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.EsquemaDeEscaner
 import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.controlesEnColumna
+import mx.boletera.mobile.ui.v4.esquemaDeEscaner
+import mx.boletera.mobile.ui.v4.topeDelMarcoDeLectura
 import mx.boletera.mobile.ui.v4.v4Cristal
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -241,6 +245,10 @@ internal fun EscanerScreen(
     // Con riel (tableta, teléfono acostado) no hay barra de abajo que reparta los insets: la pila de controles y el aviso
     // los respetan ellos mismos, o la barra de tareas de una tableta los tapa (PU-B1) y la de gestos choca con el aviso.
     val conRiel = usaRielEquipo(disp.anchoDp, disp.altoDp) || disp.apaisado
+    // Las cuatro formas del diseño 95: retrato, tableta vertical, tableta horizontal y teléfono acostado (ver V4PuertaEscanerLogica).
+    val esquema = esquemaDeEscaner(disp.anchoDp, disp.altoDp)
+    val enColumna = esquema.controlesEnColumna
+    val acostado = esquema == EsquemaDeEscaner.TELEFONO_ACOSTADO
     // Solo en la versión de pruebas: una pulsación larga sobre la ayuda muestra el campo de códigos de demostración.
     var demo by rememberSaveable { mutableStateOf(false) }
     var libre by remember { mutableStateOf(Rect.Zero) }
@@ -310,16 +318,26 @@ internal fun EscanerScreen(
                     }
                 },
         )
-        MarcoDeLectura(color = color, libre = libre.translate(-origen.x, -origen.y), reservaAbajoPx = altoDelAviso, modifier = Modifier.fillMaxSize())
+        MarcoDeLectura(
+            color = color,
+            libre = libre.translate(-origen.x, -origen.y),
+            reservaAbajoPx = altoDelAviso,
+            topeDp = topeDelMarcoDeLectura(esquema, MedidasEquipo.ESCANER_MAX_DP),
+            // Acostado el aviso y Entrada | Salida tienen su propio renglón bajo el marco: el marco ya no les deja sitio aparte.
+            sinReserva = enColumna,
+            modifier = Modifier.fillMaxSize(),
+        )
         anilloDeEnfoque?.let { AnilloDeEnfoque(it) }
 
-        val centro: @Composable BoxScope.() -> Unit = {
+        val pastillas: @Composable BoxScope.() -> Unit = {
             Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (vm.validando) Pastilla("Validando…", Color.White, conPunto = true)
                 vm.avisoDeCamara?.let { Pastilla(it, BtVeredicto.PideId.fondo, conPunto = true, maxLineas = 3) }
                 if (zoom > 1.05f) Pastilla("Zoom ${ReglasZoom.rotulo(zoom)}", Color.White)
             }
-            // Diseño v4: el aviso va suelto bajo el marco, sin caja. La sombra suave lo deja legible sobre una cámara clara.
+        }
+        // Diseño v4: el aviso va suelto bajo el marco, sin caja. La sombra suave lo deja legible sobre una cámara clara.
+        val aviso: @Composable (Modifier) -> Unit = { base ->
             Text(
                 if (vm.modo == ModoPuerta.ENTRADA) "Apunta al QR del boleto" else "Apunta al QR para registrar la salida",
                 color = Color.White,
@@ -328,11 +346,10 @@ internal fun EscanerScreen(
                     shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 8f),
                 ),
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                modifier = base
                     .onSizeChanged { altoDelAviso = it.height }
                     // Aire bajo el aviso: acostado quedaba a ~12 px de la barra de gestos (PU-A4-15).
-                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (enColumna) 4.dp else 20.dp)
                     .then(
                         if (BuildConfig.DEBUG) {
                             Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { demo = !demo }) }
@@ -343,29 +360,54 @@ internal fun EscanerScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
+        val centro: @Composable BoxScope.() -> Unit = {
+            pastillas()
+            aviso(Modifier.align(Alignment.BottomCenter))
+        }
 
         val alZoom = { zoom = ReglasZoom.siguiente(zoom, zoomMaximo) }
-        if (disp.apaisado) {
-            Row(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)))) { cabecera() }
-                    Box(
-                        Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().onGloballyPositioned { libre = it.boundsInWindow() },
-                        content = centro,
-                    )
-                }
-                Column(
-                    Modifier
-                        .width(264.dp)
-                        .fillMaxHeight()
-                        .background(Color.Black.copy(alpha = 0.6f))
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .padding(12.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-                ) {
-                    ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, zoom, zoomMaximo, alZoom, onHistorial, onEscribirCodigo, demo = demo)
+        if (enColumna) {
+            // Tableta horizontal y teléfono acostado (diseño 95): la cabecera de punta a punta, el marco centrado con el aviso justo bajo
+            // él y, a la derecha, los cinco controles en una columna. Entrada | Salida: bajo el aviso en tableta, abajo a la izquierda
+            // en teléfono.
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent)))) { cabecera() }
+                Row(Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()) {
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { libre = it.boundsInWindow() }) {
+                            pastillas()
+                            // Acostado la puerta elegida va arriba a la izquierda, junto a la función (no le quita sitio al marco).
+                            if (acostado && vm.hayQueElegirPuerta) {
+                                Box(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 4.dp)) { ChipDePuerta(vm, sobreCamara = true) }
+                            }
+                            if (BuildConfig.DEBUG && demo) {
+                                Box(Modifier.align(Alignment.TopCenter).padding(top = 52.dp).widthIn(max = 380.dp).padding(horizontal = 12.dp)) { CampoDeDemostracion(vm) }
+                            }
+                        }
+                        if (acostado) {
+                            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { InterruptorDeModo(vm, Modifier.width(176.dp)) }
+                                aviso(Modifier)
+                                Spacer(Modifier.weight(1f))
+                            }
+                        } else {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { aviso(Modifier) }
+                            Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), contentAlignment = Alignment.Center) {
+                                InterruptorDeModo(vm, Modifier.widthIn(max = 320.dp).fillMaxWidth())
+                            }
+                        }
+                    }
+                    Column(
+                        Modifier
+                            .width(if (acostado) 80.dp else 104.dp)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (acostado) 6.dp else 14.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BotonesDeEscaner(vm, linterna, tieneLinterna, { linterna = !linterna }, zoom, zoomMaximo, alZoom, onHistorial, onEscribirCodigo)
+                    }
                 }
             }
         } else {
@@ -389,7 +431,7 @@ internal fun EscanerScreen(
                         Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        ControlesDeEscaner(vm, disp, linterna, tieneLinterna, { linterna = !linterna }, zoom, zoomMaximo, alZoom, onHistorial, onEscribirCodigo, demo = demo)
+                        ControlesDeEscaner(vm, esquema, linterna, tieneLinterna, { linterna = !linterna }, zoom, zoomMaximo, alZoom, onHistorial, onEscribirCodigo, demo = demo)
                     }
                 }
             }
@@ -406,15 +448,16 @@ private fun AnilloDeEnfoque(punto: Offset) {
 }
 
 /**
- * Entrada/Salida grande abajo, y debajo los botones redondos de 56 dp: linterna, zoom, escribir el código, historial y sonido.
- * Si no caben en una fila bajan a otra: nada se corta con letra grande ni en teléfonos angostos. En la versión de pruebas
- * añade un campo para teclear códigos de demostración (nunca en release).
+ * Retrato y tableta vertical: Entrada/Salida abajo y, debajo, los botones redondos de 56 dp (linterna, zoom, escribir el código,
+ * historial y sonido). Si no caben en una fila bajan a otra: nada se corta con letra grande ni en teléfonos angostos. En tableta
+ * Entrada | Salida mide lo que el diseño (320 dp, centrada) y no se estira por toda la columna. En la versión de pruebas añade un
+ * campo para teclear códigos de demostración (nunca en release).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ControlesDeEscaner(
     vm: PuertaViewModel,
-    disp: Disposicion,
+    esquema: EsquemaDeEscaner,
     linterna: Boolean,
     tieneLinterna: Boolean,
     onLinterna: () -> Unit,
@@ -425,48 +468,70 @@ private fun ControlesDeEscaner(
     onEscribirCodigo: () -> Unit,
     demo: Boolean,
 ) {
-    val ctx = LocalContext.current
-    val sonido = AjustesDeEquipo.sonido
-    LaunchedEffect(Unit) { AjustesDeEquipo.cargar(ctx) }
-
     ConLetraAcotada {
-        // Acostado, la puerta elegida vive aquí (la cabecera de arriba no le quita sitio al marco).
-        if (disp.apaisado && vm.hayQueElegirPuerta) ChipDePuerta(vm, sobreCamara = true, modifier = Modifier.fillMaxWidth())
-        InterruptorDeModo(vm, Modifier.fillMaxWidth())
+        if (esquema == EsquemaDeEscaner.TABLET_VERTICAL) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                InterruptorDeModo(vm, Modifier.widthIn(max = 320.dp).fillMaxWidth())
+            }
+        } else {
+            InterruptorDeModo(vm = vm, modifier = Modifier.fillMaxWidth())
+        }
         FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (tieneLinterna) {
-                BotonCircular(
-                    icono = V4GlEquipo.Flashlight,
-                    descripcion = if (linterna) "Apagar linterna" else "Encender linterna",
-                    activo = linterna,
-                    onClick = onLinterna,
-                )
-            }
-            if (ReglasZoom.seOfrece(zoomMaximo)) {
-                BotonCircular(
-                    icono = null,
-                    rotulo = ReglasZoom.rotulo(zoom),
-                    descripcion = "Acercar la cámara. Ahora ${ReglasZoom.rotulo(zoom)}",
-                    activo = zoom > 1.05f,
-                    onClick = onZoom,
-                )
-            }
-            BotonCircular(V4GlEquipo.Keyboard, "Escribir el código del boleto", activo = false, onClick = onEscribirCodigo)
-            BotonCircular(V4GlEquipo.Historial, "Ver los últimos escaneos", activo = false, onClick = onHistorial)
-            BotonCircular(
-                // Phosphor no trae «altavoz tachado»: el apagado sigue siendo el glifo de siempre.
-                icono = if (sonido) V4GlEquipo.SpeakerHigh else R.drawable.ph_speaker_slash,
-                descripcion = if (sonido) "Silenciar los sonidos" else "Activar los sonidos",
-                activo = false,
-                onClick = { AjustesDeEquipo.cambiarSonido(ctx, !sonido) },
-            )
+            BotonesDeEscaner(vm, linterna, tieneLinterna, onLinterna, zoom, zoomMaximo, onZoom, onHistorial, onEscribirCodigo)
         }
         if (BuildConfig.DEBUG && demo) CampoDeDemostracion(vm)
     }
+}
+
+/**
+ * Los cinco botones redondos del escáner, sueltos (el contenedor decide si van en fila o en columna): linterna (si el equipo la
+ * tiene), zoom (si la cámara lo ofrece), escribir el código, historial y sonido.
+ */
+@Composable
+private fun BotonesDeEscaner(
+    vm: PuertaViewModel,
+    linterna: Boolean,
+    tieneLinterna: Boolean,
+    onLinterna: () -> Unit,
+    zoom: Float,
+    zoomMaximo: Float,
+    onZoom: () -> Unit,
+    onHistorial: () -> Unit,
+    onEscribirCodigo: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val sonido = AjustesDeEquipo.sonido
+    LaunchedEffect(Unit) { AjustesDeEquipo.cargar(ctx) }
+    if (tieneLinterna) {
+        BotonCircular(
+            icono = V4GlEquipo.Flashlight,
+            descripcion = if (linterna) "Apagar linterna" else "Encender linterna",
+            activo = linterna,
+            onClick = onLinterna,
+        )
+    }
+    if (ReglasZoom.seOfrece(zoomMaximo)) {
+        BotonCircular(
+            icono = null,
+            rotulo = ReglasZoom.rotulo(zoom),
+            descripcion = "Acercar la cámara. Ahora ${ReglasZoom.rotulo(zoom)}",
+            activo = zoom > 1.05f,
+            onClick = onZoom,
+        )
+    }
+    BotonCircular(V4GlEquipo.Keyboard, "Escribir el código del boleto", activo = false, onClick = onEscribirCodigo)
+    BotonCircular(V4GlEquipo.Historial, "Ver los últimos escaneos", activo = false, onClick = onHistorial)
+    BotonCircular(
+        // Phosphor no trae «altavoz tachado»: el apagado sigue siendo el glifo de siempre.
+        icono = if (sonido) V4GlEquipo.SpeakerHigh else R.drawable.ph_speaker_slash,
+        descripcion = if (sonido) "Silenciar los sonidos" else "Activar los sonidos",
+        activo = false,
+        onClick = { AjustesDeEquipo.cambiarSonido(ctx, !sonido) },
+    )
 }
 
 /**
@@ -637,7 +702,14 @@ private fun abrirAjustesDeLaApp(ctx: Context) {
  * oscurecida alrededor y una línea que sube y baja. Con las animaciones apagadas en el teléfono, la línea queda quieta.
  */
 @Composable
-private fun MarcoDeLectura(color: Color, libre: Rect, reservaAbajoPx: Int = 0, modifier: Modifier = Modifier) {
+private fun MarcoDeLectura(
+    color: Color,
+    libre: Rect,
+    reservaAbajoPx: Int = 0,
+    topeDp: Int = MedidasEquipo.ESCANER_MAX_DP,
+    sinReserva: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val ctx = LocalContext.current
     val sinMovimiento = remember {
         runCatching { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
@@ -654,9 +726,10 @@ private fun MarcoDeLectura(color: Color, libre: Rect, reservaAbajoPx: Int = 0, m
         // Deja sitio al texto de ayuda de abajo: el cuadrado nunca lo tapa.
         // Nunca pasa de 480 dp (en tableta el marco no se estira a todo el espacio) y siempre queda centrado.
         // Lo que pide el aviso medido (más 8 dp de aire), y nunca menos que los 56 dp de siempre.
-        val reserva = maxOf(56.dp.toPx(), reservaAbajoPx + 8.dp.toPx())
-        val lado = (minOf(zona.width, zona.height - reserva) * 0.82f)
-            .coerceAtMost(MedidasEquipo.ESCANER_MAX_DP.dp.toPx())
+        val reserva = if (sinReserva) 0f else maxOf(56.dp.toPx(), reservaAbajoPx + 8.dp.toPx())
+        // El tope depende de la forma de la pantalla (440 tableta vertical, 360 horizontal, 190 teléfono acostado; diseño 95).
+        val lado = (minOf(zona.width, zona.height - reserva) * (if (sinReserva) 0.9f else 0.82f))
+            .coerceAtMost(topeDp.dp.toPx())
             .coerceAtLeast(0f)
         val izquierda = zona.left + (zona.width - lado) / 2f
         val arriba = zona.top + (zona.height - reserva - lado) / 2f + 4.dp.toPx()

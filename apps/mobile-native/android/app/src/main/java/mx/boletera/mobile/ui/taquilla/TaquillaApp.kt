@@ -84,6 +84,11 @@ internal data class Disposicion(
     val letraGrande: Boolean,
 ) {
     val apaisado: Boolean get() = altoDp < 480
+    /**
+     * Tableta en vertical (lado menor desde 600 dp y más alta que ancha): UNA columna ancha, nunca dos paneles apretados
+     * (diseño 94 y SISTEMA.md, «Tablet y teléfono acostado»). Vender la arma con las zonas 2×2 y la venta debajo en dos columnas.
+     */
+    val tabletVertical: Boolean get() = minOf(anchoDp, altoDp) >= 600 && altoDp > anchoDp
     /** Tableta (también en vertical, desde 700 dp) o teléfono acostado: dos paneles. La tableta no es un teléfono estirado. */
     val dosPaneles: Boolean get() = anchoDp >= 700 || (apaisado && anchoDp >= 560)
     /** Ancho del panel del carrito (a la derecha): el teléfono acostado y la tableta angosta, 340 dp; la ancha, 400. */

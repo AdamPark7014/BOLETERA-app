@@ -70,7 +70,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import mx.boletera.mobile.ui.v4.EsquemaDeEscaner
 import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.esquemaDeEscaner
 import mx.boletera.mobile.ui.v4.partirFuncionesParaElegir
 import mx.boletera.mobile.ui.v4.fechaCorta24
 import mx.boletera.mobile.ui.v4.V4Oro
@@ -243,7 +245,8 @@ private fun PuertaContenido(
                                 vm, enLinea, iniciales,
                                 onPerfil = { verPerfil = true },
                                 onCambiarFuncion = { confirmarCambio = true },
-                                conChipDePuerta = !disp.apaisado,
+                                // Acostado en teléfono, la puerta elegida va sobre la cámara, a la izquierda (no le quita alto al marco).
+                                conChipDePuerta = esquemaDeEscaner(disp.anchoDp, disp.altoDp) != EsquemaDeEscaner.TELEFONO_ACOSTADO,
                             )
                         }
                         // Con riel (acostado o tableta) nadie más reparte el inset de abajo: la barra de gestos ya no tapa «Dejar pasar».

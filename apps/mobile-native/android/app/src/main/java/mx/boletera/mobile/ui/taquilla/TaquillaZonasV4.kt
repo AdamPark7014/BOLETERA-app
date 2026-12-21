@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -78,7 +80,7 @@ internal fun TarjetaDeZonaV4(
     val agotada = oferta.agotada
     val libres = oferta.libres
     val pocos = quedanPocos(oferta)
-    val fraccion = remember(oferta, todas) { fraccionDisponible(oferta, todas) }
+    val fraccion = remember(oferta) { fraccionDisponible(oferta) }
     val forma = RoundedCornerShape(V4Dim.RLg)
     val filo = if (elegida) (if (c.oscuro) c.tx else c.ink) else c.line2
     val estado = when {
@@ -144,15 +146,18 @@ internal fun TarjetaDeZonaV4(
                     Monto(dinero(oferta.precio), tamano = 28.sp, color = if (agotada) c.tx3 else c.tx, alineacion = TextAlign.End)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(c.bg2)) {
-                Box(
-                    Modifier
-                        .fillMaxWidth(if (agotada) 1f else fraccion)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(50))
-                        .background(if (agotada) colorBarra.copy(alpha = 0.35f) else colorBarra),
-                )
+            // Sin `totalQuantity` del servidor no hay barra: no se inventa un aforo (solo se dice «N disponibles»).
+            if (fraccion != null) {
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(c.bg2)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(if (agotada) 1f else fraccion)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(50))
+                            .background(if (agotada) colorBarra.copy(alpha = 0.35f) else colorBarra),
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             if (angosta) {
@@ -182,6 +187,121 @@ internal fun TarjetaDeZonaV4(
                     Spacer(Modifier.width(8.dp))
                     controles()
                 }
+            }
+        }
+    }
+}
+
+/**
+ * La zona en tableta y teléfono acostado (diseño 94): tarjeta alta con el nombre arriba, el precio enorme en medio, «N disponibles» y la
+ * barra al pie, y una banda del color de la zona a la izquierda. La elegida se tiñe de su color, lleva borde grueso y una palomita; la
+ * cantidad se cambia en el panel «Venta» de al lado, no aquí. Agotada: apagada y sin tocar, pero legible.
+ */
+@Composable
+internal fun TarjetaDeZonaGrande(
+    vm: TaquillaViewModel,
+    oferta: PosOferta,
+    titulo: String,
+    todas: List<PosOferta>,
+    modifier: Modifier = Modifier,
+    /** Teléfono acostado: letras y alto más chicos para que quepan dos filas junto al carrito. */
+    compacta: Boolean = false,
+) {
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    val estilo = remember(c, tinte) { v4EstiloPlano(c, tinte, CapaPlano.PRECIO) }
+    val color = remember(todas, oferta, estilo) { Color(colorDeZonaDeVenta(todas, oferta, estilo)) }
+    val elegida = oferta.id == vm.zonaId
+    val agotada = oferta.agotada
+    val libres = oferta.libres
+    val pocos = quedanPocos(oferta)
+    val fraccion = remember(oferta) { fraccionDisponible(oferta) }
+    val forma = RoundedCornerShape(if (compacta) V4Dim.RMd else V4Dim.RLg)
+    val estado = when {
+        agotada -> "Agotado"
+        libres != null -> if (libres == 1) "1 disponible" else "$libres disponibles"
+        else -> "Disponible"
+    }
+    val colorEstado = when {
+        agotada -> c.bad
+        pocos -> c.warn
+        else -> c.tx2
+    }
+    val fondo = if (elegida) color.copy(alpha = if (c.oscuro) 0.22f else 0.16f).compositeOver(c.card) else c.card
+    Box(
+        modifier
+            .fillMaxHeight()
+            .clip(forma)
+            .background(fondo)
+            .border(if (elegida) 3.dp else 1.dp, if (elegida) color else c.line, forma)
+            .semantics { selected = elegida }
+            .clickable(enabled = !agotada, role = Role.RadioButton) { vm.elegirZona(oferta.id) },
+    ) {
+        Box(
+            Modifier
+                .padding(vertical = if (compacta) 10.dp else 16.dp)
+                .size(width = 6.dp, height = if (compacta) 80.dp else 170.dp)
+                .align(Alignment.CenterStart)
+                .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
+                .background(if (agotada) color.copy(alpha = 0.4f) else color),
+        )
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = if (compacta) 112.dp else 208.dp)
+                .fillMaxHeight()
+                .padding(start = if (compacta) 16.dp else 22.dp, end = if (compacta) 12.dp else 18.dp)
+                .padding(vertical = if (compacta) 10.dp else 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    titulo,
+                    color = if (agotada) c.tx3 else c.tx,
+                    style = V4Letra.Section.copy(fontSize = if (compacta) 18.sp else 26.sp, lineHeight = if (compacta) 22.sp else 32.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (elegida) {
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.size(if (compacta) 26.dp else 36.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+                        V4Icono(V4Gl.Check, Color.White, tam = if (compacta) 16.dp else 22.dp, descripcion = "Zona elegida")
+                    }
+                }
+            }
+            Column {
+                ConLetraAcotada(1.3f) {
+                    Monto(dinero(oferta.precio), tamano = if (compacta) 26.sp else 44.sp, color = if (agotada) c.tx3 else c.tx, alineacion = TextAlign.Start)
+                }
+                Text(
+                    estado,
+                    color = colorEstado,
+                    style = V4Letra.Strong.copy(fontSize = if (compacta) 14.sp else 20.sp, lineHeight = if (compacta) 18.sp else 26.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val altoBarra = if (compacta) 6.dp else 10.dp
+            if (fraccion != null) {
+                Box(Modifier.fillMaxWidth().height(altoBarra).clip(RoundedCornerShape(50)).background(c.bg2)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(if (agotada) 1f else fraccion)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                when {
+                                    agotada -> c.bad.copy(alpha = 0.35f)
+                                    pocos -> c.warn
+                                    else -> color
+                                },
+                            ),
+                    )
+                }
+            } else {
+                // Sin total no se pinta la barra, pero se guarda su sitio para que la tarjeta no cambie de forma.
+                Spacer(Modifier.fillMaxWidth().height(altoBarra))
             }
         }
     }

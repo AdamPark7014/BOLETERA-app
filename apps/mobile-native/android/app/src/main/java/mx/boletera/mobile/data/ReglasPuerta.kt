@@ -463,18 +463,27 @@ fun datosDeVeredicto(r: ResultadoPuerta, ahoraMs: Long = System.currentTimeMilli
             cierraSolo = ReglasVeredicto.duracionMs(r) != null,
         )
     }
-    is ResultadoPuerta.Rechazo -> DatosVeredicto(
-        tipo = TipoVeredicto.RECHAZO,
-        palabra = r.titulo,
-        detalle = r.detalle,
-        consejo = r.consejo,
-        codigo = codigoLegible(r.codigo).takeIf { it.isNotEmpty() },
-        primerEscaneo = if (r.yaEntro) textoDeEntradaPrevia(r.primerEscaneoIso, r.primeraPuerta, ahoraMs, zona) else null,
-        puertaCorrecta = r.puertaCorrecta,
-        accion = "Entendido · siguiente",
-        puedeLlamar = true,
-        pastilla = "sin señal".takeIf { r.sinRed },
-    )
+    is ResultadoPuerta.Rechazo -> {
+        // Si el servidor mandó de quién es el boleto (PUERTA EQUIVOCADA, YA ENTRÓ) se dice: nombre, lugar y tipo. Sin eso, solo el motivo.
+        val b = r.boleto
+        val (seccion, filaAsiento) = if (b != null) partesDeLugar(b) else null to null
+        DatosVeredicto(
+            tipo = TipoVeredicto.RECHAZO,
+            palabra = r.titulo,
+            nombre = b?.titular?.trim()?.takeIf { it.isNotEmpty() },
+            seccion = seccion,
+            filaAsiento = filaAsiento,
+            tipoDeBoleto = b?.tipo?.trim()?.takeIf { it.isNotEmpty() },
+            detalle = r.detalle,
+            consejo = r.consejo,
+            codigo = codigoLegible(r.codigo ?: b?.codigo?.takeIf { it.isNotBlank() }).takeIf { it.isNotEmpty() },
+            primerEscaneo = if (r.yaEntro) textoDeEntradaPrevia(r.primerEscaneoIso, r.primeraPuerta, ahoraMs, zona) else null,
+            puertaCorrecta = r.puertaCorrecta,
+            accion = "Entendido · siguiente",
+            puedeLlamar = true,
+            pastilla = "sin señal".takeIf { r.sinRed },
+        )
+    }
     is ResultadoPuerta.Aviso -> {
         // Un fallo del sistema no se parece a ninguna decisión sobre la persona: pizarra y un verbo, «REPITE».
         val delSistema = r.tipo == TipoErrorPersonal.SIN_SENAL || r.tipo == TipoErrorPersonal.OTRO

@@ -77,4 +77,18 @@ class TaquillaV4Test {
         assertEquals(V4Paleta.Noche.ok, p.exito)
         assertEquals(V4Paleta.Noche.bad, p.peligro)
     }
+
+    @Test
+    fun laTabletVerticalEsUnaColumnaYLaHorizontalDosPaneles() {
+        // iPad/tablet 820x1180 en vertical: una sola columna ancha (diseño 94), aunque la regla vieja de dosPaneles diga que sí.
+        assertTrue(Disposicion(820, 1180, false).tabletVertical)
+        assertFalse(Disposicion(1180, 820, false).tabletVertical)
+        assertTrue(Disposicion(1180, 820, false).dosPaneles)
+        // Teléfono acostado: dos paneles, nunca tablet vertical.
+        assertFalse(Disposicion(844, 390, false).tabletVertical)
+        assertTrue(Disposicion(844, 390, false).dosPaneles)
+        // Teléfono vertical: ni lo uno ni lo otro.
+        assertFalse(Disposicion(390, 844, false).tabletVertical)
+        assertFalse(Disposicion(390, 844, false).dosPaneles)
+    }
 }

@@ -203,9 +203,12 @@ private fun CuadriculaDeZonas(
         }
         return
     }
+    // Tableta y teléfono acostado (diseño 94): tarjetas altas de dos en dos; la cantidad se cambia en el panel «Venta».
+    val compacta = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
     zonas.chunked(columnas.coerceAtLeast(1)).forEach { fila ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            fila.forEach { o -> TarjetaDeZonaV4(vm, o, titulo(o), todas, Modifier.weight(1f)) }
+        // Las dos tarjetas de una fila miden lo mismo aunque un nombre baje a dos renglones.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            fila.forEach { o -> TarjetaDeZonaGrande(vm, o, titulo(o), todas, Modifier.weight(1f), compacta = compacta) }
             repeat(columnas.coerceAtLeast(1) - fila.size) { Spacer(Modifier.weight(1f)) }
         }
     }

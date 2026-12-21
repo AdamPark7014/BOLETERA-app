@@ -7,6 +7,7 @@ import mx.boletera.mobile.data.lugarLegible
 import mx.boletera.mobile.ui.mapa.CapaPlano
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -48,21 +49,23 @@ class V4TaquillaLogicaTest {
     }
 
     @Test
-    fun laBarraDeDisponiblesUsaElTotalSiSeSabeYSiNoLaZonaConMasLibres() {
+    fun laBarraDeDisponiblesSoloSePintaConElTotalDelServidor() {
         val todas = listOf(o("a", 500.0, 50, total = 200), o("b", 900.0, 200), o("c", 1200.0, 100))
-        assertEquals(0.25f, fraccionDisponible(todas[0], todas), 0.0001f)
-        // Sin total: contra la zona con más libres (200).
-        assertEquals(1f, fraccionDisponible(todas[1], todas), 0.0001f)
-        assertEquals(0.5f, fraccionDisponible(todas[2], todas), 0.0001f)
+        assertEquals(0.25f, fraccionDisponible(todas[0])!!, 0.0001f)
+        // Sin total no hay barra: no se compara contra la zona con más libres ni se inventa un aforo.
+        assertNull(fraccionDisponible(todas[1]))
+        assertNull(fraccionDisponible(todas[2]))
     }
 
     @Test
-    fun laBarraNuncaDesapareceNiSePasaDelTope() {
-        val todas = listOf(o("a", 500.0, 1, total = 1000), o("b", 900.0, 0), o("c", 100.0, null))
-        assertEquals(0.04f, fraccionDisponible(todas[0], todas), 0.0001f)
-        assertEquals(0f, fraccionDisponible(todas[1], todas), 0f)
-        assertEquals(0f, fraccionDisponible(todas[2], todas), 0f)
-        assertEquals(1f, fraccionDisponible(o("d", 1.0, 500, total = 100), todas), 0f)
+    fun laBarraConTotalNuncaBajaDelMinimoNiSePasaDelTope() {
+        assertEquals(0.04f, fraccionDisponible(o("a", 500.0, 1, total = 1000))!!, 0.0001f)
+        assertEquals(0f, fraccionDisponible(o("b", 900.0, 0, total = 100))!!, 0f)
+        assertEquals(1f, fraccionDisponible(o("d", 1.0, 500, total = 100))!!, 0f)
+        // Sin libres conocidos o sin total: sin barra.
+        assertNull(fraccionDisponible(o("c", 100.0, null, total = 100)))
+        assertNull(fraccionDisponible(o("e", 100.0, 5)))
+        assertNull(fraccionDisponible(o("f", 100.0, 5, total = 0)))
     }
 
     @Test

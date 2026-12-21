@@ -80,13 +80,14 @@ fun colorDeZonaDeVenta(todas: List<PosOferta>, oferta: PosOferta, estilo: Estilo
 }
 
 /**
- * Cuánto de la zona sigue libre (0 a 1) para la barra de disponibles. Con el total de la oferta (`totalQuantity`) es lo libre contra
- * lo que hubo; sin él, contra la zona con más libres de la función (la barra compara zonas, no promete un aforo que no se sabe).
+ * Cuánto de la zona sigue libre (0 a 1) para la barra de disponibles: lo libre contra el total de la oferta (`totalQuantity`).
+ * SIN total no hay barra (null): no se inventa un aforo ni se compara contra otra zona; el texto «N disponibles» sigue diciendo lo
+ * que sí se sabe. Con total, la barra nunca baja de 0.04 mientras queden lugares, para que se vea que no está agotada.
  */
-fun fraccionDisponible(oferta: PosOferta, todas: List<PosOferta>): Float {
-    val libres = oferta.libres ?: return 0f
+fun fraccionDisponible(oferta: PosOferta): Float? {
+    val total = oferta.total?.takeIf { it > 0 } ?: return null
+    val libres = oferta.libres ?: return null
     if (libres <= 0) return 0f
-    val total = oferta.total?.takeIf { it > 0 } ?: todas.mapNotNull { it.libres }.maxOrNull()?.takeIf { it > 0 } ?: return 1f
     return (libres.toFloat() / total).coerceIn(0.04f, 1f)
 }
 

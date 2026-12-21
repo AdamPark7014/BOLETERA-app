@@ -413,30 +413,40 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
             V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
                 V4FilaDeCifra("Debe haber en caja", dinero(r.efectivoEsperado))
                 V4Linea(Modifier.padding(vertical = 6.dp))
-                Text("Efectivo contado", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
-                // Lo contado, en el bronce de la marca y grande: es lo que se va moviendo mientras se cuenta.
+                // Lo contado, en el bronce de la marca y grande, a la derecha de su rótulo (diseño 79): es lo que se va moviendo mientras se cuenta.
                 ConLetraAcotada {
-                    Monto(
-                        if (porBilletes) dinero(contado ?: 0.0) else montoTecleado(contadoTexto),
-                        tamano = 44.sp,
-                        color = c.goldText,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            "Efectivo contado",
+                            color = c.tx2,
+                            style = V4Letra.Body.copy(fontSize = 17.sp),
+                            modifier = Modifier.padding(end = 10.dp, bottom = 8.dp),
+                        )
+                        Monto(
+                            if (porBilletes) dinero(contado ?: 0.0) else montoTecleado(contadoTexto),
+                            tamano = 44.sp,
+                            color = c.goldText,
+                            alineacion = TextAlign.End,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
-                Spacer(Modifier.height(8.dp))
-                BotonContorno(
-                    if (porBilletes) "Teclear el total" else "Contar por billetes y monedas",
-                    onClick = {
-                        // Del conteo por billetes al total tecleado: lo contado pasa tal cual (no se pierde al cambiar de modo).
-                        if (porBilletes) contado?.let { contadoTexto = textoDeMontoContado(it) }
-                        porBilletes = !porBilletes
-                    },
-                    alto = 56.dp,
-                )
-                if (contado != null) {
-                    Spacer(Modifier.height(6.dp))
-                    V4Linea(Modifier.padding(vertical = 4.dp))
-                    // «Cuadra», «Sobran» o «Faltan»: la palabra y el color dicen lo mismo, y la cifra va aparte.
+            }
+            // Diseño 79: el conteo por billetes y la diferencia van FUERA de la tarjeta de la cifra, y el PIN de gerente debajo de ellos.
+            Spacer(Modifier.height(10.dp))
+            BotonContorno(
+                if (porBilletes) "Teclear el total" else "Contar por billetes y monedas",
+                onClick = {
+                    // Del conteo por billetes al total tecleado: lo contado pasa tal cual (no se pierde al cambiar de modo).
+                    if (porBilletes) contado?.let { contadoTexto = textoDeMontoContado(it) }
+                    porBilletes = !porBilletes
+                },
+                alto = 56.dp,
+            )
+            if (contado != null) {
+                Spacer(Modifier.height(6.dp))
+                // «Cuadra», «Sobran» o «Faltan»: la palabra y el color dicen lo mismo, y la cifra va aparte.
+                Box(Modifier.padding(horizontal = 6.dp)) {
                     when {
                         Math.abs(diferencia) < 0.005 -> FilaDeDiferencia("Diferencia", "Cuadra", c.ok)
                         diferencia > 0 -> FilaDeDiferencia("Sobran", dinero(diferencia), c.warn)
@@ -445,9 +455,13 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
                 }
             }
             if (pidePin) {
-                Spacer(Modifier.height(10.dp))
-                Texto("Con esta diferencia el cierre pide el PIN de tu gerente.", color = piel.aviso)
-                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Con esta diferencia el cierre pide el PIN de tu gerente.",
+                    color = c.warn,
+                    style = V4Letra.Body.copy(fontSize = 17.sp, lineHeight = 24.sp),
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+                Spacer(Modifier.height(14.dp))
                 CampoPin(pin) { pin = it }
             }
         }
@@ -504,23 +518,26 @@ private fun CifraVivaEnPie(etiqueta: String, valor: String, detalle: Pair<String
     }
 }
 
+/** El PIN del gerente (diseño 79): el rótulo arriba y un campo blanco con filo dorado donde cada dígito es un punto grande. */
 @Composable
 private fun CampoPin(pin: String, onCambio: (String) -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
+    Text("PIN de gerente", color = c.tx2, style = V4Letra.LabelStrong, modifier = Modifier.padding(start = 6.dp, bottom = 6.dp))
     OutlinedTextField(
         value = pin,
         onValueChange = { onCambio(it.filter(Char::isDigit).take(8)) },
         modifier = Modifier.fillMaxWidth().heightIn(min = AlturaBoton),
-        placeholder = { Texto("PIN de gerente", color = piel.tintaSuave) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-        textStyle = TextStyle(color = piel.tinta, fontSize = 22.sp),
-        shape = RoundedCornerShape(16.dp),
+        textStyle = TextStyle(color = c.tx, fontSize = 30.sp, letterSpacing = 10.sp),
+        shape = RoundedCornerShape(V4Dim.RMd),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = piel.acento,
-            unfocusedBorderColor = piel.borde,
-            cursorColor = piel.acento,
+            focusedBorderColor = c.goldText,
+            unfocusedBorderColor = c.goldText.copy(alpha = 0.6f),
+            focusedContainerColor = c.card,
+            unfocusedContainerColor = c.card,
+            cursorColor = c.goldText,
         ),
     )
 }

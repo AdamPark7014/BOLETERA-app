@@ -77,6 +77,11 @@ sealed class ResultadoPuerta {
         val primeraPuerta: String? = null,
         /** PUERTA EQUIVOCADA: la puerta por la que sí entra este boleto. */
         val puertaCorrecta: String? = null,
+        /**
+         * De quién es el boleto y dónde se sienta, si el servidor lo manda con el rechazo (`ticket`, desde a986ca40: PUERTA EQUIVOCADA y
+         * YA ENTRÓ). Un servidor anterior no lo manda: queda null y el veredicto se ve como siempre, solo con el motivo.
+         */
+        val boleto: PuertaBoleto? = null,
     ) : ResultadoPuerta()
 
     /**
@@ -156,6 +161,7 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
                 yaEntro = true,
                 primerEscaneoIso = cuerpo?.optStringOrNull("firstScanAt"),
                 primeraPuertaId = cuerpo?.optStringOrNull("firstScanZoneId"),
+                boleto = cuerpo?.optJSONObject("ticket")?.boletoDe(),
             )
         }
         codigo == "WRONG_EVENT" -> {
@@ -177,6 +183,7 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
                 consejo = if (puerta != null) "Mándalo a la puerta $puerta. No se marcó como usado." else "No se marcó como usado. Mándalo a otra puerta.",
                 codigo = codigoBoleto,
                 puertaCorrecta = puerta,
+                boleto = cuerpo?.optJSONObject("ticket")?.boletoDe(),
             )
         }
         codigo == "NOT_INSIDE" -> ResultadoPuerta.Rechazo(
