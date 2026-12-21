@@ -276,7 +276,7 @@ export function StandingCrowd({
       phones
         ? pickPhones(
             people,
-            ambiente && realista ? 0.05 : 0.13,
+            ambiente && realista ? 0.012 : 0.13,
             (p, i) => (Math.imul(i + 1, 2654435761) >>> 0) ^ (p.r & 0xffff),
             (p, seed) => ({ x: p.x, y: 0.86 * unit * p.tall, z: p.z, seed: seed >>> 10 })
           )
@@ -348,6 +348,12 @@ export function StandingCrowd({
         : [],
     [comoRecortes, people]
   );
+  // Hasta dónde llega la luz del escenario en la pista: el primer tercio de la gente, contando desde la tarima.
+  const luzEscenario = useMemo(() => {
+    let dmax = 1;
+    for (const p of people) dmax = Math.max(dmax, Math.hypot(p.x - stage.x, p.z - stage.z));
+    return { x: stage.x, z: stage.z, r: dmax * 0.42 };
+  }, [people, stage.x, stage.z]);
   const cap = Math.max(1, people.length);
   return (
     <group>
@@ -384,7 +390,15 @@ export function StandingCrowd({
         </mesh>
       ))}
       {comoRecortes ? (
-        <Publico butacas={recortes} m={unit * 0.6} pie sala={0.62} contorno="#4dadff" animar />
+        <Publico
+          butacas={recortes}
+          m={unit * 0.6}
+          pie
+          sala={0.55}
+          contorno="#4dadff"
+          escenario={luzEscenario}
+          animar
+        />
       ) : (
         <>
           <instancedMesh

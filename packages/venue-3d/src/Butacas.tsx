@@ -23,6 +23,7 @@ const _o = new THREE.Object3D();
 const _zona = new THREE.Color();
 const _hsl = { h: 0, s: 0, l: 0 };
 const _ciruela = new THREE.Color('#2a1030');
+const _reboteTinte = new THREE.Color('#6f7dff');
 
 /** Vendida: lleva a alguien sentado (el público la dibuja aparte). Apartada o bloqueada: el asiento queda plegado y más oscuro. */
 const plegada = (s: LaidOutSeat) =>
@@ -44,7 +45,8 @@ function tapizar(
   ocupada: boolean,
   elegida: boolean,
   oscura = false,
-  vivo = false
+  vivo = false,
+  rebote = 0
 ) {
   if (elegida) {
     c.set('#f1dba6');
@@ -61,9 +63,12 @@ function tapizar(
     c.set('#b5142d');
     c.lerp(_zona, 0.08);
   } else if (oscura) {
-    // Desde un asiento: la butaca de enfrente casi negra; solo su canto recibe luz.
-    c.multiplyScalar(0.3);
-    c.lerp(_ciruela, 0.2);
+    // Desde un asiento: tapiz vino oscuro; la luz rebotada del escenario (rebote 0..1, según qué tan cerca de la tarima está la butaca)
+    // lo levanta hacia un vino medio con un velo del azul de la tarima, y el canto de arriba recibe más.
+    c.set('#8a1730');
+    c.multiplyScalar(0.2 + 0.8 * rebote);
+    c.lerp(_ciruela, 0.1 * (1 - rebote));
+    c.lerp(_reboteTinte, 0.16 * rebote);
   }
   if (ocupada) c.multiplyScalar(0.55);
 }
@@ -89,7 +94,7 @@ function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
   float w = max(fwidth(vLP.y), fwidth(vLP.x)) * 1.2;
   float fino = 1.0 - smoothstep(0.02, 0.09, w);
   float canto = smoothstep(1.036, 1.05, vLP.y) * step(0.6, vLP.y);
-  totalEmissiveRadiance += vec3(0.34, 0.22, 0.38) * canto * fino * 0.3;
+  totalEmissiveRadiance += vec3(0.34, 0.22, 0.38) * canto * fino * 0.45;
 }`
       );
   };
@@ -113,6 +118,8 @@ export type ButacasProps = {
   oscura?: boolean;
   /** Con `oscura`: en la vista general el tapiz es rojo vivo; desde un asiento (sin esto) es casi negro. */
   vivo?: boolean;
+  /** Con `oscura` y sentado: dónde está la tarima (mundo) y qué tan lejos llega su luz rebotada en las butacas. */
+  rebote?: { x: number; z: number; r: number } | null;
   /** Los colores de `heatBySeat` ya vienen pensados para la sala a oscuras (Precio por zona, Ocupación): solo se les da luz, sin aclararlos de más. */
   capaDirecta?: boolean;
   quality: 'low' | 'medium' | 'high';
@@ -167,6 +174,7 @@ export function Butacas({
   oscura = false,
   vivo = false,
   capaDirecta = false,
+  rebote = null,
   quality,
   congelar = false,
 }: ButacasProps) {
@@ -216,7 +224,14 @@ export function Butacas({
             c.setHSL(_hsl.h, Math.min(1, _hsl.s * 1.3), Math.min(0.72, _hsl.l * 1.55 + 0.06));
           } else c.multiplyScalar(0.8);
         }
-      } else tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura, vivo);
+      } else {
+        let rb = 0;
+        if (rebote && oscura && !vivo) {
+          const d = Math.hypot(s.px - rebote.x, s.pz - rebote.z) / Math.max(rebote.r, 1e-3);
+          rb = Math.pow(Math.max(0, 1 - d), 1.3);
+        }
+        tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura, vivo, rb);
+      }
       arr[i * 3] = c.r;
       arr[i * 3 + 1] = c.g;
       arr[i * 3 + 2] = c.b;
@@ -233,6 +248,7 @@ export function Butacas({
     oscura,
     vivo,
     capaDirecta,
+    rebote,
     look?.taken,
     look?.selected,
     look?.dimTo,

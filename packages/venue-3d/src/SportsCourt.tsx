@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { conResplandor } from './materiales';
 import type { PantallaEscenario } from './EscenarioSala';
 import type { StagePose } from './ConcertStage';
 import type { RenderQuality } from './quality';
@@ -175,6 +176,76 @@ function dibujarMarcadorApagado(
   }
 }
 
+/**
+ * Butacas de cancha (dibujo realista): dos filas de sillas plegables alrededor de la duela, de frente a ella. Una caja por silla (12
+ * triángulos, una sola llamada de dibujo): de lejos se leen como sillas de color, no como cubos.
+ */
+function ButacasCancha({ w, d }: { w: number; d: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  // Una cancha mide ~28 m de largo: de ahí sale la escala (unidades del mundo por metro) sin depender del resto del recinto.
+  const cm = d / 28;
+  const puestos = useMemo(() => {
+    const out: { x: number; z: number; yaw: number; fila: number }[] = [];
+    const hx = (w * 1.18) / 2;
+    const hz = (d * 1.1) / 2;
+    const paso = 0.64 * cm;
+    [1.0, 1.9].forEach((f, fila) => {
+      const X = hx + f * cm;
+      const Z = hz + f * cm;
+      for (let z = -hz; z <= hz + 1e-6; z += paso)
+        for (const sx of [-1, 1]) out.push({ x: sx * X, z, yaw: -sx * (Math.PI / 2), fila });
+      for (let x = -hx + paso / 2; x <= hx; x += paso)
+        for (const sz of [-1, 1]) out.push({ x, z: sz * Z, yaw: sz > 0 ? Math.PI : 0, fila });
+    });
+    return out;
+  }, [w, d, cm]);
+  const geo = useMemo(() => {
+    const g = new THREE.BoxGeometry(0.46, 0.8, 0.46);
+    g.translate(0, 0.4, 0);
+    return g;
+  }, []);
+  const mat = useMemo(
+    () =>
+      conResplandor(
+        new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.1, emissive: '#10131f' }),
+        { resplandor: 1.4 }
+      ),
+    []
+  );
+  useEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const c = new THREE.Color();
+    puestos.forEach((p, i) => {
+      _sillaO.position.set(p.x, 0.01, p.z);
+      _sillaO.rotation.set(0, p.yaw, 0);
+      _sillaO.scale.set(cm, cm, cm);
+      _sillaO.updateMatrix();
+      m.setMatrixAt(i, _sillaO.matrix);
+      m.setColorAt(i, c.set(p.fila === 0 ? '#3f5a9a' : '#8a2a44'));
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }, [puestos, cm]);
+  useEffect(
+    () => () => {
+      geo.dispose();
+      mat.dispose();
+    },
+    [geo, mat]
+  );
+  return (
+    <instancedMesh
+      ref={ref}
+      key={puestos.length}
+      args={[geo, mat, puestos.length]}
+      frustumCulled={false}
+      raycast={() => null}
+    />
+  );
+}
+const _sillaO = new THREE.Object3D();
+
 export function SportsCourt({
   pose,
   quality,
@@ -183,7 +254,10 @@ export function SportsCourt({
   hide,
   realista = false,
   pantalla,
+  piso,
 }: {
+  /** Con `realista`: el piso del recinto bajo toda la gradería (centro y radios en el mundo), para que entre la duela y las gradas no quede el vacío negro. */
+  piso?: { x: number; z: number; rx: number; rz: number };
   /** Con `realista`: el arte del evento para el marcador (sin él, apagado; nunca cifras de mentira). */
   pantalla?: PantallaEscenario;
   /** Dibujo realista: la tapa del marcador no se sobreexpone con el reflector de arriba (se leía como un disco crema enorme). */
@@ -262,112 +336,154 @@ export function SportsCourt({
   const bw = Math.max(0.8, w * 0.2);
   const bh = bw * 0.55;
   const hoopY = 3.05 * (w / 15);
+  const pisoMat = useMemo(
+    () =>
+      realista
+        ? conResplandor(
+            new THREE.MeshStandardMaterial({
+              color: '#34313a',
+              roughness: 0.72,
+              metalness: 0.04,
+              emissive: '#17151c',
+            }),
+            { resplandor: 1.3 }
+          )
+        : null,
+    [realista]
+  );
   return (
-    <group ref={root} position={[pose.x, 0, pose.z]} rotation={[0, pose.rotation, 0]}>
-      {/* Duela con su borde de piso oscuro alrededor. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} receiveShadow>
-        <planeGeometry args={[w * 1.18, d * 1.1]} />
-        <meshStandardMaterial color="#26262c" roughness={0.6} metalness={0.1} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
-        <planeGeometry args={[w, d]} />
-        <meshStandardMaterial
-          map={court ?? undefined}
-          emissive="#ffffff"
-          emissiveMap={court ?? undefined}
-          emissiveIntensity={0.16}
-          roughness={0.32}
-          metalness={0.05}
-        />
-      </mesh>
-      {/* Aros con tablero de vidrio en los dos extremos. */}
-      {[-1, 1].map((side) => (
-        <group
-          key={side}
-          ref={(g) => {
-            hoops.current[side < 0 ? 0 : 1] = g;
-          }}
-          position={[0, 0, side * (d / 2 - d * 0.045)]}
+    <>
+      {realista && piso && pisoMat ? (
+        <mesh
+          position={[piso.x, 0.003, piso.z]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[piso.rx, piso.rz, 1]}
+          material={pisoMat}
         >
-          <mesh position={[0, hoopY * 0.5, side * d * 0.03]} castShadow>
-            <boxGeometry args={[w * 0.012, hoopY, w * 0.012]} />
-            <meshStandardMaterial color="#1d1f24" metalness={0.7} roughness={0.35} />
-          </mesh>
-          <mesh position={[0, hoopY * 1.08, 0]}>
-            <boxGeometry args={[w * 0.12, w * 0.07, w * 0.004]} />
-            <meshPhysicalMaterial
-              color="#dfe8ef"
-              transmission={quality === 'high' ? 0.8 : 0}
-              transparent
-              opacity={0.45}
-              roughness={0.05}
-            />
-          </mesh>
-          <mesh position={[0, hoopY, -side * w * 0.03]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[w * 0.016, w * 0.0018, 6, 18]} />
-            <meshStandardMaterial color="#ff6a2b" emissive="#5a1a05" metalness={0.4} />
-          </mesh>
-        </group>
-      ))}
-      {/* Marcador central de cuatro caras con su estructura. */}
-      <group position={[0, boardY, 0]}>
-        {[0, 1, 2, 3].map((i) => (
-          <mesh
-            key={i}
-            visible={!hide?.scoreboard}
-            rotation={[0, (i * Math.PI) / 2, 0]}
-            position={[
-              Math.sin((i * Math.PI) / 2) * bw * 0.5,
-              0,
-              Math.cos((i * Math.PI) / 2) * bw * 0.5,
-            ]}
-          >
-            <planeGeometry args={[bw, bh]} />
-            <meshStandardMaterial
-              map={board?.tex ?? undefined}
-              emissive="#ffffff"
-              emissiveMap={board?.tex ?? undefined}
-              emissiveIntensity={realista ? 0.55 : 1.1}
-              toneMapped={false}
-            />
-          </mesh>
-        ))}
-        <mesh visible={!hide?.scoreboard}>
-          <boxGeometry args={[bw * 0.98, bh * 1.04, bw * 0.98]} />
-          <meshStandardMaterial color="#0b0c10" metalness={0.6} roughness={0.4} />
+          <circleGeometry args={[1, 96]} />
         </mesh>
-        <mesh position={[0, bh * 0.7, 0]} visible={!hide?.scoreboard && !realista}>
-          <cylinderGeometry args={[bw * 0.55, bw * 0.55, bh * 0.25, 24]} />
+      ) : null}
+      <group ref={root} position={[pose.x, 0, pose.z]} rotation={[0, pose.rotation, 0]}>
+        {/* Piso de duela de recinto alrededor y sus butacas de cancha. */}
+        {realista ? (
+          <>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}>
+              <planeGeometry args={[w * 1.18 + 7.4 * (d / 28), d * 1.1 + 7.4 * (d / 28)]} />
+              <meshStandardMaterial color="#3a2c24" roughness={0.6} emissive="#241a14" />
+            </mesh>
+            <ButacasCancha w={w} d={d} />
+          </>
+        ) : null}
+        {/* Duela con su borde de piso oscuro alrededor. */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} receiveShadow>
+          <planeGeometry args={[w * 1.18, d * 1.1]} />
+          <meshStandardMaterial color="#26262c" roughness={0.6} metalness={0.1} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
+          <planeGeometry args={[w, d]} />
           <meshStandardMaterial
-            color={realista ? '#020203' : '#111216'}
-            emissive="#e8cf98"
-            emissiveIntensity={realista ? 0 : 0.35}
-            metalness={realista ? 0 : 0.6}
-            roughness={realista ? 1 : 0.4}
+            map={court ?? undefined}
+            emissive="#ffffff"
+            emissiveMap={court ?? undefined}
+            emissiveIntensity={0.16}
+            roughness={realista ? 0.62 : 0.32}
+            metalness={0.05}
           />
         </mesh>
-        <mesh position={[0, bh * 3, 0]} visible={!hide?.mast && !hide?.scoreboard}>
-          <cylinderGeometry args={[bw * 0.015, bw * 0.015, bh * 4.2, 6]} />
-          <meshStandardMaterial color="#202228" metalness={0.8} roughness={0.3} />
-        </mesh>
-        <pointLight
-          color="#ffe6c4"
-          intensity={2.2}
-          distance={d * 1.4}
-          decay={2}
-          position={[0, -bh, 0]}
+        {/* Aros con tablero de vidrio en los dos extremos. */}
+        {[-1, 1].map((side) => (
+          <group
+            key={side}
+            ref={(g) => {
+              hoops.current[side < 0 ? 0 : 1] = g;
+            }}
+            position={[0, 0, side * (d / 2 - d * 0.045)]}
+          >
+            <mesh position={[0, hoopY * 0.5, side * d * 0.03]} castShadow>
+              <boxGeometry args={[w * 0.012, hoopY, w * 0.012]} />
+              <meshStandardMaterial color="#1d1f24" metalness={0.7} roughness={0.35} />
+            </mesh>
+            <mesh position={[0, hoopY * 1.08, 0]}>
+              <boxGeometry args={[w * 0.12, w * 0.07, w * 0.004]} />
+              <meshPhysicalMaterial
+                color="#dfe8ef"
+                transmission={quality === 'high' ? 0.8 : 0}
+                transparent
+                opacity={0.45}
+                roughness={0.05}
+              />
+            </mesh>
+            <mesh position={[0, hoopY, -side * w * 0.03]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[w * 0.016, w * 0.0018, 6, 18]} />
+              <meshStandardMaterial color="#ff6a2b" emissive="#5a1a05" metalness={0.4} />
+            </mesh>
+          </group>
+        ))}
+        {/* Marcador central de cuatro caras con su estructura. */}
+        <group position={[0, boardY, 0]}>
+          {[0, 1, 2, 3].map((i) => (
+            <mesh
+              key={i}
+              visible={!hide?.scoreboard}
+              rotation={[0, (i * Math.PI) / 2, 0]}
+              position={[
+                Math.sin((i * Math.PI) / 2) * bw * 0.5,
+                0,
+                Math.cos((i * Math.PI) / 2) * bw * 0.5,
+              ]}
+            >
+              <planeGeometry args={[bw, bh]} />
+              <meshStandardMaterial
+                map={board?.tex ?? undefined}
+                emissive="#ffffff"
+                emissiveMap={board?.tex ?? undefined}
+                emissiveIntensity={realista ? 0.55 : 1.1}
+                toneMapped={false}
+              />
+            </mesh>
+          ))}
+          <mesh visible={!hide?.scoreboard}>
+            <boxGeometry args={[bw * 0.98, bh * 1.04, bw * 0.98]} />
+            {/* Dibujo realista: caja mate y casi negra; brillante, el reflector de arriba le sacaba un resplandor blanco encima. */}
+            <meshStandardMaterial
+              color={realista ? '#050507' : '#0b0c10'}
+              metalness={realista ? 0 : 0.6}
+              roughness={realista ? 1 : 0.4}
+            />
+          </mesh>
+          <mesh position={[0, bh * 0.7, 0]} visible={!hide?.scoreboard && !realista}>
+            <cylinderGeometry args={[bw * 0.55, bw * 0.55, bh * 0.25, 24]} />
+            <meshStandardMaterial
+              color={realista ? '#020203' : '#111216'}
+              emissive="#e8cf98"
+              emissiveIntensity={realista ? 0 : 0.35}
+              metalness={realista ? 0 : 0.6}
+              roughness={realista ? 1 : 0.4}
+            />
+          </mesh>
+          <mesh position={[0, bh * 3, 0]} visible={!hide?.mast && !hide?.scoreboard}>
+            <cylinderGeometry args={[bw * 0.015, bw * 0.015, bh * 4.2, 6]} />
+            <meshStandardMaterial color="#202228" metalness={0.8} roughness={0.3} />
+          </mesh>
+          <pointLight
+            color="#ffe6c4"
+            intensity={realista ? 1.1 : 2.2}
+            distance={d * 1.4}
+            decay={2}
+            position={[0, -bh, 0]}
+          />
+        </group>
+        {/* Luz de transmisión: la cancha brilla más que las gradas, como en la tele. */}
+        <spotLight
+          position={[0, boardY * 1.6, 0]}
+          angle={0.9}
+          penumbra={0.6}
+          intensity={realista ? 5 : 8}
+          distance={boardY * 4}
+          color="#fff3e2"
+          castShadow={quality !== 'low'}
         />
       </group>
-      {/* Luz de transmisión: la cancha brilla más que las gradas, como en la tele. */}
-      <spotLight
-        position={[0, boardY * 1.6, 0]}
-        angle={0.9}
-        penumbra={0.6}
-        intensity={8}
-        distance={boardY * 4}
-        color="#fff3e2"
-        castShadow={quality !== 'low'}
-      />
-    </group>
+    </>
   );
 }

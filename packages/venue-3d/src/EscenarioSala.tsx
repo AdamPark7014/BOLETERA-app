@@ -8,6 +8,7 @@ import { trussTexture, type StagePose } from './ConcertStage';
 import { ESCENARIO2 } from './arte/escenario2';
 import type { ElencoTipo, RecintoTipo } from './elencoCategoria';
 import type { RenderQuality } from './quality';
+import { conResplandor } from './materiales';
 
 /**
  * Qué se ve en la pantalla grande del escenario. Con `url` va el arte del evento (recortado a la pantalla alrededor de su `foco`);
@@ -394,9 +395,8 @@ function ElencoHorneado({
         bajista: { x: 0.3, z: 0.56 },
       };
       for (const n of Object.keys(lugar)) if (todas[n]) piezas.push([n, lugar[n]!]);
-    } else if (elenco === 'comedia' && todas.micro) {
-      piezas.push(['micro', { x: 0, z: 0.62 }]);
     }
+    // Comedia: el banco y el micrófono ya no son un recorte (las patas finas salían translúcidas): son piezas de verdad, ver `BancoYMicro`.
     if (piezas.length === 0) return { geo: null, mat: null };
     piezas.forEach(([nombre, lugarPieza], i) => {
       const d = todas[nombre]!;
@@ -452,8 +452,96 @@ function ElencoHorneado({
       {geo && mat ? (
         <mesh geometry={geo} material={mat} frustumCulled={false} renderOrder={2} />
       ) : null}
+      {elenco === 'comedia' && set?.piezas.micro ? (
+        <BancoYMicro x={0} y={H + 0.004} z={-Dm / 2 + 0.62 * Dm} />
+      ) : null}
     </group>
   );
+}
+
+/**
+ * Banco alto y micrófono de pie de comedia, con geometría de verdad (opacos, sin recortes con transparencia): patas de metal, asiento de
+ * cuero oscuro, aro para los pies, base, varilla, pinza y cápsula. ~450 triángulos en una sola malla con color por vértice.
+ */
+function BancoYMicro({ x, y, z }: { x: number; y: number; z: number }) {
+  const geo = useMemo(() => {
+    const partes: THREE.BufferGeometry[] = [];
+    const pintar = (g: THREE.BufferGeometry, hex: string, ao = 1) => {
+      const c = new THREE.Color(hex);
+      const n = g.getAttribute('position').count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        col[i * 3] = c.r * ao;
+        col[i * 3 + 1] = c.g * ao;
+        col[i * 3 + 2] = c.b * ao;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      partes.push(g.index ? g.toNonIndexed() : g);
+    };
+    // Banco (a la izquierda del micrófono).
+    const bx = -0.3;
+    const asiento = new THREE.CylinderGeometry(0.19, 0.17, 0.06, 20);
+    asiento.translate(bx, 0.76, 0);
+    pintar(asiento, '#4a3028');
+    const tapa = new THREE.CylinderGeometry(0.17, 0.17, 0.012, 20);
+    tapa.translate(bx, 0.795, 0);
+    pintar(tapa, '#2a1b17');
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const pata = new THREE.CylinderGeometry(0.014, 0.017, 0.75, 8);
+      pata.translate(0, 0.375, 0);
+      pata.rotateZ(Math.sin(a) * 0.07);
+      pata.rotateX(-Math.cos(a) * 0.07);
+      pata.translate(bx + Math.cos(a) * 0.13, 0, Math.sin(a) * 0.13);
+      pintar(pata, '#8a8d97');
+    }
+    const aro = new THREE.TorusGeometry(0.15, 0.011, 6, 20);
+    aro.rotateX(Math.PI / 2);
+    aro.translate(bx, 0.3, 0);
+    pintar(aro, '#8a8d97');
+    // Micrófono de pie (a la derecha).
+    const mx = 0.36;
+    const base = new THREE.CylinderGeometry(0.17, 0.19, 0.03, 20);
+    base.translate(mx, 0.015, 0);
+    pintar(base, '#2c2e35');
+    const varilla = new THREE.CylinderGeometry(0.013, 0.016, 1.46, 10);
+    varilla.translate(mx, 0.03 + 0.73, 0);
+    pintar(varilla, '#6c6f7a');
+    const tubo = new THREE.CylinderGeometry(0.009, 0.012, 0.3, 8);
+    tubo.translate(mx, 1.49 + 0.15, 0);
+    pintar(tubo, '#6c6f7a');
+    const pinza = new THREE.CylinderGeometry(0.02, 0.02, 0.08, 10);
+    pinza.translate(mx, 1.72, 0);
+    pintar(pinza, '#1b1c21');
+    const capsula = new THREE.SphereGeometry(0.035, 12, 10);
+    capsula.scale(1, 1.25, 1);
+    capsula.translate(mx, 1.8, 0);
+    pintar(capsula, '#c9ccd6');
+    const g = mergeGeometries(partes)!;
+    partes.forEach((q) => q.dispose());
+    return g;
+  }, []);
+  const mat = useMemo(
+    () =>
+      conResplandor(
+        new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: 0.42,
+          metalness: 0.45,
+          emissive: '#1a1c28',
+        }),
+        { resplandor: 1.2 }
+      ),
+    []
+  );
+  useEffect(
+    () => () => {
+      geo.dispose();
+      mat.dispose();
+    },
+    [geo, mat]
+  );
+  return <mesh geometry={geo} material={mat} position={[x, y, z]} frustumCulled={false} />;
 }
 
 /** Varias cajas con el mismo material, en una sola geometría (una llamada de dibujo en lugar de una por caja). */

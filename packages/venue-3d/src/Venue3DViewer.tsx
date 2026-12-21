@@ -823,7 +823,7 @@ function phoneOverviewFrameRealista(
 ) {
   // Escenario arriba y de frente: cámara de tres cuartos desde atrás y arriba. Llena por altura (≈ 56 % del cuadro); lo que
   // sobra de ancho se recorta en las alas y se recorre con el dedo.
-  const ELEV = ((arena ? (arena.concierto ? 36 : 52) : 40) * Math.PI) / 180;
+  const ELEV = ((arena ? (arena.concierto ? 25 : 52) : 40) * Math.PI) / 180;
   const tanV = Math.tan(PHONE_FOV_V / 2);
   const tanH = tanV * Math.max(0.3, aspect);
   const dAncho = b.rx / tanH;
@@ -840,9 +840,11 @@ function phoneOverviewFrameRealista(
       // Partido: desde más arriba (52°) la gradería se ve de frente, sin la fachada de atrás tapando las secciones de este lado, y el
       // aro entero llena el alto del cuadro (≈ 88 %) sin pasar del ancho.
       const dAlto88 = (2 * b.rz * Math.sin(ELEV) + b.top * Math.cos(ELEV)) / (2 * tanV * 0.88);
-      distance = Math.max(Math.min(dAlto88, dAncho * 0.95), dAncho * 0.5, b.top * 3, 6);
+      // Más cerca: el aro de abajo (la cancha y sus butacas) llena el ancho; las gradas altas de los lados salen del cuadro, y la fachada
+      // de este lado queda debajo del cuadro.
+      distance = Math.max(Math.min(dAlto88, dAncho * 0.95) * 0.66, dAncho * 0.36, b.top * 3, 6);
     } else {
-      const k = 0.3;
+      const k = 0.28;
       mx = b.cx + (arena.escenario.x - b.cx) * k;
       mz = b.cz + (arena.escenario.z - b.cz) * k;
       const dts = Math.hypot(arena.escenario.x - mx, arena.escenario.z - mz);
@@ -851,7 +853,7 @@ function phoneOverviewFrameRealista(
         const horiz = d * Math.cos(ELEV) + dts;
         const vert = d * Math.sin(ELEV) + baseY;
         const ds = Math.hypot(horiz, vert);
-        if (arena.escenario.ancho / (2 * ds * tanH) <= 0.62) break;
+        if (arena.escenario.ancho / (2 * ds * tanH) <= 0.84) break;
         d *= 1.03;
       }
       distance = Math.min(d, dAncho * 1.1);
@@ -1705,6 +1707,7 @@ function Scene({
           hide={hide}
           realista={realista}
           pantalla={pantalla}
+          piso={{ x: bounds0.cx, z: bounds0.cz, rx: bounds0.rx * 1.02, rz: bounds0.rz * 1.02 }}
         />
       ) : realista ? (
         <EscenarioSala
@@ -1759,6 +1762,15 @@ function Scene({
             tapiz={stageKind === 'field' ? 'azul' : 'vino'}
             oscura={realista && stageKind !== 'field'}
             vivo={!fromSeat}
+            rebote={
+              realista && fromSeat && stageKind !== 'field'
+                ? {
+                    x: stagePose?.x ?? 0,
+                    z: stagePose?.z ?? stageZ,
+                    r: Math.max(bounds0.rx, bounds0.rz) * 1.15,
+                  }
+                : null
+            }
             capaDirecta={capaDirecta}
             quality={quality}
           />

@@ -736,8 +736,9 @@ function construirFila(
       }
     }
 
-    // Parapeto de vidrio al frente del bloque.
-    if (firstRow && p.y > 0.9 * M) {
+    // Parapeto de vidrio al frente del bloque (en el pasillo queda abierto: el parapeto cruzado de lado a lado se leía como una franja negra
+    // que cortaba el pasillo).
+    if (firstRow && p.y > 0.9 * M && !pasillo) {
       const hv = 1.0 * M;
       const rp0 = v(out.vidrio, rx(p), p.y, rz(p), p.fx, 0, p.fz, 0.7, 0.8, 0.85);
       const rq0 = v(out.vidrio, rx(q), q.y, rz(q), q.fx, 0, q.fz, 0.7, 0.8, 0.85);
@@ -751,9 +752,9 @@ function construirFila(
       const sp1 = v(out.vidrio, rx(p), p.y + hv, rz(p), -p.fx, 0, -p.fz, 0.7, 0.8, 0.85);
       cuad(out.vidrio, sp0, sp1, sq1, sq0);
       // Pasamanos: una cinta delgada arriba.
-      const t = 0.05 * M;
-      const m0 = v(out.metal, rx(p), p.y + hv, rz(p), 0, 1, 0, 0.05, 0.05, 0.055);
-      const m1 = v(out.metal, rx(q), q.y + hv, rz(q), 0, 1, 0, 0.05, 0.05, 0.055);
+      const t = 0.022 * M;
+      const m0 = v(out.metal, rx(p), p.y + hv, rz(p), 0, 1, 0, 0.42, 0.43, 0.46);
+      const m1 = v(out.metal, rx(q), q.y + hv, rz(q), 0, 1, 0, 0.42, 0.43, 0.46);
       const m2v = v(
         out.metal,
         rx(q) - q.fx * t,
@@ -762,9 +763,9 @@ function construirFila(
         0,
         1,
         0,
-        0.05,
-        0.05,
-        0.055
+        0.42,
+        0.43,
+        0.46
       );
       const m3 = v(
         out.metal,
@@ -774,9 +775,9 @@ function construirFila(
         0,
         1,
         0,
-        0.05,
-        0.05,
-        0.055
+        0.42,
+        0.43,
+        0.46
       );
       cuad(out.metal, m0, m1, m2v, m3);
     }
