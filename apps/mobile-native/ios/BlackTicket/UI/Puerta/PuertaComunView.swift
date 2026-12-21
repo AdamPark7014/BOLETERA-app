@@ -545,9 +545,10 @@ struct ListaFuncionesPuertaView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // La flecha va gris y la elegida en tinta: el color queda solo para «Hoy» / «En curso» (el estado que sí importa).
                 Image(systemName: activa ? "checkmark.circle.fill" : "chevron.right")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(ColoresPuerta.escanear)
+                    .foregroundStyle(activa ? piel.tinta : piel.tintaSuave)
             }
             .padding(.horizontal, Esp.m)
             .padding(.vertical, 14)
@@ -555,7 +556,7 @@ struct ListaFuncionesPuertaView: View {
             .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-                    .stroke(activa ? ColoresPuerta.escanear : piel.borde, lineWidth: activa ? 2 : 1)
+                    .stroke(activa ? piel.tinta : piel.borde, lineWidth: activa ? 2 : 1)
             )
         }
         .buttonStyle(EstiloPresionado())

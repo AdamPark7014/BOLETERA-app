@@ -37,6 +37,70 @@ private struct V4VentanaEquipoClave: PreferenceKey {
     }
 }
 
+/// El riel lateral de un equipo (teléfono acostado y tableta): los mismos destinos y la misma selección que la barra de abajo, en
+/// columna. Sin fondo propio: pinta sobre el fondo de la pantalla, así el espacio que deja el borde del teléfono (la isla) no se ve
+/// como un hueco de otro color. Una línea fina lo separa del contenido.
+struct V4RielEquipo: View {
+    @Environment(\.piel) private var piel
+    @Namespace private var espacio
+    let items: [V4ItemBarra]
+    @Binding var seleccion: String
+
+    /// Ancho del riel: lo justo para «Escanear» a 12 pt con margen a los lados.
+    private static let ancho: CGFloat = 88
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        VStack(spacing: V4Espacio.s2) {
+            ForEach(items) { (item: V4ItemBarra) in
+                boton(item, c)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, V4Espacio.s2)
+        .padding(.top, V4Espacio.s4)
+        .frame(width: Self.ancho)
+        .frame(maxHeight: .infinity)
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(c.line).frame(width: 1).ignoresSafeArea(edges: .vertical)
+        }
+        .letraAcotada()
+    }
+
+    private func boton(_ item: V4ItemBarra, _ c: V4Colores) -> some View {
+        let activa: Bool = seleccion == item.id
+        let color: Color = activa ? c.onInk : c.tx3
+        return Button {
+            guard !activa else { return }
+            Haptica.toque(.light)
+            withAnimation(V4Mov.resorte) { seleccion = item.id }
+        } label: {
+            VStack(spacing: 2) {
+                V4Glifo(item.glifo, activa ? .relleno : .regular, tam: 24)
+                Text(item.titulo)
+                    .font(V4Rol.pestana.font)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(color)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background {
+                if activa {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(c.ink)
+                        .matchedGeometryEffect(id: "activa", in: espacio)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.titulo)
+        .accessibilityValue(item.valorAccesible)
+        .accessibilityAddTraits(activa ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+    }
+}
+
 struct V4MarcoEquipo<Contenido: View>: View {
     @Environment(\.piel) private var piel
     let destinos: [V4DestinoEquipo]
@@ -51,10 +115,11 @@ struct V4MarcoEquipo<Contenido: View>: View {
 
     var body: some View {
         let items: [V4ItemBarra] = destinos.map { (d: V4DestinoEquipo) -> V4ItemBarra in d.itemBarra }
-        let rielItems: [ItemPestana] = destinos.map { (d: V4DestinoEquipo) -> ItemPestana in d.itemRiel }
         HStack(spacing: 0) {
             if conRiel {
-                AdminRielNavegacion(items: rielItems, seleccion: $seleccion)
+                // El riel con el MISMO lenguaje de la barra de abajo (selección champaña, íconos en un solo tono): el de antes pintaba
+                // cada módulo de un color y la selección en azul, y dejaba un hueco vacío a la izquierda.
+                V4RielEquipo(items: items, seleccion: $seleccion)
             }
             ContenidoConBarraInferior(conRiel: conRiel) {
                 V4BarraInferior(items: items, seleccion: $seleccion, fondo: piel.fondo)

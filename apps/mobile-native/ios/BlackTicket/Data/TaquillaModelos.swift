@@ -329,6 +329,25 @@ struct TaquillaVentaZona: Equatable, Decodable {
     }
 }
 
+/// Una parte del pago de una venta reciente (`recentSales[].paymentParts[]`): «CASH» o «CARD» y cuánto.
+struct TaquillaVentaParte: Equatable, Decodable {
+    let metodo: String
+    let monto: Double
+
+    private enum Llaves: String, CodingKey { case method, amount }
+
+    init(metodo: String, monto: Double) {
+        self.metodo = metodo.uppercased()
+        self.monto = monto
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Llaves.self)
+        self.metodo = (c.texto(.method) ?? "").uppercased()
+        self.monto = c.numero(.amount) ?? 0
+    }
+}
+
 struct TaquillaVentaReciente: Equatable, Identifiable {
     let id: String
     let folio: String
@@ -347,10 +366,23 @@ struct TaquillaVentaReciente: Equatable, Identifiable {
     var zonaNombre: String? = nil
     /// `zones`: las zonas de la orden, la de más boletos primero; vacío con un API anterior o sin dato.
     var zonas: [TaquillaVentaZona] = []
+    /// `paymentParts`: cuánto fue en efectivo y cuánto con tarjeta; vacío si el API no lo manda (hoy marca la orden mixta como `CASH`).
+    var partes: [TaquillaVentaParte] = []
+    /// Esta caja la cobró como mixta (lo anotó al cobrar): mientras el API no mande `paymentParts`, evita rotularla «Efectivo».
+    var mixtoLocal: Bool = false
 
-    /// «Efectivo», «Tarjeta» o «Cortesía»; `nil` si el método no se conoce.
+    /// Parte en efectivo y parte con tarjeta (por `paymentParts` o por lo que anotó esta caja al cobrar).
+    var esMixto: Bool {
+        if cortesia { return false }
+        let efectivo: Double = partes.filter { (p: TaquillaVentaParte) -> Bool in p.metodo == "CASH" }.reduce(0) { $0 + $1.monto }
+        let tarjeta: Double = partes.filter { (p: TaquillaVentaParte) -> Bool in p.metodo == "CARD" }.reduce(0) { $0 + $1.monto }
+        return (efectivo > 0.004 && tarjeta > 0.004) || mixtoLocal
+    }
+
+    /// «Efectivo», «Tarjeta», «Mixto» o «Cortesía»; `nil` si el método no se conoce.
     var etiquetaMetodo: String? {
         if cortesia { return "Cortesía" }
+        if esMixto { return "Mixto" }
         switch metodo.uppercased() {
         case "CASH": return "Efectivo"
         case "CARD": return "Tarjeta"
@@ -362,7 +394,7 @@ struct TaquillaVentaReciente: Equatable, Identifiable {
 
 extension TaquillaVentaReciente: Decodable {
     private enum Llaves: String, CodingKey {
-        case orderId, publicId, eventTitle, total, paymentMethod, quantity, createdAt, isComp, buyerEmail, zoneName, zones
+        case orderId, publicId, eventTitle, total, paymentMethod, quantity, createdAt, isComp, buyerEmail, zoneName, zones, paymentParts
     }
 
     init(from decoder: Decoder) throws {
@@ -380,6 +412,7 @@ extension TaquillaVentaReciente: Decodable {
         let zona: String? = c.texto(.zoneName)?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.zonaNombre = (zona?.isEmpty ?? true) ? nil : zona
         self.zonas = c.lista(.zones, de: TaquillaVentaZona.self)
+        self.partes = c.lista(.paymentParts, de: TaquillaVentaParte.self)
         let correo: String? = c.texto(.buyerEmail)?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let correo, !correo.isEmpty, !correo.lowercased().hasSuffix("@pos.boletera.local") {
             self.correo = correo

@@ -1095,6 +1095,8 @@ final class TaquillaVenderModelo {
 
     /// La referencia de tarjeta solo se guarda en este teléfono, por orden (el API no la recibe).
     private func guardarReferencia(de resultado: TaquillaCobro, venta: TaquillaVenta) {
+        // Una venta mixta se anota como tal: el Corte dice «Mixto», no «Efectivo» (el API la marca CASH).
+        if venta.metodo == .mixto { caja?.almacen.guardarMixto(orderId: resultado.orderId) }
         let usaTarjeta = venta.metodo == .tarjeta || venta.metodo == .mixto
         let texto = referenciaTarjeta.trimmingCharacters(in: .whitespacesAndNewlines)
         if usaTarjeta && !texto.isEmpty && !resultado.orderId.isEmpty {

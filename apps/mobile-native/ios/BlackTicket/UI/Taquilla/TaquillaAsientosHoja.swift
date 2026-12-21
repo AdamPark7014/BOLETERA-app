@@ -14,6 +14,9 @@ struct TaquillaAsientosHoja: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let modelo: TaquillaAsientosModelo
+    /// El evento de la venta: su nombre y «día · lugar» van en la cabecera del 3D (como en «Elegir lugares» del comprador).
+    var tituloDelEvento: String? = nil
+    var detalleDelEvento: String? = nil
     /// «Usar N asientos»: los asientos y la zona a la que pertenecen.
     let usar: ([AsientoElegido], String?) -> Void
 
@@ -33,7 +36,7 @@ struct TaquillaAsientosHoja: View {
                     ) {
                         cerrar()
                     }
-                    Text("Toca una zona y luego los asientos. El precio lo confirma el servidor al volver a la venta.")
+                    Text("Toca una zona y luego los asientos.")
                         .v4Rol(BtLetra.body)
                         .foregroundStyle(piel.bt.text2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -60,16 +63,21 @@ struct TaquillaAsientosHoja: View {
         .fullScreenCover(isPresented: $ver3D) {
             EventoMapa3DHoja(
                 eventId: modelo.eventId, titulo: "Elegir asientos", zonaResaltada: modelo.ofertaId,
-                seatMapJson: modelo.planoJson
+                seatMapJson: modelo.planoJson, subtitulo: subtituloDel3D, tituloEnPantalla: tituloDelEvento
             )
             .taquillaHoja(piel)
         }
-        // Con el plano ya dibujado, se acerca a los asientos de la zona de la venta (la cámara necesita el lienzo medido).
-        .task(id: modelo.hayPlano) {
-            guard modelo.hayPlano else { return }
-            try? await Task.sleep(nanoseconds: 700_000_000)
-            modelo.acercarALaZona()
+        // El plano abre COMPLETO (todas las filas a la vista). Antes se acercaba solo a la zona de la venta y dejaba las filas de arriba
+        // (A y B de VIP) debajo de «Escenario»; la zona se acerca al tocarla.
+    }
+
+    /// «Evento · día y lugar» para la cabecera del 3D; sin evento, «Mapa en 3D».
+    private var subtituloDel3D: String? {
+        let partes: [String] = [tituloDelEvento, detalleDelEvento].compactMap { (texto: String?) -> String? in
+            let limpio: String = (texto ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return limpio.isEmpty ? nil : limpio
         }
+        return partes.isEmpty ? nil : partes.joined(separator: " · ")
     }
 
     /// Para ubicarse antes de elegir: el recinto en 3D (se recorre con el dedo; no vende nada).

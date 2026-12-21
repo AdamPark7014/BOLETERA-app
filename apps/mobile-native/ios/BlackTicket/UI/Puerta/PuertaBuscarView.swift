@@ -321,7 +321,8 @@ struct FilaBoletoPuerta: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: letraGrande ? 124 : 150, alignment: .topLeading)
+            // Cada tarjeta mide lo que lleva: antes se igualaban a 150 pt y la que no trae lugar ni movimiento dejaba un hueco abajo.
+            .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
             .background(piel.superficie, in: RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous).stroke(piel.borde, lineWidth: 1)

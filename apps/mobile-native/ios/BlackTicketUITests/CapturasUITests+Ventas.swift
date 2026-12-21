@@ -196,19 +196,22 @@ extension CapturasUITests {
 
     /// Tarjeta y mixto preguntan «¿La terminal aprobó $X?»: se fotografía la pregunta y se contesta «Sí, aprobó …».
     func contestarPreguntaDeLaTerminal(captura: String) {
+        // Hoja propia (`V4TaquillaConfirmaMonto`); si por algo saliera el diálogo del sistema, también se contesta.
+        let hoja = porId("taquilla.cobro.terminal")
         let alerta = app.alerts.firstMatch
-        guard alerta.waitForExistence(timeout: 10) else {
+        let salio: Bool = hoja.waitForExistence(timeout: 10) || alerta.exists
+        guard salio else {
             omitir("\(captura)-pregunta: tras confirmar no salió la pregunta «¿La terminal aprobó…?» (se sigue por si ya vendió)")
             return
         }
         pausa(0.6)
-        capturar("\(captura)-pregunta", nota: "alerta «¿La terminal aprobó…?»")
-        let si = alerta.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sí, aprobó")).firstMatch
+        capturar("\(captura)-pregunta", nota: "hoja «¿La terminal aprobó…?»")
+        let si = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sí, aprobó")).firstMatch
         if si.exists {
             si.tap()
         } else {
-            omitir("\(captura)-pregunta: la alerta no trae «Sí, aprobó…»; se contesta «Revisar el monto» y no se vende")
-            let revisar = alerta.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Revisar")).firstMatch
+            omitir("\(captura)-pregunta: no trae «Sí, aprobó…»; se contesta «Revisar el monto» y no se vende")
+            let revisar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Revisar")).firstMatch
             if revisar.exists { revisar.tap() }
         }
         pausa(1)
@@ -318,6 +321,8 @@ extension CapturasUITests {
             return
         }
         _ = desplazarHasta(referencia, maximo: 3)
+        // Si la hoja ya trae la referencia (la misma venta de la captura anterior), no se vuelve a teclear: salía «AUT-7421AUT-7421».
+        if (referencia.value as? String) == "AUT-7421" { return }
         escribir(referencia, "AUT-7421")
         cerrarTeclado()
         pausa(0.6)

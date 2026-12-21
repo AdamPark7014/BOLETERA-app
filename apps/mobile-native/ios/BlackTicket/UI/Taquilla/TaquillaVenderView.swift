@@ -225,7 +225,7 @@ struct TaquillaVenderView: View {
     /// Las ventas recientes del turno que se enseñan en el panel del iPad.
     private var ventasDelPanel: [TaquillaVentaReciente] {
         guard caja.abierta, let recientes = corte?.estado.valor?.recientes else { return [] }
-        return TaquillaVistaVender.ventasParaElPanel(recientes)
+        return TaquillaVistaVender.ventasParaElPanel(caja.almacen.conMixtoLocal(recientes))
     }
 
     // MARK: Avisos
@@ -744,7 +744,9 @@ struct TaquillaVenderView: View {
     // MARK: Asiento exacto (T7)
 
     private var hojaAsientos: some View {
-        TaquillaAsientosHoja(modelo: modelo.plano) { (lista: [AsientoElegido], ofertaId: String?) in
+        TaquillaAsientosHoja(
+            modelo: modelo.plano, tituloDelEvento: modelo.funcion?.titulo, detalleDelEvento: modelo.funcion?.recinto
+        ) { (lista: [AsientoElegido], ofertaId: String?) in
             modelo.aplicarAsientos(lista, ofertaId: ofertaId)
         }
     }

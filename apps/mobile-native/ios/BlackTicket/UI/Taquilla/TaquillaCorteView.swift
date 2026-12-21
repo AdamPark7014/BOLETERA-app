@@ -49,7 +49,8 @@ struct TaquillaCorteView: View {
                 )
                 ScrollView {
                     VStack(spacing: BtEspacio.s4) {
-                        TaquillaCabecera(titulo: "Corte", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal, abiertaDesde: caja.turno?.inicio)
+                        // «Caja abierta · hora» se quitó de aquí: «Turno desde las … · lleva N min», debajo, dice lo mismo con más dato.
+                        TaquillaCabecera(titulo: "Corte", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal)
                         contenido(dosPaneles: dos)
                     }
                     // La misma x de título que Vender, Entregar y Perfil (TQ-09); 1040 pt en un iPad.
@@ -584,7 +585,7 @@ struct TaquillaCorteView: View {
     private func panelDeAcciones(_ r: TaquillaResumen) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s5) {
             filaDeAcciones(r)
-            recientes(r.recientes)
+            recientes(caja.almacen.conMixtoLocal(r.recientes))
         }
     }
 

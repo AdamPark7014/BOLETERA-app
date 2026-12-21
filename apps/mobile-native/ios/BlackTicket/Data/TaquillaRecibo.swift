@@ -42,11 +42,14 @@ struct TaquillaRecibo: Equatable {
     let recibido: Double?
     let cambio: Double?
     let codigos: [TaquillaReciboBoleto]
+    /// Esta caja cobró la venta como mixta (lo anotó al cobrar): el API marca la orden `CASH` y el recibo diría «Efectivo».
+    var mixtoLocal: Bool = false
 
     var esCortesia: Bool { return metodo.uppercased() == "COMP" }
 
     /// «Efectivo», «Tarjeta», «Mixto» o «Cortesía».
     var etiquetaMetodo: String {
+        if mixtoLocal && metodo.uppercased() == "CASH" { return "Mixto" }
         switch metodo.uppercased() {
         case "CASH": return "Efectivo"
         case "CARD": return "Tarjeta"
@@ -235,7 +238,10 @@ extension TaquillaServicio {
         var consulta: [String: String?] = [:]
         if let terminalId, !terminalId.isEmpty { consulta["terminalId"] = terminalId }
         let ruta: String = "taquilla/receipt/\(orderId)"
-        return try await api.get(ruta, consulta: consulta, como: TaquillaRecibo.self)
+        var hecho: TaquillaRecibo = try await api.get(ruta, consulta: consulta, como: TaquillaRecibo.self)
+        // Una venta cobrada mixta en esta caja: el recibo la dice «Mixto» aunque el API la marque en efectivo.
+        if hecho.metodo.uppercased() == "CASH", TaquillaAlmacen().esMixto(orderId: orderId) { hecho.mixtoLocal = true }
+        return hecho
     }
 
     /// `POST taquilla/void`: anula la venta (el servidor devuelve los lugares y crea el reembolso).

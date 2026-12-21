@@ -102,16 +102,18 @@ struct TaquillaCobroHoja: View {
         } message: {
             Text("Puede que el cobro sí haya llegado. Revisa el Corte antes de cobrar de nuevo.")
         }
-        .alert(
-            TaquillaTextos.preguntaMontoTarjeta(monto: montoEnTerminal),
-            isPresented: $confirmarMonto
-        ) {
-            Button(TaquillaTextos.confirmarMontoTarjeta(monto: montoEnTerminal)) {
-                enviar()
-            }
-            Button(TaquillaTextos.revisarMonto, role: .cancel) {}
-        } message: {
-            Text(detalleDeMonto)
+        // La pregunta de la terminal es una hoja propia (cifra grande, un solo principal), no el diálogo del sistema que dejaba ver
+        // el texto de atrás y daba el mismo peso a sus dos botones.
+        .sheet(isPresented: $confirmarMonto) {
+            V4TaquillaConfirmaMonto(
+                monto: montoEnTerminal,
+                detalle: detalleDeMonto,
+                confirmar: {
+                    confirmarMonto = false
+                    enviar()
+                },
+                revisar: { confirmarMonto = false }
+            )
         }
     }
 
@@ -218,6 +220,9 @@ struct TaquillaCobroHoja: View {
                 if !hora.isEmpty { V4TaqPildoraCaja(hora: hora) }
             }
         }
+        // «Cobrar» a la izquierda como los títulos de Vender, Entregar, Corte y Perfil (el segundo acomodo no se estiraba y la
+        // columna lo centraba).
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// El evento que se cobra: su cartel (solo si el API lo manda), el nombre, cuándo, la zona y los lugares, y debajo
@@ -326,20 +331,26 @@ struct TaquillaCobroHoja: View {
     /// TQ4-07: «Total a cobrar» (a la izquierda) y «Volver a la venta» (a la derecha) van SIEMPRE en el mismo renglón de arriba,
     /// igual con Efectivo, Otro monto, Tarjeta o Mixto, de pie o acostado. Si no caben juntos, el botón baja bajo el título.
     private var filaEncabezado: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 8) {
-                    etiquetaTotal
-                    Spacer(minLength: 8)
-                    botonVolver
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    etiquetaTotal
-                    botonVolver
-                }
+        // El selector de forma de pago ya no va aquí: «Total a cobrar» y la cifra van juntos y las formas de pago debajo, con 12 pt
+        // de aire (`selectorBajoLaCifra`).
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                etiquetaTotal
+                Spacer(minLength: 8)
+                botonVolver
             }
-            selectorDeMetodo
+            VStack(alignment: .leading, spacing: 0) {
+                etiquetaTotal
+                botonVolver
+            }
         }
+    }
+
+    /// `[Efectivo | Tarjeta | Mixto]` debajo de la cifra del total, separado 12 pt (antes quedaba entre el rótulo y la cifra y la
+    /// cifra pegaba con los botones).
+    private var selectorBajoLaCifra: some View {
+        selectorDeMetodo
+            .padding(.top, 12)
     }
 
     /// `[Efectivo | Tarjeta | Mixto]` arriba de la hoja, en todos sus acomodos (con teclado, de pie, acostado). Con una cortesía
@@ -402,6 +413,7 @@ struct TaquillaCobroHoja: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .accessibilityIdentifier(TaquillaIdsR8.cobroTotal)
+            if bajo { selectorBajoLaCifra }
             if !bajo {
                 // TQ6-06: sin cargos ni descuento, el desglose repetiría el total sin rótulo y no se enseña.
                 if let c = modelo.cotizacion, cifraLista, let desglose = c.desgloseSiAporta {
@@ -412,6 +424,7 @@ struct TaquillaCobroHoja: View {
                 Text(descripcion)
                     .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
+                selectorBajoLaCifra
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -568,6 +581,7 @@ struct TaquillaCobroHoja: View {
         VStack(alignment: .leading, spacing: 0) {
             filaEncabezado
             resumen
+            selectorBajoLaCifra
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -858,10 +872,22 @@ struct TaquillaCobroHoja: View {
         }
     }
 
+    /// El total se está confirmando con el servidor (todavía sin error): el botón enseña una ruedita.
+    private var esperandoElTotal: Bool {
+        return !cifraLista && modelo.errorVerificacion == nil && !modelo.hayCobroSinConfirmar
+    }
+
     private var tituloConfirmar: String {
         if modelo.hayCobroSinConfirmar { return "Reintentar cobro" }
         if !cifraLista {
             return modelo.errorVerificacion == nil ? TaquillaTotalVerificado.botonConfirmando : TaquillaTotalVerificado.botonSinConfirmar
+        }
+        // Lo que falta de la persona (cuánto recibe, cuánto paga en efectivo): el botón lo dice, en vez de quedar apagado sin motivo.
+        if !modelo.hayCobroSinConfirmar, let falta = TaquillaFaltaEnElBoton.titulo(
+            metodo: metodo, total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto,
+            efectivoMixtoTexto: modelo.efectivoMixtoTexto
+        ) {
+            return falta
         }
         switch metodo {
         case .efectivo: return "Confirmar cobro \(Formato.moneda(total))"
@@ -876,7 +902,8 @@ struct TaquillaCobroHoja: View {
             TaqBotonPrincipal(
                 titulo: tituloConfirmar,
                 icono: modelo.hayCobroSinConfirmar ? "arrow.clockwise" : "checkmark.circle.fill",
-                cargando: modelo.cobrando,
+                // «Confirmando el total…» lleva su ruedita: se ve que el botón espera al servidor y no que está roto.
+                cargando: modelo.cobrando || esperandoElTotal,
                 alto: compacto ? 56 : 64,
                 tamano: 19
             ) {

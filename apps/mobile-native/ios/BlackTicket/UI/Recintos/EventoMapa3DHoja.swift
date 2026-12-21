@@ -18,6 +18,10 @@ struct EventoMapa3DHoja: View {
     var zonaResaltada: String? = nil
     /// El mapa (`GET inventory/:id/map`) si la pantalla de atrás ya lo bajó: así no se descarga dos veces.
     var seatMapJson: String? = nil
+    /// Debajo del título, como en «Elegir lugares» del comprador (el evento y el lugar); sin él dice «Mapa en 3D».
+    var subtitulo: String? = nil
+    /// El nombre del evento para la pantalla grande del escenario (solo lo dibuja el estilo realista). Sin él no se manda nada.
+    var tituloEnPantalla: String? = nil
 
     private enum Fase {
         case cargando
@@ -29,12 +33,28 @@ struct EventoMapa3DHoja: View {
     @State private var fase: Fase = .cargando
 
     var body: some View {
-        VStack(spacing: 0) {
-            TopBarBT(titulo: titulo, subtitulo: "Mapa en 3D", alAtras: { cerrar() })
+        var restablecer: (() -> Void)? = nil
+        if haceFalta3D { restablecer = { control.recentrar() } }
+        let alRestablecer: (() -> Void)? = restablecer
+        return VStack(spacing: 0) {
+            // La misma cabecera de «Elegir lugares» del comprador (`V4MapaCabecera`): volver redondo, título normal y el subtítulo
+            // completo en una línea (antes era la barra vieja, con otra letra y «Mapa en 3D» cortado).
+            V4MapaCabecera(
+                titulo: titulo,
+                subtitulo: subtitulo ?? "Mapa en 3D",
+                en3D: true,
+                alVolver: { cerrar() },
+                alRestablecer: alRestablecer
+            )
             contenido
         }
-        .background(piel.bt.canvas.ignoresSafeArea())
+        .background(piel.v4.bg.ignoresSafeArea())
         .task { await cargar() }
+    }
+
+    private var haceFalta3D: Bool {
+        if case .listo = fase { return true }
+        return false
     }
 
     @ViewBuilder
@@ -87,6 +107,15 @@ struct EventoMapa3DHoja: View {
             estados = String(data: datos, encoding: .utf8)
         }
         if Task.isCancelled { return }
-        fase = .listo(DatosVisor3D(seatMapJson: mapaListo, zonaResaltada: zonaResaltada, interactiveJson: estados))
+        // El mismo dibujo que el 3D del comprador: estilo realista, el tema de la piel y la calidad que pide el teléfono (antes salía el
+        // dibujo viejo, de cajas).
+        var datos: DatosVisor3D = DatosVisor3D(
+            seatMapJson: mapaListo, tema: piel.oscura ? .noche : .marfil, calidad: Visor3DEstilo.calidadActual(),
+            zonaResaltada: zonaResaltada, interactiveJson: estados
+        )
+        datos.realista = Visor3DEstilo.realista
+        let nombre: String = (tituloEnPantalla ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !nombre.isEmpty { datos.tituloEnPantalla = nombre }
+        fase = .listo(datos)
     }
 }

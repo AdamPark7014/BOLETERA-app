@@ -81,6 +81,33 @@ extension TaquillaDinero {
 
 // MARK: TQ5-01 · el total que se teclea en la terminal es el que confirmó el servidor
 
+/// Lo que dice el botón de confirmar mientras el cobro todavía no se puede registrar por algo que falta de la persona (no del servidor):
+/// en vez del mismo «Confirmar cobro $500.00» apagado, dice qué falta. Pura, para probarla sin pantalla.
+enum TaquillaFaltaEnElBoton {
+    static let escribeCuantoRecibes = "Escribe cuánto recibes"
+    static let escribeElEfectivo = "Escribe cuánto paga en efectivo"
+    static let todoEsEfectivo = "Si todo es efectivo, elige Efectivo"
+
+    /// `nil` si no falta nada de eso (el botón dice lo de siempre).
+    static func titulo(
+        metodo: TaquillaMetodoPago, total: Double, recibidoTexto: String, otroMonto: Bool, efectivoMixtoTexto: String
+    ) -> String? {
+        switch metodo {
+        case .efectivo:
+            guard otroMonto else { return nil }
+            if recibidoTexto.trimmingCharacters(in: .whitespaces).isEmpty { return escribeCuantoRecibes }
+            let cambio: TaquillaCambio = TaquillaDinero.calcularCambio(total: total, recibidoTexto: recibidoTexto)
+            if !cambio.suficiente { return "Faltan " + Formato.moneda(cambio.falta) }
+            return nil
+        case .mixto:
+            guard let falta = TaquillaMixto.falta(total: total, efectivoTexto: efectivoMixtoTexto) else { return nil }
+            return falta == TaquillaMixto.todoEfectivo ? todoEsEfectivo : escribeElEfectivo
+        case .tarjeta, .cortesia:
+            return nil
+        }
+    }
+}
+
 /// Textos del total confirmado. Con tarjeta o mixto, la cifra que el cajero ve en la hoja es la de una cotización hecha
 /// con el canal de taquilla y la forma de pago de la orden, repetida al abrir la hoja; nunca la de otro canal.
 enum TaquillaTotalVerificado {

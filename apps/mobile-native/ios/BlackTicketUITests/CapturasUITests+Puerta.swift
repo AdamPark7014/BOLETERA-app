@@ -36,9 +36,36 @@ extension CapturasUITests {
         cerrarHojasAbiertas()
         _ = irAPestana("Escanear")
         pausa(0.8)
+        colaPorConfirmar()
         veredictoDeDemostracion("demo:sinpermiso", captura: "veredicto-sinpermiso")
         veredictoDeDemostracion("demo:vencida", captura: "veredicto-vencida")
         ocultarCampoDemo()
+    }
+
+    /// «6 por confirmar» (21-12-2026): una cola simulada de pases de demostración que el servidor todavía no cuenta (nada llega al
+    /// servidor: son los de `demo:sinconfirmar`, solo del teléfono) y las tres pantallas donde se dice: Escanear, En vivo y Perfil.
+    /// Los de las pruebas anteriores también cuentan, así que la cifra puede pasar de 6: lo que se mira es que diga «N por confirmar».
+    func colaPorConfirmar() {
+        for n in 1...5 {
+            veredictoDeDemostracion("demo:sinconfirmar", captura: "cola-pase-\(n)")
+        }
+        ocultarCampoDemo()
+        cerrarHojasAbiertas()
+        _ = irAPestana("Escanear")
+        pausa(1)
+        capturar("escanear-por-confirmar", nota: "chip «N por confirmar» tras una cola simulada de pases sin confirmar")
+        if irAPestana("En vivo") {
+            pausa(2)
+            capturar("en-vivo-por-confirmar")
+            capturarAlFinal("en-vivo-por-confirmar-abajo", maximo: 10, avisar: false)
+            subirAlInicio(5)
+        }
+        if irAPestana("Perfil") {
+            pausa(1)
+            capturar("perfil-por-confirmar")
+        }
+        _ = irAPestana("Escanear")
+        pausa(0.8)
     }
 
     // MARK: - Puerta v2 (20-12-2026): puerta, código a mano, deshacer y Marfil

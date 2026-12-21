@@ -86,6 +86,28 @@ struct TaquillaAlmacen {
         return texto
     }
 
+    // Venta mixta de esta caja. El API de «Últimas ventas» marca la orden como `CASH` aunque parte sea tarjeta y todavía no manda
+    // `paymentParts`: se anota al cobrar para no rotularla «Efectivo» (igual que Android).
+
+    func guardarMixto(orderId: String) {
+        if orderId.isEmpty { return }
+        defaults.set(true, forKey: clave("mixto", orderId))
+    }
+
+    func esMixto(orderId: String) -> Bool {
+        return defaults.bool(forKey: clave("mixto", orderId))
+    }
+
+    /// Las ventas con la marca de «esta caja la cobró mixta»; las demás quedan igual.
+    func conMixtoLocal(_ ventas: [TaquillaVentaReciente]) -> [TaquillaVentaReciente] {
+        return ventas.map { (v: TaquillaVentaReciente) -> TaquillaVentaReciente in
+            guard esMixto(orderId: v.id) else { return v }
+            var marcada: TaquillaVentaReciente = v
+            marcada.mixtoLocal = true
+            return marcada
+        }
+    }
+
     // Última función vendida
 
     func ultimaFuncion(usuarioId: String) -> String? {
