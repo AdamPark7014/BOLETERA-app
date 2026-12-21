@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.v4
 
+import android.content.res.Configuration
+import android.graphics.drawable.BitmapDrawable
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,11 +17,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.res.ResourcesCompat
 import mx.boletera.mobile.R
 
 /**
@@ -160,15 +166,51 @@ fun V4Icono(@DrawableRes glifo: Int, tinte: Color, modifier: Modifier = Modifier
 fun V4IconoModulo(clave: String, modifier: Modifier = Modifier, tam: Dp = 56.dp) {
     val contexto = LocalContext.current
     val imagen = remember(clave) { contexto.resources.getIdentifier("v5_mod_$clave", "drawable", contexto.packageName) }
-    if (imagen != 0) {
+    // La variante clara u oscura de la imagen la manda la APP (la apariencia que eligió la persona), no el modo del teléfono:
+    // con el teléfono en oscuro y la app en claro, `drawable-night` pintaba íconos de marco negro sobre fondo claro.
+    val bitmap = if (imagen != 0) rememberImagenDeModulo(imagen, LocalV4.current.oscuro) else null
+    if (bitmap != null) {
         Image(
-            painter = painterResource(imagen),
+            bitmap = bitmap,
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = modifier.size(tam),
         )
     } else {
         V4IconoModuloDeRespaldo(V4Mod.de(clave), modifier, tam)
+    }
+}
+
+/**
+ * Qué variante de `v5_mod_*` se busca: el bit «noche» de la configuración se fija con la apariencia de la APP y el resto (densidad,
+ * idioma, tamaño de letra…) se deja como está. Lógica pura para probarla en la JVM.
+ */
+object V4IconoTema {
+    /** El `uiMode` del teléfono con el bit de noche cambiado a «oscuro» o «claro» de la app; los demás bits no se tocan. */
+    fun uiModeDeLaApp(uiModeDelTelefono: Int, oscuro: Boolean): Int =
+        (uiModeDelTelefono and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (oscuro) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+
+    /** ¿Este `uiMode` busca los recursos `-night`? */
+    fun esNoche(uiMode: Int): Boolean = (uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+}
+
+/**
+ * La imagen del módulo en su variante clara u oscura según la APP. Se lee desde un contexto con la configuración forzada
+ * (`createConfigurationContext` con el bit de noche de la app), que se recuerda mientras no cambie el contexto, la configuración ni
+ * la apariencia: no se crea en cada recomposición. `null` si el recurso no es una imagen (entonces se usa el tile de respaldo).
+ */
+@Composable
+private fun rememberImagenDeModulo(@DrawableRes id: Int, oscuro: Boolean): ImageBitmap? {
+    val contexto = LocalContext.current
+    val configuracion = LocalConfiguration.current
+    val delTema = remember(contexto, configuracion, oscuro) {
+        val forzada = Configuration(configuracion)
+        forzada.uiMode = V4IconoTema.uiModeDeLaApp(forzada.uiMode, oscuro)
+        runCatching { contexto.createConfigurationContext(forzada) }.getOrDefault(contexto)
+    }
+    return remember(delTema, id) {
+        runCatching { (ResourcesCompat.getDrawable(delTema.resources, id, null) as? BitmapDrawable)?.bitmap?.asImageBitmap() }.getOrNull()
     }
 }
 

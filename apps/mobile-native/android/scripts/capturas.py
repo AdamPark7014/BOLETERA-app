@@ -578,6 +578,33 @@ def comprador(p: Pantalla) -> None:
                 p.atras()
             p.atras()
 
+    cruces_sistema_app(p)
+
+
+def cruces_sistema_app(p: Pantalla) -> None:
+    """Los cuatro cruces teléfono/app (claro u oscuro cada uno) de Inicio y Buscar, donde salen los íconos 3D de módulo.
+
+    La variante clara u oscura de cada ícono la manda la apariencia de la APP, no el modo del teléfono: con el teléfono en oscuro y la
+    app en «Clara» los íconos no pueden salir de marco negro sobre fondo claro. Al terminar el teléfono vuelve a Noche."""
+    rec = lambda: volver_al_inicio(p, "comprador")  # noqa: E731
+    try:
+        for sistema, cmd in (("noche", "yes"), ("dia", "no")):
+            adb("shell", "cmd", "uimode", "night", cmd)
+            time.sleep(3)
+            for app, etiqueta in (("clara", "Clara"), ("oscura", "Oscura")):
+                with Paso(p, f"cruce-{sistema}-{app}", rec):
+                    elegir_tema(p, etiqueta)
+                    volver_al_inicio(p, "comprador")
+                    pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
+                    time.sleep(2)
+                    p.captura(f"cruce-tel-{sistema}-app-{app}-inicio", ["Buscar eventos", "Todas las ciudades"], t=20)
+                    pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
+                    time.sleep(1.5)
+                    p.captura(f"cruce-tel-{sistema}-app-{app}-buscar", ["Búsquedas populares", "rock este sábado"], t=15)
+    finally:
+        adb("shell", "cmd", "uimode", "night", "yes")
+        time.sleep(2)
+
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Compra completa (Concierto de Prueba) con el pago de demostración
