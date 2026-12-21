@@ -509,7 +509,12 @@ struct TaquillaEntregarView: View {
                 }
             }
         }
-        .tarjeta(piel)
+        // Rediseño 20-12-2026: la orden es un renglón plano (filete arriba), no una caja; el botón principal sigue siendo uno solo.
+        .padding(.vertical, BtEspacio.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) {
+            Rectangle().fill(c.hairline).frame(height: 1)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(TaquillaIds.orden(orden.id))
     }
