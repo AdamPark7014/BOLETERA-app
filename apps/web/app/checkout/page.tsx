@@ -16,6 +16,7 @@ import {
   soltarIntentoDeOrden,
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
+import { decidirOrdenRepetida } from '@/lib/tienda/orden-repetida';
 import {
   orderPath,
   readStoredOrderAccessToken,
@@ -77,6 +78,9 @@ type CreatedOrder = {
   currency?: string;
   expiresAt?: string;
   paymentAction?: PaymentAction;
+  /** Solo al repetir una llave: el API devuelve la orden tal como está en la base. */
+  status?: string;
+  payment?: { status?: string | null } | null;
 };
 
 type GatewayInfo = {
@@ -261,6 +265,8 @@ function CheckoutForm() {
   const [quotedTotal, setQuotedTotal] = useState<number | null>(null);
   const [priceChange, setPriceChange] = useState<{ from: number; to: number } | null>(null);
   const [failure, setFailure] = useState<ApiErrorInfo | null>(null);
+  /** Ruta de una compra pendiente que el API devolvió por repetición de llave: «Continuar mi compra». */
+  const [compraEnProceso, setCompraEnProceso] = useState<string | null>(null);
   const failureRef = useRef<HTMLDivElement>(null);
   // En el teléfono el aviso queda al final de la página y el botón de pagar va fijo abajo: sin esto, un error
   // del servidor no se ve (el botón solo vuelve a decir «Pagar»).
@@ -577,6 +583,7 @@ function CheckoutForm() {
 
     setLoading(true);
     setFailure(null);
+    setCompraEnProceso(null);
     try {
       // Reconsulta del precio pegada al cobro: entre que se pintó el resumen y
       // este clic pudo cambiar el precio dinámico o caducar la promoción.
@@ -673,28 +680,44 @@ function CheckoutForm() {
       // mismo (o prueba SPEI y vuelve a tarjeta), el API devuelve ESTA orden en vez de abrir otra sobre los mismos
       // lugares. Solo se suelta si el banco da la orden por fallida (`soltarIntentoDeOrden`).
       registrarOrdenDeIntento(fingerprint, order.publicId);
-      // Repetición de una llave: el API devuelve la orden sin `accessToken` ni `paymentAction` (solo los entrega al
-      // crearla). Si su total ya no es el que el comprador aprobó, no se le manda a pagar otro importe: se suelta
-      // esa llave y se le dice, para que el siguiente intento sea una orden nueva con el total que ve.
-      const repetida = !order.accessToken;
-      if (repetida && totalAprobado != null && order.totalAmount != null) {
-        const deLaOrden = Number(order.totalAmount);
-        if (Number.isFinite(deLaOrden) && !sameTotal(deLaOrden, totalAprobado)) {
+      // El token vuelve una sola vez. Se archiva ANTES de navegar (o de saltar
+      // a la pasarela, que vuelve por una URL que el banco compone y en la que
+      // no cabe el token). Repetición de una llave: el API devuelve la orden sin `accessToken` ni `paymentAction`
+      // (solo los entrega al crearla) y se usa el token que este navegador ya guardó.
+      saveOrderAccessToken(order.publicId, order.accessToken);
+      const tokenOrden =
+        order.accessToken ?? readStoredOrderAccessToken(order.publicId) ?? undefined;
+      // Una orden repetida con un total que ya no es el aprobado: qué hacer depende de su estado, y nunca se le
+      // dice «toca pagar otra vez» sobre una compra pagada o con un cobro en marcha (`decidirOrdenRepetida`).
+      if (!order.accessToken) {
+        const decision = decidirOrdenRepetida(order, totalAprobado);
+        const de = Number(order.totalAmount);
+        if (decision.tipo === 'ir-a-su-compra') {
+          navega = true;
+          router.push(orderPath(order.publicId, tokenOrden));
+          return true;
+        }
+        if (decision.tipo === 'sin-cobro') {
+          // Pendiente y sin cobro: la llave se queda y no se invita a pagar; primero la API la cancela o la retoma.
+          setCompraEnProceso(orderPath(order.publicId, tokenOrden));
+          setFailure({
+            status: 409,
+            kind: 'conflict',
+            message: `Ya tienes una compra en proceso por ${formatTicketAmount(de)} y el total ahora es ${formatTicketAmount(totalAprobado ?? de)}. Continúa con esa compra para no perder tus lugares.`,
+          });
+          return false;
+        }
+        if (decision.tipo === 'reintentar') {
+          // Fallida o cancelada: no cobra ni se puede retomar. Se suelta su llave y el siguiente intento es una orden nueva.
           soltarIntentoDeOrden(order.publicId);
           setFailure({
             status: 409,
             kind: 'conflict',
-            message: `Tu compra anterior era por ${formatTicketAmount(deLaOrden)} y ahora el total es ${formatTicketAmount(totalAprobado)}. Toca pagar otra vez para continuar con el total nuevo.`,
+            message: `Tu compra anterior no se completó (era por ${formatTicketAmount(de)}) y ahora el total es ${formatTicketAmount(totalAprobado ?? de)}. Toca pagar otra vez para continuar con el total nuevo.`,
           });
           return false;
         }
       }
-      // El token vuelve una sola vez. Se archiva ANTES de navegar (o de saltar
-      // a la pasarela, que vuelve por una URL que el banco compone y en la que
-      // no cabe el token).
-      saveOrderAccessToken(order.publicId, order.accessToken);
-      const tokenOrden =
-        order.accessToken ?? readStoredOrderAccessToken(order.publicId) ?? undefined;
       // Este navegador compró: queda confirmado y no se le pide código para ver el QR.
       saveOrderDeviceToken(order.publicId, order.deviceToken);
       clearAffiliateRef();
@@ -1221,6 +1244,10 @@ function CheckoutForm() {
                     >
                       Reintentar
                     </button>
+                  ) : compraEnProceso ? (
+                    <Link href={compraEnProceso} className={p.alertaLink}>
+                      Continuar mi compra
+                    </Link>
                   ) : null}
                 </div>
               ) : null}
