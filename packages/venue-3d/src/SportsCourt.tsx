@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { PantallaEscenario } from './EscenarioSala';
 import type { StagePose } from './ConcertStage';
 import type { RenderQuality } from './quality';
 import { nearHoopSide, type Venue3DHide } from './sceneControl';
@@ -127,6 +128,53 @@ function drawScore(c: HTMLCanvasElement, t: number) {
   g.fillText(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 256, 230);
 }
 
+/**
+ * Marcador del dibujo realista: sin cifras inventadas. Apagado (vidrio oscuro con un borde de luz apenas visible) o, si el evento trae arte,
+ * con el arte y el título del evento, recortado a la cara del marcador alrededor de su `foco`.
+ */
+function dibujarMarcadorApagado(
+  c: HTMLCanvasElement,
+  p: PantallaEscenario | undefined,
+  img: HTMLImageElement | null
+) {
+  const g = c.getContext('2d')!;
+  const W = c.width;
+  const H = c.height;
+  g.fillStyle = '#05060a';
+  g.fillRect(0, 0, W, H);
+  if (img && img.naturalWidth > 0) {
+    const escala = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+    const sw = W / escala;
+    const sh = H / escala;
+    const fx = Math.min(1, Math.max(0, p?.foco?.[0] ?? 0.5));
+    const fy = Math.min(1, Math.max(0, p?.foco?.[1] ?? 0.5));
+    const sx = Math.min(img.naturalWidth - sw, Math.max(0, fx * img.naturalWidth - sw / 2));
+    const sy = Math.min(img.naturalHeight - sh, Math.max(0, fy * img.naturalHeight - sh / 2));
+    g.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    g.fillRect(0, 0, W, H);
+  } else if (p?.titulo?.trim()) {
+    g.fillStyle = '#d9d2c2';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let tam = H * 0.2;
+    const texto = p.titulo.trim().toUpperCase();
+    g.font = `700 ${tam}px "Cormorant Garamond", Georgia, "Times New Roman", serif`;
+    const ancho = g.measureText(texto).width;
+    if (ancho > W * 0.86) tam = (tam * W * 0.86) / ancho;
+    g.font = `700 ${tam}px "Cormorant Garamond", Georgia, "Times New Roman", serif`;
+    g.fillText(texto, W / 2, H / 2);
+  } else {
+    // Apagado: un reflejo tenue, como el vidrio de una pantalla sin señal.
+    const brillo = g.createLinearGradient(0, 0, W, H);
+    brillo.addColorStop(0, 'rgba(120,130,160,0.10)');
+    brillo.addColorStop(0.5, 'rgba(120,130,160,0.02)');
+    brillo.addColorStop(1, 'rgba(120,130,160,0.06)');
+    g.fillStyle = brillo;
+    g.fillRect(0, 0, W, H);
+  }
+}
+
 export function SportsCourt({
   pose,
   quality,
@@ -134,7 +182,10 @@ export function SportsCourt({
   unit = 1,
   hide,
   realista = false,
+  pantalla,
 }: {
+  /** Con `realista`: el arte del evento para el marcador (sin él, apagado; nunca cifras de mentira). */
+  pantalla?: PantallaEscenario;
   /** Dibujo realista: la tapa del marcador no se sobreexpone con el reflector de arriba (se leía como un disco crema enorme). */
   realista?: boolean;
   pose: StagePose;
@@ -167,14 +218,35 @@ export function SportsCourt({
   const court = useMemo(() => courtTexture(), []);
   const board = useMemo(() => scoreboardTexture(), []);
   const last = useRef(-1);
+  const claveArte = `${pantalla?.url ?? ''}|${pantalla?.foco?.join(',') ?? ''}|${pantalla?.titulo ?? ''}`;
   useEffect(() => {
-    if (board) {
+    if (!board) return;
+    if (!realista) {
       drawScore(board.c, 0);
       board.tex.needsUpdate = true;
+      return;
     }
-  }, [board]);
+    let vivo = true;
+    dibujarMarcadorApagado(board.c, pantalla, null);
+    board.tex.needsUpdate = true;
+    if (pantalla?.url) {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (!vivo) return;
+        dibujarMarcadorApagado(board.c, pantalla, img);
+        board.tex.needsUpdate = true;
+      };
+      img.onerror = () => undefined;
+      img.src = pantalla.url;
+    }
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board, realista, claveArte]);
   useFrame(({ clock }) => {
-    if (!animate || !board) return;
+    if (!animate || !board || realista) return;
     const s = Math.floor(clock.elapsedTime);
     if (s === last.current) return;
     last.current = s;
@@ -255,7 +327,7 @@ export function SportsCourt({
               map={board?.tex ?? undefined}
               emissive="#ffffff"
               emissiveMap={board?.tex ?? undefined}
-              emissiveIntensity={1.1}
+              emissiveIntensity={realista ? 0.55 : 1.1}
               toneMapped={false}
             />
           </mesh>
@@ -264,14 +336,14 @@ export function SportsCourt({
           <boxGeometry args={[bw * 0.98, bh * 1.04, bw * 0.98]} />
           <meshStandardMaterial color="#0b0c10" metalness={0.6} roughness={0.4} />
         </mesh>
-        <mesh position={[0, bh * 0.7, 0]} visible={!hide?.scoreboard}>
+        <mesh position={[0, bh * 0.7, 0]} visible={!hide?.scoreboard && !realista}>
           <cylinderGeometry args={[bw * 0.55, bw * 0.55, bh * 0.25, 24]} />
           <meshStandardMaterial
-            color={realista ? '#08090c' : '#111216'}
+            color={realista ? '#020203' : '#111216'}
             emissive="#e8cf98"
-            emissiveIntensity={realista ? 0.04 : 0.35}
-            metalness={0.6}
-            roughness={realista ? 0.7 : 0.4}
+            emissiveIntensity={realista ? 0 : 0.35}
+            metalness={realista ? 0 : 0.6}
+            roughness={realista ? 1 : 0.4}
           />
         </mesh>
         <mesh position={[0, bh * 3, 0]} visible={!hide?.mast && !hide?.scoreboard}>

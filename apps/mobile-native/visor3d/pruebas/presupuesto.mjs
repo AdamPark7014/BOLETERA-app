@@ -211,6 +211,10 @@ async function medir(nombre, datos, despues) {
     categoria: process.argv.find((a) => a.startsWith('--categoria='))?.split('=')[1] || undefined,
     realista,
     ligero: process.argv.includes('--ligero'),
+    // --ambiente <0..1>: la portada con gente de adorno (público sentado o el foso lleno), el peor caso de la pista vista desde lejos.
+    publicoAmbiente: process.argv.includes('--ambiente')
+      ? Number(process.argv[process.argv.indexOf('--ambiente') + 1])
+      : undefined,
   });
   await pagina.waitForFunction(
     () => window.__btEventos?.some((e) => e.tipo === 'primerCuadro'),
@@ -289,7 +293,18 @@ for (const calidad of process.argv.includes('--alta')
   filas.push(
     await medir(
       `recinto ${calidad} (${demo.seatMap.sections.reduce((n, s) => n + s.seats.length, 0)} asientos)`,
-      { ...demo, tema: 'noche', calidad }
+      { ...demo, tema: 'noche', calidad },
+      // --alejada: la rueda hacia afuera hasta el tope de la órbita (toda la gradería en cuadro): el peor caso de triángulos de la portada.
+      process.argv.includes('--alejada')
+        ? async (p) => {
+            await p.mouse.move(195, 422);
+            for (let i = 0; i < 14; i++) {
+              await p.mouse.wheel(0, 500);
+              await p.waitForTimeout(120);
+            }
+            await p.waitForTimeout(1500);
+          }
+        : undefined
     )
   );
 }

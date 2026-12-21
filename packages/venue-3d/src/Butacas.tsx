@@ -113,6 +113,8 @@ export type ButacasProps = {
   oscura?: boolean;
   /** Con `oscura`: en la vista general el tapiz es rojo vivo; desde un asiento (sin esto) es casi negro. */
   vivo?: boolean;
+  /** Los colores de `heatBySeat` ya vienen pensados para la sala a oscuras (Precio por zona, Ocupación): solo se les da luz, sin aclararlos de más. */
+  capaDirecta?: boolean;
   quality: 'low' | 'medium' | 'high';
   /** Estático: calcula una vez el detalle (para capturas y pruebas). */
   congelar?: boolean;
@@ -164,6 +166,7 @@ export function Butacas({
   tapiz = 'vino',
   oscura = false,
   vivo = false,
+  capaDirecta = false,
   quality,
   congelar = false,
 }: ButacasProps) {
@@ -202,7 +205,11 @@ export function Butacas({
       if (heatBySeat?.get(s.id) || dim > 0) {
         // Capas de datos y enfoque: se respeta el color pedido, solo que como tapiz (sin brillo de pintura).
         if (!selectedIds.has(s.id)) {
-          if (oscura) {
+          if (oscura && capaDirecta) {
+            // Ya viene con su color de zona (o champaña / apagado): la luz de la sala solo lo oscurece, así que se le da un poco más.
+            c.getHSL(_hsl);
+            c.setHSL(_hsl.h, _hsl.s, Math.min(0.86, _hsl.l * 1.12 + 0.03));
+          } else if (oscura) {
             // Sala a oscuras: la luz se come el color de la capa (Precio, Ocupación, Vista) y se leía como lodo. Se sube el brillo y la
             // viveza para que cada zona se distinga igual que en el dibujo de siempre.
             c.getHSL(_hsl);
@@ -225,6 +232,7 @@ export function Butacas({
     tapiz,
     oscura,
     vivo,
+    capaDirecta,
     look?.taken,
     look?.selected,
     look?.dimTo,

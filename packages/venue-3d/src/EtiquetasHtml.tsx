@@ -17,6 +17,19 @@ interface Punto {
   color: string;
   /** Es el letrero del escenario (o de la cancha). */
   esc?: boolean;
+  /** Pendiente de la gradería de la sección (cuánto sube cada fila hacia atrás) y hacia dónde mira (vector horizontal unitario). */
+  m?: number;
+  fx?: number;
+  fz?: number;
+}
+
+interface Acum {
+  x: number;
+  y: number;
+  z: number;
+  n: number;
+  color: string;
+  seats: LaidOutSeat[];
 }
 
 /** «Gradería 1er nivel · 103» → grupo «1er nivel»; sección «103». */
@@ -61,7 +74,7 @@ export function EtiquetasHtml({
   const nodos = useRef<HTMLDivElement[]>([]);
 
   const puntos = useMemo(() => {
-    const acc = new Map<string, { x: number; y: number; z: number; n: number; color: string }>();
+    const acc = new Map<string, Acum>();
     for (const s of seats) {
       if (s.decorative || !s.section) continue;
       const a = acc.get(s.section);
@@ -70,9 +83,69 @@ export function EtiquetasHtml({
         a.y = Math.max(a.y, s.py);
         a.z += s.pz;
         a.n++;
-      } else acc.set(s.section, { x: s.px, y: s.py, z: s.pz, n: 1, color: s.color || '#c9a063' });
+        a.seats.push(s);
+      } else
+        acc.set(s.section, {
+          x: s.px,
+          y: s.py,
+          z: s.pz,
+          n: 1,
+          color: s.color || '#c9a063',
+          seats: [s],
+        });
     }
-    const grupos = new Map<string, { x: number; y: number; z: number; n: number; color: string }>();
+    // Hacia dónde mira la gradería: al escenario (o la cancha); sin él, al centro de las butacas.
+    let fxw = ex;
+    let fzw = ez;
+    if (fxw == null || fzw == null) {
+      let sx = 0;
+      let sz = 0;
+      let k = 0;
+      for (const a of acc.values()) {
+        sx += a.x;
+        sz += a.z;
+        k += a.n;
+      }
+      fxw = k ? sx / k : 0;
+      fzw = k ? sz / k : 0;
+    }
+    // El letrero va SOBRE una butaca de su sección (la más cercana al centro de la sección: en una gradería curva, el centro cae en el
+    // pasillo de enfrente) y sabe qué tan empinada es y hacia dónde mira, para no salir cuando se la ve por detrás (solo la fachada).
+    const anclar = (a: Acum) => {
+      const cx = a.x / a.n;
+      const cz = a.z / a.n;
+      let mejor = a.seats[0]!;
+      let dm = Infinity;
+      for (const s of a.seats) {
+        const d = (s.px - cx) ** 2 + (s.pz - cz) ** 2;
+        if (d < dm) {
+          dm = d;
+          mejor = s;
+        }
+      }
+      // Pendiente: altura contra distancia al foco (por mínimos cuadrados).
+      let mr = 0;
+      let my = 0;
+      for (const s of a.seats) {
+        mr += Math.hypot(s.px - fxw!, s.pz - fzw!);
+        my += s.py;
+      }
+      mr /= a.n;
+      my /= a.n;
+      let cov = 0;
+      let vr = 0;
+      for (const s of a.seats) {
+        const dr = Math.hypot(s.px - fxw!, s.pz - fzw!) - mr;
+        cov += dr * (s.py - my);
+        vr += dr * dr;
+      }
+      const pend = vr > 1e-6 ? Math.max(0, cov / vr) : 0;
+      const hx = fxw! - mejor.px;
+      const hz = fzw! - mejor.pz;
+      const hl = Math.hypot(hx, hz) || 1;
+      return { x: mejor.px, y: mejor.py, z: mejor.pz, m: pend, fx: hx / hl, fz: hz / hl };
+    };
+    const grupos = new Map<string, Acum & { mayor: Acum | null }>();
     const salida: Punto[] = [];
     const vistos = new Set<string>();
     for (const [nombre, a] of acc) {
@@ -84,28 +157,38 @@ export function EtiquetasHtml({
         ag.y = Math.max(ag.y, a.y / a.n);
         ag.z += a.z;
         ag.n += a.n;
-      } else grupos.set(g, { x: a.x, y: a.y / a.n, z: a.z, n: a.n, color: a.color });
+        if (!ag.mayor || a.n > ag.mayor.n) ag.mayor = a;
+      } else
+        grupos.set(g, {
+          x: a.x,
+          y: a.y / a.n,
+          z: a.z,
+          n: a.n,
+          color: a.color,
+          seats: [],
+          mayor: a,
+        });
       const t = shortSectionName(nombre);
       if (vistos.has(`${g}|${t}`)) continue;
       vistos.add(`${g}|${t}`);
       salida.push({
         texto: t,
         nivel: 'seccion',
-        x: a.x / a.n,
-        y: a.y / a.n,
-        z: a.z / a.n,
+        ...anclar(a),
         peso: a.n,
         color: a.color,
       });
     }
     const cuantos = grupos.size;
     for (const [g, a] of grupos) {
+      // Un grupo (un nivel entero) es un anillo: su centro cae en el medio del recinto. El letrero va sobre su sección más grande.
+      const ancla = a.mayor
+        ? anclar(a.mayor)
+        : { x: a.x / a.n, y: a.y, z: a.z / a.n, m: 0, fx: 0, fz: 0 };
       salida.push({
         texto: g,
         nivel: 'grupo',
-        x: a.x / a.n,
-        y: a.y,
-        z: a.z / a.n,
+        ...ancla,
         // Con muchos grupos solo van los más grandes.
         peso: a.n + (cuantos > 12 ? 0 : 1e6),
         color: a.color,
@@ -113,7 +196,7 @@ export function EtiquetasHtml({
     }
     salida.sort((p, q) => q.peso - p.peso);
     return salida;
-  }, [seats]);
+  }, [seats, ex, ez]);
 
   // Capa DOM sobre el lienzo.
   useEffect(() => {
@@ -246,6 +329,16 @@ export function EtiquetasHtml({
               cx = caja[0];
               cy = y0 - h / 2 - 8;
               if (cy - h / 2 < 10) cy = y1 + h / 2 + 8;
+            }
+          }
+          // Visto por detrás de su gradería, el letrero caería sobre la fachada, no sobre la sección: solo sale si la cámara mira lo bastante
+          // desde arriba para ver sobre la gradería (su ángulo de mirada pasa de la pendiente de la sección).
+          if (!esc && p.m !== undefined) {
+            const dxh = camera.position.x - p.x;
+            const dzh = camera.position.z - p.z;
+            if (dxh * (p.fx ?? 0) + dzh * (p.fz ?? 0) < 0) {
+              const dh = Math.hypot(dxh, dzh) || 1e-3;
+              if ((camera.position.y - p.y) / dh < p.m * 1.15) visible = false;
             }
           }
           // El letrero entero tiene que caber en el cuadro (con margen): el que se cortaría en el borde se oculta.

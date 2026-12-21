@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { PhoneLights, pickPhones } from './PhoneLights';
 import { personColors } from './InstancedSeats';
 import { conResplandor } from './materiales';
+import { Publico } from './Publico';
+import type { LaidOutSeat } from './bowlLayout';
 
 /**
  * Público de pie en una zona de admisión general (pista, «GA»): no hay butacas que pintar, así
@@ -161,6 +163,19 @@ export function StandingCrowd({
   const people = useMemo(() => {
     const totalSold = zones.reduce((n, z) => n + Math.max(0, z.sold), 0);
     const factor = totalSold > maxPeople ? maxPeople / totalSold : 1;
+    // Gente de adorno: la pista se llena a la densidad de un concierto (≈ 0.3 m² por persona: se tocan los hombros), de frente hacia atrás, hasta el tope
+    // de personas; lo que no cabe en el tope queda vacío al fondo (un borde de multitud), no repartido en estacas sueltas.
+    const metro2 = (unit * 0.6) ** 2;
+    const areaZona = (z: GaZone3D) => {
+      let a = 0;
+      for (let i = 0, j = z.points.length - 1; i < z.points.length; j = i++) {
+        a += z.points[j]![0] * z.points[i]![1] - z.points[i]![0] * z.points[j]![1];
+      }
+      return Math.abs(a / 2) * toWorld.scale * toWorld.scale;
+    };
+    const areaTotal = ambiente
+      ? zones.reduce((n, z) => n + (z.sold > 0 && z.points.length >= 3 ? areaZona(z) : 0), 0)
+      : 0;
     const out: {
       x: number;
       z: number;
@@ -170,7 +185,14 @@ export function StandingCrowd({
       zone?: string;
     }[] = [];
     for (const zone of zones) {
-      const want = Math.round(Math.max(0, Math.min(zone.sold, zone.capacity)) * factor);
+      let want = Math.round(Math.max(0, Math.min(zone.sold, zone.capacity)) * factor);
+      let sembrar = want;
+      if (ambiente && want > 0 && zone.points.length >= 3 && areaTotal > 0) {
+        const areaZ = areaZona(zone);
+        const llena = Math.min(12000, Math.round(areaZ / (0.3 * metro2)));
+        sembrar = llena;
+        want = Math.min(llena, Math.round((maxPeople * areaZ) / areaTotal));
+      }
       if (!want || zone.points.length < 3) continue;
       const xs = zone.points.map((p) => p[0]);
       const ys = zone.points.map((p) => p[1]);
@@ -182,7 +204,10 @@ export function StandingCrowd({
       // Se llena de frente (cerca del escenario) hacia atrás, como entra la gente a una pista.
       const candidates: { x: number; y: number; d: number }[] = [];
       let guard = 0;
-      while (candidates.length < want * 2.2 && guard++ < want * 30) {
+      while (
+        candidates.length < sembrar * 2.2 * (ambiente ? 0.4545 : 1) &&
+        guard++ < sembrar * 30
+      ) {
         const x = minX + rand() * (maxX - minX);
         const y = minY + rand() * (maxY - minY);
         if (!inside(x, y, zone.points)) continue;
@@ -192,9 +217,16 @@ export function StandingCrowd({
           x,
           y,
           d: ambiente
-            ? Math.hypot(wx - stage.x, wz - stage.z) * (0.55 + rand() * 0.9)
+            ? Math.hypot(wx - stage.x, wz - stage.z) * (0.55 + 0.9 * 0.5)
             : Math.hypot(wx - stage.x, wz - stage.z) + rand() * 2.5,
         });
+      }
+      if (ambiente) {
+        // Gente de adorno: una masa compacta desde el escenario hacia atrás con un borde un poco irregular (nada de gente suelta en el
+        // primer plano, donde antes quedaban figuras sueltas porque la distancia se mezclaba con un azar muy ancho).
+        let dmax = 1;
+        for (const c of candidates) dmax = Math.max(dmax, c.d);
+        for (const c of candidates) c.d = c.d + (rand() - 0.5) * 0.04 * dmax;
       }
       candidates.sort((a, b) => a.d - b.d);
       for (const c of candidates.slice(0, want)) {
@@ -244,12 +276,12 @@ export function StandingCrowd({
       phones
         ? pickPhones(
             people,
-            0.13,
+            ambiente && realista ? 0.05 : 0.13,
             (p, i) => (Math.imul(i + 1, 2654435761) >>> 0) ^ (p.r & 0xffff),
             (p, seed) => ({ x: p.x, y: 0.86 * unit * p.tall, z: p.z, seed: seed >>> 10 })
           )
         : [],
-    [people, phones, unit]
+    [people, phones, unit, ambiente, realista]
   );
 
   const floors = useMemo(
@@ -295,6 +327,27 @@ export function StandingCrowd({
     [zones, toWorld, occupancyColor, realista]
   );
 
+  // Realista y de adorno: la gente de la pista son los mismos recortes de personas de espaldas del público de las butacas, de pie (con el
+  // cuerpo hasta el piso). De cerca una figura de pocos triángulos se leía como pino de boliche; el recorte se lee como persona y cuesta
+  // 4 triángulos en lugar de ~44.
+  const comoRecortes = ambiente && realista;
+  const recortes = useMemo(
+    () =>
+      comoRecortes
+        ? people.map(
+            (p, i) =>
+              ({
+                id: `pie-${i}-${p.r}`,
+                px: p.x,
+                py: 0,
+                pz: p.z,
+                // El recorte mira hacia donde mira la persona (al escenario).
+                rotY: p.rot + Math.PI,
+              }) as unknown as LaidOutSeat
+          )
+        : [],
+    [comoRecortes, people]
+  );
   const cap = Math.max(1, people.length);
   return (
     <group>
@@ -330,18 +383,24 @@ export function StandingCrowd({
           <primitive object={f.mat} attach="material" />
         </mesh>
       ))}
-      <instancedMesh
-        ref={bodyMesh}
-        args={[body, undefined, cap]}
-        castShadow
-        receiveShadow
-        frustumCulled={false}
-      >
-        <primitive object={matCuerpo} attach="material" />
-      </instancedMesh>
-      <instancedMesh ref={headMesh} args={[head, undefined, cap]} frustumCulled={false}>
-        <primitive object={matCabeza} attach="material" />
-      </instancedMesh>
+      {comoRecortes ? (
+        <Publico butacas={recortes} m={unit * 0.6} pie sala={0.62} contorno="#4dadff" animar />
+      ) : (
+        <>
+          <instancedMesh
+            ref={bodyMesh}
+            args={[body, undefined, cap]}
+            castShadow
+            receiveShadow
+            frustumCulled={false}
+          >
+            <primitive object={matCuerpo} attach="material" />
+          </instancedMesh>
+          <instancedMesh ref={headMesh} args={[head, undefined, cap]} frustumCulled={false}>
+            <primitive object={matCabeza} attach="material" />
+          </instancedMesh>
+        </>
+      )}
       <PhoneLights points={phonePoints} size={0.045 * unit} />
     </group>
   );

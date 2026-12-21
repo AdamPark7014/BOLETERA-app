@@ -1,6 +1,7 @@
 // Pruebas del escenario del dibujo realista, sin navegador:
 //   node --test apps/mobile-native/visor3d/pruebas/
 //  - quién sale en el escenario según la categoría del evento (`elencoCategoria.ts`);
+//  - los colores de zona de la capa «Precio» (`capasRealistas.ts`): vivos, separados y con el matiz del plano 2D;
 //  - la corrección de la convergencia vertical de la vista general (`proyeccionVertical.ts`): la pantalla deja de salir en trapecio.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +26,7 @@ await esbuild.build({
   entryPoints: {
     elencoCategoria: join(raiz, 'packages/venue-3d/src/elencoCategoria.ts'),
     proyeccionVertical: join(raiz, 'packages/venue-3d/src/proyeccionVertical.ts'),
+    capasRealistas: join(raiz, 'packages/venue-3d/src/capasRealistas.ts'),
   },
   outdir: salida,
   bundle: true,
@@ -39,6 +41,7 @@ const { elencoDeCategoria, tipoDeRecinto, BUTACAS_ARENA } = await import(
 const { correccionDe, proyeccionCorregida } = await import(
   pathToFileURL(join(salida, 'proyeccionVertical.mjs')).href
 );
+const { zonasVivas } = await import(pathToFileURL(join(salida, 'capasRealistas.mjs')).href);
 
 test('elenco: música con el elenco musical; comedia con micrófono y banco; todo lo demás, escenario vacío', () => {
   for (const c of ['MUSIC', 'music', 'Música', 'FESTIVAL', 'Concierto'])
@@ -174,4 +177,54 @@ test('la bandera realista queda apagada por omisión (la encienden web e iPhone 
     'utf8'
   );
   assert.match(viewer, /realista = false,/);
+});
+
+test('capa Precio: cada zona sale con su matiz del plano 2D, saturada y bien separada de las demás (la más cara ya no sale gris verdoso)', () => {
+  // Las zonas del Metropolitano tal cual las manda el mapa (tonos apagados de la paleta dorada de las apps).
+  const crudos = ['#C6A56D', '#D8C08A', '#B07A4F', '#C9847A', '#8EAFD0', '#8EAE96', '#9C86B8'];
+  const vivos = zonasVivas(crudos);
+  assert.equal(vivos.size, crudos.length);
+  const hsl = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => x / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let h = 0;
+    if (d) {
+      if (max === r) h = ((g - b) / d + 6) % 6;
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+    }
+    return { h: h * 60, s, l };
+  };
+  for (const c of crudos) {
+    const antes = hsl(c);
+    const despues = hsl(vivos.get(c));
+    assert.ok(despues.s >= 0.5, `${c}: saturación ${despues.s.toFixed(2)} baja`);
+    // En sRGB (lo que se ve): el extremo oscuro del rango es un tono medio y el claro un champaña, nunca negro ni blanco.
+    assert.ok(despues.l >= 0.48 && despues.l <= 0.75, `${c}: luminosidad ${despues.l.toFixed(2)}`);
+    const dh = Math.min(Math.abs(antes.h - despues.h), 360 - Math.abs(antes.h - despues.h));
+    assert.ok(dh < 6, `${c}: el matiz se movió ${dh.toFixed(1)} grados`);
+  }
+  // La zona más clara (la más cara del mapa) sale más clara que la más oscura.
+  assert.ok(hsl(vivos.get('#D8C08A')).l > hsl(vivos.get('#B07A4F')).l + 0.05);
+  // Y ninguna zona se confunde con otra: todas salen a más de 12 grados de matiz o 0.06 de luminosidad.
+  const lista = crudos.map((c) => hsl(vivos.get(c)));
+  for (let i = 0; i < lista.length; i++)
+    for (let j = i + 1; j < lista.length; j++) {
+      const dh = Math.min(
+        Math.abs(lista[i].h - lista[j].h),
+        360 - Math.abs(lista[i].h - lista[j].h)
+      );
+      assert.ok(
+        dh > 12 || Math.abs(lista[i].l - lista[j].l) > 0.06,
+        `${crudos[i]} y ${crudos[j]} se parecen`
+      );
+    }
+  // Un mapa de un solo color (sin zonas) no inventa diferencias ni truena.
+  assert.equal(zonasVivas(['#C6A56D', '#C6A56D']).size, 1);
+  assert.equal(zonasVivas([]).size, 0);
 });

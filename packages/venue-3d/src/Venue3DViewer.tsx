@@ -82,6 +82,7 @@ import {
 import type { SeatMapData } from '@boletera/shared';
 import { BT, toneHeatColor, toneZoneColor } from './btTokens';
 import styles from './Venue3DViewer.module.css';
+import { zonasVivas } from './capasRealistas';
 
 // Paradas de las escalas de calor de @boletera/venue-engine (priceHeatColor / sightlineHeatColor),
 // pasadas por el mismo tono que los asientos para que la leyenda diga lo mismo que la escena.
@@ -99,6 +100,12 @@ function occupancyColor(ratio: number) {
   );
   return toneHeatColor(`#${c.getHexString()}`) ?? `#${c.getHexString()}`;
 }
+
+/** Libre en la capa «Ocupación» del dibujo realista: el champaña del plano 2D (la web y las apps). */
+const LIBRE_CHAMPANA = '#f3e2bf';
+/** Ocupado y bloqueado en las capas del dibujo realista: apagados, como en el plano 2D. */
+const CAPA_OCUPADO = '#3a3a41';
+const CAPA_BLOQUEADO = '#1f1f24';
 
 function heatScale(stops: string[]): CSSProperties {
   return { background: `linear-gradient(90deg, ${stops.map((c) => toneHeatColor(c)).join(', ')})` };
@@ -816,7 +823,7 @@ function phoneOverviewFrameRealista(
 ) {
   // Escenario arriba y de frente: cámara de tres cuartos desde atrás y arriba. Llena por altura (≈ 56 % del cuadro); lo que
   // sobra de ancho se recorta en las alas y se recorre con el dedo.
-  const ELEV = ((arena ? (arena.concierto ? 36 : 34) : 40) * Math.PI) / 180;
+  const ELEV = ((arena ? (arena.concierto ? 36 : 52) : 40) * Math.PI) / 180;
   const tanV = Math.tan(PHONE_FOV_V / 2);
   const tanH = tanV * Math.max(0.3, aspect);
   const dAncho = b.rx / tanH;
@@ -829,8 +836,12 @@ function phoneOverviewFrameRealista(
   let mx = b.cx;
   let mz = b.cz;
   if (arena) {
-    if (!arena.concierto) distance = Math.max(dAncho * 0.5, b.top * 3, 6);
-    else {
+    if (!arena.concierto) {
+      // Partido: desde más arriba (52°) la gradería se ve de frente, sin la fachada de atrás tapando las secciones de este lado, y el
+      // aro entero llena el alto del cuadro (≈ 88 %) sin pasar del ancho.
+      const dAlto88 = (2 * b.rz * Math.sin(ELEV) + b.top * Math.cos(ELEV)) / (2 * tanV * 0.88);
+      distance = Math.max(Math.min(dAlto88, dAncho * 0.95), dAncho * 0.5, b.top * 3, 6);
+    } else {
       const k = 0.3;
       mx = b.cx + (arena.escenario.x - b.cx) * k;
       mz = b.cz + (arena.escenario.z - b.cz) * k;
@@ -1187,7 +1198,10 @@ function Scene({
   pantalla,
   categoria,
   publicoAmbiente = 0,
+  capaDirecta = false,
 }: {
+  /** El mapa de colores de la capa ya viene hecho para la sala a oscuras (Precio por zona, Ocupación): no se vuelve a «aclarar». */
+  capaDirecta?: boolean;
   realista?: boolean;
   pantalla?: PantallaEscenario;
   categoria?: string;
@@ -1559,10 +1573,22 @@ function Scene({
       selectedIds.size === 0 &&
       !commandPose &&
       !cameraShot &&
-      !focusIds
+      !focusIds &&
+      !heatBySeat &&
+      !occupancyMode
         ? [...vendidas, ...ambiente]
         : vendidas,
-    [vendidas, ambiente, fromSeat, selectedIds, commandPose, cameraShot, focusIds]
+    [
+      vendidas,
+      ambiente,
+      fromSeat,
+      selectedIds,
+      commandPose,
+      cameraShot,
+      focusIds,
+      heatBySeat,
+      occupancyMode,
+    ]
   );
   // La pista (admisión general) también se ve con gente en la portada de un concierto, aunque aún no haya ventas: de adorno, en la misma
   // vista general sin nada elegido (figuras de pocos triángulos).
@@ -1574,6 +1600,8 @@ function Scene({
     !commandPose &&
     !cameraShot &&
     !focusIds &&
+    !heatBySeat &&
+    !occupancyMode &&
     stageKind !== 'field';
   const gaZonesVistas = useMemo(() => {
     if (!pistaDeAdorno || !gaZones || gaZones.length === 0) return gaZones;
@@ -1650,7 +1678,7 @@ function Scene({
           colorB={stageKind === 'field' ? '#e3ecff' : '#8a97ff'}
           radio={Math.max(bounds0.rx, bounds0.rz) * (stageKind === 'field' ? 2.0 : 0.95)}
           intensidad={tipoRecinto === 'arena' ? 1.0 : stageKind === 'field' ? 0.6 : 0.8}
-          sala={luminancia(theme.background) < 0.3 ? (tipoRecinto === 'arena' ? 1.35 : 0.5) : 0}
+          sala={luminancia(theme.background) < 0.3 ? (tipoRecinto === 'arena' ? 1.7 : 0.5) : 0}
           animar={animate}
         />
       ) : null}
@@ -1676,6 +1704,7 @@ function Scene({
           unit={(seatSize ?? 0.3) / 0.3}
           hide={hide}
           realista={realista}
+          pantalla={pantalla}
         />
       ) : realista ? (
         <EscenarioSala
@@ -1730,6 +1759,7 @@ function Scene({
             tapiz={stageKind === 'field' ? 'azul' : 'vino'}
             oscura={realista && stageKind !== 'field'}
             vivo={!fromSeat}
+            capaDirecta={capaDirecta}
             quality={quality}
           />
           <Publico
@@ -1737,7 +1767,7 @@ function Scene({
             m={metro}
             borroso={fromSeat}
             sala={
-              luminancia(theme.background) < 0.3 ? (tipoRecinto === 'arena' ? 1.3 : 0.62) : 0.95
+              luminancia(theme.background) < 0.3 ? (tipoRecinto === 'arena' ? 1.55 : 0.62) : 0.95
             }
             contorno={stageKind === 'field' ? '#fff3dc' : '#4dadff'}
             animar={animate}
@@ -1801,8 +1831,8 @@ function Scene({
               ? ligero
                 ? 600
                 : quality === 'low'
-                  ? 900
-                  : 2000
+                  ? 2200
+                  : 5000
               : ligero
                 ? 600
                 : quality === 'low'
@@ -2201,9 +2231,31 @@ export function Venue3DViewer({
     return { heatBySeat, gradeBySeat, summary: result.summary };
   }, [heatMode, mapData, levelFilter]);
 
+  // Color de zona tal cual viene del mapa (el del plano 2D), por asiento.
+  const colorZonaPorId = useMemo(() => {
+    const m = new Map<string, string>();
+    seats.forEach((s, i) => m.set(s.id, s.color || sectionColor(s.section || String(i))));
+    return m;
+  }, [seats]);
+  // Con más de un color de zona, «Precio» pinta cada zona con su color (como el 2D); con uno solo no diría nada y queda la escala de calor.
+  const precioPorZona = realista && new Set(colorZonaPorId.values()).size > 1;
+
   const priceHeatBySeat = useMemo(() => {
     if (heatMode !== 'price' || !priceRange) return null;
     const heatBySeat = new Map<string, string>();
+    if (precioPorZona) {
+      const vivo = zonasVivas(colorZonaPorId.values());
+      for (const s of laidOut) {
+        if (s.decorative) continue;
+        if (s.status === 'blocked' || s.visibility?.blocked) heatBySeat.set(s.id, CAPA_BLOQUEADO);
+        else if (s.status === 'sold' || s.status === 'held') heatBySeat.set(s.id, CAPA_OCUPADO);
+        else {
+          const crudo = colorZonaPorId.get(s.id) ?? BT.textTertiary;
+          heatBySeat.set(s.id, vivo.get(crudo) ?? crudo);
+        }
+      }
+      return heatBySeat.size ? heatBySeat : null;
+    }
     for (const s of laidOut) {
       if (s.decorative) continue;
       if (typeof s.price !== 'number' || !Number.isFinite(s.price)) continue;
@@ -2213,7 +2265,7 @@ export function Venue3DViewer({
       );
     }
     return heatBySeat.size ? heatBySeat : null;
-  }, [heatMode, laidOut, priceRange]);
+  }, [heatMode, laidOut, priceRange, precioPorZona, colorZonaPorId]);
 
   // Ocupación por sección: cuánta gente hay en cada lado del recinto.
   const occupancy = useMemo(() => {
@@ -2238,13 +2290,28 @@ export function Venue3DViewer({
   const occupancyHeatBySeat = useMemo(() => {
     if (heatMode !== 'occupancy') return null;
     const heat = new Map<string, string>();
+    if (realista) {
+      // Como el plano 2D: libre en champaña y ocupado apagado (el degradado por sección no decía nada: todo amarillo).
+      for (const s of laidOut) {
+        if (s.decorative) continue;
+        heat.set(
+          s.id,
+          s.status === 'blocked' || s.visibility?.blocked
+            ? CAPA_BLOQUEADO
+            : s.status === 'sold' || s.status === 'held'
+              ? CAPA_OCUPADO
+              : LIBRE_CHAMPANA
+        );
+      }
+      return heat;
+    }
     for (const s of laidOut) {
       if (s.decorative || !s.section) continue;
       const o = occupancy.bySection.get(s.section);
       if (o && o.total > 0) heat.set(s.id, occupancyColor(o.taken / o.total));
     }
     return heat;
-  }, [heatMode, laidOut, occupancy]);
+  }, [heatMode, laidOut, occupancy, realista]);
 
   const toWorld = useMemo(() => mapToWorldFromSeats(laidOutAll), [laidOutAll]);
 
@@ -2427,6 +2494,7 @@ export function Venue3DViewer({
               <button
                 type="button"
                 className={levelFilter === 'ALL' ? styles.levelActive : styles.levelBtn}
+                aria-pressed={levelFilter === 'ALL'}
                 onClick={() => setLevelFilter('ALL')}
               >
                 Todos
@@ -2436,6 +2504,7 @@ export function Venue3DViewer({
                   key={lv.id}
                   type="button"
                   className={levelFilter === lv.id ? styles.levelActive : styles.levelBtn}
+                  aria-pressed={levelFilter === lv.id}
                   onClick={() => setLevelFilter(lv.id)}
                 >
                   {lv.name}
@@ -2602,6 +2671,9 @@ export function Venue3DViewer({
             gaZones={gaZonesShown}
             toWorld={toWorld}
             occupancyMode={heatMode === 'occupancy'}
+            capaDirecta={
+              realista && (heatMode === 'occupancy' || (heatMode === 'price' && precioPorZona))
+            }
             stageKind={stage?.kind}
             onPickGaZone={pickGaZone}
             turnToken={turnToken}
@@ -2699,20 +2771,28 @@ export function Venue3DViewer({
               className={styles.legAvail}
               style={
                 heatMode === 'occupancy'
-                  ? heatScale(OCC_HEAT_STOPS)
+                  ? realista
+                    ? { background: LIBRE_CHAMPANA }
+                    : heatScale(OCC_HEAT_STOPS)
                   : heatMode === 'view'
                     ? heatScale(VIEW_HEAT_STOPS)
                     : heatMode === 'price'
-                      ? heatScale(PRICE_HEAT_STOPS)
+                      ? precioPorZona
+                        ? zoneSwatch(sections.map((s) => s.color))
+                        : heatScale(PRICE_HEAT_STOPS)
                       : zoneSwatch(sections.map((s) => s.color))
               }
             />
             {heatMode === 'occupancy'
-              ? 'Zona · por ocupación'
+              ? realista
+                ? 'Libre'
+                : 'Zona · por ocupación'
               : heatMode === 'view'
                 ? 'Libre · por vista'
                 : heatMode === 'price'
-                  ? 'Libre · por precio'
+                  ? precioPorZona
+                    ? 'Libre · color de su zona (precio)'
+                    : 'Libre · por precio'
                   : 'Libre (color de su zona)'}
           </li>
           {onToggleSeat && (
@@ -2720,7 +2800,9 @@ export function Venue3DViewer({
               <i className={styles.legSel} /> Elegido
             </li>
           )}
-          {heatMode === 'off' && (
+          {(heatMode === 'off' ||
+            ((heatMode === 'occupancy' || (heatMode === 'price' && precioPorZona)) &&
+              realista)) && (
             <li>
               <i className={styles.legSold} style={{ background: TAKEN_GRAY }} /> Ocupado
             </li>
