@@ -89,6 +89,9 @@ import mx.boletera.mobile.ui.v4.V4BuscarScreen
 import mx.boletera.mobile.ui.v4.V4InicioLogica
 import mx.boletera.mobile.ui.v4.V4InicioScreen
 import mx.boletera.mobile.ui.v4.V4PagoScreen
+import mx.boletera.mobile.ui.v4.V4PerfilCartel
+import mx.boletera.mobile.ui.v4.V4PerfilLogica
+import mx.boletera.mobile.ui.v4.V4PerfilScreen
 import mx.boletera.mobile.ui.v4.v4PestanasComprador
 import mx.boletera.mobile.ui.comprador.RespuestaInteligente
 import mx.boletera.mobile.ui.comprador.VisualEvento
@@ -186,7 +189,7 @@ private sealed class Tab(val route: String) {
 }
 
 /** Pestañas del comprador que ya se ven con el diseño v4 (barra inferior incluida). Crece conforme se aprueba cada pantalla. */
-private val PESTANAS_V4 = setOf(Tab.Inicio.route, Tab.Buscar.route, Tab.Boletos.route)
+private val PESTANAS_V4 = setOf(Tab.Inicio.route, Tab.Buscar.route, Tab.Boletos.route, Tab.Perfil.route)
 
 /** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
 private const val RUTA_EVENTO = "evento/{slug}?oferta={oferta}&cantidad={cantidad}"
@@ -367,7 +370,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val estadoDeVersion by vm.version.collectAsState()
     val versionCerrada by vm.avisoVersionCerrado.collectAsState()
     val avisoVersion = (estadoDeVersion as? EstadoDeVersion.Disponible)?.takeIf { (it.version ?: "?") != versionCerrada }
-    val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route == Tab.Boletos.route || route.startsWith("evento/") || route.startsWith("boleto/")
+    val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route == Tab.Boletos.route || route == Tab.Perfil.route || route.startsWith("evento/") || route.startsWith("boleto/")
     // El Pago v4 va a sangre de arriba abajo (barra de estado, de navegación y teclado los resuelve él mismo, también la confirmación).
     val pagoV4 = route == "checkout"
     Scaffold(
@@ -844,45 +847,44 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     if (vm.abonos.ui.value.misAbonos == null && vm.session.isLoggedIn()) vm.abonos.cargarMisAbonos()
                 }
                 val activas = remember(reventa.sales) { ventasActivas(parseVentasReventa(reventa.sales)) }
-                val proximos = remember(cartera.carteras, ahora) { boletosProximos(cartera.carteras, ahora) }
                 var pasoEliminar by rememberSaveable { mutableIntStateOf(0) }
-                // En tableta y en horizontal el perfil no se estira: columna centrada de 640 dp como los demás formularios.
-                ContenidoCentrado(maximo = Adaptable.AnchoForma) {
-                    val guardadosIds by vm.guardados.collectAsState()
-                    PerfilCompradorScreen(
-                        nombre = vm.session.userName(),
-                        correo = vm.session.userEmail(),
-                        creadaIso = vm.session.userCreatedAt(),
-                        celular = vm.session.userPhone(),
-                        metodoDeAcceso = vm.session.metodoDeAcceso(),
-                        boletosProximos = proximos,
-                        abonos = abonosUi.misAbonos?.sumOf { it.cantidad },
-                        guardados = guardadosIds.size,
-                        ventasActivas = activas,
-                        // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
-                        // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía).
-                        hayPuntosDeVenta = puntosDeVenta.ciudades.isNotEmpty(),
-                        onBoletos = { irATab(Tab.Boletos.route) },
-                        onAbonos = { nav.navigate("abonos?tab=mis") },
-                        onReventa = { nav.navigate("reventa?tab=ventas") },
-                        onGuardados = { nav.navigate("guardados") },
-                        onMisCompras = { nav.navigate("compras") },
-                        onTransferencias = { nav.navigate("transferencias") },
-                        onDatos = { nav.navigate("datos") },
-                        onPuntosDeVenta = { nav.navigate("puntos") },
-                        onAjustes = { nav.navigate("ajustes") },
-                        onAcercaDe = { nav.navigate("acerca") },
-                        onSalir = vm::salir,
-                        onEliminar = { pasoEliminar = 1 },
-                        // «Siguiendo»: tocar un evento abre su ficha (recibe el slug).
-                        onAbrirEvento = { nav.navigate("evento/${Uri.encode(it)}") },
-                        // Una cuenta del equipo que entró a Comprador ve aquí la vuelta a su trabajo; solo los modos
-                        // a los que de verdad puede entrar (`perfilesDisponibles`). Sin «Eliminar mi cuenta» si es del equipo.
-                        perfilesDeTrabajo = perfilesDisponibles(vm.session.userRole()).filter { it != Perfil.COMPRADOR },
-                        onCambiarPerfil = vm::cambiarPerfil,
-                        puedeEliminarCuenta = puedeBorrarseDesdeComprador(vm.session.userRole()),
-                    )
+                val guardadosIds by vm.guardados.collectAsState()
+                // Los carteles de la cabecera: los primeros eventos de la cartelera que traen imagen.
+                val carteles = remember(catalogo.events) {
+                    V4PerfilLogica.indicesDeCarteles(catalogo.events.map { it.arte != null || !it.image.isNullOrBlank() })
+                        .map { i -> catalogo.events[i].let { V4PerfilCartel(it.title, it.image, it.arte) } }
                 }
+                V4PerfilScreen(
+                    nombre = vm.session.userName(),
+                    correo = vm.session.userEmail(),
+                    celular = vm.session.userPhone(),
+                    cifras = remember(cartera.carteras, ahora, activas) { cifrasComprador(cartera.carteras, ahora, activas) },
+                    carteles = carteles,
+                    guardados = guardadosIds.size,
+                    ventasActivas = activas,
+                    // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
+                    // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía).
+                    hayPuntosDeVenta = puntosDeVenta.ciudades.isNotEmpty(),
+                    // Una cuenta del equipo que entró a Comprador ve aquí la vuelta a su trabajo; solo los modos
+                    // a los que de verdad puede entrar (`perfilesDisponibles`). Sin «Eliminar mi cuenta» si es del equipo.
+                    perfilesDeTrabajo = perfilesDisponibles(vm.session.userRole()).filter { it != Perfil.COMPRADOR },
+                    puedeEliminarCuenta = puedeBorrarseDesdeComprador(vm.session.userRole()),
+                    onBoletos = { irATab(Tab.Boletos.route) },
+                    onAbonos = { nav.navigate("abonos?tab=mis") },
+                    onReventa = { nav.navigate("reventa?tab=ventas") },
+                    onGuardados = { nav.navigate("guardados") },
+                    onMisCompras = { nav.navigate("compras") },
+                    onTransferencias = { nav.navigate("transferencias") },
+                    onDatos = { nav.navigate("datos") },
+                    onPuntosDeVenta = { nav.navigate("puntos") },
+                    onAjustes = { nav.navigate("ajustes") },
+                    onAcercaDe = { nav.navigate("acerca") },
+                    onSalir = vm::salir,
+                    onEliminar = { pasoEliminar = 1 },
+                    onCambiarPerfil = vm::cambiarPerfil,
+                    // «Siguiendo»: tocar un evento abre su ficha (recibe el slug).
+                    onAbrirEvento = { nav.navigate("evento/${Uri.encode(it)}") },
+                )
                 when (pasoEliminar) {
                     1 -> EliminarCuentaAviso(onConservar = { pasoEliminar = 0 }, onContinuar = { pasoEliminar = 2 })
                     2 -> EliminarCuentaHoja(

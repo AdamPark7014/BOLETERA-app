@@ -148,6 +148,11 @@ object V4Gl {
     val ArrowUUpLeft: Int get() = R.drawable.v4_gl_arrow_u_up_left_regular
     val SealCheckFill: Int get() = R.drawable.v4_gl_seal_check_fill
     val EnvelopeSimpleFill: Int get() = R.drawable.v4_gl_envelope_simple_fill
+    val SignOut: Int get() = R.drawable.v4_gl_sign_out_regular
+    val GoogleLogoFill: Int get() = R.drawable.v4_gl_google_logo_fill
+    val AppleLogoFill: Int get() = R.drawable.v4_gl_apple_logo_fill
+    val Eye: Int get() = R.drawable.v4_gl_eye_regular
+    val EyeSlash: Int get() = R.drawable.v4_gl_eye_slash_regular
 }
 
 /** Un glifo de la interfaz teñido. `descripcion` null = decorativo. */

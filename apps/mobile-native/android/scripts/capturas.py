@@ -226,14 +226,16 @@ def pestana(p: Pantalla, nombre: str, marcadores=None, t: float = 25) -> bool:
 def elegir_tema(p: Pantalla, nombre: str) -> bool:
     """Perfil → Ajustes → la tarjeta «Clara», «Oscura» o «Automática». Sin elección el comprador sigue al teléfono (el emulador va en Noche)."""
     volver_al_inicio(p, "comprador")
-    pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
+    pestana(p, "Perfil", ["Mis boletos", "Mis compras", "Abonos de temporada"], t=20)
     p.volcar()
-    # El engrane «Ajustes» vive en la barra de arriba (y también la fila «Apariencia» lleva a la misma pantalla).
-    n = p.buscar("Ajustes") or p.buscar("Apariencia", ymin=0.3)
-    if not n:
+    # El Perfil v4 no trae engrane: la fila «Apariencia» (de «Mi cuenta», más abajo) lleva a Ajustes.
+    n = p.buscar("Ajustes") or p.buscar("Apariencia", ymin=0.1)
+    for _ in range(5):
+        if n:
+            break
         p.bajar(0.5)
         p.volcar()
-        n = p.buscar("Ajustes") or p.buscar("Apariencia", ymin=0.3)
+        n = p.buscar("Ajustes") or p.buscar("Apariencia", ymin=0.1)
     if not n:
         return False
     p.tocar_nodo(n[0])
@@ -484,10 +486,10 @@ def comprador(p: Pantalla) -> None:
 
     with Paso(p, "perfil", rec):
         volver_al_inicio(p, "comprador")
-        pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
-        p.captura("perfil", ["TUS ACCESOS", "MI CUENTA", "Mis compras"], t=10)
+        pestana(p, "Perfil", ["Mis boletos", "Mis compras", "Abonos de temporada"], t=20)
+        p.captura("perfil", ["Abonos de temporada", "Mis boletos", "Mis compras"], t=10)
         p.bajar(0.55)
-        p.captura("perfil-medio", ["Datos y seguridad", "AYUDA", "Ajustes", "Transferencias"], t=10)
+        p.captura("perfil-medio", ["Mi cuenta", "Datos y seguridad", "Apariencia", "Escribir a soporte"], t=10)
         p.al_final()
         p.captura("perfil-abajo", ["Cerrar sesión", "versión"], t=10)
         p.al_inicio()
@@ -495,10 +497,21 @@ def comprador(p: Pantalla) -> None:
         def sub(nombre, toque, marcadores, **kw):
             p.volcar()
             n = p.buscar(toque, **kw) or []
-            if not n:
+            # El Perfil v4 es largo: se baja de a poco y, si se pasó, se vuelve al principio y se baja otra vez.
+            for _ in range(4):
+                if n:
+                    break
                 p.bajar(0.4)
                 p.volcar()
-                n = p.buscar(toque, **kw)
+                n = p.buscar(toque, **kw) or []
+            if not n:
+                p.al_inicio()
+                for _ in range(4):
+                    p.bajar(0.4)
+                    p.volcar()
+                    n = p.buscar(toque, **kw) or []
+                    if n:
+                        break
             if not n:
                 p.omitir(nombre, f"no vi dónde tocar {toque!r}", p.pantallazo())
                 return
@@ -508,7 +521,7 @@ def comprador(p: Pantalla) -> None:
             p.atras()
             time.sleep(1)
             p.volcar()
-            if not p.buscar(["TUS ACCESOS", "MI CUENTA", "Mis compras"]):
+            if not p.buscar(["Mis boletos", "Mi cuenta", "Mis compras"]):
                 p.atras()
 
         sub("perfil-mis-compras", "Mis compras", ["Mis compras"])
@@ -517,7 +530,7 @@ def comprador(p: Pantalla) -> None:
         sub("perfil-guardados", "Guardados", ["Guardados"])
         sub("perfil-transferencias", "Transferencias", ["Transferencias"])
         sub("perfil-datos-seguridad", "Datos y seguridad", ["Datos y seguridad"])
-        sub("perfil-ajustes", "Ajustes", ["Ajustes"], ymin=0.3)
+        sub("perfil-ajustes", "Apariencia", ["Ajustes", "Apariencia"], ymin=0.1)
 
     # El recinto en 3D DENTRO de la ficha v4 (el toque en «3D» de la tarjeta «Elige tu lugar»). Va al final y aparte: es lo más
     # pesado de la pantalla y, si el emulador se congela aquí, no se pierde ninguna captura anterior.
@@ -719,7 +732,7 @@ def compra(p: Pantalla) -> None:
         if p.tocar([re.compile(r"\d+ boletos?( · .*)?$")], t=8, ymin=0.15, ymax=0.85):
             capturar_boleto(p, "compra-boleto")
             p.atras()
-        pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
+        pestana(p, "Perfil", ["Mis boletos", "Mis compras", "Abonos de temporada"], t=20)
         if p.tocar("Mis compras", t=8):
             time.sleep(1.5)
             p.captura("compra-mis-compras", [re.compile(r"\d+ compras?"), "Compra"], t=25, ymax=0.2)

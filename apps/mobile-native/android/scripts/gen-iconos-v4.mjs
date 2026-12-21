@@ -98,6 +98,8 @@ const GLIFOS = [
   // Pago y Compra terminada (candado, copiar, butaca, cuenta atrás, avisos, banco)
   ['lock-simple', 'fill'], ['copy', 'fill'], ['armchair', 'fill'], ['clock-countdown', 'fill'], ['info', 'fill'], ['warning', 'fill'],
   ['warning-octagon', 'fill'], ['bank', 'fill'], ['arrow-u-up-left', 'regular'], ['seal-check', 'fill'], ['envelope-simple', 'fill'],
+  // Perfil y entrada (salir, Google, Apple, ver contraseña)
+  ['sign-out', 'regular'], ['google-logo', 'fill'], ['apple-logo', 'fill'], ['eye', 'regular'], ['eye-slash', 'regular'],
 ];
 
 const args = process.argv.slice(2);
