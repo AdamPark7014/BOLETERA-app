@@ -373,6 +373,26 @@ struct Mapa3DDeFicha: View {
 
     @State private var visible = true
 
+    /// El visor con sus conexiones a la compra. Aparte del `body` y con cada cierre tipado: armado de un golpe, el compilador no
+    /// llegaba a resolver la expresión en un tiempo razonable (CI, run 50718323274).
+    private func visor(_ datos: DatosVisor3D, vista: Vista3DDeFicha) -> Visor3D {
+        let alEvento: (EventoVisor3D) -> Void = { (e: EventoVisor3D) in modelo.atender3D(e) }
+        let alSalirAlPlano: () -> Void = { vista.elegirPlano() }
+        let alFallar: (String, String) -> Void = { (codigo: String, _: String) in vista.caerAlPlano(codigo: codigo) }
+        let vecino: (String, Int) -> String? = { (actual: String, paso: Int) -> String? in modelo.vecinoDeAsiento(actual, paso: paso) }
+        let gestos: GestosVisor3D = alto == nil ? .siempre : .tocarParaExplorar
+        let conAsientos: Bool = !modelo.asientosElegidos.isEmpty
+        var visor = Visor3D(datos: datos, control: vista.control)
+        visor.alEvento = alEvento
+        visor.puedeVerDesdeAsiento = conAsientos
+        visor.gestos = gestos
+        visor.pausado = !visible
+        visor.alSalirAlPlano = alSalirAlPlano
+        visor.alFallar = alFallar
+        visor.vecinoDeAsiento = vecino
+        return visor
+    }
+
     var body: some View {
         let vista: Vista3DDeFicha = modelo.vista3D
         // La pantalla completa trae su propio visor: el de la ficha se suelta mientras tanto.
@@ -380,17 +400,7 @@ struct Mapa3DDeFicha: View {
         Group {
             Group {
                 if let datos = vista.datos, !cedido {
-                    Visor3D(
-                        datos: datos,
-                        control: vista.control,
-                        alEvento: { (e: EventoVisor3D) in modelo.atender3D(e) },
-                        puedeVerDesdeAsiento: !modelo.asientosElegidos.isEmpty,
-                        gestos: alto == nil ? .siempre : .tocarParaExplorar,
-                        pausado: !visible,
-                        alSalirAlPlano: { vista.elegirPlano() },
-                        alFallar: { (codigo: String, _: String) in vista.caerAlPlano(codigo: codigo) },
-                        vecinoDeAsiento: { (actual: String, paso: Int) -> String? in modelo.vecinoDeAsiento(actual, paso: paso) }
-                    )
+                    visor(datos, vista: vista)
                 } else {
                     EsqueletoMapa()
                         .accessibilityLabel("Abriendo el recinto en 3D")

@@ -122,20 +122,32 @@ final class Visor3DDiagnosticoTests: XCTestCase {
 
     // MARK: Medir lo que se ve
 
+    /// 100 píxeles RGBA opacos del mismo tono (`canal` en rojo, verde y azul).
+    private func liso(_ canal: UInt8, pixeles: Int = 100) -> [UInt8] {
+        var bytes: [UInt8] = []
+        for _ in 0..<pixeles {
+            bytes.append(canal)
+            bytes.append(canal)
+            bytes.append(canal)
+            bytes.append(255)
+        }
+        return bytes
+    }
+
     func testUnRectanguloNegroOLisoSeDetecta() {
-        let negro = MedidaDeImagen.de(rgba: (0..<400).map { $0 % 4 == 3 ? UInt8(255) : UInt8(0) })
+        let negro = MedidaDeImagen.de(rgba: liso(0))
         XCTAssertTrue(negro.esNegroOLiso)
         XCTAssertEqual(negro.conLuz, 0)
-        let casiNegro = MedidaDeImagen.de(rgba: (0..<400).map { $0 % 4 == 3 ? UInt8(255) : UInt8(4) })
+        let casiNegro = MedidaDeImagen.de(rgba: liso(4))
         XCTAssertTrue(casiNegro.esNegroOLiso, "El fondo casi negro de la escena sigue siendo un negro")
-        let gris = MedidaDeImagen.de(rgba: (0..<400).map { $0 % 4 == 3 ? UInt8(255) : UInt8(120) })
+        let gris = MedidaDeImagen.de(rgba: liso(120))
         XCTAssertFalse(gris.esNegroOLiso, "Un gris liso tiene luz: no es el negro del lienzo muerto")
         XCTAssertFalse(gris.tieneEscena, "Pero un fondo liso tampoco es una escena")
         XCTAssertFalse(negro.tieneEscena)
     }
 
     func testUnRecintoDibujadoNoEsNegro() {
-        var datos = (0..<4 * 400).map { $0 % 4 == 3 ? UInt8(255) : UInt8(3) }
+        var datos: [UInt8] = liso(3, pixeles: 400)
         // El escenario y unas filas: 60 píxeles dorados.
         for i in 0..<60 {
             datos[i * 4] = 214
