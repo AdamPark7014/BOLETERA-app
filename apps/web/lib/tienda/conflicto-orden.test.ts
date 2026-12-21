@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   HOLDS_IN_ANOTHER_ORDER,
+  ORDER_ACCESS_BUSY,
   ORDER_TOTAL_CHANGED,
   destinoDeCompra,
   interpretarConflictoOrden,
@@ -157,4 +158,11 @@ test('una dirección que no es http(s) nunca se usa como enlace', () => {
   );
   assert.equal(r.externo, false);
   assert.ok(r.href.startsWith('/orders/BT-5'));
+});
+
+test('acceso de la orden ocupado: se reconoce por su código y no es un lugar perdido', () => {
+  assert.deepEqual(
+    interpretarConflictoOrden({ statusCode: 409, code: ORDER_ACCESS_BUSY, message: 'ocupada' }),
+    { codigo: ORDER_ACCESS_BUSY }
+  );
 });

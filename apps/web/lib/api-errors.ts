@@ -11,6 +11,7 @@
 import { mensajeEnEspanol } from './api-message';
 import {
   HOLDS_IN_ANOTHER_ORDER,
+  ORDER_ACCESS_BUSY,
   interpretarConflictoOrden,
   type ConflictoOrden,
 } from './tienda/conflicto-orden.ts';
@@ -103,6 +104,19 @@ export async function readApiError(
         message: conflicto.retomar
           ? 'Ya tienes una compra en proceso. Continúa con ella para no perder tus lugares.'
           : 'Alguien más está comprando estos lugares. Elige otros para continuar.',
+      };
+    }
+    if (conflicto.codigo === ORDER_ACCESS_BUSY) {
+      // La orden sigue en pie y los lugares también: se repitió sola y no cedió. Nada se cobró ni se perdió.
+      return {
+        status: 409,
+        kind: 'conflict',
+        code: conflicto.codigo,
+        conflicto,
+        needsNewHold: false,
+        raw,
+        message:
+          'Estamos terminando tu intento anterior. Espera unos segundos y toca pagar otra vez; no se te ha cobrado nada.',
       };
     }
     return {

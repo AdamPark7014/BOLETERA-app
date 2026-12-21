@@ -10,6 +10,8 @@
 
 export const HOLDS_IN_ANOTHER_ORDER = 'HOLDS_IN_ANOTHER_ORDER';
 export const ORDER_TOTAL_CHANGED = 'ORDER_TOTAL_CHANGED';
+/** La credencial de la orden la usa otro intento a la vez: se repite sola (`reintento-orden.ts`); si sigue, se avisa. */
+export const ORDER_ACCESS_BUSY = 'ORDER_ACCESS_BUSY';
 
 export type RetomarOrden = {
   publicId: string;
@@ -27,7 +29,8 @@ export type RetomarOrden = {
 
 export type ConflictoOrden =
   | { codigo: typeof HOLDS_IN_ANOTHER_ORDER; retomar: RetomarOrden | null }
-  | { codigo: typeof ORDER_TOTAL_CHANGED; esperado: number; total: number; moneda?: string };
+  | { codigo: typeof ORDER_TOTAL_CHANGED; esperado: number; total: number; moneda?: string }
+  | { codigo: typeof ORDER_ACCESS_BUSY };
 
 function objeto(valor: unknown): Record<string, unknown> | null {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor)
@@ -87,6 +90,8 @@ export function interpretarConflictoOrden(cuerpo: unknown): ConflictoOrden | nul
     if (esperado == null || total == null) return null;
     return { codigo: ORDER_TOTAL_CHANGED, esperado, total, moneda: texto(body.currency) };
   }
+
+  if (body.code === ORDER_ACCESS_BUSY) return { codigo: ORDER_ACCESS_BUSY };
 
   return null;
 }

@@ -17,6 +17,7 @@ import {
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
+import { enviarOrden } from '@/lib/tienda/reintento-orden';
 import { peekGuestSessionId } from '@/components/seatmap/session';
 import { decidirOrdenRepetida } from '@/lib/tienda/orden-repetida';
 import { destinoDeCompra } from '@/lib/tienda/conflicto-orden';
@@ -679,20 +680,24 @@ function CheckoutForm() {
       const affiliateRef = getAffiliateRefForEvent(eventId);
       if (affiliateRef) body.affiliateRef = affiliateRef;
 
-      const res = await fetch(`${API}/orders`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          // Estable por intento: un reintento tras un timeout devuelve la orden
-          // ya creada en vez de cobrar dos veces.
-          'Idempotency-Key': getCheckoutIdempotencyKey(fingerprint),
-          // Prueba de que los lugares son de este comprador (la sesión firmada con la que los apartó): con ella una
-          // llave repetida o un 409 de lugares en otra orden le devuelven SU compra.
-          ...(peekGuestSessionId() ? { 'x-session-id': peekGuestSessionId() as string } : {}),
-          ...authHeaders(),
-        },
-        body: JSON.stringify(body),
-      });
+      // Mismo cuerpo y misma llave en cada envío: si el API contesta `ORDER_ACCESS_BUSY` (otro intento usa la
+      // credencial de esta orden) se repite sola tras ~1 s y no se crea una segunda orden (`enviarOrden`).
+      const res = await enviarOrden(() =>
+        fetch(`${API}/orders`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            // Estable por intento: un reintento tras un timeout devuelve la orden
+            // ya creada en vez de cobrar dos veces.
+            'Idempotency-Key': getCheckoutIdempotencyKey(fingerprint),
+            // Prueba de que los lugares son de este comprador (la sesión firmada con la que los apartó): con ella una
+            // llave repetida o un 409 de lugares en otra orden le devuelven SU compra.
+            ...(peekGuestSessionId() ? { 'x-session-id': peekGuestSessionId() as string } : {}),
+            ...authHeaders(),
+          },
+          body: JSON.stringify(body),
+        })
+      );
 
       if (!res.ok) {
         const info = await readApiError(res, 'No se pudo crear la orden');
