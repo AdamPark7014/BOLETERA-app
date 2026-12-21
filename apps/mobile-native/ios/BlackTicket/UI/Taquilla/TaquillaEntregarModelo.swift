@@ -68,6 +68,17 @@ enum TaquillaEntregarReglas {
         return cantidad == 1 ? "1 orden" : "\(cantidad) órdenes"
     }
 
+    /// El título de la lista que se ve sin escribir nada: «Por entregar · 7 órdenes».
+    static func textoPorEntregar(_ cantidad: Int) -> String {
+        return "Por entregar · " + textoOrdenes(cantidad)
+    }
+
+    /// ¿La lista de «Por entregar» que acaba de llegar todavía vale? Solo si nadie pidió nada después (`serie`) y no hay
+    /// algo escrito para buscar: una lista vieja nunca pisa una búsqueda nueva.
+    static func vigenteLaListaPorEntregar(miSerie: Int, serieActual: Int, hayBusquedaEscrita: Bool) -> Bool {
+        return miSerie == serieActual && !hayBusquedaEscrita
+    }
+
     static func textoBoletos(_ cantidad: Int) -> String {
         return cantidad == 1 ? "1 boleto" : "\(cantidad) boletos"
     }
@@ -126,6 +137,9 @@ final class TaquillaEntregarModelo {
     private(set) var enCurso = false
     /// El último fallo fue un 403: la cuenta no tiene permiso. Repetir la búsqueda no lo arregla.
     private(set) var sinPermiso = false
+    /// La lista a la vista es «Por entregar» (lo que falta entregar de las próximas funciones, pedido sin escribir nada), no el
+    /// resultado de una búsqueda. Igual que la taquilla web (`willcall`): con un servidor anterior no existe y queda el buscador.
+    private(set) var esPorEntregar = false
     /// Lo leído con la cámara no sirvió (no es de una orden, o el boleto no tiene orden aquí). Se quita al escribir.
     var avisoDeEscaneo: String?
 
@@ -160,11 +174,16 @@ final class TaquillaEntregarModelo {
         tareaDePausa?.cancel()
         tareaDePausa = nil
         if !puedeBuscar {
+            // Con «Por entregar» a la vista y una letra suelta, la lista se queda: no parpadea a la instrucción y de vuelta.
+            if esPorEntregar { return }
             serie += 1
             enCurso = false
             sinPermiso = false
             terminoBuscado = ""
             estado = .inicial
+            Task { [weak self] in
+                await self?.cargarPorEntregar()
+            }
             return
         }
         guard TaquillaEntregarReglas.debeBuscar(consulta: consulta, ultimaBuscada: terminoBuscado) else { return }
@@ -203,6 +222,7 @@ final class TaquillaEntregarModelo {
             let ordenes = try await servicio.buscarOrdenes(q)
             if mia != serie { return }
             enCurso = false
+            esPorEntregar = false
             estado = .listo(ordenes)
             caja?.notarSenal(sinSenal: false)
         } catch {
@@ -233,13 +253,19 @@ final class TaquillaEntregarModelo {
     func actualizar() async {
         // Con una búsqueda en curso no se actualiza: subir `serie` descartaría su respuesta y, si esta
         // actualización se cancelara, el estado se quedaría en «Buscando…» para siempre.
-        if terminoBuscado.isEmpty || buscando { return }
+        if buscando { return }
+        if terminoBuscado.isEmpty {
+            // Sin búsqueda: jalar vuelve a pedir «Por entregar» (si el servidor lo trae).
+            await cargarPorEntregar()
+            return
+        }
         guard let servicio = caja?.servicio else { return }
         serie += 1
         let mia = serie
         do {
             let ordenes = try await servicio.buscarOrdenes(terminoBuscado)
             if mia != serie { return }
+            esPorEntregar = false
             estado = .listo(ordenes)
         } catch {
             if mia != serie || esCancelacion(error) { return }
@@ -261,7 +287,44 @@ final class TaquillaEntregarModelo {
         avisoDeEscaneo = nil
         consulta = ""
         terminoBuscado = ""
+        esPorEntregar = false
         estado = .inicial
+    }
+
+    // MARK: Por entregar (sin escribir nada)
+
+    /// Al abrir Entregar y al borrar la búsqueda: lo que falta entregar de las próximas funciones de la organización
+    /// (`POST taquilla/willcall/lookup` con `q` vacío, hasta 20 órdenes). Sin esto el mostrador abría vacío y había que
+    /// escribir para ver algo.
+    ///  - Un servidor anterior contesta 400 a una consulta vacía: no es un error de la pantalla, queda el buscador de siempre.
+    ///  - Sin señal o sin permiso tampoco se enseña un aviso aquí: nadie ha pedido nada todavía.
+    ///  - Una lista que llega tarde no pisa lo escrito ni una búsqueda que salió después (`serie`).
+    func cargarPorEntregar() async {
+        if puedeBuscar || enCurso { return }
+        switch estado {
+        case .inicial:
+            break
+        case .listo:
+            if !esPorEntregar { return }
+        default:
+            return
+        }
+        guard let servicio = caja?.servicio else { return }
+        serie += 1
+        let mia = serie
+        do {
+            let ordenes = try await servicio.buscarOrdenes("")
+            let vigente: Bool = TaquillaEntregarReglas.vigenteLaListaPorEntregar(
+                miSerie: mia, serieActual: serie, hayBusquedaEscrita: puedeBuscar)
+            if !vigente { return }
+            terminoBuscado = ""
+            esPorEntregar = true
+            estado = .listo(ordenes)
+            caja?.notarSenal(sinSenal: false)
+        } catch {
+            if mia != serie || esCancelacion(error) { return }
+            if TaquillaErrores.esSinSenal(error) { caja?.notarSenal(sinSenal: true) }
+        }
     }
 
     // MARK: Cámara (T9)

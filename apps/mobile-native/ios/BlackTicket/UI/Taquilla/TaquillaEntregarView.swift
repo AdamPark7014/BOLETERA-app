@@ -64,6 +64,8 @@ struct TaquillaEntregarView: View {
             modelo.consultaCambio()
         }
         .task { await enfocarAlAbrir() }
+        // Sin escribir nada: lo que falta entregar de las próximas funciones (servidor nuevo); con uno anterior queda el buscador.
+        .task { await modelo.cargarPorEntregar() }
     }
 
     /// El cursor ya está en el campo al abrir (lo más común en el mostrador es escribir o escanear). No con el teléfono
@@ -329,7 +331,15 @@ struct TaquillaEntregarView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(TaquillaIds.entregarError)
         case .listo(let ordenes):
-            if ordenes.isEmpty {
+            if ordenes.isEmpty && modelo.esPorEntregar {
+                TaquillaEntregarEstado(
+                    icono: "ph_tray",
+                    titulo: "No hay boletos por entregar",
+                    detalle: "Cuando haya compras por entregar aparecen aquí. También puedes buscar una orden por folio, nombre o correo."
+                )
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("taquilla.entregar.sin-pendientes")
+            } else if ordenes.isEmpty {
                 TaquillaEntregarEstado(
                     icono: "ph_tray",
                     titulo: "No encontramos órdenes",
@@ -380,11 +390,17 @@ struct TaquillaEntregarView: View {
     }
 
     private func listaDeOrdenes(_ ordenes: [TaquillaOrden]) -> some View {
-        let visibles: [TaquillaOrden] = ordenesVisibles(ordenes)
+        // «Por entregar» (sin escribir nada) trae las próximas funciones de la organización: no se recorta a la función que se
+        // vende, igual que en la taquilla web. El filtro «Solo esta función» es de las búsquedas.
+        let porEntregar: Bool = modelo.esPorEntregar
+        let visibles: [TaquillaOrden] = porEntregar
+            ? TaquillaEntregas.sinEntregarPrimero(ordenes) : ordenesVisibles(ordenes)
         let c: BtColores = piel.bt
         return VStack(alignment: .leading, spacing: BtEspacio.s3) {
-            filtroDeFuncion(c)
-            Text(TaquillaEntregarReglas.textoOrdenes(visibles.count))
+            if !porEntregar { filtroDeFuncion(c) }
+            Text(porEntregar
+                ? TaquillaEntregarReglas.textoPorEntregar(visibles.count)
+                : TaquillaEntregarReglas.textoOrdenes(visibles.count))
                 .font(BtLetra.bodyStrong.font.monospacedDigit())
                 .foregroundStyle(c.text2)
             if visibles.isEmpty {
