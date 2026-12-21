@@ -97,6 +97,21 @@ def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
     raise RuntimeError("no se pudo iniciar sesión")
 
 
+def capturar_boleto(p, prefijo):
+    """El boleto v4: arriba (QR con su anillo), abajo (acciones y datos) y la hoja «Más»."""
+    p.captura(f"{prefijo}-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
+    p.bajar(0.6)
+    p.volcar()
+    if p.hay(["Transferir", "Reventa"]):
+        p.captura(f"{prefijo}-abajo", ["Transferir", "Reventa", "Código del boleto", "Código de orden"], t=8)
+        if p.tocar("Más acciones del boleto", t=6, campo="desc"):
+            p.captura(f"{prefijo}-mas", ["Más opciones", "Descargar PDF", "Reenviar a mi correo", "Cómo llegar"], t=10)
+            p.atras()
+    else:
+        p.omitir(f"{prefijo}-abajo", "no vi Transferir ni Reventa (el boleto no es el v4 vertical)", p.pantallazo())
+    p.al_inicio()
+
+
 def volver_al_inicio(p: Pantalla, perfil: str, pasos: int = 6) -> None:
     """Después de un error: BACK hasta ver algo propio del inicio; si la app se cerró, la vuelve a abrir."""
     for _ in range(pasos):
@@ -183,7 +198,17 @@ def salir_de_pagina_completa(p: Pantalla) -> None:
 
 
 def pestana(p: Pantalla, nombre: str, marcadores=None, t: float = 25) -> bool:
-    n = p.tocar(nombre, t=15, **BARRA)
+    # Teléfono vertical: la barra de abajo. Tableta y teléfono acostado: el riel flotante de la izquierda (diseños 94 y 95); ahí el título
+    # de la cabecera también dice «Entregar» o «Corte», así que solo cuenta lo que se puede tocar (el título no lo es).
+    p.volcar()
+    n = None
+    if not p.buscar(nombre, **BARRA):
+        rail = p.buscar(nombre, xmax=0.2, clic=True)
+        if rail:
+            p.tocar_nodo(rail[0])
+            n = rail[0]
+    if n is None:
+        n = p.tocar(nombre, t=15, **BARRA)
     if n is None:
         return False
     if marcadores:
@@ -447,7 +472,7 @@ def comprador(p: Pantalla) -> None:
         p.al_inicio()
         # Tocar la tarjeta del primer evento abre su boleto (la descripción termina en «N boletos» o «N boletos · zona»).
         if p.tocar([re.compile(r"\d+ boletos?( · .*)?$")], t=8, ymin=0.15, ymax=0.85):
-            p.captura("boleto-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
+            capturar_boleto(p, "boleto")
             p.atras()
 
     with Paso(p, "perfil", rec):
@@ -653,7 +678,7 @@ def compra(p: Pantalla) -> None:
         time.sleep(2)
         p.captura("compra-boletos", ["Próximos"], t=20)
         if p.tocar([re.compile(r"\d+ boletos?( · .*)?$")], t=8, ymin=0.15, ymax=0.85):
-            p.captura("compra-boleto-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
+            capturar_boleto(p, "compra-boleto")
             p.atras()
         pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
         if p.tocar("Mis compras", t=8):
@@ -1419,7 +1444,11 @@ def puerta(p: Pantalla) -> None:
             p.escribir(campos[0], "Pruebas")  # la gente sembrada de la función de hoy se apellida «Pruebas»
             p.tecla(66)
         p.esperar(["Código BT-", "Sin usar", "Ya entró", "Sin resultados"], t=30)
-        p.ocultar_teclado()
+        # La búsqueda ya esconde el teclado sola, pero el campo conserva el foco: un BACK de «ocultar_teclado» aquí llega a la app y
+        # abre «¿Cambiar de función?» (tapaba los resultados y el perfil). No se manda BACK; si la hoja salió, se descarta.
+        p.volcar()
+        if p.tocar_si_hay("Seguir en esta función"):
+            time.sleep(1)
         p.captura("buscar-resultados", ["Código BT-", "Sin usar", "Ya entró", "Sin resultados"], t=10)
         p.bajar(0.5)
         p.captura("buscar-resultados-abajo", ["Código BT-", "Sin usar", "Ya entró", "Revisar"], t=8)

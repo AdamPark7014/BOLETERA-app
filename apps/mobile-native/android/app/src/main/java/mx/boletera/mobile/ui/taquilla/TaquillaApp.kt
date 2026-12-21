@@ -49,6 +49,7 @@ import mx.boletera.mobile.ui.v4.V4Icono
 import mx.boletera.mobile.ui.v4.V4Insignia
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Pestana
+import mx.boletera.mobile.ui.v4.V4RielFlotante
 import mx.boletera.mobile.ui.v4.V4Tono
 import mx.boletera.mobile.ui.v4.hora24
 
@@ -176,10 +177,27 @@ private fun TaquillaContenido(
     LaunchedEffect(verPerfil) { if (verPerfil && hayTurno) vm.cargarResumen() }
 
     Box(Modifier.fillMaxSize()) {
+        // Con riel (diseño 94) el riel flotante va pegado al borde, a todo el alto y FUERA de la cabecera: la cabecera y el contenido
+        // viven a su derecha. En teléfono vertical no hay riel y la barra inferior sigue siendo la del Scaffold.
+        val conRiel = mostrarNavegacion && disp.usarRiel
+        // Teléfono acostado en Vender (diseño 94): sin cabecera, el alto es para las zonas y la venta. Si algo pide atención (sin señal,
+        // ventas por enviar o rechazadas) la cabecera vuelve, porque ahí vive ese aviso.
+        val sinCabecera = disp.apaisado && hayTurno && !verPerfil && pestana == PestanaTaquilla.VENDER &&
+            enLinea && vm.pendientes == 0 && vm.rechazadas == 0 && vm.avisoAnulado == null
+        Row(
+            Modifier
+                .fillMaxSize()
+                .background(piel.fondo)
+                .then(if (conRiel) Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start)) else Modifier),
+        ) {
+        if (conRiel) RielPestanas(pestana) { pestanaNombre = it.name }
         Scaffold(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
             containerColor = piel.fondo,
             topBar = {
-                Column {
+                if (sinCabecera) {
+                    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
+                } else Column {
                     Cabecera(
                         titulo = when {
                             verPerfil -> "Perfil"
@@ -211,9 +229,6 @@ private fun TaquillaContenido(
         ) { pad ->
             // `consumeWindowInsets`: las barras ya van en `pad`; así el teclado (imePadding) no suma la barra dos veces.
             Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
-                if (mostrarNavegacion && disp.usarRiel) {
-                    RielPestanas(pestana) { pestanaNombre = it.name }
-                }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     val rol = session.userRole()
                     when {
@@ -274,6 +289,7 @@ private fun TaquillaContenido(
                     }
                 }
             }
+        }
         }
         // Cobrar es una página completa encima de Vender (con la cabecera y la barra cubiertas).
         if (vm.hojaCobro && hayTurno) PantallaDeCobro(vm)
@@ -472,44 +488,14 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
     )
 }
 
-/** Riel lateral para el teléfono acostado y las tablets: las cuatro pestañas sin gastar alto. */
+/** Riel lateral flotante (diseño 94) para el teléfono acostado y las tablets: el logo arriba y las cuatro pestañas. */
 @Composable
 private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
-    val piel = LocalPiel.current
-    val c = LocalV4.current
-    ConLetraAcotada {
-    // El riel va abajo, en la zona del pulgar (TQ-A4-22), no centrado a media altura.
-    NavigationRail(containerColor = piel.fondo, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
-        Spacer(Modifier.weight(1f))
-        PestanaTaquilla.entries.forEachIndexed { i, p ->
-            val activa = p == actual
-            val glifos = PestanasDeTaquilla[i]
-            NavigationRailItem(
-                selected = activa,
-                onClick = { onElegir(p) },
-                icon = { V4Icono(if (activa) glifos.glifoActivo else glifos.glifo, if (activa) c.onInk else c.tx3, tam = 26.dp, descripcion = p.etiqueta) },
-                label = {
-                    Text(
-                        p.etiqueta,
-                        color = if (activa) c.tx else c.tx3,
-                        style = V4Letra.Tab.copy(fontSize = 13.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = c.onInk,
-                    unselectedIconColor = c.tx3,
-                    selectedTextColor = c.tx,
-                    unselectedTextColor = c.tx3,
-                    indicatorColor = c.ink,
-                ),
-                modifier = Modifier.heightIn(min = 64.dp),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-    }
-    }
+    V4RielFlotante(
+        pestanas = PestanasDeTaquilla,
+        actual = actual.name,
+        onIr = { ruta -> PestanaTaquilla.entries.firstOrNull { it.name == ruta }?.let(onElegir) },
+    )
 }
 
 /**

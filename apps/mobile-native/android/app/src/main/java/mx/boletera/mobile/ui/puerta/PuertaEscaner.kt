@@ -105,6 +105,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -405,7 +406,7 @@ internal fun EscanerScreen(
                         verticalArrangement = Arrangement.spacedBy(if (acostado) 6.dp else 14.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        BotonesDeEscaner(vm, linterna, tieneLinterna, { linterna = !linterna }, zoom, zoomMaximo, alZoom, onHistorial, onEscribirCodigo)
+                        BotonesDeEscaner(vm, linterna, tieneLinterna, { linterna = !linterna }, zoom, zoomMaximo, alZoom, onHistorial, onEscribirCodigo, tam = if (acostado) 48.dp else 56.dp)
                     }
                 }
             }
@@ -501,6 +502,7 @@ private fun BotonesDeEscaner(
     onZoom: () -> Unit,
     onHistorial: () -> Unit,
     onEscribirCodigo: () -> Unit,
+    tam: Dp = 56.dp,
 ) {
     val ctx = LocalContext.current
     val sonido = AjustesDeEquipo.sonido
@@ -511,6 +513,7 @@ private fun BotonesDeEscaner(
             descripcion = if (linterna) "Apagar linterna" else "Encender linterna",
             activo = linterna,
             onClick = onLinterna,
+            tam = tam,
         )
     }
     if (ReglasZoom.seOfrece(zoomMaximo)) {
@@ -520,16 +523,18 @@ private fun BotonesDeEscaner(
             descripcion = "Acercar la cámara. Ahora ${ReglasZoom.rotulo(zoom)}",
             activo = zoom > 1.05f,
             onClick = onZoom,
+            tam = tam,
         )
     }
-    BotonCircular(V4GlEquipo.Keyboard, "Escribir el código del boleto", activo = false, onClick = onEscribirCodigo)
-    BotonCircular(V4GlEquipo.Historial, "Ver los últimos escaneos", activo = false, onClick = onHistorial)
+    BotonCircular(V4GlEquipo.Keyboard, "Escribir el código del boleto", activo = false, onClick = onEscribirCodigo, tam = tam)
+    BotonCircular(V4GlEquipo.Historial, "Ver los últimos escaneos", activo = false, onClick = onHistorial, tam = tam)
     BotonCircular(
         // Phosphor no trae «altavoz tachado»: el apagado sigue siendo el glifo de siempre.
         icono = if (sonido) V4GlEquipo.SpeakerHigh else R.drawable.ph_speaker_slash,
         descripcion = if (sonido) "Silenciar los sonidos" else "Activar los sonidos",
         activo = false,
         onClick = { AjustesDeEquipo.cambiarSonido(ctx, !sonido) },
+        tam = tam,
     )
 }
 
@@ -538,18 +543,18 @@ private fun BotonesDeEscaner(
  * en lugar de ícono. Encendido (linterna, zoom) se rellena de champaña, como la pestaña activa de la barra.
  */
 @Composable
-private fun BotonCircular(@DrawableRes icono: Int?, descripcion: String, activo: Boolean, onClick: () -> Unit, rotulo: String? = null) {
+private fun BotonCircular(@DrawableRes icono: Int?, descripcion: String, activo: Boolean, onClick: () -> Unit, rotulo: String? = null, tam: Dp = 56.dp) {
     val c = LocalV4.current
     val tinta = if (activo) c.onInk else Color.White
     Box(
         Modifier
-            .size(56.dp)
+            .size(tam)
             .v4Cristal(CircleShape, if (activo) c.ink else Color.Black.copy(alpha = 0.55f))
             .clickable(role = Role.Button, onClickLabel = descripcion, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (icono != null) {
-            V4Icono(icono, tinta, tam = 26.dp, descripcion = descripcion)
+            V4Icono(icono, tinta, tam = if (tam < 56.dp) 24.dp else 26.dp, descripcion = descripcion)
         } else if (rotulo != null) {
             Text(rotulo, color = tinta, style = V4Letra.FigS.copy(fontSize = 17.sp), maxLines = 1, softWrap = false)
         }

@@ -408,6 +408,7 @@ private fun CantidadDeBoletos(vm: TaquillaViewModel, compacto: Boolean) {
         puedeSubir = !fija && zona != null && vm.cantidad < vm.maximoDeBoletos(),
         modifier = Modifier.fillMaxWidth(),
         compacto = compacto,
+        enPastilla = true,
     )
     val libres = zona?.libres
     if (zona != null && libres != null && libres in 1..20) {

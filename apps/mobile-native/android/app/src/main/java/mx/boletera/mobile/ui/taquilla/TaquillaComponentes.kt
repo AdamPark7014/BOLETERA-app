@@ -287,24 +287,28 @@ internal fun BotonContorno(
     }
 }
 
-/** Botón de − y + de los contadores (diseño v4): cuadrado redondeado blanco con filo y el símbolo en el tono de acento. */
+/**
+ * Botón de − y + de los contadores (diseño 94): círculo con el símbolo en tinta. Dentro de la pastilla gris de «Cantidad»
+ * (`sobrePastilla`) es blanco y flota con una sombra suave; suelto (descuentos, billetes) es un círculo gris tenue.
+ */
 @Composable
 internal fun BotonRedondo(
     simbolo: String,
     descripcion: String,
     onClick: () -> Unit,
     habilitado: Boolean = true,
-    color: Color = LocalPiel.current.acento,
+    color: Color = LocalV4.current.tx,
     tamano: Dp = AlturaBoton,
+    sobrePastilla: Boolean = false,
 ) {
     val c = LocalV4.current
-    val forma = RoundedCornerShape(tamano * 0.30f)
+    val forma = CircleShape
     Box(
         Modifier
             .size(tamano)
+            .then(if (sobrePastilla) Modifier.v4Sombra(1, forma) else Modifier)
             .clip(forma)
-            .background(c.card)
-            .border(1.dp, c.line2, forma)
+            .background(if (sobrePastilla) c.card else c.bg2)
             .clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -330,19 +334,27 @@ internal fun Contador(
     puedeBajar: Boolean,
     puedeSubir: Boolean,
     modifier: Modifier = Modifier,
-    color: Color = LocalPiel.current.acento,
+    color: Color = LocalV4.current.tx,
     tamanoNumero: TextUnit = 44.sp,
     compacto: Boolean = false,
+    /** Cantidad de la venta: − número + dentro de una pastilla gris, como el diseño 94. */
+    enPastilla: Boolean = false,
 ) {
     // Quiosco (tableta): − y + de 72 dp, el doble de generoso que el mínimo de 56 (A6-TAQUILLA-08 y 20).
     val tableta = mx.boletera.mobile.ui.comun.ventana().esTableta
-    val boton = when {
+    val botonBase = when {
         tableta && !compacto -> 72.dp
         compacto -> 56.dp
         else -> AlturaBoton
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        BotonRedondo("−", "Quitar uno", onMenos, puedeBajar, color, boton)
+    val c = LocalV4.current
+    val boton = if (enPastilla && compacto) 48.dp else botonBase
+    Row(
+        modifier.then(if (enPastilla) Modifier.clip(CircleShape).background(c.bg2).padding(if (compacto) 6.dp else 8.dp) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BotonRedondo("−", "Quitar uno", onMenos, puedeBajar, color, boton, enPastilla)
         Monto(
             valor.toString(),
             color = LocalPiel.current.tinta,
@@ -350,7 +362,7 @@ internal fun Contador(
             alineacion = TextAlign.Center,
             modifier = Modifier.widthIn(min = if (compacto) 44.dp else 72.dp),
         )
-        BotonRedondo("+", "Agregar uno", onMas, puedeSubir, color, boton)
+        BotonRedondo("+", "Agregar uno", onMas, puedeSubir, color, boton, enPastilla)
     }
 }
 

@@ -87,6 +87,7 @@ import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Tono
 import mx.boletera.mobile.ui.v4.V4NocheSiempre
 import mx.boletera.mobile.ui.v4.V4Pestana
+import mx.boletera.mobile.ui.v4.V4RielFlotante
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.inicialesDeAvatar
 import mx.boletera.mobile.ui.v4.v4Cristal
@@ -204,9 +205,8 @@ private fun PuertaContenido(
         ) { pad ->
             Row(Modifier.padding(pad).fillMaxSize()) {
                 if (mostrarNavegacion && usarRiel) {
+                    // Riel flotante (diseño 95): tarjeta propia con su borde, también sobre la cámara (PU-B1).
                     RielPuerta(pestana) { pestanaNombre = it.name }
-                    // Borde del riel: fondo sólido y un filete, también sobre la cámara (PU-B1).
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     val rol = session.userRole()
@@ -685,44 +685,14 @@ private fun BarraPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit
     )
 }
 
-/** Riel lateral: teléfono acostado y tablets. */
+/** Riel lateral flotante (diseño 95): teléfono acostado y tablets. El logo arriba y las pestañas; la activa en champaña. */
 @Composable
 private fun RielPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit) {
-    val piel = LocalPiel.current
-    val c = LocalV4.current
-    ConLetraAcotada {
-    NavigationRail(containerColor = piel.fondo, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
-        // Los destinos abajo, junto al pulgar, y no flotando a media altura (PU-M11).
-        Spacer(Modifier.weight(1f))
-        PestanaPuerta.entries.forEachIndexed { i, p ->
-            val activa = p == actual
-            val glifos = PestanasDeLaPuerta[i]
-            NavigationRailItem(
-                selected = activa,
-                onClick = { onElegir(p) },
-                icon = { V4Icono(if (activa) glifos.glifoActivo else glifos.glifo, if (activa) c.onInk else c.tx3, tam = 26.dp, descripcion = p.etiqueta) },
-                label = {
-                    Text(
-                        p.etiqueta,
-                        color = if (activa) c.tx else c.tx3,
-                        style = V4Letra.Tab.copy(fontSize = 13.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = c.onInk,
-                    unselectedIconColor = c.tx3,
-                    selectedTextColor = c.tx,
-                    unselectedTextColor = c.tx3,
-                    indicatorColor = c.ink,
-                ),
-                modifier = Modifier.heightIn(min = 64.dp),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-    }
+    V4RielFlotante(
+        pestanas = PestanasDeLaPuerta,
+        actual = actual.name,
+        onIr = { ruta -> PestanaPuerta.entries.firstOrNull { it.name == ruta }?.let(onElegir) },
+    )
 }
 
 /** «¿Cambiar de función?»: cambiarla sin querer mientras hay fila no es poca cosa, así que se confirma. */
