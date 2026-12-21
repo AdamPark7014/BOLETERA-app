@@ -71,7 +71,8 @@ export class PromoterPortalController {
     const csv = await this.portal.salesCsv(req.user, eventId);
     res?.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res?.setHeader('Content-Disposition', 'attachment; filename="ventas.csv"');
-    return '﻿' + csv;
+    // `toCsv` ya trae el BOM; ponerlo otra vez dejaba un carácter raro en el primer encabezado.
+    return csv;
   }
 
   @Get('events/:eventId/statement')

@@ -51,6 +51,14 @@ describe('AdminService · cifras de venta', () => {
     await service.listPayouts('org');
     expect(prisma.order.groupBy.mock.calls[0][0].where.status).toEqual(SOLD);
   });
+
+  it('cada liquidación conserva su moneda aunque la organización no tenga ventas', async () => {
+    const { prisma, service } = build();
+    (prisma as any).order.groupBy = jest.fn(async () => []);
+    (prisma as any).promoterPayout.findMany = jest.fn(async () => [{ id: 'p1', currency: 'MXN' }]);
+    const { payouts } = await service.listPayouts('org');
+    expect(payouts[0]).toMatchObject({ currency: 'MXN', currencyAmbiguous: false });
+  });
 });
 
 /**

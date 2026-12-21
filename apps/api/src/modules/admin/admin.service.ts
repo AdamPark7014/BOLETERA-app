@@ -896,20 +896,8 @@ export class AdminService {
   // ==================== FRAUD MANAGEMENT ====================
 
   /**
-   * LIMITACIÓN DE ESQUEMA (esquema congelado): `PromoterPayout` no tiene columna
-   * `currency`. `grossRevenue`, `commission` y `netAmount` son importes SIN
-   * moneda: si la organización vende en más de una (`Order.currency` es un enum
-   * de 15), esos totales suman peras con manzanas y nadie puede saberlo mirando
-   * la fila.
-   *
-   * Mientras no se pueda migrar el esquema, este método NO asume MXN en
-   * silencio: deriva las monedas realmente facturadas por la organización y
-   * marca cada liquidación con `currency` (única moneda observada) o `null` +
-   * `currencyAmbiguous` cuando hay varias. La interfaz debe mostrar el importe
-   * sin símbolo cuando `currency` sea `null`.
-   *
-   * PENDIENTE DE MIGRACIÓN: `PromoterPayout.currency Currency` (+ backfill con
-   * la moneda dominante del periodo) y desglose por moneda.
+   * Liquidaciones de la organización. Cada una trae su moneda guardada (`PromoterPayout.currency`). Si la organización
+   * vende en varias, el importe pudo sumar monedas distintas: se marca `currencyAmbiguous` y la pantalla lo avisa.
    */
   async listPayouts(orgId: string) {
     const [byChannel, payouts] = await Promise.all([
@@ -927,23 +915,12 @@ export class AdminService {
     ]);
 
     const currencies = [...new Set(byChannel.map((c) => c.currency))];
-    const inferredCurrency = currencies.length === 1 ? currencies[0]! : null;
+    const mixed = currencies.length > 1;
 
     return {
       byChannel,
-      payouts: payouts.map((p) => ({
-        ...p,
-        currency: inferredCurrency,
-        currencyAmbiguous: inferredCurrency === null,
-      })),
+      payouts: payouts.map((p) => ({ ...p, currencyAmbiguous: mixed })),
       currencies,
-      currencyNote:
-        inferredCurrency === null
-          ? 'PromoterPayout no almacena moneda y la organización factura en varias ' +
-            `(${currencies.join(', ') || 'ninguna venta registrada'}): los importes de ` +
-            'liquidación no son comparables entre sí. No los muestres con símbolo de moneda.'
-          : `PromoterPayout no almacena moneda; se infiere ${inferredCurrency} porque es la ` +
-            'única moneda facturada por esta organización.',
     };
   }
 
