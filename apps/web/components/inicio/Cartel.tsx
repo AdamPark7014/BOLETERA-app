@@ -71,7 +71,7 @@ export function Cartel({ c, oculto }: { c: CartelEvento; oculto?: string }) {
             </span>
             {c.categoria ? <span className={styles.pCatTx}>{c.categoria}</span> : null}
           </span>
-          <h3>{c.titulo}</h3>
+          <h3 data-largo={c.titulo.length > 36 ? '' : undefined}>{c.titulo}</h3>
           {c.lugar ? <p>{c.lugar}</p> : null}
           <div className={styles.pFt}>
             {c.precio ? (

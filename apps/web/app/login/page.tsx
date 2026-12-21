@@ -161,8 +161,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     className={c.pwB}
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                    aria-pressed={showPassword}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
                     onClick={() => setShowPassword((v) => !v)}
                   >
                     {showPassword ? 'Ocultar' : 'Ver'}

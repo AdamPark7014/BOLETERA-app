@@ -26,7 +26,7 @@
 .fl2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 16px;
 }
 
 @media (max-width: 420px) {
@@ -39,11 +39,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  height: 46px;
+  gap: 12px;
+  height: 48px;
   padding: 0 24px;
   border-radius: 999px;
-  font: 600 15.5px/1 var(--bt-f-u);
+  font: 600 16px/1 var(--bt-f-u);
   letter-spacing: -0.005em;
   white-space: nowrap;
   border: 1px solid transparent;
@@ -59,23 +59,25 @@
   transform: translateY(1px) scale(0.985);
 }
 .btn.lg {
-  height: 60px;
+  height: 52px;
   padding: 0 32px;
-  font-size: 17px;
+  font-size: 18px;
 }
 .btn.sm {
-  height: 40px;
+  height: 44px;
   padding: 0 20px;
-  font-size: 15px;
+  font-size: 16px;
 }
-.btnChamp {
+// Con `.btn.` delante: la regla global `.root :where(a) { color: inherit }` del Inicio empata en peso con `.btnX` y, según el
+// orden en que cargue cada archivo, dejaba el texto del botón blanco sobre champaña o negro sobre negro.
+.btn.btnChamp {
   background: linear-gradient(180deg, #eadbc0, #d8c3a3);
   color: #0b0b0d;
   box-shadow:
     0 10px 30px -8px rgba(216, 195, 163, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
-.btnChamp::after {
+.btn.btnChamp::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -88,38 +90,38 @@
   translate: -120% 0;
   transition: translate 0.8s var(--bt-ease);
 }
-.btnChamp:hover {
+.btn.btnChamp:hover {
   box-shadow:
     0 14px 40px -6px rgba(216, 195, 163, 0.75),
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
-.btnChamp:hover::after {
+.btn.btnChamp:hover::after {
   translate: 120% 0;
 }
-.btnGlass {
+.btn.btnGlass {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.26);
   color: #fff;
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
 }
-.btnGlass:hover {
+.btn.btnGlass:hover {
   background: rgba(255, 255, 255, 0.18);
   border-color: rgba(255, 255, 255, 0.5);
 }
-.btnInk {
+.btn.btnInk {
   background: var(--bt-ink);
   color: var(--bt-champ);
   box-shadow:
     0 14px 30px -12px rgba(11, 11, 13, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
-.btnInk:hover {
+.btn.btnInk:hover {
   box-shadow:
     0 18px 38px -10px rgba(11, 11, 13, 0.7),
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
-:global(html[data-bt-tema='oscuro']) .btnInk {
+:global(html[data-bt-tema='oscuro']) .btn.btnInk {
   background: linear-gradient(180deg, #eadbc0, #d8c3a3);
   color: #0b0b0d;
   box-shadow:
@@ -150,20 +152,20 @@
   min-width: 0;
 }
 .fld > span {
-  font: 650 14.5px/1.2 var(--bt-f-u);
+  font: 600 14px/1.2 var(--bt-f-u);
   color: var(--bt-t2);
 }
 .fld input,
 .fld select,
 .fld textarea {
   width: 100%;
-  height: 56px;
-  padding: 0 18px;
+  height: 52px;
+  padding: 0 20px;
   border-radius: 16px;
-  border: 1.5px solid var(--bt-line2);
+  border: 1.5px solid var(--bt-field-line);
   background: var(--bt-card);
   color: var(--bt-t1);
-  font: 500 17px/1.2 var(--bt-f-u);
+  font: 500 18px/1.2 var(--bt-f-u);
   outline: none;
   transition:
     border-color 0.2s,
@@ -171,7 +173,7 @@
 }
 .fld textarea {
   height: auto;
-  padding: 14px 18px;
+  padding: 16px 20px;
   resize: vertical;
   line-height: 1.45;
 }
@@ -216,32 +218,42 @@
 .btn.w2 {
   grid-column: 1/-1;
 }
+// Enlace de texto con zona táctil de 44 px: el relleno y el margen negativo se compensan, la línea es el subrayado.
 .tl {
-  font: 650 14.5px/1.2 var(--bt-f-u);
+  display: inline-block;
+  font: 600 14px/1.2 var(--bt-f-u);
   color: var(--bt-t1);
-  border-bottom: 1.5px solid var(--bt-gold-ink);
-  padding-bottom: 2px;
+  text-decoration: underline;
+  text-decoration-color: var(--bt-gold-ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  padding: 12px 8px;
+  margin: -12px -8px;
 }
 .tl:disabled {
   color: var(--bt-t3);
   border-color: transparent;
   cursor: default;
 }
+// El «Ver» de la contraseña va al lado del campo, nunca encima: dos cosas no ocupan el mismo lugar.
 .pw {
-  position: relative;
-}
-.pw input {
-  padding-right: 84px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
 }
 .pwB {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  height: 40px;
+  height: 52px;
+  min-width: 64px;
   padding: 0 16px;
-  border-radius: 12px;
-  font: 650 15px/1 var(--bt-f-u);
-  color: var(--bt-t2);
+  border-radius: 16px;
+  border: 1.5px solid var(--bt-field-line);
+  font: 600 16px/1 var(--bt-f-u);
+  color: var(--bt-t1);
+  background: var(--bt-card);
+  transition: background 0.2s;
+}
+.pwB:hover {
   background: var(--bt-sunk);
 }
 .or {
@@ -249,7 +261,7 @@
   align-items: center;
   gap: 16px;
   color: var(--bt-t3);
-  font-size: 15px;
+  font-size: 16px;
 }
 .or::before,
 .or::after {
@@ -259,15 +271,15 @@
   background: var(--bt-line2);
 }
 .cod {
-  font: 600 32px/1 var(--bt-f-mono);
+  font: 600 30px/1 var(--bt-f-mono);
   letter-spacing: 0.42em;
   text-align: center;
-  height: 76px;
+  height: 56px;
   padding: 0 0 0 0.42em;
 }
 @media (max-width: 720px) {
   .cod {
-    font-size: 28px;
+    font-size: 30px;
   }
 }
 .fld.err input {
@@ -295,14 +307,19 @@
   gap: 12px;
 }
 .flR label {
-  font: 650 14.5px/1.2 var(--bt-f-u);
+  font: 600 14px/1.2 var(--bt-f-u);
   color: var(--bt-t2);
 }
 .flR a {
-  font: 650 14.5px/1.2 var(--bt-f-u);
+  display: inline-block;
+  font: 600 14px/1.2 var(--bt-f-u);
   color: var(--bt-t1);
-  border-bottom: 1.5px solid var(--bt-gold-ink);
-  padding-bottom: 2px;
+  text-decoration: underline;
+  text-decoration-color: var(--bt-gold-ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  padding: 12px 8px;
+  margin: -12px -8px;
 }
 
 // Campo de dinero: signo a la izquierda y cifra grande.
@@ -314,14 +331,14 @@
   left: 20px;
   top: 50%;
   translate: 0 -50%;
-  font: 700 30px/1 var(--bt-f-d);
+  font: 600 30px/1 var(--bt-f-d);
   font-style: normal;
   color: var(--bt-t3);
 }
 .mny input {
-  height: 76px;
+  height: 56px;
   padding-left: 48px;
-  font: 800 40px/1 var(--bt-f-d);
+  font: 800 30px/1 var(--bt-f-d);
   font-stretch: 110%;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;

@@ -39,27 +39,29 @@
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: var(--bt-champ);
-  margin-bottom: 26px;
+  margin-bottom: 28px;
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
 .esK {
-  font: 600 15px/1 var(--bt-f-mono);
+  font: 600 16px/1 var(--bt-f-mono);
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: var(--bt-champ);
-  margin-bottom: 22px;
+  margin-bottom: 24px;
 }
 .es h1 {
-  font: 800 clamp(44px, 6.4vw, 96px)/0.94 var(--bt-f-d);
+  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
   text-wrap: balance;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .esT {
-  margin-top: 22px;
+  margin-top: 24px;
   max-width: 560px;
-  font-size: clamp(17px, 1.5vw, 21px);
+  font-size: clamp(18px, 1.5vw, 24px);
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.82);
   text-wrap: balance;
@@ -89,7 +91,7 @@
   z-index: -1;
 }
 .esIn {
-  padding-bottom: 230px;
+  padding-bottom: 232px;
 }
 @media (max-width: 720px) {
   body:has(.es) {

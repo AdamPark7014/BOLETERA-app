@@ -257,7 +257,10 @@ function BuscarInner() {
         ) : null}
 
         {results.length > 0 ? (
-          <section aria-label="Resultados">
+          <section aria-labelledby="res">
+            <h2 className={styles.sr} id="res">
+              Resultados
+            </h2>
             {pocos ? (
               <div className={`${styles.rs} ${styles.c2}`}>
                 {carteles(results).map((c) => (
@@ -265,7 +268,7 @@ function BuscarInner() {
                 ))}
               </div>
             ) : (
-              <div className={styles.rs}>
+              <div className={styles.rs} data-scroll-x>
                 {carteles(results).map((c) => (
                   <Cartel key={c.id} c={c} />
                 ))}
@@ -304,7 +307,7 @@ function BuscarInner() {
             <h2 className={styles.sh} id="alt">
               {results.length === 0 ? 'Quizá te interese' : 'También te puede interesar'}
             </h2>
-            <div className={styles.rs}>
+            <div className={styles.rs} data-scroll-x>
               {/* Seis bastan: sin resultados exactos no se enseña el catálogo entero. */}
               {carteles(alternatives.slice(0, results.length === 0 ? 6 : alternatives.length)).map(
                 (c) => (
@@ -320,7 +323,7 @@ function BuscarInner() {
             <h2 className={styles.sh} id="rec">
               Recomendado para ti
             </h2>
-            <div className={styles.rs}>
+            <div className={styles.rs} data-scroll-x>
               {carteles(recomendados.slice(0, 8)).map((c) => (
                 <Cartel key={c.id} c={c} />
               ))}

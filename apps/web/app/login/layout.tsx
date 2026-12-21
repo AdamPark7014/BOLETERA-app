@@ -15,12 +15,17 @@ const POSICION = [styles.c1, styles.c2, styles.c3];
 
 /** Entrar, crear cuenta y recuperar la contraseña: arte de tres carteles reales a un lado, el formulario al otro. */
 export default async function Layout({ children }: { children: React.ReactNode }) {
-  const carteles = await cargarCartelesArte(3);
+  // Solo con arte propio: la imagen de siempre es un banner apaisado y recortada a cartel vertical sale borrosa.
+  const carteles = await cargarCartelesArte(3, true);
   const estilo = { '--ev-h': carteles[0]?.tono.h ?? 38 } as CSSProperties;
   return (
     <Marco sinPie activa="perfil">
       <div className={styles.lgn} style={estilo}>
-        <aside className={styles.lgArt} aria-hidden="true">
+        <aside
+          className={styles.lgArt}
+          data-vacio={carteles.length === 0 ? '' : undefined}
+          aria-hidden="true"
+        >
           <div className={styles.lgGlow} />
           <div className={styles.lgCol}>
             {carteles.map((c, i) => (
@@ -35,7 +40,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
             ))}
           </div>
           <div className={styles.lgLg}>
-            <Logo variante="tinta" tam={40} />
+            <Logo variante="tinta" tam={carteles.length === 0 ? 64 : 40} />
           </div>
         </aside>
         {children}

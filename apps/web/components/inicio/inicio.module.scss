@@ -31,7 +31,7 @@
   --bt-line: rgb(11 11 15 / 10%);
   --bt-line2: rgb(11 11 15 / 18%);
   // Borde de los campos: 3:1 contra el fondo (WCAG 1.4.11).
-  --bt-field-line: rgb(142 142 152);
+  --bt-field-line: rgb(128 128 140);
   --bt-gold-ink: var(--bt-g700);
   --bt-f-d: var(--bt-f-archivo), var(--bt-f-geist), system-ui, sans-serif;
   --bt-f-u: var(--bt-f-geist), system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -97,6 +97,11 @@
 
   :where(ul) {
     list-style: none;
+  }
+
+  // Ningún título deja una palabra sola en el último renglón.
+  :where(h1, h2, h3, h4) {
+    text-wrap: balance;
   }
 
   :where(:focus-visible) {
@@ -333,6 +338,10 @@
       color: var(--bt-champ);
       box-shadow: none;
     }
+
+    .btnChamp:hover {
+      background: rgb(44 44 52);
+    }
   }
 
   // Con el héroe a la vista el primario es «Comprar boletos»: «Entrar» pasa a secundario (cristal) hasta que el
@@ -357,6 +366,10 @@
   .btnChamp {
     background: var(--bt-champ);
     color: rgb(11 11 13);
+  }
+
+  .btnChamp:hover {
+    background: rgb(234 219 192);
   }
 }
 
@@ -1697,6 +1710,15 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   padding-bottom: 0.06em;
+}
+
+// Un título largo (más de 36 letras) baja de tamaño y se lee completo: nada con puntos suspensivos.
+.pBd h3[data-largo] {
+  display: block;
+  font-size: 18px;
+  line-height: 1.1;
+  -webkit-line-clamp: unset;
+  overflow: visible;
 }
 
 .pBd p {

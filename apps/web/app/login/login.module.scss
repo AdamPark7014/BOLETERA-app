@@ -64,38 +64,43 @@
   width: min(440px, 100%);
 }
 .lgIn h1 {
-  font: 800 clamp(44px, 4.2vw, 64px)/0.96 var(--bt-f-d);
+  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
-  margin-bottom: 34px;
+  margin-bottom: 36px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .lgFm {
   display: grid;
   gap: 20px;
 }
 .lgP {
-  margin-top: 30px;
+  margin-top: 32px;
   text-align: center;
-  font: 500 17px/1.4 var(--bt-f-u);
+  font: 500 18px/1.4 var(--bt-f-u);
   color: var(--bt-t2);
 }
 .lgP a {
   color: var(--bt-t1);
-  font-weight: 700;
+  font-weight: 600;
   border-bottom: 1.5px solid var(--bt-gold-ink);
 }
 .lgH {
   margin-top: 16px;
   text-align: center;
-  font-size: 15px;
+  font-size: 16px;
 }
 .lgH a {
+  display: inline-block;
   color: var(--bt-t3);
   text-decoration: underline;
   text-underline-offset: 3px;
+  padding: 12px 8px;
+  margin: -12px -8px;
 }
 .lgL {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.5;
   color: var(--bt-t2);
 }
@@ -105,7 +110,7 @@
 .lgOk {
   display: flex;
   gap: 12px;
-  padding: 16px 18px;
+  padding: 16px 20px;
   border-radius: 18px;
   background: rgba(47, 182, 122, 0.12);
   color: var(--bt-t1);
@@ -152,11 +157,17 @@
 }
 @media (max-width: 720px) {
   .lgArt {
-    height: 250px;
+    height: 270px;
+  }
+  .lgn .lgArt::after {
+    height: 18%;
+  }
+  .lgCol img {
+    object-position: 50% 12%;
   }
   .lgCol .c1 {
-    width: 150px;
-    top: 12%;
+    width: 160px;
+    top: 9%;
   }
   .lgCol .c2,
   .lgCol .c3 {
@@ -177,7 +188,7 @@
     align-items: start;
   }
   .lgIn h1 {
-    margin-bottom: 26px;
+    margin-bottom: 28px;
   }
 }
 .lgArt::after {
@@ -193,7 +204,7 @@
 .lgEr {
   display: flex;
   gap: 12px;
-  padding: 16px 18px;
+  padding: 16px 20px;
   border-radius: 18px;
   background: rgba(226, 76, 76, 0.1);
   color: var(--bt-t1);
@@ -216,9 +227,35 @@
 .enlace {
   color: var(--bt-t1);
   font: inherit;
-  font-weight: 700;
-  border-bottom: 1.5px solid var(--bt-gold-ink);
-  padding: 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--bt-gold-ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  // Zona táctil de 44 px sin mover el texto.
+  padding: 12px 8px;
+  margin: -12px -8px;
   background: none;
   cursor: pointer;
+}
+
+// Sin carteles con arte propio: el degradado del matiz y la marca al centro, sin fotos borrosas.
+.lgArt[data-vacio] .lgLg {
+  left: 50%;
+  top: 50%;
+  bottom: auto;
+  translate: -50% -50%;
+}
+@media (max-width: 1100px) {
+  .lgArt[data-vacio] {
+    height: 170px;
+  }
+}
+@media (max-width: 720px) {
+  .lgArt[data-vacio] {
+    height: 130px;
+  }
+  .lgArt[data-vacio] .lgLg {
+    display: block;
+  }
 }

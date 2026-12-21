@@ -21,23 +21,23 @@
 }
 
 .aviso {
-  margin-top: 18px;
+  margin-top: 20px;
 }
 
 .cargando {
-  margin-top: 18px;
+  margin-top: 20px;
   color: var(--bt-t2);
 }
 
 .demo {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   margin-top: 4px;
 }
 
 .demo .fallo {
   color: #b3261e;
-  font-size: 14.5px;
+  font-size: 14px;
 }
 
 :global(html[data-bt-tema='oscuro']) .demo .fallo {
@@ -51,11 +51,11 @@
   font: 600 16px/1 var(--bt-f-u);
   color: var(--bt-t1);
   border-bottom: 1.5px solid var(--bt-gold-ink);
-  padding-bottom: 5px;
+  padding-bottom: 4px;
   transition: gap 0.25s var(--bt-ease);
 }
 .lnk:hover {
-  gap: 14px;
+  gap: 16px;
 }
 .card {
   background: var(--bt-card);
@@ -64,7 +64,7 @@
   padding: 28px;
 }
 .card h2 {
-  font: 800 26px/1 var(--bt-f-d);
+  font: 800 24px/1 var(--bt-f-d);
   font-stretch: 110%;
   letter-spacing: -0.045em;
 }
@@ -74,17 +74,17 @@
     border-radius: 24px;
   }
   .card h2 {
-    font-size: 23px;
+    font-size: 24px;
   }
 }
 .st {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 30px;
-  padding: 0 13px 0 11px;
+  padding: 0 12px 0 12px;
   border-radius: 999px;
-  font: 650 14px/1 var(--bt-f-u);
+  font: 600 14px/1 var(--bt-f-u);
   white-space: nowrap;
 }
 .st > i {
@@ -133,12 +133,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 500 15px/1 var(--bt-f-u);
+  font: 500 16px/1 var(--bt-f-u);
   color: var(--bt-t3);
-  padding: 26px 0 0;
+  padding: 28px 0 0;
 }
 .crumbs a {
+  display: inline-block;
   color: var(--bt-t2);
+  // Zona táctil de 44 px sin mover la miga.
+  padding: 14px 6px;
+  margin: -14px -6px;
 }
 .crumbs a:hover {
   color: var(--bt-t1);
@@ -153,7 +157,7 @@
 }
 .pgTop {
   padding-top: 24px;
-  padding-bottom: 18px;
+  padding-bottom: 20px;
 }
 .pgG {
   display: grid;
@@ -165,52 +169,54 @@
 .pgC {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 .pgId {
   color: var(--bt-t3);
-  font-size: 15px;
+  font-size: 16px;
 }
 .pgM h1 {
-  margin-top: 18px;
-  font: 800 clamp(46px, 5.4vw, 84px)/0.92 var(--bt-f-d);
+  margin-top: 20px;
+  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
   text-wrap: balance;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .pgD {
   margin-top: 16px;
-  font-size: 20px;
+  font-size: 24px;
   color: var(--bt-t2);
 }
 .pgF {
-  margin-top: 30px;
-  padding: 6px 32px;
+  margin-top: 32px;
+  padding: 8px 32px;
 }
 .pgF > div {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
-  gap: 18px;
+  gap: 20px;
   align-items: center;
-  padding: 22px 0;
+  padding: 24px 0;
   border-bottom: 1px dashed var(--bt-line2);
 }
 .pgF > div:last-child {
   border-bottom: 0;
 }
 .pgF dt {
-  font: 600 13px/1.2 var(--bt-f-u);
+  font: 600 14px/1.2 var(--bt-f-u);
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--bt-t3);
 }
 .pgF dd {
   margin: 0;
-  font: 600 19px/1.3 var(--bt-f-u);
+  font: 600 18px/1.3 var(--bt-f-u);
 }
 .pgF dd.big {
-  font: 800 clamp(34px, 3vw, 44px)/1 var(--bt-f-d);
+  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
   font-stretch: 112%;
   letter-spacing: -0.05em;
   font-variant-numeric: tabular-nums;
@@ -219,16 +225,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 .cpv .cvv {
-  font: 600 22px/1.25 var(--bt-f-mono);
+  font: 600 24px/1.25 var(--bt-f-mono);
   letter-spacing: 0.03em;
   word-break: break-all;
 }
 .pgL {
-  margin-top: 26px;
+  margin-top: 28px;
   max-width: 62ch;
   font-size: 18px;
   line-height: 1.55;
@@ -237,13 +243,13 @@
 .pgW {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 16px;
 }
 .spin {
   flex: none;
   width: 22px;
   height: 22px;
-  margin-top: 3px;
+  margin-top: 4px;
   border-radius: 50%;
   border: 3px solid var(--bt-line2);
   border-top-color: var(--bt-gold-ink);
@@ -257,11 +263,11 @@
 .pgE {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 26px;
+  gap: 16px;
+  margin-top: 28px;
   padding: 20px 24px;
   border-radius: 24px;
-  font: 600 17.5px/1.45 var(--bt-f-u);
+  font: 600 18px/1.45 var(--bt-f-u);
 }
 .pgE > span {
   flex: 1;
@@ -287,9 +293,9 @@
 }
 .pgA {
   display: flex;
-  gap: 30px;
+  gap: 32px;
   flex-wrap: wrap;
-  margin-top: 34px;
+  margin-top: 36px;
 }
 .pgS {
   position: sticky;
@@ -298,7 +304,7 @@
   overflow: hidden;
 }
 .pgSv {
-  padding: 34px 28px;
+  padding: 36px 28px;
   background:
     radial-gradient(80% 90% at 80% 10%, rgba(216, 195, 163, 0.22), transparent 65%), #0b0b0d;
 }
@@ -308,7 +314,7 @@
 .pgSn {
   display: grid;
   gap: 4px;
-  padding: 22px 26px 26px;
+  padding: 24px 28px 28px;
 }
 .pgSn b {
   font: 800 24px/1.1 var(--bt-f-d);
@@ -334,10 +340,10 @@
   .pgF > div {
     grid-template-columns: 1fr;
     gap: 8px;
-    padding: 18px 0;
+    padding: 20px 0;
   }
   .cpv .cvv {
-    font-size: 19px;
+    font-size: 18px;
   }
   .pgE {
     flex-wrap: wrap;

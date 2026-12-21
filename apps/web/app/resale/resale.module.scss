@@ -26,7 +26,7 @@
 .buyError {
   margin-top: 8px;
   color: #b3261e;
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
@@ -59,11 +59,11 @@
 .st {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   height: 30px;
-  padding: 0 13px 0 11px;
+  padding: 0 12px 0 12px;
   border-radius: 999px;
-  font: 650 14px/1 var(--bt-f-u);
+  font: 600 14px/1 var(--bt-f-u);
   white-space: nowrap;
 }
 .st > i {
@@ -112,18 +112,22 @@
   font: 800 clamp(24px, 2.2vw, 30px)/1 var(--bt-f-d);
   font-stretch: 110%;
   letter-spacing: -0.045em;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 .crumbs {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 500 15px/1 var(--bt-f-u);
+  font: 500 16px/1 var(--bt-f-u);
   color: var(--bt-t3);
-  padding: 26px 0 0;
+  padding: 28px 0 0;
 }
 .crumbs a {
+  display: inline-block;
   color: var(--bt-t2);
+  // Zona táctil de 44 px sin mover la miga.
+  padding: 14px 6px;
+  margin: -14px -6px;
 }
 .crumbs a:hover {
   color: var(--bt-t1);
@@ -133,7 +137,7 @@
   font-weight: 600;
 }
 .sh.sm {
-  font-size: 22px;
+  font-size: 24px;
   margin-bottom: 16px;
 }
 .rvH {
@@ -142,7 +146,7 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   gap: 40px;
   align-items: center;
-  margin-top: 14px;
+  margin-top: 16px;
   padding: clamp(34px, 5vw, 72px);
   border-radius: 36px;
   color: #fff;
@@ -153,14 +157,16 @@
   box-shadow: 0 44px 80px -44px hsl(var(--ev-h) 80% 24% / 0.6);
 }
 .rvT h1 {
-  font: 800 clamp(48px, 6vw, 92px)/0.92 var(--bt-f-d);
+  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .rvT p {
-  margin-top: 18px;
+  margin-top: 20px;
   max-width: 520px;
-  font-size: 19px;
+  font-size: 18px;
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.8);
 }
@@ -168,7 +174,7 @@
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  margin-top: 30px;
+  margin-top: 32px;
 }
 .rvP {
   display: grid;
@@ -178,7 +184,7 @@
   display: grid;
   grid-template-columns: 56px 1fr;
   grid-template-areas: 'i b' 'i s';
-  column-gap: 18px;
+  column-gap: 20px;
   align-items: center;
   padding: 16px 20px 16px 16px;
   border-radius: 24px;
@@ -195,13 +201,13 @@
 }
 .rvP b {
   grid-area: b;
-  font: 700 18px/1.2 var(--bt-f-u);
+  font: 600 18px/1.2 var(--bt-f-u);
 }
 .rvP span {
   grid-area: s;
-  font-size: 15px;
+  font-size: 16px;
   color: rgba(255, 255, 255, 0.7);
-  margin-top: 3px;
+  margin-top: 4px;
   line-height: 1.35;
 }
 .rvS {
@@ -245,42 +251,42 @@
   align-items: center;
   gap: 8px;
   height: 34px;
-  padding: 0 15px 0 12px;
+  padding: 0 16px 0 12px;
   border-radius: 999px;
   background: rgba(11, 11, 13, 0.62);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #fff;
-  font: 650 14px/1 var(--bt-f-u);
+  font: 600 14px/1 var(--bt-f-u);
 }
 .rlV .ic {
   color: #6ee7b0;
 }
 .rlBd {
-  padding: 24px 26px 26px;
+  padding: 24px 28px 28px;
   display: flex;
   flex-direction: column;
   flex: 1;
 }
 .rlBd h3 {
-  font: 800 28px/1 var(--bt-f-d);
+  font: 800 30px/1 var(--bt-f-d);
   font-stretch: 110%;
   letter-spacing: -0.045em;
 }
 .rlW {
-  margin-top: 9px;
+  margin-top: 8px;
   color: var(--bt-t2);
-  font-size: 15.5px;
+  font-size: 16px;
   line-height: 1.4;
 }
 .rlO {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 8px 12px;
   margin-top: 16px;
-  font-size: 15.5px;
+  font-size: 16px;
   color: var(--bt-t2);
 }
 .rlO b {
@@ -288,13 +294,13 @@
   font-variant-numeric: tabular-nums;
 }
 .rlD {
-  margin: 14px 0 22px;
+  margin: 16px 0 24px;
 }
 .rlD div {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
-  padding: 11px 0;
+  gap: 16px;
+  padding: 12px 0;
   border-bottom: 1px dashed var(--bt-line2);
   font-size: 16px;
 }
@@ -303,7 +309,7 @@
 }
 .rlD dd {
   margin: 0;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .rlD .t {
@@ -312,17 +318,17 @@
   padding-top: 16px;
 }
 .rlD .t dt {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--bt-t1);
 }
 .rlD .t dd {
-  font: 800 32px/1 var(--bt-f-d);
+  font: 800 30px/1 var(--bt-f-d);
   font-stretch: 112%;
   letter-spacing: -0.05em;
 }
 .rlB {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   margin-top: auto;
 }
 .rlB > * {
@@ -332,7 +338,7 @@
   margin-top: 36px;
   display: grid;
   justify-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 68px 24px;
   text-align: center;
   border-radius: 36px;
@@ -347,7 +353,7 @@
   color: var(--bt-champ);
 }
 .vac h2 {
-  font: 800 clamp(30px, 3.2vw, 46px)/1 var(--bt-f-d);
+  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
   font-stretch: 112%;
   letter-spacing: -0.05em;
 }
@@ -356,7 +362,7 @@
   font-size: 18px;
 }
 .vac > a {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .cf {
   margin-top: 56px;
@@ -365,7 +371,7 @@
 .cfL {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  gap: 20px;
 }
 .cfL li {
   display: flex;
@@ -384,10 +390,10 @@
   place-items: center;
   background: var(--bt-ink);
   color: var(--bt-champ);
-  font: 800 19px/1 var(--bt-f-d);
+  font: 800 18px/1 var(--bt-f-d);
 }
 .cfL p {
-  font: 500 17.5px/1.45 var(--bt-f-u);
+  font: 500 18px/1.45 var(--bt-f-u);
   color: var(--bt-t1);
 }
 .cfL.v {
@@ -396,8 +402,8 @@
 .cfL.v li {
   flex-direction: row;
   align-items: flex-start;
-  gap: 18px;
-  padding: 22px 24px;
+  gap: 20px;
+  padding: 24px 24px;
 }
 .cfL.v b {
   flex: none;
@@ -419,21 +425,21 @@
 }
 @media (max-width: 720px) {
   .rvH {
-    padding: 30px 22px;
+    padding: 32px 24px;
     border-radius: 30px;
   }
   .rvT p {
-    font-size: 17px;
+    font-size: 18px;
   }
   .rvA > * {
     flex: 1 1 100%;
   }
   .rvP li {
-    padding: 14px;
+    padding: 16px;
   }
   .rlG {
     display: flex;
-    gap: 14px;
+    gap: 16px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     margin-inline: calc(var(--bt-gut) * -1);
@@ -458,7 +464,7 @@
     border-radius: 30px;
   }
   .cf {
-    padding-bottom: 30px;
+    padding-bottom: 32px;
   }
 }
 .cfL b {

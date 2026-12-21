@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { formatPrice } from '@boletera/ui';
@@ -259,8 +260,17 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                         <li key={e.slug}>
                           <Link href={`/events/${e.slug}`}>
                             {e.image ? (
-                              // eslint-disable-next-line @next/next/no-img-element -- miniatura 1:1 de la imagen del evento
-                              <img src={e.image} alt="" width={64} height={64} loading="lazy" />
+                              // La imagen del evento es un banner apaisado: se recorta a cuadro y la optimiza `next/image`
+                              // al tamaño de la miniatura (antes bajaba el original de ~600 KB para pintarlo a 64 px).
+                              <i className={styles.th}>
+                                <Image
+                                  src={e.image}
+                                  alt=""
+                                  fill
+                                  sizes="64px"
+                                  unoptimized={!e.image.startsWith('/')}
+                                />
+                              </i>
                             ) : null}
                             <span>
                               <b>{e.title}</b>

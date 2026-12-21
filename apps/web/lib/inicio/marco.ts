@@ -31,10 +31,11 @@ export async function cargarMarco(): Promise<MarcoDatos> {
 }
 
 /**
- * Tres carteles con foto para el arte de Entrar: primero los que traen arte propio, luego los que solo tienen la imagen
- * de siempre. Sin eventos devuelve una lista vacía y la pantalla queda con el degradado y la marca.
+ * Hasta tres carteles con foto: primero los que traen arte propio y, salvo con `soloArte`, luego los que solo tienen la
+ * imagen de siempre (un banner apaisado que, recortado a cartel vertical, se ve borroso). Sin eventos devuelve una lista
+ * vacía y la pantalla queda con el degradado y la marca.
  */
-export async function cargarCartelesArte(max = 3): Promise<Cartel[]> {
+export async function cargarCartelesArte(max = 3, soloArte = false): Promise<Cartel[]> {
   const eventos = await intentar<EventoInicio[]>('/discovery/events?limit=40');
   if (!Array.isArray(eventos)) return [];
   const ahora = new Date();
@@ -43,7 +44,19 @@ export async function cargarCartelesArte(max = 3): Promise<Cartel[]> {
   );
   const conArte = unicos.filter((e) => tieneArte(e.artwork));
   const conFoto = unicos.filter((e) => !tieneArte(e.artwork) && (e.bannerImage || e.image));
-  return [...conArte, ...conFoto].slice(0, max).map((e) => cartelDe(e, ahora));
+  // Varios eventos comparten la misma imagen (sala, valor de respaldo): el collage no la repite.
+  const vistas = new Set<string>();
+  const carteles: Cartel[] = [];
+  for (const e of soloArte ? conArte : [...conArte, ...conFoto]) {
+    const c = cartelDe(e, ahora);
+    const huella =
+      c.foto.tipo === 'arte' ? c.foto.arte.id : c.foto.tipo === 'legado' ? c.foto.src : '';
+    if (!huella || vistas.has(huella)) continue;
+    vistas.add(huella);
+    carteles.push(c);
+    if (carteles.length >= max) break;
+  }
+  return carteles;
 }
 
 /**

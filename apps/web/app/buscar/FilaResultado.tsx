@@ -36,7 +36,7 @@ export function FilaResultado({ c }: { c: Cartel }) {
           <em>{c.fecha.hora}</em>
         </span>
         {c.categoria ? <span className={styles.pCat}>{c.categoria}</span> : null}
-        <h3>{c.titulo}</h3>
+        <h3 data-largo={c.titulo.length > 36 ? '' : undefined}>{c.titulo}</h3>
         {c.lugar ? (
           <p>
             <Icono nombre="map-pin" tam={18} className={styles.ic} />
