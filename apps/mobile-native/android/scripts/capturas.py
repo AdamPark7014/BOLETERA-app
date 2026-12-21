@@ -237,18 +237,18 @@ def comprador(p: Pantalla) -> None:
             p.tocar_si_hay("Conciertos este fin de semana")
             p.esperar("Gala en el Foro", t=15)
             p.tocar_si_hay("Gala en el Foro")
-        p.captura("ficha-arriba", ["Elige tu lugar en el mapa", "Ver mapa y elegir", "Elegir boletos"], t=40, extra_espera=1.5)
+        p.captura("ficha-arriba", ["Elegir lugares", "Elige tu lugar", "Elige tu lugar en el mapa", "Ver mapa y elegir", "Elegir boletos"], t=40, extra_espera=1.5)
         # ¿La ficha trae su propia escena 3D? La sonda dice si hay un WebView y si dibuja (si no hay, solo lo anota).
         time.sleep(3)
         sonda_3d(p, "ficha-3d")
         p.bajar(0.5)
-        p.captura("ficha-medio", ["Cómo llegar", "Añadir al calendario", "Taquilla", "reventa", "Elegir boletos"], t=12)
+        p.captura("ficha-medio", ["Mapa completo", "Cómo llegar", "Añadir al calendario", "Taquilla", "reventa", "Elegir boletos"], t=12)
         p.al_final()
-        p.captura("ficha-abajo", ["Cómo llegar", "Añadir al calendario", "reventa", "Taquilla", "Con:"], t=12)
+        p.captura("ficha-abajo", ["Imagen:", "Cómo llegar", "Añadir al calendario", "reventa", "Taquilla", "Con"], t=12)
         p.al_inicio()
 
     with Paso(p, "plano", lambda: (p.atras(), p.atras())):
-        if not p.tocar(["Ver mapa y elegir", "Elegir boletos"], t=15):
+        if not p.tocar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15):
             raise RuntimeError("no encontré cómo abrir el mapa")
         p.captura("plano-2d", ["Acercar el mapa", "Mapa del recinto"], t=60, extra_espera=2)
         # zonas
@@ -325,7 +325,7 @@ def comprador(p: Pantalla) -> None:
         p.volcar()
         if not p.tocar_si_hay("Volver", exacto=True, campo="desc"):
             p.atras()
-        p.captura("volver-a-la-ficha", ["Elegir boletos", "Ver mapa y elegir", "Elige tu lugar en el mapa"], t=15)
+        p.captura("volver-a-la-ficha", ["Elegir lugares", "Elige tu lugar", "Elegir boletos", "Ver mapa y elegir", "Elige tu lugar en el mapa"], t=15)
         p.atras()
 
     with Paso(p, "zona-general", rec):
@@ -399,6 +399,40 @@ def comprador(p: Pantalla) -> None:
         sub("perfil-transferencias", "Transferencias", ["Transferencias"])
         sub("perfil-datos-seguridad", "Datos y seguridad", ["Datos y seguridad"])
         sub("perfil-ajustes", "Ajustes", ["Ajustes"], ymin=0.3)
+
+    # El recinto en 3D DENTRO de la ficha v4 (el toque en «3D» de la tarjeta «Elige tu lugar»). Va al final y aparte: es lo más
+    # pesado de la pantalla y, si el emulador se congela aquí, no se pierde ninguna captura anterior.
+    with Paso(p, "ficha-3d", rec):
+        volver_al_inicio(p, "comprador")
+        pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
+        campos = p.campos()
+        if campos:
+            p.escribir(campos[0], "gala")
+            p.tecla(66)
+        p.esperar(["Gala en el Foro"], t=20, ymin=0.12)
+        p.ocultar_teclado()
+        p.volcar()
+        if not p.tocar_si_hay("Gala en el Foro", ymin=0.12):
+            raise RuntimeError("no encontré «Gala en el Foro»")
+        p.esperar(["Elige tu lugar", "Elegir lugares"], t=40)
+        p.bajar(0.35)
+        p.volcar()
+        if p.tocar_si_hay("3D", exacto=True, ymin=0.2, ymax=0.9):
+            p.esperar_que_no("Preparando el 3D", t=30)
+            ok3d = p.esperar(["Explorar en 3D", "Recentrar el recinto"], t=150, campo="ambos")
+            time.sleep(4)
+            sonda_3d(p, "ficha-3d-inline")
+            png = p.pantallazo()
+            negro = p.negro(png)
+            if not ok3d:
+                p.omitir("ficha-3d-inline", "nunca apareció «Explorar en 3D» ni «Recentrar el recinto»", png)
+            elif negro is not None and negro > 0.93:
+                p.omitir("ficha-3d-inline", f"el lienzo 3D salió NEGRO ({negro:.0%})", png)
+            else:
+                p.guardar("ficha-3d-inline", png)
+        else:
+            p.omitir("ficha-3d-inline", "no vi el segmento «3D» de la tarjeta (¿el evento no trae recinto en 3D?)", p.pantallazo())
+        p.atras()
 
 
 # ---------------------------------------------------------------------------------------------------------------------
