@@ -17,6 +17,9 @@ struct TaquillaAsientosHoja: View {
     /// «Usar N asientos»: los asientos y la zona a la que pertenecen.
     let usar: ([AsientoElegido], String?) -> Void
 
+    /// «Ver el lugar en 3D»: el mismo visor del comprador, con el plano de este evento.
+    @State private var ver3D = false
+
     private var letraGrande: Bool { return Adaptable.esLetraGrande(tamanoLetra) }
 
     var body: some View {
@@ -34,6 +37,9 @@ struct TaquillaAsientosHoja: View {
                         .btRol(BtLetra.body)
                         .foregroundStyle(piel.bt.text2)
                         .fixedSize(horizontal: false, vertical: true)
+                    if modelo.hayPlano, modelo.planoJson != nil {
+                        botonVer3D
+                    }
                     plano(altoContenedor: Double(geo.size.height))
                     if !modelo.asientosElegidos.isEmpty {
                         elegidos
@@ -51,12 +57,27 @@ struct TaquillaAsientosHoja: View {
         .presentationDetents([.large])
         .taquillaHojaAlta()
         .presentationDragIndicator(.visible)
+        .fullScreenCover(isPresented: $ver3D) {
+            EventoMapa3DHoja(
+                eventId: modelo.eventId, titulo: "Elegir asientos", zonaResaltada: modelo.ofertaId,
+                seatMapJson: modelo.planoJson
+            )
+            .taquillaHoja(piel)
+        }
         // Con el plano ya dibujado, se acerca a los asientos de la zona de la venta (la cámara necesita el lienzo medido).
         .task(id: modelo.hayPlano) {
             guard modelo.hayPlano else { return }
             try? await Task.sleep(nanoseconds: 700_000_000)
             modelo.acercarALaZona()
         }
+    }
+
+    /// Para ubicarse antes de elegir: el recinto en 3D (se recorre con el dedo; no vende nada).
+    private var botonVer3D: some View {
+        TaquillaEntregarBoton(titulo: "Ver el lugar en 3D", icono: "ph_eye", tipo: .tonal, alto: 56) {
+            ver3D = true
+        }
+        .accessibilityIdentifier("taquilla.asientos.ver-3d")
     }
 
     /// El alto del plano dentro del desplazamiento: el mismo reparto que usa la ficha del comprador en una columna.

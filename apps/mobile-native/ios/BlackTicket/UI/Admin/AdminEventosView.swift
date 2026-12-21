@@ -472,6 +472,8 @@ struct AdminEventoDetalleView: View {
     @State private var elegida: AdminSeccionEvento = .resumen
     /// «Operación del evento»: venta en vivo, avísame, lista de espera, meta, cupones y exportar.
     @State private var operacionAbierta = false
+    /// «Ver el recinto en 3D»: el mapa del evento en el visor 3D (los asientos vendidos salen marcados).
+    @State private var mapa3DAbierto = false
 
     /// La sede y la ciudad como dos piezas: se juntan con «·» si caben y, si no, una debajo de la otra.
     private var piezasDeLugar: [String] {
@@ -537,6 +539,9 @@ struct AdminEventoDetalleView: View {
         .task { await resumen.cargar(api: api, id: ficha.id) }
         .sheet(isPresented: $operacionAbierta) {
             AdminOperacionEventoHoja(eventoId: ficha.id, titulo: ficha.titulo)
+        }
+        .fullScreenCover(isPresented: $mapa3DAbierto) {
+            EventoMapa3DHoja(eventId: ficha.id, titulo: ficha.titulo)
         }
         .adminEvPresentaEdicion($edicion, alCambiar: {
             alCambiar?()
@@ -684,6 +689,10 @@ struct AdminEventoDetalleView: View {
             BotonBT(titulo: "Operación del evento", estilo: .secundario, icono: "ph_sliders_horizontal") {
                 operacionAbierta = true
             }
+            BotonBT(titulo: "Ver el recinto en 3D", estilo: .secundario, icono: "ph_eye") {
+                mapa3DAbierto = true
+            }
+            .accessibilityIdentifier("admin.evento.ver-3d")
             AdminEvGrupoEvento(rol: sesion.usuario?.role) { (hoja: AdminEvEditarHoja?) in
                 edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: hoja)
             }

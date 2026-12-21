@@ -19,6 +19,8 @@ final class TaquillaAsientosModelo {
     private(set) var mapaUi = MapaUi()
     private(set) var zonasMapa: MapaZonas?
     private(set) var pintura: PinturaMapa?
+    /// El plano tal como llegó del servidor (texto): el visor 3D lo dibuja sin pedirlo otra vez. `nil` si no hay plano.
+    private(set) var planoJson: String?
     /// Los asientos tocados en el plano (todos de la misma zona).
     private(set) var asientosElegidos: [AsientoElegido] = []
     /// La zona con la que se trabaja: la de la venta al abrir, y la que se toque después en el plano.
@@ -98,6 +100,7 @@ final class TaquillaAsientosModelo {
         mapaUi = MapaUi()
         zonasMapa = nil
         pintura = nil
+        planoJson = nil
         asientosElegidos = []
         ofertaId = nil
         enfoque = nil
@@ -121,6 +124,7 @@ final class TaquillaAsientosModelo {
         mapaUi = MapaUi(eventId: nuevo, fase: .cargando)
         zonasMapa = nil
         pintura = nil
+        planoJson = nil
         tareaPlano = Task { [weak self] in
             do {
                 let datos: Data = try await servicio.planoDelEvento(eventId: nuevo)
@@ -134,6 +138,7 @@ final class TaquillaAsientosModelo {
                     self.mapaUi = MapaUi(eventId: nuevo, fase: .listo, mapa: leido.mapa)
                     self.zonasMapa = leido.zonas
                     self.pintura = leido.pintura
+                    self.planoJson = String(data: datos, encoding: .utf8)
                     self.ofertasDelPlano = unidas
                 } else {
                     self.mapaUi = MapaUi(eventId: nuevo, fase: .sinMapa)

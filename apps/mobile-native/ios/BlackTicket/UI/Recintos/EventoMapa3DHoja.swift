@@ -1,0 +1,92 @@
+import SwiftUI
+
+// «Ver en 3D» de un EVENTO: el mismo visor de `UI/Visor3D` que usa el comprador y el recinto, con el mapa del evento y, si el
+// servidor los da, los asientos ya vendidos. La usan la ficha del evento del admin y el plano de asientos de la taquilla.
+//
+// El visor no cobra ni vende: aquí solo se recorre la sala. Si el evento no tiene mapa de asientos, o no se pudo traer, la
+// pantalla lo dice y deja reintentar; nunca queda un lienzo negro sin explicación.
+
+struct EventoMapa3DHoja: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    @Environment(\.api) private var api
+    @StateObject private var control = ControlVisor3D()
+
+    let eventId: String
+    let titulo: String
+    /// Una zona a resaltar al abrir (id de oferta, `zone` o id de sección).
+    var zonaResaltada: String? = nil
+    /// El mapa (`GET inventory/:id/map`) si la pantalla de atrás ya lo bajó: así no se descarga dos veces.
+    var seatMapJson: String? = nil
+
+    private enum Fase {
+        case cargando
+        case listo(DatosVisor3D)
+        case sinMapa
+        case fallo
+    }
+
+    @State private var fase: Fase = .cargando
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TopBarBT(titulo: titulo, subtitulo: "Mapa en 3D", alAtras: { cerrar() })
+            contenido
+        }
+        .background(piel.bt.canvas.ignoresSafeArea())
+        .task { await cargar() }
+    }
+
+    @ViewBuilder
+    private var contenido: some View {
+        switch fase {
+        case .cargando:
+            EstadoCargandoView(texto: "Armando el 3D…").frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .sinMapa:
+            EstadoVacioView(
+                icono: "ph_map_trifold",
+                titulo: "Este evento no tiene mapa en 3D",
+                detalle: "Se vende por zona y cantidad, o el mapa todavía no se publica."
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .fallo:
+            EstadoErrorView(mensaje: "No se pudo traer el mapa en 3D. Revisa tu conexión e inténtalo otra vez.") {
+                Task { await cargar() }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .listo(let datos):
+            Visor3D(datos: datos, control: control, alVerPlano: { cerrar() }, gestos: .siempre)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// Baja el mapa (si no vino ya) y los asientos vendidos. Sin estados de asiento el 3D abre igual.
+    private func cargar() async {
+        fase = .cargando
+        var mapa: String? = seatMapJson
+        if mapa == nil {
+            do {
+                let datos: Data = try await api.get("inventory/\(ApiComprador.segmento(eventId))/map", auth: false)
+                mapa = String(data: datos, encoding: .utf8)
+            } catch {
+                if esCancelacion(error) || Task.isCancelled { return }
+                if let falla = error as? ApiError, falla.codigo == 404 {
+                    fase = .sinMapa
+                } else {
+                    fase = .fallo
+                }
+                return
+            }
+        }
+        guard let mapa, !mapa.isEmpty else {
+            fase = .sinMapa
+            return
+        }
+        var estados: String? = nil
+        if let datos = try? await api.get("3d/events/\(ApiComprador.segmento(eventId))/interactive", auth: false) {
+            estados = String(data: datos, encoding: .utf8)
+        }
+        if Task.isCancelled { return }
+        fase = .listo(DatosVisor3D(seatMapJson: mapa, zonaResaltada: zonaResaltada, interactiveJson: estados))
+    }
+}
