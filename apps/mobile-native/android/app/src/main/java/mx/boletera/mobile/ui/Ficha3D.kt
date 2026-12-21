@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,7 +44,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import mx.boletera.mobile.data.AvisoDeCaida3D
 import mx.boletera.mobile.data.CatalogEvent
+import mx.boletera.mobile.data.SEGUNDOS_MAXIMOS_DE_CARGA_3D
+import mx.boletera.mobile.data.avisoDeCaida3D
+import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.seminegrita
@@ -126,11 +131,20 @@ internal fun MapaConVista3D(
         )
         return
     }
+    // Si el 3D no abre o tarda de más, la ficha pasa sola al plano y lo dice: nunca queda un rectángulo negro esperando.
+    var caida by remember(evento.id) { mutableStateOf<AvisoDeCaida3D?>(null) }
+    var sin3D by remember(evento.id) { mutableStateOf(false) }
+    LaunchedEffect(en3D) { if (en3D) caida = null }
     Box(modifier) {
         if (en3D) {
             Mapa3D(
                 ui = ui, zonas = zonas!!, evento = evento, ofertaElegidaId = ofertaElegidaId, asientosElegidos = asientosElegidos,
                 maxAsientos = maxAsientos, onElegirZona = onElegirZona, onAsientos = onAsientos, onVerPlano = { onEn3D(false) },
+                onCaida = { aviso, codigoFatal ->
+                    if (codigoFatal) sin3D = true
+                    caida = aviso
+                    onEn3D(false)
+                },
                 onEstados3D = onEstados3D, gestos = gestos, pausado = pausado,
                 lateral = acostado && alto == null, botonVolver = botonVolver,
                 modifier = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize(),
@@ -150,9 +164,59 @@ internal fun MapaConVista3D(
             SegmentadoVista(
                 en3D = false,
                 alPlano = {},
-                al3D = { onEn3D(true) },
+                // Un teléfono que ya dijo «no puedo dibujar el 3D» no lo vuelve a intentar a cada toque: se le repite por qué.
+                al3D = { if (sin3D) caida = avisoDeCaida3D("sin-webgl") else onEn3D(true) },
                 modifier = Modifier.align(Alignment.TopStart).padding(Esp.S + Esp.Mini),
             )
+            caida?.let { aviso ->
+                AvisoDeCaida3DTarjeta(
+                    aviso = aviso,
+                    onCerrar = { caida = null },
+                    onReintentar = if (aviso.puedeReintentar) ({ caida = null; onEn3D(true) }) else null,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = Esp.S + Esp.Mini + ALTO_SEGMENTADO_VISTA + Esp.S, start = Esp.M, end = Esp.M),
+                )
+            }
+        }
+    }
+}
+
+/** La razón por la que se volvió al plano, en una tarjeta que se puede cerrar y, si sirve, probar el 3D otra vez. */
+@Composable
+private fun AvisoDeCaida3DTarjeta(
+    aviso: AvisoDeCaida3D,
+    onCerrar: () -> Unit,
+    onReintentar: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(BtRadio.Md)
+    Column(
+        modifier
+            .widthIn(max = 420.dp)
+            .clip(forma)
+            .background(bt.surface2)
+            .border(BorderStroke(1.dp, bt.line), forma)
+            .padding(Esp.M)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+    ) {
+        Text(aviso.titulo, style = BtLetra.BodyStrong.estilo, color = bt.text1)
+        Text(aviso.detalle, style = BtLetra.Callout.estilo, color = bt.text2)
+        Row(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.CenterVertically) {
+            if (onReintentar != null) {
+                Box(
+                    Modifier.heightIn(min = Alto.Toque).clip(RoundedCornerShape(BtRadio.Pill))
+                        .clickable(role = Role.Button, onClick = onReintentar).padding(horizontal = Esp.S),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Probar el 3D", style = BtLetra.BodyStrong.estilo, color = bt.goldText) }
+            }
+            Box(
+                Modifier.heightIn(min = Alto.Toque).clip(RoundedCornerShape(BtRadio.Pill))
+                    .clickable(role = Role.Button, onClick = onCerrar).padding(horizontal = Esp.S),
+                contentAlignment = Alignment.Center,
+            ) { Text("Entendido", style = BtLetra.BodyStrong.estilo, color = bt.text2) }
         }
     }
 }
@@ -168,6 +232,8 @@ private fun Mapa3D(
     onElegirZona: (ZonaMapa) -> Unit,
     onAsientos: (List<AsientoElegido>, ZonaMapa) -> Unit,
     onVerPlano: () -> Unit,
+    /** El 3D no abrió o tardó de más: el aviso y si ya no vale la pena reintentar (el teléfono no puede dibujarlo). */
+    onCaida: (AvisoDeCaida3D, Boolean) -> Unit,
     onEstados3D: suspend () -> String?,
     gestos: GestosVisor3D,
     pausado: Boolean,
@@ -210,6 +276,19 @@ private fun Mapa3D(
             moneda = evento.currency.ifBlank { "MXN" },
             seleccion = eleccionAlAbrir,
         )
+    }
+
+    // Nunca un rectángulo negro: si el visor falla (sin WebGL, memoria, página que no contesta) o no dibuja en pocos segundos,
+    // se pasa solo al plano con una frase clara. El visor tiene su propio tope de 30 s; a la persona le bastan 12.
+    val alCaer = rememberUpdatedState(onCaida)
+    val faseVisor = control.fase
+    LaunchedEffect(faseVisor) {
+        if (faseVisor is FaseVisor3D.Fallo) alCaer.value(avisoDeCaida3D(faseVisor.codigo), faseVisor.codigo == "sin-webgl")
+    }
+    LaunchedEffect(datos != null, control.generacion, pausado) {
+        if (datos == null || pausado) return@LaunchedEffect
+        delay(SEGUNDOS_MAXIMOS_DE_CARGA_3D * 1000L)
+        if (control.fase is FaseVisor3D.Cargando) alCaer.value(avisoDeCaida3D("carga-lenta"), false)
     }
 
     var aviso by remember { mutableStateOf<String?>(null) }

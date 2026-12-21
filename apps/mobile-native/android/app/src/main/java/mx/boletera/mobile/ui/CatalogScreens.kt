@@ -339,8 +339,11 @@ fun EventDetailScreen(
             BarraCompra(
                 // Con letra grande el botón dice «Comprar · $1,339.20» (el resumen de arriba ya trae cuántos boletos).
                 texto = if (cargando) "Apartando…" else if (letraGrande()) "Comprar · " + precio(totalPagar) else textoComprar(cantidad, totalPagar),
-                resumen = (if (porAsiento) resumenDeAsientos(asientos) else FormatoEquipo.boletos(qty)) + " · " + resumenZona(niveles, offer),
-                lineasResumen = if (porAsiento) 4 else 2,
+                // Los asientos exactos (fila y número) ya están en la tarjeta del mapa y en «Tus asientos»; la barra solo dice cuántos
+                // y de qué zona, para no repetir el mismo resumen tres veces.
+                resumen = (if (porAsiento) (if (asientos.size == 1) "1 asiento" else "${asientos.size} asientos") else FormatoEquipo.boletos(qty)) +
+                    " · " + resumenZona(niveles, offer),
+                lineasResumen = 2,
                 lineas = lineasDesglose(offer, cantidad),
                 error = error,
                 habilitado = !cargando && !busy,

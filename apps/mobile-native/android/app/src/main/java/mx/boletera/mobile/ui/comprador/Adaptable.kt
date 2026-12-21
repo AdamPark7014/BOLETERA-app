@@ -3,9 +3,14 @@ package mx.boletera.mobile.ui.comprador
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
@@ -177,6 +182,10 @@ fun anchoDePantallaDp(): Float = LocalConfiguration.current.screenWidthDp.toFloa
 /**
  * Centra el contenido y le pone tope de ancho. Con menos ancho que el tope no cambia nada; con más
  * (tableta, teléfono horizontal) los lados quedan libres y todas las pantallas comparten el mismo margen.
+ *
+ * También deja libre la muesca de la cámara cuando el teléfono está horizontal: `Scaffold` ya respeta las barras del sistema,
+ * pero no el recorte de pantalla, y el texto de la orilla quedaba bajo la cámara. Lo que el `Scaffold` ya consumió no se
+ * duplica, y sin muesca el relleno es cero.
  */
 @Composable
 fun ContenidoCentrado(
@@ -184,7 +193,10 @@ fun ContenidoCentrado(
     maximo: Dp = Adaptable.AnchoContenido,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Box(Modifier.widthIn(max = maximo).fillMaxSize()) { content() }
     }
 }

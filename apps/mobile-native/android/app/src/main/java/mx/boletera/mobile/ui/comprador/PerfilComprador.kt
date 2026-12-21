@@ -189,6 +189,10 @@ fun PerfilCompradorScreen(
                     // Próximas fechas de lo que sigues y avisos de venta (me/follows, me/sale-alerts). No ocupa lugar si no hay nada.
                     SeccionSiguiendo(Modifier.padding(horizontal = margen).padding(top = Esp.L), onAbrirEvento)
                 }
+                item(key = "membresias") {
+                    // Planes que la persona compró y su vigencia (memberships/mine). No ocupa lugar si no tiene ninguno.
+                    SeccionMembresias(Modifier.padding(horizontal = margen).padding(top = Esp.L))
+                }
                 item(key = "cuenta") {
                     val filas = buildList {
                         add(DatosFila("Mis compras", Ph.Receipt, subtitulo = "Recibos, reembolsos y facturas", chevron = true, colorIcono = Acentos.Azul, onClick = onMisCompras))
@@ -262,8 +266,17 @@ fun PerfilCompradorScreen(
                             Spacer(Modifier.width(Esp.S))
                             Text("Cerrar sesión", style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
                         }
+                        Spacer(Modifier.height(Esp.S))
+                        Text(
+                            "Black Ticket · versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            style = Tipo.Etiqueta.copy(fontSize = 12.sp),
+                            color = piel.tintaSuave,
+                            textAlign = TextAlign.Center,
+                        )
                         if (puedeEliminarCuenta) {
-                            Spacer(Modifier.height(Esp.S))
+                            // Borrar la cuenta no se toca por error al ir a «Cerrar sesión»: va aparte, debajo de la versión, con un
+                            // hueco grande y sin icono ni relleno. Sigue a la vista (la tienda lo exige) pero lejos de lo cotidiano.
+                            Spacer(Modifier.height(Esp.XXL))
                             Text(
                                 "Eliminar mi cuenta",
                                 style = Tipo.Secundario,
@@ -275,13 +288,6 @@ fun PerfilCompradorScreen(
                                     .padding(horizontal = Esp.M, vertical = 14.dp),
                             )
                         }
-                        Spacer(Modifier.height(Esp.S))
-                        Text(
-                            "Black Ticket · versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                            style = Tipo.Etiqueta.copy(fontSize = 12.sp),
-                            color = piel.tintaSuave,
-                            textAlign = TextAlign.Center,
-                        )
                     }
                 }
             }
