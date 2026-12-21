@@ -221,6 +221,23 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
     return { service, audit, createIntent, capture, gateways };
   }
 
+  /**
+   * Espera a que `count` conexiones estén bloqueadas esperando un candado (pg_stat_activity). Así las pruebas de carrera
+   * no dependen de un `sleep`: sueltan el candado SOLO cuando el otro lado ya está esperándolo.
+   */
+  async function waitUntilBlocked(count: number, timeoutMs = 10_000) {
+    const t0 = Date.now();
+    for (;;) {
+      const rows = await prisma.$queryRaw<Array<{ n: bigint }>>`
+        SELECT count(*)::bigint AS n FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`;
+      if (Number(rows[0]?.n ?? 0) >= count) return;
+      if (Date.now() - t0 > timeoutMs)
+        throw new Error(`Nadie quedó esperando un candado (${count})`);
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+  }
+
   /** `PaymentService` real sobre la misma base: el que recibe el aviso de pago y emite o manda a devolución. */
   const makePayments = (gateways: unknown, audit?: unknown) =>
     new PaymentService(
@@ -457,6 +474,26 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
     });
     const after = await prisma.seatHold.findUniqueOrThrow({ where: { id: s.holdIds[0] } });
     expect(after).toMatchObject({ status: 'ACTIVE', orderId: first.id });
+  });
+
+  it('taquilla: si crear el intent falla, la orden falla y suelta el reclamo (el cajero puede volver a vender los lugares)', async () => {
+    const cash = getProvider('cash', 'TAQUILLA' as never);
+    const spy = jest
+      .spyOn(cash as unknown as { createIntent: () => Promise<never> }, 'createIntent')
+      .mockRejectedValueOnce(new Error('proveedor caído'));
+    try {
+      const s = await seed(1);
+      const { service } = makeService();
+      const err = await create(service, counter(s, key('k-sync-fail-1'))).catch((e) => e);
+      expect(String(err)).toContain('proveedor caído');
+      expect((await prisma.order.findFirstOrThrow({ where: { eventId: s.event.id } })).status).toBe(
+        'FAILED'
+      );
+      const again = await create(service, counter(s, key('k-sync-fail-2')));
+      expect(again.status).toBe('COMPLETED');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('orden CANCELLED o vencida: sus holds, si siguen vivos, se pueden reclamar de nuevo', async () => {
@@ -896,7 +933,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
           paying = makePayments(gateways)
             .completeOrder(first.id, `ci-${first.id}`, { amount: 117.4, currency: 'MXN' })
             .catch((e) => e);
-          await new Promise((resolve) => setTimeout(resolve, 700));
+          await waitUntilBlocked(1);
         },
         { timeout: 20_000 }
       );
@@ -931,7 +968,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
           paying = makePayments(gateways)
             .completeOrder(first.id, `ci-${first.id}`, { amount: 117.4, currency: 'MXN' })
             .catch((e) => e);
-          await new Promise((resolve) => setTimeout(resolve, 700));
+          await waitUntilBlocked(1);
         },
         { timeout: 20_000 }
       );
@@ -943,6 +980,51 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
         (await prisma.seatHold.findUniqueOrThrow({ where: { id: s.holdIds[0] } })).status
       ).toBe('ACTIVE');
       expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(0);
+    });
+
+    it('admisión general: dos liquidaciones simultáneas de la misma oferta se reparten boletos distintos (no se quitan el boleto)', async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const s = await seed(2);
+        const { service, gateways } = makeService();
+        const a = await create(
+          service,
+          online(s, key(`k-ga-${round}-a`), { holdIds: [s.holdIds[0]] })
+        );
+        const b = await create(
+          service,
+          online(s, key(`k-ga-${round}-b`), { holdIds: [s.holdIds[1]] })
+        );
+        const payments = makePayments(gateways);
+        const settle = (id: string) =>
+          payments
+            .completeOrder(id, `ci-${id}`, { amount: 117.4, currency: 'MXN' })
+            .catch((e) => e);
+
+        let settling!: Promise<unknown[]>;
+        await prisma.$transaction(
+          async (tx) => {
+            // Los dos avisos de pago llegan juntos: ambos esperan el mismo candado y arrancan a la vez al soltarse.
+            await tx.$queryRaw`SELECT id FROM "SeatHold" WHERE id IN (${s.holdIds[0]}, ${s.holdIds[1]}) ORDER BY id FOR UPDATE`;
+            settling = Promise.all([settle(a.id), settle(b.id)]);
+            await waitUntilBlocked(2);
+          },
+          { timeout: 20_000 }
+        );
+        await settling;
+
+        const orders = await prisma.order.findMany({ where: { id: { in: [a.id, b.id] } } });
+        expect(orders.map((o) => o.status)).toEqual(['COMPLETED', 'COMPLETED']);
+        // Un boleto SOLD por orden, y distintos: ninguna quedó pagada sin boleto.
+        for (const id of [a.id, b.id]) {
+          const mine = await prisma.ticket.count({
+            where: { status: 'SOLD', orderItem: { orderId: id } },
+          });
+          expect(mine).toBe(1);
+        }
+        expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(
+          2
+        );
+      }
     });
 
     it('un SEGUNDO cobro distinto a una orden que ya espera devolución deja su propio rastro; el mismo cobro repetido no', async () => {
@@ -1046,16 +1128,38 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
             : { success: false, errorCode: 'AWAITING_CONFIRMATION' }
       );
       const payments = makePayments(gateways);
-      // La orden NUEVA (viva) paga: se concilia en la primera corrida aunque haya 25 ventas viejas esperando.
-      await payments.reconcileCentumPay(500);
-      expect((await prisma.order.findUniqueOrThrow({ where: { id: second.id } })).status).toBe(
-        'COMPLETED'
-      );
-      // La reemplazada pagó al final de la fila de 25: con lotes de 10 que rotan, la ve en la tercera corrida.
-      for (let run = 0; run < 3; run += 1) await payments.reconcileCentumPay(500);
-      expect((await prisma.order.findUniqueOrThrow({ where: { id: first.id } })).status).toBe(
-        'PENDING_REFUND'
-      );
+      // 12 ventas normales sin pagar, más viejas que la de la orden nueva: con `createdAt asc` y un lote chico llenaban
+      // la consulta siempre y el pago de la orden nueva nunca se veía.
+      for (let i = 0; i < 12; i += 1) {
+        await prisma.paymentIntent.create({
+          data: {
+            orderId: `hcl-fill-order-n${i}`,
+            provider: 'CENTUMPAY',
+            externalId: `hcl-fill-${RUN}-n${i}`,
+            amount: '1.00',
+            currency: 'MXN',
+            status: 'PENDING',
+            createdAt: new Date(Date.now() - 3_600_000),
+            updatedAt: new Date(Date.now() - 3_600_000),
+            metadata: { gatewayAccountId: 'acc-prueba' },
+          },
+        });
+      }
+      // Lote chico (5) para que el relleno no quepa en una corrida: tienen que ROTAR y llegar a las dos.
+      let runs = 0;
+      const status = async (id: string) =>
+        (await prisma.order.findUniqueOrThrow({ where: { id } })).status;
+      while (
+        runs < 60 &&
+        !(
+          (await status(second.id)) === 'COMPLETED' && (await status(first.id)) === 'PENDING_REFUND'
+        )
+      ) {
+        await payments.reconcileCentumPay(5);
+        runs += 1;
+      }
+      expect(await status(second.id)).toBe('COMPLETED');
+      expect(await status(first.id)).toBe('PENDING_REFUND');
     });
 
     it('la llamada a la pasarela de la primera sigue en curso (sin externalId, recién creada): NO se reemplaza', async () => {
@@ -1248,6 +1352,9 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       expect(totalCode(err)).toBe('ORDER_TOTAL_CHANGED');
       expect(err.getResponse()).toMatchObject({ expectedTotal: 234.8, total: 274.8 });
       expect(JSON.stringify(err.getResponse())).not.toContain('accessToken');
+      // Y NO rotó la credencial de la orden ajena a medias (rotar y tirar el token mataba el enlace del correo).
+      const row = await prisma.order.findFirstOrThrow({ where: { eventId: s.event.id } });
+      expect(row.accessTokenPrevHash).toBeNull();
     });
 
     it('un total menor que el aprobado no pide confirmación: nunca paga más', async () => {

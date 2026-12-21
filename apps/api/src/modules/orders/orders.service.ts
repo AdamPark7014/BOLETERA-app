@@ -1032,21 +1032,32 @@ export class OrdersService {
         // Sin referencia ni enlace no hubo cobro posible: la orden falla (libera el reclamo) en lugar de quedar PENDING
         // con el apartado extendido 12-24 h y sin nada que pagar. Solo si sigue PENDING (no revive una reemplazada).
         const shortHold = new Date(Date.now() + 15 * 60_000);
-        await this.prisma.$transaction([
-          this.prisma.order.updateMany({
-            where: { id: order.id, status: OrderStatus.PENDING },
-            data: { status: OrderStatus.FAILED },
-          }),
-          this.prisma.paymentIntent.update({
-            where: { id: intentRow.id },
-            data: { status: PaymentStatus.FAILED },
-          }),
-          // El apartado se había extendido hasta la fecha límite de pago: se acorta al de siempre.
-          this.prisma.seatHold.updateMany({
-            where: { id: { in: holdIds }, status: HoldStatus.ACTIVE, expiresAt: { gt: shortHold } },
-            data: { expiresAt: shortHold },
-          }),
-        ]);
+        await this.prisma
+          .$transaction([
+            this.prisma.order.updateMany({
+              where: { id: order.id, status: OrderStatus.PENDING },
+              data: { status: OrderStatus.FAILED },
+            }),
+            this.prisma.paymentIntent.update({
+              where: { id: intentRow.id },
+              data: { status: PaymentStatus.FAILED },
+            }),
+            // El apartado se había extendido hasta la fecha límite de pago: se acorta al de siempre.
+            this.prisma.seatHold.updateMany({
+              where: {
+                id: { in: holdIds },
+                status: HoldStatus.ACTIVE,
+                expiresAt: { gt: shortHold },
+              },
+              data: { expiresAt: shortHold },
+            }),
+          ])
+          // Si la limpieza también falla, el error que se informa sigue siendo el de la pasarela (el que sirve para actuar).
+          .catch((cleanup: unknown) =>
+            this.logger.error(
+              `No se pudo cerrar la orden ${order.publicId} tras fallar Banorte: ${cleanup instanceof Error ? cleanup.message : cleanup}`
+            )
+          );
         throw e;
       }
 
@@ -1099,21 +1110,47 @@ export class OrdersService {
       };
     }
 
-    const intent = await provider.createIntent({
-      amount: totalAmount,
-      currency: event.currency,
-      orderId: order.id,
-      channel: channelType,
-      buyerEmail: dto.buyerEmail,
-      buyerName,
-      paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO' | 'CASH',
-      metadata: {
-        publicId: order.publicId,
-        ...(intentRow.installments != null ? { installments: String(intentRow.installments) } : {}),
-      },
-      idempotencyKey,
-      installments: intentRow.installments ?? undefined,
-    });
+    let intent: Awaited<ReturnType<typeof provider.createIntent>>;
+    try {
+      intent = await provider.createIntent({
+        amount: totalAmount,
+        currency: event.currency,
+        orderId: order.id,
+        channel: channelType,
+        buyerEmail: dto.buyerEmail,
+        buyerName,
+        paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO' | 'CASH',
+        metadata: {
+          publicId: order.publicId,
+          ...(intentRow.installments != null
+            ? { installments: String(intentRow.installments) }
+            : {}),
+        },
+        idempotencyKey,
+        installments: intentRow.installments ?? undefined,
+      });
+    } catch (e) {
+      // Crear el intent no mueve dinero: si falla, la orden falla y suelta el reclamo (si no, el cajero quedaba sin poder
+      // volver a vender esos lugares hasta que venciera el apartado). Una excepción al CAPTURAR sí es incierta (el dinero
+      // pudo moverse) y se deja como estaba: la orden sigue PENDING y el reclamo protege los lugares.
+      await this.prisma
+        .$transaction([
+          this.prisma.order.updateMany({
+            where: { id: order.id, status: OrderStatus.PENDING },
+            data: { status: OrderStatus.FAILED },
+          }),
+          this.prisma.paymentIntent.update({
+            where: { id: intentRow.id },
+            data: { status: PaymentStatus.FAILED },
+          }),
+        ])
+        .catch((cleanup: unknown) =>
+          this.logger.error(
+            `No se pudo cerrar la orden ${order.publicId} tras fallar el intent: ${cleanup instanceof Error ? cleanup.message : cleanup}`
+          )
+        );
+      throw e;
+    }
 
     const capture = await provider.capture(intent.intentId, intent.externalId);
     if (!capture.success) {
@@ -1136,6 +1173,14 @@ export class OrdersService {
     try {
       await this.prisma.$transaction(
         async (tx) => {
+          // Candado de los lugares por id (el mismo orden que `claimHolds` y `completeOrder`) antes de convertirlos uno
+          // por uno: en otro orden, esta liquidación con el dinero ya capturado podía interbloquearse con otra orden que
+          // reclama lugares en común y quedar «cobrado sin boleto».
+          if (holdIds.length) {
+            await tx.$queryRaw`SELECT id FROM "SeatHold" WHERE id IN (${Prisma.join(
+              [...holdIds].sort()
+            )}) ORDER BY id FOR UPDATE`;
+          }
           const payment = await tx.payment.create({
             data: {
               gateway: providerGateway,
@@ -1431,7 +1476,7 @@ export class OrdersService {
     order: ReplayableOrder,
     dto: ResumeRequest,
     // La llave repetida exige la MISMA compra; el 409 de lugares ocupados solo exige que sea SU orden en curso.
-    opts: { sameHolds: boolean } = { sameHolds: true }
+    opts: { sameHolds: boolean; checkExpectedTotal?: boolean } = { sameHolds: true }
   ) {
     if (!dto.actorUserId && !dto.guestSessionId) return null; // sin nada con qué probarlo, ni se consulta
     if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.COMPLETED) return null;
@@ -1442,6 +1487,21 @@ export class OrdersService {
     const orderHoldIds = holdIdsOfIntents(intents);
     if (opts.sameHolds && !sameHoldSet(orderHoldIds, requestedHoldIds(dto))) return null;
     if (!(await this.isSameBuyer(order, orderHoldIds, dto))) return null;
+
+    // Retomar una orden PENDING cobraría SU total: si es mayor al que el comprador aprobó en pantalla se le pide que lo
+    // confirme. Va DESPUÉS de comprobar que es el dueño (a un tercero no se le dice el total ajeno) y ANTES de rotar la
+    // credencial (rotar y tirar el token mataría el enlace del correo con la referencia).
+    if (
+      opts.checkExpectedTotal &&
+      order.status === OrderStatus.PENDING &&
+      totalExceedsExpected(roundMoney(Number(order.totalAmount)), dto.expectedTotal)
+    ) {
+      throw orderTotalChanged(
+        roundMoney(dto.expectedTotal!),
+        roundMoney(Number(order.totalAmount)),
+        String(order.currency)
+      );
+    }
 
     const { accessToken } = await this.mintShareLink(order.id);
     const full = await this.prisma.order.findUnique({
@@ -1633,16 +1693,10 @@ export class OrdersService {
   private async conflictForHolds(rivalOrderId: string, dto: ResumeRequest) {
     if (!dto.actorUserId && !dto.guestSessionId) return holdsInAnotherOrder();
     const rival = await this.prisma.order.findUnique({ where: { id: rivalOrderId } });
-    const resumed = rival ? await this.resumeForBuyer(rival, dto, { sameHolds: false }) : null;
+    const resumed = rival
+      ? await this.resumeForBuyer(rival, dto, { sameHolds: false, checkExpectedTotal: true })
+      : null;
     if (!resumed) return holdsInAnotherOrder();
-    // Retomar esa orden cobraría SU total: si es mayor al que el comprador aprobó en pantalla, antes se le pide que lo confirme.
-    if (rival && totalExceedsExpected(roundMoney(Number(rival.totalAmount)), dto.expectedTotal)) {
-      return orderTotalChanged(
-        roundMoney(dto.expectedTotal!),
-        roundMoney(Number(rival.totalAmount)),
-        String(rival.currency)
-      );
-    }
     return holdsInAnotherOrder({
       publicId: resumed.publicId,
       status: resumed.status,
