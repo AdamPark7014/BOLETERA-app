@@ -114,6 +114,11 @@ type AvailabilitySnapshot = {
   activeHolds: number;
 };
 
+/** El asiento lo tiene alguien más: «Mejores lugares» puede probar con otro; quien lo eligió a mano, no. */
+class SeatTakenException extends ConflictException {}
+/** Veces que «Mejores lugares» prueba con otros asientos cuando alguien se adelanta. */
+const BEST_SEATS_ATTEMPTS = 6;
+
 const seatLockKey = (eventId: string, seatId: string) => `hold:${eventId}:${seatId}`;
 const holdMetaKey = (holdId: string) => `hold:meta:${holdId}`;
 const sessionBudgetKey = (eventId: string, sessionId: string) =>
@@ -664,7 +669,7 @@ export class InventoryService {
           continue;
         }
         if (outcome === 'TAKEN') {
-          throw new ConflictException(`Seat ${seatId} held by another user`);
+          throw new SeatTakenException(`Seat ${seatId} held by another user`);
         }
         // UNAVAILABLE — decisión explícita, ya no un `if` silencioso.
         if (this.requireRedis()) {
@@ -699,7 +704,7 @@ export class InventoryService {
                )
                  AND status = 'AVAILABLE'::"TicketStatus"
               RETURNING id, "offerId"`;
-            if (!claimed.length) throw new ConflictException(`Seat ${seatId} not available`);
+            if (!claimed.length) throw new SeatTakenException(`Seat ${seatId} not available`);
             // La zona la decide el asiento, no el request: con un offerId ajeno
             // se cobraba un asiento caro al precio de una zona barata.
             if (dto.offerId && dto.offerId !== claimed[0].offerId) {
@@ -886,7 +891,10 @@ export class InventoryService {
       available: t.status === TicketStatus.AVAILABLE && (!dto.accessible || !!t.seat?.accessible),
     }));
     const focal = stageFocalPoint(await this.stageOf(dto.eventId));
-    const taken = new Set<string>();
+    const taken = await this.lockedSeats(
+      dto.eventId,
+      candidates.filter((c) => c.available).map((c) => c.seatId)
+    );
     const options: Array<{
       seatIds: string[];
       seats: Array<{
@@ -977,37 +985,57 @@ export class InventoryService {
 
     if (freeSeated >= quantity) {
       const focal = stageFocalPoint(await this.stageOf(dto.eventId));
-      const pick = pickBestSeats(
-        seated.map((t) => ({
-          ticketId: t.id,
-          seatId: t.seatId!,
-          section: t.section,
-          row: t.row,
-          seatNumber: t.seatNumber,
-          x: t.seat?.x ?? null,
-          y: t.seat?.y ?? null,
-          viewQuality: t.seat?.viewQuality ?? null,
-          available: t.status === TicketStatus.AVAILABLE,
-        })),
-        quantity,
-        focal,
-        { contiguous: dto.contiguous }
+      // Un asiento puede seguir AVAILABLE en la base y tener ya candado de otra persona: elegirlo daba 409 una y
+      // otra vez con el mismo asiento hasta que vencía el candado.
+      const taken = await this.lockedSeats(
+        dto.eventId,
+        seated.filter((t) => t.status === TicketStatus.AVAILABLE).map((t) => t.seatId!)
       );
+      const choose = () =>
+        pickBestSeats(
+          seated.map((t) => ({
+            ticketId: t.id,
+            seatId: t.seatId!,
+            section: t.section,
+            row: t.row,
+            seatNumber: t.seatNumber,
+            x: t.seat?.x ?? null,
+            y: t.seat?.y ?? null,
+            viewQuality: t.seat?.viewQuality ?? null,
+            available: t.status === TicketStatus.AVAILABLE && !taken.has(t.seatId!),
+          })),
+          quantity,
+          focal,
+          { contiguous: dto.contiguous }
+        );
+      let pick = choose();
       if (!pick) throw new BadRequestException('Not enough tickets available');
+      let result: HoldCreateResult;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          result = await this.createHold({
+            eventId: dto.eventId,
+            seatIds: pick.seats.map((t) => t.seatId),
+            offerId: dto.offerId,
+            sessionId: dto.sessionId,
+            userId: dto.userId,
+            channel: dto.channel,
+            cashierId: dto.cashierId,
+            skipSessionLimit: dto.skipSessionLimit,
+            idempotencyKey: dto.idempotencyKey,
+            accessCode: dto.accessCode,
+          });
+          break;
+        } catch (error) {
+          if (!(error instanceof SeatTakenException) || attempt >= BEST_SEATS_ATTEMPTS) throw error;
+          // Alguien se adelantó: se descartan esos lugares y se prueba con los siguientes mejores.
+          pick.seats.forEach((t) => taken.add(t.seatId));
+          const next = choose();
+          if (!next) throw error;
+          pick = next;
+        }
+      }
       const picked = pick.seats;
-      const seatIds = picked.map((t) => t.seatId);
-      const result = await this.createHold({
-        eventId: dto.eventId,
-        seatIds,
-        offerId: dto.offerId,
-        sessionId: dto.sessionId,
-        userId: dto.userId,
-        channel: dto.channel,
-        cashierId: dto.cashierId,
-        skipSessionLimit: dto.skipSessionLimit,
-        idempotencyKey: dto.idempotencyKey,
-        accessCode: dto.accessCode,
-      });
       return {
         ...result,
         seats: picked.map((t) => ({
@@ -1048,6 +1076,12 @@ export class InventoryService {
       seats: [],
       mode: 'GA' as const,
     };
+  }
+
+  /** Asientos con candado vigente de otra compra, aunque la base todavía los dé por libres. */
+  private async lockedSeats(eventId: string, seatIds: string[]): Promise<Set<string>> {
+    const locked = await this.redis.existingKeys(seatIds.map((id) => seatLockKey(eventId, id)));
+    return new Set(seatIds.filter((id) => locked.has(seatLockKey(eventId, id))));
   }
 
   /** Escenario del plano publicado del evento (para el punto focal del «mejor lugar»). */

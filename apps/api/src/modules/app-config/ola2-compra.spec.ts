@@ -14,13 +14,17 @@ describe('Mejor lugar: propuesta sin apartar', () => {
     seat: { x: n * 10, y: row === 'A' ? 10 : 20, viewQuality: null, accessible: false },
     ...over,
   });
-  function build(tickets: unknown[], offer: unknown = { id: 'o1' }) {
+  function build(tickets: unknown[], offer: unknown = { id: 'o1' }, locked: string[] = []) {
     const prisma = {
       offer: { findFirst: jest.fn().mockResolvedValue(offer) },
       ticket: { findMany: jest.fn().mockResolvedValue(tickets) },
     };
     const svc = Object.create(InventoryService.prototype) as InventoryService;
-    Object.assign(svc, { prisma });
+    const redis = {
+      existingKeys: async (keys: string[]) =>
+        new Set(keys.filter((k) => locked.some((id) => k.endsWith(`:${id}`)))),
+    };
+    Object.assign(svc, { prisma, redis });
     (svc as unknown as { stageOf: () => Promise<null> }).stageOf = async () => null;
     return { svc, prisma };
   }
@@ -36,6 +40,16 @@ describe('Mejor lugar: propuesta sin apartar', () => {
     expect(r.options[0].together).toBe(true);
     expect(r.options[0].label).toContain('Fila');
     expect(Object.keys(prisma)).not.toContain('seatHold');
+  });
+
+  it('no propone un asiento que otra compra tiene con candado', async () => {
+    const tickets = [1, 2, 3, 4].map((n) => seat('A', n));
+    const r = await build(tickets, { id: 'o1' }, ['s-A2']).svc.proposeBestSeats({
+      eventId: 'e',
+      offerId: 'o1',
+      quantity: 1,
+    });
+    expect(r.options.flatMap((o) => o.seatIds)).not.toContain('s-A2');
   });
 
   it('con «accesible» solo propone butacas accesibles', async () => {

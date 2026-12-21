@@ -178,6 +178,18 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
+  /** De las claves pedidas, las que existen. Sin Redis devuelve vacío: decide el CAS de la base. */
+  async existingKeys(keys: string[]): Promise<Set<string>> {
+    if (!keys.length || !this.client.isReady) return new Set();
+    try {
+      const values = await this.client.mGet(keys);
+      return new Set(keys.filter((_, i) => values[i] != null));
+    } catch (error) {
+      this.logError(error as Error);
+      return new Set();
+    }
+  }
+
   /** SET key value EX ttl — raw string (payment idempotency blobs, etc.). */
   async setEx(key: string, value: string, ttlSeconds: number): Promise<boolean> {
     if (!this.client.isReady) return false;

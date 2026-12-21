@@ -943,6 +943,8 @@ export class OrdersService {
       return {
         ...full,
         accessToken,
+        // Igual que CentumPay: sin esto, quien paga como invitado no veía su QR en el mismo navegador.
+        deviceToken: issueDeviceToken(order.id).deviceToken,
         paymentAction: {
           gateway: 'BANORTE',
           intentId: intent.intentId,
