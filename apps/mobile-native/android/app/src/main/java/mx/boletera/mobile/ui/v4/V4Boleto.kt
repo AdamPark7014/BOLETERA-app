@@ -661,7 +661,7 @@ private fun V4BoletoInactivo(evento: WalletEvent, boleto: WalletTicket, lado: Dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun V4CeldasDelBoleto(boleto: WalletTicket) {
+private fun V4CeldasDelBoleto(boleto: WalletTicket, apretadas: Boolean = false) {
     val celdas = remember(boleto) { celdasBoleto(boleto.section, boleto.row, boleto.seatNumber, boleto.gate, boleto.buyerType) }
     val celda: @Composable (Pair<String, String>, Modifier) -> Unit = { (etiqueta, valor), m ->
         Column(m.semantics(mergeDescendants = true) { }) {
@@ -669,8 +669,8 @@ private fun V4CeldasDelBoleto(boleto: WalletTicket) {
             Text(valor, color = Color.White, style = V4Letra.FigM, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
-    if (letraGrande()) {
-        // Con letra grande las celdas bajan a otro renglón en vez de apretarse y cortarse.
+    if (letraGrande() || apretadas) {
+        // Con letra grande (o en la columna angosta del teléfono acostado) las celdas bajan a otro renglón en vez de apretarse y cortarse.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             celdas.forEach { celda(it, Modifier) }
         }
@@ -1088,7 +1088,8 @@ private fun V4BoletoAcostado(
                         titulo = evento.title,
                         modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp).aspectRatio(1.35f).clip(RoundedCornerShape(V4Dim.RMd)),
                         arte = arte,
-                        uso = UsoArte.CARTEL,
+                        // El cartel con el título horneado repetiría el nombre que va debajo: la variante de tarjeta va sin letras.
+                        uso = UsoArte.TARJETA,
                         anchoPx = 480,
                         tituloDeRespaldo = false,
                     )
@@ -1110,11 +1111,14 @@ private fun V4BoletoAcostado(
                             V4SaltoDeBoleto(V4Gl.CaretRight, "Boleto siguiente", indice < boletos.lastIndex) { indice += 1 }
                         }
                     }
-                    V4CeldasDelBoleto(actual)
+                    V4CeldasDelBoleto(actual, apretadas = true)
                     V4TitularDelBoleto(titular, cambiarTitular)
-                    V4AccionEnTarjeta("Transferir", V4Gl.PaperPlaneTiltFill, vigente) { onTransferir(actual) }
-                    V4AccionEnTarjeta("Poner en reventa", V4Gl.TagFill, vigente) { onVender(actual) }
-                    V4AccionEnTarjeta("Más", V4Gl.DotsThree, true, onMas)
+                    // Las tres acciones juntas en un renglón (icono arriba, texto abajo): caben sin desplazar la columna.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        V4AccionEnTarjeta("Transferir", V4Gl.PaperPlaneTiltFill, vigente, Modifier.weight(1f)) { onTransferir(actual) }
+                        V4AccionEnTarjeta("Poner en reventa", V4Gl.TagFill, vigente, Modifier.weight(1f)) { onVender(actual) }
+                        V4AccionEnTarjeta("Más", V4Gl.DotsThree, true, Modifier.weight(1f), onMas)
+                    }
                 }
             }
             // Lo demás del boleto (puerta, tipo, códigos y la franja del show) queda debajo de la tarjeta, sin quitarse.
@@ -1227,22 +1231,21 @@ private fun V4OtrasAccionesDelBoleto(opciones: List<OpcionDeBoleto>, repartir: (
 
 /** Una acción en la tarjeta negra (teléfono acostado): contorno claro, glifo y texto. Apagada baja a 40 %. */
 @Composable
-private fun V4AccionEnTarjeta(texto: String, glifo: Int, activa: Boolean, onClick: () -> Unit) {
+private fun V4AccionEnTarjeta(texto: String, glifo: Int, activa: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val forma = RoundedCornerShape(V4Dim.RMd)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 44.dp)
+    Column(
+        modifier
+            .heightIn(min = 60.dp)
             .alpha(if (activa) 1f else 0.4f)
             .clip(forma)
             .border(1.dp, Color.White.copy(alpha = 0.24f), forma)
             .clickable(enabled = activa, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         V4Icono(glifo, Color.White, tam = 20.dp)
-        Text(texto, color = Color.White, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(texto, color = Color.White, style = V4Letra.Tab, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -186,6 +186,9 @@ private fun V4HeroBoleto(
     val tinte = LocalV4Tinte.current
     val forma = RoundedCornerShape(V4Dim.RXl)
     val modo = remember(arte, imagen) { V4InicioBoletoLogica.modoDeImagen(arte, imagen) }
+    // Teléfono acostado: el alto es poco; la tarjeta entera (con «Abrir QR») tiene que caber sin desplazar la columna.
+    val compacto = v4Forma() == V4Forma.TELEFONO_H
+    val altoMinimo = if (compacto) 112.dp else 224.dp
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val anchoTarjeta = maxWidth
@@ -209,7 +212,7 @@ private fun V4HeroBoleto(
             ) {
                 // Arriba: foto y título, según el arte que haya. Los cuatro arreglos dejan el título fuera de cualquier cara.
                 when (modo) {
-                    V4ModoDeImagen.RETRATO -> Box(Modifier.fillMaxWidth().heightIn(min = 224.dp)) {
+                    V4ModoDeImagen.RETRATO -> Box(Modifier.fillMaxWidth().heightIn(min = altoMinimo)) {
                         Box(Modifier.matchParentSize()) {
                             Box(
                                 Modifier
@@ -236,9 +239,9 @@ private fun V4HeroBoleto(
                     }
 
                     V4ModoDeImagen.CARTEL, V4ModoDeImagen.TILE -> {
-                        val lado = if (modo == V4ModoDeImagen.CARTEL) 92.dp else 88.dp
+                        val lado = if (compacto) 64.dp else if (modo == V4ModoDeImagen.CARTEL) 92.dp else 88.dp
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 224.dp).padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp),
+                            Modifier.fillMaxWidth().heightIn(min = altoMinimo).padding(start = 20.dp, top = if (compacto) 14.dp else 20.dp, end = 20.dp, bottom = if (compacto) 8.dp else 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             if (modo == V4ModoDeImagen.CARTEL) {
@@ -246,14 +249,14 @@ private fun V4HeroBoleto(
                                 V4ImagenEvento(
                                     url = imagen,
                                     titulo = p.titulo,
-                                    modifier = Modifier.size(92.dp, 123.dp).clip(formaCartel).border(1.dp, Color.White.copy(alpha = 0.16f), formaCartel),
+                                    modifier = Modifier.size(if (compacto) 64.dp else 92.dp, if (compacto) 86.dp else 123.dp).clip(formaCartel).border(1.dp, Color.White.copy(alpha = 0.16f), formaCartel),
                                     arte = arte,
                                     uso = UsoArte.CARTEL,
                                     anchoPx = 360,
                                     tituloDeRespaldo = false,
                                 )
                             } else {
-                                V4IconoCategoria(categoria, tam = 88.dp)
+                                V4IconoCategoria(categoria, tam = lado)
                             }
                             Box(Modifier.weight(1f)) {
                                 V4TextosDelHero(p, momento, anchoTarjeta - 40.dp - 16.dp - lado)
@@ -289,7 +292,7 @@ private fun V4HeroBoleto(
 
                 // Renglón perforado: dos muescas (del color de la pantalla) y una línea punteada champaña.
                 val fondo = c.bg
-                Canvas(Modifier.fillMaxWidth().padding(top = 14.dp).height(22.dp)) {
+                Canvas(Modifier.fillMaxWidth().padding(top = if (compacto) 6.dp else 14.dp).height(22.dp)) {
                     val y = size.height / 2f
                     drawLine(
                         color = V4Oro.C300.copy(alpha = 0.45f),
@@ -303,11 +306,11 @@ private fun V4HeroBoleto(
                 }
 
                 // Abajo: cuántos boletos y dónde, y «Abrir QR» (al lado antes del día; a todo lo ancho hoy y en curso).
-                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (compacto) 2.dp else 8.dp, bottom = if (compacto) 12.dp else 18.dp)) {
                     if (momento == V4Momento.ANTES) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.weight(1f)) { V4PieDelBoleto(p) }
-                            V4Boton("Abrir QR", onAbrirQr, estilo = V4EstiloBoton.Champana, icono = V4Gl.QrCodeFill, anchoCompleto = false, alto = 52.dp)
+                            V4Boton("Abrir QR", onAbrirQr, estilo = V4EstiloBoton.Champana, icono = V4Gl.QrCodeFill, anchoCompleto = false, alto = if (compacto) 48.dp else 52.dp)
                         }
                     } else {
                         V4PieDelBoleto(p)
