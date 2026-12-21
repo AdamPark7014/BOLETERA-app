@@ -208,6 +208,7 @@ function Row({
         ) : (
           <span className={styles.folio}>{row.folio}</span>
         )}
+        {row.urgent ? <span className={styles.urgente}>Urgente</span> : null}
       </td>
       {detail != null ? <td className={styles.cDetail}>{detail}</td> : null}
       {figures.map((figure, index) =>

@@ -87,7 +87,9 @@ export function DetailPanel({
       >
         <header className={styles.sheetHead}>
           <div className={styles.sheetHeadText}>
-            <p className={styles.eyebrow}>{EYEBROW[row.kind]}</p>
+            <p className={styles.eyebrow}>
+              {row.urgent ? 'Incidencia urgente' : EYEBROW[row.kind]}
+            </p>
             <h2 id={titleId} className={styles.sheetFolio}>
               {row.folio}
             </h2>

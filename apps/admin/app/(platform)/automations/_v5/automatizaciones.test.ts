@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { automationHealth, intervalLabel, relativeTime, sortJobs } from '../format.ts';
+import {
+  automationHealth,
+  checkTitle,
+  intervalLabel,
+  jobTitle,
+  relativeTime,
+  sortJobs,
+} from '../format.ts';
 
 const proceso = (extra: Record<string, unknown> = {}) => ({
   name: 'expire-pending-orders',
@@ -82,4 +89,12 @@ test('los que fallan van primero y la frecuencia y el tiempo se dicen en españo
   const ahora = Date.parse('2026-12-21T12:10:00.000Z');
   assert.equal(relativeTime('2026-12-21T12:07:00.000Z', ahora), 'hace 3 min');
   assert.equal(relativeTime(null, ahora), 'Nunca');
+});
+
+test('un proceso o chequeo que no se conoce usa un texto general, nunca su clave técnica', () => {
+  assert.equal(jobTitle('release-expired-holds'), 'Liberar apartados vencidos');
+  assert.equal(jobTitle('sync-ct-catalog'), 'Proceso automático');
+  assert.equal(checkTitle('orphan_tickets'), 'Boletos huérfanos');
+  assert.equal(checkTitle('duplicate_settlements'), 'Revisión de conciliación');
+  assert.equal(checkTitle('duplicate_settlements', 'Cobros dobles'), 'Cobros dobles');
 });

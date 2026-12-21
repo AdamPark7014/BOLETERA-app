@@ -13,12 +13,11 @@ const JOB_TITLES: Record<string, string> = {
   'purge-automation-runs': 'Depurar historial de procesos',
 };
 
-/** Clave desconocida (un proceso nuevo del worker): se vuelve legible en vez de mostrarse cruda. */
+/** Clave desconocida (un proceso nuevo del worker): un texto general, nunca la clave técnica. */
 export function jobTitle(name: string): string {
   const known = JOB_TITLES[name];
   if (known) return known;
-  const words = name.replace(/[-_]+/g, ' ').trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Proceso';
+  return 'Proceso automático';
 }
 
 const CHECK_TITLES: Record<string, string> = {
@@ -36,7 +35,7 @@ const CHECK_TITLES: Record<string, string> = {
 };
 
 export function checkTitle(id: string, label?: string): string {
-  return label || CHECK_TITLES[id] || id;
+  return label || CHECK_TITLES[id] || 'Revisión de conciliación';
 }
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'quiet';

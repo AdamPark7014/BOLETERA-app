@@ -2,6 +2,7 @@ import { TIME_ZONE, formatTicketAmount } from '@boletera/ui';
 import { asRecord, formatInZone, readNumber, readString } from '../../events/_ticket/read';
 import { readListPage } from '../../orders/_bt/read';
 import { reasonLabel as refundReasonLabel } from '../_ticket/refunds';
+import { pareceClaveTecnica, textoDeIncidente } from './incidentes.ts';
 
 /**
  * Lectura y vocabulario de la conciliación de pagos.
@@ -244,6 +245,8 @@ export type RowGroup = {
 export type ReviewRow = {
   key: string;
   kind: 'mismatch' | 'incident' | 'refund';
+  /** Hay dinero del comprador de por medio y no puede esperar: se marca «Urgente». */
+  urgent?: boolean;
   group: RowGroup;
   /** Valor contra el que filtran los chips de la tabla. */
   filter: FilterId;
@@ -417,6 +420,8 @@ export const INCIDENT_FILTERS: { id: string; label: string }[] = [
   { id: 'payment.settlement_mismatch', label: 'Pago descuadrado' },
   { id: 'payment.late_settlement', label: 'Pago tardío' },
   { id: 'order.insufficient_inventory', label: 'Sin boletos' },
+  { id: 'payment.duplicate_settlement', label: 'Cobro doble' },
+  { id: 'order.settlement_failed', label: 'Cobrado sin boletos' },
 ];
 
 export function readIncidents(raw: unknown): { rows: Incident[]; hasMore: boolean } {
@@ -445,16 +450,19 @@ export function incidentRow(item: Incident): ReviewRow {
   const isMembership = item.entityType === 'MembershipCheckout';
   const folio =
     readString(meta.orderPublicId) ??
+    readString(meta.publicId) ??
     readString(meta.chargePublicId) ??
     (item.entityId ? item.entityId.slice(-8) : '—');
   const currency = (readString(meta.expectedCurrency) ?? 'MXN').toUpperCase();
   const settledCurrencyRaw = readString(meta.settledCurrency);
-  const expected = readNumber(meta.expectedAmount);
-  const settled = readNumber(meta.settledAmount);
-  const difference = expected != null && settled != null ? settled - expected : null;
+  let expected = readNumber(meta.expectedAmount);
+  let settled = readNumber(meta.settledAmount);
+  let difference = expected != null && settled != null ? settled - expected : null;
+  let urgent = false;
   const observation = meta.observationMode === true;
   const rawReason = readString(meta.reason) ?? '';
-  const message = readString(meta.message);
+  const rawMessage = readString(meta.message);
+  const message = rawMessage && !pareceClaveTecnica(rawMessage) ? rawMessage : null;
 
   let title: string;
   let detail: string | null;
@@ -514,15 +522,23 @@ export function incidentRow(item: Incident): ReviewRow {
     nextStep =
       'Abre la orden y devuelve el cobro; luego márcalo como hecho en «Reembolsos por completar».';
   } else {
-    title = item.action;
-    group = { one: 'incidencia', many: 'incidencias', total: null };
-    detail = message;
-    nextStep = 'Abre la orden y revisa qué pasó.';
+    const texto = textoDeIncidente(item.action, meta, message);
+    title = texto.title;
+    detail = texto.detail;
+    nextStep = texto.nextStep;
+    group = texto.group;
+    urgent = texto.urgent;
+    if (texto.cifras) {
+      expected = texto.cifras.expected;
+      settled = texto.cifras.settled;
+      difference = texto.cifras.difference;
+    }
   }
 
   return {
     key: `i-${item.id}`,
     kind: 'incident',
+    urgent: urgent || undefined,
     group: { key: `i-${item.action}-${title}-${currency}`, ...group },
     filter: item.action,
     folio,

@@ -52,10 +52,19 @@ const LIMIT_OPTIONS = PAGE_SIZES.map((value) => ({ value, label: `Últimas ${val
  * con un acceso. Se listan explícitas para filtrarlas sin saber su nombre.
  */
 const NOTABLE_ACTIONS: { value: string; label: string; severity: 'alert' | 'info' }[] = [
-  { value: 'payment.settlement_mismatch', label: 'Descuadre de liquidación', severity: 'alert' },
-  { value: 'payment.late_settlement', label: 'Liquidación tardía', severity: 'alert' },
-  { value: 'order.settlement_failed', label: 'Liquidación fallida', severity: 'alert' },
-  { value: 'order.insufficient_inventory', label: 'Inventario insuficiente', severity: 'alert' },
+  { value: 'payment.settlement_mismatch', label: 'Cobro con monto distinto', severity: 'alert' },
+  { value: 'payment.late_settlement', label: 'Pago que llegó tarde', severity: 'alert' },
+  { value: 'payment.duplicate_settlement', label: 'Se cobró dos veces', severity: 'alert' },
+  {
+    value: 'order.settlement_failed',
+    label: 'Se cobró, pero faltan los boletos',
+    severity: 'alert',
+  },
+  {
+    value: 'order.insufficient_inventory',
+    label: 'Pagó, pero ya no había boletos',
+    severity: 'alert',
+  },
   { value: 'order.comp_issued', label: 'Cortesía emitida', severity: 'info' },
   { value: 'access.qr.reissued_by_staff', label: 'QR reemitido en puerta', severity: 'info' },
 ];

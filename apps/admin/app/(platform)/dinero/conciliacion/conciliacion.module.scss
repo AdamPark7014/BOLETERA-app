@@ -744,6 +744,21 @@ $tertiary: #9c9ca3;
   text-decoration-color: var(--text);
 }
 
+// Cobros con dinero del comprador de por medio: no esperan.
+.urgente {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-left: 8px;
+  padding: 0 8px;
+  border: 1px solid $danger-text;
+  border-radius: 999px;
+  color: $danger-text;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .cDetail {
   color: var(--text-secondary);
   font-size: 14px;
