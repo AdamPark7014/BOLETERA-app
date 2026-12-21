@@ -12,8 +12,8 @@ android {
         applicationId = "mx.boletera.mobile"
         minSdk = 24
         targetSdk = 36
-        versionCode = (project.findProperty("VERSION_CODE") as String?)?.toInt() ?: 1
-        versionName = (project.findProperty("VERSION_NAME") as String?) ?: "1.0.0"
+        versionCode = (project.findProperty("VERSION_CODE") as String?)?.toInt() ?: 6
+        versionName = (project.findProperty("VERSION_NAME") as String?) ?: "1.1.0"
 
         // La URL del API se inyecta en compilación: un APK de desarrollo no debe
         // poder apuntar a producción por descuido, ni al revés.

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -19,6 +20,7 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.recintos.RecintosRaiz
 import mx.boletera.mobile.ui.visor3d.DatosVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
+import mx.boletera.mobile.ui.visor3d.calidadDelTelefono
 
 /**
  * «Recintos y mapas» encima del Admin, a pantalla completa (tapa la barra de abajo), con el visor 3D del mapa que se está viendo.
@@ -51,8 +53,10 @@ internal fun RecintosEnAdmin(
             // El visor pinta de borde a borde: sin esto sus botones de arriba quedaban debajo de la barra de estado y los de
             // abajo debajo de la barra de gestos. El fondo es el de la app, no negro, para que el margen no se vea como un hueco.
             Box(Modifier.fillMaxSize().background(LocalPiel.current.fondo).statusBarsPadding().navigationBarsPadding()) {
+                val contexto = LocalContext.current
                 Visor3D(
-                    datos = remember(json) { DatosVisor3D(seatMapJson = json) },
+                    // Estilo realista por el interruptor único (`EstiloVisor3D.REALISTA`) y calidad según el teléfono.
+                    datos = remember(json) { DatosVisor3D(seatMapJson = json, calidad = calidadDelTelefono(contexto)) },
                     modifier = Modifier.fillMaxSize(),
                     alVerPlano = { visor = null },
                 )

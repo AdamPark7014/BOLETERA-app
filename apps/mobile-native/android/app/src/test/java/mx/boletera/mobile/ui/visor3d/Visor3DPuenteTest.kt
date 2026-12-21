@@ -203,6 +203,76 @@ class Visor3DPuenteTest {
         assertFalse(PuenteVisor3D.tiraElVisor(EventoVisor3D.Error("asiento", "ese asiento no existe")))
     }
 
+    @Test fun `los cinco veredictos de la pagina tambien tiran el visor y mandan al plano`() {
+        for (codigo in listOf("contexto-no-creado", "lienzo-cero", "sin-dibujo", "lienzo-vacio", "sin-primer-cuadro")) {
+            assertTrue(codigo, PuenteVisor3D.tiraElVisor(EventoVisor3D.Error(codigo, "")))
+        }
+    }
+
+    @Test fun `el estilo realista va encendido por el interruptor unico y manda el titulo y la categoria`() {
+        assertTrue(EstiloVisor3D.REALISTA)
+        // Sin pedirlo, todo uso del visor (comprador, administración…) sale realista.
+        val o = JSONObject(
+            DatosVisor3D(seatMapJson = seatMap, categoria = "MUSIC", tituloEnPantalla = "Gala en el Foro").aJson(),
+        )
+        assertTrue(o.getBoolean("realista"))
+        assertEquals("MUSIC", o.getString("categoria"))
+        assertEquals("Gala en el Foro", o.getJSONObject("arte").getString("titulo"))
+    }
+
+    @Test fun `el titulo con comillas o saltos de linea no rompe el JSON`() {
+        val titulo = "El \"gran\"\nshow"
+        val o = JSONObject(DatosVisor3D(seatMapJson = seatMap, tituloEnPantalla = titulo).aJson())
+        assertEquals(titulo, o.getJSONObject("arte").getString("titulo"))
+    }
+
+    @Test fun `apagado el interruptor no se manda nada del estilo nuevo`() {
+        val o = JSONObject(DatosVisor3D(seatMapJson = seatMap, realista = false, categoria = "MUSIC", tituloEnPantalla = "X").aJson())
+        assertFalse(o.has("realista"))
+        assertFalse(o.has("arte"))
+        // La categoría sí va (la página la acepta siempre; solo el estilo nuevo la usa).
+        assertEquals("MUSIC", o.getString("categoria"))
+    }
+
+    @Test fun `sin titulo ni categoria no se manda ninguno de los dos campos`() {
+        val o = JSONObject(DatosVisor3D(seatMapJson = seatMap).aJson())
+        assertTrue(o.getBoolean("realista"))
+        assertFalse(o.has("arte"))
+        assertFalse(o.has("categoria"))
+    }
+
+    @Test fun `desdeEvento toma la categoria y el titulo y los nulos de JSON no se vuelven texto`() {
+        val conTodo = DatosVisor3D.desdeEvento(
+            """{"title":"  Gala en el Foro ","category":"MUSIC","seatMap":{"snapshotData":{"sections":[]}}}""",
+        )!!
+        assertEquals("Gala en el Foro", conTodo.tituloEnPantalla)
+        assertEquals("MUSIC", conTodo.categoria)
+        assertTrue(conTodo.realista)
+        // `optString` de un null de JSON da «null»: aquí se queda en nulo de verdad.
+        val conNulos = DatosVisor3D.desdeEvento("""{"title":null,"category":null,"seatMap":{"snapshotData":{"sections":[]}}}""")!!
+        assertNull(conNulos.tituloEnPantalla)
+        assertNull(conNulos.categoria)
+        val vacios = DatosVisor3D.desdeEvento("""{"title":"   ","seatMap":{"snapshotData":{"sections":[]}}}""")!!
+        assertNull(vacios.tituloEnPantalla)
+    }
+
+    @Test fun `el titulo la categoria y el estilo cuentan para rearmar la escena`() {
+        val base = DatosVisor3D(seatMapJson = seatMap, categoria = "MUSIC", tituloEnPantalla = "Gala")
+        assertEquals(base.claveCarga, base.copy().claveCarga)
+        assertFalse(base.claveCarga == base.copy(tituloEnPantalla = "Otra").claveCarga)
+        assertFalse(base.claveCarga == base.copy(categoria = "SPORTS").claveCarga)
+        assertFalse(base.claveCarga == base.copy(realista = false).claveCarga)
+    }
+
+    @Test fun `la calidad de arranque baja si el telefono pide menos`() {
+        val sinPeticion = EstiloVisor3D.Estado()
+        assertEquals(CalidadVisor3D.MEDIA, EstiloVisor3D.calidad(estado = sinPeticion))
+        assertEquals(CalidadVisor3D.ALTA, EstiloVisor3D.calidad(CalidadVisor3D.ALTA, sinPeticion))
+        assertEquals(CalidadVisor3D.BAJA, EstiloVisor3D.calidad(estado = sinPeticion.copy(pideMenosMovimiento = true)))
+        assertEquals(CalidadVisor3D.BAJA, EstiloVisor3D.calidad(CalidadVisor3D.ALTA, sinPeticion.copy(estaCaliente = true)))
+        assertEquals(CalidadVisor3D.BAJA, EstiloVisor3D.calidad(estado = sinPeticion.copy(ahorraEnergia = true)))
+    }
+
     @Test fun `el servidor de assets solo sirve la carpeta del visor`() {
         val base = "https://appassets.visor3d.local/visor3d/"
         assertEquals("visor3d/index.html", ServidorAssetsVisor3D.rutaDeAsset(base + "index.html"))

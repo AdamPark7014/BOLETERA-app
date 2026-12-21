@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -77,6 +78,7 @@ import mx.boletera.mobile.ui.visor3d.ModoVisor3D
 import mx.boletera.mobile.ui.visor3d.VecinosVisor3D
 import mx.boletera.mobile.ui.visor3d.TemaVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
+import mx.boletera.mobile.ui.visor3d.calidadDelTelefono
 import mx.boletera.mobile.ui.visor3d.rememberControlVisor3D
 
 /*
@@ -314,14 +316,22 @@ private fun Mapa3D(
     // La escena se arma una vez; los asientos elegidos y la zona resaltada se mandan aparte (no reinician el visor).
     val temaAlAbrir = if (bt.oscuro) TemaVisor3D.NOCHE else TemaVisor3D.MARFIL
     val eleccionAlAbrir = remember { asientosElegidos.map { it.id } }
-    val datos = remember(ui.snapshotJson, estados, listos, evento.offers, zonas) {
+    // La calidad con la que arranca depende del teléfono (ahorro de batería, caliente, sin animaciones); el visor además baja solo.
+    val contexto = LocalContext.current
+    val calidadAlAbrir = remember { calidadDelTelefono(contexto) }
+    // El estilo realista sale del interruptor único (`EstiloVisor3D.REALISTA`, valor por omisión de `DatosVisor3D`): el título del
+    // evento va en la pantalla del escenario y la categoría decide quién sale en él.
+    val datos = remember(ui.snapshotJson, estados, listos, evento.offers, zonas, evento.title, evento.category) {
         if (!listos) null else DatosVisor3D(
             seatMapJson = ui.snapshotJson.orEmpty(),
             interactiveJson = estados,
             zonasPrecio = zonasDeVisor3D(evento.offers, zonas),
             tema = temaAlAbrir,
             moneda = evento.currency.ifBlank { "MXN" },
+            calidad = calidadAlAbrir,
             seleccion = eleccionAlAbrir,
+            categoria = DatosVisor3D.textoONulo(evento.category),
+            tituloEnPantalla = DatosVisor3D.textoONulo(evento.title),
         )
     }
 

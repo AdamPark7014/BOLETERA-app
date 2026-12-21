@@ -73,6 +73,19 @@ data class DatosVisor3D(
      * `estadoAsientosJson`.
      */
     val interactiveJson: String? = null,
+    /**
+     * La categoría del evento tal cual la manda el API (`EventCategory`: `MUSIC`, `COMEDY`, `SPORTS`…). Solo la lee el estilo realista
+     * del visor (quién sale en el escenario); sin categoría no se manda el campo.
+     */
+    val categoria: String? = null,
+    /**
+     * Dibujo realista del recinto (gradería, butacas con forma, público, luz y escenario). Sale de un ÚNICO interruptor,
+     * `EstiloVisor3D.REALISTA` (igual que `Visor3DEstilo.realista` en iPhone y iPad). Se manda solo cuando es `true`: sin el campo la
+     * página dibuja como siempre.
+     */
+    val realista: Boolean = EstiloVisor3D.REALISTA,
+    /** El título del evento para la pantalla grande del escenario (solo lo lee el estilo realista). Sin título no se manda nada. */
+    val tituloEnPantalla: String? = null,
 ) {
     init {
         require(seatMapJson.isNotBlank()) { "El mapa del recinto va vacío." }
@@ -94,6 +107,7 @@ data class DatosVisor3D(
             asientoId: String? = null,
             capa: CapaVisor3D = CapaVisor3D.ZONAS,
             zonaResaltada: String? = null,
+            realista: Boolean = EstiloVisor3D.REALISTA,
         ): DatosVisor3D? {
             val evento = try { JSONObject(eventoJson) } catch (_: JSONException) { return null }
             val mapa = evento.optJSONObject("seatMap")?.optJSONObject("snapshotData") ?: return null
@@ -122,8 +136,17 @@ data class DatosVisor3D(
                 asientoId = asientoId,
                 capa = capa,
                 zonaResaltada = zonaResaltada,
+                categoria = textoDe(evento, "category"),
+                realista = realista,
+                tituloEnPantalla = textoDe(evento, "title"),
             )
         }
+
+        /** El texto sin espacios de los lados; `null` si queda vacío. */
+        fun textoONulo(texto: String?): String? = texto?.trim()?.takeIf { it.isNotEmpty() }
+
+        /** Un campo de texto del JSON; `null` si falta, es `null` (ahí `optString` daría «null») o queda vacío. */
+        private fun textoDe(o: JSONObject, campo: String): String? = if (o.isNull(campo)) null else textoONulo(o.optString(campo))
     }
 
     /**
@@ -133,6 +156,7 @@ data class DatosVisor3D(
     val claveCarga: Int
         get() = listOf(
             seatMapJson, estadoAsientosJson, interactiveJson, zonasPrecio, tema, moneda, calidad, modo, asientoId, capa, paleta, zonaResaltada,
+            categoria, realista, tituloEnPantalla,
         ).hashCode()
 
     /** El JSON que lee `btVisor.cargarJson`. */
@@ -152,6 +176,11 @@ data class DatosVisor3D(
         sb.append(",\"paleta\":").append(JSONObject.quote(paleta.clave))
         if (asientoId != null) sb.append(",\"asientoId\":").append(JSONObject.quote(asientoId))
         if (zonaResaltada != null) sb.append(",\"zonaResaltada\":").append(JSONObject.quote(zonaResaltada))
+        if (categoria != null) sb.append(",\"categoria\":").append(JSONObject.quote(categoria))
+        if (realista) {
+            sb.append(",\"realista\":true")
+            if (tituloEnPantalla != null) sb.append(",\"arte\":{\"titulo\":").append(JSONObject.quote(tituloEnPantalla)).append('}')
+        }
         sb.append(",\"seleccion\":").append(JSONArray(seleccion).toString())
         val zonas = JSONArray()
         for (z in zonasPrecio) {
@@ -218,7 +247,14 @@ object PuenteVisor3D {
     const val NOMBRE_NATIVO = "BtNativo"
 
     /** Errores tras los cuales el visor ya no sirve en este teléfono y conviene caer al plano. */
-    private val ERRORES_QUE_TIRAN_EL_3D = setOf("contexto-perdido", "tiempo", "render", "datos", "json", "proceso-perdido")
+    /**
+     * Los últimos cinco son del diagnóstico de la página (como en iPhone): el lienzo existe pero no hay con qué verlo (no se creó el
+     * contexto, mide 0 px, no dibuja nada o dibuja en negro). Antes de ellos la persona veía un rectángulo negro; ahora cae al plano.
+     */
+    private val ERRORES_QUE_TIRAN_EL_3D = setOf(
+        "contexto-perdido", "tiempo", "render", "datos", "json", "proceso-perdido",
+        "contexto-no-creado", "lienzo-cero", "sin-dibujo", "lienzo-vacio", "sin-primer-cuadro",
+    )
 
     fun tiraElVisor(e: EventoVisor3D.Error): Boolean = e.codigo in ERRORES_QUE_TIRAN_EL_3D
 
