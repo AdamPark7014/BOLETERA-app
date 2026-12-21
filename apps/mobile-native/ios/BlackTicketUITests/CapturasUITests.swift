@@ -645,12 +645,15 @@ final class CapturasUITests: XCTestCase {
         capturarSeccionesDeOrdenesDelAdmin()
         capturarReportesDelAdmin()
 
-        // M-EVENTOS: crear (IA de prueba y paso a paso), editar por secciones, publicar, duplicar y cancelar (solo se miran).
-        capturarEventosDelAdmin()
-
+        // Perfil y Recintos van ANTES de editar eventos: en las corridas 50711493741 y 50713718009 (a00e04c7 y a66e413a) tocar
+        // «Editar evento» dejó a la app en «Tu sesión venció» (la sesión se pierde) y el resto del recorrido (Perfil, Recintos y su 3D,
+        // Crear evento) quedó sin capturar. Así lo que no depende de esa llamada se captura primero.
         perfilYCierreDeSesion()
         // «Recintos y mapas» (Perfil › Administración): la lista y el detalle de un recinto.
         capturarRecintosDelPerfil()
+
+        // M-EVENTOS: crear (IA de prueba y paso a paso), editar por secciones, publicar, duplicar y cancelar (solo se miran).
+        capturarEventosDelAdmin()
     }
 
     /// R7 (run 50491299821, iPhone horizontal: «orden-detalle: al tocar la orden no se abrió su detalle»): con el teclado abierto en
