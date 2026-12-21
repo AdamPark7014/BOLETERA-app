@@ -7,9 +7,10 @@ import { AdminService } from './admin.service';
  */
 describe('AdminService.listOrders: filtros de la app', () => {
   const findMany = jest.fn();
+  const count = jest.fn();
   const queryRaw = jest.fn();
   const servicio = new AdminService(
-    { order: { findMany }, $queryRaw: queryRaw } as never,
+    { order: { findMany, count }, $queryRaw: queryRaw } as never,
     {} as never,
     {} as never,
     {} as never,
@@ -19,6 +20,8 @@ describe('AdminService.listOrders: filtros de la app', () => {
   beforeEach(() => {
     findMany.mockReset();
     findMany.mockResolvedValue([]);
+    count.mockReset();
+    count.mockResolvedValue(0);
     queryRaw.mockReset();
     queryRaw.mockResolvedValue([{ id: 'o-nombre' }]);
   });
@@ -31,6 +34,35 @@ describe('AdminService.listOrders: filtros de la app', () => {
     expect(r.filters.channel).toBeNull();
     expect(r.filters.offerId).toBeNull();
     expect(r.limit).toBe(50);
+  });
+
+  it('devuelve el total de órdenes que cumplen los filtros, no el de la página', async () => {
+    count.mockResolvedValue(1918);
+    const r = await servicio.listOrders('org1', {
+      status: 'COMPLETED',
+      channel: 'WEB',
+      limit: 50,
+      cursor: 'o9',
+    });
+    expect(r.total).toBe(1918);
+    // Cuenta con el mismo where (organización + filtros), sin cursor ni límite.
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(count.mock.calls[0]![0]).toEqual({ where: whereUsado() });
+    expect(whereUsado()).toMatchObject({
+      organizationId: 'org1',
+      status: 'COMPLETED',
+      channel: 'WEB',
+    });
+  });
+
+  it('el total respeta la búsqueda de texto y la organización', async () => {
+    count.mockResolvedValue(3);
+    const r = await servicio.listOrders('org-otra', { search: 'demo' });
+    expect(r.total).toBe(3);
+    const where = (count.mock.calls[0]![0] as { where: { organizationId: string; OR?: unknown[] } })
+      .where;
+    expect(where.organizationId).toBe('org-otra');
+    expect(where.OR?.length).toBeGreaterThan(0);
   });
 
   it('filtra por canal y lo devuelve en el eco', async () => {

@@ -631,41 +631,46 @@ export class AdminService {
     }
     if (createdAt.gte || createdAt.lte) where.createdAt = createdAt;
 
-    const rows = await this.prisma.order.findMany({
-      where,
-      // `id` desempata: dos órdenes pueden compartir `createdAt` al milisegundo
-      // y sin orden total el cursor se salta o repite filas entre páginas.
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
-      ...(params.cursor ? { cursor: { id: params.cursor }, skip: 1 } : {}),
-      select: {
-        id: true,
-        publicId: true,
-        status: true,
-        channel: true,
-        currency: true,
-        totalAmount: true,
-        buyerEmail: true,
-        buyerName: true,
-        createdAt: true,
-        completedAt: true,
-        refundedAt: true,
-        event: { select: { id: true, title: true, slug: true } },
-        // `payment.amount`/`currency` son imprescindibles: sin ellos la tabla no
-        // puede mostrar COBRADO vs. ESPERADO y el descuadre pasa inadvertido.
-        payment: {
-          select: {
-            status: true,
-            gateway: true,
-            amount: true,
-            currency: true,
-            processedAt: true,
+    // `total` cuenta con el MISMO `where` (organización y todos los filtros) y sin cursor ni límite: es el
+    // «N de total» de la pantalla de órdenes, no el tamaño de la página.
+    const [total, rows] = await Promise.all([
+      this.prisma.order.count({ where }),
+      this.prisma.order.findMany({
+        where,
+        // `id` desempata: dos órdenes pueden compartir `createdAt` al milisegundo
+        // y sin orden total el cursor se salta o repite filas entre páginas.
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+        ...(params.cursor ? { cursor: { id: params.cursor }, skip: 1 } : {}),
+        select: {
+          id: true,
+          publicId: true,
+          status: true,
+          channel: true,
+          currency: true,
+          totalAmount: true,
+          buyerEmail: true,
+          buyerName: true,
+          createdAt: true,
+          completedAt: true,
+          refundedAt: true,
+          event: { select: { id: true, title: true, slug: true } },
+          // `payment.amount`/`currency` son imprescindibles: sin ellos la tabla no
+          // puede mostrar COBRADO vs. ESPERADO y el descuadre pasa inadvertido.
+          payment: {
+            select: {
+              status: true,
+              gateway: true,
+              amount: true,
+              currency: true,
+              processedAt: true,
+            },
           },
+          items: { select: { id: true, quantity: true } },
+          _count: { select: { refunds: true } },
         },
-        items: { select: { id: true, quantity: true } },
-        _count: { select: { refunds: true } },
-      },
-    });
+      }),
+    ]);
 
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
@@ -712,6 +717,8 @@ export class AdminService {
       nextCursor: hasMore ? page[page.length - 1]!.id : null,
       hasMore,
       limit,
+      /** Órdenes que cumplen los filtros en total (no solo las de esta página). */
+      total,
       filters: {
         search: search ?? null,
         status: params.status ?? null,
