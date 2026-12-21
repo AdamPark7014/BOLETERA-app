@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 10:15 (México) · claude-code (panel web v5, encargo «Falta tu sí», fase de capataz) · Capataz del bloque 1: ronda 1 con 0/10 y ronda 2 con 2.4/10; correcciones en main; faltan la ronda 3 y los bloques 2 a 4 (espero el navegador, lo tiene el visor 3D)
+
+- **Decisiones que llegaron por la coordinación (no son palabras de Adam):** la CLABE sigue oculta, solo los últimos 4 dígitos, y no cambia lo que expone la API; los botones de fila son secundarios y cada pantalla tiene un solo botón principal.
+- **Commits en main:** `bbabe1c3` (filas compactas de teléfono con menú ⋯, Contenido con «Cambiar imagen», importes y fechas legibles en Abonos, fotos de ciudad vivas en `packages/shared/src/event-stock-images.ts`), `21ca2d53` (se retira el código viejo de `/payouts`: `_components`, `_lib` y su scss; ninguna página lo importaba desde la integración inicial, y completar, detalle y procesar siguen en `_v5/LiquidacionesPantalla`), `c16334fb` (correcciones del capataz) y `3269f845` (todo estado sin sesión, sin organización o de error lleva el título como h1).
+- **Capataz, bloque 1 (Clientes, Compradores, Liquidaciones, Reembolsos; 11 anchos por claro y oscuro):** ronda 1 = 0/10, con 11 bloqueos de texto truncado; ronda 2 = 2.4/10 (1 bloqueo `texto-se-sale` del correo en Clientes, 19 graves, 14 menores). Informes: `C:\dev\datos\capataz\black-ticket-panel-bloques-bloque1-dinero-personas\2026-12-21_0857\INFORME.md` y `…\2026-12-21_0920\INFORME.md`. Capturas: `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\capturas-v4\web-panel\`.
+- **Corregido (en mis pantallas y en el kit `_listas`, también de forma preventiva en los bloques 2 a 4):** nada se corta con «…» (el canon lo cuenta como bloqueo): Equipo, Accesos y Reembolsos envuelven el texto; controles táctiles de 44 px (opciones, volver, quitar, ⋯, plazos, resumen «Avanzado»); filas de la cartera con 8 px entre sí; correos e importes sin partirse; las cifras de Clientes, Liquidaciones, Campañas, Reventa, Membresías, Accesos y Sala abren su lista (nombre accesible que contiene el texto visible); tarjetas parejas en una misma fila; el estado de error de cada pantalla con h1.
+- **Compartido (`packages/ui`, avisar a quien use V4):** token `--v4-warn-text` (contraste 4.5:1 del aviso), título del estado vacío a 24 px, `:active` en botón principal, secundario y fantasma, y títulos con `text-wrap: balance`.
+- **Del marco (a8bb, ya en main `9866cb3c`):** barra de abajo en tablet con 7 módulos más «Menú», :hover y :active de tabs, tema, campana y salir, y respaldo sans de las fuentes. Los hallazgos de «Más», «22», «Salir» y el tema eran de ese marco.
+- **No verificado todavía:** la ronda 3 del bloque 1 con estas correcciones y los bloques 2, 3 y 4 con capataz (no se pueden correr sin el navegador; lo tiene el visor 3D). Nada se desplegó ni se publicó; un 10 no se declara hasta correr las rondas.
+- **Paridad (Web / API / Android / iOS):** Web hecho en código, con capataz a medias; API sin cambios nuevos (solo lo aditivo ya anotado); Android y iOS no aplica a estas pantallas del panel web.
+- **Referencias:** ninguna aplica (kit propio `_listas` y maquetas de Adam).
+
 ## 21-12-2026, 09:55 (México) · claude-code (tienda web: Entrar con fotos reales, capturas de la ronda 8) · Entrar ya no queda vacío ni borroso cuando los eventos solo tienen su foto de siempre
 
 - **Qué (solo presentación de `/login` y sus pantallas de recuperar contraseña (`forgot`, `reset`); no se tocó el flujo de sesión ni el API):**
