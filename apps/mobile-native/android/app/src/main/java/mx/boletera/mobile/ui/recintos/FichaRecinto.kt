@@ -26,9 +26,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import mx.boletera.mobile.data.Recinto
-import mx.boletera.mobile.data.fechaDeVersion
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.Recinto
+import mx.boletera.mobile.data.fechaDeEventoDelRecinto
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.ventana
 import mx.boletera.mobile.ui.v4.LocalV4
@@ -136,12 +136,17 @@ internal fun FichaDeRecinto(
 
         // Las acciones.
         if (r.tieneMapa) {
+            // Tres botones en una fila no caben con «Bloquear lugares» en un renglón (tableta, panel angosto): ahí es «Bloquear»,
+            // del mismo alto que los otros dos. En columna (letra grande, ficha sin título) el texto completo sí cabe.
+            val cuantas = 1 + (if (con3D) 1 else 0) + (if (conBloqueo) 1 else 0)
+            val enColumna = v.letraGrande || (!conTitulo && cuantas > 2)
+            val etiquetaDeBloqueo = if (v.telefonoApaisado || (!enColumna && cuantas > 2)) "Bloquear" else "Bloquear lugares"
             val acciones = buildList<@Composable (Modifier) -> Unit> {
                 add { m -> BotonRec("Ver plano", { onEditar(InicioDelEditor.MAPA) }, m, icono = Ph.MapTrifold) }
                 if (con3D) add { m -> BotonRec("Ver en 3D", { onEditar(InicioDelEditor.VER_3D) }, m, estilo = V4EstiloBoton.Secundario, icono = Ph.Package) }
-                if (conBloqueo) add { m -> BotonRec(if (v.telefonoApaisado) "Bloquear" else "Bloquear lugares", { onEditar(InicioDelEditor.BLOQUEAR) }, m, estilo = V4EstiloBoton.Secundario, icono = Ph.Prohibit) }
+                if (conBloqueo) add { m -> BotonRec(etiquetaDeBloqueo, { onEditar(InicioDelEditor.BLOQUEAR) }, m, estilo = V4EstiloBoton.Secundario, icono = Ph.Prohibit) }
             }
-            if (v.letraGrande || (!conTitulo && acciones.size > 2)) {
+            if (enColumna) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { acciones.forEach { it(Modifier.fillMaxWidth()) } }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { acciones.forEach { it(Modifier.weight(1f)) } }
@@ -209,7 +214,7 @@ private fun EventosAqui(vm: RecintosVM, r: Recinto, modifier: Modifier = Modifie
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(ev.titulo, style = V4Letra.Strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                fechaDeVersion(ev.empieza)?.let { Text(it, style = V4Letra.Meta, color = c.tx2, maxLines = 1) }
+                                fechaDeEventoDelRecinto(ev.empieza, ev.zona)?.let { Text(it, style = V4Letra.Meta, color = c.tx2, maxLines = 1) }
                             }
                         }
                     }

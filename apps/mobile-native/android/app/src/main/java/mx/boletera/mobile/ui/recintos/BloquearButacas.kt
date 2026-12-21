@@ -40,7 +40,7 @@ import mx.boletera.mobile.data.BloqueoButaca
 import mx.boletera.mobile.data.CategoriaBloqueo
 import mx.boletera.mobile.data.EventoDelRecinto
 import mx.boletera.mobile.data.ReglasBloqueo
-import mx.boletera.mobile.data.fechaDeVersion
+import mx.boletera.mobile.data.fechaDeEventoDelRecinto
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraAdmin
@@ -115,7 +115,7 @@ private fun ColumnScope.ElegirEvento(eventos: List<EventoDelRecinto>, vm: Editor
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Los lugares se bloquean para un solo evento; los demás no se tocan.", style = V4Letra.Body, color = c.tx2)
-        eventos.forEach { ev -> OpcionTarjeta(ev.titulo, fechaDeVersion(ev.empieza), elegida = false) { vm.elegirEvento(ev) } }
+        eventos.forEach { ev -> OpcionTarjeta(ev.titulo, fechaDeEventoDelRecinto(ev.empieza, ev.zona), elegida = false) { vm.elegirEvento(ev) } }
     }
 }
 

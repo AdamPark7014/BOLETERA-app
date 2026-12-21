@@ -47,10 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.CANALES_DE_ORDEN
 import mx.boletera.mobile.data.ESTADOS_DE_ORDEN
 import mx.boletera.mobile.data.EventoLista
-import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.OrdenAdmin
 import mx.boletera.mobile.data.SeccionDeOrdenes
 import mx.boletera.mobile.data.etiquetaCanal
@@ -473,7 +473,7 @@ private fun V4HojaDeEventos(eventos: List<EventoLista>, elegido: String?, onEleg
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
             item { FilaDeOpcion("Todos los eventos", null, elegido == null) { onElegir(null); onCerrar() } }
             items(eventos, key = { it.id }) { ev ->
-                FilaDeOpcion(ev.titulo, FormatoEquipo.fechaEvento24(ev.empieza).ifBlank { null }, elegido == ev.id) { onElegir(ev.id); onCerrar() }
+                FilaDeOpcion(ev.titulo, AdminFechaZona.fechaConNota(ev.empieza, ev.zona).ifBlank { null }, elegido == ev.id) { onElegir(ev.id); onCerrar() }
             }
         }
     }

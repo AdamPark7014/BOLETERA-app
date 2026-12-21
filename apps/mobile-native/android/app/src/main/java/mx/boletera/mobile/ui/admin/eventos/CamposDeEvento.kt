@@ -53,6 +53,7 @@ import androidx.compose.ui.window.Dialog
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.TimeZone
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.CATEGORIAS_DE_EVENTO
 import mx.boletera.mobile.data.FechaLocal
 import mx.boletera.mobile.data.MomentoLocal
@@ -189,11 +190,13 @@ internal fun CampoDeFecha(
     val piel = LocalPiel.current
     var abierto by remember { mutableStateOf(false) }
     val texto = FechaLocal.etiqueta(valor)
+    // «Hora de Cancún» debajo del campo cuando la zona del evento no marca lo mismo que Ciudad de México.
+    val nota = remember(valor, zonaHoraria) { zonaHoraria?.let { AdminFechaZona.notaDeLocal(it, valor.ifBlank { null }) } }
     CampoQueSeToca(
         etiqueta = if (opcional) "$etiqueta (opcional)" else etiqueta,
         modifier = modifier,
         error = error,
-        ayuda = ayuda,
+        ayuda = listOfNotNull(ayuda, nota).joinToString(" · ").ifBlank { null },
         habilitado = habilitado,
         alToque = { abierto = true },
         alFinal = {
@@ -332,6 +335,11 @@ internal fun SelectorDeFechaYHora(
         Surface(shape = RoundedCornerShape(Radio.Tarjeta), color = piel.superficie) {
             Column(Modifier.padding(Esp.L), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
                 Texto("Hora de ${FechaLocal.etiquetaDelDia(MomentoLocal(dia.first, dia.second, dia.third, 0, 0).texto)}", tam = 14.sp, color = piel.tintaSuave)
+                // La hora se dice en la del evento, no en la del teléfono: «Hora de Cancún» cuando no es la de Ciudad de México.
+                val notaDeZona = remember(dia, zonaHoraria) {
+                    zonaHoraria?.let { AdminFechaZona.notaDeLocal(it, MomentoLocal(dia.first, dia.second, dia.third, 12, 0).texto) }
+                }
+                if (notaDeZona != null) Texto(notaDeZona, tam = 14.sp, color = piel.tintaSuave)
                 if (bajo) TimeInput(state = reloj, colors = coloresReloj) else TimePicker(state = reloj, colors = coloresReloj)
                 Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                     BotonBT("Atrás", { paso = 0 }, Modifier.weight(1f), estilo = EstiloBoton.Secundario)

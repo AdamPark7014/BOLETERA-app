@@ -241,7 +241,7 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
 
     val resumen = buildString {
         flujo?.let { append(ReglasFlujo.resumen(it)); append(" · ") }
-        append(lugaresTexto(mapa.capacidad))
+        append(lugaresTexto(vm.historial.actual.capacidad)) // el mapa que hay hoy; la propuesta (otro aforo) se ve en la lista de zonas, no aquí
     }
     val barra: @Composable () -> Unit = {
         BarraRec(

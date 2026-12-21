@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.admin
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.RitmoEvento
@@ -47,8 +48,8 @@ internal fun EventosPantalla(
 }
 
 /** Hora y cuándo empieza, para otras pantallas que lo necesiten igual que la tarjeta. */
-internal fun cuandoDeEvento(empieza: String?, ahora: Long): String =
-    listOf(FormatoEquipo.fechaEvento24(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
+internal fun cuandoDeEvento(empieza: String?, ahora: Long, zona: String? = null): String =
+    listOf(AdminFechaZona.fechaConNota(empieza, zona), AdminFechaZona.cuandoEs(empieza, ahora, zona))
         .filter { it.isNotBlank() }.joinToString(" · ")
 
 /** Un grupo de la lista de eventos: «Próximos 7 días», «Enero 2027»… */
@@ -70,11 +71,11 @@ internal fun agruparProximos(lista: List<EventoVista>, ahora: Long): List<GrupoD
     val grupos = LinkedHashMap<String, MutableList<EventoVista>>()
     val sinFecha = mutableListOf<EventoVista>()
     for (e in lista) {
-        val dias = FormatoEquipo.diasDeCalendarioHasta(e.empieza, ahora)
+        val dias = FormatoEquipo.diasDeCalendarioHasta(e.empieza, ahora, AdminFechaZona.idDelEvento(e.zona, null))
         val clave = when {
             dias == null -> null
             dias < DIAS_DE_LA_SEMANA -> "Próximos 7 días"
-            else -> FormatoEquipo.mesYAnio(e.empieza)
+            else -> FormatoEquipo.mesYAnio(e.empieza, AdminFechaZona.idDelEvento(e.zona, null))
         }
         if (clave == null) sinFecha += e else grupos.getOrPut(clave) { mutableListOf() } += e
     }

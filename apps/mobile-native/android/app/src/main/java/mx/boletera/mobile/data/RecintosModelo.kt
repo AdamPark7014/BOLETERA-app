@@ -236,6 +236,15 @@ fun fechaDeVersion(iso: String?): String? {
     return f.format(ms).replace(".", "") + " · " + FormatoEquipo.horaMx24(ms)
 }
 
+/** «14 mar 2027 · 21:00 · Hora de Cancún»: la hora de un evento en la zona del evento; la nota solo si no es la de Ciudad de México. */
+fun fechaDeEventoDelRecinto(iso: String?, zonaDelEvento: String?): String? {
+    val ms = FormatoEquipo.parseInstante(iso) ?: return null
+    val id = AdminFechaZona.idDelEvento(zonaDelEvento, null)
+    val f = SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("es-MX")).also { it.timeZone = TimeZone.getTimeZone(id) }
+    val base = f.format(ms).replace(".", "") + " · " + ZonaDelEvento.hora24(ms, id)
+    return AdminFechaZona.nota(id, ms)?.let { "$base · $it" } ?: base
+}
+
 /* ── Plantillas del motor (from-template) ── */
 
 /** Las cuatro plantillas que el API sabe armar. La clave es la que espera `from-template`. */

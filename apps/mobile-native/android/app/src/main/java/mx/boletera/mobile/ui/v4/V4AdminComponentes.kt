@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
 import mx.boletera.mobile.R
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.PestanaAdmin
@@ -492,9 +493,11 @@ internal fun V4PosterConFecha(
     modifier: Modifier = Modifier,
     ancho: Dp = 84.dp,
     alto: Dp = 112.dp,
+    /** Zona del evento: el día de la etiqueta es el de allá, no el del teléfono. null = Ciudad de México. */
+    zona: String? = null,
 ) {
     val forma = RoundedCornerShape(14.dp)
-    val diaMes = FormatoEquipo.diaYMes(empieza)
+    val diaMes = FormatoEquipo.diaYMes(empieza, AdminFechaZona.idDelEvento(zona, null))
     Box(modifier.size(ancho, alto).clip(forma).background(V4Negro)) {
         V4ImagenEvento(url, titulo, Modifier.fillMaxSize(), anchoPx = 360, tituloDeRespaldo = false)
         if (url.isNullOrBlank()) {
@@ -549,7 +552,7 @@ internal fun V4TarjetaEventoAdmin(
     val c = LocalV4.current
     val etiqueta = etiquetaDeEvento(e)
     val letraEnorme = LocalDensity.current.fontScale > 1.3f
-    val cuando = FormatoEquipo.fechaEvento24(e.empieza)
+    val cuando = AdminFechaZona.fechaConNota(e.empieza, e.zona)
     val lugar = textoLugar(e.lugar)
     V4ConTinteDeEvento(e.imagen) { t ->
         V4Tarjeta(
@@ -572,7 +575,7 @@ internal fun V4TarjetaEventoAdmin(
                     .padding(14.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                V4PosterConFecha(e.imagen, e.titulo, e.empieza)
+                V4PosterConFecha(e.imagen, e.titulo, e.empieza, zona = e.zona)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(e.titulo, color = c.tx, style = V4Letra.Strong.copy(fontSize = 17.sp, lineHeight = 22.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)

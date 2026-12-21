@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.RitmoEvento
@@ -51,6 +52,8 @@ internal data class EventoVista(
     val capacidad: Int,
     /** null = no hay ritmo para este evento (ya pasó, o no se pudo leer). */
     val ritmo: RitmoEvento?,
+    /** Zona del evento (IANA): su hora y su «hoy / mañana» se dicen en ella, no en la del teléfono. null = Ciudad de México. */
+    val zona: String? = null,
 ) {
     val porcentaje: Int get() = FormatoEquipo.porcentaje(vendidos, capacidad)
     val avance: Float get() = if (capacidad <= 0) 0f else (vendidos.toFloat() / capacidad).coerceIn(0f, 1f)
@@ -77,7 +80,7 @@ internal const val ADELANTO_MINIMO = 0.10f
 internal fun eventosDeLista(eventos: List<EventoLista>, ritmo: List<RitmoEvento>): List<EventoVista> {
     val porId = ritmo.associateBy { it.id }
     return eventos.map { e ->
-        EventoVista(e.id, e.titulo, e.imagen, e.empieza, e.estado, e.lugar, e.vendidos, e.capacidad, porId[e.id])
+        EventoVista(e.id, e.titulo, e.imagen, e.empieza, e.estado, e.lugar, e.vendidos, e.capacidad, porId[e.id], e.zona)
     }
 }
 
@@ -96,6 +99,7 @@ internal fun eventosDeRitmo(ritmo: List<RitmoEvento>, eventos: List<EventoLista>
             vendidos = e?.vendidos ?: r.vendidos,
             capacidad = e?.capacidad ?: r.capacidad,
             ritmo = r,
+            zona = e?.zona,
         )
     }
 }
@@ -168,10 +172,10 @@ internal fun sinHuerfano(texto: String): String {
     return if (i <= 0) t else t.substring(0, i) + ESPACIO_FIJO + t.substring(i + 1)
 }
 
-/** «dom 13 dic · 20:00 · en 5 días», con cortes solo entre trozos. */
-internal fun textoCuando(empieza: String?, ahora: Long): String {
-    val fecha = FormatoEquipo.fechaEvento24(empieza).split(" · ")
-    return unirSinPartir(fecha + FormatoEquipo.cuandoEmpieza(empieza, ahora))
+/** «dom 13 dic · 20:00 · Hora de Cancún · en 5 días», con cortes solo entre trozos; en la zona del evento (la nota solo si no es la de Ciudad de México). */
+internal fun textoCuando(empieza: String?, ahora: Long, zona: String? = null): String {
+    val fecha = AdminFechaZona.fechaConNota(empieza, zona).split(" · ")
+    return unirSinPartir(fecha + AdminFechaZona.cuandoEs(empieza, ahora, zona))
 }
 
 /** «Arena Monterrey · Monterrey»: la sede y la ciudad, partibles solo entre una y otra o por sus espacios. */
@@ -233,7 +237,7 @@ internal fun TarjetaEvento(
     // La cifra grande va con el tono oscurecido: el ámbar y el verde puros no llegaban a 4.5:1 sobre blanco.
     val colorCifra = if (e.agotado || e.riesgo != null) colorDeTextoSobreTinte(colorBarra, piel.oscura) else piel.tinta
     val escala = LocalDensity.current.fontScale
-    val cuando = textoCuando(e.empieza, ahora)
+    val cuando = textoCuando(e.empieza, ahora, e.zona)
     val lugar = textoLugar(e.lugar)
     val esperado = e.esperadoPct?.takeIf { !e.terminado }
 
@@ -249,7 +253,7 @@ internal fun TarjetaEvento(
                 .padding(Esp.M),
         ) {
             Row(verticalAlignment = Alignment.Top) {
-                PosterDeEvento(e.imagen, e.titulo, e.empieza)
+                PosterDeEvento(e.imagen, e.titulo, e.empieza, zona = e.zona)
                 Spacer(Modifier.width(Esp.M))
                 Column(Modifier.weight(1f)) {
                     Texto(sinHuerfano(e.titulo), peso = FontWeight.SemiBold, maxLineas = if (apilada) 4 else 2)

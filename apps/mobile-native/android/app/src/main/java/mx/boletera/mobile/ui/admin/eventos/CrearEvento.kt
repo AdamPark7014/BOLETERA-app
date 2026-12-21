@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.AdminEventosApi
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.BorradorDeEvento
 import mx.boletera.mobile.data.CampoDelBorrador
 import mx.boletera.mobile.data.EstadoDelArte
@@ -447,7 +448,7 @@ internal fun CrearEventoPantalla(
                             2 -> TarjetaZonasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
                             else -> {
                                 ResumenDeFaltas(if (mostrarFaltas) faltas else emptyList())
-                                ResumenDelBorrador(borrador, recintoElegido?.nombre)
+                                ResumenDelBorrador(borrador, recintoElegido?.nombre, recintoElegido?.zonaHoraria)
                                 TarjetaExtrasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintos)
                             }
                         }
@@ -936,13 +937,18 @@ private fun MiniaturaDeArte(b: BorradorDeEvento, uso: UsoArte, ancho: Dp, alto: 
 // ───────────────────────── Resumen y evento creado ─────────────────────────
 
 @Composable
-private fun ResumenDelBorrador(b: BorradorDeEvento, recinto: String?) {
+private fun ResumenDelBorrador(b: BorradorDeEvento, recinto: String?, zona: String? = null) {
     val c = LocalV4.current
     V4TarjetaDeFormulario(null, separacion = 10.dp) {
         Text("Así queda", color = c.tx3, style = V4Letra.Label)
         Text(b.titulo.ifBlank { "Sin título" }, color = c.tx, style = V4Letra.Section.copy(fontSize = 24.sp, lineHeight = 28.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
         Text(
-            listOf(etiquetaDeCategoria(b.categoria), FechaLocal.etiqueta(b.inicio).ifBlank { "Sin fecha" }).joinToString(" · "),
+            listOfNotNull(
+                etiquetaDeCategoria(b.categoria),
+                FechaLocal.etiqueta(b.inicio).ifBlank { "Sin fecha" },
+                // La hora se dice en la del recinto: «Hora de Cancún» cuando no es la de Ciudad de México.
+                zona?.takeIf { FechaLocal.esValida(b.inicio) }?.let { AdminFechaZona.notaDeLocal(it, b.inicio) },
+            ).joinToString(" · "),
             color = c.tx2,
             style = V4Letra.Body,
         )
@@ -1047,7 +1053,7 @@ private fun PantallaEventoCreado(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     V4Insignia("Borrador", V4Tono.Neutro)
                     Text(ev?.titulo ?: "Tu evento", color = c.tx, style = V4Letra.Section.copy(fontSize = 22.sp, lineHeight = 26.sp), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    ev?.let { Text(FechaLocal.etiqueta(it.inicioLocal), color = c.tx, style = V4Letra.Strong) }
+                    ev?.let { Text(listOfNotNull(FechaLocal.etiqueta(it.inicioLocal), it.notaDeZona).joinToString(" · "), color = c.tx, style = V4Letra.Strong) }
                     ev?.let { Text(it.recintoNombre, color = c.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     if (funciones > 1) Text("Se crearon $funciones funciones.", color = c.ok, style = V4Letra.LabelStrong)
                 }

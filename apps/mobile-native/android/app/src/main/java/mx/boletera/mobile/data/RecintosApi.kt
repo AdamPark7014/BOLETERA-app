@@ -79,7 +79,7 @@ fun parseRespuestaIA(raw: String, zonasEnviadas: Int): RespuestaIA {
 }
 
 /** Un evento del recinto, para elegir en cuál se bloquean lugares. */
-class EventoDelRecinto(val id: String, val titulo: String, val empieza: String?, val estado: String)
+class EventoDelRecinto(val id: String, val titulo: String, val empieza: String?, val estado: String, val zona: String? = null)
 
 fun parseEventosDelRecinto(raw: String, recintoId: String): List<EventoDelRecinto> {
     val arr = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
@@ -91,7 +91,9 @@ fun parseEventosDelRecinto(raw: String, recintoId: String): List<EventoDelRecint
         if (estado == "CANCELLED" || estado == "COMPLETED" || estado == "ENDED") continue
         val id = e.texto("id")
         if (id.isBlank()) continue
-        salida += EventoDelRecinto(id, e.texto("title").ifBlank { "Evento sin nombre" }, e.textoONulo("startsAt"), estado)
+        // Su hora se dice en la zona del evento (la de su recinto si falta), no en la del teléfono.
+        val zona = AdminFechaZona.idDelEvento(e.textoONulo("timezone"), e.optJSONObject("venue")?.textoONulo("timezone"))
+        salida += EventoDelRecinto(id, e.texto("title").ifBlank { "Evento sin nombre" }, e.textoONulo("startsAt"), estado, zona)
     }
     return salida.sortedBy { it.empieza.orEmpty() }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.InternoEvento
@@ -118,7 +119,8 @@ internal fun EventoDetalle(
     val lugar = dato?.lugar ?: base?.lugar.orEmpty()
     val imagen = dato?.imagen ?: base?.imagen
     val estadoDelEvento = dato?.estado ?: base?.estado ?: ritmo?.estado
-    val cuando = listOf(FormatoEquipo.fechaEvento24(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
+    val zonaDelEvento = dato?.zona ?: base?.zona
+    val cuando = listOf(AdminFechaZona.fechaConNota(empieza, zonaDelEvento), AdminFechaZona.cuandoEs(empieza, ahora, zonaDelEvento))
         .filter { it.isNotBlank() }.joinToString(" · ")
     val sinOrdenes = dato != null && dato.totales.ordenes == 0
     val secciones = remember(dato != null, sinOrdenes, puedeVerDinero, dato?.interno != null, gestion != null) {

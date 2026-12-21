@@ -250,10 +250,11 @@ object FormatoEquipo {
         return dia to mes
     }
 
-    /** «Diciembre 2026»: el mes de un instante en hora de México, con mayúscula; vacío si no hay fecha. */
-    fun mesYAnio(iso: String?): String {
+    /** «Diciembre 2026»: el mes de un instante en hora de México (o en la zona del recinto si se da `zonaId`), con mayúscula; vacío si no hay fecha. */
+    fun mesYAnio(iso: String?, zonaId: String? = null): String {
         val ms = parseInstante(iso) ?: return ""
-        return formato("MMMM yyyy", zona()).format(ms).replaceFirstChar { it.uppercase(LOCALE) }
+        val z = if (zonaId == null) zona() else ZonaDelEvento.zona(zonaId)
+        return formato("MMMM yyyy", z).format(ms).replaceFirstChar { it.uppercase(LOCALE) }
     }
 
     /** De «2026-12-12» (día de México que manda el API) a «vie 12 dic». */

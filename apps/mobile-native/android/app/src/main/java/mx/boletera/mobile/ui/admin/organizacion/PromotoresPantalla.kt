@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.AccesoDePromotor
 import mx.boletera.mobile.data.AdminApi
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.AdminOrganizacionApi
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormaDePromotor
@@ -127,7 +128,7 @@ private fun FilasDeEventos(titulo: String, eventos: List<EventoLista>, onAbrir: 
             ) {
                 Column(Modifier.weight(1f)) {
                     Texto(ev.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
-                    val cuando = FormatoEquipo.fechaEvento24(ev.empieza)
+                    val cuando = AdminFechaZona.fechaConNota(ev.empieza, ev.zona)
                     if (cuando.isNotBlank()) Texto(cuando, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
                 }
                 androidx.compose.material3.Icon(Ph.CaretRight, contentDescription = null, tint = piel.tintaSuave)

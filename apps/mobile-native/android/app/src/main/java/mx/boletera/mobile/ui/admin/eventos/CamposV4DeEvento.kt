@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.CATEGORIAS_DE_EVENTO
 import mx.boletera.mobile.data.FechaLocal
 import mx.boletera.mobile.data.RecintoOpcion
@@ -79,6 +80,8 @@ internal fun V4CampoDeFecha(
     reloj: Boolean = false,
 ) {
     var abierto by remember { mutableStateOf(false) }
+    // «Hora de Cancún» debajo del campo cuando la zona del evento no marca lo mismo que Ciudad de México.
+    val nota = remember(valor, zonaHoraria) { zonaHoraria?.let { AdminFechaZona.notaDeLocal(it, valor.ifBlank { null }) } }
     V4CampoQueSeToca(
         etiqueta = etiqueta,
         texto = FechaLocal.etiqueta(valor),
@@ -88,7 +91,7 @@ internal fun V4CampoDeFecha(
         glifo = if (reloj) V4Gl.Clock else V4Gl.CalendarDots,
         error = error,
         aviso = aviso,
-        ayuda = ayuda,
+        ayuda = listOfNotNull(ayuda, nota).joinToString(" · ").ifBlank { null },
         sobreHueco = sobreHueco,
         alQuitar = if (opcional) ({ onCambio("") }) else null,
     )

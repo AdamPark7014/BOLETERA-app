@@ -503,7 +503,7 @@ internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrden
     val tx = r.totales
     val letraEnorme = LocalDensity.current.fontScale > 1.3f
     val ev = remember(r, ritmo) {
-        EventoVista(r.id, r.titulo, r.imagen, r.empieza, r.estado, r.lugar, tx.vendidos, tx.capacidad, ritmo)
+        EventoVista(r.id, r.titulo, r.imagen, r.empieza, r.estado, r.lugar, tx.vendidos, tx.capacidad, ritmo, r.zona)
     }
     // La tarjeta es oscura en Marfil y en Noche; su acento es el color del evento en su versión brillante.
     val matiz = LocalV4Tinte.current.matiz

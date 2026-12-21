@@ -92,7 +92,7 @@ internal fun HojaDePoster(
 
     HojaDeGestion(titulo = "Arte del evento", subtitulo = ev?.titulo, onCerrar = onCerrar) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.M), verticalAlignment = Alignment.Top) {
-            PosterDeEvento(url = ev?.imagen, titulo = ev?.titulo.orEmpty(), empieza = ev?.inicioIso, ancho = 120.dp)
+            PosterDeEvento(url = ev?.imagen, titulo = ev?.titulo.orEmpty(), empieza = ev?.inicioIso, ancho = 120.dp, zona = ev?.zonaHoraria)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                 Texto("Así se ve hoy", peso = FontWeight.SemiBold)
                 Texto(

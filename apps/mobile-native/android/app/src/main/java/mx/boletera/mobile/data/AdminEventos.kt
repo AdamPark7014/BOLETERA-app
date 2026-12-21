@@ -52,8 +52,15 @@ object FechaLocal {
 
     fun esValida(texto: String?): Boolean = partes(texto) != null
 
+    /** Un calendario en UTC para contar con el reloj de pared sin horario de verano: la zona del teléfono no entra en estas cuentas. */
+    private fun relojDePared(m: MomentoLocal): GregorianCalendar =
+        GregorianCalendar(TimeZone.getTimeZone("UTC")).also {
+            it.clear()
+            it.set(m.anio, m.mes - 1, m.dia, m.hora, m.minuto, 0)
+        }
+
     /** 0 = domingo … 6 = sábado. */
-    fun diaDeLaSemana(m: MomentoLocal): Int = GregorianCalendar(m.anio, m.mes - 1, m.dia).get(Calendar.DAY_OF_WEEK) - 1
+    fun diaDeLaSemana(m: MomentoLocal): Int = relojDePared(m).get(Calendar.DAY_OF_WEEK) - 1
 
     /** «sáb 14 mar 2027 · 20:00» (24 h); vacío si el texto no es una fecha. */
     fun etiqueta(texto: String?): String {
@@ -75,10 +82,14 @@ object FechaLocal {
 
     private fun hora24(m: MomentoLocal): String = String.format(java.util.Locale.US, "%02d:%02d", m.hora, m.minuto)
 
-    /** Mueve el momento `minutos` (negativos hacia atrás); null si el texto no es una fecha. */
+    /**
+     * Mueve el momento `minutos` (negativos hacia atrás) en el reloj de pared del recinto; null si el texto no es una fecha.
+     * Se cuenta en UTC a propósito: con el calendario del teléfono, un horario de verano de ESA zona (Madrid, Tijuana) movía
+     * la hora una hora o hacía que una hora inexistente de allá se corriera.
+     */
     fun sumarMinutos(texto: String?, minutos: Int): String? {
         val m = partes(texto) ?: return null
-        val c = GregorianCalendar(m.anio, m.mes - 1, m.dia, m.hora, m.minuto)
+        val c = relojDePared(m)
         c.add(Calendar.MINUTE, minutos)
         return MomentoLocal(c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH), c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)).texto
     }

@@ -92,6 +92,8 @@ data class EventoEditable(
     val apartados: Int,
     val canales: CanalesDeVenta?,
     val ordenes: Int,
+    /** La zona del recinto (`venue.timezone`), para avisar si la hora del evento está en otra zona. Vacía si el API no la trae. */
+    val zonaDelRecinto: String = "",
 ) {
     /** Un evento cancelado o terminado ya no se edita. */
     val sePuedeEditar: Boolean get() = estado != "CANCELLED" && estado != "COMPLETED"
@@ -106,6 +108,13 @@ data class EventoEditable(
     val puertasLocal: String get() = FechaLocal.deIsoUtc(puertasIso, zonaHoraria).orEmpty()
     val abreVentaLocal: String get() = FechaLocal.deIsoUtc(abreVentaIso, zonaHoraria).orEmpty()
     val cierraVentaLocal: String get() = FechaLocal.deIsoUtc(cierraVentaIso, zonaHoraria).orEmpty()
+
+    /** «Hora de Cancún» junto a las horas del evento; null si su zona marca lo mismo que Ciudad de México. */
+    val notaDeZona: String? get() = AdminFechaZona.notaDeIso(zonaHoraria, inicioIso)
+
+    /** El aviso de que la zona guardada en el evento no equivale a la de su recinto; null si coinciden o no hay con qué comparar. */
+    val avisoDeZona: String?
+        get() = AdminFechaZona.aviso(zonaHoraria, zonaDelRecinto, FormatoEquipo.parseInstante(inicioIso))
 }
 
 fun etiquetaDeEstadoDeEvento(estado: String?): String = when (estado) {
@@ -136,7 +145,8 @@ fun parseEventoEditable(raw: String): EventoEditable {
         clasificacion = e.txt("rating"),
         recintoId = e.txt("venueId").ifBlank { recinto?.txt("id").orEmpty() },
         recintoNombre = recinto?.txt("name").orEmpty(),
-        zonaHoraria = e.txt("timezone").ifBlank { FechaLocal.ZONA_POR_OMISION },
+        // La zona del evento; si falta o no existe, la de su recinto; si tampoco, Ciudad de México (nunca la del teléfono).
+        zonaHoraria = AdminFechaZona.idDelEvento(e.txt("timezone"), recinto?.txt("timezone")),
         estado = e.txt("status"),
         inicioIso = e.txt("startsAt"),
         finIso = e.txt("endsAt"),
@@ -173,6 +183,7 @@ fun parseEventoEditable(raw: String): EventoEditable {
         apartados = inv?.entOrNull("held") ?: 0,
         canales = parseRepartoDeCanales(meta),
         ordenes = conteo?.entOrNull("orders") ?: 0,
+        zonaDelRecinto = recinto?.txt("timezone").orEmpty(),
     )
 }
 

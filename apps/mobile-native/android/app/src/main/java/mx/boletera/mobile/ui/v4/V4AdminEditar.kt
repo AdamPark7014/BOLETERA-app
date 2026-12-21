@@ -59,6 +59,7 @@ import mx.boletera.mobile.data.ApiException
 import mx.boletera.mobile.data.ArregloDePublicacion
 import mx.boletera.mobile.data.EventoEditable
 import mx.boletera.mobile.data.EventoPublicado
+import mx.boletera.mobile.data.FechaLocal
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.ListaDePublicacion
 import mx.boletera.mobile.data.PuntoDePublicacion
@@ -178,6 +179,8 @@ private fun CuerpoDeEdicion(
         datos.tieneCompras -> V4NotaAdmin("Ya tiene compras: el recinto y el día de inicio no se pueden cambiar.", V4Tono.Atencion)
         !datos.esBorrador -> V4NotaAdmin("Este evento ya está publicado. Lo que cambies aquí lo ve la gente al momento.", V4Tono.Info)
     }
+    // La zona guardada en el evento no equivale a la de su recinto: las horas se leen y se guardan en la del evento.
+    if (datos.sePuedeEditar) datos.avisoDeZona?.let { V4NotaAdmin(it, V4Tono.Atencion) }
     if (datos.sePuedeEditar) {
         TarjetaDePublicacion(datos, publicacion.estado, alToque = { onAbrir(SeccionDeEdicion.PUBLICAR) }, alReintentar = alReintentarRevision)
         val azul = V4Modulos.Azul
@@ -225,8 +228,10 @@ private fun CuerpoDeEdicion(
 @Composable
 private fun EncabezadoDelEvento(ev: EventoEditable) {
     val c = LocalV4.current
-    val anio = remember { Calendar.getInstance().get(Calendar.YEAR) }
+    // El año de «hoy» en la zona del evento, no en la del teléfono (la noche del 31 de diciembre cambia de año a otra hora allá).
+    val anio = remember(ev.zonaHoraria) { FechaLocal.partes(FechaLocal.ahoraEn(System.currentTimeMillis(), ev.zonaHoraria))?.anio ?: Calendar.getInstance().get(Calendar.YEAR) }
     val cuando = v4FechaDelEncabezado(ev.inicioLocal, anio).ifBlank { "Sin fecha" }
+        .let { base -> if (ev.inicioLocal.isBlank()) base else listOfNotNull(base, ev.notaDeZona).joinToString(" · ") }
     val letraGrande = LocalDensity.current.fontScale > 1.3f
     V4ConTinteDeEvento(ev.imagen ?: ev.portada) { tinte ->
         V4Tarjeta(radio = V4Dim.RXl) {
