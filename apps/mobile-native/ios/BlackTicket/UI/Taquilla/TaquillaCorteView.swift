@@ -1093,21 +1093,17 @@ struct TaquillaCierreHoja: View {
     }
 
     private var campoPin: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("La diferencia pasa de \(Formato.moneda(umbral)): pide el PIN al gerente para cerrar.")
-                .v4Rol(BtLetra.bodyStrong)
-                .foregroundStyle(piel.bt.warn)
+        return VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            Text("Con esta diferencia el cierre pide el PIN de tu gerente.")
+                .font(V4Taq.texto(17, .semibold))
+                .foregroundStyle(piel.v4.warn)
                 .fixedSize(horizontal: false, vertical: true)
-            CampoBT(
+                .padding(.horizontal, V4Espacio.s1)
+            V4TaqCampoPin(
                 titulo: "PIN de gerente",
                 texto: $pin,
-                marcador: "PIN",
-                teclado: .numberPad,
-                mayusculas: .never,
-                corregir: false,
                 error: modelo.pinFallo == .invalido ? "PIN incorrecto." : nil,
-                segura: true,
-                tamano: 19
+                identificador: "taquilla.corte.cerrar.pin"
             )
         }
     }

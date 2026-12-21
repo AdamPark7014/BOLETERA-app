@@ -548,3 +548,48 @@ struct V4TaqFilete: View {
         Rectangle().fill(piel.v4.line).frame(height: 1)
     }
 }
+
+/// El campo del PIN de gerente (diseño 79): título arriba, un campo alto con borde champaña y los puntos grandes; el mensaje de error
+/// va debajo, con glifo y palabras. Sigue siendo un `SecureField` de verdad (teclado numérico, sin autocorrección), sin ojo.
+struct V4TaqCampoPin: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    @Binding var texto: String
+    var error: String? = nil
+    var identificador = "taquilla.pin"
+    @FocusState private var enfocado: Bool
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous)
+        return VStack(alignment: .leading, spacing: V4Espacio.s2) {
+            Text(titulo)
+                .font(V4Taq.texto(16, .semibold))
+                .foregroundStyle(c.tx2)
+            SecureField("", text: $texto, prompt: Text("PIN").foregroundStyle(c.tx3))
+                .focused($enfocado)
+                .font(V4Taq.cifra(30))
+                .foregroundStyle(c.tx)
+                .keyboardType(.numberPad)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled(true)
+                .padding(.horizontal, V4Espacio.s4)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .background(c.card, in: forma)
+                .overlay(forma.stroke(error != nil ? c.bad : V4Oro.c500, lineWidth: 2))
+                .contentShape(forma)
+                .onTapGesture { enfocado = true }
+                .accessibilityLabel(titulo)
+                .accessibilityIdentifier(identificador)
+            if let error {
+                HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+                    V4Glifo("warning-octagon", .relleno, tam: 18)
+                    Text(error).font(V4Taq.texto(16, .semibold))
+                }
+                .foregroundStyle(c.bad)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Error: " + error)
+            }
+        }
+    }
+}

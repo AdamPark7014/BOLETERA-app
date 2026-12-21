@@ -166,7 +166,11 @@ struct TaquillaZonasView: View {
     private func etiquetaAccesible(_ oferta: TaquillaOferta) -> String {
         var texto = oferta.nombre + ", " + TaquillaTextos.precioDeZona(oferta.precio)
         if cargosPorOferta[oferta.id] == true { texto += " más cargos e IVA" }
-        if oferta.agotada { texto += ", agotado" }
+        if oferta.agotada {
+            texto += ", agotado"
+        } else if let libres = oferta.libres {
+            texto += ", " + TaquillaTextos.quedan(libres)
+        }
         if oferta.id == elegida { texto += ", elegida" }
         return texto
     }

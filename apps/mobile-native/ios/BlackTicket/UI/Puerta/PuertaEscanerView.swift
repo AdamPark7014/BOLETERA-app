@@ -216,10 +216,14 @@ struct PuertaEscanerView: View {
     @ViewBuilder private func disposicion(_ d: Disposicion) -> some View {
         switch d {
         case .apaisado:
-            // El visor ocupa toda la altura a la izquierda; todo lo demás va en la columna de la derecha.
-            HStack(spacing: 0) {
-                centro
-                columnaApaisada
+            if sinCamara || Adaptable.esLetraGrande(tamanoDeLetra) {
+                // Sin cámara o con letra grande: el visor (o la tarjeta) a la izquierda y todo lo demás en una columna que se desplaza.
+                HStack(spacing: 0) {
+                    centro
+                    columnaApaisada
+                }
+            } else {
+                apaisadoSobreCamara
             }
         case .vertical:
             VStack(spacing: 0) {
@@ -589,6 +593,52 @@ struct PuertaEscanerView: View {
         #else
         EmptyView()
         #endif
+    }
+
+    /// Teléfono acostado con la cámara en marcha (diseño 95): la cámara llena la pantalla y los controles flotan encima. Arriba, la
+    /// función y «148 dentro»; a la izquierda, «Mi puerta» y los avisos, y abajo Entrada/Salida; a la derecha, la columna de botones
+    /// redondos (linterna, zoom, código, historial, sonido). El marco de lectura se centra en el hueco que queda entre unos y otros.
+    private var apaisadoSobreCamara: some View {
+        let anchoIzquierda: CGFloat = 230
+        let anchoDerecha: CGFloat = 56
+        return ZStack {
+            centro
+                .padding(.top, 64)
+                .padding(.leading, anchoIzquierda + Esp.s)
+                .padding(.trailing, anchoDerecha + Esp.s * 2)
+            VStack(spacing: Esp.s) {
+                HStack(alignment: .top, spacing: Esp.s) {
+                    BarraFuncionPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
+                    contadorDentro(expandido: false)
+                }
+                .padding(.trailing, anchoDerecha + Esp.s)
+                VStack(alignment: .leading, spacing: Esp.s) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Esp.s) {
+                            ChipMiPuertaView(modelo: modelo)
+                            senalDelEquipo
+                            BarraDeshacerPuertaView(modelo: modelo)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.hidden)
+                    SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
+                }
+                .frame(width: anchoIzquierda)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+            .padding(Esp.s)
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                VStack(spacing: Esp.s) {
+                    ForEach(botonesDeLaFila, id: \.self) { (boton: BotonDeFila) in
+                        botonDeLaFila(boton)
+                    }
+                }
+            }
+            .padding(.trailing, Esp.s)
+        }
     }
 
     /// Teléfono acostado: TODO lo que no es el visor va en una columna a la derecha (PU-05): la función, el aforo, el

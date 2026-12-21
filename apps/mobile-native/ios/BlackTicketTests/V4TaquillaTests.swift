@@ -60,6 +60,7 @@ final class V4TaquillaTextosTests: XCTestCase {
         XCTAssertEqual(V4TaqMetodo.clave(etiqueta: "Transferencia"), "boletos")
     }
 
+    @MainActor
     func testElSelectorDePagoUsaLosIconosDelCatalogo() {
         XCTAssertEqual(TaquillaSelectorMetodo.claveDeModulo(.efectivo), "efectivo")
         XCTAssertEqual(TaquillaSelectorMetodo.claveDeModulo(.tarjeta), "tarjeta")
