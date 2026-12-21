@@ -11,6 +11,9 @@ const {
   orderFailedNotice,
   reviewAdvice,
   reviewActionLabel,
+  canResolveByHand,
+  planForConflict,
+  ORDER_PENDING_ADVICE,
   defaultMoney,
 } = require('../dist/checkout-conflict.js');
 
@@ -236,6 +239,71 @@ describe('checkout-conflict: venta fallida y por revisar', () => {
       reviewActionLabel({ kind: 'ORDER_FAILED', publicId: null, message: null }),
       'Ya la resolví'
     );
+  });
+
+  it('el consejo depende de cómo pagó el cliente', () => {
+    const refund = checkoutConflictFromBody({
+      code: 'SETTLEMENT_REFUND_REQUIRED',
+      refundAmount: 300,
+    });
+    assert.equal(
+      reviewAdvice(refund, 300),
+      'Devuelve $300.00 en efectivo al cliente: no se pudieron emitir los boletos y la venta quedó «por devolver».'
+    );
+    assert.equal(
+      reviewAdvice(refund, 300, undefined, 'CARD'),
+      'Anula el cobro de $300.00 en la terminal: no se pudieron emitir los boletos y la venta quedó «por devolver».'
+    );
+    assert.equal(
+      reviewAdvice(refund, 300, undefined, 'MIXED'),
+      'Devuelve $300.00 al cliente: anula en la terminal la parte de tarjeta y regresa el resto en efectivo. No se pudieron emitir los boletos y la venta quedó «por devolver».'
+    );
+    const changed = checkoutConflictFromBody({
+      code: 'ORDER_TOTAL_CHANGED',
+      expectedTotal: 300,
+      total: 340,
+    });
+    assert.equal(
+      reviewAdvice(changed, 300, undefined, 'CARD'),
+      'El total cambió de $300.00 a $340.00. La terminal ya cobró $300.00: cobra $40.00 más en la terminal y avisa a tu supervisor.'
+    );
+    assert.equal(
+      reviewAdvice(changed, 300, undefined, 'MIXED'),
+      'El total cambió de $300.00 a $340.00. Cobra $40.00 más en efectivo y avisa a tu supervisor.'
+    );
+    const failed = { kind: 'ORDER_FAILED', publicId: null, message: null };
+    assert.equal(
+      reviewAdvice(failed, 80, undefined, 'CARD'),
+      'La venta de $80.00 no se completó y no se registró. La terminal ya cobró: véndela otra vez sin cobrar de nuevo o anula el cobro y devuelve lo cobrado.'
+    );
+    assert.equal(
+      reviewAdvice(null, 80, undefined, 'CARD'),
+      'No se registró la venta de $80.00. El cliente ya pagó: avisa a tu supervisor antes de devolverle el dinero o anular el cobro en la terminal.'
+    );
+  });
+
+  it('ORDER_PENDING: sigue en proceso, no se devuelve ni se cobra, no se marca como resuelta', () => {
+    const pending = checkoutConflictFromBody({
+      code: 'ORDER_PENDING',
+      publicId: 'BT-9',
+      message: 'x',
+    });
+    assert.deepEqual(pending, { kind: 'ORDER_PENDING', publicId: 'BT-9', message: 'x' });
+    assert.equal(
+      ORDER_PENDING_ADVICE,
+      'La venta sigue en proceso. No devuelvas el dinero ni cobres otra vez: se vuelve a enviar sola.'
+    );
+    assert.equal(reviewAdvice(pending, 500, undefined, 'CARD'), ORDER_PENDING_ADVICE);
+    assert.equal(reviewActionLabel(pending), 'Reintentar ahora');
+    assert.equal(canResolveByHand(pending), false);
+    assert.equal(canResolveByHand(null), true);
+    assert.equal(canResolveByHand({ kind: 'ORDER_FAILED', publicId: null, message: null }), true);
+    const plan = planForConflict(
+      pending,
+      { tender: 'CARD', expectedTotal: 500 },
+      '2026-12-21T17:00:00.000Z'
+    );
+    assert.deepEqual(plan, { type: 'IN_PROGRESS', notice: ORDER_PENDING_ADVICE });
   });
 
   it('el dinero de respaldo es $1,250.00', () => {

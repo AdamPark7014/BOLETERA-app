@@ -37,12 +37,24 @@ export interface OrderFailedConflict {
   message: string | null;
 }
 
-export type CheckoutConflict = TotalChangedConflict | RefundRequiredConflict | OrderFailedConflict;
+/** `ORDER_PENDING` (solo en `failures` de la cola sin señal): la venta sigue en proceso en el servidor; todavía puede completarse. */
+export interface OrderPendingConflict {
+  kind: 'ORDER_PENDING';
+  publicId: string | null;
+  message: string | null;
+}
+
+export type CheckoutConflict =
+  | TotalChangedConflict
+  | RefundRequiredConflict
+  | OrderFailedConflict
+  | OrderPendingConflict;
 
 export const CHECKOUT_CODES = {
   totalChanged: 'ORDER_TOTAL_CHANGED',
   refundRequired: 'SETTLEMENT_REFUND_REQUIRED',
   orderFailed: 'ORDER_FAILED',
+  orderPending: 'ORDER_PENDING',
 } as const;
 
 export type Money = (amount: number) => string;
@@ -101,6 +113,9 @@ export function checkoutConflictFromBody(body: unknown): CheckoutConflict | null
   }
   if (code === CHECKOUT_CODES.orderFailed) {
     return { kind: 'ORDER_FAILED', publicId: text(b.publicId), message: text(b.message) };
+  }
+  if (code === CHECKOUT_CODES.orderPending) {
+    return { kind: 'ORDER_PENDING', publicId: text(b.publicId), message: text(b.message) };
   }
   return null;
 }
@@ -304,23 +319,47 @@ export function orderFailedNotice(tender: SaleTender): string {
 // «Por revisar»: ventas sin señal que el servidor no aceptó
 // ---------------------------------------------------------------------------
 
-/** Qué hacer con una venta guardada sin señal que el servidor no registró (el cliente ya pagó en efectivo). */
+/** La venta sigue en proceso en el servidor: no es un rechazo, no se devuelve nada y se reenvía sola con la misma clave. */
+export const ORDER_PENDING_ADVICE =
+  'La venta sigue en proceso. No devuelvas el dinero ni cobres otra vez: se vuelve a enviar sola.';
+
+/**
+ * Qué hacer con una venta guardada sin señal que el servidor no registró (el cliente ya pagó). `tender` es cómo pagó; sin
+ * decirlo se entiende efectivo (la app de Android solo encola efectivo; la web también tarjeta y mixto).
+ */
 export function reviewAdvice(
   conflict: CheckoutConflict | null,
   amount: number,
-  money: Money = defaultMoney
+  money: Money = defaultMoney,
+  tender: SaleTender = 'CASH'
 ): string {
+  if (conflict?.kind === 'ORDER_PENDING') return ORDER_PENDING_ADVICE;
+  const cash = tender === 'CASH';
   if (conflict?.kind === 'REFUND_REQUIRED') {
-    return `Devuelve ${money(conflict.refundAmount)} en efectivo al cliente: no se pudieron emitir los boletos y la venta quedó «por devolver».`;
+    if (cash) {
+      return `Devuelve ${money(conflict.refundAmount)} en efectivo al cliente: no se pudieron emitir los boletos y la venta quedó «por devolver».`;
+    }
+    return tender === 'CARD'
+      ? `Anula el cobro de ${money(conflict.refundAmount)} en la terminal: no se pudieron emitir los boletos y la venta quedó «por devolver».`
+      : `Devuelve ${money(conflict.refundAmount)} al cliente: anula en la terminal la parte de tarjeta y regresa el resto en efectivo. No se pudieron emitir los boletos y la venta quedó «por devolver».`;
   }
   if (conflict?.kind === 'ORDER_FAILED') {
-    return `La venta de ${money(amount)} no se completó y no se registró. Véndela otra vez con una venta nueva o devuelve el efectivo al cliente.`;
+    return cash
+      ? `La venta de ${money(amount)} no se completó y no se registró. Véndela otra vez con una venta nueva o devuelve el efectivo al cliente.`
+      : `La venta de ${money(amount)} no se completó y no se registró. La terminal ya cobró: véndela otra vez sin cobrar de nuevo o anula el cobro y devuelve lo cobrado.`;
   }
   if (conflict?.kind === 'TOTAL_CHANGED') {
     const difference = round2(Math.max(0, conflict.total - conflict.expectedTotal));
-    return `El total cambió de ${money(conflict.expectedTotal)} a ${money(conflict.total)}. Cobra ${money(difference)} más al cliente y avisa a tu supervisor.`;
+    if (cash) {
+      return `El total cambió de ${money(conflict.expectedTotal)} a ${money(conflict.total)}. Cobra ${money(difference)} más al cliente y avisa a tu supervisor.`;
+    }
+    return tender === 'CARD'
+      ? `El total cambió de ${money(conflict.expectedTotal)} a ${money(conflict.total)}. La terminal ya cobró ${money(conflict.expectedTotal)}: cobra ${money(difference)} más en la terminal y avisa a tu supervisor.`
+      : `El total cambió de ${money(conflict.expectedTotal)} a ${money(conflict.total)}. Cobra ${money(difference)} más en efectivo y avisa a tu supervisor.`;
   }
-  return `No se registró la venta de ${money(amount)}. El cliente ya pagó en efectivo: avisa a tu supervisor antes de devolverle el dinero.`;
+  return cash
+    ? `No se registró la venta de ${money(amount)}. El cliente ya pagó en efectivo: avisa a tu supervisor antes de devolverle el dinero.`
+    : `No se registró la venta de ${money(amount)}. El cliente ya pagó: avisa a tu supervisor antes de devolverle el dinero o anular el cobro en la terminal.`;
 }
 
 /** El botón de cada venta de «Por revisar»: lo que el cajero hizo con el cliente. */
@@ -328,9 +367,15 @@ export function reviewActionLabel(
   conflict: CheckoutConflict | null,
   money: Money = defaultMoney
 ): string {
+  if (conflict?.kind === 'ORDER_PENDING') return 'Reintentar ahora';
   if (conflict?.kind === 'REFUND_REQUIRED') return 'Ya devolví';
   if (conflict?.kind === 'TOTAL_CHANGED') return `Confirmar ${money(conflict.total)} y enviar`;
   return 'Ya la resolví';
+}
+
+/** Una venta en proceso no se puede marcar como resuelta ni borrar: el servidor todavía puede completarla. */
+export function canResolveByHand(conflict: CheckoutConflict | null): boolean {
+  return conflict?.kind !== 'ORDER_PENDING';
 }
 
 // ---------------------------------------------------------------------------
@@ -354,7 +399,9 @@ export type ConflictPlan =
   /** Pantalla completa «Devuelve $X al cliente»: sin vendido, sin boletos, sin impresión. */
   | { type: 'SHOW_REFUND'; refund: PendingRefund }
   /** La venta sigue armada; la siguiente vez va con una `clientSaleId` nueva. */
-  | { type: 'RETRY_NEW_SALE'; notice: string; terminalAlreadyCharged: boolean };
+  | { type: 'RETRY_NEW_SALE'; notice: string; terminalAlreadyCharged: boolean }
+  /** `ORDER_PENDING`: sigue en proceso; se repite con la MISMA clave y no se cobra ni se devuelve nada. */
+  | { type: 'IN_PROGRESS'; notice: string };
 
 export function planForConflict(
   conflict: CheckoutConflict,
@@ -383,6 +430,8 @@ export function planForConflict(
       refund: pendingRefundFromConflict(conflict, sale.tender, sale.cardAmount, nowIso),
     };
   }
+  if (conflict.kind === 'ORDER_PENDING')
+    return { type: 'IN_PROGRESS', notice: ORDER_PENDING_ADVICE };
   return {
     type: 'RETRY_NEW_SALE',
     notice: orderFailedNotice(sale.tender),
