@@ -205,7 +205,9 @@ export class PaymentService {
         orderId: { not: null },
         NOT: { externalId: { startsWith: 'pending_' } },
       },
-      orderBy: { createdAt: 'asc' },
+      // Rotan por `updatedAt` (la que se acaba de mirar pasa al final): una venta que nadie paga nunca sale de PENDING,
+      // y con `createdAt asc` las 50 más viejas sin pagar se consultaban siempre y dejaban sin conciliar un pago nuevo.
+      orderBy: { updatedAt: 'asc' },
       take: limit,
     });
     // Reserva APARTE y acotada para las ventas viejas de órdenes reemplazadas: una venta así no sale de PENDING mientras
@@ -226,12 +228,7 @@ export class PaymentService {
     });
     let completed = 0;
     let failed = 0;
-    for (const intent of intents) {
-      const outcome = await this.settleCentumPayIntent(intent);
-      if (outcome === 'completed') completed++;
-      else if (outcome === 'failed') failed++;
-    }
-    for (const intent of replacedIntents) {
+    for (const intent of [...intents, ...replacedIntents]) {
       const outcome = await this.settleCentumPayIntent(intent);
       if (outcome === 'completed') completed++;
       else if (outcome === 'failed') failed++;
@@ -1043,7 +1040,8 @@ export class PaymentService {
             const seen = await tx.auditEvent.findFirst({
               where: {
                 entityId: order.id,
-                action: { in: ['payment.late_settlement', 'payment.duplicate_settlement'] },
+                // Cualquier rastro de ESTE cobro (late_settlement, settlement_mismatch, insufficient_inventory…): el que
+                // dejó `markOrderPendingRefund` al mandar la orden a devolución.
                 metadata: { path: ['externalId'], equals: externalId },
               },
               select: { id: true },
@@ -1292,26 +1290,34 @@ export class PaymentService {
               );
             }
           } else {
-            const available = await tx.ticket.findFirst({
-              where: { eventId: order.eventId, offerId, status: TicketStatus.HELD },
-            });
-            if (!available) {
+            // Un solo UPDATE que elige y toma un boleto HELD con SKIP LOCKED (como la venta de taquilla): antes se leía uno
+            // con findFirst y se actualizaba por id, así que dos liquidaciones de la misma oferta a la vez leían el MISMO
+            // boleto y la segunda se lo quitaba a la primera (orden pagada sin boleto).
+            const taken = await tx.$queryRaw<Array<{ id: string }>>`
+              UPDATE "Ticket"
+                 SET status = 'SOLD'::"TicketStatus",
+                     "buyerEmail" = ${order.buyerEmail},
+                     "buyerName" = ${order.buyerName},
+                     code = ${generateTicketCode()},
+                     "orderItemId" = ${orderItem?.id ?? null},
+                     "updatedAt" = now()
+               WHERE id = (
+                 SELECT id FROM "Ticket"
+                  WHERE "eventId" = ${order.eventId}
+                    AND "offerId" = ${offerId}
+                    AND status = 'HELD'::"TicketStatus"
+                  ORDER BY id
+                  LIMIT 1
+                    FOR UPDATE SKIP LOCKED
+               )
+              RETURNING id`;
+            if (taken.length !== 1) {
               throw new SettlementBlockedError(
                 'order.insufficient_inventory',
                 `No queda inventario reservado para la oferta ${offerId} en ${order.publicId}. No se emite; el cobro debe devolverse.`,
                 { orderPublicId: order.publicId, holdId: hold.id, offerId }
               );
             }
-            await tx.ticket.update({
-              where: { id: available.id },
-              data: {
-                status: TicketStatus.SOLD,
-                buyerEmail: order.buyerEmail,
-                buyerName: order.buyerName,
-                code: generateTicketCode(),
-                orderItemId: orderItem?.id,
-              },
-            });
           }
 
           await tx.offer.update({
@@ -2402,6 +2408,7 @@ export class PaymentService {
     const KNOWN_ACTIONS = [
       'payment.settlement_mismatch',
       'payment.late_settlement',
+      'payment.duplicate_settlement',
       'order.insufficient_inventory',
     ];
     if (params.action && !KNOWN_ACTIONS.includes(params.action)) {
