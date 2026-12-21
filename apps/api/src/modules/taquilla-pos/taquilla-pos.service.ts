@@ -2,10 +2,11 @@ import {
   Injectable,
   Logger,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
@@ -839,37 +840,20 @@ export class TaquillaPosService {
       include: { items: { include: { tickets: true } } },
     });
     if (!order) throw new BadRequestException('Order not found');
-    if (order.channel !== SalesChannel.TAQUILLA && order.channel !== SalesChannel.COURTESY) {
-      throw new ForbiddenException('Only taquilla orders can be voided here');
-    }
-    if (data.cashierId && order.cashierId && order.cashierId !== data.cashierId) {
-      throw new ForbiddenException('Order belongs to another cashier');
-    }
-    if (order.status !== 'COMPLETED' && order.status !== 'PENDING') {
-      throw new BadRequestException(`Cannot void order in status ${order.status}`);
-    }
-
-    await this.assertManagerPin(order.organizationId, data.managerPin);
-
-    if (data.sessionId) {
-      const session = await this.prisma.posCashierSession.findUnique({
-        where: { id: data.sessionId },
-      });
-      if (!session || session.status !== 'ACTIVE') {
-        throw new BadRequestException('Active session required to void');
-      }
-      if (order.createdAt < session.startedAt) {
-        throw new BadRequestException('Can only void sales from the current shift');
-      }
-    }
+    await this.assertVoidable(order, data);
 
     const nextStatus = order.status === 'COMPLETED' ? 'REFUNDED' : 'CANCELLED';
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.order.update({
-        where: { id: order.id },
+      // Solo una anulación gana: con dos toques seguidos, la segunda no devuelve el inventario
+      // ni registra el reembolso otra vez.
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: order.status },
         data: { status: nextStatus },
       });
+      if (claimed.count !== 1) {
+        throw new ConflictException('Esta venta ya se anuló o se cambió.');
+      }
       for (const item of order.items) {
         for (const ticket of item.tickets) {
           await tx.ticket.update({
@@ -904,6 +888,42 @@ export class TaquillaPosService {
 
     this.logger.log(`POS void ${order.publicId}: ${data.reason || 'void'}`);
     return { orderId: order.id, publicId: order.publicId, status: nextStatus };
+  }
+
+  /** Reglas para anular una venta de taquilla. El cambio de boletos las revisa antes de vender lo nuevo. */
+  private async assertVoidable(
+    order: {
+      channel: SalesChannel;
+      cashierId: string | null;
+      status: string;
+      organizationId: string;
+      createdAt: Date;
+    },
+    data: { sessionId?: string; cashierId?: string; managerPin?: string }
+  ) {
+    if (order.channel !== SalesChannel.TAQUILLA && order.channel !== SalesChannel.COURTESY) {
+      throw new ForbiddenException('Only taquilla orders can be voided here');
+    }
+    if (data.cashierId && order.cashierId && order.cashierId !== data.cashierId) {
+      throw new ForbiddenException('Order belongs to another cashier');
+    }
+    if (order.status !== 'COMPLETED' && order.status !== 'PENDING') {
+      throw new BadRequestException(`Cannot void order in status ${order.status}`);
+    }
+
+    await this.assertManagerPin(order.organizationId, data.managerPin);
+
+    if (data.sessionId) {
+      const session = await this.prisma.posCashierSession.findUnique({
+        where: { id: data.sessionId },
+      });
+      if (!session || session.status !== 'ACTIVE') {
+        throw new BadRequestException('Active session required to void');
+      }
+      if (order.createdAt < session.startedAt) {
+        throw new BadRequestException('Can only void sales from the current shift');
+      }
+    }
   }
 
   async syncInventory(terminalId: string, eventId: string) {
@@ -1321,17 +1341,43 @@ export class TaquillaPosService {
       string,
       unknown
     >;
+    if (prev.pickedUpAt) throw this.alreadyPickedUp(prev.pickedUpAt);
     const posOps = {
       ...prev,
       pickedUpAt: new Date().toISOString(),
       pickedUpBy: cashierId,
       pickupTerminalId: terminalId,
     };
-    await this.prisma.order.update({
-      where: { id: orderId },
+    // Dos ventanillas a la vez: solo escribe quien leyó la orden sin cambios.
+    const claimed = await this.prisma.order.updateMany({
+      where: { id: orderId, updatedAt: order.updatedAt },
       data: { posOps } as never,
     });
+    if (claimed.count !== 1) {
+      const now = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        select: { posOps: true },
+      });
+      const at = (now?.posOps as Record<string, unknown> | null)?.pickedUpAt;
+      if (at) throw this.alreadyPickedUp(at);
+      throw new ConflictException('La orden cambió mientras la entregabas. Búscala de nuevo.');
+    }
     return { orderId, publicId: order.publicId, ...posOps };
+  }
+
+  private alreadyPickedUp(at: unknown) {
+    const when = new Date(String(at));
+    const text = Number.isNaN(when.getTime())
+      ? ''
+      : ` el ${new Intl.DateTimeFormat('es-MX', {
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+          timeZone: 'America/Mexico_City',
+        }).format(when)}`;
+    return new ConflictException(`Estos boletos ya se entregaron${text}.`);
   }
 
   async exchange(data: {
@@ -1352,15 +1398,9 @@ export class TaquillaPosService {
     if (!old || old.status !== 'COMPLETED') {
       throw new BadRequestException('Completed order required');
     }
-    await this.assertManagerPin(old.organizationId, data.managerPin);
-
-    await this.voidOrder({
-      orderId: old.id,
-      sessionId: data.sessionId,
-      cashierId: data.cashierId,
-      reason: 'Exchange / upgrade',
-      managerPin: data.managerPin,
-    });
+    // Primero se vende lo nuevo y solo después se anula lo viejo. Al revés, si el lugar nuevo ya
+    // se había vendido, el cliente se quedaba sin ninguno de los dos.
+    await this.assertVoidable(old, data);
 
     const offerId = data.newOfferId || old.items[0]?.offerId;
     if (!offerId) throw new BadRequestException('Offer required for exchange');
@@ -1376,8 +1416,21 @@ export class TaquillaPosService {
       buyerName: old.buyerName,
       buyerEmail: old.buyerEmail,
       buyerPhone: old.buyerPhone || undefined,
-      clientSaleId: `exch-${old.id}-${Date.now()}`,
+      clientSaleId: `exch-${old.id}-${randomUUID()}`,
     });
+
+    try {
+      await this.voidOrder({
+        orderId: old.id,
+        sessionId: data.sessionId,
+        cashierId: data.cashierId,
+        reason: 'Exchange / upgrade',
+        managerPin: data.managerPin,
+      });
+    } catch (err) {
+      await this.abortFreshPosSale(result.orderId);
+      throw err;
+    }
 
     return {
       ...result,
@@ -1628,7 +1681,7 @@ export class TaquillaPosService {
         }
       }
     });
-    this.logger.warn(`POS abort ${order.publicId}: partes de pago no cuadran`);
+    this.logger.warn(`POS abort ${order.publicId}: venta nueva deshecha`);
   }
 
   async getTerminalAnalytics(terminalId: string, period: 'TODAY' | 'WEEK' | 'MONTH') {
