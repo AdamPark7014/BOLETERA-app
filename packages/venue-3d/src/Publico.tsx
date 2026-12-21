@@ -62,11 +62,13 @@ const fragmento = /* glsl */ `
   varying float vDist;
   varying float vFrente;
   void main() {
+    // Derivadas antes de cualquier salto (blur, discard): así están definidas en todo el bloque de píxeles.
+    float px = max(length(vec2(dFdx(vUv.y), dFdy(vUv.y))), 0.0003) * 1.1;
     vec4 t = texture2D(uGente, vUv);
     // Cabezas de las filas de adelante, desenfocadas (solo sentado): entre más cerca del ojo, más suave.
     float suave = uBorroso * (1.0 - smoothstep(uFoco * 0.3, uFoco, vDist));
     if (suave > 0.002) {
-      float r = suave * 0.009;
+      float r = suave * 0.0055;
       vec4 acc = vec4(t.rgb * t.a, t.a);
       for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.785398;
@@ -75,15 +77,23 @@ const fragmento = /* glsl */ `
       }
       t = vec4(acc.rgb / max(acc.a, 1e-3), acc.a / 9.0);
     }
-    if (t.a < mix(0.42, 0.3, suave)) discard;
+    // Sentado, las dos personas pegadas al ojo (las dos filas de enfrente) no se dibujan: tapa el escenario con una mancha y no es lo que se vende.
+    if (uBorroso > 0.5 && vDist < uFoco * 0.6) discard;
+    if (t.a < mix(0.52, 0.4, suave)) discard;
     // Orilla iluminada: donde arriba o a los lados ya no hay persona, pega la luz del escenario.
-    float arriba = 1.0 - texture2D(uGente, vUv + vec2(0.0, 0.0045)).a;
-    float lado = 1.0 - min(texture2D(uGente, vUv + vec2(0.0016, 0.0)).a, texture2D(uGente, vUv - vec2(0.0016, 0.0)).a);
+    // El filo mide lo mismo en pantalla (≈ 1.6 px) de lejos y de cerca: una línea fina, no un halo que crece con la cabeza.
+    float arriba = 1.0 - texture2D(uGente, vUv + vec2(0.0, px)).a;
+    float lado = 1.0 - min(texture2D(uGente, vUv + vec2(px * 0.8, 0.0)).a, texture2D(uGente, vUv - vec2(px * 0.8, 0.0)).a);
     float orilla = clamp(arriba * 0.9 + lado * 0.55, 0.0, 1.0) * smoothstep(0.35, 0.75, vAlto) * (1.0 - suave);
     float caida = mix(0.35, 1.0, smoothstep(0.05, 0.7, vAlto));
-    vec3 c = t.rgb * uSala * vLuz * caida + (t.rgb * 0.6 + 0.1) * uContorno * orilla;
+    // Contraluz: la luz viene del escenario, de frente a la gente, así que de espaldas casi son silueta (la ropa apenas se distingue)
+    // y solo el filo de cabeza y hombros recibe luz. Sin relleno claro: el halo del recorte era el relleno.
+    float borde = 1.0 - smoothstep(0.62, 0.97, t.a);
+    vec3 cuerpo = t.rgb * 0.5 * uSala * vLuz * caida * (1.0 - 0.75 * borde);
+    vec3 filo = uContorno * orilla * 0.6;
+    vec3 c = cuerpo + filo;
     c *= mix(1.0, 0.38, smoothstep(0.05, 0.45, vFrente));
-    gl_FragColor = vec4(c, mix(1.0, smoothstep(0.38, 0.62, t.a), suave));
+    gl_FragColor = vec4(c, mix(1.0, smoothstep(0.4, 0.56, t.a), suave));
     #include <colorspace_fragment>
   }
 `;
@@ -98,6 +108,9 @@ function texturaGente(): THREE.Texture | null {
   _textura = t;
   return t;
 }
+
+/** Recortes del atlas con los brazos abajo (los demás saludan con la mano o levantan los brazos y no van en la sala). */
+const SIN_BRAZOS = [0, 1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 16, 17] as const;
 
 /** Parte baja del recorte que tapa la butaca: de las caderas para abajo no se ve (queda detrás del cojín y las rodillas). */
 const CORTE_SENTADA = 0.4;
@@ -132,7 +145,7 @@ export function Publico({
     const datos = new Float32Array(Math.max(1, n) * 4);
     butacas.forEach((s, i) => {
       const h = hashId(s.id) >>> 0;
-      datos[i * 4] = h % GENTE.total;
+      datos[i * 4] = SIN_BRAZOS[h % SIN_BRAZOS.length]!;
       datos[i * 4 + 1] = CORTE_SENTADA;
       datos[i * 4 + 2] = ((h >>> 7) % 100) / 100;
       datos[i * 4 + 3] = (h >>> 15) & 1;

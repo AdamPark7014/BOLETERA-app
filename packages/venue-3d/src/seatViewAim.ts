@@ -67,6 +67,32 @@ export function aimSeatView(eye: Point3, lookAt: Point3, vfovDeg: number): Point
   };
 }
 
+/** Cuánto del alto del cuadro (desde abajo) puede ocupar el respaldo de la fila de enfrente: la vista que vende el boleto es el escenario. */
+export const RESPALDO_FRACCION = 0.11;
+
+/**
+ * Mirada del dibujo realista sentado: se sube la mirada hacia el escenario justo lo necesario para que el borde de arriba del
+ * respaldo de enfrente quede al `RESPALDO_FRACCION` del cuadro (`respaldoGrados` = cuánto baja, desde el ojo, ese borde; `vfovDeg` =
+ * campo de visión vertical con el que se dibuja). Sin respaldo adelante, 3° sobre el horizonte. El cabeceo queda entre −2° y 18°.
+ */
+export function aimSeatViewRealista(eye: Point3, lookAt: Point3, vfovDeg: number, respaldoGrados?: number): Point3 {
+  const dx = lookAt.x - eye.x;
+  const dz = lookAt.z - eye.z;
+  const horizontal = Math.hypot(dx, dz);
+  if (!(horizontal > 1e-6)) return lookAt;
+  const dist = Math.max(horizontal, 1);
+  let cabeceo = 3;
+  if (respaldoGrados !== undefined && Number.isFinite(respaldoGrados) && Number.isFinite(vfovDeg) && vfovDeg > 0) {
+    const alfa = Math.atan((1 - 2 * RESPALDO_FRACCION) * Math.tan((vfovDeg * DEG) / 2)) / DEG;
+    cabeceo = clamp(alfa - respaldoGrados, -2, 18);
+  }
+  return {
+    x: eye.x + (dx / horizontal) * dist,
+    y: eye.y + Math.tan(cabeceo * DEG) * dist,
+    z: eye.z + (dz / horizontal) * dist,
+  };
+}
+
 /**
  * Tope de mirar hacia abajo (ángulo polar de OrbitControls, desde la vertical) para esa mirada inicial: el de siempre
  * (0.7π, 36° bajo el horizonte) o, si el comprador arranca mirando más abajo, un poco más allá de donde arranca, para

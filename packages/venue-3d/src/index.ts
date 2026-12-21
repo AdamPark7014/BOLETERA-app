@@ -35,3 +35,4 @@ export type {
   Venue3DSceneTheme,
   Venue3DSceneThemeInput,
 } from './sceneControl';
+export type { PantallaEscenario } from './EscenarioSala';

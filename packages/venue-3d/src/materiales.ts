@@ -200,21 +200,21 @@ export function maderaListones(): THREE.CanvasTexture | null {
   const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
   const ancho = 32;
   for (let x = 0; x < N; x += ancho) {
-    // Roble claro desaturado (la madera de un recinto moderno, no caoba).
-    const l = 44 + rnd() * 9;
-    const h = 32 + rnd() * 6;
-    g.fillStyle = `hsl(${h}, 13%, ${l}%)`;
+    // Nogal muy oscuro (la sala está a oscuras: casi negro con un fondo cálido que se asoma con la luz del escenario).
+    const l = 9 + rnd() * 5;
+    const h = 20 + rnd() * 8;
+    g.fillStyle = `hsl(${h}, 34%, ${l}%)`;
     g.fillRect(x, 0, ancho, N);
     // Veta: hilos verticales finos, algunos más claros y otros más oscuros.
     for (let i = 0; i < 26; i++) {
       const vx = x + 2 + rnd() * (ancho - 4);
-      g.fillStyle = rnd() > 0.5 ? `rgba(255,214,160,${0.035 + rnd() * 0.05})` : `rgba(20,8,0,${0.05 + rnd() * 0.08})`;
+      g.fillStyle = rnd() > 0.5 ? `rgba(214,150,96,${0.03 + rnd() * 0.05})` : `rgba(10,4,0,${0.12 + rnd() * 0.14})`;
       g.fillRect(vx, rnd() * N * 0.3, 0.8 + rnd(), N * (0.4 + rnd() * 0.6));
     }
     // Junta oscura y filo claro.
     g.fillStyle = 'rgba(6,3,1,0.9)';
     g.fillRect(x, 0, 2.5, N);
-    g.fillStyle = 'rgba(255,225,180,0.10)';
+    g.fillStyle = 'rgba(255,205,150,0.05)';
     g.fillRect(x + 2.5, 0, 1.2, N);
   }
   const t = new THREE.CanvasTexture(c);

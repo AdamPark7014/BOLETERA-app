@@ -16,6 +16,11 @@ export type VenueBounds = {
   top: number;
 };
 
+/** Altura del techo de la sala realista: unos 4.8 m sobre la última fila (sala de teatro, no el cilindro alto de la maqueta). */
+export function techoRealista(b: VenueBounds, metro: number): number {
+  return b.top + 4.8 * metro;
+}
+
 /** Caja del recinto a partir de las butacas: el edificio se ajusta al plano real. */
 export function venueBounds(seats: LaidOutSeat[], stage?: { x: number; z: number }): VenueBounds {
   if (seats.length === 0) return { cx: 0, cz: 0, rx: 9, rz: 9, top: 3 };
@@ -189,6 +194,13 @@ function RoofRig({ b, roofY, realista = false }: { b: VenueBounds; roofY: number
     return out;
   }, [b]);
 
+  const techoReal = useMemo(
+    () =>
+      realista
+        ? conResplandor(new THREE.MeshStandardMaterial({ color: '#150f0b', roughness: 0.92, metalness: 0 }), { resplandor: 1.8 })
+        : null,
+    [realista]
+  );
   useLayoutEffect(() => {
     const m = truss.current;
     if (!m) return;
@@ -216,7 +228,7 @@ function RoofRig({ b, roofY, realista = false }: { b: VenueBounds; roofY: number
 
   // Desde arriba (vista de maqueta) el techo se quita para ver el recinto completo.
   useFrame(({ camera }) => {
-    if (group.current) group.current.visible = camera.position.y < roofY - 0.2;
+    if (group.current) group.current.visible = !realista && camera.position.y < roofY - 0.2;
   });
 
   return (
@@ -224,7 +236,11 @@ function RoofRig({ b, roofY, realista = false }: { b: VenueBounds; roofY: number
     {/* Techo: solo se ve desde adentro (su cara mira hacia abajo), así que desde arriba no tapa la sala ni aparece de golpe al bajar. */}
     <mesh position={[b.cx, roofY, b.cz]} rotation={[Math.PI / 2, 0, 0]} scale={[b.rx, b.rz, 1]} visible={realista}>
       <circleGeometry args={[1, 64]} />
-      <meshStandardMaterial color={realista ? '#3a322b' : '#0b0b0d'} roughness={0.95} />
+      {techoReal ? (
+        <primitive object={techoReal} attach="material" />
+      ) : (
+        <meshStandardMaterial color="#0b0b0d" roughness={0.95} />
+      )}
     </mesh>
     <group ref={group}>
       {!realista ? (
@@ -268,8 +284,11 @@ export function VenueArchitecture({
   quality,
   look,
   realista = false,
+  metro = 1,
 }: {
   realista?: boolean;
+  /** Unidades del mundo por metro (solo con el dibujo realista: la altura de la sala y las luces de pared van en metros). */
+  metro?: number;
   seats: LaidOutSeat[];
   stage?: { x: number; z: number };
   quality: RenderQuality;
@@ -281,7 +300,7 @@ export function VenueArchitecture({
   const showRoof = look ? look.roof : true;
   const showHouseLights = look ? look.houseLights && !realista : true;
   const b = useMemo(() => venueBounds(seats, stage), [seats, stage]);
-  const wallH = b.top + Math.max(2, (b.rx + b.rz) * 0.14);
+  const wallH = realista ? techoRealista(b, metro) : b.top + Math.max(2, (b.rx + b.rz) * 0.14);
   const roofY = wallH;
   const panel = useMemo(() => {
     const t = acousticPanelTexture();
@@ -301,9 +320,10 @@ export function VenueArchitecture({
       realista && floorColor
         ? conResplandor(
             new THREE.MeshStandardMaterial({
-              color: new THREE.Color(floorColor).lerp(new THREE.Color('#4a4f5c'), 0.55),
-              roughness: 0.38,
-              metalness: 0.12,
+              // Piso negro: la sala está a oscuras y casi toda la luz sale del escenario.
+              color: new THREE.Color('#06070a'),
+              roughness: 0.46,
+              metalness: 0.1,
               transparent: true,
               alphaMap: floorFade ?? undefined,
             }),
@@ -329,11 +349,28 @@ export function VenueArchitecture({
               metalness: 0.02,
               side: THREE.BackSide,
             }),
-            { resplandor: 1.6 }
+            { resplandor: 1.4 }
           )
         : null,
     [realista, wallColor, panel, madera]
   );
+  // Dos líneas de luz cálida que ondulan en el muro (la sala está a oscuras; lo único que no es del escenario).
+  const lineasMuro = useMemo(() => {
+    if (!realista) return [];
+    const perim = Math.PI * (3 * (b.rx + b.rz) - Math.sqrt((3 * b.rx + b.rz) * (b.rx + 3 * b.rz)));
+    const ciclos = Math.max(6, Math.round(perim / (14 * metro)));
+    // A 5 y 8.5 m del piso (no sobre la última fila): son las que se ven en los muros junto al escenario, a la altura del ojo.
+    return [5, 8.5].map((alturaM, k) => {
+      const pts: THREE.Vector3[] = [];
+      const N = 360;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const y = Math.min(wallH - 0.5 * metro, alturaM * metro + Math.sin(a * ciclos + k * 1.7) * 0.3 * metro);
+        pts.push(new THREE.Vector3(b.cx + Math.cos(a) * b.rx * 0.996, y, b.cz + Math.sin(a) * b.rz * 0.996));
+      }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), N, 0.07 * metro, 5, true);
+    });
+  }, [realista, b, wallH, metro]);
   const ribbonY = b.top + 0.55;
   const ribbonH = Math.max(0.16, (b.rx + b.rz) * 0.012);
   const exitSigns = useMemo(() => {
@@ -426,6 +463,12 @@ export function VenueArchitecture({
         </mesh>
       ) : null}
 
+      {lineasMuro.map((g, i) => (
+        <mesh key={i} geometry={g}>
+          <meshBasicMaterial color="#ffd9a0" toneMapped={false} />
+        </mesh>
+      ))}
+
       {/* Cinta LED de la marca sobre la última fila (en el dibujo realista no va: el muro de madera queda limpio). */}
       {wallColor && !realista ? (
         <mesh position={[b.cx, ribbonY, b.cz]} scale={[b.rx * 0.992, 1, b.rz * 0.992]}>
@@ -458,7 +501,7 @@ export function VenueArchitecture({
         : null}
 
       <InsideOnly b={b} top={wallH}>
-        {exitSigns.map((s, i) => (
+        {(realista ? [] : exitSigns).map((s, i) => (
           <group
             key={i}
             position={[s.x, Math.min(wallH - 0.3, b.top + 0.18), s.z]}

@@ -667,6 +667,7 @@ function Visor() {
         chrome={false}
         phoneFraming
         realista={e.realista && !e.ligero}
+        pantalla={e.datos?.arte}
         ligero={e.ligero}
         height={altoPx}
         currency={e.moneda}

@@ -154,6 +154,22 @@ emulador sin GPU y en un iPhone llegó a haber `listo` y un rectángulo negro). 
   demanda) y lo avisa con `calidad` (motivo `automatica`); en Chrome con SwiftShader da imagen en la vista general y en «Desde tu asiento»
   (`modo seat` y `camara vista`), con `primerCuadro` a continuación de `listo`. `cargar({ligero: true | false})` lo fuerza o lo prohíbe.
 
+### Pantalla del escenario: `arte` (solo con `realista`)
+
+```js
+btVisor.cargar({ seatMap, interactive, realista: true,
+  arte: { url: "https://…/banner.jpg", foco: [0.54, 0.33], titulo: "Daniel Boaventura", subtitulo: "En casa tour", color: "#1b2233" } })
+```
+
+- Con `url` la pantalla grande del escenario muestra el arte del evento sin deformarlo, recortado a la pantalla (2.4:1) alrededor de
+  `foco` (0–1, x e y; por omisión el centro). Con `titulo` se escribe encima (con título la imagen ocupa el 70 % de la derecha y el
+  título el resto, como un cartel); si el arte ya trae su título, no mandar `titulo`.
+- Sin `url`: el `titulo` sobre `color`. Sin nada: pantalla apagada. Si la imagen no se puede leer (sin CORS, sin red, formato raro) se
+  queda el título sobre el color: nunca un hueco. Una `data:` URL siempre se lee.
+- Todo es opcional; sin `realista` el campo se ignora y el visor se ve como siempre.
+- **No cambia ningún mensaje del puente** (`btVisor` sigue en 1.2.0; los eventos, incluido `primerCuadro`, son los mismos): es un campo
+  opcional más de `cargar`. Android e iPhone no necesitan tocar nada: una app que no lo manda ve la pantalla con su color base.
+
 ## Cómo llamarlos
 
 **iPhone** (`UI/Visor3D/Visor3DPuente.swift` y `ControlVisor3D`): `moverCamara(_:id:ms:cenital:subir:)`, `enfocarZona(_:atenuar:)`,

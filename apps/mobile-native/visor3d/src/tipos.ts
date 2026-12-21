@@ -53,6 +53,24 @@ export interface DatosVisor {
    * visor lo decide solo según la GPU (por software o de gama baja → ligero); `false` lo prohíbe, `true` lo fuerza.
    */
   ligero?: boolean;
+  /**
+   * La pantalla grande del escenario (solo con `realista`). Con `url` va el arte del evento, recortado a la pantalla alrededor de
+   * `foco`; con `titulo` se escribe encima; sin arte, el título sobre `color`; sin nada, una pantalla apagada. Si la imagen no
+   * se puede leer (CORS, sin red) queda el título sobre el color.
+   */
+  arte?: ArtePantalla;
+}
+
+/** Lo que muestra la pantalla del escenario. */
+export interface ArtePantalla {
+  /** https o data: (debe poder leerse desde el visor). */
+  url?: string;
+  /** Punto del arte que no se debe cortar, 0–1 (x de izquierda a derecha, y de arriba a abajo). Por omisión el centro. */
+  foco?: [number, number];
+  titulo?: string;
+  subtitulo?: string;
+  /** Fondo si no hay arte, `#RRGGBB`. */
+  color?: string;
 }
 
 /** A dónde se manda la cámara (`btVisor.camara`). */

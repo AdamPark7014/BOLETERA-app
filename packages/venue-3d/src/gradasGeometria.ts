@@ -556,13 +556,15 @@ function construirFila(
       const bz = (o: Nodo) => o.z - o.fz * d * 0.5;
       // El muro de atrás baja hasta el piso (la estructura que sostiene el piso de arriba), no solo hasta la losa.
       const base = (_y: number) => 0;
-      const m2 = pasillo ? out.boca : out.concreto;
-      const col = pasillo ? 0.012 : cr * 0.55;
-      const colb = pasillo ? 0.01 : cr * 0.2;
-      const w0 = v(m2, bx(p), p.y, bz(p), -p.fx, 0, -p.fz, col, pasillo ? 0.01 : cg * 0.55, pasillo ? 0.012 : cb * 0.55);
-      const w1 = v(m2, bx(q), q.y, bz(q), -q.fx, 0, -q.fz, col, pasillo ? 0.01 : cg * 0.55, pasillo ? 0.012 : cb * 0.55);
-      const w2 = v(m2, bx(q), base(q.y), bz(q), -q.fx, 0, -q.fz, colb, pasillo ? 0.008 : cg * 0.2, pasillo ? 0.01 : cb * 0.2);
-      const w3 = v(m2, bx(p), base(p.y), bz(p), -p.fx, 0, -p.fz, colb, pasillo ? 0.008 : cg * 0.2, pasillo ? 0.01 : cb * 0.2);
+      // Sin «bocas» negras en el muro de atrás: eran rayas negras bajo cada balcón. El vomitorio queda como el resto del muro y
+      // solo conserva su línea de luz cálida.
+      const m2 = out.concreto;
+      const col = cr * 0.55;
+      const colb = cr * 0.2;
+      const w0 = v(m2, bx(p), p.y, bz(p), -p.fx, 0, -p.fz, col, cg * 0.55, cb * 0.55);
+      const w1 = v(m2, bx(q), q.y, bz(q), -q.fx, 0, -q.fz, col, cg * 0.55, cb * 0.55);
+      const w2 = v(m2, bx(q), base(q.y), bz(q), -q.fx, 0, -q.fz, colb, cg * 0.2, cb * 0.2);
+      const w3 = v(m2, bx(p), base(p.y), bz(p), -p.fx, 0, -p.fz, colb, cg * 0.2, cb * 0.2);
       cuad(m2, w0, w3, w2, w1);
       if (pasillo) {
         const y = Math.min(p.y, q.y) - 0.02 * M;

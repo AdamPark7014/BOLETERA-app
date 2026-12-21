@@ -5,7 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { SeatViewCamera } from './SeatViewCamera';
-import { aimSeatView, seatViewMaxPolar } from './seatViewAim';
+import { aimSeatView, aimSeatViewRealista, seatViewMaxPolar } from './seatViewAim';
 
 type Point = { x: number; y: number; z: number };
 
@@ -19,6 +19,9 @@ const TURN_MS = 650;
 function easeInOutCubic(t: number) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
+
+const FOV_SENTADO_MAX = 70;
+const FOV_SENTADO_MIN = 38;
 
 /**
  * Vuela a una toma (asiento, arriba, de lado) y, al llegar, deja mover la vista:
@@ -41,9 +44,15 @@ export function ShotCamera({
   minOrbitDistance = 4,
   realista = false,
   metro = 1,
+  respaldoDeFrente,
+  anchoPantalla,
 }: {
+  /** Realista: ancho (unidades del mundo) de la pantalla del escenario; el lente se cierra hasta que ella llena el ancho del cuadro. */
+  anchoPantalla?: number;
   realista?: boolean;
   metro?: number;
+  /** Realista: cuántos grados bajo el horizonte queda el borde de arriba del respaldo de enfrente, visto desde ese ojo. */
+  respaldoDeFrente?: (ojo: Point) => number | undefined;
   target: Point;
   lookAt?: Point;
   fov?: number;
@@ -63,19 +72,34 @@ export function ShotCamera({
   // El encuadre del asiento se calcula para un cuadro de 1.6:1. En el teléfono (cuadro angosto) ese mismo ángulo
   // cortaba el escenario a los lados: se abre lo necesario para que quepa igual de ancho.
   const aspect = size.width / Math.max(1, size.height);
-  const fitFov =
-    look === 'first' && fov && aspect < 1.6
+  const distEscenario = lookAt ? Math.hypot(lookAt.x - target.x, lookAt.z - target.z) : 0;
+  const fovSentado =
+    realista && look === 'first' && fov && anchoPantalla && distEscenario > 1e-3
       ? Math.min(
-          78,
+          FOV_SENTADO_MAX,
+          Math.max(
+            FOV_SENTADO_MIN,
+            (2 * Math.atan((anchoPantalla * 0.55) / distEscenario / Math.max(0.3, aspect)) * 180) / Math.PI
+          )
+        )
+      : null;
+  const fitFov =
+    fovSentado ??
+    (look === 'first' && fov && aspect < 1.6
+      ? Math.min(
+          realista ? FOV_SENTADO_MAX : 78,
           (Math.atan((Math.tan((fov * Math.PI) / 360) * 1.6) / Math.max(0.4, aspect)) * 360) /
             Math.PI
         )
-      : fov;
+      : fov);
   // Desde un nivel alto el escenario queda muy abajo del ojo: se baja la mirada para que el techo no se coma el cuadro
   // (ver `seatViewAim.ts`). Se calcula con el mismo campo de visión con el que se dibuja.
+  const eyeAt = { x: target.x, y: target.y + 1.2, z: target.z };
   const aimedLookAt =
     look === 'first' && lookAt
-      ? aimSeatView({ x: target.x, y: target.y + 1.2, z: target.z }, lookAt, fitFov ?? 50)
+      ? realista
+        ? aimSeatViewRealista(eyeAt, lookAt, Math.min(FOV_SENTADO_MAX, fitFov ?? 50), respaldoDeFrente?.(eyeAt))
+        : aimSeatView(eyeAt, lookAt, fitFov ?? 50)
       : lookAt;
   const [orbitTarget, setOrbitTarget] = useState<[number, number, number] | null>(null);
   const [maxPolar, setMaxPolar] = useState(Math.PI * 0.7);

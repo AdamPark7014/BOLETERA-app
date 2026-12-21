@@ -31,7 +31,14 @@ await esbuild.build({
   outExtension: { '.js': '.mjs' },
   logLevel: 'error',
 });
-const { aimSeatView, seatViewPitchBias, seatViewMaxPolar, SEAT_AIM_MAX_BIAS_FRACTION } =
+const {
+  aimSeatView,
+  aimSeatViewRealista,
+  seatViewPitchBias,
+  seatViewMaxPolar,
+  SEAT_AIM_MAX_BIAS_FRACTION,
+  RESPALDO_FRACCION,
+} =
   await import(pathToFileURL(join(salida, 'vistaAsiento.mjs')).href);
 
 const DEG = Math.PI / 180;
@@ -146,4 +153,38 @@ test('tope de mirar hacia abajo: el de siempre y, si el comprador arranca más a
   // El ángulo polar de la mirada inicial (π/2 − inclinación) cabe dentro del tope con holgura.
   assert.ok(Math.PI / 2 + 41 * DEG < profundo);
   assert.equal(seatViewMaxPolar(-80), Math.PI * 0.8);
+});
+
+test('realista sentado: el borde de arriba del respaldo de enfrente queda al 11 % del cuadro (no a la mitad)', () => {
+  const ojo = { x: 0, y: 3, z: 20 };
+  const escenario = { x: 0, y: 1.4, z: -33 };
+  for (const [vfov, respaldo] of [[46, 16], [62, 20], [70, 24]]) {
+    const mira = aimSeatViewRealista(ojo, escenario, vfov, respaldo);
+    const cabeceo = pitchDe(ojo, mira);
+    // Ángulo del borde del respaldo respecto al eje de la cámara (hacia abajo) y su altura en el cuadro (−1 abajo, +1 arriba).
+    const abajoDelEje = cabeceo + respaldo;
+    const ndc = -Math.tan(abajoDelEje * DEG) / Math.tan((vfov / 2) * DEG);
+    const desdeAbajo = (ndc + 1) / 2;
+    assert.ok(Math.abs(desdeAbajo - RESPALDO_FRACCION) < 0.01, `vfov ${vfov}: ${desdeAbajo}`);
+    assert.ok(cabeceo >= -2 - 1e-9 && cabeceo <= 18 + 1e-9);
+  }
+});
+
+test('realista sentado: sin respaldo adelante mira 3° sobre el horizonte, a la misma dirección y distancia horizontal', () => {
+  const ojo = { x: 5, y: 2, z: 10 };
+  const escenario = { x: -4, y: 0, z: -30 };
+  const mira = aimSeatViewRealista(ojo, escenario, 60, undefined);
+  assert.ok(Math.abs(pitchDe(ojo, mira) - 3) < 1e-6);
+  const rumbo = (p) => Math.atan2(p.x - ojo.x, p.z - ojo.z);
+  assert.ok(Math.abs(rumbo(mira) - rumbo(escenario)) < 1e-9);
+});
+
+test('realista sentado: con un respaldo muy alto o muy bajo el cabeceo queda dentro de −2° y 18°; datos raros no rompen', () => {
+  const ojo = { x: 0, y: 2, z: 0 };
+  const escenario = { x: 0, y: 1, z: -30 };
+  assert.ok(pitchDe(ojo, aimSeatViewRealista(ojo, escenario, 60, 70)) >= -2 - 1e-9);
+  assert.ok(pitchDe(ojo, aimSeatViewRealista(ojo, escenario, 60, -40)) <= 18 + 1e-9);
+  const raro = aimSeatViewRealista(ojo, escenario, Number.NaN, 24);
+  assert.ok(Number.isFinite(raro.x) && Number.isFinite(raro.y) && Number.isFinite(raro.z));
+  assert.deepEqual(aimSeatViewRealista(ojo, ojo, 60, 24), ojo);
 });

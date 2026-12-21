@@ -161,7 +161,8 @@ export function EtiquetasHtml({
     if (!lista.length) return;
     // Qué nivel toca según qué tan cerca está la cámara de la vista general.
     const rel = camera.position.y / Math.max(1e-3, distanciaRef);
-    const fase = rel > 0.5 ? 'lejos' : rel > 0.16 ? 'medio' : 'cerca';
+    // Con la cámara ya cerca de las butacas no va ningún letrero: tapaba lo que se quiere tocar.
+    const fase = rel > 0.62 ? 'lejos' : rel > 0.3 ? 'medio' : 'cerca';
     const todos: Punto[] = [
       ...puntos,
       ...(escFijo ? [{ texto: 'Escenario', nivel: 'grupo' as const, x: escFijo.x, y: escFijo.y, z: escFijo.z, peso: 1e9, color: '' }] : []),
@@ -181,12 +182,14 @@ export function EtiquetasHtml({
         esc ? fase !== 'cerca' : p.nivel === 'grupo' ? fase === 'lejos' : fase === 'medio';
       if (visible) {
         _v.set(p.x, p.y, p.z).project(camera);
-        if (_v.z > 1 || Math.abs(_v.x) > 0.97 || Math.abs(_v.y) > 0.97) visible = false;
+        if (_v.z > 1) visible = false;
         else {
           const cx = (_v.x * 0.5 + 0.5) * size.width;
           const cy = (-_v.y * 0.5 + 0.5) * size.height;
           const w = el.offsetWidth || 60;
           const h = 20;
+          // El letrero entero tiene que caber en el cuadro (con margen): el que se cortaría en el borde se oculta.
+          if (cx - w / 2 < 10 || cx + w / 2 > size.width - 10 || cy - h / 2 < 10 || cy + h / 2 > size.height - 10) visible = false;
           for (let k = 0; k < colocado.length; k += 4) {
             if (Math.abs(cx - colocado[k]!) < (w + colocado[k + 2]!) / 2 + 6 && Math.abs(cy - colocado[k + 1]!) < (h + colocado[k + 3]!) / 2 + 4) {
               visible = false;

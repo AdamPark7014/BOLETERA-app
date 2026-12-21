@@ -169,8 +169,25 @@ function zonaDe(sel) {
   return sel;
 }
 
+// --arte <imagen> [--arte-foco x,y] [--arte-titulo "Texto"] [--arte-subtitulo "Texto"]: la pantalla del escenario (dibujo realista).
+let arte;
+if (args.includes('--arte') || args.includes('--arte-titulo')) {
+  arte = {};
+  const ruta = opcion('--arte', '');
+  if (ruta) {
+    const ext = ruta.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+    arte.url = `data:image/${ext};base64,${readFileSync(ruta).toString('base64')}`;
+  }
+  const foco = opcion('--arte-foco', '');
+  if (foco) arte.foco = foco.split(',').map(Number);
+  const titulo = opcion('--arte-titulo', '');
+  if (titulo) arte.titulo = titulo;
+  const subtitulo = opcion('--arte-subtitulo', '');
+  if (subtitulo) arte.subtitulo = subtitulo;
+}
 const datos = {
   seatMap: mapa,
+  arte,
   interactive: fixture.interactive,
   moneda: fixture.moneda ?? 'MXN',
   zonasPrecio: fixture.zonasPrecio,
