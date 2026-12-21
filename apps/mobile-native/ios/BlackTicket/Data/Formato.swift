@@ -101,18 +101,19 @@ enum Formato {
         return nil
     }
 
-    private static func formateador(_ plantilla: String) -> DateFormatter {
+    private static func formateador(_ plantilla: String, zona z: TimeZone? = nil) -> DateFormatter {
         cerrojo.lock(); defer { cerrojo.unlock() }
-        if let f = cacheFechas[plantilla] { return f }
+        let clave: String = z.map { (t: TimeZone) -> String in plantilla + "|" + t.identifier } ?? plantilla
+        if let f = cacheFechas[clave] { return f }
         let f = DateFormatter()
         f.locale = idioma
-        f.timeZone = zona
+        f.timeZone = z ?? zona
         // PU3-07: la hora siempre dice «a. m.» / «p. m.» (con espacio), igual en todas las pantallas. Según la versión de iOS el
         // idioma daba «p.m.» o «p. m.» y el promotor y la puerta mostraban formatos distintos para la misma hora.
         f.amSymbol = "a. m."
         f.pmSymbol = "p. m."
         f.setLocalizedDateFormatFromTemplate(plantilla)
-        cacheFechas[plantilla] = f
+        cacheFechas[clave] = f
         return f
     }
 
@@ -122,11 +123,11 @@ enum Formato {
         return formateador("d MMM").string(from: d).replacingOccurrences(of: ".", with: "")
     }
 
-    /// «sáb 12 dic · 9:00 p. m.»
-    static func fechaHora(_ iso: String?) -> String {
+    /// «sáb 12 dic · 9:00 p. m.» (en hora de México, o en la `zona` que se pida: la del recinto de un evento).
+    static func fechaHora(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "Fecha por confirmar" }
-        let dia = formateador("EEE d MMM").string(from: d).replacingOccurrences(of: ".", with: "")
-        let hora = formateador("h:mm a").string(from: d)
+        let dia = formateador("EEE d MMM", zona: z).string(from: d).replacingOccurrences(of: ".", with: "")
+        let hora = formateador("h:mm a", zona: z).string(from: d)
         return "\(dia) · \(hora)"
     }
 
