@@ -5,6 +5,7 @@ import {
   NotFoundException,
   type OnModuleInit,
 } from '@nestjs/common';
+import { eventTimeZone } from '@boletera/shared';
 import { OrderStatus, Prisma, type PaymentMethod } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { AuditService } from '../../common/audit.service';
@@ -84,10 +85,19 @@ export class SeasonCheckoutService implements ExternalChargeHandler, OnModuleIni
       where: { organizationId: org.id, active: true, endsAt: { gt: now } },
       orderBy: [{ startsAt: 'asc' }, { price: 'asc' }],
       include: {
-        venue: { select: { name: true, city: true } },
+        venue: { select: { name: true, city: true, timezone: true } },
         events: {
           include: {
-            event: { select: { id: true, slug: true, title: true, startsAt: true, image: true } },
+            event: {
+              select: {
+                id: true,
+                slug: true,
+                title: true,
+                startsAt: true,
+                timezone: true,
+                image: true,
+              },
+            },
           },
         },
       },
@@ -120,6 +130,8 @@ export class SeasonCheckoutService implements ExternalChargeHandler, OnModuleIni
             slug: e.slug,
             title: e.title,
             startsAt: e.startsAt.toISOString(),
+            // Zona del evento (IANA): la hora de cada función se muestra donde ocurre.
+            timezone: eventTimeZone({ timezone: e.timezone, venue: p.venue }),
             image: e.image,
           })),
         };
@@ -140,7 +152,7 @@ export class SeasonCheckoutService implements ExternalChargeHandler, OnModuleIni
             seasonLabel: true,
             startsAt: true,
             endsAt: true,
-            venue: { select: { name: true, city: true } },
+            venue: { select: { name: true, city: true, timezone: true } },
           },
         },
       },

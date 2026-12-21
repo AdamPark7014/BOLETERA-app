@@ -289,6 +289,40 @@ describe('DiscoveryService.listPointsOfSale', () => {
   });
 });
 
+describe('DiscoveryService.listArtists: zona de la próxima fecha', () => {
+  it('manda la zona del evento que da `nextDate`, no la de otro', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        name: 'Ana',
+        slug: 'ana',
+        image: null,
+        artwork: null,
+        genre: null,
+        events: [
+          {
+            event: {
+              startsAt: new Date('2027-03-01T03:00:00Z'),
+              timezone: 'America/Mexico_City',
+              venue: { city: 'CDMX' },
+            },
+          },
+          {
+            event: {
+              startsAt: new Date('2027-02-01T03:00:00Z'),
+              timezone: 'America/Cancun',
+              venue: { city: 'Cancún' },
+            },
+          },
+        ],
+      },
+    ]);
+    const service = new DiscoveryService({ artist: { findMany } } as never, cache);
+    const [artist] = await service.listArtists('org-1');
+    expect(artist.nextDate).toEqual(new Date('2027-02-01T03:00:00Z'));
+    expect(artist.nextDateTimezone).toBe('America/Cancun');
+  });
+});
+
 describe('políticas y edades', () => {
   it('ignora edades fuera de rango guardadas a mano', () => {
     expect(

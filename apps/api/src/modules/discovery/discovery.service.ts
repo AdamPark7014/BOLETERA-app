@@ -437,17 +437,28 @@ export class DiscoveryService {
         genre: true,
         events: {
           where: { event: upcoming },
-          select: { event: { select: { startsAt: true, venue: { select: { city: true } } } } },
+          select: {
+            event: {
+              select: { startsAt: true, timezone: true, venue: { select: { city: true } } },
+            },
+          },
         },
       },
     });
     return artists.map(({ events, artwork, ...a }) => {
-      const dates = events.map((e) => e.event.startsAt).sort((x, y) => x.getTime() - y.getTime());
+      const ordered = [...events].sort(
+        (x, y) => x.event.startsAt.getTime() - y.event.startsAt.getTime()
+      );
+      const dates = ordered.map((e) => e.event.startsAt);
       return {
         ...a,
         artwork: liteArtworkOf(artwork),
         upcomingCount: events.length,
         nextDate: dates[0] ?? null,
+        /** Zona del evento de `nextDate` (IANA), para mostrar su hora donde ocurre. */
+        nextDateTimezone: ordered[0]
+          ? eventTimeZone({ timezone: ordered[0].event.timezone })
+          : null,
         cities: Array.from(new Set(events.map((e) => e.event.venue.city))).slice(0, 4),
       };
     });
@@ -538,7 +549,7 @@ export class DiscoveryService {
           where: upcoming,
           orderBy: { startsAt: 'asc' },
           take: 3,
-          select: { slug: true, title: true, startsAt: true },
+          select: { slug: true, title: true, startsAt: true, timezone: true },
         },
         _count: { select: { events: { where: upcoming } } },
       },

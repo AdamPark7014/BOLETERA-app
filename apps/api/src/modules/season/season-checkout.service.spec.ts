@@ -180,4 +180,42 @@ describe('SeasonCheckoutService · abonos a la venta', () => {
     expect(out.passes[0].eventCount).toBe(1);
     expect(out.passes[0].events.map((e) => e.slug)).toEqual(['c']);
   });
+
+  it('cada función lleva la zona de su evento y, si falta, la del recinto del abono', async () => {
+    const ev = (id: string, iso: string, timezone: string | null) => ({
+      event: { id, slug: id, title: id, startsAt: new Date(iso), timezone, image: null },
+    });
+    const { svc } = build({
+      organization: { findUnique: jest.fn().mockResolvedValue({ id: 'org1', name: 'Org' }) },
+      seasonPass: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'p',
+            slug: 'p',
+            name: 'P',
+            description: null,
+            seasonLabel: null,
+            startsAt: new Date('2026-12-01T00:00:00Z'),
+            endsAt: new Date('2027-06-01T00:00:00Z'),
+            price: new Prisma.Decimal(1500),
+            currency: 'MXN',
+            benefits: [],
+            venue: { name: 'Gran Teatro', city: 'Cancún', timezone: 'America/Cancun' },
+            soldQuantity: 0,
+            maxQuantity: 10,
+            events: [
+              ev('a', '2027-03-05T20:00:00Z', 'America/Tijuana'),
+              ev('b', '2027-04-01T20:00:00Z', null),
+            ],
+          },
+        ]),
+      },
+    });
+    const out = await svc.publicPasses('org', NOW);
+    expect(out.passes[0].venue?.timezone).toBe('America/Cancun');
+    expect(out.passes[0].events.map((e) => [e.slug, e.timezone])).toEqual([
+      ['a', 'America/Tijuana'],
+      ['b', 'America/Cancun'],
+    ]);
+  });
 });
