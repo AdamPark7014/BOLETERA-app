@@ -49,6 +49,10 @@ data class DatosFila(
     /** Fila con interruptor: `true`/`false` es cómo está; el toque a la fila lo cambia (`onClick`). `null` = fila normal. */
     val interruptor: Boolean? = null,
     val onClick: (() -> Unit)? = null,
+    /** Iniciales de una persona: en el grupo v4 van en un círculo de color (`matiz`) en lugar del ícono. */
+    val iniciales: String? = null,
+    /** Matiz (0 a 360) del círculo de las iniciales. */
+    val matiz: Float? = null,
 )
 
 /**

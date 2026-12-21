@@ -479,7 +479,7 @@ internal fun V4HojaAlta(
             BarrasDeLaVentanaDeHoja(oscura = c.oscuro)
             // La hoja nunca sube bajo la barra de estado: su alto tope deja libre la barra y un respiro (antes el título se encimaba a la hora).
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val barra = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+            val barra = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }.coerceAtLeast(24.dp)
             val tope = (maxHeight - barra - 28.dp).coerceAtLeast(240.dp)
             Column(Modifier.fillMaxWidth().heightIn(max = tope)) {
                 Row(

@@ -116,6 +116,49 @@ internal fun v4TituloSinCuenta(titulo: String, cantidad: Int): Pair<String, Int?
     return titulo to null
 }
 
+/**
+ * El ícono 3D de módulo (`v5_mod_<clave>`) de una fila de gestión, de perfil o de organización, por su título. `null` = esa fila no
+ * tiene ícono propio en el paquete y se queda con su tile de color con glifo. Lo peligroso (Cancelar evento…) no pasa por aquí.
+ */
+internal fun v4ClaveDeModuloDeFila(titulo: String): String? {
+    val t = titulo.trim().lowercase(java.util.Locale.ROOT)
+    return when {
+        t == "admin" -> "reportes"
+        t == "promotor" || t == "promotores" -> "promotor"
+        t == "taquilla" -> "taquilla"
+        t == "puerta" -> "puerta"
+        t == "comprador" -> "boletos"
+        t == "equipo" -> "equipo"
+        "recintos" in t -> "recintos"
+        t == "calendario" -> "calendario"
+        t == "compradores" -> "compradores"
+        t == "marca" -> "arte"
+        t == "abonos" -> "boletos"
+        "cupon" in t -> "cupones"
+        "reembolsos" in t -> "reembolsos"
+        "liquidaciones" in t || "estado de cuenta" in t -> "liquidaciones"
+        "meta de ventas" in t -> "reportes"
+        "operación de venta" in t -> "vender"
+        "editar evento" in t -> "eventos"
+        "revisar y publicar" in t -> "ordenes"
+        "duplicar" in t -> "calendario"
+        else -> null
+    }
+}
+
+/** El matiz (0 a 360) de las iniciales de cada rol del equipo: el mismo rol, el mismo color en toda la lista. */
+internal fun v4MatizDeRol(rol: String): Float = when (rol.uppercase(java.util.Locale.ROOT)) {
+    "SUPER_ADMIN", "ADMIN" -> 12f
+    "PROMOTER" -> 220f
+    "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN" -> 295f
+    "SCANNER" -> 265f
+    "CUSTOMER" -> 150f
+    "VENUE_MANAGER" -> 40f
+    "FINANCE" -> 185f
+    "SUPPORT" -> 330f
+    else -> v4MatizDe(rol)
+}
+
 /** El módulo (ícono) de cada fila de «Por atender», por su clave. */
 internal fun v4ModuloDeAtencion(clave: String): String = when (clave) {
     "sin-emitir" -> "a_sinboletos"

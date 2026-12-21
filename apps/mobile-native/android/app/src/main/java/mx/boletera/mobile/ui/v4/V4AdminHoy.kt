@@ -298,7 +298,7 @@ private fun HeroDeHoy(t: TableroHoy, actualizadoMs: Long, sinSenal: Boolean, onC
                 listOf(
                     "Boletos" to FormatoEquipo.entero(t.boletosHoy),
                     "Órdenes" to FormatoEquipo.entero(t.ordenesHoy),
-                    "Ticket promedio" to if (t.ordenesHoy > 0) v4Pesos(t.ticketPromedio) else "–",
+                    "Promedio" to if (t.ordenesHoy > 0) v4Pesos(t.ticketPromedio) else "–",
                 ),
             )
             t.neto?.let { neto ->

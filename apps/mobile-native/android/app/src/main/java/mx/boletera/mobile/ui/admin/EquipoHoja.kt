@@ -37,7 +37,9 @@ import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
+import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.v4.V4GrupoAdmin
+import mx.boletera.mobile.ui.v4.v4MatizDeRol
 import mx.boletera.mobile.ui.comun.Ph
 
 private sealed interface VistaDeEquipo {
@@ -187,7 +189,9 @@ private fun ListaDeEquipo(
 @Composable
 private fun filaDePersona(m: MiembroEquipo, onPersona: (String) -> Unit) = DatosFila(
     titulo = m.nombre,
-    icono = Ph.UserCircle,
+    // Las iniciales en un círculo del color de su rol: cinco personas ya no comparten el mismo dibujo.
+    iniciales = inicialesDe(m.nombre, m.correo),
+    matiz = v4MatizDeRol(m.rol),
     subtitulo = etiquetaRolDeEquipo(m.rol),
     valor = if (!m.activo) "Baja" else null,
     onClick = { onPersona(m.id) },

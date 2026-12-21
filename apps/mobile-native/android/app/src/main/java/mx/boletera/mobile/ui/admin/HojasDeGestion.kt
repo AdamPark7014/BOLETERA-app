@@ -86,7 +86,8 @@ internal fun HojaDeGestion(
     titulo: String,
     subtitulo: String?,
     onCerrar: () -> Unit,
-    textoCerrar: String = "Listo",
+    /** El botón de abajo que cierra la hoja. `null` (lo normal): la X de arriba ya cierra y un «Listo» repetido sobra. */
+    textoCerrar: String? = null,
     /** Una acción que se queda fija abajo, a la vista aunque el contenido se desplace (compartir el estado de cuenta). */
     fija: (@Composable ColumnScope.() -> Unit)? = null,
     conCambios: Boolean = false,
@@ -113,10 +114,10 @@ internal fun HojaDeGestion(
         subtitulo = subtitulo,
         onCerrar = cerrar,
         puedeOcultar = { if (hayCambios) { preguntando = true; false } else true },
-        pie = {
+        pie = if (fija == null && textoCerrar == null) null else ({
             fija?.invoke(this)
-            V4Boton(textoCerrar, cerrar, estilo = V4EstiloBoton.Secundario)
-        },
+            if (textoCerrar != null) V4Boton(textoCerrar, cerrar, estilo = V4EstiloBoton.Secundario)
+        }),
         contenido = contenido,
     )
 }

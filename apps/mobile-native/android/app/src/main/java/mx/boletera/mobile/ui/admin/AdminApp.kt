@@ -175,7 +175,13 @@ fun AdminApp(
     onSalir: () -> Unit,
 ) {
     TemaDePerfil(Perfil.ADMIN) {
-        AdminRaiz(api, session, onCambiarPerfil, onSalir)
+        // Todo el admin (Perfil, Recintos, Crear evento…) pinta sobre el neutro v4 (Marfil o Noche), no sobre el crema de la piel vieja.
+        val base = LocalPiel.current
+        val neutro = (if (V4.oscuro()) V4Paleta.Noche else V4Paleta.Marfil).bg
+        val piel = remember(base, neutro) { base.copy(fondo = neutro) }
+        CompositionLocalProvider(LocalPiel provides piel) {
+            AdminRaiz(api, session, onCambiarPerfil, onSalir)
+        }
     }
 }
 
@@ -348,7 +354,7 @@ private fun AdminRaiz(
         // Hoy, Eventos, Órdenes y Reportes son v4 (fondo Marfil o Noche del sistema nuevo); Perfil y los flujos largos siguen con la piel de siempre.
         val v4Oscuro = V4.oscuro()
         val fondoV4 = (if (v4Oscuro) V4Paleta.Noche else V4Paleta.Marfil).bg
-        val fondoDeLaPestana = if (pestana == PestanaAdmin.PERFIL && detalle == null) piel.fondo else fondoV4
+        val fondoDeLaPestana = fondoV4
         Scaffold(
             // Editar un evento ya es v4 (su pantalla pinta su propio fondo); crear sigue con la piel de siempre.
             containerColor = if (creando) piel.fondo else if (editando != null) fondoV4 else fondoDeLaPestana,

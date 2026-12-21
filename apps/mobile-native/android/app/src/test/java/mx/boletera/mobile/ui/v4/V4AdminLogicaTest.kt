@@ -364,4 +364,35 @@ class V4AdminLogicaTest {
         assertEquals(V4Modulos.Pizarra, v4ColorDeFila("Exportar"))
         assertEquals(v4ColorDeFila("Una fila nueva"), v4ColorDeFila("Una fila nueva"))
     }
+
+    @Test
+    fun lasFilasConIconoPropioTomanElModuloYLasDemasSeQuedanConTile() {
+        assertEquals("taquilla", v4ClaveDeModuloDeFila("Taquilla"))
+        assertEquals("boletos", v4ClaveDeModuloDeFila("Comprador"))
+        assertEquals("equipo", v4ClaveDeModuloDeFila("Equipo"))
+        assertEquals("recintos", v4ClaveDeModuloDeFila("Recintos y mapas"))
+        assertEquals("cupones", v4ClaveDeModuloDeFila("Cupones"))
+        assertEquals("liquidaciones", v4ClaveDeModuloDeFila("Estado de cuenta"))
+        assertNull(v4ClaveDeModuloDeFila("Cancelar evento"))
+        assertNull(v4ClaveDeModuloDeFila("Lista de espera"))
+        assertNull(v4ClaveDeModuloDeFila("Apariencia"))
+    }
+
+    @Test
+    fun cadaRolDelEquipoTieneSuMatizYElMismoRolSiempreElMismo() {
+        val roles = listOf("SUPER_ADMIN", "PROMOTER", "TAQUILLA", "SCANNER", "CUSTOMER")
+        val matices = roles.map { v4MatizDeRol(it) }
+        assertEquals(matices.size, matices.toSet().size)
+        assertEquals(v4MatizDeRol("ADMIN"), v4MatizDeRol("SUPER_ADMIN"))
+        assertEquals(v4MatizDeRol("taquilla"), v4MatizDeRol("TAQUILLA"))
+        assertEquals(v4MatizDeRol("ROL_NUEVO"), v4MatizDeRol("ROL_NUEVO"))
+    }
+
+    @Test
+    fun elMargenDeLaBoleteraSoloSeMuestraAparteSiDifiereDeLaComision() {
+        assertTrue(!mx.boletera.mobile.ui.admin.hayMargenAparte(6210.0, 6210.0))
+        assertTrue(!mx.boletera.mobile.ui.admin.hayMargenAparte(6210.0, 6210.004))
+        assertTrue(mx.boletera.mobile.ui.admin.hayMargenAparte(6210.0, 6900.0))
+        assertTrue(mx.boletera.mobile.ui.admin.hayMargenAparte(0.0, 150.0))
+    }
 }

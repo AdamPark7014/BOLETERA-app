@@ -156,19 +156,38 @@ private fun V4FilaDeGrupo(f: DatosFila, conLinea: Boolean) {
     val c = LocalV4.current
     val color = if (f.peligro) c.bad else f.colorIcono ?: v4ColorDeFila(f.titulo)
     val onClick = f.onClick
+    val contexto = LocalContext.current
+    // El ícono 3D del módulo si el paquete lo trae; si no, el tile de color con glifo. Lo peligroso se queda rojo y plano.
+    val claveV5 = remember(f.titulo, f.peligro) {
+        if (f.peligro) null
+        else v4ClaveDeModuloDeFila(f.titulo)?.takeIf { contexto.resources.getIdentifier("v5_mod_$it", "drawable", contexto.packageName) != 0 }
+    }
+    val conIniciales = f.iniciales != null
+    val conAdorno = f.icono != null || claveV5 != null || conIniciales
     Column(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = if (f.interruptor != null) Role.Switch else Role.Button, onClick = onClick) else Modifier),
     ) {
-        if (conLinea) V4Linea(Modifier.padding(start = if (f.icono != null) 68.dp else 16.dp))
+        if (conLinea) V4Linea(Modifier.padding(start = if (conAdorno) 68.dp else 16.dp))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (f.icono != null) {
-                V4TileDeIcono(f.icono, color)
-                Spacer(Modifier.width(12.dp))
+            when {
+                conIniciales -> {
+                    // Una persona: sus iniciales en un círculo del color de su rol (nunca el mismo dibujo para todos).
+                    V4AvatarIniciales(f.iniciales.orEmpty(), f.matiz ?: v4MatizDe(f.titulo), tam = 44.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                claveV5 != null -> {
+                    V4IconoModulo(claveV5, tam = 48.dp)
+                    Spacer(Modifier.width(4.dp))
+                }
+                f.icono != null -> {
+                    V4TileDeIcono(f.icono, color)
+                    Spacer(Modifier.width(12.dp))
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(f.titulo, color = if (f.peligro) c.bad else c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)

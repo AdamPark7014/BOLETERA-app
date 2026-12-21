@@ -173,7 +173,20 @@ internal fun v4PestanasDeAdmin(pestanas: List<Int>): List<V4Pestana> = pestanas.
 @Composable
 internal fun V4BarraDeAdmin(pestanas: List<V4Pestana>, actual: String, fondo: Color, onIr: (String) -> Unit) {
     V4Piel {
-        Box(Modifier.fillMaxWidth().background(fondo)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                // Lo que se desplaza no se corta en línea recta sobre la barra: se desvanece hacia el fondo en los 36 dp de arriba.
+                .drawBehind {
+                    val alto = 36.dp.toPx()
+                    drawRect(
+                        brush = Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo), startY = -alto, endY = 0f),
+                        topLeft = Offset(0f, -alto),
+                        size = Size(size.width, alto),
+                    )
+                }
+                .background(fondo),
+        ) {
             V4BarraInferior(pestanas, actual, onIr)
         }
     }
@@ -306,7 +319,7 @@ internal fun V4ChipFiltro(
                 .clip(forma)
                 .background(if (activo) c.ink else c.card)
                 .then(if (!activo) Modifier.border(1.dp, c.line2, forma) else Modifier)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = if (desplegable) 12.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(texto, color = letra, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)

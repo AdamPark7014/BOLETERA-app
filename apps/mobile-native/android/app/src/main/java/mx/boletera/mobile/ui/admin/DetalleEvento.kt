@@ -533,6 +533,9 @@ internal fun VentasPorDia(r: ResumenEvento, color: Color, modifier: Modifier = M
     }
 }
 
+/** El margen de la boletera solo se muestra aparte cuando difiere de la comisión (es cargos por servicio + comisión). */
+internal fun hayMargenAparte(comision: Double, margen: Double): Boolean = kotlin.math.abs(margen - comision) >= 0.005
+
 /** ¿Hay suficientes días de venta para dibujar barras? Con uno o dos, la gráfica es un bloque sin información (P3-G3). */
 internal fun usaBarrasPorDia(diasConVenta: Int): Boolean = diasConVenta >= 3
 
@@ -562,7 +565,16 @@ private fun SeccionDinero(i: InternoEvento, sinOrdenes: Boolean) {
             FilaDato("Descuentos", FormatoEquipo.pesos(i.descuentos))
             Divisor()
             FilaDato("Comisión", FormatoEquipo.pesos(i.comision))
-            FilaDato("Margen de Black Ticket", FormatoEquipo.pesos(i.margenNuestro))
+            // El margen es cargos por servicio + comisión: sin cargos es la misma cifra y repetirla confundía; con cargos se explica.
+            if (hayMargenAparte(i.comision, i.margenNuestro)) {
+                FilaDato("Margen de Black Ticket", FormatoEquipo.pesos(i.margenNuestro))
+                Texto(
+                    "Cargos por servicio más comisión.",
+                    tam = 13.sp,
+                    color = LocalPiel.current.tintaSuave,
+                    modifier = Modifier.padding(bottom = Esp.Mini),
+                )
+            }
             FilaDato("Neto del promotor", FormatoEquipo.pesos(i.netoPromotor), fuerte = true)
         }
     }
