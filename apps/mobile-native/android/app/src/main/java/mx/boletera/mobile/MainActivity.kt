@@ -2524,6 +2524,23 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
      */
     private val candadoDePago = CandadoDePago()
 
+    /**
+     * `ORDER_ACCESS_BUSY` (409): el API está atendiendo esa orden en otra petición. Se reintenta hasta 3 veces, 1 s entre una y otra, con la
+     * misma llave de idempotencia (sale de lo que se compra), así que nunca se crea una segunda orden.
+     */
+    private suspend fun <T> reintentandoSiOcupada(bloque: suspend () -> T): T {
+        var intento = 0
+        while (true) {
+            try {
+                return bloque()
+            } catch (e: ApiException) {
+                if (intento >= 3 || !esOrdenOcupada(e.code, e.body)) throw e
+                intento++
+                kotlinx.coroutines.delay(1000)
+            }
+        }
+    }
+
     /** Un apartado a la vez y una llave de idempotencia por intento de apartar (ver `LlavesDeApartado`). */
     private val candadoDeApartado = CandadoDePago()
     private val llavesDeApartado = LlavesDeApartado()
@@ -2552,20 +2569,22 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             var ordenCreada = false
             _checkout.value = _checkout.value.copy(busy = true, error = null, conflicto = null)
             try {
-                val order = buyer.createOrder(
-                    eventId = c.eventId,
-                    holdIds = c.holdIds,
-                    offerId = c.offerId,
-                    buyerName = name,
-                    buyerEmail = email,
-                    buyerPhone = phone.ifBlank { null },
-                    paymentMethod = method,
-                    installments = installments,
-                    buyerTypes = buyerTypeLines(c.offerId, c.typeSelection),
-                    promotionCode = c.codigoPromo,
-                    // El total que la persona está viendo: si el real es mayor, el servidor avisa (409) y no cobra.
-                    expectedTotal = c.estimatedTotal,
-                )
+                val order = reintentandoSiOcupada {
+                    buyer.createOrder(
+                        eventId = c.eventId,
+                        holdIds = c.holdIds,
+                        offerId = c.offerId,
+                        buyerName = name,
+                        buyerEmail = email,
+                        buyerPhone = phone.ifBlank { null },
+                        paymentMethod = method,
+                        installments = installments,
+                        buyerTypes = buyerTypeLines(c.offerId, c.typeSelection),
+                        promotionCode = c.codigoPromo,
+                        // El total que la persona está viendo: si el real es mayor, el servidor avisa (409) y no cobra.
+                        expectedTotal = c.estimatedTotal,
+                    )
+                }
                 ordenCreada = true
                 order.accessToken?.let { /* guest access token kept client-side if needed */ }
                 // Si pagó de contado sin redirect, refrescar cartera.

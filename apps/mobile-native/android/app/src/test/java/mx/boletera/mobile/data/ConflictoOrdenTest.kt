@@ -95,6 +95,17 @@ class ConflictoOrdenTest {
     }
 
     @Test
+    fun ordenOcupadaSeReconocePorCodigoYNoPorTexto() {
+        assertTrue(esOrdenOcupada(409, """{"statusCode":409,"code":"ORDER_ACCESS_BUSY","message":"Intenta de nuevo"}"""))
+        assertFalse(esOrdenOcupada(409, """{"code":"HOLDS_IN_ANOTHER_ORDER"}"""))
+        assertFalse(esOrdenOcupada(500, """{"code":"ORDER_ACCESS_BUSY"}"""))
+        assertFalse(esOrdenOcupada(409, null))
+        assertFalse(esOrdenOcupada(409, "no es json"))
+        // No es de los dos conflictos que se le enseñan a la persona: el reintento lo resuelve sin ruido.
+        assertNull(interpretarConflictoDeOrden(409, """{"code":"ORDER_ACCESS_BUSY"}"""))
+    }
+
+    @Test
     fun elViejoApartadoVencidoSigueIgual() {
         val v = avisoDeFalloDePago("Invalid or expired holds")!!
         assertEquals(CausaDePago.APARTADO_VENCIDO, v.causa)

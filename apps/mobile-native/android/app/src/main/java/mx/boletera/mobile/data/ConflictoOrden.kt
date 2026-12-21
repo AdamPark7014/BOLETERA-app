@@ -14,6 +14,9 @@ import org.json.JSONObject
 const val HOLDS_IN_ANOTHER_ORDER = "HOLDS_IN_ANOTHER_ORDER"
 const val ORDER_TOTAL_CHANGED = "ORDER_TOTAL_CHANGED"
 
+/** 409 `ORDER_ACCESS_BUSY`: el API está atendiendo esa misma orden en otra petición; se reintenta en ~1 s con la MISMA llave. */
+const val ORDER_ACCESS_BUSY = "ORDER_ACCESS_BUSY"
+
 /** La compra propia que sigue en curso. Se retoma como si se acabara de crear: banco, referencia SPEI u OXXO. */
 data class OrdenARetomar(
     val publicId: String,
@@ -83,4 +86,11 @@ fun interpretarConflictoDeOrden(codigoHttp: Int, cuerpo: String?): ConflictoDeOr
         }
         else -> null
     }
+}
+
+/** ¿Es el 409 `ORDER_ACCESS_BUSY`? Se decide por `code`, nunca por el texto. */
+fun esOrdenOcupada(codigoHttp: Int, cuerpo: String?): Boolean {
+    if (codigoHttp != 409 || cuerpo.isNullOrBlank()) return false
+    val o = runCatching { JSONObject(cuerpo) }.getOrNull() ?: return false
+    return o.textoDeConflicto("code") == ORDER_ACCESS_BUSY
 }
