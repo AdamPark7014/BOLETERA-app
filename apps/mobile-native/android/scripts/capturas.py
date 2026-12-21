@@ -1091,6 +1091,14 @@ def taquilla(p: Pantalla) -> None:
         if orden:
             p.tocar_nodo(orden[0])
             p.captura("entregar-detalle", ["Entregar boletos", "Reenviar boletos", "Boletos de la orden"], t=25, extra_espera=1)
+            # Diseño 67: «¿Entregar estos boletos?». Solo se abre y se cancela: no se entrega nada.
+            p.volcar()
+            if p.tocar_si_hay("Entregar boletos", clic=True) or p.tocar_si_hay("Entregar boletos", ymin=0.3):
+                time.sleep(1.2)
+                p.captura("entregar-confirmar", ["¿Entregar estos boletos?", "Sí, entregar"], t=12)
+                p.volcar()
+                p.tocar_si_hay("Cancelar")
+                time.sleep(1)
             p.atras()
             time.sleep(1)
 
@@ -1182,6 +1190,25 @@ def taquilla(p: Pantalla) -> None:
         if cerrar:
             p.tocar_nodo(cerrar[0])
             p.captura("corte-cerrar-turno-hoja", ["Efectivo contado", "Debe haber en caja"], t=15)
+            # Diseño 79: con un monto muy lejos de lo esperado el cierre pide el PIN de gerente (la regla la decide el API).
+            p.volcar()
+            tecla_uno = [n for n in p.visibles() if n.text.strip() == "1" and n.cy > 0.55 * p.H]
+            if tecla_uno:
+                p.tocar_nodo(tecla_uno[0])
+                time.sleep(0.8)
+                p.volcar()
+                p.captura("corte-pin-gerente", ["PIN de gerente", "Faltan", "Sobran"], t=10)
+            # Diseño 68: contar por billetes y monedas.
+            p.volcar()
+            if p.tocar_si_hay("Contar por billetes y monedas"):
+                time.sleep(1)
+                p.volcar()
+                mas = p.buscar("Agregar uno", campo="desc")
+                if mas:
+                    p.tocar_nodo(mas[0])
+                    time.sleep(0.6)
+                p.captura("corte-cierre-billetes", ["Teclear el total", "$1,000"], t=10)
+            p.volcar()
             p.tocar_si_hay("Cancelar")
             time.sleep(1)
 
@@ -1195,6 +1222,51 @@ def taquilla(p: Pantalla) -> None:
         p.captura("perfil", ["Tu turno", "Mi cuenta", "Cerrar sesión"], t=15)
         p.al_final()
         p.captura("perfil-abajo", ["Cerrar sesión", "versión", "Legal"], t=10)
+
+    # Lo ÚLTIMO del recorrido (diseño 69): se cierra el turno de la base desechable del runner con el efectivo exacto. Nada de esto toca
+    # datos reales: la base muere con la máquina. Si algo falla, queda anotado como omitido y lo anterior no se pierde.
+    salir_de_pagina_completa(p)
+    with Paso(p, "turno-cerrado", rec):
+        pestana(p, "Corte", ["Efectivo que debe haber en caja", "Calculando el corte"], t=40)
+        time.sleep(2)
+        p.al_final()
+        p.volcar()
+        cerrar = p.buscar("Cerrar turno", clic=True)
+        if not cerrar:
+            raise RuntimeError("no vi el botón «Cerrar turno» del Corte")
+        p.tocar_nodo(cerrar[0])
+        p.esperar(["Debe haber en caja"], t=15)
+        time.sleep(1)
+        p.volcar()
+        etiqueta = p.buscar("Debe haber en caja")
+        if not etiqueta:
+            raise RuntimeError("no vi «Debe haber en caja» en la hoja de cierre")
+        fila = etiqueta[0]
+        cifras = [n for n in p.visibles() if re.fullmatch(r"\$[\d,]+\.\d\d", n.text.strip()) and abs(n.cy - fila.cy) < 70 and n.cx > fila.cx]
+        if not cifras:
+            raise RuntimeError("no vi la cifra de «Debe haber en caja»")
+        esperado = cifras[0].text.strip().lstrip("$").replace(",", "")
+        entero, _, centavos = esperado.partition(".")
+        teclas_a_tocar = list(entero) + (["."] + list(centavos.rstrip("0")) if centavos.strip("0") else [])
+        teclas = {}
+        for n in p.visibles():
+            if n.text.strip() in list("0123456789.") and n.cy > 0.5 * p.H and n.text.strip() not in teclas:
+                teclas[n.text.strip()] = n
+        for ch in teclas_a_tocar:
+            if ch not in teclas:
+                raise RuntimeError(f"no vi la tecla {ch!r} del teclado")
+            p.tocar_nodo(teclas[ch])
+            time.sleep(0.3)
+        time.sleep(0.8)
+        p.volcar()
+        boton = [n for n in p.buscar("Cerrar turno", clic=True)]
+        if not boton:
+            raise RuntimeError("no vi el botón «Cerrar turno» de la hoja")
+        p.tocar_nodo(boton[-1])
+        p.captura("turno-cerrado", ["TURNO CERRADO", "Entrega el efectivo"], t=30, extra_espera=1)
+        p.volcar()
+        p.tocar_si_hay("Listo")
+        time.sleep(1)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
