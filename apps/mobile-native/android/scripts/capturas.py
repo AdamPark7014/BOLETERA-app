@@ -217,6 +217,9 @@ def comprador(p: Pantalla) -> None:
             p.esperar("Gala en el Foro", t=15)
             p.tocar_si_hay("Gala en el Foro")
         p.captura("ficha-arriba", ["Elige tu lugar en el mapa", "Ver mapa y elegir", "Elegir boletos"], t=40, extra_espera=1.5)
+        # ¿La ficha trae su propia escena 3D? La sonda dice si hay un WebView y si dibuja (si no hay, solo lo anota).
+        time.sleep(3)
+        sonda_3d(p, "ficha-3d")
         p.bajar(0.5)
         p.captura("ficha-medio", ["Cómo llegar", "Añadir al calendario", "Taquilla", "reventa", "Elegir boletos"], t=12)
         p.al_final()
@@ -408,6 +411,31 @@ def compra(p: Pantalla) -> None:
         p.captura("compra-pago", ["Tu lugar está apartado", "Método", "Pagar $"], t=60, extra_espera=1.5)
         p.bajar(0.5)
         p.captura("compra-pago-abajo", ["Transferencia SPEI", "Efectivo en OXXO", "Pagar $", "Generar referencia"], t=10)
+        # Campo de cupón del pago (nuevo): se abre y se prueba con un código que no existe; la orden no cambia.
+        p.volcar()
+        enlace = p.buscar("¿Tienes un código de descuento?")
+        if not enlace:
+            p.bajar(0.4)
+            p.volcar()
+            enlace = p.buscar("¿Tienes un código de descuento?")
+        if enlace:
+            p.tocar_nodo(enlace[0])
+            time.sleep(1.2)
+            p.captura("compra-pago-cupon", ["Código de descuento (opcional)", "Aplicar código"], t=12)
+            campos = p.campos()
+            if campos:
+                p.escribir(max(campos, key=lambda n: n.t), "NOEXISTE")
+                p.ocultar_teclado()
+                p.volcar()
+                if p.tocar_si_hay("Aplicar código"):
+                    time.sleep(4)
+                p.captura("compra-pago-cupon-invalido", ["Código de descuento (opcional)", "Aplicar código"], t=10)
+        else:
+            p.omitir("compra-pago-cupon", "no vi «¿Tienes un código de descuento?» en el pago", p.pantallazo())
+        p.volcar()
+        if not p.hay("Transferencia SPEI"):
+            p.subir(0.4)
+            p.volcar()
         if p.tocar("Transferencia SPEI", t=8):
             time.sleep(1)
             p.captura("compra-pago-spei", ["Generar referencia", "Transferencia SPEI"], t=10)
@@ -530,6 +558,13 @@ def admin(p: Pantalla) -> None:
         p.bajar(0.5)
         p.captura("ordenes-lista-abajo", ["Ver más órdenes", "Últimas órdenes", "ORD"], t=10)
         p.al_inicio()
+        p.volcar()
+        # Filtros en dos renglones (nuevo): se abre el de estado para verlo.
+        if p.tocar_si_hay("Estado", exacto=True, ymin=0.08, ymax=0.4):
+            time.sleep(1.2)
+            p.captura("ordenes-filtro-estado", ["Completada", "Pagada", "Pendiente", "Reembolsada", "Todos"], t=10)
+            p.atras()
+            time.sleep(1)
         p.volcar()
         fila = p.buscar(re.compile(r"ORD-|CI-ORD"), ymin=0.3, ymax=0.9)
         if fila:
@@ -656,6 +691,49 @@ def promotor(p: Pantalla) -> None:
         p.captura("perfil", ["Eventos", "Cambiar de perfil", "Mi cuenta"], t=10)
         p.al_final()
         p.captura("perfil-abajo", ["Cerrar sesión", "Legal", "Ayuda"], t=10)
+        p.al_inicio()
+
+    with Paso(p, "sala", rec):
+        # Perfil › Con Black Ticket › Sala (nuevo): elegir evento, conversaciones, nueva conversación.
+        n = p.buscar_bajando("Escribe al equipo y sigue tus conversaciones", ymin=0.1)
+        if n is None:
+            p.omitir("sala", "no vi la fila «Sala» de «Con Black Ticket» en el Perfil", p.pantallazo())
+        else:
+            p.captura("perfil-con-black-ticket", ["Con Black Ticket", "Accesos"], t=8)
+            p.tocar_nodo(n)
+            p.captura("sala", ["Sala con Black Ticket", "¿De qué evento es la conversación?", "Abiertas"], t=40, extra_espera=1.5)
+            p.volcar()
+            if p.hay("¿De qué evento es la conversación?"):
+                ev = p.buscar(["Función de hoy", "Concierto de Prueba", "Noche Indie"], ymin=0.2, clic=True)
+                if ev:
+                    p.tocar_nodo(ev[0])
+                    p.captura("sala-conversaciones", ["Abiertas", "Resueltas", "Nueva conversación", "Todavía no hay"], t=40, extra_espera=1)
+            p.volcar()
+            if p.tocar_si_hay("Nueva conversación"):
+                p.captura("sala-nueva", ["Cuéntanos qué necesitas", "Abrir conversación"], t=15)
+                p.volcar()
+                if not p.tocar_si_hay("Volver a la lista"):
+                    p.atras()
+                time.sleep(1)
+            p.atras()
+            time.sleep(1)
+            p.volcar()
+            if p.hay(["Sala con Black Ticket", "Abiertas", "¿De qué evento"]):
+                p.atras()
+                time.sleep(1)
+
+    with Paso(p, "accesos", rec):
+        p.volcar()
+        n = p.buscar_bajando("Sucursales y contraseñas de tu organización", ymin=0.1)
+        if n is None:
+            p.omitir("accesos", "no vi la fila «Accesos» de «Con Black Ticket» en el Perfil", p.pantallazo())
+        else:
+            p.tocar_nodo(n)
+            p.captura("accesos", ["Sucursales y contraseñas", "Buscar sucursal o usuario", "Ninguna cuenta coincide"], t=40, extra_espera=1.5)
+            p.bajar(0.5)
+            p.captura("accesos-abajo", ["Sucursales y contraseñas", "Deshabilitar", "Habilitar", "Todavía no entra"], t=10)
+            p.atras()
+            time.sleep(1)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -767,8 +845,14 @@ def taquilla(p: Pantalla) -> None:
                 time.sleep(2)
 
     with Paso(p, "entregar", rec):
-        pestana(p, "Entregar", ["Buscar orden", "Busca la orden del cliente"], t=25)
-        p.captura("entregar", ["Busca la orden del cliente", "Buscar orden"], t=15)
+        pestana(p, "Entregar", ["Buscar orden", "Busca la orden del cliente", "Por entregar", "No hay nada por entregar"], t=25)
+        p.esperar_que_no("Buscando lo que falta por entregar", t=25)
+        time.sleep(1.5)
+        # Entregar abre con «Por entregar · N» (nuevo), sin tener que buscar.
+        p.captura("entregar", ["Por entregar", "No hay nada por entregar", "Busca la orden del cliente", "Buscar orden"], t=15)
+        p.bajar(0.5)
+        p.captura("entregar-por-entregar-abajo", ["Por entregar", "ORD-", "Actualizar la lista"], t=8)
+        p.al_inicio(max_pasos=3)
         campos = p.campos()
         if campos:
             # «comprador» está en el correo y el nombre de las órdenes que deja la siembra. Se busca con la lupa del campo
@@ -801,6 +885,73 @@ def taquilla(p: Pantalla) -> None:
             p.captura("entregar-detalle", ["Entregar boletos", "Reenviar boletos", "Boletos de la orden"], t=25, extra_espera=1)
             p.atras()
             time.sleep(1)
+
+    with Paso(p, "lugar-exacto", rec):
+        # «Elegir lugar exacto» solo sale en una función con asientos numerados: en la siembra, «Gala en el Foro».
+        pestana(p, "Vender", ["Elige una zona", "Quedan", "Disponible", "No hay funciones a la venta"], t=25)
+        time.sleep(1.5)
+        p.volcar()
+        sel = p.buscar("Cambiar de función", campo="desc") or p.buscar(["Función de hoy", "Concierto de Prueba"], ymax=0.3, clic=True)
+        if not sel:
+            p.omitir("lugar-exacto", "no encontré el selector «Cambiar de función» (¿una sola función a la venta?)", p.pantallazo())
+        else:
+            p.tocar_nodo(sel[0])
+            p.captura("vender-elegir-funcion", ["Gala en el Foro", "Función de hoy", "En curso", "Hoy"], t=15)
+            if not p.tocar_si_hay("Gala en el Foro"):
+                p.omitir("lugar-exacto", "la lista de funciones de la taquilla no trae «Gala en el Foro»", p.pantallazo())
+                p.atras()
+            else:
+                time.sleep(2)
+                p.esperar_que_no("Conectando con la caja", t=40)
+                p.captura("vender-gala", ["Gala en el Foro", "Elige una zona", "Quedan"], t=30, ymax=0.4)
+                p.volcar()
+                zona = p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8, clic=None)
+                if zona:
+                    p.tocar_nodo(zona[0])
+                    time.sleep(1.2)
+                p.volcar()
+                fila = p.buscar("Elegir lugar exacto", ymin=0.2, ymax=0.95)
+                if not fila:
+                    p.bajar(0.3)
+                    p.volcar()
+                    fila = p.buscar("Elegir lugar exacto", ymin=0.1, ymax=0.95)
+                if not fila:
+                    p.omitir("vender-lugar-fila", "no sale la fila «Elegir lugar exacto» en Vender", p.pantallazo())
+                else:
+                    p.captura("vender-lugar-fila", ["Elegir lugar exacto"], t=8)
+                    p.tocar_nodo(fila[0])
+                    p.captura("lugar-plano", ["Elegir lugar exacto", "Toca una sección", "Elige un asiento"], t=60, extra_espera=2)
+                    p.volcar()
+                    if p.tocar_si_hay("Lista", exacto=True, ymax=0.4):
+                        time.sleep(1.5)
+                        p.captura("lugar-lista", ["Elige la sección", "libres de", "Todas las secciones"], t=15)
+                        p.volcar()
+                        if p.hay("Elige la sección"):
+                            sec = p.buscar("Ver los asientos de", campo="desc", clic=True) or p.buscar(["libres de"], clic=True)
+                            if sec:
+                                p.tocar_nodo(sec[0])
+                                time.sleep(1.5)
+                        p.volcar()
+                        asiento = p.buscar(re.compile(r"asiento \d+.*libre"), campo="desc", clic=True)
+                        p.captura("lugar-lista-filas", ["libres", "Todas las secciones"], t=15)
+                        if asiento:
+                            p.tocar_nodo(asiento[0])
+                            time.sleep(1)
+                            p.captura("lugar-asiento-elegido", [re.compile(r"Usar \d+ asientos?"), "1 asiento"], t=10)
+                            if p.tocar_si_hay(re.compile(r"Usar \d+ asientos?")):
+                                time.sleep(2)
+                                p.captura("vender-lugar-elegido", ["Quitar", re.compile(r"\d+ asientos?")], t=15)
+                                p.volcar()
+                                p.tocar_si_hay("Quitar", exacto=True, ymax=0.9)
+                                time.sleep(1)
+                        else:
+                            p.omitir("lugar-asiento-elegido", "no vi ningún asiento libre en la lista", p.pantallazo())
+                    else:
+                        p.omitir("lugar-lista", "no vi el segmento «Lista»", p.pantallazo())
+                    p.volcar()
+                    if p.buscar("Volver a la venta", campo="desc"):
+                        p.tocar_si_hay("Volver a la venta", campo="desc")
+                        time.sleep(1)
 
     with Paso(p, "corte", rec):
         pestana(p, "Corte", ["Efectivo que debe haber en caja", "Calculando el corte"], t=40)
