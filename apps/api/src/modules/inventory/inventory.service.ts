@@ -1143,23 +1143,29 @@ export class InventoryService {
       await this.assertStaffOwnsEvent(hold.eventId, requester);
     } else if (requester) {
       this.assertHoldOwnership(hold, requester);
-      // Lugares que ya están en una compra EN CURSO (orden PENDING con pago abierto o referencia entregada) no los
-      // suelta quien los apartó: se revenderían mientras la orden sigue pagable. La orden los libera sola al vencer o
-      // al fallar. Personal del evento sí puede (cancelaciones, correcciones).
-      if (hold.orderId) {
-        const inOrder = await this.prisma.order.findFirst({
-          where: { id: hold.orderId, status: OrderStatus.PENDING },
-          select: { id: true },
-        });
-        if (inOrder) return { released: false, reason: 'in_order' as const };
-      }
+    }
+    // Lugares que ya están en una compra EN CURSO (orden PENDING con pago abierto o referencia entregada) no los suelta
+    // quien los apartó ni una llamada interna sin solicitante (cancelar una orden FAILED desde el panel, taquilla que
+    // pierde señal): se revenderían mientras esa orden sigue pagable. La orden los libera sola al vencer o al fallar.
+    // Solo el personal del evento puede soltarlos (cancelaciones, correcciones).
+    if (!requester?.staff && hold.orderId) {
+      const inOrder = await this.prisma.order.findFirst({
+        where: { id: hold.orderId, status: OrderStatus.PENDING },
+        select: { id: true },
+      });
+      if (inOrder) return { released: false, reason: 'in_order' as const };
     }
 
     // CAS primero: si el hold ya fue CONVERTED (pagado) o RELEASED, no debemos
     // tocar sus boletos. El `update` incondicional anterior podía degradar un
     // hold ya convertido y devolver a la venta boletos de una orden viva.
+    // `orderId` en el CAS: si entre la lectura de arriba y esta línea otra orden reclamó el lugar, no se suelta.
     const claimed = await this.prisma.seatHold.updateMany({
-      where: { id: holdId, status: HoldStatus.ACTIVE },
+      where: {
+        id: holdId,
+        status: HoldStatus.ACTIVE,
+        ...(requester?.staff ? {} : { orderId: hold.orderId ?? null }),
+      },
       data: { status: HoldStatus.RELEASED, releasedAt: new Date() },
     });
     if (claimed.count === 0) return { released: false, reason: 'not_active' as const };

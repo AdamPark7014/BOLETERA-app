@@ -70,6 +70,29 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
     expect(updateMany).toHaveBeenCalled();
   });
 
+  it('una llamada interna sin solicitante (cancelar una orden FAILED desde el panel, taquilla) tampoco suelta lugares de otra orden viva', async () => {
+    const { service, updateMany } = build(hold, 'PENDING');
+    await expect(service.releaseHold('h1')).resolves.toEqual({
+      released: false,
+      reason: 'in_order',
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('el CAS lleva el orderId que se leyó: si otra orden reclamó el lugar entre la lectura y el CAS, no se suelta', async () => {
+    // La lectura vio el lugar libre (orderId nulo) y NO hay orden en curso; el CAS real ya no encuentra ese estado.
+    const { service, updateMany } = build({ ...hold, orderId: null }, null);
+    updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(service.releaseHold('h1', { sessionId: 'x' })).resolves.toEqual({
+      released: false,
+      reason: 'not_active',
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'h1', status: 'ACTIVE', orderId: null },
+      data: expect.objectContaining({ status: 'RELEASED' }),
+    });
+  });
+
   it('un lugar sin orden se suelta como siempre', async () => {
     const { service } = build({ ...hold, orderId: null }, 'PENDING');
     await expect(service.releaseHold('h1', { sessionId: 'x' })).resolves.toEqual({
