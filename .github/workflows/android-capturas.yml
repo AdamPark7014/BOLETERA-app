@@ -198,7 +198,7 @@ jobs:
           disk-size: 6G
           force-avd-creation: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
           disable-animations: ${{ !inputs.animaciones }}
           script: bash apps/mobile-native/android/scripts/capturas-android.sh
 

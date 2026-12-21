@@ -135,6 +135,16 @@ def avatar(p: Pantalla):
     return max(c, key=lambda n: n.cx) if c else None
 
 
+def sonda_3d(p: Pantalla, nombre: str) -> None:
+    """Diagnóstico del WebView del 3D. Si el pantallazo del emulador sale negro pero el WebView sí dibuja, guarda ese dibujo."""
+    info = p.sonda_webview(nombre)
+    neg_wv = info.get("webview_negro")
+    ruta = os.path.join(p.depurar, f"{p.perfil}-{nombre}-webview.png")
+    if neg_wv is not None and neg_wv < 0.9 and os.path.exists(ruta):
+        with open(ruta, "rb") as f:
+            p.guardar(f"{nombre}-webview", f.read())
+
+
 def pestana(p: Pantalla, nombre: str, marcadores=None, t: float = 25) -> bool:
     n = p.tocar(nombre, t=15, **BARRA)
     if n is None:
@@ -253,6 +263,7 @@ def comprador(p: Pantalla) -> None:
             if ok3d:
                 p.esperar_que_no("Cargando el recinto en 3D", t=60, campo="desc")
                 time.sleep(4)
+                sonda_3d(p, "plano-3d")
             png = p.pantallazo()
             negro = p.negro(png)
             if p.hay("No pudimos abrir el 3D"):
@@ -591,6 +602,7 @@ def admin(p: Pantalla) -> None:
                     if ok3d:
                         p.esperar_que_no("Cargando el recinto en 3D", t=60, campo="desc")
                         time.sleep(4)
+                        sonda_3d(p, "recinto-3d")
                     png = p.pantallazo()
                     negro = p.negro(png)
                     if p.hay("No pudimos abrir el 3D"):
@@ -695,7 +707,9 @@ def taquilla(p: Pantalla) -> None:
         if zona:
             p.tocar_nodo(zona[0])
             p.captura("vender-zona-elegida", ["Zona elegida"], t=12)
-            p.tocar_si_hay("Agregar un boleto")
+            p.volcar()
+            if not p.tocar_si_hay("Agregar un boleto"):
+                p.tocar_si_hay("+", exacto=True, campo="text", ymin=0.3, ymax=0.8)
             time.sleep(1)
             p.captura("vender-dos-boletos", ["2 boletos"], t=8)
         else:
@@ -956,7 +970,7 @@ def puerta(p: Pantalla) -> None:
         p.captura("buscar", ["¿No trae el teléfono?", "Nombre, correo o código"], t=10)
         campos = p.campos()
         if campos:
-            p.escribir(campos[0], "pruebas")
+            p.escribir(campos[0], "comprador")
             p.tecla(66)
         p.esperar(["Código BT-", "Sin usar", "Ya entró", "Sin resultados"], t=30)
         p.ocultar_teclado()

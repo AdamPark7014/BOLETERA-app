@@ -12,8 +12,12 @@ Sin dependencias externas salvo Pillow (opcional: sin él no se miden los lienzo
 """
 from __future__ import annotations
 
+import base64
+import json
 import os
 import re
+import socket
+import struct
 import subprocess
 import sys
 import time
@@ -62,6 +66,113 @@ def nz(s: str | None) -> str:
 
 
 _RE_BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+
+
+class _WebSocketMinimo:
+    """Cliente WebSocket mínimo (solo texto) para hablar con las herramientas de desarrollo de un WebView depurable."""
+
+    def __init__(self, host: str, puerto: int, ruta: str):
+        self.s = socket.create_connection((host, puerto), 10)
+        clave = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall(
+            (
+                f"GET {ruta} HTTP/1.1\r\nHost: {host}:{puerto}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                f"Sec-WebSocket-Key: {clave}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+            ).encode()
+        )
+        resp = b""
+        while b"\r\n\r\n" not in resp:
+            c = self.s.recv(1)
+            if not c:
+                raise EOFError("el WebView cerró la conexión")
+            resp += c
+        if b" 101 " not in resp.split(b"\r\n")[0]:
+            raise RuntimeError("el WebView no aceptó el WebSocket: " + resp.split(b"\r\n")[0].decode("latin-1"))
+
+    def enviar(self, obj) -> None:
+        datos = json.dumps(obj).encode()
+        n = len(datos)
+        cab = bytearray([0x81])
+        if n < 126:
+            cab.append(0x80 | n)
+        elif n < 65536:
+            cab.append(0x80 | 126)
+            cab += struct.pack(">H", n)
+        else:
+            cab.append(0x80 | 127)
+            cab += struct.pack(">Q", n)
+        mascara = os.urandom(4)
+        cab += mascara
+        self.s.sendall(bytes(cab) + bytes(b ^ mascara[i % 4] for i, b in enumerate(datos)))
+
+    def _exacto(self, n: int) -> bytes:
+        buf = b""
+        while len(buf) < n:
+            c = self.s.recv(n - len(buf))
+            if not c:
+                raise EOFError("conexión cerrada")
+            buf += c
+        return buf
+
+    def recibir(self, espera: float):
+        self.s.settimeout(espera)
+        msg = b""
+        while True:
+            b1, b2 = self._exacto(2)
+            fin, op, ln = b1 & 0x80, b1 & 0x0F, b2 & 0x7F
+            if ln == 126:
+                ln = struct.unpack(">H", self._exacto(2))[0]
+            elif ln == 127:
+                ln = struct.unpack(">Q", self._exacto(8))[0]
+            carga = self._exacto(ln)
+            if op == 8:
+                raise EOFError("el WebView cerró")
+            if op in (9, 10):
+                continue
+            msg += carga
+            if fin:
+                return json.loads(msg.decode("utf-8", "replace"))
+
+    def cerrar(self) -> None:
+        try:
+            self.s.close()
+        except OSError:
+            pass
+
+
+_SONDA_JS = r"""(async () => {
+  const out = {};
+  const cs = [...document.querySelectorAll('canvas')];
+  out.lienzos = cs.map(c => ({ w: c.width, h: c.height, cw: c.clientWidth, ch: c.clientHeight }));
+  out.ventana = [innerWidth, innerHeight, devicePixelRatio];
+  const prueba = document.createElement('canvas');
+  prueba.width = 8; prueba.height = 8;
+  const g = prueba.getContext('webgl2') || prueba.getContext('webgl');
+  out.webglNuevo = !!g;
+  if (g) {
+    const e = g.getExtension('WEBGL_debug_renderer_info');
+    out.gl = { version: g.getParameter(g.VERSION), render: e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '' };
+    g.clearColor(1, 0.5, 0, 1); g.clear(g.COLOR_BUFFER_BIT);
+    const px = new Uint8Array(4); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+    out.pruebaNaranja = Array.from(px);
+  }
+  if (cs[0]) {
+    out.lienzoReal = await new Promise(res => requestAnimationFrame(() => {
+      try {
+        const c = cs[0];
+        const gl = c.getContext('webgl2') || c.getContext('webgl');
+        if (!gl) { res('el lienzo no deja pedir su contexto'); return; }
+        const w = c.width, h = c.height, px = new Uint8Array(4), r = [];
+        for (const [fx, fy] of [[.5, .5], [.3, .5], [.7, .5], [.5, .3], [.5, .7], [.5, .85]]) {
+          gl.readPixels(Math.floor(w * fx), Math.floor(h * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          r.push(Array.from(px));
+        }
+        res({ px: r, contextoPerdido: gl.isContextLost(), error: gl.getError() });
+      } catch (e) { res('error: ' + e); }
+    }));
+  }
+  return JSON.stringify(out);
+})()"""
 
 
 @dataclass
@@ -205,7 +316,14 @@ class Pantalla:
             log(f"  evidencia {nombre}: {e}")
 
     def ocultar_teclado(self) -> None:
-        if self.teclado_visible():
+        """Esconde el teclado SOLO si de verdad hay un campo con el foco y el teclado salió.
+
+        `mInputShown` de `dumpsys` se queda en `true` aunque el teclado ya se haya ido (así un BACK de más abrió «¿Cambiar de
+        función?» en la Puerta), y un BACK sin teclado llega a la app. Después de ENTER con acción de buscar el campo suelta el
+        foco solo: ahí no se toca nada.
+        """
+        self.volcar()
+        if any("EditText" in n.cls and n.focused for n in self.nodos) and self.teclado_visible():
             sh("input keyevent 4")
             time.sleep(0.6)
 
@@ -462,6 +580,101 @@ class Pantalla:
                 return True
             log(f"  escribir: intento {intento + 1} no coincide (leí {len(vivo.text)} caracteres, esperaba {len(texto)})")
         return False
+
+
+    def sonda_webview(self, nombre: str, espera_consola: float = 2.5) -> dict:
+        """Diagnóstico del WebView del 3D (la app de depuración lo deja depurable). NUNCA tumba el recorrido.
+
+        Anota la consola de la página, si WebGL dibuja (un lienzo nuevo pintado de naranja y leído) y qué hay en el lienzo
+        real, y guarda el pantallazo que el propio WebView saca de su página (`<perfil>-<nombre>-webview.png` en depuración):
+        así se distingue «el emulador no enseña el lienzo» de «la escena no dibuja».
+        """
+        info: dict = {}
+        ws = None
+        try:
+            pid = sh(f"pidof {PAQUETE}").split()
+            if not pid:
+                return {"error": "no hay proceso de la app"}
+            adb("forward", "--remove-all", timeout=15)
+            adb("forward", "tcp:9333", f"localabstract:webview_devtools_remote_{pid[0]}", timeout=15)
+            import urllib.request
+
+            lista = json.loads(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10).read().decode())
+            paginas = [x for x in lista if x.get("type") == "page" and x.get("webSocketDebuggerUrl")]
+            if not paginas:
+                return {"error": f"el WebView no ofrece páginas depurables ({len(lista)} destinos)"}
+            info["pagina"] = (paginas[0].get("url") or "")[:80]
+            url = paginas[0]["webSocketDebuggerUrl"]
+            ruta = "/" + url.split("//", 1)[1].split("/", 1)[1]
+            ws = _WebSocketMinimo("127.0.0.1", 9333, ruta)
+            consola: list[str] = []
+            nid = [0]
+
+            def pedir(metodo, params=None, espera=20.0):
+                nid[0] += 1
+                mi = nid[0]
+                ws.enviar({"id": mi, "method": metodo, "params": params or {}})
+                fin = ahora() + espera
+                while ahora() < fin:
+                    m = ws.recibir(max(0.5, fin - ahora()))
+                    if m.get("id") == mi:
+                        return m
+                    _anotar(m)
+                return {}
+
+            def _anotar(m):
+                mt = m.get("method", "")
+                pr = m.get("params", {})
+                if mt == "Runtime.consoleAPICalled":
+                    txt = " ".join(str(a.get("value", a.get("description", ""))) for a in pr.get("args", []))
+                    consola.append(f"{pr.get('type')}: {txt}"[:300])
+                elif mt == "Runtime.exceptionThrown":
+                    d = pr.get("exceptionDetails", {})
+                    consola.append("EXCEPCIÓN: " + str(d.get("exception", {}).get("description", d.get("text", "")))[:300])
+                elif mt == "Log.entryAdded":
+                    e = pr.get("entry", {})
+                    consola.append(f"log {e.get('level')}: {e.get('text', '')}"[:300])
+
+            pedir("Runtime.enable")
+            pedir("Log.enable")
+            fin = ahora() + espera_consola
+            while ahora() < fin:
+                try:
+                    _anotar(ws.recibir(0.5))
+                except (socket.timeout, TimeoutError):
+                    pass
+            r = pedir("Runtime.evaluate", {"expression": _SONDA_JS, "awaitPromise": True, "returnByValue": True}, espera=30)
+            valor = r.get("result", {}).get("result", {}).get("value")
+            if valor:
+                try:
+                    info.update(json.loads(valor))
+                except ValueError:
+                    info["js"] = str(valor)[:300]
+            else:
+                info["js"] = str(r)[:300]
+            sc = pedir("Page.captureScreenshot", {"format": "png"}, espera=40)
+            b64 = sc.get("result", {}).get("data")
+            if b64:
+                png = base64.b64decode(b64)
+                info["webview_png_bytes"] = len(png)
+                try:
+                    with open(os.path.join(self.depurar, f"{self.perfil}-{nombre}-webview.png"), "wb") as f:
+                        f.write(png)
+                except OSError:
+                    pass
+                neg = self.negro(png, region=(0.0, 0.15, 1.0, 0.85))
+                info["webview_negro"] = None if neg is None else round(neg, 3)
+            info["consola"] = consola[:25]
+        except Exception as e:  # noqa: BLE001
+            info["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            if ws is not None:
+                ws.cerrar()
+            adb("forward", "--remove-all", timeout=15)
+        resumen = json.dumps(info, ensure_ascii=False)
+        log(f"SONDA WebView {nombre}: {resumen[:600]}")
+        self.notas.append(f"SONDA WebView {nombre}: {resumen[:1800]}")
+        return info
 
     # ------------------------------------------------------------------ capturas
     def pantallazo(self) -> bytes:
