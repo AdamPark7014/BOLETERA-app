@@ -227,6 +227,9 @@ export class AccessService {
       });
     }
 
+    // El rechazo también dice de quién es el boleto y dónde se sienta: la puerta lo necesita
+    // para orientar a la persona sin volver a buscarla.
+    const payload = buildTicketPayload(ticket);
     const accessCfg = accessConfigFromTicket(ticket);
     const gateCheck = assertGateAllows(zoneId, ticket, accessCfg);
     if (gateCheck.ok === false) {
@@ -237,10 +240,9 @@ export class AccessService {
         message: `Este boleto entra por la puerta ${gateCheck.label}`,
         correctGateLabel: gateCheck.label,
         ticketCode: ticket.code,
+        ticket: payload,
       });
     }
-
-    const payload = buildTicketPayload(ticket);
 
     if (mode === 'EXIT') {
       const inside = await ticketIsInside(this.prisma, ticket.id, ticket.status);
@@ -301,6 +303,7 @@ export class AccessService {
           firstScanAt: failure.firstScanAt,
           firstScanZoneId: failure.firstScanZoneId,
           firstScanBy: failure.firstScanBy,
+          ticket: payload,
         });
       }
 

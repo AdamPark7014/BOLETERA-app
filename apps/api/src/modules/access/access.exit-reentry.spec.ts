@@ -105,9 +105,13 @@ describe('AccessService · salida, reingreso y puerta', () => {
 
   it('409 si ya entró y no hay reingreso', async () => {
     const { service } = build({ status: 'USED', lastReason: 'ENTRY' });
-    await expect(service.scanTicket({ ...base, mode: 'ENTRY' })).rejects.toBeInstanceOf(
-      ConflictException
-    );
+    const err = await service.scanTicket({ ...base, mode: 'ENTRY' }).catch((e) => e);
+    expect(err).toBeInstanceOf(ConflictException);
+    // El rechazo trae los datos del boleto, igual que el acceso correcto.
+    expect(err.getResponse()).toMatchObject({
+      code: 'TICKET_ALREADY_SCANNED',
+      ticket: { code: 'BLT-1' },
+    });
   });
 
   it('WRONG_GATE si la puerta no acepta la zona del boleto', async () => {
@@ -130,6 +134,7 @@ describe('AccessService · salida, reingreso y puerta', () => {
     expect(err.getResponse()).toMatchObject({
       code: 'WRONG_GATE',
       message: 'Este boleto entra por la puerta Sur',
+      ticket: { code: 'BLT-1' },
     });
   });
 });

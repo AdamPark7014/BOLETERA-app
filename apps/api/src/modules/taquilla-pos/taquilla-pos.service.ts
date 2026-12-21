@@ -138,6 +138,8 @@ export class TaquillaPosService {
         title: true,
         slug: true,
         category: true,
+        image: true,
+        bannerImage: true,
         startsAt: true,
         venue: { select: { name: true } },
         offers: {
@@ -148,6 +150,7 @@ export class TaquillaPosService {
             name: true,
             zone: true,
             basePrice: true,
+            totalQuantity: true,
             remainingQuantity: true,
             isAvailable: true,
           },
