@@ -30,6 +30,9 @@ private let resumenDelEquipo = #"""
     {"day":"2026-12-10","orders":30,"tickets":70,"revenue":17500},
     {"day":"2026-12-11","orders":50,"tickets":130,"revenue":27500.5}
   ],
+  "hourly": {"timezone":"America/Mexico_City","today":"2026-12-11","hour":9,
+             "rows":[{"day":"2026-12-10","hour":9,"orders":3,"tickets":7,"revenue":1750},
+                     {"day":"2026-12-11","hour":8,"orders":2,"tickets":4,"revenue":1000}]},
   "internal": {"collected":77777.77,"serviceFees":5555.55,"commission":4444.44,"tax":3333.33,
                "discounts":2222.22,"ticketRevenue":45000.5,"ourMargin":9999.99,"promoterNet":40556.06}
 }
@@ -156,7 +159,20 @@ final class PromotorTests: XCTestCase {
 
         let etiquetas = Set(Mirror(reflecting: r).children.compactMap { $0.label })
         // `puerta` es el campo público `door` (entradas y salidas por día); no trae nada de `internal`.
-        XCTAssertEqual(etiquetas, Set(["evento", "totales", "zonas", "dias", "puerta"]))
+        // `porHora` es `hourly` (ventas por hora para «Ritmo de venta»): solo día, hora, órdenes, boletos e ingreso de boletos.
+        XCTAssertEqual(etiquetas, Set(["evento", "totales", "zonas", "dias", "puerta", "porHora"]))
+
+        // Lo que lleva `porHora` es lo mismo que cada día de `dias` abierto por hora, sin comisión, cargos, IVA ni neto.
+        let porHora = try XCTUnwrap(r.porHora)
+        XCTAssertEqual(Set(Mirror(reflecting: porHora).children.compactMap { $0.label }),
+                       Set(["zonaHoraria", "hoy", "hora", "filas"]))
+        XCTAssertEqual(porHora.filas.count, 2)
+        for fila in porHora.filas {
+            XCTAssertEqual(Set(Mirror(reflecting: fila).children.compactMap { $0.label }),
+                           Set(["dia", "hora", "ordenes", "boletos", "ingreso"]))
+        }
+        XCTAssertEqual(porHora.filas[0].boletos, 7)
+        XCTAssertEqual(porHora.filas[0].ingreso, 1750, accuracy: 0.001)
 
         // Cifras que solo existen dentro de `internal`: no aparecen en ninguna parte del modelo.
         let volcado = String(describing: r)
