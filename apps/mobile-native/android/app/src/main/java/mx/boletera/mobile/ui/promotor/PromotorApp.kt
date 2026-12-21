@@ -423,6 +423,10 @@ private fun ConEvento(
     val tipos = rememberCarga("tipos-${actual.id}", REFRESCO_MS, alSinSesion, activa = pestana == PESTANA_VENTAS) {
         promotor.tiposDeComprador(actual.id)
     }
+    // Ventas cruzadas por zona (canal, tipo, día): otra llamada al API, también solo con Ventas a la vista.
+    val matriz = rememberCarga("matriz-${actual.id}", REFRESCO_MS, alSinSesion, activa = pestana == PESTANA_VENTAS) {
+        promotor.matrizDeVentas(actual.id)
+    }
 
     // Fija solo una barra de 48 dp con el nombre del evento y el cambio; la tarjeta completa va dentro de lo que se
     // desplaza. Antes el selector se comía entre el 29 y el 46 % de la pantalla (capataz r3, P3-G1).
@@ -452,7 +456,7 @@ private fun ConEvento(
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (pestana == PESTANA_VENTAS) {
-                VentasPantalla(resumen, tipos, promotor, snackbar, encabezado = tarjetaDelEvento, scroll = scrollVentas, gestion = gestion)
+                VentasPantalla(resumen, tipos, matriz, promotor, snackbar, encabezado = tarjetaDelEvento, scroll = scrollVentas, gestion = gestion)
             } else {
                 EntradasPantalla(resumen, encabezado = tarjetaDelEvento, scroll = scrollEntradas)
             }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.MatrizDeVentas
 import mx.boletera.mobile.data.PromotorApi
 import mx.boletera.mobile.data.ResumenEvento
 import mx.boletera.mobile.data.VentasPorTipo
@@ -78,6 +79,7 @@ private const val ZONAS_VISIBLES = 5
 internal fun VentasPantalla(
     resumen: Carga<ResumenEvento>,
     tipos: Carga<VentasPorTipo>,
+    matriz: Carga<MatrizDeVentas>,
     promotor: PromotorApi,
     snackbar: SnackbarHostState,
     /** La tarjeta del evento: va como primer elemento de lo que se desplaza, no fija (capataz r3, P3-G1). */
@@ -99,6 +101,7 @@ internal fun VentasPantalla(
             alJalar = {
                 scope.launch { resumen.cargar(conIndicador = true) }
                 scope.launch { tipos.cargar() }
+                scope.launch { matriz.cargar() }
             },
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
@@ -123,7 +126,7 @@ internal fun VentasPantalla(
                             Esqueleto(Modifier.fillMaxWidth().height(112.dp), RoundedCornerShape(Radio.Tarjeta))
                         }
                     },
-                ) { r -> ContenidoVentas(r, tipos, promotor, snackbar, gestion, accionesAlFinal = !fija) }
+                ) { r -> ContenidoVentas(r, tipos, matriz, promotor, snackbar, gestion, accionesAlFinal = !fija) }
             }
         }
         if (fija && cargado != null) {
@@ -143,6 +146,7 @@ internal fun botonesFijos(altoDp: Int, fontScale: Float): Boolean = altoDp >= 60
 private fun ContenidoVentas(
     r: ResumenEvento,
     tipos: Carga<VentasPorTipo>,
+    matriz: Carga<MatrizDeVentas>,
     promotor: PromotorApi,
     snackbar: SnackbarHostState,
     gestion: GestionDeEvento?,
@@ -205,6 +209,9 @@ private fun ContenidoVentas(
 
         // Adulto, niño, INAPAM…: solo con dos tipos o más y con ventas (ver SeccionTiposDeComprador).
         SeccionTiposDeComprador(tipos, r.id)
+
+        // Cada zona contra canal, tipo de comprador o día (la «matriz de ventas» de la web del promotor).
+        SeccionVentasPorZona(matriz, r.zonas, r.id)
 
         if (gestion != null) {
             // El Promotor solo tiene reportes (el grupo ya se titula «Reportes»): sin un título de más.

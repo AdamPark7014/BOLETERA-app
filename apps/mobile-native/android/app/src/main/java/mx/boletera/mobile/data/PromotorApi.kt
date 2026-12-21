@@ -8,6 +8,7 @@ import java.net.URLEncoder
  *  - GET promoter/events                → arreglo de eventos que le dieron (promoter-portal.service.ts `listEvents`)
  *  - GET promoter/events/:id/summary    → ventas, zonas, aforo, entradas y ventas por día (`summary`)
  *  - GET promoter/events/:id/buyer-types → ventas por tipo de comprador y por zona (`buyerTypeSales`)
+ *  - GET promoter/events/:id/sales-matrix → ventas cruzadas por zona, día, canal y tipo de comprador (`salesMatrix`)
  *  - GET promoter/events/:id/sales.csv  → CSV con BOM, solo importe de boletos, sin cargos ni comisión (`salesCsv`)
  * El promotor nunca recibe el bloque `internal`: el API no lo arma para su rol.
  */
@@ -22,6 +23,9 @@ class PromotorApi(private val api: ApiClient) {
 
     suspend fun tiposDeComprador(eventId: String): VentasPorTipo =
         parseVentasPorTipo(api.get("promoter/events/${enc(eventId)}/buyer-types"))
+
+    suspend fun matrizDeVentas(eventId: String): MatrizDeVentas =
+        parseMatrizDeVentas(api.get("promoter/events/${enc(eventId)}/sales-matrix"))
 
     /** El CSV tal cual (con su BOM para que Excel lea bien los acentos). */
     suspend fun ventasCsv(eventId: String): ByteArray =

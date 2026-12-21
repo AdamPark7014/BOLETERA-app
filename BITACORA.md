@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 21:55 (México) · claude-code (agente «Android operación») · Lo funcional con el rediseño en pausa: nada se tira en silencio, una hoja a la vez y ventas por zona del promotor
+
+- **`7c2e0574`** (corrida 50723609219 en verde): «Crear evento» pregunta antes de salir con lo escrito, dictado o subido y antes de que la IA reemplace un borrador ya corregido (`creacionTieneCambios`, `borradorTieneContenido`). `HojaDeGestion` recibe `conCambios`: jalar la hoja, tocar fuera, «atrás» o el botón de cerrar preguntan «¿Descartar los cambios?»; lo usan datos, horarios, políticas y zona del evento, meta de ventas, cupones (formulario), fases, tipos de comprador, artistas y abonos. Comprador → orden y reembolso → orden: la orden toma el lugar de la hoja anterior (ya no se apila). Editar evento: si la revisión de publicación falla dice «No pude revisar lo que falta» y deja «Volver a revisar», en lugar de «Revisando…» para siempre.
+- **Promotor, «Ventas por zona»** (paridad con la matriz de la web, `SalesMatrix.tsx`): `GET promoter/events/:id/sales-matrix`, cada zona contra canal, tipo de comprador o día, en boletos o dinero, una tarjeta por zona con su aforo y su reparto (sin tabla ancha). Lógica pura en `data/VentasCruzadas.kt` (misma familia de zonas y mismas etiquetas que la web; días sin `java.time` porque la app llega a API 24). Pruebas en `VentasCruzadasTest`.
+- **No hecho:** asientos desde la taquilla (hace falta elegir lugar en un plano o lista: API `taquilla/holds` ya acepta `seatIds`, falta la pantalla), y Sala/Accesos del promotor (web `components/salas`, 1,300 líneas sobre `client-hub`: hilos de soporte y alta de sucursales). Son dos trabajos aparte.
+
 ## 20-12-2026, 21:45 (México) · claude-code (agente «Android operación») · Rediseño en PAUSA: qué quedó cambiado (taquilla 09 y 10, tema claro, RECHAZO) y cómo seguir
 
 Adam vio la maqueta y no le convence: el coordinador pidió parar el aspecto de las pantallas 09-12 y el tema claro, dejar `main` compilando y seguir con lo funcional. Una nueva dirección visual vendrá después.
