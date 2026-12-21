@@ -6,7 +6,12 @@ import { InventoryService } from './inventory.service';
  * con el mismo asiento hasta que vencía, aunque hubiera otros libres.
  */
 describe('InventoryService · mejores lugares con asientos en disputa', () => {
-  function build(options: { locked?: string[]; takenOnClaim?: string[]; quotaError?: Error }) {
+  function build(options: {
+    locked?: string[];
+    takenOnClaim?: string[];
+    quotaError?: Error;
+    accessible?: string[];
+  }) {
     const seats = [1, 2, 3, 4].map((n) => ({
       id: `t${n}`,
       seatId: `s${n}`,
@@ -14,7 +19,12 @@ describe('InventoryService · mejores lugares con asientos en disputa', () => {
       row: 'A',
       seatNumber: String(n),
       status: 'AVAILABLE',
-      seat: { x: n * 10, y: 10, viewQuality: null },
+      seat: {
+        x: n * 10,
+        y: 10,
+        viewQuality: null,
+        accessible: (options.accessible ?? []).includes(`s${n}`),
+      },
     }));
     const locked = new Set((options.locked ?? []).map((id) => `hold:e1:${id}`));
     const raced = new Set((options.takenOnClaim ?? []).map((id) => `hold:e1:${id}`));
@@ -59,9 +69,15 @@ describe('InventoryService · mejores lugares con asientos en disputa', () => {
       assertSessionBudget: async () => undefined,
       requireRedis: () => true,
     });
-    const best = (quantity = 1) =>
-      service.createBestAvailableHold({ eventId: 'e1', offerId: 'o1', quantity, sessionId: 'x' });
-    return { best, redis, releasePhaseQuota };
+    const best = (quantity = 1, accessible?: boolean) =>
+      service.createBestAvailableHold({
+        eventId: 'e1',
+        offerId: 'o1',
+        quantity,
+        sessionId: 'x',
+        accessible,
+      });
+    return { best, redis, releasePhaseQuota, tx };
   }
 
   it('salta los asientos con candado de otra compra', async () => {
@@ -79,6 +95,37 @@ describe('InventoryService · mejores lugares con asientos en disputa', () => {
   it('sin suficientes asientos fuera de candado, lo dice en vez de repetir el 409', async () => {
     const { best } = build({ locked: ['s1', 's2', 's3'] });
     await expect(best(2)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('accessible: solo aparta butacas accesibles y lo dice en la respuesta', async () => {
+    const { best, tx } = build({ accessible: ['s3'] });
+    const hold = await best(1, true);
+    expect(hold.seats.map((s) => s.seatId)).toEqual(['s3']);
+    expect(hold.seats[0].accessible).toBe(true);
+    expect(hold.accessible).toBe(true);
+    expect(tx.seatHold.create).toHaveBeenCalledTimes(1);
+    expect(
+      (tx.seatHold.create.mock.calls[0] as unknown as [{ data: { seatId: string } }])[0].data.seatId
+    ).toBe('s3');
+  });
+
+  it('accessible: si no alcanzan las accesibles, lo dice (no aparta una butaca común)', async () => {
+    const { best, tx } = build({ accessible: ['s3'] });
+    await expect(best(2, true)).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.seatHold.create).not.toHaveBeenCalled();
+  });
+
+  it('accessible: una accesible con candado de otra compra se salta, y sin otra libre no aparta nada', async () => {
+    const { best, tx } = build({ accessible: ['s3'], locked: ['s3'] });
+    await expect(best(1, true)).rejects.toBeInstanceOf(BadRequestException);
+    expect(tx.seatHold.create).not.toHaveBeenCalled();
+  });
+
+  it('sin accessible todo sigue igual: elige entre todas las butacas', async () => {
+    const { best } = build({ accessible: ['s3'] });
+    const hold = await best(1);
+    expect(hold.accessible).toBe(false);
+    expect(hold.seats).toHaveLength(1);
   });
 
   it('un 409 que no es de asiento (cupo del canal) no se reintenta', async () => {

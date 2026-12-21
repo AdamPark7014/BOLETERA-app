@@ -955,6 +955,8 @@ export class InventoryService {
     channel?: SalesChannel;
     cashierId?: string;
     contiguous?: boolean;
+    /** Solo butacas marcadas como accesibles (igual que `proposeBestSeats`). En admisión general no aplica. */
+    accessible?: boolean;
     skipSessionLimit?: boolean;
     idempotencyKey?: string;
     accessCode?: string;
@@ -975,10 +977,14 @@ export class InventoryService {
         row: true,
         seatNumber: true,
         status: true,
-        seat: { select: { x: true, y: true, viewQuality: true } },
+        seat: { select: { x: true, y: true, viewQuality: true, accessible: true } },
       },
     });
-    const freeSeated = seated.filter((t) => t.status === TicketStatus.AVAILABLE).length;
+    // Con `accessible`, solo cuentan (y solo se eligen) las butacas accesibles; sin él, todas, como siempre.
+    const eligible = (t: (typeof seated)[number]) => !dto.accessible || !!t.seat?.accessible;
+    const freeSeated = seated.filter(
+      (t) => t.status === TicketStatus.AVAILABLE && eligible(t)
+    ).length;
     if (seated.length > 0 && freeSeated < quantity) {
       throw new BadRequestException('Not enough tickets available');
     }
@@ -989,7 +995,9 @@ export class InventoryService {
       // otra vez con el mismo asiento hasta que vencía el candado.
       const taken = await this.lockedSeats(
         dto.eventId,
-        seated.filter((t) => t.status === TicketStatus.AVAILABLE).map((t) => t.seatId!)
+        seated
+          .filter((t) => t.status === TicketStatus.AVAILABLE && eligible(t))
+          .map((t) => t.seatId!)
       );
       const choose = () =>
         pickBestSeats(
@@ -1002,7 +1010,7 @@ export class InventoryService {
             x: t.seat?.x ?? null,
             y: t.seat?.y ?? null,
             viewQuality: t.seat?.viewQuality ?? null,
-            available: t.status === TicketStatus.AVAILABLE && !taken.has(t.seatId!),
+            available: t.status === TicketStatus.AVAILABLE && eligible(t) && !taken.has(t.seatId!),
           })),
           quantity,
           focal,
@@ -1044,8 +1052,11 @@ export class InventoryService {
           row: t.row,
           seatNumber: t.seatNumber,
           label: [t.section, t.row, t.seatNumber].filter(Boolean).join(' · '),
+          accessible: !!seated.find((s) => s.seatId === t.seatId)?.seat?.accessible,
         })),
         mode: 'RESERVED' as const,
+        /** Lo que se pidió: la app sabe que el filtro se aplicó. */
+        accessible: !!dto.accessible,
         /** 0–100 dentro de la zona: 100 es el mejor lugar que tiene esta oferta. */
         viewScore: Math.round(Math.max(0, pick.score) * 100),
         together: pick.contiguous,
@@ -1075,6 +1086,8 @@ export class InventoryService {
       ...result,
       seats: [],
       mode: 'GA' as const,
+      /** En admisión general no hay butacas que filtrar; se devuelve lo pedido para que la app no dude. */
+      accessible: !!dto.accessible,
     };
   }
 

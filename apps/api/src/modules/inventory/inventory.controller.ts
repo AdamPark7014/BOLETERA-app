@@ -300,6 +300,8 @@ export class InventoryController {
       quantity: number;
       sessionId?: string;
       contiguous?: boolean;
+      /** Solo butacas accesibles; mismo criterio que `?accessible=` de la propuesta (true, 1 o "true"/"1"). */
+      accessible?: boolean | string | number;
       queuePass?: string;
       clearanceToken?: string;
       accessCode?: string;
@@ -319,6 +321,11 @@ export class InventoryController {
       offerId: body.offerId,
       quantity: body.quantity,
       contiguous: body.contiguous,
+      accessible:
+        body.accessible === true ||
+        body.accessible === 1 ||
+        body.accessible === '1' ||
+        body.accessible === 'true',
       sessionId,
       userId: user?.sub,
       channel: SalesChannel.WEB,
