@@ -139,9 +139,9 @@ internal fun v4ColorDeFila(titulo: String): Color {
  * el grupo de siempre (`GrupoBT`), así que las pantallas solo cambian el nombre de la pieza.
  */
 @Composable
-internal fun V4GrupoAdmin(filas: List<DatosFila>, modifier: Modifier = Modifier, titulo: String? = null) {
+internal fun V4GrupoAdmin(filas: List<DatosFila>, modifier: Modifier = Modifier, titulo: String? = null, heredarPiel: Boolean = false) {
     if (filas.isEmpty()) return
-    V4Piel {
+    val grupo: @Composable () -> Unit = {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(V4Dim.TituloAContenido)) {
             if (titulo != null) V4SeccionConCuenta(titulo, null, Modifier.padding(horizontal = 4.dp))
             V4Tarjeta {
@@ -149,6 +149,9 @@ internal fun V4GrupoAdmin(filas: List<DatosFila>, modifier: Modifier = Modifier,
             }
         }
     }
+    // `heredarPiel`: dentro de la Puerta (siempre Noche) el grupo toma los colores que ya trae el árbol; sin esto V4Piel resolvía
+    // Marfil por la apariencia de la app y salía una tarjeta blanca con título negro sobre negro.
+    if (heredarPiel) grupo() else V4Piel { grupo() }
 }
 
 @Composable

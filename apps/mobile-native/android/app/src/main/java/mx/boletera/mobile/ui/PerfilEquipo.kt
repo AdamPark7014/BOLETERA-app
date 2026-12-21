@@ -150,6 +150,8 @@ fun PerfilEquipoScreen(
     var pasoEliminar by rememberSaveable { mutableIntStateOf(0) }
 
     val esComprador = perfilActual == Perfil.COMPRADOR
+    // La Puerta es un quiosco siempre Noche: sus grupos heredan esa piel y no la apariencia de la app.
+    val heredarPiel = perfilActual == Perfil.PUERTA
     val colorAvatar = colorDePerfil(perfilActual, piel.oscura)
     val variantes = Pieles.tieneVariantes(perfilActual)
 
@@ -239,6 +241,7 @@ fun PerfilEquipoScreen(
             if (disponibles.size > 1) {
                 Spacer(Modifier.height(Esp.L))
                 V4GrupoAdmin(
+                    heredarPiel = heredarPiel,
                     titulo = "Cambiar de perfil",
                     filas = disponibles.map { p ->
                         val activo = p == perfilActual
@@ -257,13 +260,14 @@ fun PerfilEquipoScreen(
 
             gruposExtra.forEach { g ->
                 Spacer(Modifier.height(Esp.L))
-                V4GrupoAdmin(titulo = g.titulo, filas = g.filas)
+                V4GrupoAdmin(heredarPiel = heredarPiel, titulo = g.titulo, filas = g.filas)
             }
             Column { extra() }
 
             /* Mi cuenta (con Apariencia). */
             Spacer(Modifier.height(Esp.L))
             V4GrupoAdmin(
+                heredarPiel = heredarPiel,
                 titulo = "Mi cuenta",
                 filas = buildList {
                     celular?.let { add(DatosFila("Celular", Ph.DeviceMobile, valor = formatoCelular(it), chevron = false)) }
@@ -314,6 +318,7 @@ fun PerfilEquipoScreen(
             /* Ayuda. */
             Spacer(Modifier.height(Esp.L))
             V4GrupoAdmin(
+                heredarPiel = heredarPiel,
                 titulo = "Ayuda",
                 filas = buildList {
                     if (BuildConfig.SOPORTE_WHATSAPP.isNotBlank()) {
@@ -346,6 +351,7 @@ fun PerfilEquipoScreen(
             /* Legal. */
             Spacer(Modifier.height(Esp.L))
             V4GrupoAdmin(
+                heredarPiel = heredarPiel,
                 titulo = "Legal",
                 filas = listOf(
                     DatosFila(
