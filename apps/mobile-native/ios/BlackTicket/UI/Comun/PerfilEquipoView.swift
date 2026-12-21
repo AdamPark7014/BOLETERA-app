@@ -448,11 +448,12 @@ extension PerfilEquipoView where Extra == EmptyView {
         conTitulo: Bool = true,
         columnaUnica: CGFloat = MedidasEquipo.perfilMax,
         antesDeCerrarSesion: (() async -> Void)? = nil,
-        avisoCierre: String? = nil
+        avisoCierre: String? = nil,
+        estiloV4: Bool = false
     ) {
         self.init(
             escala: escala, cifras: cifras, gruposExtra: gruposExtra, conTitulo: conTitulo, columnaUnica: columnaUnica,
-            antesDeCerrarSesion: antesDeCerrarSesion, avisoCierre: avisoCierre, extra: { EmptyView() }
+            antesDeCerrarSesion: antesDeCerrarSesion, avisoCierre: avisoCierre, estiloV4: estiloV4, extra: { EmptyView() }
         )
     }
 }
