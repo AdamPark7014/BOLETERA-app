@@ -47,7 +47,7 @@ export function EstaSemana({ semana, ciudad }: Props) {
           </h2>
         </div>
         {dias.length > 0 ? (
-          <div className={styles.days} role="group" aria-label={t.filtrarDia}>
+          <div className={styles.days} role="group" aria-label={t.filtrarDia} data-scroll-x>
             <button
               type="button"
               className={`${styles.chip} ${dia === '' ? styles.chipOn : ''}`}
