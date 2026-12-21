@@ -8,9 +8,10 @@ name: Android · Compilar y probar
 on:
   workflow_dispatch:
 
+# Una corrida por commit y ninguna cancela a otra: varios agentes lanzan este flujo a la vez y antes se pisaban entre ellos.
 concurrency:
-  group: android-build
-  cancel-in-progress: true
+  group: android-build-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
