@@ -37,7 +37,7 @@
   font-family: var(--v4-f-display);
   font-stretch: 112%;
   font-weight: 700;
-  font-size: 42px;
+  font-size: 32px;
   line-height: 0.95;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
@@ -109,7 +109,7 @@
 }
 .barraNombre {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-weight: 600;
 }
 .barraPista {
@@ -167,7 +167,7 @@
     font-size: 14px;
   }
   .zonaPct {
-    font-size: 34px;
+    font-size: 24px;
   }
   .zonaPista {
     height: 6px;
@@ -203,11 +203,11 @@
   }
   span {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 .zonaPct {
-  font: 700 20px/1.1 var(--v4-f-display);
+  font: 700 16px/1.1 var(--v4-f-display);
   font-stretch: 112%;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;

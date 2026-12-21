@@ -6,6 +6,7 @@ import type { SeatMapData } from '@boletera/shared';
 import { adminApi } from '@/lib/api';
 import type { EventHub } from '@/lib/platform-api';
 import { CONSUMED_STATUSES, type AvailabilitySnapshot } from '../events/_shared/inventory-api';
+import { readLayoutId } from '../events/_ticket/holds';
 import { readOffers } from '../events/_ticket/read';
 
 export type ZonaVivo = {
@@ -110,6 +111,12 @@ export function useEventoVivo(token: string | null, eventId: string | null): Eve
         mapaListo: false,
         estados: null,
       });
+
+      // Entrada general (sin plano en el evento): no se pide el plano ni el estado de butacas, así no hay 404 de ruido.
+      if (!readLayoutId(hub.event)) {
+        setDatos((d) => ({ ...d, mapaListo: true }));
+        return;
+      }
 
       const cargarEstados = async (): Promise<Record<string, string>> => {
         const estados: Record<string, string> = {};

@@ -81,8 +81,10 @@ export function GraficaAcumulada({ dias, capas, capacidad, matiz, descripcion }:
   }, [dias, capas, capacidad, n]);
 
   const ancha = ancho >= 640;
+  // Los nombres largos no se rotulan en la gráfica (van en la leyenda): entonces no se reserva el margen derecho.
+  const rotulosCaben = capas.every((c) => c.nombre.length <= 16);
   const izq = ancha ? 46 : 40;
-  const der = ancha ? 124 : 10;
+  const der = ancha ? (rotulosCaben ? 124 : 24) : 10;
   const arriba = 14;
   const alto = Math.max(ancha ? 300 : 230, Math.min(altoCaja, 680));
   const abajo = 30;
@@ -130,7 +132,7 @@ export function GraficaAcumulada({ dias, capas, capacidad, matiz, descripcion }:
       })()
     : [];
   // Un nombre se muestra completo o no se muestra en la gráfica (la leyenda de abajo siempre lo trae completo).
-  const directasCaben = directas.every((e) => e.c.nombre.length <= 16);
+  const directasCaben = rotulosCaben;
 
   const mover = (px: number) => {
     const el = caja.current;

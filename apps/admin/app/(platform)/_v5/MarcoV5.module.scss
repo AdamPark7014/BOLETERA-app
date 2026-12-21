@@ -17,6 +17,11 @@
   text-decoration: none;
 }
 // V4Root pone `data-v4-theme` en el mismo nodo que `.marco`: el selector es de atributo, no de descendiente.
+.marco[data-v4-theme] {
+  // Esquinas: 8 · 12 · 16 · 24 (el 22 y el 28 del sistema v4 pasan a 24).
+  --v4-r-lg: 24px;
+  --v4-r-xl: 24px;
+}
 .marco[data-v4-theme='light'] {
   --v4-ok: #0f7a4c;
   // Texto secundario, de aviso y de «solo gráfica» con 4.5:1 mínimo también sobre las pastillas grises.
@@ -67,13 +72,18 @@
   left: 12px;
   top: -60px;
   z-index: 200;
-  padding: 10px 16px;
+  // En reposo es un punto recortado que solo leen los lectores de pantalla; al enfocarlo con el teclado se muestra completo.
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
   border-radius: var(--v4-r-sm);
   background: var(--v4-cta);
   color: var(--v4-on-cta);
   font: 600 14px/1 var(--v4-f-text);
   transition:
-    top 0.15s ease,
     background-color 0.15s ease,
     transform 0.12s ease;
   &:hover {
@@ -81,11 +91,21 @@
   }
   &:focus {
     top: 12px;
+    width: auto;
+    height: auto;
+    padding: 10px 16px;
+    overflow: visible;
+    clip-path: none;
   }
   &:active {
     background: #000;
     transform: scale(0.98);
   }
+}
+
+// Título de tarjeta del sistema v4 (19 px) a la escala única del panel: 12 · 14 · 16 · 24 · 32.
+.marco [class*='__cardTitle'] {
+  font-size: 16px;
 }
 
 // ------------------------------------------------------------------ menú lateral
@@ -151,7 +171,7 @@
   place-items: center;
   background: var(--v4-black);
   color: var(--v4-gold-hi);
-  font: 400 20px/1 var(--v4-f-script);
+  font: 400 16px/1 var(--v4-f-script);
   padding-bottom: 3px;
 }
 .orgTexto {
@@ -243,6 +263,9 @@
       outline-offset: -2px;
     }
   }
+}
+.sub a.subOn:hover {
+  background: color-mix(in srgb, var(--v4-sunk) 82%, var(--v4-tx) 10%);
 }
 .subOn {
   color: var(--v4-tx) !important;
@@ -364,7 +387,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 20px/1.1 var(--v4-f-text);
+  font: 700 16px/1.1 var(--v4-f-text);
   letter-spacing: -0.03em;
 }
 .tituloOn {
@@ -585,6 +608,23 @@
 @media (min-width: 2200px) {
   .pagina {
     width: min(100% - 160px, 1680px);
+  }
+}
+
+// Escritorio con puntero fino: controles de 40 px (canon de panel 28–40). En táctil y tablet se queda el destino de 44 px.
+@media (min-width: 1281px) and (pointer: fine) {
+  .cmdk {
+    height: 40px;
+  }
+  .campana {
+    width: 40px;
+    height: 40px;
+  }
+  .salir {
+    height: 36px;
+  }
+  .marco [class*='__btn']:not([class*='__lg']):not([class*='__sm']) {
+    height: 40px;
   }
 }
 

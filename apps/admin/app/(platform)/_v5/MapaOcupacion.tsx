@@ -120,7 +120,9 @@ export function MapaOcupacion({
       const ancho = cj.clientWidth;
       const { limites, puntos, porZona, separacion, escenario } = modelo;
       let esc = ancho / limites.width;
-      if (limites.height * esc > altoMax) esc = altoMax / limites.height;
+      // Teléfono acostado: el plano nunca pasa del 75 % del alto de la pantalla (no queda un hueco de pantalla completa).
+      const tope = Math.min(altoMax, Math.max(220, Math.round(window.innerHeight * 0.75)));
+      if (limites.height * esc > tope) esc = tope / limites.height;
       const alto = Math.round(limites.height * esc);
       const margen = (ancho - limites.width * esc) / 2;
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);

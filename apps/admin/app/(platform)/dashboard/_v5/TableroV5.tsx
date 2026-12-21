@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   V4Button,
@@ -167,6 +167,19 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
   }, [clave]);
   const data = useDashboardData(rango, 'revenue');
   const eventos = useEvents();
+  // Las tarjetas de abajo se muestran todas juntas cuando ya llegaron sus datos (una sola vez): así ninguna cambia
+  // de alto en pleno vistazo y la página no salta. Un cambio de periodo después refresca en su lugar.
+  const llegando =
+    eventos.isLoading ||
+    data.executive.isLoading ||
+    data.chartQuery.isLoading ||
+    data.alerts.isLoading ||
+    data.overview.isLoading ||
+    data.salesPace.isLoading;
+  const [asentado, setAsentado] = useState(false);
+  useEffect(() => {
+    if (!llegando && !eventos.isPending) setAsentado(true);
+  }, [llegando, eventos.isPending]);
   const porVenir = useMemo(() => eventosPorVenir(eventos.data), [eventos.data]);
   const fallas = data.failures.filter((f) => !prohibido(f.error));
   const nombre = primerNombre(cuenta.user?.name, cuenta.user?.email);
@@ -242,7 +255,11 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
         </V4Card>
       )}
 
-      {eventos.isPending ? null : (
+      {eventos.isPending ? null : !asentado ? (
+        <div className={s.cuerpoCarga} aria-hidden="true">
+          <V4Skeleton height="100%" radius={24} />
+        </div>
+      ) : (
         <>
           <div className={s.dosCol}>
             <div className={s.colIzq}>

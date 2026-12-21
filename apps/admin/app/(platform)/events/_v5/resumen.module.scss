@@ -28,7 +28,7 @@
   }
   span {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     color: var(--v4-tx-2);
   }
 }
@@ -107,21 +107,22 @@
   min-width: 0;
 }
 .titulo {
+  text-wrap: balance;
   margin: 0;
   min-width: 0;
   max-width: 100%;
   font-family: var(--v4-f-display);
   font-stretch: 112%;
   font-weight: 700;
-  font-size: clamp(30px, 4.2vw, 56px);
+  font-size: 32px;
   line-height: 1.02;
   letter-spacing: -0.035em;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 // Título largo: letra más chica para que se lea completo (nunca recortado con puntos suspensivos).
 .tituloLargo {
-  font-size: clamp(24px, 3vw, 40px);
+  font-size: 32px;
   line-height: 1.08;
 }
 .estado {
@@ -168,7 +169,7 @@
   }
   span {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 .fechas {
@@ -283,7 +284,7 @@
   dd {
     margin: 0;
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     font-family: var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.03em;
@@ -291,10 +292,10 @@
   }
   b {
     font-weight: 700;
-    font-size: clamp(22px, 3.1cqw, 32px);
+    font-size: 24px;
   }
   small {
-    font: 600 clamp(15px, 1.7cqw, 20px) var(--v4-f-display);
+    font: 600 14px var(--v4-f-display);
     font-stretch: 112%;
     color: rgba(245, 245, 247, 0.62);
   }
@@ -318,7 +319,7 @@
 .pestanas {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   border-bottom: 1px solid var(--v4-line);
 }
@@ -467,13 +468,18 @@
 }
 .tarjetaCabeza {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   margin-bottom: 16px;
+  > div:first-child {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
   h2 {
     margin: 0;
-    font: 700 20px/1.2 var(--v4-f-text);
+    font: 700 16px/1.2 var(--v4-f-text);
     letter-spacing: -0.02em;
     color: var(--v4-tx);
   }
@@ -649,7 +655,7 @@
   }
   li span {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     color: rgba(245, 245, 247, 0.8);
   }
   li em {
@@ -719,7 +725,7 @@
   gap: 12px;
   h2 {
     margin: 0;
-    font: 700 20px/1.2 var(--v4-f-text);
+    font: 700 16px/1.2 var(--v4-f-text);
     letter-spacing: -0.02em;
   }
   p {
@@ -819,13 +825,21 @@
   }
   span {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     line-height: 1.25;
   }
 }
 .precio {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  // Un rango («$780.00 – $2,850.00») se parte entre los dos importes, nunca dentro de uno.
+  &:has(.rangoPrecio) {
+    white-space: normal;
+  }
+}
+.rangoPrecio {
+  display: inline-block;
   white-space: nowrap;
 }
 .vendidos {
@@ -897,7 +911,7 @@
 .ingreso {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 // ---------- Lo que sigue ----------
@@ -942,12 +956,12 @@
   min-width: 0;
   b {
     font: 650 16px/1.3 var(--v4-f-text);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   span {
     font: 400 14px/1.4 var(--v4-f-text);
     color: var(--v4-tx-3);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 .soloLector {
@@ -1051,7 +1065,7 @@
   display: grid;
   min-width: 0;
   b {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     font: 650 14px/1.3 var(--v4-f-text);
   }
   small {
@@ -1068,7 +1082,7 @@
   margin: 0 0 14px;
   font: 400 14px/1.5 var(--v4-f-text);
   color: var(--v4-tx-2);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .cancelado {
   margin: 0 0 14px;
@@ -1098,7 +1112,7 @@
     min-width: 0;
     text-align: right;
     font: 600 14px/1.35 var(--v4-f-text);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 
@@ -1158,7 +1172,7 @@
     padding: 0 4px;
   }
   .titulo {
-    font-size: clamp(28px, 8.4vw, 38px);
+    font-size: 32px;
   }
   .meta {
     font-size: 14px;
@@ -1296,6 +1310,7 @@
     min-height: 44px;
   }
   .enlaceFlecha,
+  .enlaceClaro,
   .sigueAccion {
     min-height: 44px;
   }

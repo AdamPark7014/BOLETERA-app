@@ -252,7 +252,7 @@ export function MarcoV5(p: MarcoV5Props) {
           >
             <div className={s.marca}>
               <Link href="/dashboard" aria-label="Black Ticket, inicio" className={s.marcaLink}>
-                <V4Logo size={36} />
+                <V4Logo size={32} />
               </Link>
               <button
                 type="button"

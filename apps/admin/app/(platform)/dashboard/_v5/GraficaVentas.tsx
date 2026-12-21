@@ -187,9 +187,17 @@ export function GraficaVentas({
         })}
         {g.mejor >= 0 && g.n > 3 ? (
           <text
-            x={Math.min(Math.max(xAt(g.mejor), izq + 40), ancho - der - 4)}
+            x={
+              xAt(g.mejor) > ancho - der - 80
+                ? ancho - der
+                : xAt(g.mejor) < izq + 80
+                  ? izq
+                  : xAt(g.mejor)
+            }
             y={yBarras - 4}
-            textAnchor="middle"
+            textAnchor={
+              xAt(g.mejor) > ancho - der - 80 ? 'end' : xAt(g.mejor) < izq + 80 ? 'start' : 'middle'
+            }
             className={s.etiquetaMejor}
           >
             Mejor {unidad} · {datos[g.mejor]!.label}

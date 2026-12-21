@@ -168,11 +168,18 @@ export function ZonasEvento({
                 </span>
               </span>
               <span role="cell" className={s.precio}>
-                {restoPrecios.length
-                  ? Math.min(...restoPrecios) === Math.max(...restoPrecios)
-                    ? dinero(restoPrecios[0]!)
-                    : `${dinero(Math.min(...restoPrecios))} – ${dinero(Math.max(...restoPrecios))}`
-                  : '—'}
+                {restoPrecios.length ? (
+                  Math.min(...restoPrecios) === Math.max(...restoPrecios) ? (
+                    dinero(restoPrecios[0]!)
+                  ) : (
+                    <>
+                      <span className={s.rangoPrecio}>{dinero(Math.min(...restoPrecios))} –</span>{' '}
+                      <span className={s.rangoPrecio}>{dinero(Math.max(...restoPrecios))}</span>
+                    </>
+                  )
+                ) : (
+                  '—'
+                )}
               </span>
               <span role="cell" className={s.vendidos}>
                 <span className={s.vendidosTxt}>

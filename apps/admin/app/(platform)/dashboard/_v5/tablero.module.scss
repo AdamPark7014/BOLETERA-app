@@ -18,13 +18,14 @@
   min-width: 0;
 }
 .h1 {
+  text-wrap: balance;
   margin: 0;
-  font: 700 clamp(30px, 3vw, 40px) / 1.05 var(--v4-f-text);
+  font: 700 32px / 1.1 var(--v4-f-text);
   letter-spacing: -0.04em;
 }
 .h2 {
   margin: 0;
-  font: 700 clamp(22px, 2vw, 26px) / 1.1 var(--v4-f-text);
+  font: 700 24px / 1.1 var(--v4-f-text);
   letter-spacing: -0.03em;
 }
 .subtitulo {
@@ -139,26 +140,27 @@
   font: 600 14px/1 var(--v4-f-text);
 }
 .heroTitulo {
+  text-wrap: balance;
   margin: 14px 0 0;
   max-width: 14ch;
   font-family: var(--v4-f-display);
   font-stretch: 112%;
   font-weight: 700;
-  font-size: clamp(38px, 4.2vw, 58px);
+  font-size: 32px;
   line-height: 1;
   letter-spacing: -0.045em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
 // Título largo: más chico para que se lea completo, nunca recortado con puntos suspensivos.
 .heroTituloLargo {
   max-width: 22ch;
-  font-size: clamp(26px, 2.8vw, 40px);
+  font-size: 32px;
   line-height: 1.04;
 }
 // Esqueleto del héroe con la altura que tendrá el héroe, para que al cargar no salte nada.
 .heroCarga {
-  height: 572px;
+  height: 560px;
   > span {
     display: block;
   }
@@ -180,7 +182,7 @@
     }
     span {
       min-width: 0;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
   }
 }
@@ -201,7 +203,7 @@
     backdrop-filter: blur(10px);
   }
   b {
-    font: 700 34px/1 var(--v4-f-display);
+    font: 700 24px/1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
@@ -324,11 +326,11 @@
   font-family: var(--v4-f-display);
   font-stretch: 112%;
   font-weight: 700;
-  font-size: clamp(34px, 3.4vw, 52px);
+  font-size: 32px;
   line-height: 1.02;
   letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .delta {
   display: inline-flex;
@@ -437,11 +439,11 @@
   }
   dd {
     margin: 0;
-    font: 700 20px/1.1 var(--v4-f-display);
+    font: 700 24px/1.1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
   }
   dt {
     font-size: 14px;
@@ -628,7 +630,7 @@ a.filaRitmo {
   color: var(--v4-tx-2);
   span:first-child {
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 a.subFila:hover {
@@ -643,12 +645,12 @@ a.subFila:hover {
     font-size: 16px;
     font-weight: 650;
     letter-spacing: -0.01em;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   span {
     color: var(--v4-tx-3);
     font-size: 14px;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 .cuentaMala {
@@ -704,7 +706,7 @@ a.subFila:hover {
   b {
     font-size: 14px;
     font-weight: 650;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   > span {
     display: flex;
@@ -718,7 +720,7 @@ a.subFila:hover {
     font-style: normal;
     font-size: 14px;
     color: var(--v4-tx-3);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 .ordenMonto {
@@ -803,7 +805,7 @@ a.subFila:hover {
   color: #0b0b0f;
   line-height: 1;
   b {
-    font: 700 20px/1 var(--v4-f-display);
+    font: 700 24px/1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.03em;
   }
@@ -819,13 +821,13 @@ a.subFila:hover {
   z-index: 2;
   left: 14px;
   bottom: 10px;
-  font: 700 clamp(34px, 3vw, 46px) / 1 var(--v4-f-display);
+  font: 700 32px / 1 var(--v4-f-display);
   font-stretch: 112%;
   letter-spacing: -0.04em;
   color: #fff;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
   small {
-    font-size: 0.55em;
+    font-size: 0.5em;
     margin-left: 1px;
   }
 }
@@ -834,12 +836,12 @@ a.subFila:hover {
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .cartelMeta {
   color: var(--v4-tx-3);
   font-size: 14px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .cartelPista {
   display: block;
@@ -1011,7 +1013,7 @@ a.subFila:hover {
     padding: 4px 6px 0;
   }
   .heroTitulo {
-    font-size: clamp(34px, 11vw, 44px);
+    font-size: 32px;
   }
   .cuenta {
     gap: 8px;
@@ -1020,7 +1022,7 @@ a.subFila:hover {
       min-width: 0;
     }
     b {
-      font-size: 28px;
+      font-size: 24px;
     }
   }
   .heroAcciones > * {
@@ -1036,39 +1038,51 @@ a.subFila:hover {
     padding: 12px 18px;
   }
   .filaAtender {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    > :nth-child(1) {
+      grid-row: span 2;
+      align-self: start;
+    }
+    > :nth-child(3) {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: start;
+    }
     > :nth-child(4) {
       display: none;
     }
   }
   .tres {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.4fr);
     > div {
-      padding: 14px 14px;
+      padding: 14px 12px;
     }
     dd {
-      font-size: 20px;
+      font-size: 16px;
     }
   }
+  // Teléfono: los cuatro próximos en dos columnas (sin tira que se deslice de lado ni cartel cortado).
   .carteles {
-    display: flex;
-    gap: 14px;
-    margin-inline: -16px;
-    padding: 0 16px 6px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 16px;
-    scrollbar-width: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
     > li {
-      flex: 0 0 54%;
-      max-width: 220px;
-      scroll-snap-align: start;
       &:nth-child(n + 4) {
         display: block;
+      }
+      &:nth-child(n + 5) {
+        display: none;
       }
     }
   }
   .seccionCabeza {
     align-items: flex-start;
+  }
+}
+
+// Teléfono acostado (844×390): el cartel cuadrado cabe entero sobre la barra fija de abajo.
+@media (max-width: 1100px) and (max-height: 500px) {
+  .cartel {
+    aspect-ratio: 1 / 1;
   }
 }
 
@@ -1080,6 +1094,14 @@ a.subFila:hover {
   }
 }
 
+// Lugar de las tarjetas de abajo mientras llegan sus datos (se muestran todas juntas).
+.cuerpoCarga {
+  height: 760px;
+  > span {
+    display: block;
+  }
+}
+
 // Altura del esqueleto del héroe por tamaño de pantalla (medida con el héroe ya cargado).
 @media (min-width: 2200px) {
   .heroCarga {
@@ -1088,16 +1110,16 @@ a.subFila:hover {
 }
 @media (max-width: 1280px) {
   .heroCarga {
-    height: 774px;
+    height: 740px;
   }
 }
 @media (max-width: 1100px) {
   .heroCarga {
-    height: 790px;
+    height: 760px;
   }
 }
 @media (max-width: 720px) {
   .heroCarga {
-    height: 1200px;
+    height: 1143px;
   }
 }
