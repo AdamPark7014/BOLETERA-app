@@ -92,6 +92,8 @@ import mx.boletera.mobile.ui.v4.V4PerfilCartel
 import mx.boletera.mobile.ui.v4.V4PerfilLogica
 import mx.boletera.mobile.ui.v4.V4PerfilScreen
 import mx.boletera.mobile.ui.v4.V4CartelDeReventa
+import mx.boletera.mobile.ui.v4.V4AbonoPagoScreen
+import mx.boletera.mobile.ui.v4.V4AbonosScreen
 import mx.boletera.mobile.ui.v4.V4EntradaComprador
 import mx.boletera.mobile.ui.v4.V4EsperaScreen
 import mx.boletera.mobile.ui.v4.V4HojaDeTransferencia
@@ -1033,7 +1035,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val ui by vm.abonos.ui.collectAsState()
                 val tab = if (entry.arguments?.getString("tab") == "mis") 1 else 0
                 LaunchedEffect(Unit) { vm.abonos.cargar() }
-                AbonosScreen(
+                V4AbonosScreen(
                     ui = ui,
                     tabInicial = tab,
                     onVolver = { nav.popBackStack() },
@@ -1055,7 +1057,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val pago by vm.abonos.pago.collectAsState()
                 val alcance = rememberCoroutineScope()
                 LaunchedEffect(id) { vm.abonos.abrirPago(id) }
-                AbonoPagoScreen(
+                V4AbonoPagoScreen(
                     publicId = id,
                     pago = pago,
                     leer = { vm.abonos.refrescarPago(id) },
