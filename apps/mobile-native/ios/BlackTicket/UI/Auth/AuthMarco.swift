@@ -81,8 +81,8 @@ struct MarcaAcceso: View {
         HStack(spacing: Esp.s) {
             LogoMarca(lado: AuthDisposicion.ladoLogo(cabecera, forma: forma))
             Text("Black Ticket")
-                .font(cabecera == .completa ? Tipografia.titulo(.grande) : Tipografia.titulo(.subtitulo))
-                .foregroundStyle(piel.tinta)
+                .v4(cabecera == .completa ? V4Rol.titulo : V4Rol.seccion)
+                .foregroundStyle(piel.v4.tx)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -104,6 +104,8 @@ struct MensajeAcceso: View {
     var altoMin: CGFloat = Esp.xxl
     /// El texto de apoyo explica algo que hay que saber (la sesión vencida): no se esconde con letra grande.
     var esencial = false
+    /// El texto de apoyo va centrado (la pantalla del código).
+    var centrado = false
 
     var body: some View {
         let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
@@ -112,7 +114,7 @@ struct MensajeAcceso: View {
             cabecera: cabecera, letraGrande: letraGrande, esencial: esencial, hayMensaje: hayMensaje) {
             // Con el teclado o con letra grande no se reserva alto: solo ocupa lo que dice.
             let reservar: Bool = cabecera != .minima && !letraGrande
-            ZonaMensaje(intro: intro, error: error, aviso: aviso, altoMin: reservar ? altoMin : 0)
+            ZonaMensaje(intro: intro, error: error, aviso: aviso, altoMin: reservar ? altoMin : 0, centrado: centrado)
         }
     }
 }
@@ -159,15 +161,16 @@ struct CampoAcceso: View {
 
     private var enfocado: Bool { enfoque.wrappedValue == id }
 
-    private var colorMarcador: Color {
-        Color(hex: AuthDisposicion.marcadorLegible(sobre: piel.hex.superficie))
-    }
+    /// El marcador va en el gris de metadato del sistema v4 (más de 4.5:1 sobre el campo en Marfil y en Noche).
+    private var colorMarcador: Color { piel.v4.tx3 }
 
+    /// Reposo: filete; foco: anillo champaña (tinta dorada en Marfil); error: rojo, y el foco gana al error (AUTH-10).
     private func colorBorde(_ borde: BordeCampo) -> Color {
+        let c: V4Colores = piel.v4
         switch borde {
-        case .reposo: return piel.borde
-        case .foco: return piel.acento
-        case .error: return piel.peligro
+        case .reposo: return c.line2
+        case .foco: return c.goldText
+        case .error: return c.bad
         }
     }
 
@@ -180,13 +183,13 @@ struct CampoAcceso: View {
         let borde: BordeCampo = AuthDisposicion.borde(enfocado: enfocado, hayError: error != nil)
         VStack(alignment: .leading, spacing: Esp.s) {
             Text(titulo)
-                .font(Tipo.secundarioSemi)
-                .foregroundStyle(piel.tintaSuave)
+                .v4(V4Rol.etiqueta)
+                .foregroundStyle(piel.v4.tx2)
             // AUTH-R7: con el ojo, el texto (o su marcador) queda al menos a 12 pt del botón; el glifo del ojo lleva tamaño propio
             // con tope (antes, con la letra máxima, medía más de 100 pt y el marcador tocaba el botón) y la zona táctil sigue en 48 pt.
             HStack(spacing: AuthRonda8.separacionDelCampo(segura: segura)) {
                 if let prefijo {
-                    Text(prefijo).font(Tipo.cuerpoSemi).foregroundStyle(piel.tinta)
+                    Text(prefijo).font(V4Rol.fuerte.font).foregroundStyle(piel.v4.tx)
                 }
                 entrada
                     .minimumScaleFactor(AuthRonda8.escalaMinimaCampo)
@@ -194,7 +197,7 @@ struct CampoAcceso: View {
                     Button { visible.toggle() } label: {
                         Image(systemName: visible ? "eye.slash.fill" : "eye.fill")
                             .font(.system(size: AuthRonda8.ladoIconoOjo(escalado: ladoOjoBase), weight: .regular))
-                            .foregroundStyle(piel.tintaSuave)
+                            .foregroundStyle(piel.v4.tx3)
                             .frame(width: AuthRonda8.zonaToqueOjo, height: AuthRonda8.zonaToqueOjo)
                             .contentShape(Rectangle())
                     }
@@ -206,10 +209,10 @@ struct CampoAcceso: View {
             }
             .padding(.horizontal, Esp.m)
             .frame(minHeight: AuthRonda8.altoCampo(forma: forma))
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.campo, style: .continuous))
+            .background(piel.v4.card, in: RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: Radio.campo, style: .continuous)
-                    .stroke(colorBorde(borde), lineWidth: AuthDisposicion.grosor(borde))
+                RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
+                    .strokeBorder(colorBorde(borde), lineWidth: AuthDisposicion.grosor(borde))
             )
             .contentShape(Rectangle())
             .onTapGesture { enfoque.wrappedValue = id }
@@ -218,8 +221,8 @@ struct CampoAcceso: View {
                 ErrorDeCampo(texto: error)
             } else if let ayuda, AuthDisposicion.mostrarAyuda(forma: forma, esencial: ayudaEsencial) {
                 Text(ayuda)
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.tintaSuave)
+                    .v4(V4Rol.meta)
+                    .foregroundStyle(piel.v4.tx3)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -279,8 +282,10 @@ struct CampoAcceso: View {
             }
         }
         .focused(enfoque, equals: id)
-        .font(Tipo.cuerpo)
-        .foregroundStyle(puntosPropios ? Color.clear : piel.tinta)
+        .font(V4Rol.cuerpo.font)
+        .foregroundStyle(puntosPropios ? Color.clear : piel.v4.tx)
+        // El cursor y la selección van en el champaña de la marca (tinta dorada en Marfil).
+        .tint(piel.v4.goldText)
         // AUTH-R6: los puntos de la contraseña salían NEGROS sobre el campo casi negro (la captura con la contraseña escrita
         // parecía un campo vacío): el campo seguro los pinta con el esquema del sistema y no con `foregroundStyle`. Se le da
         // el esquema de la piel (oscuro en el comprador) para que el cursor y el teclado salgan del mismo esquema.
@@ -327,6 +332,9 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
     /// AUTH-R7-03: la pantalla pide llevar un campo a la vista (el primer error tras tocar «Entrar» o «Continuar»), aunque el
     /// foco no cambie. Cada petición lleva un folio nuevo.
     let peticion: AuthRonda8.PeticionDesplazo?
+    /// La cabecera con héroe (Entrar): solo en un teléfono de pie con la cabecera completa. Sin él (con el teclado, letra grande,
+    /// acostado o en iPad) el logo y el título van en `marca`, como siempre.
+    let heroe: AnyView?
 
     /// Hasta que se mide, se supone un iPhone de pie: el primer cuadro nunca queda vacío.
     @State private var ventana = CGSize(width: 390, height: 844)
@@ -334,11 +342,13 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
 
     init(
         peticion: AuthRonda8.PeticionDesplazo? = nil,
+        heroe: AnyView? = nil,
         @ViewBuilder marca: @escaping (CabeceraAuth) -> Marca,
         @ViewBuilder formulario: @escaping () -> Formulario,
         @ViewBuilder acciones: @escaping (ParteAcciones) -> Acciones
     ) {
         self.peticion = peticion
+        self.heroe = heroe
         self.marca = marca
         self.formulario = formulario
         self.acciones = acciones
@@ -349,10 +359,23 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         let cabecera: CabeceraAuth = AuthDisposicion.cabecera(
             forma: forma, letraGrande: Adaptable.esLetraGrande(tamanoLetra), tecladoVisible: teclado)
         let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
-        ZStack {
+        let conHeroe: Bool = heroe != nil && forma == .telefono && cabecera == .completa
+        let altoHeroe: CGFloat = AuthHeroeMedidas.alto(ventana: ventana.height)
+        ZStack(alignment: .top) {
             FondoAcceso()
+            if conHeroe, let heroe {
+                // El héroe llega hasta el borde de arriba de la pantalla (también bajo la barra de estado) y se queda quieto: la
+                // hoja del formulario sube sobre él al desplazar.
+                VStack(spacing: 0) {
+                    heroe.frame(height: altoHeroe)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea()
+            }
             ScrollViewReader { (proxy: ScrollViewProxy) in
-                disposicion(forma: forma, cabecera: cabecera)
+                disposicion(forma: forma, cabecera: cabecera, conHeroe: conHeroe, altoHeroe: altoHeroe)
+                    .environment(\.heroeAuth, conHeroe)
                     .environment(\.centrarCampo, { (campo: AuthCampo) in
                         centrar(campo, con: proxy, ancla: AuthDisposicion.ancla(forma: forma, letraGrande: letraGrande))
                     })
@@ -369,8 +392,10 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         // AUTH-R6-04: el marco ocupa SIEMPRE toda la ventana; el pie fijo se apoya en el borde de abajo (o sobre el teclado) y
         // no a media pantalla con un hueco negro debajo.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Lo que se desplaza no choca con el reloj ni con las señales (AUTH-R3-05).
-        .scrimBarraEstado()
+        // Lo que se desplaza no choca con el reloj ni con las señales (AUTH-R3-05). Con el héroe la barra de estado va sobre su
+        // imagen, y como el héroe es oscuro la barra pasa a letra clara aunque la piel sea Marfil.
+        .overlay(alignment: .top) { ScrimAcceso(visible: !conHeroe) }
+        .preferredColorScheme(conHeroe ? ColorScheme.dark : nil)
         // La ventana se mide SIN el teclado: que se abra no cambia el acomodo (un iPad acostado no pasa a «teléfono»).
         .background(
             GeometryReader { (geo: GeometryProxy) in
@@ -395,10 +420,10 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
     // MARK: Disposiciones
 
     @ViewBuilder
-    private func disposicion(forma: FormaAuth, cabecera: CabeceraAuth) -> some View {
+    private func disposicion(forma: FormaAuth, cabecera: CabeceraAuth, conHeroe: Bool, altoHeroe: CGFloat) -> some View {
         switch forma {
         case .telefono:
-            telefono(forma: forma, cabecera: cabecera)
+            telefono(forma: forma, cabecera: cabecera, conHeroe: conHeroe, altoHeroe: altoHeroe)
         case .telefonoAcostado:
             acostado(forma: forma, cabecera: cabecera)
         case .tabletaVertical:
@@ -410,18 +435,27 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
 
     /// Una columna: cabecera, formulario y enlace de alta se desplazan; el botón principal queda fijo abajo. El pie mide solo
     /// el botón: `safeAreaInset` deja ese alto como margen inferior real del desplazamiento, así nada queda tapado.
-    private func telefono(forma: FormaAuth, cabecera: CabeceraAuth) -> some View {
+    private func telefono(forma: FormaAuth, cabecera: CabeceraAuth, conHeroe: Bool, altoHeroe: CGFloat) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                marca(cabecera)
-                formulario()
-                accionesEnLinea(forma: forma)
+            VStack(spacing: 0) {
+                if conHeroe {
+                    // Deja ver el héroe: el contenido empieza bajo la barra de estado, y la hoja se encima 28 pt sobre él.
+                    Color.clear.frame(height: max(0, altoHeroe - AreaSegura.arriba - AuthHeroeMedidas.solape))
+                }
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    marca(cabecera)
+                    formulario()
+                    accionesEnLinea(forma: forma)
+                }
+                .padding(.horizontal, Esp.margenForma)
+                .padding(.top, conHeroe ? Esp.s + Esp.mini : Esp.s)
+                .padding(.bottom, Esp.m)
+                .frame(maxWidth: Adaptable.anchoForma, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .top)
+                .background(alignment: .top) {
+                    if conHeroe { hojaDelHeroe }
+                }
             }
-            .padding(.horizontal, Esp.margenForma)
-            .padding(.top, Esp.s)
-            .padding(.bottom, Esp.m)
-            .frame(maxWidth: Adaptable.anchoForma, alignment: .topLeading)
-            .frame(maxWidth: .infinity, alignment: .top)
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
@@ -496,6 +530,16 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
+    /// La hoja del formulario bajo el héroe: del color de la pantalla, con las esquinas de arriba redondeadas y una sombra suave hacia arriba.
+    private var hojaDelHeroe: some View {
+        UnevenRoundedRectangle(
+            topLeadingRadius: V4Radio.xl, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: V4Radio.xl,
+            style: .continuous
+        )
+        .fill(piel.v4.bg)
+        .shadow(color: Color.black.opacity(piel.oscura ? 0.4 : 0.10), radius: 14, x: 0, y: -4)
+    }
+
     /// El formulario de iPad sobre un panel propio (un tono más claro que el fondo y filo fino): ya no es una columna suelta
     /// sobre negro, y los campos se despegan del panel (AUTH-R3-08).
     private var columnaTableta: some View {
@@ -505,13 +549,10 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         }
         .padding(Esp.xl)
         .frame(maxWidth: AuthRonda8.anchoColumnaTableta)
-        .background(
-            piel.tinta.opacity(0.04),
-            in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-        )
+        .background(piel.v4.card, in: RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-                .stroke(piel.borde, lineWidth: 1)
+            RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
+                .strokeBorder(piel.v4.line, lineWidth: 1)
         )
     }
 
@@ -536,13 +577,37 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
         .padding(.top, relleno)
         .padding(.bottom, relleno)
         .frame(maxWidth: .infinity)
-        .background(piel.fondo.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
+        .background(piel.v4.bg.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(piel.v4.line).frame(height: 1) }
         // AUTH-R6-03: lo que queda tras el pie se desvanece hacia el fondo: se lee como contenido que sigue, no como un corte.
         .overlay(alignment: .top) {
             if AuthRonda8.llevaDesvanecido(forma: forma) {
                 DesvanecidoPie().offset(y: -AuthRonda8.altoDesvanecido)
             }
+        }
+    }
+}
+
+/// Fondo de la pantalla bajo la barra de estado (el mismo del sistema v4): lo que se desplaza no choca con el reloj ni con las señales.
+/// `visible: false` lo deja transparente sin reconstruir la pantalla (con el héroe, la barra de estado va sobre su imagen).
+private struct ScrimAcceso: View {
+    @Environment(\.piel) private var piel
+    let visible: Bool
+
+    var body: some View {
+        let arriba: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
+        let fondo: Color = piel.v4.bg
+        if arriba > 0 {
+            VStack(spacing: 0) {
+                fondo.frame(height: arriba)
+                LinearGradient(colors: [fondo, fondo.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 10)
+            }
+            .opacity(visible ? 1 : 0)
+            .animation(.easeOut(duration: 0.15), value: visible)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .ignoresSafeArea(edges: .top)
         }
     }
 }

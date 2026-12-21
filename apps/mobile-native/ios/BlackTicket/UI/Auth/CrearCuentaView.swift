@@ -69,12 +69,7 @@ struct CrearCuentaView: View {
     /// Volver, título y el mensaje. Con el teclado abierto en un teléfono queda en un renglón.
     private func encabezado(_ cabecera: CabeceraAuth) -> some View {
         VStack(alignment: .leading, spacing: Esp.s) {
-            TopBarBT(
-                titulo: "Crea tu cuenta",
-                alAtras: { cerrar() },
-                compacto: false,
-                margen: 0
-            )
+            EncabezadoAcceso(titulo: "Crea tu cuenta", cabecera: cabecera, alAtras: { cerrar() })
             MensajeAcceso(
                 cabecera: cabecera,
                 intro: "Solo tu nombre y tu correo. Te mandamos un código para confirmarlo.",
@@ -139,7 +134,7 @@ struct CrearCuentaView: View {
     @ViewBuilder
     private func pie(_ parte: ParteAcciones) -> some View {
         if parte != .enlace {
-            BotonBT(titulo: "Crear cuenta", cargando: modelo.ocupado, accion: crear)
+            V4Boton(titulo: "Crear cuenta", cargando: modelo.ocupado, accion: crear)
                 .accessibilityIdentifier("auth-registro-crear")
         }
     }

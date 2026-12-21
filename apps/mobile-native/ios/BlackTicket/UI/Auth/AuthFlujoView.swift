@@ -1,16 +1,30 @@
 import SwiftUI
 import UIKit
 
-/// Todo lo que se ve sin sesión: Entrar y Crear cuenta. Fondo negro con brillo dorado, la marca de siempre.
+/// Todo lo que se ve sin sesión: Entrar y Crear cuenta. Sistema v4 (láminas 24 a 26): el color de la piel del comprador (Noche por
+/// omisión, Marfil si se eligió), letra Archivo ancha y Geist, botón principal plano y campos en tarjeta blanca o grafito.
 @MainActor
 struct AuthFlujoView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.scenePhase) private var fase
+    @Environment(\.piel) private var piel
 
     @State private var creando = false
     /// El código que se mandó al correo y se espera: lo abren Entrar (con código) y Crear cuenta. La pantalla del código se
     /// apila encima de la que lo pidió; «Atrás» o «Cambiar correo» vuelven a ella.
-    @State private var codigo: CodigoModelo?
+    @State private var codigo: CodigoModelo? = AuthFlujoView.codigoDeCaptura()
+
+    /// Solo en la compilación de pruebas y cuando el guion de capturas lo pide (`-BT_VISTA_CODIGO 1`): abre la pantalla del código con
+    /// un correo de muestra, sin pedir un código al servidor, para fotografiarla (el guion no puede recibir códigos). En un teléfono
+    /// de verdad (TestFlight y tiendas) no existe: devuelve `nil`.
+    private static func codigoDeCaptura() -> CodigoModelo? {
+        #if DEBUG
+        guard UserDefaults.standard.bool(forKey: "BT_VISTA_CODIGO") else { return nil }
+        return CodigoModelo(correo: "correo@ejemplo.com", deAlta: true, vigenciaSegundos: 600)
+        #else
+        return nil
+        #endif
+    }
 
     var body: some View {
         NavigationStack {
@@ -22,13 +36,9 @@ struct AuthFlujoView: View {
                     CodigoView(modelo: m)
                 }
         }
-        .tint(Marca.doradoSuave)
-        // Estas pantallas son SIEMPRE oscuras (`FondoAcceso` es negro y el botón de Apple es el blanco del sistema): con la piel
-        // Marfil del comprador la tinta oscura caía sobre el negro y el título y los textos no se leían. Se fuerza la piel Noche y el
-        // esquema oscuro aquí adentro; el resto de la app sigue la apariencia que la persona eligió.
-        .environment(\.piel, Pieles.comprador)
-        .environment(\.colorScheme, .dark)
-        .preferredColorScheme(.dark)
+        .tint(piel.v4.goldText)
+        // La piel y el esquema vienen de `RootView` (`conPiel(.comprador)`): Noche si la persona no eligió otra apariencia, Marfil si
+        // la eligió. El fondo, el botón de Apple y el de Google siguen esa piel (antes todo esto era negro fijo).
         // Apple y Google salen solo si el servidor dice que los atiende (`app/config`). Se pregunta al abrir Entrar y cada vez que
         // la app vuelve al frente; sin señal se queda lo último que se supo (y, sin nada que saber, los botones no salen).
         .task { await DisponibilidadSocial.compartida.refrescarConReintentos(api: sesion.api) }
@@ -38,29 +48,16 @@ struct AuthFlujoView: View {
     }
 }
 
-/// Fondo de acceso: negro con un resplandor dorado arriba a la derecha y otro, más tenue, abajo a la izquierda (la
-/// atmósfera de una sala de noche). Cubre TODA la pantalla, también las áreas seguras de los lados (en un teléfono
-/// acostado el degradado terminaba en una costura vertical bajo el área segura).
+/// Fondo de acceso: el fondo del sistema v4 de la piel (grafito casi negro en Noche, gris perla en Marfil). Cubre TODA la pantalla,
+/// también las áreas seguras de los lados (en un teléfono acostado terminaba en una costura vertical bajo el área segura).
 struct FondoAcceso: View {
+    @Environment(\.piel) private var piel
+
     var body: some View {
-        ZStack {
-            Color.black
-            RadialGradient(
-                colors: [Color(hex: 0x3A2F22), Color(hex: 0x120F0B), Color.black.opacity(0)],
-                center: .topTrailing,
-                startRadius: 0,
-                endRadius: 520
-            )
-            RadialGradient(
-                colors: [Color(hex: 0x241C13), Color.black.opacity(0)],
-                center: .bottomLeading,
-                startRadius: 0,
-                endRadius: 420
-            )
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        piel.v4.bg
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -96,19 +93,21 @@ struct ZonaMensaje: View {
     var error: String? = nil
     var aviso: String? = nil
     var altoMin: CGFloat = Esp.xxl + Esp.l
+    var centrado = false
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
+        ZStack(alignment: centrado ? .top : .topLeading) {
             if let error {
                 BannerAviso(texto: error, tipo: .error, tamano: 14)
             } else if let aviso {
                 BannerAviso(texto: aviso, tipo: AvisoDeEntradaRonda8.esDeSesionVencida(aviso) ? .aviso : .exito, tamano: 14)
             } else {
-                Text(intro).font(Tipo.cuerpo).foregroundStyle(piel.tintaSuave)
+                Text(intro).v4(V4Rol.cuerpo).foregroundStyle(piel.v4.tx2)
+                    .multilineTextAlignment(centrado ? .center : .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: altoMin, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: altoMin, alignment: centrado ? .top : .topLeading)
         .animation(.easeInOut(duration: 0.15), value: error)
         .animation(.easeInOut(duration: 0.15), value: aviso)
     }
@@ -166,6 +165,7 @@ struct EntrarView: View {
     var body: some View {
         MarcoAcceso(
             peticion: peticion,
+            heroe: AnyView(HeroeEntrar(titulo: tituloEntrar)),
             marca: { (cabecera: CabeceraAuth) in marcaEntrar(cabecera) },
             formulario: { accesos },
             acciones: { (parte: ParteAcciones) in botonesEntrar(parte) }
@@ -186,37 +186,66 @@ struct EntrarView: View {
 
     // MARK: Disposición
 
-    /// Logo con el nombre, título y el mensaje (el del servidor o el aviso), siempre arriba.
+    /// El título grande de Entrar (en el héroe, o bajo el logo cuando no hay héroe).
+    private var tituloEntrar: String {
+        vencida == nil ? "Tu lugar\nte espera" : TextosSesionVencida.titulo
+    }
+
+    /// Logo con el nombre, título y el mensaje (el del servidor o el aviso), siempre arriba. Con el héroe (teléfono de pie) el logo y el
+    /// título van en él; aquí solo queda el mensaje cuando hay un error, un aviso o la sesión venció (el texto de apoyo de siempre baja
+    /// bajo Apple y Google, como en la lámina 24).
     private func marcaEntrar(_ cabecera: CabeceraAuth) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            MarcaAcceso(cabecera: cabecera)
-            if cabecera != .minima {
-                Text(vencida == nil ? "Tu lugar\nte espera" : TextosSesionVencida.titulo)
-                    .font(vencida == nil && cabecera == .completa ? Tipo.display : Tipo.titulo)
-                    .foregroundStyle(piel.tinta)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Esp.m)
-                    .accessibilityAddTraits(.isHeader)
+        ConHeroe { (conHeroe: Bool) in
+            VStack(alignment: .leading, spacing: 0) {
+                if conHeroe {
+                    if vencida != nil || modelo.error != nil || modelo.aviso != nil {
+                        mensajeEntrar(cabecera)
+                    } else {
+                        Color.clear.frame(height: 0)
+                    }
+                } else {
+                    MarcaAcceso(cabecera: cabecera)
+                    if cabecera != .minima {
+                        V4TextoSinCortes(
+                            tituloEntrar, rol: vencida == nil && cabecera == .completa ? V4Rol.display : V4Rol.titulo,
+                            maxLineas: 3, minimo: 0.5)
+                            .foregroundStyle(piel.v4.tx)
+                            .padding(.top, Esp.m)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    mensajeEntrar(cabecera)
+                        .padding(.top, Esp.s)
+                    // Acostado, Apple y Google van aquí, bajo el título: la columna de los campos cabe sin desplazar.
+                    bloqueSocial(lateral: true)
+                }
             }
-            MensajeAcceso(
-                cabecera: cabecera,
-                intro: vencida.map { TextosSesionVencida.texto(perfil: $0.perfil) }
-                    ?? (modo == .codigo
-                        ? "Escribe tu correo y te mandamos un código para entrar."
-                        : "Entra con tu correo y tu contraseña."),
-                error: modelo.error, aviso: modelo.aviso,
-                esencial: vencida != nil
-            )
-            .padding(.top, Esp.s)
-            // Acostado, Apple y Google van aquí, bajo el título: la columna de los campos cabe sin desplazar.
-            bloqueSocial(lateral: true)
         }
+    }
+
+    /// El texto de apoyo de Entrar (o el mensaje del servidor, o el aviso).
+    private func mensajeEntrar(_ cabecera: CabeceraAuth) -> some View {
+        MensajeAcceso(
+            cabecera: cabecera,
+            intro: vencida.map { TextosSesionVencida.texto(perfil: $0.perfil) }
+                ?? (modo == .codigo
+                    ? "Escribe tu correo y te mandamos un código para entrar."
+                    : "Entra con tu correo y tu contraseña."),
+            error: modelo.error, aviso: modelo.aviso,
+            esencial: vencida != nil
+        )
     }
 
     /// Apple y Google arriba y luego el formulario (acostado, Apple y Google van en la columna de la marca).
     private var accesos: some View {
         VStack(alignment: .leading, spacing: 0) {
             bloqueSocial(lateral: false)
+            // Con el héroe, el texto de apoyo va aquí, bajo «o» y encima del campo (lámina 24).
+            ConHeroe { (conHeroe: Bool) in
+                if conHeroe && vencida == nil && modelo.error == nil && modelo.aviso == nil {
+                    mensajeEntrar(CabeceraAuth.completa)
+                        .padding(.bottom, Esp.s)
+                }
+            }
             formulario.padding(.top, Esp.s)
         }
     }
@@ -251,7 +280,10 @@ struct EntrarView: View {
                 alPerderEnfoque: { if !correo.isEmpty { tocoCorreo = true } },
                 alAceptar: { enviarCodigo() }
             )
-            enlaceDeModo(titulo: "Entrar con contraseña", identificador: "auth-entrar-modo-contrasena", destino: .contrasena)
+            // «Entrar con contraseña» a la derecha, bajo el campo (lámina 24).
+            enlaceDeModo(
+                titulo: "Entrar con contraseña", identificador: "auth-entrar-modo-contrasena", destino: .contrasena,
+                alineacion: .trailing)
         }
     }
 
@@ -297,8 +329,8 @@ struct EntrarView: View {
     private var botonOlvide: some View {
         Button(action: olvide) {
             Text("¿Olvidaste tu contraseña?")
-                .font(Tipo.secundarioSemi)
-                .foregroundStyle(piel.acento)
+                .font(AuthLetra.enlace)
+                .foregroundStyle(piel.v4.goldText)
                 .multilineTextAlignment(.trailing)
                 .frame(minHeight: Alto.toque)
                 .contentShape(Rectangle())
@@ -308,7 +340,9 @@ struct EntrarView: View {
     }
 
     /// El texto que cambia de código a contraseña y al revés. Conserva el correo escrito.
-    private func enlaceDeModo(titulo: String, identificador: String, destino: ModoEntrada) -> some View {
+    private func enlaceDeModo(
+        titulo: String, identificador: String, destino: ModoEntrada, alineacion: Alignment = .leading
+    ) -> some View {
         Button {
             modoElegido = destino
             modelo.error = nil
@@ -317,9 +351,9 @@ struct EntrarView: View {
             tocoClave = false
         } label: {
             Text(titulo)
-                .font(Tipo.secundarioSemi)
-                .foregroundStyle(piel.acento)
-                .frame(minHeight: Alto.toque, alignment: .leading)
+                .font(AuthLetra.enlace)
+                .foregroundStyle(piel.v4.goldText)
+                .frame(maxWidth: alineacion == .trailing ? CGFloat.infinity : nil, minHeight: Alto.toque, alignment: alineacion)
                 .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
@@ -332,7 +366,7 @@ struct EntrarView: View {
         VStack(spacing: Esp.s) {
             if parte != .enlace {
                 // El mismo identificador en los dos modos: es «el botón principal de Entrar».
-                BotonBT(
+                V4Boton(
                     titulo: modo == .codigo ? "Enviar código" : "Entrar", cargando: modelo.ocupado,
                     accion: modo == .codigo ? enviarCodigo : entrar
                 )
@@ -346,9 +380,8 @@ struct EntrarView: View {
 
     private var enlaceCrearCuenta: some View {
         Button(action: alCrearCuenta) {
-            (Text("¿Primera vez? ").foregroundStyle(piel.tintaSuave)
-                + Text("Crea tu cuenta").foregroundStyle(piel.acento))
-                .font(Tipo.secundarioSemi)
+            (Text("¿Primera vez? ").font(V4Rol.etiqueta.font).foregroundStyle(piel.v4.tx3)
+                + Text("Crea tu cuenta").font(AuthLetra.enlace).foregroundStyle(piel.v4.tx))
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: Alto.toque)
                 .contentShape(Rectangle())

@@ -136,48 +136,60 @@ struct CodigoView: View {
     // MARK: Partes
 
     private func encabezado(_ cabecera: CabeceraAuth) -> some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            TopBarBT(
+        VStack(alignment: .center, spacing: Esp.s) {
+            EncabezadoAcceso(
                 titulo: modelo.deAlta ? "Confirma tu correo" : "Revisa tu correo",
+                cabecera: cabecera,
                 alAtras: { cerrar() },
-                compacto: false,
-                margen: 0
+                icono: "ph_envelope_simple",
+                centrado: true
             )
             MensajeAcceso(
                 cabecera: cabecera,
                 intro: "Te mandamos un código de 6 dígitos a \(modelo.correo). Escríbelo aquí.",
-                error: nil, aviso: modelo.aviso, altoMin: Esp.xxl, esencial: true
+                error: nil, aviso: modelo.aviso, altoMin: Esp.xxl, esencial: true, centrado: true
             )
         }
     }
 
     private var formulario: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
-            CampoAcceso(
-                id: .codigo, identificador: "auth-codigo-campo", enfoque: $enfoque,
-                titulo: "Código", texto: $modelo.codigo, marcador: "123456",
-                teclado: .numberPad, contenido: .oneTimeCode, mayusculas: .never,
+            // Seis cuadros sobre un solo campo del sistema (autorrelleno del código del correo, teclado numérico, pegar).
+            CampoCodigoAcceso(
+                enfoque: $enfoque, texto: $modelo.codigo,
                 error: modelo.error?.mensaje,
-                ayuda: "Vence en 10 minutos. Si no llega, revisa tu carpeta de spam.",
-                ayudaEsencial: true,
-                // Solo dígitos y a lo más 6: «123 456» pegado queda «123456». Devuelve lo mismo cuando ya está limpio.
-                formato: { (texto: String) -> String in ReglasCodigo.soloDigitos(texto) }
+                ayuda: "Vence en 10 minutos. Si no llega, revisa tu carpeta de spam."
             )
-            reenvio
-            Button { cerrar() } label: {
-                Text("Cambiar correo")
-                    .font(Tipo.secundarioSemi)
-                    .foregroundStyle(piel.tintaSuave)
-                    .frame(maxWidth: .infinity, minHeight: Alto.toque, alignment: .leading)
-                    .contentShape(Rectangle())
+            // «Cambiar correo» a la izquierda y «Reenviar código en 0:42» a la derecha; con letra grande, uno bajo el otro.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Esp.m) {
+                    cambiarCorreo(enFila: true)
+                    Spacer(minLength: 0)
+                    reenvio(enFila: true)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    cambiarCorreo(enFila: false)
+                    reenvio(enFila: false)
+                }
             }
-            .buttonStyle(EstiloPresionado())
-            .accessibilityIdentifier("auth-codigo-cambiar-correo")
         }
     }
 
+    private func cambiarCorreo(enFila: Bool) -> some View {
+        Button { cerrar() } label: {
+            Text("Cambiar correo")
+                .font(AuthLetra.enlace)
+                .foregroundStyle(piel.v4.goldText)
+                .frame(maxWidth: enFila ? nil : CGFloat.infinity, minHeight: Alto.toque, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloPresionado())
+        .fixedSize(horizontal: enFila, vertical: false)
+        .accessibilityIdentifier("auth-codigo-cambiar-correo")
+    }
+
     /// «Reenviar código en 0:32» que se vuelve «Reenviar código» a los 45 s; sin envíos en la hora, dice cuánto esperar.
-    private var reenvio: some View {
+    private func reenvio(enFila: Bool) -> some View {
         TimelineView(.periodic(from: .now, by: 1)) { (contexto: TimelineViewDefaultContext) in
             let ahora: Date = contexto.date
             let faltan: Int = ReglasCodigo.segundosParaReenviar(enviadoEn: modelo.enviadoEn, ahora: ahora)
@@ -187,16 +199,18 @@ struct CodigoView: View {
                 Task { await modelo.reenviar(sesion: sesion) }
             } label: {
                 HStack(spacing: Esp.s) {
-                    if modelo.reenviando { ProgressView().tint(piel.acento) }
+                    if modelo.reenviando { ProgressView().tint(piel.v4.goldText) }
                     Text(etiquetaReenvio(faltan: faltan, caben: caben, ahora: ahora))
-                        .font(Tipo.secundarioSemi)
-                        .foregroundStyle(listo ? piel.acento : piel.tintaSuave)
+                        .font(AuthLetra.enlace)
+                        .foregroundStyle(listo ? piel.v4.goldText : piel.v4.tx3)
+                        .multilineTextAlignment(enFila ? .trailing : .leading)
                 }
-                .frame(maxWidth: .infinity, minHeight: Alto.toque, alignment: .leading)
+                .frame(maxWidth: enFila ? nil : CGFloat.infinity, minHeight: Alto.toque, alignment: enFila ? .trailing : .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(EstiloPresionado())
             .disabled(!listo)
+            .fixedSize(horizontal: enFila, vertical: false)
             .accessibilityIdentifier("auth-codigo-reenviar")
         }
     }
@@ -212,7 +226,7 @@ struct CodigoView: View {
     @ViewBuilder
     private func pie(_ parte: ParteAcciones) -> some View {
         if parte != .enlace {
-            BotonBT(titulo: modelo.deAlta ? "Confirmar" : "Entrar", cargando: modelo.verificando) {
+            V4Boton(titulo: modelo.deAlta ? "Confirmar" : "Entrar", cargando: modelo.verificando) {
                 Task { await modelo.verificar(sesion: sesion) }
             }
             .accessibilityIdentifier("auth-codigo-boton")

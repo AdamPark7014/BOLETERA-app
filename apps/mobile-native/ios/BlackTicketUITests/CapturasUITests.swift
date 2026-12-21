@@ -174,6 +174,8 @@ final class CapturasUITests: XCTestCase {
 
     var app: XCUIApplication!
     var perfil = "perfil"
+    /// Argumentos de arranque que una prueba suma a los de siempre (`lanzar`): se limpian al terminar de usarlos.
+    var argumentosExtra: [String] = []
     var monitorDeAlertas: NSObjectProtocol?
     var capturadas: [String] = []
     var omitidas: [String] = []
@@ -359,6 +361,33 @@ final class CapturasUITests: XCTestCase {
         }
         pausa(1)
         crearCuentaPasos()
+        codigoDeCaptura()
+    }
+
+    /// La pantalla del código (lámina 26). El guion no manda códigos (no pide ninguno al servidor), así que la app la abre sola con
+    /// `-BT_VISTA_CODIGO 1` (solo en esta compilación): un correo de muestra y nada más; no se escribe un código completo, así que
+    /// no se verifica nada.
+    func codigoDeCaptura() {
+        argumentosExtra = ["-BT_VISTA_CODIGO", "1"]
+        lanzar("auth")
+        argumentosExtra = []
+        let campo = porId("auth-codigo-campo")
+        guard buscar([campo], timeout: 30) != nil else {
+            omitir("codigo: la pantalla del código no se abrió con -BT_VISTA_CODIGO")
+            volcar("sin-codigo")
+            return
+        }
+        // El teclado sube solo (la pantalla enfoca el campo a los 0.45 s): primero se ve tal cual la abre la app.
+        pausa(2)
+        capturar("codigo", nota: "recién abierta, con el teclado y el primer cuadro activo")
+        // Tres dígitos de mentira (un código completo se verificaría): los cuadros se llenan de uno en uno.
+        if llenar(campo, "123") {
+            pausa(0.6)
+            capturar("codigo-tres-digitos", nota: "tres dígitos de mentira; no se verifica con menos de seis")
+        }
+        cerrarTeclado()
+        pausa(1)
+        capturar("codigo-sin-teclado", nota: "con el teclado cerrado: el botón Confirmar y los enlaces")
     }
 
     /// Crear cuenta (un solo paso y sin contraseña desde el 20-12-2026): vacío, con errores, lleno de datos FALSOS y con la casilla
@@ -2340,6 +2369,7 @@ final class CapturasUITests: XCTestCase {
             // Si el API no trae al menos dos puertas, la versión de pruebas pone tres de demostración (Puerta v2: elegir mi puerta).
             argumentos += ["-BT_DEMO_PUERTAS", "1"]
         }
+        argumentos += argumentosExtra
         app.launchArguments = argumentos
         app.launchEnvironment["TZ"] = "America/Mexico_City"
         app.launch()

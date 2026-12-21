@@ -4,8 +4,10 @@ import SwiftUI
 // Los botones de «Continuar con Apple» y «Continuar con Google», y el bloque que los junta con el separador «o».
 // Apple va arriba y con el botón del sistema (lo exige su guía de diseño); Google con su marca sin cambios.
 
-/// El botón oficial de Apple («Continuar con Apple»). Las pantallas de acceso son siempre oscuras: botón blanco.
+/// El botón oficial de Apple («Continuar con Apple»). En Noche, el botón blanco; en Marfil, el blanco con filo (lámina 24). La
+/// pastilla es del alto del botón (esquinas a la mitad).
 struct BotonAppleSistema: UIViewRepresentable {
+    var oscuro = true
     var accion: () -> Void
 
     func makeCoordinator() -> Coordinador {
@@ -13,8 +15,8 @@ struct BotonAppleSistema: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
-        let boton = ASAuthorizationAppleIDButton(type: .continue, style: .white)
-        boton.cornerRadius = Radio.boton
+        let boton = ASAuthorizationAppleIDButton(type: .continue, style: oscuro ? .white : .whiteOutline)
+        boton.cornerRadius = Alto.boton / 2
         boton.addTarget(context.coordinator, action: #selector(Coordinador.tocar), for: .touchUpInside)
         return boton
     }
@@ -42,8 +44,16 @@ struct BotonGoogle: View {
     let titulo: String
     /// Las pantallas de acceso son oscuras; la hoja de «Eliminar mi cuenta» sigue la piel del perfil.
     var oscuro = true
+    /// Esquinas a la mitad del alto (Entrar y Crear cuenta, lámina 24); sin ella, las esquinas de los demás botones.
+    var pastilla = false
     var cargando = false
     var accion: () -> Void
+
+    private var forma: AnyShape {
+        pastilla
+            ? AnyShape(Capsule(style: .continuous))
+            : AnyShape(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+    }
 
     private var relleno: Color { oscuro ? Color(hex: 0x131314) : Color.white }
     private var borde: Color { oscuro ? Color(hex: 0x8E918F) : Color(hex: 0x747775) }
@@ -77,8 +87,8 @@ struct BotonGoogle: View {
             .padding(.horizontal, Esp.m)
             .frame(maxWidth: .infinity)
             .frame(height: Alto.boton)
-            .background(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).fill(relleno))
-            .overlay(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous).stroke(borde, lineWidth: 1))
+            .background(forma.fill(relleno))
+            .overlay(forma.stroke(borde, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
@@ -92,9 +102,9 @@ struct SeparadorO: View {
 
     var body: some View {
         HStack(spacing: Esp.m) {
-            Rectangle().fill(piel.borde).frame(height: 1)
-            Text("o").font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
-            Rectangle().fill(piel.borde).frame(height: 1)
+            Rectangle().fill(piel.v4.line2).frame(height: 1)
+            Text("o").font(V4Rol.etiqueta.font).foregroundStyle(piel.v4.tx3)
+            Rectangle().fill(piel.v4.line2).frame(height: 1)
         }
         .padding(.vertical, Esp.s)
         .accessibilityHidden(true)
@@ -106,6 +116,7 @@ struct SeparadorO: View {
 @MainActor
 struct BloqueSocialView: View {
     @Environment(SessionStore.self) private var sesion
+    @Environment(\.piel) private var piel
 
     let modelo: AuthModelo
     /// `false` cuando el bloque va debajo del formulario (el separador va ARRIBA de los botones).
@@ -123,12 +134,13 @@ struct BloqueSocialView: View {
             VStack(spacing: Esp.s) {
                 if conSeparador && !separadorAbajo { SeparadorO() }
                 if proveedores.contains(.apple) {
-                    BotonAppleSistema { tocar(.apple) }
+                    BotonAppleSistema(oscuro: piel.oscura) { tocar(.apple) }
+                        .id(piel.oscura)
                         .frame(height: Alto.boton)
                         .accessibilityLabel("Continuar con Apple")
                 }
                 if proveedores.contains(.google) {
-                    BotonGoogle(titulo: "Continuar con Google", cargando: modelo.ocupadoSocial == .google) {
+                    BotonGoogle(titulo: "Continuar con Google", oscuro: piel.oscura, pastilla: true, cargando: modelo.ocupadoSocial == .google) {
                         tocar(.google)
                     }
                 }

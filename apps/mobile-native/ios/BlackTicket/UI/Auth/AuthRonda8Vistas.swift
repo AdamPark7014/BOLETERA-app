@@ -13,8 +13,8 @@ struct PuntosDeClave: View {
 
     var body: some View {
         Text(AuthRonda8.puntosClave(cantidad: cantidad))
-            .font(Tipo.cuerpo)
-            .foregroundStyle(piel.tinta)
+            .font(V4Rol.cuerpo.font)
+            .foregroundStyle(piel.v4.tx)
             .lineLimit(1)
             .truncationMode(.head)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -40,10 +40,10 @@ struct ErrorDeCampo: View {
                 .font(.system(size: lado, weight: .semibold))
                 .accessibilityHidden(true)
             Text(texto)
-                .font(Tipo.secundario)
+                .font(V4Rol.etiqueta.font)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(piel.peligro)
+        .foregroundStyle(piel.v4.bad)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, sangria)
         .accessibilityElement(children: .ignore)
@@ -58,7 +58,7 @@ struct DesvanecidoPie: View {
 
     var body: some View {
         LinearGradient(
-            colors: [piel.fondo.opacity(0), piel.fondo],
+            colors: [piel.v4.bg.opacity(0), piel.v4.bg],
             startPoint: .top,
             endPoint: .bottom
         )

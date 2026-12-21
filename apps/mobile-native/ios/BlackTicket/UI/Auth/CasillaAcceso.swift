@@ -25,9 +25,9 @@ struct CasillaAcceso: View {
             HStack(alignment: .center, spacing: 0) {
                 cuadro
                 Text(texto)
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.tintaSuave)
-                    .tint(piel.acento)
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(piel.v4.tx2)
+                    .tint(piel.v4.tx)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.openURL, OpenURLAction { (url: URL) -> OpenURLAction.Result in
@@ -48,9 +48,9 @@ struct CasillaAcceso: View {
         }
     }
 
-    private var colorCuadro: Color {
-        if marcada { return piel.acento }
-        return error != nil ? piel.peligro : piel.tintaSuave
+    /// El filo del cuadro sin marcar: gris, o rojo si falta marcarlo.
+    private var filoCuadro: Color {
+        error != nil ? piel.v4.bad : piel.v4.line2
     }
 
     private var cuadro: some View {
@@ -58,11 +58,20 @@ struct CasillaAcceso: View {
             marcada.toggle()
             toques += 1
         } label: {
-            Image(systemName: marcada ? "checkmark.square.fill" : "square")
-                .font(.system(size: Self.ladoCuadro))
-                .foregroundStyle(colorCuadro)
-                .frame(width: Self.anchoZonaTactil, height: Alto.toque, alignment: .leading)
-                .contentShape(Rectangle())
+            // Marcada: cuadro de tinta (negro en Marfil, champaña en Noche) con la palomita del color de la letra de los botones.
+            ZStack {
+                RoundedRectangle(cornerRadius: V4Radio.xs, style: .continuous)
+                    .fill(marcada ? piel.v4.ink : piel.v4.card)
+                RoundedRectangle(cornerRadius: V4Radio.xs, style: .continuous)
+                    .strokeBorder(marcada ? Color.clear : filoCuadro, lineWidth: error != nil ? 2 : 1.5)
+                if marcada {
+                    V4Glifo("check", .negrita, tam: 16)
+                        .foregroundStyle(piel.v4.onInk)
+                }
+            }
+            .frame(width: Self.ladoCuadro, height: Self.ladoCuadro)
+            .frame(width: Self.anchoZonaTactil, height: Alto.toque, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(etiquetaAccesible)
