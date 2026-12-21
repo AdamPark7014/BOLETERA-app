@@ -382,12 +382,12 @@ internal fun CrearEventoPantalla(
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                     arte()
                                     datos()
+                                    zonas()
                                 }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                     ResumenDeFaltas(visibles)
                                     AvisosDeLaIa(borrador.avisos)
                                     fecha()
-                                    zonas()
                                     extras()
                                 }
                             }
@@ -857,14 +857,14 @@ private fun TarjetaDelArte(
                 when (estado) {
                     EstadoDelArte.LISTO -> V4PildoraDeOrigen(textoDeTamanosDeArte(arte!!), enDuda = false)
                     EstadoDelArte.CARTEL_PROPIO -> V4PildoraDeOrigen("Tu cartel", enDuda = false)
-                    EstadoDelArte.SE_ARMA_AL_CREAR -> V4Insignia("Se arma al crear", V4Tono.Neutro)
+                    EstadoDelArte.SE_ARMA_AL_CREAR -> Unit
                 }
                 Text("Arte del evento", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
                 Text(
                     when (estado) {
                         EstadoDelArte.LISTO -> "La IA lo armó con el título, la fecha y el recinto."
                         EstadoDelArte.CARTEL_PROPIO -> "Tu cartel queda como el arte del evento."
-                        EstadoDelArte.SE_ARMA_AL_CREAR -> "Al crear el evento armo el arte con el título, la fecha y el recinto. Si tienes el cartel, súbelo."
+                        EstadoDelArte.SE_ARMA_AL_CREAR -> "Se arma al crear el evento."
                     },
                     color = c.tx2,
                     style = V4Letra.Body,

@@ -289,30 +289,28 @@ internal fun V4PieDeCrear(
     // Con el teclado abierto la nota sobra: el botón se queda y la pantalla respira.
     val tecladoAbierto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val nota = if (tecladoAbierto) null else nota
-    Box(
-        modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.28f to c.bg, 1f to c.bg))
-            .imePadding()
-            .navigationBarsPadding(),
-    ) {
-        if (enFila) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 28.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                if (nota != null) Text(nota, color = c.tx2, style = V4Letra.Label, modifier = Modifier.weight(1f))
-                else Spacer(Modifier.weight(1f))
-                Column(Modifier.width(340.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = contenido)
-            }
-        } else {
-            Column(
-                Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 28.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (nota != null) Text(nota, color = c.tx2, style = V4Letra.Label)
-                contenido()
+    Column(modifier.fillMaxWidth()) {
+        // Un borde que se desvanece (24 dp) y debajo fondo liso: lo que sube por detrás del pie nunca se lee a través de la nota ni del botón.
+        Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Color.Transparent, c.bg))))
+        Box(Modifier.fillMaxWidth().background(c.bg).imePadding().navigationBarsPadding()) {
+            if (enFila) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 4.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    if (nota != null) Text(nota, color = c.tx2, style = V4Letra.Label, modifier = Modifier.weight(1f))
+                    else Spacer(Modifier.weight(1f))
+                    Column(Modifier.width(340.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = contenido)
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 4.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (nota != null) Text(nota, color = c.tx2, style = V4Letra.Label)
+                    contenido()
+                }
             }
         }
     }
