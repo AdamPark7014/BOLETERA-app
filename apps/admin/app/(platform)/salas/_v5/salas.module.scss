@@ -29,6 +29,9 @@
   gap: 4px;
   justify-self: start;
   min-height: 40px;
+  @include tactil {
+    min-height: 44px;
+  }
   color: var(--v4-tx-2);
   font-size: 14px;
   font-weight: 600;
@@ -352,17 +355,9 @@
     align-items: center;
     gap: 4px 8px;
 
-    strong {
-      grid-column: 1 / -1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
+    strong,
     > span:first-of-type {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      grid-column: 1 / -1;
     }
 
     .etiquetas {
@@ -552,6 +547,10 @@
   place-items: center;
   width: 40px;
   height: 40px;
+  @include tactil {
+    width: 44px;
+    height: 44px;
+  }
   border: 0;
   border-radius: 50%;
   background: var(--v4-sunk);
@@ -589,6 +588,9 @@
   display: grid;
   gap: 4px;
   min-height: 40px;
+  @include tactil {
+    min-height: 44px;
+  }
   padding: 8px 16px;
   border: 1px solid var(--v4-line-2);
   border-radius: var(--v4-r-md);
@@ -757,6 +759,10 @@
   flex: none;
   width: 40px;
   height: 40px;
+  @include tactil {
+    width: 44px;
+    height: 44px;
+  }
   border: 0;
   border-radius: 50%;
   background: var(--v4-sunk);
@@ -798,6 +804,9 @@
     display: inline-flex;
     align-items: center;
     min-height: 40px;
+    @include tactil {
+      min-height: 44px;
+    }
     padding: 0 4px;
     color: var(--v4-gold-text);
     font: 650 14px/1 var(--v4-f-text);
@@ -1038,6 +1047,9 @@
   align-items: center;
   gap: 8px;
   min-height: 40px;
+  @include tactil {
+    min-height: 44px;
+  }
   font-size: 14px;
   color: var(--v4-tx-2);
   cursor: pointer;

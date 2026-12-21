@@ -9,7 +9,7 @@ import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { cuenta, pesos } from '../../_listas/dinero';
 import { ListaCabecera } from '../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../_listas/Pantalla';
-import { Aviso, Cifra, Cifras, Tarjeta, panel } from '../../_listas/Panel';
+import { Aviso, Cifra, Cifras, Tarjeta, irAlListado, panel } from '../../_listas/Panel';
 import {
   avisoSobreprecio,
   detalleAnuncio,
@@ -42,6 +42,12 @@ function Cuerpo() {
     sesion.role === 'ADMIN' || sesion.role === 'SUPER_ADMIN' || sesion.role === 'FINANCE';
   const [estado, setEstado] = useState('ALL');
   const [soloAlertas, setSoloAlertas] = useState(false);
+
+  function verLista(nuevo: string, alertas: boolean) {
+    setEstado(nuevo);
+    setSoloAlertas(alertas);
+    requestAnimationFrame(() => irAlListado('lista-reventa'));
+  }
   const { datos, error, cargando, reintentar } = useCarga<Reventa>(
     sesion,
     permiso,
@@ -80,15 +86,28 @@ function Cuerpo() {
           />
 
           <Cifras columnas={4} etiqueta="Cifras de reventa">
-            <Cifra etiqueta="Listados" valor={cuenta(t.listados)} />
-            <Cifra etiqueta="Activos" valor={cuenta(t.activos)} />
+            <Cifra
+              etiqueta="Listados"
+              valor={cuenta(t.listados)}
+              onAbrir={() => verLista('ALL', false)}
+            />
+            <Cifra
+              etiqueta="Activos"
+              valor={cuenta(t.activos)}
+              onAbrir={() => verLista('ACTIVE', false)}
+            />
             <Cifra
               etiqueta="Sobreprecio alto"
               valor={cuenta(t.sobreprecioAlto)}
               nota={`Más de ${umbral} % sobre el precio original`}
               aviso={t.sobreprecioAlto > 0}
+              onAbrir={() => verLista('ACTIVE', true)}
             />
-            <Cifra etiqueta="Ofertas recibidas" valor={cuenta(t.ofertasRecibidas)} />
+            <Cifra
+              etiqueta="Ofertas recibidas"
+              valor={cuenta(t.ofertasRecibidas)}
+              ancla="lista-reventa"
+            />
           </Cifras>
 
           {t.sobreprecioAlto > 0 ? (
@@ -137,7 +156,7 @@ function Cuerpo() {
             </Aviso>
           ) : null}
 
-          <Tarjeta plana etiqueta="Anuncios de reventa">
+          <Tarjeta id="lista-reventa" plana etiqueta="Anuncios de reventa">
             {t.listados > 0 ? (
               <div className={s.pestanas}>
                 <V4Segmented

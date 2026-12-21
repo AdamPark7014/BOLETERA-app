@@ -166,7 +166,7 @@
 }
 
 .limpiar {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 4px;
   border: 0;
   background: none;
@@ -182,7 +182,7 @@
 
 .demanda {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px 24px;
   margin: 0;
   padding: 16px 24px 16px;
@@ -196,7 +196,7 @@
     margin: 4px 0 0;
     @include display(24px, 700, -0.04em);
     font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
   }
 
   @include tel {
@@ -247,7 +247,14 @@
 }
 
 .celdaBoton {
-  display: block;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+
+  @include tactil {
+    min-height: 44px;
+  }
+
   width: 100%;
   padding: 0;
   border: 0;
@@ -261,16 +268,23 @@
 
 @include tel {
   .celdaCliente {
-    grid-column: 1;
+    grid-column: 1 / -1;
+    grid-row: 1;
   }
 
   .celdaGasto {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
     text-align: right;
   }
 
   .celdaMeta {
-    grid-column: 1 / -1;
+    grid-column: 1;
   }
+}
+
+// El correo se lee de corrido (nunca partido en dos renglones); el nombre sí puede bajar.
+.celdaCliente div div > span {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }

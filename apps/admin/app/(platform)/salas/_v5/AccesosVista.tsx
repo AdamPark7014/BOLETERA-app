@@ -84,9 +84,9 @@ export function AccesosVista({ token, cliente }: { token: string; cliente: Clien
   return (
     <div className={panel.pila}>
       <Cifras columnas={3} etiqueta="Resumen de accesos">
-        <Cifra etiqueta="Cuentas" valor={resumen.total} />
-        <Cifra etiqueta="En bóveda" valor={resumen.enBoveda} />
-        <Cifra etiqueta="Deshabilitadas" valor={resumen.deshabilitadas} />
+        <Cifra etiqueta="Cuentas" valor={resumen.total} ancla="lista-accesos" />
+        <Cifra etiqueta="En bóveda" valor={resumen.enBoveda} ancla="lista-accesos" />
+        <Cifra etiqueta="Deshabilitadas" valor={resumen.deshabilitadas} ancla="lista-accesos" />
       </Cifras>
 
       <div className={s.herramientas}>
@@ -128,8 +128,12 @@ export function AccesosVista({ token, cliente }: { token: string; cliente: Clien
           </V4State>
         </V4Card>
       ) : (
-        grupos.map((g) => (
-          <V4Card key={g.sucursal} className={s.sucursal}>
+        grupos.map((g, indice) => (
+          <V4Card
+            key={g.sucursal}
+            id={indice === 0 ? 'lista-accesos' : undefined}
+            className={s.sucursal}
+          >
             <header>
               <h2>{g.sucursal}</h2>
               <span className={s.contador}>{g.cuentas.length}</span>

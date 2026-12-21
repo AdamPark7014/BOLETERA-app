@@ -29,7 +29,7 @@ import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { fechaCortaMx } from '../../_listas/fechas';
 import { ListaCabecera } from '../../_listas/ListaCabecera';
 import { Pantalla } from '../../_listas/Pantalla';
-import { Aviso, Cifra, Cifras, Dialogo, Tarjeta, panel } from '../../_listas/Panel';
+import { Aviso, Cifra, Cifras, Dialogo, Tarjeta, irAlListado, panel } from '../../_listas/Panel';
 import {
   formatCount,
   formatMoney,
@@ -210,6 +210,12 @@ function Cuerpo() {
     [q, listaPlanes, url.sort, url.status]
   );
 
+  function verPlanes() {
+    setAviso(null);
+    url.setTab('tiers');
+    requestAnimationFrame(() => irAlListado('lista-planes'));
+  }
+
   function irA(destino: AlertTarget) {
     setAviso(null);
     if (destino === 'renewals') {
@@ -316,14 +322,17 @@ function Cuerpo() {
                 ? 'Métricas no disponibles'
                 : `${formatCount(kpis.activePlans)} ${kpis.activePlans === 1 ? 'plan activo' : 'planes activos'}`
             }
+            onAbrir={verPlanes}
           />
           <Cifra
             etiqueta="Beneficios canjeados"
             valor={metricas.isPending ? '…' : formatCount(kpis.benefitsRedeemed)}
+            onAbrir={() => irA('benefits')}
           />
           <Cifra
             etiqueta="Tasa de renovación"
             valor={cifrasCargando ? '…' : formatRatio(kpis.renewalRate)}
+            onAbrir={() => irA('renewals')}
           />
           <Cifra
             etiqueta="Ingresos"
@@ -333,6 +342,7 @@ function Cuerpo() {
                 ? `Retención a 12 meses ${formatRatio(kpis.retention12m)}`
                 : `${formatCount(kpis.planCount)} ${kpis.planCount === 1 ? 'plan' : 'planes'} en el catálogo`
             }
+            onAbrir={verPlanes}
           />
         </Cifras>
 
@@ -454,6 +464,7 @@ function Cuerpo() {
         ) : (
           <>
             <Tarjeta
+              id="lista-planes"
               titulo="Planes"
               nota={
                 listaPlanes.length > 0

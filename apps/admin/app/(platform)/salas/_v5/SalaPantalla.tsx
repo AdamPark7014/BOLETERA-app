@@ -24,7 +24,7 @@ import {
 import { useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { Pantalla, useCarga } from '../../_listas/Pantalla';
-import { Aviso, Cifra, Cifras, Dialogo, panel } from '../../_listas/Panel';
+import { Aviso, Cifra, Cifras, Dialogo, irAlListado, panel } from '../../_listas/Panel';
 import { avancePasos, hilosDe, tonoDeHilo, type VistaHilos } from './salas';
 import s from './salas.module.scss';
 
@@ -68,6 +68,11 @@ function Cuerpo() {
     reintentar,
   } = useCarga<Room>(sesion, true, (token) => salas.room(token, eventId), [eventId]);
   const [vista, setVista] = useState<VistaHilos>('abiertos');
+
+  function verHilos(cual: VistaHilos) {
+    setVista(cual);
+    requestAnimationFrame(() => irAlListado('hilos-sala'));
+  }
   const [elegido, setElegido] = useState<string | null>(params.get('hilo'));
   const [creando, setCreando] = useState(false);
 
@@ -110,17 +115,31 @@ function Cuerpo() {
           </header>
 
           <Cifras columnas={4} etiqueta="Resumen de la sala">
-            <Cifra etiqueta="Abiertos" valor={sala.brief.open} />
+            <Cifra
+              etiqueta="Abiertos"
+              valor={sala.brief.open}
+              onAbrir={() => verHilos('abiertos')}
+            />
             <Cifra
               etiqueta="Te toca"
               valor={sala.brief.waitingOnYou}
               aviso={sala.brief.waitingOnYou > 0}
+              onAbrir={() => verHilos('abiertos')}
             />
-            <Cifra etiqueta="Urgentes" valor={sala.brief.urgent} aviso={sala.brief.urgent > 0} />
-            <Cifra etiqueta="Resueltos" valor={sala.brief.resolved} />
+            <Cifra
+              etiqueta="Urgentes"
+              valor={sala.brief.urgent}
+              aviso={sala.brief.urgent > 0}
+              onAbrir={() => verHilos('abiertos')}
+            />
+            <Cifra
+              etiqueta="Resueltos"
+              valor={sala.brief.resolved}
+              onAbrir={() => verHilos('resueltos')}
+            />
           </Cifras>
 
-          <V4Card className={s.sala2} data-hilo={elegido ? 'si' : 'no'}>
+          <V4Card id="hilos-sala" className={s.sala2} data-hilo={elegido ? 'si' : 'no'}>
             <section className={s.lista} aria-label="Hilos">
               <div className={s.listaCabeza}>
                 <V4Segmented

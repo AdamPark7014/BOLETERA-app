@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { V4Avatar, V4Button, V4Card, V4Icon, V4Skeleton } from '@boletera/ui';
+import { V4Avatar, V4Button, V4Card, V4Icon, V4Skeleton, V4SrOnly } from '@boletera/ui';
 import styles from './panel.module.scss';
 import { useHoja } from './useHoja';
 
@@ -90,21 +90,57 @@ export function Cifras({
   );
 }
 
+/** Lleva la vista a la primera lista que exista con alguno de esos ids. */
+export function irAlListado(...ids: string[]) {
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (el) {
+      const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+  }
+}
+
 export function Cifra({
   etiqueta,
   valor,
   nota,
   aviso,
+  href,
+  onAbrir,
+  ancla,
 }: {
   etiqueta: string;
   valor: ReactNode;
   nota?: ReactNode;
   aviso?: boolean;
+  /** La cifra abre la lista de donde sale (enlace). */
+  href?: string;
+  /** La cifra abre la lista de donde sale (acción en la misma pantalla). */
+  onAbrir?: () => void;
+  /** La cifra baja a la lista (id) de esta misma pantalla. */
+  ancla?: string;
 }) {
+  const abrir = onAbrir ?? (ancla ? () => irAlListado(ancla) : undefined);
   return (
     <div className={`${styles.cifra ?? ''} ${aviso ? (styles.cifraAviso ?? '') : ''}`}>
       <span className={styles.cifraEtiqueta}>{etiqueta}</span>
-      <span className={styles.cifraValor}>{valor}</span>
+      <span className={styles.cifraValor}>
+        {href ? (
+          <Link href={href} className={styles.cifraEnlace}>
+            {valor}
+            <V4SrOnly>, {etiqueta}: abrir la lista</V4SrOnly>
+          </Link>
+        ) : abrir ? (
+          <button type="button" className={styles.cifraEnlace} onClick={abrir}>
+            {valor}
+            <V4SrOnly>, {etiqueta}: abrir la lista</V4SrOnly>
+          </button>
+        ) : (
+          valor
+        )}
+      </span>
       {nota ? <span className={styles.cifraNota}>{nota}</span> : null}
     </div>
   );

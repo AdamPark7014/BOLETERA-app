@@ -163,7 +163,10 @@ test('las fechas del borrador y de la edición salen del convertidor de zona del
   const e = edicionDe(camp(), (iso) => `local:${iso}`);
   assert.equal(e.desde, 'local:2026-12-01T16:00:00.000Z');
   assert.equal(e.hasta, 'local:2027-02-27T05:59:00.000Z');
-  assert.equal(edicionDe(camp({ startsAt: null, endsAt: null }), aCampo).desde, '');
+  assert.equal(
+    edicionDe(camp({ startsAt: null, endsAt: null }), (iso) => aCampo(new Date(iso))).desde,
+    ''
+  );
 });
 
 test('la edición no deja bajar el cupo de lo ya canjeado ni un nombre vacío', () => {

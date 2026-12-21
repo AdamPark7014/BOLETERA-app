@@ -53,13 +53,10 @@
       width: 100%;
     }
 
-    // Nombre y correo en una línea cada uno; el rótulo del rol y del acceso sobra: el selector ya dice el rol.
-    .celdaPersona div div > strong,
+    // El correo se lee de corrido en una línea; el nombre puede bajar a otra. Nada se corta con «…».
     .celdaPersona div div > span {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
       white-space: nowrap;
+      overflow-wrap: normal;
     }
 
     .celdaRol::before,

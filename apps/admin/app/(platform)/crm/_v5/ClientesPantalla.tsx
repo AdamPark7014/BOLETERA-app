@@ -158,6 +158,11 @@ function Contenido({
   const periodoTexto = PERIODOS_CLIENTES.find((p) => p.valor === dias)?.etiqueta ?? `${dias} días`;
   const sinClientes = resumen.clientes === 0;
 
+  function irACartera(clave: ClaveSegmento | '') {
+    onSegmento(clave);
+    document.getElementById('cartera')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function elegirSegmento(clave: ClaveSegmento) {
     onSegmento(segmento === clave ? '' : clave);
     document.getElementById('cartera')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -200,22 +205,26 @@ function Contenido({
           etiqueta="Clientes"
           valor={resumen.clientes.toLocaleString('es-MX')}
           nota={`${resumen.activos.toLocaleString('es-MX')} activos en el periodo`}
+          onAbrir={() => irACartera('')}
         />
         <Cifra
           etiqueta="Gasto promedio"
           valor={pesos(resumen.gastoPromedio)}
           nota="por cliente activo"
+          href="/orders"
         />
         <Cifra
           etiqueta="Vuelven a comprar"
           valor={`${resumen.vuelven.toLocaleString('es-MX', { maximumFractionDigits: 1 })} %`}
           nota="de los activos ya habían comprado"
+          onAbrir={() => irACartera('repeat')}
         />
         <Cifra
           etiqueta="Podrían no volver"
           valor={resumen.podrianNoVolver.toLocaleString('es-MX')}
           nota="compraban seguido y se enfriaron"
           aviso={resumen.podrianNoVolver > 0}
+          onAbrir={() => irACartera('lapsing')}
         />
       </Cifras>
       {resumen.ordenesDeMostrador > 0 ? (
@@ -583,7 +592,7 @@ function Cartera({
                 const abierta = abierto === c.email;
                 return (
                   <Fragment key={c.email}>
-                    <tr className={s.fila} aria-expanded={abierta} onClick={() => abrir(c)}>
+                    <tr className={s.fila} onClick={() => abrir(c)}>
                       <td className={s.celdaCliente}>
                         <button
                           type="button"
@@ -594,7 +603,7 @@ function Cartera({
                             abrir(c);
                           }}
                         >
-                          <Persona nombre={c.nombre} apoyo={c.email} />
+                          <Persona nombre={c.nombre} apoyo={c.email} size={32} />
                         </button>
                       </td>
                       <td className={s.celdaMeta}>

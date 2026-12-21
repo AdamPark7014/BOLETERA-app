@@ -16,35 +16,42 @@
 }
 
 .celdaOrden {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
   min-width: 0;
-  max-width: 360px;
+  max-width: 480px;
 
   .evento {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
+    order: 3;
+    flex-basis: 100%;
     font-size: 14px;
     font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   .comprador {
+    order: 2;
     font-size: 12px;
+    line-height: 1.25;
     color: var(--v4-tx-3);
+    overflow-wrap: anywhere;
   }
 }
 
 .folio {
-  font: 650 12px/1.3 var(--v4-f-mono);
+  order: 1;
+  font: 650 12px/1.25 var(--v4-f-mono);
   letter-spacing: -0.02em;
 }
 
 .motivo {
-  display: grid;
-  gap: 4px;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
   font-size: 14px;
   font-weight: 600;
 }
@@ -64,9 +71,6 @@
   span:last-child {
     font-size: 12px;
     color: var(--v4-tx-3);
-    max-width: 200px;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 }
@@ -87,7 +91,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
 
   @include medio {
     grid-template-columns: minmax(0, 1fr);
@@ -141,6 +145,10 @@
     place-items: center;
     width: 40px;
     height: 40px;
+    @include tactil {
+      width: 44px;
+      height: 44px;
+    }
     border: 0;
     background: none;
     color: var(--v4-tx-2);
@@ -217,8 +225,9 @@
 
   .celdaOrden {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
+    gap: 0 8px;
     max-width: none;
 
     .evento {
@@ -227,9 +236,7 @@
 
     .comprador {
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
       font-size: 14px;
       font-weight: 600;
       color: var(--v4-tx);

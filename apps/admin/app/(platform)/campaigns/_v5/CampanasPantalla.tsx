@@ -271,14 +271,26 @@ function Contenido({
             etiqueta="Campañas activas"
             valor={cuenta(resumen.activas)}
             nota={`de ${cuenta(resumen.total)} en este evento`}
+            ancla="lista-campanas"
           />
-          <Cifra etiqueta="Canjes" valor={cuenta(resumen.canjes)} nota="entre todas las campañas" />
+          <Cifra
+            etiqueta="Canjes"
+            valor={cuenta(resumen.canjes)}
+            nota="entre todas las campañas"
+            ancla="lista-campanas"
+          />
           <Cifra
             etiqueta="Códigos"
             valor={cuenta(resumen.codigos)}
             nota="para escribir en la tienda"
+            ancla="lista-campanas"
           />
-          <Cifra etiqueta="Puntos de lealtad" valor={lealtad.valor} nota={lealtad.nota} />
+          <Cifra
+            etiqueta="Puntos de lealtad"
+            valor={lealtad.valor}
+            nota={lealtad.nota}
+            ancla="lista-campanas"
+          />
         </Cifras>
       ) : null}
 
@@ -286,7 +298,7 @@ function Contenido({
       {errorAccion ? <Aviso tono="malo">{errorAccion}</Aviso> : null}
 
       {evento ? (
-        <Tarjeta plana etiqueta="Campañas del evento">
+        <Tarjeta id="lista-campanas" plana etiqueta="Campañas del evento">
           {errorCarga ? (
             <V4State
               kind="error"

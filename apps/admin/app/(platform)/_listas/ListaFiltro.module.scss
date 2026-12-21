@@ -105,6 +105,9 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 40px;
+  @include tactil {
+    min-height: 44px;
+  }
   padding: 0 12px;
   border-radius: var(--v4-r-sm);
   color: var(--v4-tx);

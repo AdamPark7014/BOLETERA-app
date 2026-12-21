@@ -16,6 +16,18 @@
   font-family: var(--v4-f-text, system-ui, sans-serif);
   font-size: 16px;
   line-height: 1.5;
+
+  // Los títulos reparten sus renglones parejos y los párrafos no dejan una palabra sola al final.
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
 }
 
 // ---------------------------------------------------------------- botones
@@ -61,7 +73,8 @@
   background: var(--v4-cta, #0b0b0d);
   color: var(--v4-on-cta, #e0cfb8);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
     background: var(--v4-cta-hover, #1b1b21);
   }
 }
@@ -73,12 +86,18 @@
   &:hover:not(:disabled) {
     border-color: var(--v4-tx, #0b0b0f);
   }
+
+  &:active:not(:disabled) {
+    border-color: var(--v4-tx, #0b0b0f);
+    background: var(--v4-sunk, #e9e9ee);
+  }
 }
 
 .ghost {
   color: var(--v4-tx-2, #464650);
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
     background: var(--v4-sunk, #e9e9ee);
     color: var(--v4-tx, #0b0b0f);
   }
@@ -162,7 +181,7 @@
 
 .tagWarn {
   background: var(--v4-warn-bg, #fbeeda);
-  color: var(--v4-warn, #a85c00);
+  color: var(--v4-warn-text, var(--v4-warn, #8f4d00));
 }
 
 .tagBad {
@@ -489,7 +508,8 @@
 }
 
 .stateTitle {
-  @include display(20px, 700, -0.02em);
+  @include display(24px, 700, -0.03em);
+  text-wrap: balance;
   margin: 0;
   color: var(--v4-tx, #0b0b0f);
 }

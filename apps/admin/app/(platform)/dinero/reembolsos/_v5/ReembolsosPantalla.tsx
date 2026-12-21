@@ -281,15 +281,12 @@ function Devolucion({
   const cerradaPor = actorLabel(d.processedBy);
   const pidio = actorLabel(d.requestedBy);
   const tieneDetalle = Boolean(d.processedAt || d.notes);
+  // En el teléfono el evento va dentro del detalle: siempre hay algo que ver.
   const accionesMenu: AccionMenu[] = [
-    ...(tieneDetalle
-      ? [
-          {
-            texto: detalleAbierto ? 'Ocultar detalle' : 'Ver detalle',
-            onClick: () => setDetalleAbierto((v) => !v),
-          },
-        ]
-      : []),
+    {
+      texto: detalleAbierto ? 'Ocultar detalle' : 'Ver detalle',
+      onClick: () => setDetalleAbierto((v) => !v),
+    },
     ...(accion === 'completar'
       ? [{ texto: 'Marcar completo', onClick: () => setConfirmando(true) }]
       : []),
@@ -376,8 +373,9 @@ function Devolucion({
         <div className={`${panel.soloTel} ${s.menuTel}`}>
           <MenuFila etiqueta={`Acciones de ${d.publicId}`} acciones={accionesMenu} />
         </div>
-        {detalleAbierto && tieneDetalle ? (
+        {detalleAbierto ? (
           <div className={`${panel.soloTel} ${s.detalleTel}`}>
+            {d.eventTitle ? <p className={s.detalle}>Evento: {d.eventTitle}</p> : null}
             {d.processedAt ? (
               <p className={s.detalle}>
                 Cerrado {fechaHoraMx(d.processedAt)}

@@ -122,6 +122,9 @@
   display: grid;
   gap: 4px;
   min-height: 40px;
+  @include tactil {
+    min-height: 44px;
+  }
   padding: 0;
   border: 0;
   background: none;
@@ -225,6 +228,9 @@
   align-items: center;
   gap: 4px;
   min-height: 40px;
+  @include tactil {
+    min-height: 44px;
+  }
   padding: 0 12px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--v4-warn) 14%, var(--v4-card));

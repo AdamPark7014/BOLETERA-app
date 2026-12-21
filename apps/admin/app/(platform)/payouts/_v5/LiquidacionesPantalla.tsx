@@ -173,7 +173,9 @@ function Contenido({
       <div className={s.kpis}>
         <V4Card className={`${panel.tarjeta} ${s.kpi} ${s.kpiOscuro}`} aria-label="Por pagar">
           <span className={s.kpiEtiqueta}>Por pagar</span>
-          <span className={s.kpiValor}>{r.mismaMoneda ? pesos(r.porPagar) : '—'}</span>
+          <a className={s.kpiValor} href="#lista-liquidaciones">
+            {r.mismaMoneda ? pesos(r.porPagar) : '—'}
+          </a>
           <span className={s.kpiNota}>
             <V4Tag tone="gold">
               {r.abiertas} {r.abiertas === 1 ? 'liquidación abierta' : 'liquidaciones abiertas'}
@@ -185,7 +187,9 @@ function Contenido({
         </V4Card>
         <V4Card className={`${panel.tarjeta} ${s.kpi}`} aria-label="Pagado">
           <span className={s.kpiEtiqueta}>Pagado</span>
-          <span className={s.kpiValor}>{r.mismaMoneda ? pesos(r.pagado) : '—'}</span>
+          <a className={s.kpiValor} href="#lista-liquidaciones">
+            {r.mismaMoneda ? pesos(r.pagado) : '—'}
+          </a>
           <span className={s.kpiNota}>
             <V4Tag tone="ok">
               {r.completadas} {r.completadas === 1 ? 'completada' : 'completadas'}
@@ -259,7 +263,7 @@ function Contenido({
           </V4State>
         </Tarjeta>
       ) : (
-        <Tarjeta etiqueta="Liquidaciones" plana>
+        <Tarjeta id="lista-liquidaciones" etiqueta="Liquidaciones" plana>
           <table className={panel.tabla}>
             <thead>
               <tr>
