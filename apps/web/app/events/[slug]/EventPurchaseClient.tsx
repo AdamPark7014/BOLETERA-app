@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type CSSProperties,
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { SeatMapViewer, type SelectedSeatInfo } from '@/components/SeatMapViewer';
@@ -25,11 +26,14 @@ import { HoldErrorNotice } from '@/components/seatmap/HoldErrorNotice';
 import { flatSeats, normalizeSeatMap, resolveOfferForSection } from '@boletera/venue-engine';
 import type { Venue3DViewerProps } from '@boletera/venue-3d';
 import Link from 'next/link';
-import { StageArt, formatTicketAmount } from '@boletera/ui';
+import { formatTicketAmount } from '@boletera/ui';
 import { useCartStore, type CartOfferLine } from '@/lib/cart-store';
-import { fetchCartPricing, pricingTotal } from '@/lib/pricing';
+import { fetchCartPricing, pricingTotal, type CartPricing } from '@/lib/pricing';
 import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
-import { offerTones } from '@/lib/zone-tones';
+import { relleno, tonosEvento } from '@/lib/tienda/tonos';
+import { lineasDeCotizacion } from '@/lib/tienda/cotizacion';
+import { Icono } from '@/components/tienda/Icono';
+import t from '@/components/tienda/tienda.module.scss';
 import { sortOffersForDisplay } from '@/lib/offer-order';
 import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { WaitingRoomGate } from '@/components/waiting-room/WaitingRoomGate';
@@ -37,18 +41,7 @@ import { isQueueRejection } from '@/components/waiting-room/queue-client';
 import { HumanChallenge, type IssuedPowChallenge } from '@/components/HumanChallenge';
 import { HoldStickyBar } from '@/components/HoldStickyBar';
 import { secondsUntil } from '@/lib/payment-window';
-import styles from './event.module.scss';
-
-/**
- * Punto de color de un grupo de zonas: si sus secciones tienen varios precios (y por eso varios colores en el plano),
- * el punto enseña todos, para que el plano y la lista digan lo mismo.
- */
-function groupSwatch(colors: (string | undefined)[]): string | undefined {
-  const unique = [...new Set(colors.filter((c): c is string => Boolean(c)))];
-  if (unique.length <= 1) return unique[0];
-  const step = 100 / unique.length;
-  return `conic-gradient(${unique.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(', ')})`;
-}
+import l from './lugares.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -133,6 +126,8 @@ export function EventPurchaseClient({
   image = null,
   allowResale,
   initialView3d = false,
+  tono,
+  categoria,
 }: {
   eventId: string;
   eventTitle?: string;
@@ -152,6 +147,10 @@ export function EventPurchaseClient({
   allowResale?: boolean;
   /** La ficha manda aquí al tocar «Vista 3D»: el recinto abre ya en 3D. */
   initialView3d?: boolean;
+  /** Matiz del evento (de su arte): el plano, la lista de zonas y el 3D usan los mismos colores. */
+  tono: { h: number; k: number };
+  /** `EventCategory` tal cual viene de la API (MUSIC, COMEDY, SPORTS…): el visor 3D decide con ella quién sale en el escenario. */
+  categoria?: string;
 }) {
   const router = useRouter();
   const addToCart = useCartStore((s) => s.addItem);
@@ -168,6 +167,10 @@ export function EventPurchaseClient({
     );
   }, [cartItems, eventId]);
   const orderedOffers = useMemo(() => sortOffersForDisplay(offers), [offers]);
+  const tones = useMemo(
+    () => tonosEvento(orderedOffers, tono.h, tono.k),
+    [orderedOffers, tono.h, tono.k]
+  );
   // Recintos grandes: decenas de secciones del mismo nivel y precio se listan juntas.
   const offerGroups = useMemo(
     () => groupByFamily(orderedOffers, (o) => o.name || o.zone),
@@ -210,6 +213,21 @@ export function EventPurchaseClient({
   const [allIn, setAllIn] = useState<number | null>(null);
   const [pricingLoading, setPricingLoading] = useState(false);
   const [totalMoved, setTotalMoved] = useState(false);
+  /** Desglose de la última cotización (subtotal, cargo por servicio, IVA, descuento): lo manda el API, no se recalcula. */
+  const [quote, setQuote] = useState<CartPricing | null>(null);
+  /** Selección para la que se pidió `quote`: si cambió, el desglose es viejo y no se enseña. */
+  const [quoteKey, setQuoteKey] = useState('');
+  /** `precio`: cada zona con su color. `ocupacion`: libres en champaña y las zonas se apagan al llenarse. */
+  const [colorMode, setColorMode] = useState<'precio' | 'ocupacion'>('precio');
+  /** Teléfono: el 3D de órbita mide menos para que quepa con la barra de compra. */
+  const [estrecho, setEstrecho] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 720px)');
+    const sync = () => setEstrecho(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
   /** Última cotización: «El total cambió» solo si cambia SIN tocar la selección. */
   const lastQuote = useRef<{ key: string; total: number } | null>(null);
 
@@ -320,7 +338,6 @@ export function EventPurchaseClient({
 
   const seatsFor3d = useMemo(() => {
     // Mismo color que el plano 2D y la lista de zonas: el tono del escalón de precio.
-    const zoneTone = offerTones(orderedOffers);
     return seats2d.map((seat) => {
       const sec = normalized.sections.find((s) => s.id === seat.sectionId);
       const offer = resolveOfferForSection(offers, sec?.slug ?? '', seat.sectionName);
@@ -339,7 +356,7 @@ export function EventPurchaseClient({
         visibility: seat.visibility,
         metadata: seat.metadata,
         section: seat.sectionName,
-        color: (offer && zoneTone.get(offer.id)) || seat.sectionColor || '#17171A',
+        color: (offer && tones.get(offer.id)) || seat.sectionColor || '#17171A',
         price: offer ? Number(offer.basePrice) : undefined,
         levelId: seat.levelId,
         status: seat.visibility?.blocked
@@ -347,7 +364,7 @@ export function EventPurchaseClient({
           : (seats3dStatus[seat.id] as 'available' | 'held' | 'sold' | 'blocked') || 'available',
       };
     });
-  }, [seats2d, normalized.sections, offers, orderedOffers, seats3dStatus]);
+  }, [seats2d, normalized.sections, offers, tones, seats3dStatus]);
 
   const selectedInfo: SelectedSeatInfo[] = useMemo(() => {
     return selected
@@ -388,6 +405,7 @@ export function EventPurchaseClient({
           : [];
     if (!items.length) {
       setAllIn(0);
+      setQuote(null);
       setPricingLoading(false);
       return;
     }
@@ -398,6 +416,7 @@ export function EventPurchaseClient({
         if (controller.signal.aborted) return;
         if (!data) {
           setAllIn(null);
+          setQuote(null);
           return;
         }
         const next = pricingTotal(data);
@@ -411,6 +430,8 @@ export function EventPurchaseClient({
           setTotalMoved(false);
         }
         lastQuote.current = { key: selectionKey, total: next };
+        setQuote(data);
+        setQuoteKey(selectionKey);
         setAllIn(next);
       })
       .finally(() => {
@@ -748,8 +769,6 @@ export function EventPurchaseClient({
   void minPrice;
   void minPriceAllIn;
   const [moreOpen, setMoreOpen] = useState(false);
-  /** Teléfono: «Detalle» de la barra de compra (asientos y código de preventa). */
-  const [extraOpen, setExtraOpen] = useState(false);
   const canPayMap = selected.length > 0 && buyMode === 'map';
   const canPayQty = (buyMode === 'best' || buyMode === 'ga') && qty > 0 && Boolean(focusedOffer);
   const canApart = buyMode === 'map' ? canPayMap : canPayQty;
@@ -780,16 +799,7 @@ export function EventPurchaseClient({
     })
     .filter((x): x is { id: string; text: string } => Boolean(x));
   const clearSeats = () => setSelected([]);
-  const summary =
-    buyMode === 'map'
-      ? selected.length
-        ? `${selected.length} ${selected.length === 1 ? 'boleto' : 'boletos'}`
-        : null
-      : focusedOffer
-        ? `${qty} ${qty === 1 ? 'boleto' : 'boletos'} · ${withoutNote(focusedOffer.name || focusedOffer.zone)} · ${formatTicketAmount(offerPrice(focusedOffer))} por boleto`
-        : null;
   const focusedRemaining = offers.find((o) => o.id === focusedOffer?.id)?.remainingQuantity;
-  const tones = offerTones(orderedOffers);
   const payLabel = loading
     ? 'Apartando…'
     : buyMode === 'map' && selected.length === 0
@@ -798,7 +808,7 @@ export function EventPurchaseClient({
         ? 'Elige una zona'
         : pricingLoading
           ? 'Calculando…'
-          : 'Continuar';
+          : 'Continuar al pago';
   const apart = () => (buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa());
   const payDisabled = loading || pricingLoading || !canApart || allIn == null || allIn <= 0;
   // En 3D la vista desde el asiento ya está arriba, en «Sentarme»: no se repite debajo.
@@ -833,17 +843,15 @@ export function EventPurchaseClient({
   // Todo lo de arriba son hooks y se ejecuta siempre; sólo el render se corta.
   if (room.phase === 'checking') {
     return (
-      <div className={styles.buyBox} id="compra">
-        <p className={styles.qtyMeta} role="status">
-          Un momento…
-        </p>
+      <div className={`${t.envoltura} ${l.centro}`} id="compra">
+        <p role="status">Un momento…</p>
       </div>
     );
   }
 
   if (room.phase === 'queued' || room.phase === 'left') {
     return (
-      <div className={styles.buyBox} id="compra">
+      <div className={`${t.envoltura} ${l.centro}`} id="compra">
         <WaitingRoomGate
           room={room}
           eventTitle={eventTitle}
@@ -856,90 +864,386 @@ export function EventPurchaseClient({
     );
   }
 
+  // --- lo que lleva la tarjeta «Tu selección» --------------------------------
+  /** Plano o 3D con butacas: se puede elegir asiento. Sin esto, la compra es por zona y cantidad. */
+  const conMapa = hasSeatMap && !isGaOffer;
+  const nBoletos = buyMode === 'map' ? selected.length : qty;
+  const nTexto = `${nBoletos} ${nBoletos === 1 ? 'boleto' : 'boletos'}`;
+  // Zona de la selección: la de las butacas elegidas (si todas son de una) o la que se tocó en la lista.
+  const idsSel =
+    buyMode === 'map'
+      ? [...new Set(selectedInfo.map((info) => info.offerId).filter(Boolean))]
+      : focusedOffer
+        ? [focusedOffer.id]
+        : [];
+  const ofertaSel = idsSel.length === 1 ? (offers.find((o) => o.id === idsSel[0]) ?? null) : null;
+  const nombreSel = ofertaSel ? withoutNote(ofertaSel.name || ofertaSel.zone) : null;
+  const tituloSel =
+    idsSel.length > 1
+      ? 'Varias zonas'
+      : (nombreSel ?? (buyMode === 'map' ? 'Aún sin asientos' : 'Elige una zona'));
+  const puntoSel =
+    idsSel.length > 1
+      ? relleno(idsSel.map((id) => tones.get(id)))
+      : ofertaSel
+        ? tones.get(ofertaSel.id)
+        : undefined;
+  const subSel =
+    buyMode === 'map'
+      ? selected.length
+        ? `${selected.length} ${selected.length === 1 ? 'asiento elegido' : 'asientos elegidos'}`
+        : 'Toca tus asientos en el plano.'
+      : buyMode === 'best'
+        ? 'Los mejores lugares juntos, lo más cerca del escenario.'
+        : 'Sin elegir asiento: te asignamos lugares disponibles.';
+  // Total y renglones solo cuentan si son de la selección que se ve (si no, «Calculando…», nunca un importe viejo).
+  const hayTotal = allIn != null && allIn > 0 && quote != null && quoteKey === selectionKey;
+  const falloCotizacion = allIn == null && canApart && !pricingLoading;
+  const lineas = hayTotal
+    ? lineasDeCotizacion(quote, `${nTexto}${nombreSel ? ` · ${nombreSel}` : ''}`)
+    : [];
+  const zonaDisponible = (o: Offer) => o.isAvailable !== false && o.remainingQuantity !== 0;
+
+  const tarjetaZona = (offer: Offer, anidada: boolean) => {
+    const activa = Boolean(zonePick) && focusedOffer?.id === offer.id;
+    const agotada = !zonaDisponible(offer);
+    const pocas = !agotada && offer.remainingQuantity != null && offer.remainingQuantity <= 20;
+    const partes = zoneFamily(offer.name || offer.zone);
+    const nombre =
+      anidada && partes.code ? `Sección ${partes.code}` : withoutNote(offer.name || offer.zone);
+    const cupo = agotada
+      ? 'Agotada'
+      : pocas
+        ? `Últimos ${offer.remainingQuantity} lugares`
+        : offer.remainingQuantity != null
+          ? `${offer.remainingQuantity.toLocaleString('es-MX')} libres`
+          : 'Disponible';
+    return (
+      <button
+        type="button"
+        className={l.zb}
+        style={{ '--z': tones.get(offer.id) } as CSSProperties}
+        aria-pressed={activa}
+        disabled={agotada}
+        onClick={() => setZonePick(offer.zone)}
+      >
+        <span className={l.zbNom}>
+          <i aria-hidden="true" />
+          <span>{nombre}</span>
+        </span>
+        <b>{formatTicketAmount(offerPrice(offer))}</b>
+        <small>{[cupo, partes.note].filter(Boolean).join(' · ')}</small>
+      </button>
+    );
+  };
+
   return (
-    <div id="compra" className={styles.buyBody}>
+    <div id="compra" className={t.envoltura}>
       <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} compact />
-      <ol className={styles.steps} aria-label="Pasos de la compra">
-        <li aria-current="step">
-          <b>1</b> Elige tus lugares
-        </li>
-        <li>
-          <b>2</b> Tus datos
-        </li>
-        <li>
-          <b>3</b> Paga y recibe tus boletos
-        </li>
-      </ol>
-      <div className={styles.filters}>
-        <div className={styles.filtersInner}>
-          {hasSeatMap && !isGaOffer ? (
-            <div className={styles.segment} role="group" aria-label="Cómo elegir">
-              <button
-                type="button"
-                aria-pressed={buyMode === 'map'}
-                onClick={() => setBuyMode('map')}
-              >
-                Elegir en el mapa
-              </button>
-              <button
-                type="button"
-                aria-pressed={buyMode === 'best'}
-                onClick={() => setBuyMode('best')}
-              >
-                Mejores lugares
-              </button>
+
+      <div className={l.grilla}>
+        <section className={l.mapa} aria-label="Plano y zonas del recinto">
+          {room.phase === 'admitted' && (
+            <p className={l.turno} role="status">
+              Es tu turno.
+            </p>
+          )}
+
+          {conMapa ? (
+            <div className={l.barra}>
+              <div className={l.seg} role="group" aria-label="Vista del recinto">
+                <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
+                  Plano
+                </button>
+                <button type="button" aria-pressed={view3d} onClick={() => setView3d(true)}>
+                  <Icono nombre="cubo3d" tam={18} />
+                  3D
+                </button>
+              </div>
+              {!view3d ? (
+                <div className={l.seg} role="group" aria-label="Qué mostrar en el plano">
+                  <button
+                    type="button"
+                    aria-pressed={colorMode === 'precio'}
+                    onClick={() => setColorMode('precio')}
+                  >
+                    Precio
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={colorMode === 'ocupacion'}
+                    onClick={() => setColorMode('ocupacion')}
+                  >
+                    Ocupación
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
-          {buyMode !== 'map' ? (
-            <div className={styles.stepper} role="group" aria-label="Boletos">
-              <button
-                type="button"
-                onClick={() => setQty((q) => Math.max(1, q - 1))}
-                aria-label="Quitar un boleto"
-                disabled={qty <= 1}
-              >
-                −
-              </button>
-              <span aria-live="polite">
-                {qty} {qty === 1 ? 'boleto' : 'boletos'}
-                {qty >= 8 ? ' · máximo' : ''}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQty((q) => Math.min(8, q + 1))}
-                aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
-                disabled={qty >= 8}
-              >
-                +
-              </button>
-            </div>
+          <div className={l.escena} data-vista={conMapa ? (view3d ? '3d' : 'plano') : 'zona'}>
+            {conMapa ? (
+              view3d ? (
+                Venue3DViewer ? (
+                  <Venue3DViewer
+                    mode="orbit"
+                    categoria={categoria}
+                    height={estrecho ? 400 : 560}
+                    currency={currency}
+                    seats={seatsFor3d}
+                    selectedIds={selected}
+                    onToggleSeat={pickSeat}
+                    onPickGaZone={(zone) => {
+                      const sec = normalized.sections.find((x) => x.id === zone.id);
+                      const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
+                      if (offer) setZonePick(offer.zone);
+                    }}
+                    stage={normalized.venue?.stage}
+                    aisles={normalized.venue?.aisles}
+                    obstacles={normalized.venue?.obstacles}
+                    stairs={normalized.venue?.stairs}
+                    exits={normalized.venue?.exits}
+                    furniture={normalized.venue?.furniture}
+                    focusPoints={normalized.venue?.focusPoints}
+                    levels={normalized.venue?.levels}
+                    mapData={normalized}
+                    gaZones={gaZones3d}
+                  />
+                ) : (
+                  <p className={l.cargando} role="status">
+                    Cargando la vista 3D…
+                  </p>
+                )
+              ) : (
+                <SeatMapViewer
+                  eventId={eventId}
+                  mapData={normalized}
+                  selected={selected}
+                  offers={offers}
+                  currency={currency}
+                  focusZone={zonePick}
+                  onToggle={pickSeat}
+                  onClear={() => setSelected([])}
+                  conflictSeatIds={conflictSeatIds}
+                  resyncToken={resyncToken}
+                  compact
+                  tones={tones}
+                  colorMode={colorMode}
+                  onPickGaZone={(zone) => {
+                    const offer = resolveOfferForSection(offers, zone.slug, zone.name);
+                    if (offer) setZonePick(offer.zone);
+                  }}
+                />
+              )
+            ) : (
+              <div className={l.zonaHero}>
+                <strong>
+                  {focusedOffer ? focusedOffer.name || focusedOffer.zone : 'Elige una zona'}
+                </strong>
+                {focusedRemaining != null && focusedRemaining <= 20 ? (
+                  <span>Últimos lugares</span>
+                ) : null}
+              </div>
+            )}
+            {viewer3dError ? <p className={l.aviso3d}>{viewer3dError}</p> : null}
+          </div>
+
+          <ul className={l.zonas} aria-label="Zonas">
+            {offerGroups.map((group) => {
+              if (group.items.length === 1) {
+                return <li key={group.items[0]!.id}>{tarjetaZona(group.items[0]!, false)}</li>;
+              }
+              const abierta = openFamily === group.family;
+              const precios = group.items.map((o) => offerPrice(o));
+              const bajo = Math.min(...precios);
+              const alto = Math.max(...precios);
+              const todasAgotadas = group.items.every((o) => !zonaDisponible(o));
+              return [
+                <li key={`familia-${group.family}`}>
+                  <button
+                    type="button"
+                    className={l.zb}
+                    style={
+                      { '--z': relleno(group.items.map((o) => tones.get(o.id))) } as CSSProperties
+                    }
+                    aria-expanded={abierta}
+                    onClick={() => setOpenFamily(abierta ? null : group.family)}
+                  >
+                    <span className={l.zbNom}>
+                      <i aria-hidden="true" />
+                      <span>{group.family}</span>
+                    </span>
+                    <b>{formatTicketAmount(bajo)}</b>
+                    <small>
+                      {todasAgotadas ? 'Agotada · ' : ''}
+                      {group.items.length} secciones{bajo === alto ? '' : ' · desde'}{' '}
+                      {abierta ? '▴' : '▾'}
+                    </small>
+                  </button>
+                </li>,
+                abierta ? (
+                  <li key={`sub-${group.family}`} className={l.subzonas}>
+                    {group.items.map((o) => (
+                      <div key={o.id}>{tarjetaZona(o, true)}</div>
+                    ))}
+                  </li>
+                ) : null,
+              ];
+            })}
+          </ul>
+
+          {conMapa ? (
+            <ul className={l.leyenda} aria-label="Leyenda del plano">
+              <li>
+                <i className={l.lgLibre} aria-hidden="true" />
+                Libre
+              </li>
+              <li>
+                <i className={l.lgOcupado} aria-hidden="true" />
+                Ocupado
+              </li>
+              <li>
+                <i className={l.lgSel} aria-hidden="true" />
+                Tu selección
+              </li>
+            </ul>
+          ) : null}
+        </section>
+
+        <aside className={l.lado} aria-label="Tu selección">
+          {conMapa && buyMode === 'map' ? (
+            showSeatView ? (
+              <figure className={l.vista}>
+                {Venue3DViewer ? (
+                  <Venue3DViewer
+                    mode="seat"
+                    categoria={categoria}
+                    chrome={false}
+                    height={estrecho ? 220 : 260}
+                    currency={currency}
+                    seats={seatsFor3d}
+                    selectedIds={selected}
+                    stage={normalized.venue?.stage}
+                    aisles={normalized.venue?.aisles}
+                    obstacles={normalized.venue?.obstacles}
+                    stairs={normalized.venue?.stairs}
+                    exits={normalized.venue?.exits}
+                    furniture={normalized.venue?.furniture}
+                    focusPoints={normalized.venue?.focusPoints}
+                    levels={normalized.venue?.levels}
+                    mapData={normalized}
+                    gaZones={gaZones3d}
+                  />
+                ) : (
+                  <p className={l.cargando} role="status">
+                    {viewer3dError ?? 'Cargando la vista 3D…'}
+                  </p>
+                )}
+                <figcaption className={l.vistaTag}>
+                  <Icono nombre="ojo" tam={16} />
+                  Desde {selectedInfo[selectedInfo.length - 1]?.label ?? 'tu asiento'}
+                </figcaption>
+              </figure>
+            ) : (
+              <p className={l.vistaVacia}>
+                <Icono nombre="ojo" tam={28} />
+                {view3d
+                  ? 'Estás viendo el recinto en 3D. Elige un asiento y mira el escenario desde ahí.'
+                  : 'Toca un asiento y mira cómo se ve el escenario desde ahí.'}
+              </p>
+            )
           ) : null}
 
-          <div className={styles.more}>
-            <button
-              type="button"
-              className={styles.moreButton}
-              aria-expanded={moreOpen}
-              aria-controls="mas-filtros"
-              onClick={() => setMoreOpen((v) => !v)}
-            >
-              Más filtros
-              <svg
-                aria-hidden="true"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-              >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </button>
+          <section className={l.sel} aria-label="Tu selección">
+            <p className={`${t.kicker} ${l.selKick}`}>Tu selección</p>
+            <div className={l.selZona} style={{ '--z': puntoSel } as CSSProperties}>
+              <span className={l.punto} aria-hidden="true" />
+              <div>
+                <h2>{tituloSel}</h2>
+                <p>{subSel}</p>
+              </div>
+            </div>
+
+            {seatChips.length ? (
+              <div className={l.chips}>
+                {seatChips.map((chip) => (
+                  <span key={chip.id} className={l.chip}>
+                    {chip.text}
+                    <button
+                      type="button"
+                      aria-label={`Quitar ${chip.text}`}
+                      title="Quitar"
+                      disabled={loading}
+                      onClick={() => pickSeat(chip.id)}
+                    >
+                      <Icono nombre="cerrar" tam={14} />
+                    </button>
+                  </span>
+                ))}
+                {seatChips.length > 1 ? (
+                  <button
+                    type="button"
+                    className={l.quitarTodos}
+                    disabled={loading}
+                    onClick={clearSeats}
+                  >
+                    Quitar todos
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className={l.acciones}>
+              {conMapa ? (
+                <button
+                  type="button"
+                  className={l.mejor}
+                  aria-pressed={buyMode === 'best'}
+                  onClick={() => setBuyMode(buyMode === 'best' ? 'map' : 'best')}
+                >
+                  <Icono nombre="destello" tam={18} />
+                  Mejor lugar disponible
+                </button>
+              ) : null}
+              {buyMode !== 'map' ? (
+                <div className={l.cantidad} role="group" aria-label="Boletos">
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    aria-label="Quitar un boleto"
+                    disabled={qty <= 1}
+                  >
+                    −
+                  </button>
+                  <span aria-live="polite">
+                    {qty} {qty === 1 ? 'boleto' : 'boletos'}
+                    {qty >= 8 ? ' · máximo' : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.min(8, q + 1))}
+                    aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
+                    disabled={qty >= 8}
+                  >
+                    +
+                  </button>
+                </div>
+              ) : null}
+              {(conMapa && cheapest && offers.length > 1) || allowResale !== false ? (
+                <button
+                  type="button"
+                  className={l.mas}
+                  aria-expanded={moreOpen}
+                  aria-controls="mas-opciones"
+                  onClick={() => setMoreOpen((v) => !v)}
+                >
+                  Más opciones
+                </button>
+              ) : null}
+            </div>
             {moreOpen ? (
-              <div className={styles.morePanel} id="mas-filtros">
-                {hasSeatMap && !isGaOffer ? (
+              <div className={l.masLista} id="mas-opciones">
+                {conMapa ? (
                   <button
                     type="button"
                     aria-pressed={buyMode === 'ga'}
@@ -966,425 +1270,60 @@ export function EventPurchaseClient({
                 {allowResale !== false ? <Link href="/resale">Reventa oficial</Link> : null}
               </div>
             ) : null}
-          </div>
-        </div>
-      </div>
 
-      <div className={styles.layout}>
-        <div className={styles.mapCol}>
-          {room.phase === 'admitted' && (
-            <p className={styles.turn} role="status">
-              Es tu turno.
-            </p>
-          )}
-
-          {/* Leyenda de zonas junto al mapa en el teléfono (revisión r11: «no se sabe qué color es cuánto»).
-              Un renglón que se desliza: color, zona y precio desde; tocarla elige la zona. */}
-          {!isGaOffer && hasSeatMap && offerGroups.length > 1 ? (
-            <ul className={styles.priceStrip} aria-label="Precios por zona" data-scroll-x>
-              {offerGroups.map((group) => {
-                const open = group.items.filter(
-                  (o) => o.isAvailable !== false && o.remainingQuantity !== 0
-                );
-                const first = open[0] ?? group.items[0];
-                if (!first) return null;
-                const from = Math.min(...(open.length ? open : group.items).map(offerPrice));
-                const active =
-                  Boolean(zonePick) && group.items.some((o) => o.id === focusedOffer?.id);
-                return (
-                  <li key={group.family}>
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      disabled={!open.length}
-                      onClick={() => setZonePick(first.zone)}
-                    >
-                      <i
-                        aria-hidden="true"
-                        style={{ background: groupSwatch(group.items.map((o) => tones.get(o.id))) }}
-                      />
-                      <span>{withoutNote(group.family)}</span>
-                      <b>{open.length ? formatTicketAmount(from) : 'Agotado'}</b>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-
-          <div
-            className={styles.mapCard}
-            data-view={!isGaOffer && hasSeatMap ? (view3d ? '3d' : 'plano') : 'zona'}
-          >
-            {!isGaOffer && hasSeatMap ? (
-              <>
-                {/* El recinto se ve siempre, también en «Mejor lugar»: antes ese modo enseñaba un
-                    póster y el plano y el 3D quedaban escondidos tras otro botón. */}
-                <div className={styles.viewSwitch} role="group" aria-label="Vista del recinto">
-                  <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
-                    Plano
-                  </button>
-                  <button type="button" aria-pressed={view3d} onClick={() => setView3d(true)}>
-                    Vista 3D
-                  </button>
-                </div>
-                {view3d ? (
-                  Venue3DViewer ? (
-                    <Venue3DViewer
-                      mode="orbit"
-                      height={560}
-                      currency={currency}
-                      seats={seatsFor3d}
-                      selectedIds={selected}
-                      onToggleSeat={pickSeat}
-                      onPickGaZone={(zone) => {
-                        const sec = normalized.sections.find((x) => x.id === zone.id);
-                        const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
-                        if (offer) setZonePick(offer.zone);
-                      }}
-                      stage={normalized.venue?.stage}
-                      aisles={normalized.venue?.aisles}
-                      obstacles={normalized.venue?.obstacles}
-                      stairs={normalized.venue?.stairs}
-                      exits={normalized.venue?.exits}
-                      furniture={normalized.venue?.furniture}
-                      focusPoints={normalized.venue?.focusPoints}
-                      levels={normalized.venue?.levels}
-                      mapData={normalized}
-                      gaZones={gaZones3d}
-                    />
-                  ) : (
-                    <p className={styles.loadingMap} role="status">
-                      Cargando…
-                    </p>
-                  )
-                ) : (
-                  <SeatMapViewer
-                    eventId={eventId}
-                    mapData={normalized}
-                    selected={selected}
-                    offers={offers}
-                    currency={currency}
-                    focusZone={zonePick}
-                    onToggle={pickSeat}
-                    onClear={() => setSelected([])}
-                    conflictSeatIds={conflictSeatIds}
-                    resyncToken={resyncToken}
-                    compact
-                    onPickGaZone={(zone) => {
-                      const offer = resolveOfferForSection(offers, zone.slug, zone.name);
-                      if (offer) setZonePick(offer.zone);
-                    }}
-                  />
-                )}
-                {viewer3dError ? <p className={styles.muted}>{viewer3dError}</p> : null}
-              </>
-            ) : (
-              <div className={styles.zoneHero}>
-                <StageArt seed={focusedOffer?.id ?? eventId} className={styles.cover} />
-                <div className={styles.zoneHeroCopy}>
-                  <strong className={styles.zoneHeroTitle}>
-                    {focusedOffer ? focusedOffer.name || focusedOffer.zone : 'Elige una zona'}
-                  </strong>
-                  {focusedRemaining != null && focusedRemaining <= 20 ? (
-                    <span className={styles.muted}>Últimos lugares</span>
-                  ) : null}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {buyMode === 'map' && hasSeatMap && offers.length > 1 && !selected.length ? (
-            <ul className={styles.zoneLegend} aria-label="Zonas">
-              {orderedOffers.map((offer) => (
-                <li key={offer.id}>
-                  <i style={{ background: tones.get(offer.id) }} aria-hidden="true" />
-                  {offer.name || offer.zone}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          {showSeatView ? (
-            <div className={styles.seatPanel}>
-              <div className={styles.seatView}>
-                {Venue3DViewer ? (
-                  <Venue3DViewer
-                    mode="seat"
-                    chrome={false}
-                    height={360}
-                    currency={currency}
-                    seats={seatsFor3d}
-                    selectedIds={selected}
-                    stage={normalized.venue?.stage}
-                    aisles={normalized.venue?.aisles}
-                    obstacles={normalized.venue?.obstacles}
-                    stairs={normalized.venue?.stairs}
-                    exits={normalized.venue?.exits}
-                    furniture={normalized.venue?.furniture}
-                    focusPoints={normalized.venue?.focusPoints}
-                    levels={normalized.venue?.levels}
-                    mapData={normalized}
-                    gaZones={gaZones3d}
-                  />
-                ) : (
-                  <StageArt seed={eventId} className={styles.cover} />
-                )}
-                <span className={styles.seatViewTag}>
-                  Desde {selectedInfo[selectedInfo.length - 1]?.label ?? 'tu asiento'}
-                </span>
-              </div>
-              <ul className={styles.seatChips} aria-label="Tus asientos">
-                {selectedInfo.map((info) => (
-                  <li key={info.seatId}>
-                    <span>
-                      {info.sectionName ? `${info.sectionName} · ` : ''}
-                      {info.label}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Quitar ${info.label}`}
-                      onClick={() => toggleSeat(info.seatId)}
-                    >
-                      ×
-                    </button>
-                  </li>
+            {lineas.length ? (
+              <dl className={l.lineas}>
+                {lineas.map((linea) => (
+                  <div key={linea.clave} data-info={linea.informativa ? '' : undefined}>
+                    <dt>{linea.texto}</dt>
+                    <dd>{formatTicketAmount(linea.valor)}</dd>
+                  </div>
                 ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {needChallenge ? (
-            <div ref={challengeBox}>
-              <HumanChallenge
-                sessionId={peekGuestSessionId() ?? undefined}
-                challenge={pendingChallenge}
-                onSolved={(token) => {
-                  setClearanceToken(token);
-                  setPendingChallenge(null);
-                  setNeedChallenge(false);
-                  setHoldError(null);
-                }}
-              />
-            </div>
-          ) : null}
-
-          {holdError && !needChallenge ? (
-            <div ref={holdErrorBox}>
-              <HoldErrorNotice
-                error={holdError}
-                onRetry={holdError.kind === 'hold-limit' ? undefined : apart}
-                onChooseAgain={() => {
-                  setHoldError(null);
-                  setConflictSeatIds([]);
-                  setSelected([]);
-                  setZonePick(null);
-                }}
-                onDismiss={() => {
-                  setHoldError(null);
-                  setConflictSeatIds([]);
-                }}
-              />
-            </div>
-          ) : null}
-        </div>
-
-        <aside className={styles.side} aria-label="Zonas y total">
-          <h2 className={styles.sideTitle}>Zonas</h2>
-          <ul className={styles.options}>
-            {offerGroups.map((group) => {
-              const renderOffer = (offer: (typeof orderedOffers)[number], nested: boolean) => {
-                const active = Boolean(zonePick) && focusedOffer?.id === offer.id;
-                const out = offer.isAvailable === false || offer.remainingQuantity === 0;
-                const few =
-                  !out && offer.remainingQuantity != null && offer.remainingQuantity <= 20;
-                const parts = zoneFamily(offer.name || offer.zone);
-                const code = parts.code;
-                const plain = withoutNote(offer.name || offer.zone);
-                return (
-                  <li key={offer.id}>
-                    <button
-                      type="button"
-                      className={`${styles.option} ${nested ? styles.optionNested : ''}`}
-                      aria-pressed={active}
-                      disabled={out}
-                      onClick={() => setZonePick(offer.zone)}
-                    >
-                      <i
-                        className={styles.toneDot}
-                        style={{ background: tones.get(offer.id) }}
-                        aria-hidden="true"
-                      />
-                      <span className={styles.optionCopy}>
-                        <strong>{nested && code ? `Sección ${code}` : plain}</strong>
-                        {out || few || parts.note || offer.remainingQuantity != null ? (
-                          <span>
-                            {[
-                              out
-                                ? 'Agotada'
-                                : few
-                                  ? `Últimos ${offer.remainingQuantity} lugares`
-                                  : offer.remainingQuantity != null
-                                    ? `${offer.remainingQuantity.toLocaleString('es-MX')} libres`
-                                    : null,
-                              parts.note,
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className={styles.optionPrice}>
-                        {formatTicketAmount(offerPrice(offer))}
-                      </span>
-                    </button>
-                  </li>
-                );
-              };
-              if (group.items.length === 1) return renderOffer(group.items[0]!, false);
-              const open = openFamily === group.family;
-              const prices = group.items.map((o) => offerPrice(o));
-              const low = Math.min(...prices);
-              const high = Math.max(...prices);
-              const allOut = group.items.every(
-                (o) => o.isAvailable === false || o.remainingQuantity === 0
-              );
-              return (
-                <li key={`familia-${group.family}`}>
-                  <button
-                    type="button"
-                    className={styles.option}
-                    aria-expanded={open}
-                    onClick={() => setOpenFamily(open ? null : group.family)}
-                  >
-                    <i
-                      className={styles.toneDot}
-                      style={{ background: groupSwatch(group.items.map((o) => tones.get(o.id))) }}
-                      aria-hidden="true"
-                    />
-                    <span className={styles.optionCopy}>
-                      <strong>{group.family}</strong>
-                      <span>
-                        {allOut ? 'Agotada · ' : ''}
-                        {group.items.length} secciones {open ? '▴' : '▾'}
-                      </span>
-                    </span>
-                    <span className={styles.optionPrice}>
-                      {low === high ? '' : 'desde '}
-                      {formatTicketAmount(low)}
-                    </span>
-                  </button>
-                  {open ? (
-                    <ul className={styles.optionsNested}>
-                      {group.items.map((o) => renderOffer(o, true))}
-                    </ul>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-
-          <div
-            className={styles.summary}
-            ref={summaryRef}
-            data-extra={extraOpen ? 'open' : undefined}
-          >
-            {summary ? (
-              <>
-                <p className={styles.summaryLine}>{summary}</p>
-                {/* Teléfono: el resumen es un renglón y los asientos y el código se abren aquí. */}
-                <button
-                  type="button"
-                  className={styles.extraToggle}
-                  aria-expanded={extraOpen}
-                  onClick={() => setExtraOpen((v) => !v)}
-                >
-                  <span>
-                    {summary}
-                    {accessCode.trim() ? ' · con código' : ''}
-                  </span>
-                  <span className={styles.extraMore}>
-                    Detalle
-                    <svg
-                      aria-hidden="true"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="M6 15l6-6 6 6" />
-                    </svg>
-                  </span>
-                </button>
-              </>
+              </dl>
             ) : (
-              <p className={styles.summaryHint}>
-                {buyMode === 'map'
-                  ? 'Toca tus asientos en el mapa. Puedes acercarte con la rueda o con dos dedos.'
-                  : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos, más cerca del escenario.'}
+              <p className={l.vacio}>
+                {buyMode === 'map' && selected.length === 0
+                  ? 'Elige tus asientos en el plano. Puedes acercarte con la rueda o con dos dedos.'
+                  : falloCotizacion
+                    ? 'Sin total por ahora.'
+                    : focusedOffer || selected.length
+                      ? 'Calculando tu total…'
+                      : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
               </p>
             )}
-            {seatChips.length ? (
-              <div className={styles.seatChipsWrap}>
-                <ul className={styles.seatChips} aria-label="Asientos elegidos">
-                  {seatChips.map((chip) => (
-                    <li key={chip.id}>
-                      <span>{chip.text}</span>
-                      <button
-                        type="button"
-                        aria-label={`Quitar ${chip.text}`}
-                        title="Quitar"
-                        disabled={loading}
-                        onClick={() => pickSeat(chip.id)}
-                      >
-                        <svg
-                          aria-hidden="true"
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.4"
-                        >
-                          <path d="M6 6l12 12M18 6L6 18" />
-                        </svg>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {seatChips.length > 1 ? (
-                  <button
-                    type="button"
-                    className={styles.clearSeats}
-                    disabled={loading}
-                    onClick={clearSeats}
-                  >
-                    Quitar todos
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {allIn != null && allIn > 0 ? (
-              <div className={styles.summaryTotal}>
-                {/* El total ya es el precio final: se dice aquí, no solo en el pie (revisión r14). */}
-                <span>Total con cargos e IVA</span>
-                <strong aria-live="polite">{formatTicketAmount(allIn)}</strong>
-              </div>
-            ) : null}
+
+            <div className={l.total}>
+              <span>
+                <b>Total a pagar</b>
+                <small>Incluye cargos e IVA</small>
+              </span>
+              <strong aria-live="polite" data-vacio={hayTotal ? undefined : ''}>
+                {hayTotal ? formatTicketAmount(allIn) : '—'}
+              </strong>
+            </div>
+
             {totalMoved ? (
-              <p className={styles.warn} role="status">
+              <p className={l.aviso} role="status">
                 El precio cambió.
               </p>
             ) : null}
-            {allIn == null && canApart && !pricingLoading ? (
-              <p className={styles.warn} role="status">
+            {falloCotizacion ? (
+              <p className={l.aviso} role="status">
                 No pudimos calcular el total. Intenta de nuevo.
               </p>
             ) : null}
+
+            <button
+              type="button"
+              className={`${t.btn} ${t.lg} ${t.tinta} ${t.bloque} ${l.selCta}`}
+              disabled={payDisabled}
+              onClick={apart}
+            >
+              {payLabel}
+            </button>
+
             {codeOpen ? (
-              <label className={styles.codeField}>
+              <label className={l.codigo}>
                 <span>Código de preventa</span>
                 <input
                   ref={codeInputRef}
@@ -1400,9 +1339,7 @@ export function EventPurchaseClient({
             ) : (
               <button
                 type="button"
-                // En el teléfono la barra de abajo tapaba medio mapa: sin zona ni asientos elegidos
-                // solo queda el botón; el código aparece al elegir.
-                className={`${styles.codeToggle} ${!summary ? styles.codeToggleIdle : ''}`}
+                className={l.codigoBtn}
                 onClick={() => {
                   setCodeOpen(true);
                   requestAnimationFrame(() => codeInputRef.current?.focus());
@@ -1411,21 +1348,65 @@ export function EventPurchaseClient({
                 ¿Tienes código de preventa?
               </button>
             )}
-            <button
-              type="button"
-              className={styles.payButton}
-              disabled={payDisabled}
-              onClick={apart}
-            >
-              {payLabel}
-            </button>
-            <ul className={styles.trust} aria-label="Tu compra">
-              <li>Precio final, con cargos incluidos</li>
-              <li>Tus lugares quedan apartados mientras pagas</li>
-              <li>Boletos en tu correo y en «Mis boletos»</li>
-            </ul>
-          </div>
+            <p className={l.nota}>
+              Apartamos tus lugares al continuar. Eliges cómo pagar en el siguiente paso.
+            </p>
+
+            {needChallenge ? (
+              <div className={l.avisos} ref={challengeBox}>
+                <HumanChallenge
+                  sessionId={peekGuestSessionId() ?? undefined}
+                  challenge={pendingChallenge}
+                  onSolved={(token) => {
+                    setClearanceToken(token);
+                    setPendingChallenge(null);
+                    setNeedChallenge(false);
+                    setHoldError(null);
+                  }}
+                />
+              </div>
+            ) : null}
+
+            {holdError && !needChallenge ? (
+              <div className={l.avisos} ref={holdErrorBox}>
+                <HoldErrorNotice
+                  error={holdError}
+                  onRetry={holdError.kind === 'hold-limit' ? undefined : apart}
+                  onChooseAgain={() => {
+                    setHoldError(null);
+                    setConflictSeatIds([]);
+                    setSelected([]);
+                    setZonePick(null);
+                  }}
+                  onDismiss={() => {
+                    setHoldError(null);
+                    setConflictSeatIds([]);
+                  }}
+                />
+              </div>
+            ) : null}
+          </section>
         </aside>
+      </div>
+
+      {/* Teléfono: el total y «Continuar al pago» siempre a la mano del pulgar. */}
+      <div
+        className={`${l.compra} ${t.sobreOscuro}`}
+        ref={summaryRef}
+        aria-label="Continuar con la compra"
+      >
+        <span className={l.compraNum}>
+          <small>{nTexto} · total</small>
+          <strong>{hayTotal ? formatTicketAmount(allIn) : '—'}</strong>
+        </span>
+        <button
+          type="button"
+          className={`${t.btn} ${t.champ} ${l.compraBtn}`}
+          disabled={payDisabled}
+          onClick={apart}
+        >
+          {payLabel}
+        </button>
       </div>
     </div>
   );

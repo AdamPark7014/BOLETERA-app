@@ -2,14 +2,16 @@
 
 import { venuePlace } from '@/lib/venue-place';
 import { useEffect, useState, type ReactNode } from 'react';
-import Image from 'next/image';
-import { StageArt, formatTime } from '@boletera/ui';
+import { formatTime } from '@boletera/ui';
 import { EventPurchaseClient } from './EventPurchaseClient';
 import { EventFicha, type ArtistaFicha, type OfertaFicha } from './EventFicha';
 import { availability, longWhen } from '@/lib/event-display';
-import type { ArteEvento } from '@/lib/tienda/arte';
+import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
+import { Icono } from '@/components/tienda/Icono';
+import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
+import t from '@/components/tienda/tienda.module.scss';
 import { sortOffersForDisplay } from '@/lib/offer-order';
-import styles from './event.module.scss';
+import l from './lugares.module.scss';
 
 type Offer = OfertaFicha;
 
@@ -117,63 +119,60 @@ export function EventStage({
   }, [canBuy]);
 
   if (stage === 'zona') {
+    const tono = tonoDe(arte);
     return (
-      <div className={styles.buy} data-bt-funnel="">
-        <div className={styles.topbar}>
-          <div className={styles.topInner}>
+      <TiendaRaiz tono={tono}>
+        <div className={l.pagina} data-bt-funnel="">
+          <div className={`${t.envoltura} ${l.cab}`}>
             <button
               type="button"
-              className={styles.back}
+              className={`${t.ibtn} ${l.atras}`}
               aria-label="Volver a la ficha del evento"
               onClick={() => setStage('ficha')}
             >
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-              >
-                <path d="M15 5l-7 7 7 7" />
-              </svg>
+              <Icono nombre="atras" tam={22} />
             </button>
-            <span className={styles.topThumb}>
-              {poster ? (
-                <Image src={poster} alt="" fill sizes="52px" className={styles.cover} />
-              ) : (
-                <StageArt seed={slug} fade={false} className={styles.cover} />
-              )}
-            </span>
-            <div className={styles.topCopy}>
-              <h1 className={styles.topTitle}>{title}</h1>
-              <span className={styles.topMeta}>
-                {longWhen(startsAt)}
+            <div className={l.cabTxt}>
+              <h1>Elegir lugares</h1>
+              <p>
+                {title} · {longWhen(startsAt)}
                 {place ? ` · ${place}` : ''}
                 {doors ? ` · Puertas ${doors}` : ''}
-              </span>
+              </p>
             </div>
+            <ol className={l.pasos} aria-label="Pasos de la compra">
+              <li aria-current="step" data-on="">
+                <b>1</b>Lugares
+              </li>
+              <li>
+                <b>2</b>Pago
+              </li>
+              <li>
+                <b>3</b>Boletos
+              </li>
+            </ol>
           </div>
+          <EventPurchaseClient
+            eventId={eventId}
+            eventTitle={title}
+            slug={slug}
+            startsAt={startsAt}
+            venueName={venueName}
+            venueCity={venueCity}
+            mapData={mapData}
+            offers={orderedOffers}
+            minPrice={minPrice}
+            minPriceAllIn={minPriceAllIn}
+            currency={currency}
+            focusZone={pickedZone ?? focusZone}
+            image={poster}
+            allowResale={allowResale}
+            initialView3d={open3d}
+            tono={tono}
+            categoria={category ?? undefined}
+          />
         </div>
-        <EventPurchaseClient
-          eventId={eventId}
-          eventTitle={title}
-          slug={slug}
-          startsAt={startsAt}
-          venueName={venueName}
-          venueCity={venueCity}
-          mapData={mapData}
-          offers={orderedOffers}
-          minPrice={minPrice}
-          minPriceAllIn={minPriceAllIn}
-          currency={currency}
-          focusZone={pickedZone ?? focusZone}
-          image={poster}
-          allowResale={allowResale}
-          initialView3d={open3d}
-        />
-      </div>
+      </TiendaRaiz>
     );
   }
 

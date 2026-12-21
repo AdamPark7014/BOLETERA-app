@@ -497,13 +497,29 @@ export function SeatMapViewer({
     [sectionMeta, offers, tones]
   );
 
+  /**
+   * Zonas apagadas (otra zona elegida, otro nivel…): en la vista compacta de la tienda se ven como un fantasma del
+   * color de su zona, no como un hueco negro; así el recinto sigue leyéndose entero. Se calcula una vez por sección.
+   */
+  const dimTone = useMemo(() => {
+    const m = new Map<string, string>();
+    if (!compact) return m;
+    for (const id of sectionMeta.keys()) {
+      m.set(
+        id,
+        mixColor(colorMode === 'ocupacion' ? CHAMPANA_LIBRE : zoneTone(id), '#101012', 0.74)
+      );
+    }
+    return m;
+  }, [compact, sectionMeta, zoneTone, colorMode]);
+
   const fillAt = useCallback(
     (index: number, status: SeatStatus, dimmed: boolean): string => {
       const seat = seats[index];
       // Regla de Adam (14-12-2026, «era al revés, grises ocupados, color libres»): libre con el color de su zona,
       // ocupado en gris. Blanco solo en «Tu selección».
       if (status === 'selected') return '#FFFFFF';
-      if (dimmed) return '#141416';
+      if (dimmed) return dimTone.get(seat.sectionId) ?? '#141416';
       if (status === 'unknown') return '#1C1C1F';
       if (status === 'blocked') return '#2A2A2E';
       if (status === 'sold' || status === 'held') return TAKEN_GRAY;
@@ -516,7 +532,7 @@ export function SeatMapViewer({
       }
       return zoneTone(seat.sectionId);
     },
-    [seats, zoneTone, heatMode, sightlineBySeat, colorMode]
+    [seats, zoneTone, heatMode, sightlineBySeat, colorMode, dimTone]
   );
 
   /**

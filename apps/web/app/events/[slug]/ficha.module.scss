@@ -1441,9 +1441,10 @@
     font-size: 32px;
   }
 
+  // Cada botón al menos del ancho de su texto («Cómo llegar», «Explorar en 3D»): con 150 fijos se cortaban a 430 px.
   .recintoBotones > a,
   .recintoBotones > button {
-    flex: 1 1 150px;
+    flex: 1 1 auto;
     justify-content: center;
   }
 
