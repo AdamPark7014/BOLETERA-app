@@ -6,7 +6,7 @@ import { V4Icon, V4Tag } from '@boletera/ui';
 import { WEB_URL } from '@/lib/web-url';
 import { EventoArte, matizDeEvento } from '../../_listas/EventoArte';
 import { PanelOcupacion } from '../../_v5/PanelOcupacion';
-import { entero, faltan, fechaHora } from '../../_v5/numeros';
+import { cuandoEs, diasHasta, entero, faltan, fechaHora } from '../../_v5/numeros';
 import { useEventoVivo } from '../../_v5/useEventoVivo';
 import type { EventoProximo } from './eventos';
 import s from './tablero.module.scss';
@@ -55,8 +55,7 @@ export function HeroEvento({
 }) {
   const vivo = useEventoVivo(token, evento.id);
   const matiz = matizDeEvento(evento.artwork);
-  const dias = Math.ceil((new Date(evento.startsAt).getTime() - Date.now()) / 86_400_000);
-  const cuando = dias <= 0 ? 'Hoy' : dias === 1 ? 'Mañana' : `En ${dias} días`;
+  const cuando = cuandoEs(Math.max(0, diasHasta(evento.startsAt, Date.now())));
   const tienda = evento.publicado && evento.slug ? `${WEB_URL}/events/${evento.slug}` : null;
 
   return (
@@ -128,7 +127,13 @@ export function HeroEvento({
           ancho={340}
         />
       </div>
-      <div className={s.heroDer}>
+      <div
+        className={
+          vivo.mapaListo && !vivo.mapa && vivo.zonas.length <= 1
+            ? `${s.heroDer} ${s.heroDerCompacto}`
+            : s.heroDer
+        }
+      >
         {vivo.estado === 'error' ? (
           <div className={s.heroError} role="alert">
             <b>No se pudo leer la ocupación</b>

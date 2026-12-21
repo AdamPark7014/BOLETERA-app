@@ -26,7 +26,7 @@ import { useSession } from '../../events/_shared/api-state';
 import { EventoArte, matizDeEvento } from '../../_listas/EventoArte';
 import { pesos } from '../../_listas/dinero';
 import { IconoModulo } from '../../_v5/IconoModulo';
-import { diaDelMes, entero } from '../../_v5/numeros';
+import { diaDelMes, diasHasta, entero } from '../../_v5/numeros';
 import { useAvisos } from '../../events/_ticket/NotificationBell';
 import {
   channelRows,
@@ -184,9 +184,7 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
   const fallas = data.failures.filter((f) => !prohibido(f.error));
   const nombre = primerNombre(cuenta.user?.name, cuenta.user?.email);
   const siguiente = porVenir[0] ?? null;
-  const dias = siguiente
-    ? Math.ceil((Date.parse(siguiente.startsAt) - Date.now()) / 86_400_000)
-    : null;
+  const dias = siguiente ? diasHasta(siguiente.startsAt, Date.now()) : null;
   const subtitulo = siguiente
     ? dias != null && dias <= 0
       ? 'hoy hay función'
@@ -827,19 +825,19 @@ function Proximos({
                   sizes="(max-width: 720px) 60vw, 20vw"
                   ancho={260}
                 />
-                <span className={s.fechaChip}>
+              </span>
+              <span className={s.cartelCabeza}>
+                <span className={s.fechaChip} aria-hidden="true">
                   <b>{dia}</b>
                   <small>{mes}</small>
                 </span>
-                <span className={s.cartelPct} aria-hidden="true">
-                  {Math.round(pct)}
-                  <small>%</small>
+                <span className={s.cartelTextos}>
+                  <b className={s.cartelTitulo} title={e.title}>
+                    {e.title}
+                  </b>
+                  <span className={s.cartelMeta}>{eventoCuando(e.startsAt)}</span>
                 </span>
               </span>
-              <b className={s.cartelTitulo} title={e.title}>
-                {e.title}
-              </b>
-              <span className={s.cartelMeta}>{eventoCuando(e.startsAt)}</span>
               {e.recinto ? <span className={s.cartelMeta}>{e.recinto}</span> : null}
               <span
                 className={s.cartelPista}
@@ -852,6 +850,9 @@ function Proximos({
                 <span>
                   <b>{entero(e.vendidos)}</b> de {entero(e.capacidad)}
                 </span>
+                <b className={s.cartelPct} aria-hidden="true">
+                  {Math.round(pct)} %
+                </b>
                 {lento || ultimos || pct >= 100 ? (
                   <V4Tag tone={pct >= 100 ? 'dark' : lento ? 'warn' : 'gold'}>
                     {pct >= 100 ? 'Agotado' : lento ? 'Vende lento' : `Últimos ${entero(quedan)}`}

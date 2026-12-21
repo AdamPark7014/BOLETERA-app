@@ -33,20 +33,21 @@ type DayEvent = { id: string; title: string; startsAt: string };
 
 /** Funciones que empiezan hoy (o empezaron hace menos de 6 h y siguen en puerta). */
 function todaysEvents(list: DayEvent[], now: Date): DayEvent[] {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start.getTime() + 86_400_000);
+  // «Hoy» es el día de México, no el del aparato: una tableta con otra zona horaria vería otro día.
+  const today = claveDiaMx(now);
   const recent = now.getTime() - 6 * 3_600_000;
   return list
     .filter((e) => {
       const t = new Date(e.startsAt).getTime();
-      return (t >= start.getTime() && t < end.getTime()) || (t >= recent && t < now.getTime());
+      if (!Number.isFinite(t)) return false;
+      return claveDiaMx(t) === today || (t >= recent && t < now.getTime());
     })
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
 function startTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('es-MX', {
+    timeZone: 'America/Mexico_City',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -55,8 +56,7 @@ function startTime(iso: string): string {
 
 /** «Hoy · 21:00 h»; si ya empezó ayer y sigue en puerta, «Ayer · 23:30 h». */
 function whenLabel(iso: string, now: Date): string {
-  const at = new Date(iso);
-  const sameDay = at.toDateString() === now.toDateString();
+  const sameDay = claveDiaMx(iso) === claveDiaMx(now);
   return `${sameDay ? 'Hoy' : 'Ayer'} · ${startTime(iso)} h`;
 }
 

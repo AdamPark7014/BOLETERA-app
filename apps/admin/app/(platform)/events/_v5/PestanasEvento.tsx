@@ -17,8 +17,12 @@ export function PestanasEvento({
   activa?: string;
 }) {
   const { main, more } = eventItems(eventId);
-  const principales = main.filter((i) => canSeeItem(role, i));
-  const extra = more.filter((i) => canSeeItem(role, i));
+  const visiblesRol = main.filter((i) => canSeeItem(role, i));
+  const extraRol = more.filter((i) => canSeeItem(role, i));
+  // La pestaña activa siempre se ve: si es de las que van en «Más», se promueve a la tira.
+  const activaExtra = extraRol.find((i) => i.id === activa);
+  const principales = activaExtra ? [...visiblesRol, activaExtra] : visiblesRol;
+  const extra = extraRol.filter((i) => i !== activaExtra);
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
@@ -80,8 +84,36 @@ export function PestanasEvento({
   }, [calcular]);
 
   const nVisibles = visibles ?? principales.length;
+  const [bordes, setBordes] = useState({ izq: false, der: false });
   const ocultas = principales.slice(nVisibles);
   const enMenu = [...ocultas, ...extra];
+
+  // La tira se desliza con el dedo: la pestaña activa queda a la vista y un desvanecido marca de qué lado hay más
+  // (nada queda cortado de golpe junto a «Más»).
+  useEffect(() => {
+    const ul = lista.current;
+    if (!ul) return;
+    const medir = () =>
+      setBordes((b) => {
+        const izq = ul.scrollLeft > 2;
+        const der = ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 2;
+        return b.izq === izq && b.der === der ? b : { izq, der };
+      });
+    const on = ul.querySelector<HTMLElement>('[aria-current="page"]');
+    if (on && ul.scrollWidth > ul.clientWidth) {
+      const r = on.getBoundingClientRect();
+      const l = ul.getBoundingClientRect();
+      ul.scrollLeft += r.left - l.left - (l.width - r.width) / 2;
+    }
+    medir();
+    ul.addEventListener('scroll', medir, { passive: true });
+    const ro = new ResizeObserver(medir);
+    ro.observe(ul);
+    return () => {
+      ul.removeEventListener('scroll', medir);
+      ro.disconnect();
+    };
+  }, [activa, nVisibles, principales.length]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -101,7 +133,13 @@ export function PestanasEvento({
 
   return (
     <nav className={s.pestanas} aria-label="Secciones del evento" ref={nav}>
-      <ul className={s.pestanasLista} data-scroll-x ref={lista}>
+      <ul
+        className={s.pestanasLista}
+        data-scroll-x
+        data-izq={bordes.izq || undefined}
+        data-der={bordes.der || undefined}
+        ref={lista}
+      >
         {principales.slice(0, nVisibles).map((i) => (
           <li key={i.id}>
             <Link

@@ -176,6 +176,33 @@
     font-size: 14px;
   }
 }
+// Una sola zona: tarjeta a su tamaño, en un renglón, sin estirarse a lo alto.
+.panelCompacto {
+  gap: 12px;
+}
+.zonaUnica {
+  grid-template-columns: minmax(0, 1fr);
+  > .zona {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    padding: 12px 14px;
+  }
+  .zonaPista {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .zonaLibres {
+    grid-column: 1 / -1;
+  }
+  .zonaNombre {
+    font-size: 14px;
+  }
+  .zonaPct {
+    font-size: 24px;
+  }
+}
 .zona {
   display: grid;
   grid-template-columns: 1fr;

@@ -32,13 +32,15 @@ export function PanelOcupacion({ vivo, matiz, maxZonas, sinEncabezado, className
     .sort((a, b) => b.vendidos - a.vendidos || b.precio - a.precio)
     .slice(0, tope);
   const resto = Math.max(0, vivo.zonas.length - zonas.length);
+  // Una sola zona y sin plano: ya lo dice el porcentaje; se compacta en vez de estirar una tarjeta casi vacía.
+  const soloUna = !conPlano && vivo.mapaListo && vivo.zonas.length === 1;
   const descripcion = conPlano
     ? `Plano de ocupación por butaca: ${entero(vivo.vendidos)} de ${entero(vivo.total)} vendidas, ${pctTexto(vivo.pct)} por ciento.`
     : `Ocupación por zona: ${entero(vivo.vendidos)} de ${entero(vivo.total)} vendidos, ${pctTexto(vivo.pct)} por ciento.`;
 
   return (
     <div
-      className={`${s.panel} ${className ?? ''}`}
+      className={`${s.panel} ${soloUna ? s.panelCompacto : ''} ${className ?? ''}`}
       data-evento=""
       style={{ ['--v4-ev-h' as string]: matiz }}
     >
@@ -83,7 +85,16 @@ export function PanelOcupacion({ vivo, matiz, maxZonas, sinEncabezado, className
       ) : null}
 
       {zonas.length > 0 ? (
-        <ul className={conPlano ? s.zonas : `${s.zonas} ${s.zonasGrandes}`} aria-label="Zonas">
+        <ul
+          className={
+            conPlano
+              ? s.zonas
+              : soloUna
+                ? `${s.zonas} ${s.zonaUnica}`
+                : `${s.zonas} ${s.zonasGrandes}`
+          }
+          aria-label="Zonas"
+        >
           {zonas.map((z) => (
             <li key={z.id} className={s.zona}>
               <span className={s.zonaNombre}>
@@ -109,16 +120,18 @@ export function PanelOcupacion({ vivo, matiz, maxZonas, sinEncabezado, className
       ) : null}
 
       <footer className={s.pie}>
-        <span className={s.leyenda}>
-          Poco
-          <i
-            className={s.rampa}
-            style={{
-              background: `linear-gradient(90deg, ${rampaOcupacion(matiz, 0)}, ${rampaOcupacion(matiz, 1)})`,
-            }}
-          />
-          Muy vendido
-        </span>
+        {soloUna ? null : (
+          <span className={s.leyenda}>
+            Poco
+            <i
+              className={s.rampa}
+              style={{
+                background: `linear-gradient(90deg, ${rampaOcupacion(matiz, 0)}, ${rampaOcupacion(matiz, 1)})`,
+              }}
+            />
+            Muy vendido
+          </span>
+        )}
         {conPlano ? (
           <span className={s.leyenda}>
             <i className={s.hueca} />

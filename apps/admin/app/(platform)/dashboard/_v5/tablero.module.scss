@@ -265,6 +265,9 @@
     flex: 1;
   }
 }
+.heroDerCompacto {
+  align-self: center;
+}
 .heroError {
   display: grid;
   gap: 6px;
@@ -783,26 +786,28 @@ a.subFila:hover {
   overflow: hidden;
   background: var(--v4-ev-soft);
   box-shadow: var(--v4-sh-2);
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, rgba(6, 6, 10, 0) 52%, rgba(6, 6, 10, 0.78) 100%);
-    pointer-events: none;
-  }
+}
+// Nada encima del artista: la fecha y el porcentaje viven en la ficha, debajo del cartel.
+.cartelCabeza {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+.cartelTextos {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 .fechaChip {
-  position: absolute;
-  z-index: 2;
-  left: 12px;
-  top: 12px;
   display: grid;
   justify-items: center;
-  min-width: 50px;
-  padding: 7px 8px 6px;
+  min-width: 48px;
+  padding: 6px 6px 5px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #0b0b0f;
+  background: var(--v4-sunk);
+  color: var(--v4-tx);
   line-height: 1;
   b {
     font: 700 24px/1 var(--v4-f-display);
@@ -813,30 +818,25 @@ a.subFila:hover {
     margin-top: 2px;
     font-size: 12px;
     font-weight: 600;
-    color: #6a6a76;
+    color: var(--v4-tx-3);
   }
 }
 .cartelPct {
-  position: absolute;
-  z-index: 2;
-  left: 14px;
-  bottom: 10px;
-  font: 700 32px / 1 var(--v4-f-display);
-  font-stretch: 112%;
-  letter-spacing: -0.04em;
-  color: #fff;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5);
-  small {
-    font-size: 0.5em;
-    margin-left: 1px;
-  }
+  margin-left: auto;
+  color: var(--v4-tx);
+  font: 700 16px/1 var(--v4-f-display);
+  letter-spacing: -0.02em;
 }
 .cartelTitulo {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .cartelMeta {
   color: var(--v4-tx-3);
@@ -1017,9 +1017,11 @@ a.subFila:hover {
   }
   .cuenta {
     gap: 8px;
-    li {
-      flex: 1;
+    max-width: 100%;
+    > div {
+      flex: 1 1 0;
       min-width: 0;
+      padding: 12px 4px 10px;
     }
     b {
       font-size: 24px;
