@@ -20,16 +20,41 @@ describe('Enlace de la compra desde taquilla', () => {
     const prisma = {
       order: {
         findUnique: jest.fn().mockResolvedValue({ publicId: 'BT-1', accessTokenHash: 'viejo' }),
-        update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
     const svc = Object.create(OrdersService.prototype) as OrdersService;
     Object.assign(svc, { prisma });
     const r = await svc.mintShareLink('o1');
     expect(r.shareUrl).toContain('/orders/BT-1?t=');
-    const data = prisma.order.update.mock.calls[0][0].data;
-    expect(data.accessTokenPrevHash).toBe('viejo');
-    expect(data.accessTokenHash).not.toBe(r.accessToken);
+    const call = prisma.order.updateMany.mock.calls[0][0];
+    // Solo rota si el hash sigue siendo el que se leyó: dos rotaciones a la vez no se pisan.
+    expect(call.where).toEqual({ id: 'o1', accessTokenHash: 'viejo' });
+    expect(call.data.accessTokenPrevHash).toBe('viejo');
+    expect(call.data.accessTokenHash).not.toBe(r.accessToken);
+  });
+
+  it('dos rotaciones a la vez: la que pierde relee y rota sobre el hash nuevo, sin dejar muerto el token de la otra', async () => {
+    const prisma = {
+      order: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({ publicId: 'BT-1', accessTokenHash: 'viejo' })
+          .mockResolvedValueOnce({ publicId: 'BT-1', accessTokenHash: 'de-la-otra' }),
+        updateMany: jest
+          .fn()
+          .mockResolvedValueOnce({ count: 0 })
+          .mockResolvedValueOnce({ count: 1 }),
+      },
+    };
+    const svc = Object.create(OrdersService.prototype) as OrdersService;
+    Object.assign(svc, { prisma });
+    const r = await svc.mintShareLink('o1');
+    expect(r.accessToken).toBeTruthy();
+    expect(prisma.order.updateMany).toHaveBeenCalledTimes(2);
+    const second = prisma.order.updateMany.mock.calls[1][0];
+    expect(second.where.accessTokenHash).toBe('de-la-otra');
+    expect(second.data.accessTokenPrevHash).toBe('de-la-otra');
   });
 
   it('solo comparte ventas cobradas de la misma organización', async () => {

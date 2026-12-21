@@ -216,6 +216,9 @@ function withoutAccessHashes<
   return safe;
 }
 
+/** Cuánto se espera antes de dar por muerta una llamada a la pasarela que no dejó `externalId`. */
+const STARTING_GRACE_MS = 2 * 60_000;
+
 /** Lo que hace falta de una orden para retomarla. */
 type ReplayableOrder = {
   id: string;
@@ -239,6 +242,7 @@ type ResumeRequest = {
   untrustedRequest?: boolean;
   actorUserId?: string;
   guestSessionId?: string;
+  expectedTotal?: number;
   buyerEmail: string;
   holdIds?: string[];
   items?: { holdIds: string[] }[];
@@ -765,6 +769,12 @@ export class OrdersService {
     const openOrder = () =>
       this.prisma.$transaction(
         async (tx) => {
+          // Orden de candados: primero las órdenes que se van a reemplazar y después los lugares (igual que
+          // `completeOrder`, que bloquea la orden y luego sus lugares). Al revés, un pago y un reemplazo simultáneos
+          // se interbloquean.
+          if (replaceable.size) {
+            await tx.$queryRaw`SELECT id FROM "Order" WHERE id IN (${Prisma.join([...replaceable].sort())}) ORDER BY id FOR UPDATE`;
+          }
           const created = await tx.order.create({
             data: {
               publicId,
@@ -952,9 +962,11 @@ export class OrdersService {
         });
       } catch (e) {
         // Sin venta creada en CentumPay no hubo cobro: la orden falla y suelta el inventario.
+        // Condicionado: si mientras tanto el mismo comprador reemplazó esta orden (CANCELLED), no se «revive» como
+        // FAILED, que admite reintento y emisión.
         await this.prisma.$transaction([
-          this.prisma.order.update({
-            where: { id: order.id },
+          this.prisma.order.updateMany({
+            where: { id: order.id, status: OrderStatus.PENDING },
             data: { status: OrderStatus.FAILED },
           }),
           this.prisma.paymentIntent.update({
@@ -1322,11 +1334,25 @@ export class OrdersService {
    * - Petición pública sin prueba (p. ej. solo conoce la llave): lo mínimo para saber en qué quedó, sin credencial.
    */
   private async replayResponse<T extends ReplayableOrder>(order: T, dto: ResumeRequest) {
+    // La llave repetida devuelve la orden de entonces: si el comprador acaba de aprobar un total menor, no se le
+    // deja seguir con ella sin que lo confirme (ver order-total.ts). Para cambiarla, llave nueva (reemplaza la vieja).
+    if (
+      order.status === OrderStatus.PENDING &&
+      totalExceedsExpected(roundMoney(Number(order.totalAmount)), dto.expectedTotal)
+    ) {
+      throw orderTotalChanged(
+        roundMoney(dto.expectedTotal!),
+        roundMoney(Number(order.totalAmount)),
+        String(order.currency)
+      );
+    }
     if (!dto.untrustedRequest) return withoutAccessHashes(order);
     const resumed = await this.resumeForBuyer(order, dto);
-    if (resumed) return resumed;
-    return {
-      id: order.id,
+    if (resumed) return { ...resumed, replayed: true };
+    // Sin prueba de dueño NO sale el `id` interno (junto con la llave serviría para tocar otras rutas de pago): solo
+    // el folio público. El tipo conserva `id` porque el llamador interno (taquilla) siempre recibe la fila completa
+    // y nunca llega aquí; esta rama solo responde a `untrustedRequest`.
+    const minimal = {
       publicId: order.publicId,
       status: order.status,
       totalAmount: order.totalAmount,
@@ -1337,13 +1363,21 @@ export class OrdersService {
       expiresAt: order.expiresAt,
       replayed: true,
     };
+    return minimal as typeof minimal & Pick<T, 'id'>;
   }
 
   /**
    * ¿Quien pide es el dueño? Cuenta (la de la orden o la del mismo correo), o sesión de invitado firmada que apartó
    * estos lugares MÁS el mismo correo. Conocer la llave de idempotencia, los ids de los lugares o el correo no basta.
    */
-  private async isSameBuyer(order: ReplayableOrder, holdIds: string[], dto: ResumeRequest) {
+  private async isSameBuyer(
+    order: ReplayableOrder,
+    holdIds: string[],
+    dto: ResumeRequest,
+    // Para entregar credenciales se exige también el mismo correo; para reemplazar la propia orden basta la sesión
+    // firmada que tiene TODOS los lugares (corregir un correo mal escrito no debe dejar al comprador atrapado).
+    opts: { requireEmail: boolean } = { requireEmail: true }
+  ) {
     if (dto.actorUserId) {
       try {
         await this.assertOrderAccess(order, { userId: dto.actorUserId });
@@ -1353,7 +1387,9 @@ export class OrdersService {
       }
     }
     if (!dto.guestSessionId || !holdIds.length) return false;
-    if (normalizeEmail(dto.buyerEmail) !== normalizeEmail(order.buyerEmail)) return false;
+    if (opts.requireEmail && normalizeEmail(dto.buyerEmail) !== normalizeEmail(order.buyerEmail)) {
+      return false;
+    }
     const holds = await this.prisma.seatHold.findMany({
       where: { id: { in: holdIds } },
       select: { id: true, sessionId: true },
@@ -1412,12 +1448,18 @@ export class OrdersService {
       status: PaymentStatus;
       externalId: string | null;
       metadata: unknown;
+      createdAt: Date;
     }>
   ) {
     if (order.paymentId) return true;
     return intents.some((i) => {
       if (i.status === PaymentStatus.COMPLETED) return true;
-      if (i.status !== PaymentStatus.PENDING || i.provider !== PaymentGateway.BANORTE) return false;
+      if (i.status !== PaymentStatus.PENDING) return false;
+      // Un intent recién creado sin `externalId` NO es «sin empezar»: la llamada a la pasarela puede estar en curso
+      // (CentumPay tarda hasta 15 s y reintenta) y el comprador aún recibirá su enlace o referencia. Solo pasado el
+      // plazo se considera que esa llamada nunca llegó a hacerse.
+      if (!i.externalId) return Date.now() - i.createdAt.getTime() < STARTING_GRACE_MS;
+      if (i.provider !== PaymentGateway.BANORTE) return false;
       const meta = (i.metadata as { reference?: unknown; redirectUrl?: unknown } | null) ?? {};
       return Boolean(meta.reference || meta.redirectUrl || i.externalId);
     });
@@ -1450,7 +1492,11 @@ export class OrdersService {
       const intents = await this.prisma.paymentIntent.findMany({ where: { orderId: rival.id } });
       if (this.paymentStartedInDb(rival, intents)) continue;
       const rivalHolds = holdIdsOfIntents([...intents].sort((a, b) => +b.createdAt - +a.createdAt));
-      if (!(await this.isSameBuyer(rival, [...new Set([...holdIds, ...rivalHolds])], dto)))
+      if (
+        !(await this.isSameBuyer(rival, [...new Set([...holdIds, ...rivalHolds])], dto, {
+          requireEmail: false,
+        }))
+      )
         continue;
       if (!(await this.centumNotPaid(intents))) continue;
       verified.add(rival.id);
@@ -1502,8 +1548,9 @@ export class OrdersService {
     verified: Set<string>,
     replacedBy: { id: string; publicId: string }
   ) {
+    // Las filas de estas órdenes ya están bloqueadas desde el inicio de la transacción (antes que los lugares: mismo orden
+    // que `completeOrder`, para no interbloquear con un pago que llega a la vez).
     if (!liveIds.every((id) => verified.has(id))) return false;
-    await tx.$queryRaw`SELECT id FROM "Order" WHERE id IN (${Prisma.join(liveIds)}) ORDER BY id FOR UPDATE`;
     const orders = await tx.order.findMany({ where: { id: { in: liveIds } } });
     const intents = await tx.paymentIntent.findMany({ where: { orderId: { in: liveIds } } });
     for (const o of orders) {
@@ -1521,6 +1568,20 @@ export class OrdersService {
       data: { status: OrderStatus.CANCELLED },
     });
     if (cancelled.count !== liveIds.length) return false;
+    // Marca las ventas viejas: la conciliación de CentumPay las sigue buscando más allá de su ventana normal, porque un
+    // pago a una orden reemplazada es dinero a devolver y no puede quedar sin verse (payment.service reconcileCentumPay).
+    for (const i of intents) {
+      if (i.status !== PaymentStatus.PENDING) continue;
+      await tx.paymentIntent.update({
+        where: { id: i.id },
+        data: {
+          metadata: {
+            ...((i.metadata as Record<string, unknown> | null) ?? {}),
+            replacedByOrderId: replacedBy.id,
+          },
+        },
+      });
+    }
     for (const o of orders) {
       await tx.auditEvent.create({
         data: {
@@ -1557,6 +1618,8 @@ export class OrdersService {
       expiresAt: resumed.expiresAt,
       accessToken: resumed.accessToken,
       deviceToken: resumed.deviceToken,
+      totalAmount: resumed.totalAmount,
+      currency: resumed.currency,
       ...(resumed.paymentAction ? { paymentAction: resumed.paymentAction } : {}),
     });
   }
@@ -2068,20 +2131,27 @@ export class OrdersService {
    */
   async mintShareLink(orderId: string): Promise<{ shareUrl: string; accessToken: string }> {
     const token = randomBytes(32).toString('base64url');
-    const previous = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      select: { publicId: true, accessTokenHash: true },
-    });
-    if (!previous) throw new NotFoundException('Order not found');
-    await this.prisma.order.update({
-      where: { id: orderId },
-      data: {
-        accessTokenHash: this.hashToken(token),
-        accessTokenAt: new Date(),
-        accessTokenPrevHash: previous.accessTokenHash ?? null,
-      },
-    });
-    return { shareUrl: orderShareUrl(previous.publicId, token), accessToken: token };
+    // Compare-and-swap: dos rotaciones a la vez (dos repeticiones de la misma llave, un 409 y una repetición) leían el
+    // mismo hash anterior y la segunda dejaba muerto el token que la primera ya había entregado.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const previous = await this.prisma.order.findUnique({
+        where: { id: orderId },
+        select: { publicId: true, accessTokenHash: true },
+      });
+      if (!previous) throw new NotFoundException('Order not found');
+      const swapped = await this.prisma.order.updateMany({
+        where: { id: orderId, accessTokenHash: previous.accessTokenHash ?? null },
+        data: {
+          accessTokenHash: this.hashToken(token),
+          accessTokenAt: new Date(),
+          accessTokenPrevHash: previous.accessTokenHash ?? null,
+        },
+      });
+      if (swapped.count === 1) {
+        return { shareUrl: orderShareUrl(previous.publicId, token), accessToken: token };
+      }
+    }
+    throw new ConflictException('No se pudo renovar el enlace de la orden; intenta de nuevo.');
   }
 
   /**

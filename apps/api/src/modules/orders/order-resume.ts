@@ -71,11 +71,16 @@ export function paymentActionFromIntent(intent: {
     return undefined;
   }
   const meta = (intent.metadata as Record<string, unknown> | null) ?? {};
+  const redirectUrl = typeof meta.redirectUrl === 'string' ? meta.redirectUrl : undefined;
+  const reference = typeof meta.reference === 'string' ? meta.reference : undefined;
+  // Mientras la pasarela aún no entrega ni enlace ni referencia (la primera petición sigue en la red) no hay con qué
+  // continuar: un `paymentAction` vacío dejaría al cliente esperando algo que no existe.
+  if (!redirectUrl && !reference) return undefined;
   return {
     gateway: intent.provider,
     intentId: typeof meta.intentId === 'string' ? meta.intentId : undefined,
-    redirectUrl: typeof meta.redirectUrl === 'string' ? meta.redirectUrl : undefined,
-    reference: typeof meta.reference === 'string' ? meta.reference : undefined,
+    redirectUrl,
+    reference,
     metadata: Object.fromEntries(
       Object.entries(meta).filter(([k]) => !INTERNAL_INTENT_KEYS.has(k))
     ),

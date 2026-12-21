@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { initDefaultProviders } from '@boletera/payments';
 import { PaymentService } from '../payment/payment.service';
 import { OrdersService } from './orders.service';
+import { runHoldClaimBackfill, type BackfillPrisma } from './hold-claim-backfill';
 
 /**
  * Dos órdenes, mismos apartados (21-12-2026). Contra Postgres de verdad: la carrera solo existe con dos conexiones.
@@ -73,7 +74,8 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       await prisma.organization.delete({ where: { id } });
     }
     await prisma.$disconnect();
-  });
+    // Una organización por prueba y borrado una por una: con decenas de pruebas pasa de los 5 s por omisión.
+  }, 180_000);
 
   /** Evento de admisión general con `n` lugares ya apartados (hold ACTIVE + boleto HELD, 1 a 1). */
   async function seed(n: number, opts: { guestSession?: string; quoted?: boolean } = {}) {
@@ -214,6 +216,17 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
     return { service, audit, createIntent, capture, gateways };
   }
 
+  /** `PaymentService` real sobre la misma base: el que recibe el aviso de pago y emite o manda a devolución. */
+  const makePayments = (gateways: unknown) =>
+    new PaymentService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      { log: jest.fn(async () => undefined) } as never,
+      undefined,
+      gateways as never
+    );
+
   /** Respuesta de creación tal como la ve el cliente. */
   type Created = {
     id: string;
@@ -353,6 +366,60 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
     expect(hold.orderId).toBe(second.id);
   });
 
+  it('un cobro aprobado DESPUÉS a una orden FAILED cuyos lugares ya tomó otra orden: no se los quita, queda a devolver', async () => {
+    const s = await seed(1);
+    const { service, gateways } = makeService();
+    const first = await create(service, online(s, key('k-late-failed-1')));
+    await prisma.order.update({ where: { id: first.id }, data: { status: 'FAILED' } });
+    const second = await create(service, online(s, key('k-late-failed-2')));
+
+    // La venta de la primera (que se vio rechazada) llega aprobada.
+    const err = await makePayments(gateways)
+      .completeOrder(first.id, `ci-${first.id}`, { amount: 117.4, currency: 'MXN' })
+      .catch((e) => e);
+    expect(err).toMatchObject({ status: 409 });
+
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: first.id } })).status).toBe(
+      'PENDING_REFUND'
+    );
+    const trail = await prisma.auditEvent.findFirst({
+      where: { action: 'payment.late_settlement', entityId: first.id },
+    });
+    expect(trail?.metadata).toMatchObject({ takenByOrderPublicId: second.publicId });
+    // La segunda sigue viva, con sus lugares, y no se emitió nada.
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: second.id } })).status).toBe(
+      'PENDING'
+    );
+    const hold = await prisma.seatHold.findUniqueOrThrow({ where: { id: s.holdIds[0] } });
+    expect(hold).toMatchObject({ status: 'ACTIVE', orderId: second.id });
+    expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } })).toBe(0);
+  });
+
+  it('una orden abierta ANTES del despliegue (lugares sin reclamar): el script de relleno los reclama y la segunda orden recibe 409', async () => {
+    const s = await seed(2);
+    const { service } = makeService();
+    const first = await create(service, online(s, key('k-backfill-1')));
+    // Como si la orden la hubiera creado el código viejo: nadie marcó los lugares.
+    await prisma.seatHold.updateMany({ where: { id: { in: s.holdIds } }, data: { orderId: null } });
+
+    const dry = await runHoldClaimBackfill(prisma as unknown as BackfillPrisma, { apply: false });
+    expect(dry.dryRun).toBe(true);
+    expect(dry.rows.find((r) => r.orderPublicId === first.publicId)?.holdIds.sort()).toEqual(
+      [...s.holdIds].sort()
+    );
+    expect(
+      (await prisma.seatHold.findMany({ where: { id: { in: s.holdIds } } })).map((h) => h.orderId)
+    ).toEqual([null, null]);
+
+    await runHoldClaimBackfill(prisma as unknown as BackfillPrisma, { apply: true });
+    expect(
+      (await prisma.seatHold.findMany({ where: { id: { in: s.holdIds } } })).map((h) => h.orderId)
+    ).toEqual([first.id, first.id]);
+
+    const err = await create(service, online(s, key('k-backfill-2'))).catch((e) => e);
+    expect(holdsCode(err)).toBe('HOLDS_IN_ANOTHER_ORDER');
+  });
+
   it('orden CANCELLED o vencida: sus holds, si siguen vivos, se pueden reclamar de nuevo', async () => {
     const s = await seed(1);
     const { service } = makeService();
@@ -380,7 +447,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
     const { service, createIntent } = makeService();
     const first = await create(service, online(s, key('k-same')));
     const again = await create(service, online(s, key('k-same')));
-    expect(again.id).toBe(first.id);
+    expect(again.publicId).toBe(first.publicId);
     expect(createIntent).toHaveBeenCalledTimes(1);
     expect(await prisma.order.count({ where: { eventId: s.event.id } })).toBe(1);
   });
@@ -427,7 +494,9 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
 
       // Quien solo conoce la llave (y hasta los ids de los lugares y el correo) no es el dueño.
       const guesser = await create(service, online(s, key('k-rep-1')));
-      expect(guesser).toMatchObject({ id: first.id, publicId: first.publicId, replayed: true });
+      expect(guesser).toMatchObject({ publicId: first.publicId, replayed: true });
+      // Ni el id interno: junto con la llave abriría otras rutas de pago.
+      expect(guesser.id).toBeUndefined();
       expect(guesser.accessToken).toBeUndefined();
       expect(guesser.deviceToken).toBeUndefined();
       expect(guesser.paymentAction).toBeUndefined();
@@ -465,6 +534,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       expect(again.accessToken).toBeTruthy();
       expect(again.accessToken).not.toBe(first.accessToken);
       expect(again.deviceToken).toBeTruthy();
+      expect(again.replayed).toBe(true);
       expect(again.paymentAction).toMatchObject({ gateway: 'CENTUMPAY' });
       expect(again.paymentAction?.redirectUrl).toContain('pay.centum.test');
       expect(again.accessTokenHash).toBeUndefined();
@@ -504,7 +574,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       const first = await create(service, online(s, key('k-rep-5'), owner(s)));
       await prisma.order.update({ where: { id: first.id }, data: { status: 'FAILED' } });
       const again = await create(service, online(s, key('k-rep-5'), owner(s)));
-      expect(again).toMatchObject({ id: first.id, status: 'FAILED', replayed: true });
+      expect(again).toMatchObject({ publicId: first.publicId, status: 'FAILED', replayed: true });
       expect(again.accessToken).toBeUndefined();
     });
 
@@ -537,7 +607,12 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
         ).catch((e) => e);
         expect(holdsCode(mine)).toBe('HOLDS_IN_ANOTHER_ORDER');
         const body = mine.getResponse() as { resume?: Created };
-        expect(body.resume).toMatchObject({ publicId: first.publicId, status: 'PENDING' });
+        expect(body.resume).toMatchObject({
+          publicId: first.publicId,
+          status: 'PENDING',
+          currency: 'MXN',
+        });
+        expect(Number(body.resume?.totalAmount)).toBe(117.4);
         expect(body.resume?.accessToken).toBeTruthy();
         expect(body.resume?.deviceToken).toBeTruthy();
         // La referencia ya entregada sigue siendo la misma: no hay segundo cobro.
@@ -674,7 +749,8 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
         { guestSessionId: 'sess-de-otro', ...buyer(s.event.id) },
         {},
         { actorUserId: other.id, userId: other.id, buyerEmail: other.email },
-        { guestSessionId: SESSION, buyerEmail: `otro@${TAG}.test` },
+        // Ojo: la sesión firmada que apartó los lugares con OTRO correo SÍ reemplaza (corregir un correo mal escrito);
+        // por eso ese caso no está aquí sino en «corregir un correo mal escrito no atrapa al dueño».
       ]) {
         const err = await create(service, online(s, key(`k-rem-aj-${Math.random()}`), extra)).catch(
           (e) => e
@@ -726,9 +802,14 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
           online(s, key('k-rem-spei0-1'), { paymentMethod: 'SPEI', ...owner(s) })
         );
         // Como si la llamada a Banorte hubiera caído antes de guardar la referencia.
+        // Pasado el plazo de gracia: antes de eso podría seguir en la red y NO se reemplaza (prueba aparte).
         await prisma.paymentIntent.updateMany({
           where: { orderId: first.id },
-          data: { externalId: null, metadata: { holdIds: s.holdIds } },
+          data: {
+            externalId: null,
+            metadata: { holdIds: s.holdIds },
+            createdAt: new Date(Date.now() - 10 * 60_000),
+          },
         });
         const second = await create(
           service,
@@ -745,7 +826,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
 
     it('dos pestañas del mismo dueño a la vez: nacen una sola orden viva, nunca dos cobros', async () => {
       const s = await seed(1, { guestSession: SESSION });
-      const { service } = makeService();
+      const { service, createIntent } = makeService();
       await create(service, online(s, key('k-rem-par-0'), owner(s)));
       const results = await Promise.allSettled([
         create(service, online(s, key('k-rem-par-1'), owner(s))),
@@ -754,6 +835,102 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const live = await prisma.order.count({ where: { eventId: s.event.id, status: 'PENDING' } });
       expect(live).toBe(1);
+      // Ventas abiertas en la pasarela: la primera orden y la ganadora. La perdedora nunca llegó a cobrar.
+      expect(createIntent).toHaveBeenCalledTimes(2);
+    });
+
+    it('un pago que llega a la vez que el reemplazo: o gana el pago (no se reemplaza) o gana el reemplazo (a devolver); nunca las dos', async () => {
+      for (let round = 0; round < 3; round += 1) {
+        const s = await seed(1, { guestSession: SESSION });
+        const { service, gateways } = makeService();
+        const first = await create(service, online(s, key(`k-rem-pay-${round}-1`), owner(s)));
+
+        const [replacing, paying] = await Promise.allSettled([
+          create(service, online(s, key(`k-rem-pay-${round}-2`), owner(s))),
+          makePayments(gateways).completeOrder(first.id, `ci-${first.id}`, {
+            amount: 117.4,
+            currency: 'MXN',
+          }),
+        ]);
+        const a = await prisma.order.findUniqueOrThrow({ where: { id: first.id } });
+        const sold = await prisma.ticket.count({ where: { eventId: s.event.id, status: 'SOLD' } });
+        const live = await prisma.order.count({
+          where: { eventId: s.event.id, status: 'PENDING' },
+        });
+        if (a.status === 'COMPLETED') {
+          // Ganó el pago: hay boleto emitido y NINGUNA orden nueva con esos lugares.
+          expect(paying.status).toBe('fulfilled');
+          expect(replacing.status).toBe('rejected');
+          expect(sold).toBe(1);
+          expect(live).toBe(0);
+        } else {
+          // Ganó el reemplazo: la vieja queda a devolver, la nueva viva y sin boletos emitidos.
+          expect(a.status).toBe('PENDING_REFUND');
+          expect(paying.status).toBe('rejected');
+          expect(replacing.status).toBe('fulfilled');
+          expect(sold).toBe(0);
+          expect(live).toBe(1);
+        }
+      }
+    });
+
+    it('la llamada a la pasarela de la primera sigue en curso (sin externalId, recién creada): NO se reemplaza', async () => {
+      const env = { ...process.env };
+      process.env.PAYMENTS_DEMO = '1';
+      try {
+        const s = await seed(1, { guestSession: SESSION });
+        const { service, gateways } = makeService();
+        gateways.accountForSale = jest.fn(async () => null as never);
+        const first = await create(
+          service,
+          online(s, key('k-rem-start-1'), { paymentMethod: 'SPEI', ...owner(s) })
+        );
+        await prisma.paymentIntent.updateMany({
+          where: { orderId: first.id },
+          data: { externalId: null, metadata: { holdIds: s.holdIds } },
+        });
+        const err = await create(
+          service,
+          online(s, key('k-rem-start-2'), { paymentMethod: 'SPEI', ...owner(s) })
+        ).catch((e) => e);
+        expect(holdsCode(err)).toBe('HOLDS_IN_ANOTHER_ORDER');
+        // Sin referencia ni enlace todavía: no hay `paymentAction` vacío que confunda al cliente.
+        const resume = (err.getResponse() as { resume?: Created }).resume;
+        expect(resume?.publicId).toBe(first.publicId);
+        expect(resume?.paymentAction).toBeUndefined();
+        expect((await prisma.order.findUniqueOrThrow({ where: { id: first.id } })).status).toBe(
+          'PENDING'
+        );
+      } finally {
+        process.env = env;
+      }
+    });
+
+    it('corregir un correo mal escrito no atrapa al dueño: la sesión firmada con todos los lugares basta para reemplazar', async () => {
+      const s = await seed(1, { guestSession: SESSION });
+      const { service } = makeService();
+      const first = await create(service, online(s, key('k-rem-mail-1'), owner(s)));
+      const second = await create(
+        service,
+        online(s, key('k-rem-mail-2'), {
+          guestSessionId: SESSION,
+          buyerName: 'Ana Pérez',
+          buyerEmail: `corregido-${s.event.id}@${TAG}.test`,
+        })
+      );
+      expect(second.id).not.toBe(first.id);
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: first.id } })).status).toBe(
+        'CANCELLED'
+      );
+    });
+
+    it('el intent de la orden reemplazada queda marcado para que la conciliación lo siga buscando', async () => {
+      const s = await seed(1, { guestSession: SESSION });
+      const { service } = makeService();
+      const first = await create(service, online(s, key('k-rem-mark-1'), owner(s)));
+      const second = await create(service, online(s, key('k-rem-mark-2'), owner(s)));
+      const intent = await prisma.paymentIntent.findFirstOrThrow({ where: { orderId: first.id } });
+      expect(intent.metadata).toMatchObject({ replacedByOrderId: second.id });
     });
   });
   // ---------------------------------------------------------------------------------------------------------------
@@ -811,6 +988,34 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       );
       const row = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
       expect(Number(row.totalAmount)).toBe(234.8);
+    });
+
+    it('repetir la llave con un total aprobado MENOR al de la orden abierta: 409 con el total, sin credenciales', async () => {
+      const s = await seed(2, { quoted: false, guestSession: 'sess-total' });
+      const { service } = makeService();
+      const owner = { guestSessionId: 'sess-total', ...buyer(s.event.id) };
+      const first = await create(
+        service,
+        online(s, key('k-tot-rep-1'), { installments: 3, expectedTotal: 274.8, ...owner })
+      );
+      expect(first.status).toBe('PENDING');
+
+      // El comprador cambió de idea y la pantalla ahora aprobó 234.80: no se le deja seguir con la orden de 274.80.
+      const err = await create(
+        service,
+        online(s, key('k-tot-rep-1'), { installments: 3, expectedTotal: 234.8, ...owner })
+      ).catch((e) => e);
+      expect(totalCode(err)).toBe('ORDER_TOTAL_CHANGED');
+      expect(err.getResponse()).toMatchObject({ expectedTotal: 234.8, total: 274.8 });
+      expect(JSON.stringify(err.getResponse())).not.toContain('accessToken');
+
+      // Con el total aprobado correcto, sigue como siempre.
+      const again = await create(
+        service,
+        online(s, key('k-tot-rep-1'), { installments: 3, expectedTotal: 274.8, ...owner })
+      );
+      expect(again.id).toBe(first.id);
+      expect(again.replayed).toBe(true);
     });
 
     it('un total menor que el aprobado no pide confirmación: nunca paga más', async () => {
