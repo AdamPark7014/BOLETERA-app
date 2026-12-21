@@ -624,6 +624,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 CheckoutScreen(
                     eventTitle = chk.eventTitle,
                     eventDetail = chk.eventDetail,
+                    eventoInicio = chk.eventoInicio,
+                    eventoLugar = chk.eventoLugar,
                     seatSummary = chk.seatSummary,
                     estimatedTotal = chk.estimatedTotal,
                     expiresAt = chk.expiresAt,
@@ -754,6 +756,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         onAcercaDe = { nav.navigate("acerca") },
                         onSalir = vm::salir,
                         onEliminar = { pasoEliminar = 1 },
+                        // «Siguiendo»: tocar un evento abre su ficha (recibe el slug).
+                        onAbrirEvento = { nav.navigate("evento/${Uri.encode(it)}") },
                         // Una cuenta del equipo que entró a Comprador ve aquí la vuelta a su trabajo; solo los modos
                         // a los que de verdad puede entrar (`perfilesDisponibles`). Sin «Eliminar mi cuenta» si es del equipo.
                         perfilesDeTrabajo = perfilesDisponibles(vm.session.userRole()).filter { it != Perfil.COMPRADOR },
@@ -1060,6 +1064,9 @@ data class CheckoutState(
     val eventTitle: String = "",
     /** «Sáb 20 dic · 8:30 p. m. · Arena CDMX» para el resumen del pago. */
     val eventDetail: String = "",
+    /** Cuándo es el evento (ISO) y el recinto: con ellos la confirmación del pago ofrece «Añadir al calendario». */
+    val eventoInicio: String? = null,
+    val eventoLugar: String = "",
     val offerId: String? = null,
     val holdIds: List<String> = emptyList(),
     val seatSummary: String = "",
@@ -2061,6 +2068,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     eventId = event.id,
                     eventTitle = event.title,
                     eventDetail = listOf(diaYHora(event.startsAt), event.venueName.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "),
+                    eventoInicio = event.startsAt,
+                    eventoLugar = event.venueName.orEmpty(),
                     offerId = offer.id,
                     holdIds = hold.holdIds,
                     seatSummary = hold.resumen(),
