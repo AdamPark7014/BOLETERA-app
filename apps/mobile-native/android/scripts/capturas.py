@@ -171,16 +171,25 @@ def comprador(p: Pantalla) -> None:
     rec = lambda: volver_al_inicio(p, "comprador")  # noqa: E731
     entrar(p, "comprador", entrada_capturas=True)
     pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
-    p.esperar(["desde $", "Ver boletos"], t=60)
+    p.esperar(["desde $", "Ver boletos", "Abrir QR", "Tu próximo evento"], t=60)
     time.sleep(3)  # carteles
 
     with Paso(p, "inicio", rec):
         p.captura("inicio-arriba", ["Buscar eventos", "Todas las ciudades"], t=30)
+        # Inicio con boleto (v4, pantalla 47): solo sale si la cuenta tiene un próximo boleto; «Abrir QR» va directo al QR.
+        p.volcar()
+        if p.hay(["Abrir QR"]):
+            p.captura("inicio-con-boleto", ["Tu próximo evento", "Abrir QR"], t=10)
         p.bajar(0.5)
         p.captura("inicio-medio", ["Ver todo", "desde $", "Esta semana"], t=15)
         p.al_final()
         p.captura("inicio-abajo", ["Ver todo", "desde $", "Próximos eventos", "Más para ti"], t=15)
         p.al_inicio()
+        p.volcar()
+        if p.tocar_si_hay("Abrir QR", ymin=0.1, ymax=0.9):
+            p.captura("inicio-abrir-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
+            p.atras()
+            time.sleep(1)
 
     with Paso(p, "buscar", rec):
         pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=20)
@@ -250,6 +259,10 @@ def comprador(p: Pantalla) -> None:
     with Paso(p, "plano", lambda: (p.atras(), p.atras())):
         if not p.tocar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15):
             raise RuntimeError("no encontré cómo abrir el mapa")
+        # La ficha abre el recinto en 3D por omisión (si lo tiene): el plano se pide con el segmento «Plano».
+        p.volcar()
+        p.tocar_si_hay("Plano", exacto=True, ymax=0.6)
+        time.sleep(1.5)
         p.captura("plano-2d", ["Acercar el mapa", "Mapa del recinto"], t=60, extra_espera=2)
         # zonas
         if p.tocar("Ver todas las zonas", t=8):
