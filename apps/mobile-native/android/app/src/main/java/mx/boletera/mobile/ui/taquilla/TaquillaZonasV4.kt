@@ -331,11 +331,11 @@ internal fun TarjetaDeZonaGrande(
 }
 
 /** Alto de la banda con el arte del evento en la tarjeta alta de zona. */
-private val ALTO_ARTE_ZONA = 150.dp
+private val ALTO_ARTE_ZONA = 176.dp
 
 /**
  * El arte del evento arriba de la tarjeta de zona, con un fundido hacia el fondo de la tarjeta para que el nombre y el precio
- * se lean sin una raya dura. Mientras llega la imagen (o si no llega) queda un lavado del color de la zona, nunca un hueco.
+ * se lean sin una raya dura, y un velo del color de la zona. Mientras llega la imagen (o si no llega) queda un lavado del color de la zona, nunca un hueco.
  * Es decorativa: el nombre de la zona ya lo lee la tarjeta.
  */
 @Composable
@@ -357,6 +357,8 @@ private fun ArteDeLaZona(url: String?, color: Color, fondo: Color) {
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        // Un velo del color de la zona: con el mismo arte en dos tarjetas, cada una se distingue por su color.
+        Box(Modifier.fillMaxSize().background(color.copy(alpha = 0.22f)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to fondo)))
     }
 }
