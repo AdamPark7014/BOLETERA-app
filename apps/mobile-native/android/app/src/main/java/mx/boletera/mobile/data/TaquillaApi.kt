@@ -307,7 +307,24 @@ data class PosVentaReciente(
     val partes: List<Pair<String, Double>> = emptyList(),
     /** Correo real del comprador (`buyerEmail`); null si la venta se hizo sin correo o el API es anterior. */
     val correo: String? = null,
+    /**
+     * Zonas de la venta (`zones` del API, 21-12-2026): nombre y boletos, la de más boletos primero. Vacío si el API es anterior o la
+     * venta no trae nombre: la fila se ve como siempre («2 boletos»).
+     */
+    val zonas: List<Pair<String, Int>> = emptyList(),
 )
+
+/**
+ * Título de una venta del Corte (diseño 54): «2 × Platea baja» con una sola zona. Con varias zonas queda «3 boletos» y los nombres van en
+ * el detalle ([zonasDeVenta]); sin zonas, «2 boletos» como siempre.
+ */
+fun tituloDeVentaReciente(v: PosVentaReciente): String {
+    val una = v.zonas.singleOrNull()
+    return if (una != null) "${una.second} × ${una.first}" else "${v.boletos} ${if (v.boletos == 1) "boleto" else "boletos"}"
+}
+
+/** Las zonas de una venta de varias zonas («Platea baja + Luneta») para el detalle de la fila; null si no hay o es una sola. */
+fun zonasDeVenta(v: PosVentaReciente): String? = if (v.zonas.size >= 2) v.zonas.joinToString(" + ") { it.first } else null
 
 data class PosResumen(
     val transacciones: Int,
@@ -516,9 +533,24 @@ internal fun parsePosResumen(raw: String): PosResumen {
                         if (monto > 0) p.optString("method").uppercase() to monto else null
                     }
                 } ?: emptyList(),
+                zonas = parseZonasDeVenta(v),
             )
         },
     )
+}
+
+/** `zones` de una venta reciente (`[{ name, quantity }]`); sin ese arreglo, `zoneName` si es una sola zona. Vacío si no hay nombre. */
+internal fun parseZonasDeVenta(v: JSONObject): List<Pair<String, Int>> {
+    val arr = v.optJSONArray("zones")
+    if (arr != null) {
+        return (0 until arr.length()).mapNotNull { i ->
+            val z = arr.optJSONObject(i) ?: return@mapNotNull null
+            val nombre = z.optStringOrNull("name")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            nombre to z.optInt("quantity", 0)
+        }
+    }
+    val nombre = v.optStringOrNull("zoneName")?.trim()?.takeIf { it.isNotEmpty() && !it.contains(" + ") } ?: return emptyList()
+    return listOf(nombre to v.optInt("quantity", 0))
 }
 
 internal fun parsePosCierre(raw: String): PosCierre {

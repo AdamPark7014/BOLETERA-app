@@ -52,7 +52,14 @@ fun ColumnScope.ExtraDePerfilEquipo(
         ) {
             Texto(titulo, tamano = 18.sp, peso = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            cifras.forEach { (etiqueta, valor) -> FilaMonto(etiqueta, valor) }
+            // Una cifra sin valor es una nota («Aún no escaneas en esta sesión»): una línea suave, sin columna de cifras vacía.
+            cifras.forEach { (etiqueta, valor) ->
+                if (valor.isEmpty()) {
+                    Texto(etiqueta, color = piel.tintaSuave, tamano = 16.sp, modifier = Modifier.padding(vertical = 6.dp))
+                } else {
+                    FilaMonto(etiqueta, valor)
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
     }

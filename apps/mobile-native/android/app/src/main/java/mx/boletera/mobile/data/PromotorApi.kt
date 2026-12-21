@@ -71,6 +71,80 @@ fun ritmoPromotor(r: ResumenEvento, ahora: Long): RitmoPromotor {
     return RitmoPromotor(porDia[hoy]?.boletos ?: 0, porDia[ayer]?.boletos ?: 0, promedio, dias)
 }
 
+/** Cómo va hoy contra lo esperado a esta hora. */
+enum class EstadoDeRitmo(val etiqueta: String) {
+    ADELANTADO("Adelantado"),
+    EN_RITMO("En ritmo"),
+    ATRASADO("Atrasado"),
+}
+
+/**
+ * La curva de «Ritmo de venta» (diseño 55): boletos acumulados de HOY hora por hora (`real`, de las 0 a la hora actual) contra lo
+ * esperado (`esperado`, las 24 horas): el promedio por hora de los 7 días anteriores, acumulado. Los días sin venta cuentan cero,
+ * igual que «Promedio de los últimos 7 días». `estado` compara hasta la última hora COMPLETA (la actual va a medias); null si todavía
+ * no hay un esperado con qué comparar (menos de un boleto) o si es la primera hora del día.
+ */
+data class CurvaDeRitmo(
+    val horaActual: Int,
+    /** Acumulado de hoy: `real[h]` = boletos vendidos de las 0:00 al final de la hora `h`; tamaño `horaActual + 1`. */
+    val real: List<Int>,
+    /** Acumulado esperado, 24 valores. */
+    val esperado: List<Double>,
+    val estado: EstadoDeRitmo?,
+)
+
+private const val DIAS_DE_REFERENCIA = 7
+private const val MARGEN_DE_RITMO = 0.10
+
+/** null si no hay nada que dibujar: ni ventas hoy ni historial. */
+fun curvaDeRitmo(h: VentasPorHora?): CurvaDeRitmo? {
+    if (h == null) return null
+    val horaActual = h.horaActual.coerceIn(0, 23)
+    val previos = h.filas.filter { it.dia < h.hoy }
+    // Los 7 días anteriores más recientes; si el API mandara más, no se promedian de más.
+    val dias = previos.map { it.dia }.distinct().sortedDescending().take(DIAS_DE_REFERENCIA).toSet()
+    val porHoraEsperada = DoubleArray(24)
+    previos.filter { it.dia in dias }.forEach { porHoraEsperada[it.hora] += it.boletos.toDouble() }
+    val esperado = ArrayList<Double>(24)
+    var corrido = 0.0
+    for (i in 0 until 24) {
+        corrido += porHoraEsperada[i] / DIAS_DE_REFERENCIA
+        esperado += corrido
+    }
+    val hoyPorHora = IntArray(24)
+    h.filas.filter { it.dia == h.hoy && it.hora <= horaActual }.forEach { hoyPorHora[it.hora] += it.boletos }
+    val real = ArrayList<Int>(horaActual + 1)
+    var acumulado = 0
+    for (i in 0..horaActual) {
+        acumulado += hoyPorHora[i]
+        real += acumulado
+    }
+    if (real.last() == 0 && esperado.last() <= 0.0) return null
+
+    val estado = if (horaActual == 0) null else {
+        val k = horaActual - 1
+        val esperadoK = esperado[k]
+        if (esperadoK < 1.0) null else {
+            val razon = real[k] / esperadoK
+            when {
+                razon >= 1.0 + MARGEN_DE_RITMO -> EstadoDeRitmo.ADELANTADO
+                razon <= 1.0 - MARGEN_DE_RITMO -> EstadoDeRitmo.ATRASADO
+                else -> EstadoDeRitmo.EN_RITMO
+            }
+        }
+    }
+    return CurvaDeRitmo(horaActual, real, esperado, estado)
+}
+
+/** Lo que lee TalkBack de la curva: lo vendido hoy, lo esperado a esta hora y cómo va. */
+fun descripcionDeCurva(c: CurvaDeRitmo): String {
+    val llevas = c.real.last()
+    val esperado = Math.round(c.esperado[c.horaActual.coerceIn(0, 23)]).toInt()
+    return "Gráfica de boletos vendidos hoy, acumulados por hora: llevas ${FormatoEquipo.boletos(llevas)}; " +
+        "lo esperado a esta hora es ${FormatoEquipo.boletos(esperado)}." +
+        (c.estado?.let { " Vas ${it.etiqueta.lowercase()}." } ?: "")
+}
+
 /**
  * La frase de «Ritmo de venta» (PR-A4-08): la proyección no puede pasar de la fecha del evento. Para un evento de hoy decía
  * «lo que falta se vende en 90 días». Ahora: hoy → cuánto falta; si no alcanza antes del evento → cuántos quedarían sin

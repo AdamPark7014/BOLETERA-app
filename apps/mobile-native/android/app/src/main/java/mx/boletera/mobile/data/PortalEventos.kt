@@ -70,6 +70,15 @@ internal fun grupoDeZona(nombre: String): String {
 /** Ventas de un día (día de México, «2026-12-12»). */
 data class DiaVenta(val dia: String, val ordenes: Int, val boletos: Int, val ingreso: Double)
 
+/** Boletos e importe vendidos en una hora de México (una fila de `hourly.rows` del resumen del promotor). */
+data class HoraVenta(val dia: String, val hora: Int, val boletos: Int, val ingreso: Double)
+
+/**
+ * Las ventas por hora de México de hoy y los 7 días anteriores (`hourly` del resumen, 21-12-2026). `hoy` y `horaActual` son los del
+ * servidor en hora de México: la curva no depende de la zona del teléfono. Solo trae las horas con venta.
+ */
+data class VentasPorHora(val hoy: String, val horaActual: Int, val filas: List<HoraVenta>)
+
 /**
  * La puerta de un día (día de México, «2026-12-12»): cuántos entraron y cuántos salieron (`door` del resumen).
  * Solo lecturas válidas; el reingreso cuenta como entrada. «Adentro» es lo que queda: nunca baja de cero.
@@ -124,6 +133,8 @@ data class ResumenEvento(
     val interno: InternoEvento?,
     /** Entradas y salidas por día; vacío si no hubo lecturas (o si el API es de antes de que existiera). */
     val puerta: List<DiaPuerta> = emptyList(),
+    /** Ventas por hora para «Ritmo de venta»; null si el API es de antes de que existiera (la app se queda como siempre). */
+    val porHora: VentasPorHora? = null,
 ) {
     val lugar: String
         get() = listOfNotNull(sede, ciudad).filter { it.isNotBlank() }.joinToString(" · ")
@@ -224,7 +235,26 @@ internal fun parseResumen(raw: String): ResumenEvento {
             )
         },
         puerta = parsePuerta(o.optJSONArray("door")),
+        porHora = parseVentasPorHora(o.optJSONObject("hourly")),
     )
+}
+
+/** `hourly` del resumen del promotor. null si no viene o no trae el día y la hora de «ahora» (sin eso no hay curva de hoy). */
+internal fun parseVentasPorHora(o: JSONObject?): VentasPorHora? {
+    if (o == null) return null
+    val hoy = o.optStringOrNull("today") ?: return null
+    if (!o.has("hour")) return null
+    val hora = o.optInt("hour", -1)
+    if (hora !in 0..23) return null
+    val arr = o.optJSONArray("rows") ?: JSONArray()
+    val filas = (0 until arr.length()).mapNotNull { i ->
+        val f = arr.optJSONObject(i) ?: return@mapNotNull null
+        val dia = f.optStringOrNull("day") ?: return@mapNotNull null
+        val h = f.optInt("hour", -1)
+        if (h !in 0..23) return@mapNotNull null
+        HoraVenta(dia = dia.take(10), hora = h, boletos = f.optInt("tickets"), ingreso = f.optDouble("revenue", 0.0))
+    }
+    return VentasPorHora(hoy = hoy.take(10), horaActual = hora, filas = filas)
 }
 
 /** `door` del resumen: un renglón por día con lecturas, del más viejo al más nuevo (así lo manda el API). */

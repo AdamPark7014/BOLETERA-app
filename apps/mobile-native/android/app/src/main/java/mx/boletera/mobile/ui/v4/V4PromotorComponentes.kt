@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -148,5 +160,79 @@ fun V4BarrasPorDia(
                 )
             }
         }
+    }
+}
+
+/**
+ * La curva de «Ritmo de venta» (diseño 55): boletos acumulados de hoy (línea llena con su relleno y un punto en «ahora») contra lo
+ * esperado a esta hora (punteada). El eje va de las 0:00 a la hora actual, con un mínimo de 6 h para que de madrugada no sea un trazo de
+ * dos puntos; la escala cabe lo vendido y lo esperado hasta ahí. `real` trae un valor por hora hasta la actual; `esperado`, las 24.
+ * `fondo` es el de la tarjeta: rellena el punto de «ahora».
+ */
+@Composable
+fun V4CurvaDeRitmo(
+    real: List<Int>,
+    esperado: List<Double>,
+    color: Color,
+    fondo: Color,
+    descripcion: String,
+    modifier: Modifier = Modifier,
+    alto: Dp = 148.dp,
+) {
+    val c = LocalV4.current
+    val trazoEsperado = c.tx3
+    val base = c.line2
+    Canvas(modifier.fillMaxWidth().height(alto).clearAndSetSemantics { contentDescription = descripcion }) {
+        if (real.isEmpty()) return@Canvas
+        val horaActual = real.lastIndex
+        val xMax = maxOf(horaActual, 6)
+        val margen = 8.dp.toPx()
+        val ancho = size.width - margen * 2
+        val altoUtil = size.height - margen * 2
+        val yMax = maxOf(real.last().toDouble(), esperado.getOrElse(xMax) { 0.0 }, 1.0)
+        fun x(h: Int) = margen + ancho * (h.toFloat() / xMax)
+        fun y(v: Double) = margen + altoUtil * (1f - (v / yMax).toFloat())
+        val suelo = size.height - margen
+
+        drawLine(base, Offset(margen, suelo), Offset(size.width - margen, suelo), strokeWidth = 1.dp.toPx())
+
+        // Lo esperado, punteado, hasta el mismo borde que lo real.
+        val esperada = Path().apply { suave((0..xMax).map { Offset(x(it), y(esperado.getOrElse(it) { 0.0 })) }) }
+        drawPath(
+            esperada,
+            trazoEsperado,
+            style = Stroke(
+                width = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx())),
+            ),
+        )
+
+        // Lo real: relleno que se desvanece hacia abajo, la línea y el punto de «ahora».
+        val puntos = real.mapIndexed { i, v -> Offset(x(i), y(v.toDouble())) }
+        val area = Path().apply {
+            suave(puntos)
+            lineTo(puntos.last().x, suelo)
+            lineTo(puntos.first().x, suelo)
+            close()
+        }
+        drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.26f), color.copy(alpha = 0f)), startY = margen, endY = suelo))
+        val linea = Path().apply { suave(puntos) }
+        drawPath(linea, color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        val fin = puntos.last()
+        drawCircle(fondo, radius = 6.5.dp.toPx(), center = fin)
+        drawCircle(color, radius = 6.5.dp.toPx(), center = fin, style = Stroke(width = 3.dp.toPx()))
+    }
+}
+
+/** Une los puntos con tramos que salen y llegan en horizontal: una curva acumulada nunca baja ni se pasa de su valor. */
+private fun Path.suave(puntos: List<Offset>) {
+    if (puntos.isEmpty()) return
+    moveTo(puntos[0].x, puntos[0].y)
+    for (i in 1 until puntos.size) {
+        val a = puntos[i - 1]
+        val b = puntos[i]
+        val medio = (a.x + b.x) / 2f
+        cubicTo(medio, a.y, medio, b.y, b.x, b.y)
     }
 }

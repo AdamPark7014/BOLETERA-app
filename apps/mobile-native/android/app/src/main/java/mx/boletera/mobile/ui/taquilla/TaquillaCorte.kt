@@ -273,16 +273,19 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
 private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
     val c = LocalV4.current
     // Diseño 54: «2 boletos» arriba y «21:36 · Efectivo» debajo, con el ícono del método; el folio queda en una línea chica.
-    val titulo = "${v.boletos} ${if (v.boletos == 1) "boleto" else "boletos"}"
+    // Con la zona del API: «2 × Platea baja»; con varias, «3 boletos» y los nombres en el detalle; sin ella, como siempre.
+    val titulo = tituloDeVentaReciente(v)
+    val metodo = etiquetaDeMetodoDeVenta(v, vm.mixtoDe(v.orderId))
     val detalle = listOfNotNull(
+        zonasDeVenta(v),
         milisDeIso(v.creada)?.let { FormatoEquipo.horaMx24(it) },
-        etiquetaDeMetodoDeVenta(v, vm.mixtoDe(v.orderId)),
+        metodo,
         vm.referenciaDe(v.orderId)?.let { "ref. $it" },
     ).joinToString(" · ")
     val claveMetodo = when {
         v.cortesia -> "cortesia"
         v.metodo == "CARD" -> "tarjeta"
-        else -> if (detalle.contains("Mixto")) "mixto" else "efectivo"
+        else -> if (metodo?.contains("Mixto") == true) "mixto" else "efectivo"
     }
     // T3/T4: tocar una venta abre qué hacer con ella (reenviar sus boletos o anularla con el PIN del gerente).
     val alTocar = Modifier
@@ -302,7 +305,7 @@ private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
             mx.boletera.mobile.ui.v4.V4IconoModulo(claveMetodo, tam = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 1)
+                Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(detalle, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Folio(v.folio, Modifier.fillMaxWidth(), tamano = 13.sp, color = c.tx3, peso = FontWeight.Normal)
             }

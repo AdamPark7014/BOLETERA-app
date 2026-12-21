@@ -399,4 +399,15 @@ class CampoDeDemostracionSoloDebugTest {
         org.junit.Assert.assertTrue(i > 0)
         org.junit.Assert.assertTrue(vm.substring(i, minOf(vm.length, i + 400)).contains("BuildConfig.DEBUG"))
     }
+
+    @org.junit.Test fun sinNadaEscaneadoElPerfilDiceUnaSolaLinea() {
+        org.junit.Assert.assertTrue(sesionSinEscaneos(0, 0, 0, 0, 0))
+        // Cualquier cifra distinta de cero (también un aviso) devuelve las cifras de siempre.
+        org.junit.Assert.assertFalse(sesionSinEscaneos(1, 0, 0, 0, 0))
+        org.junit.Assert.assertFalse(sesionSinEscaneos(0, 1, 0, 0, 0))
+        org.junit.Assert.assertFalse(sesionSinEscaneos(0, 0, 1, 0, 0))
+        org.junit.Assert.assertFalse(sesionSinEscaneos(0, 0, 0, 1, 0))
+        org.junit.Assert.assertFalse(sesionSinEscaneos(0, 0, 0, 0, 1))
+        org.junit.Assert.assertEquals("Aún no escaneas en esta sesión", SESION_SIN_ESCANEOS)
+    }
 }

@@ -159,6 +159,13 @@ fun estadoDeSincronizacion(hayRed: Boolean, pendientes: Int, sincronizando: Bool
     else -> "Todo enviado"
 }
 
+/** Lo que dice el Perfil de la puerta cuando todavía no se escaneó nada en la sesión (en lugar de cuatro renglones en cero). */
+const val SESION_SIN_ESCANEOS = "Aún no escaneas en esta sesión"
+
+/** ¿Todas las cifras de la sesión valen cero? Boletos revisados, entradas, salidas, rechazos y avisos. */
+fun sesionSinEscaneos(escaneos: Int, entradas: Int, salidas: Int, rechazos: Int, avisos: Int): Boolean =
+    escaneos == 0 && entradas == 0 && salidas == 0 && rechazos == 0 && avisos == 0
+
 /**
  * Aforo «dentro» que se enseña: lo último que dijo el servidor más lo que se ha movido en este teléfono desde entonces.
  * Sin dato del servidor: lo que se recuerda; sin nada, null (se enseña «—»).

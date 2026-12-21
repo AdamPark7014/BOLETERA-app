@@ -258,14 +258,16 @@ internal fun TarjetaDeZonaGrande(
         Column(Modifier.fillMaxWidth()) {
             if (conArte) ArteDeLaZona(arte, color, fondo)
             Box(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .padding(vertical = if (compacta) 10.dp else 16.dp)
-                        .size(width = 6.dp, height = if (compacta) 80.dp else 170.dp)
-                        .align(Alignment.CenterStart)
-                        .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
-                        .background(if (agotada) color.copy(alpha = 0.4f) else color),
-                )
+                // La franja de color va de donde termina la foto (o del borde de arriba) al borde de abajo: la forma de la tarjeta la
+                // recorta. Con alto fijo y centrada arrancaba a media tarjeta cuando hay foto.
+                Row(Modifier.matchParentSize()) {
+                    Box(
+                        Modifier
+                            .width(6.dp)
+                            .fillMaxHeight()
+                            .background(if (agotada) color.copy(alpha = 0.4f) else color),
+                    )
+                }
                 Column(
                     Modifier
                         .fillMaxWidth()

@@ -1120,7 +1120,7 @@ def promotor(p: Pantalla) -> None:
         p.bajar(0.5)
         p.captura("ventas-medio-2", ["Por tipo de comprador", "Por zona", "Ritmo de venta"], t=10)
         p.al_final()
-        p.captura("ventas-abajo", ["Estado de cuenta", "Exportar", "Ventas en CSV", "Compartir evento", "Por zona"], t=10)
+        p.captura("ventas-abajo", ["Estado de cuenta", "Ventas en CSV", "Compartir evento", "Por zona"], t=10)
         p.al_inicio()
         # selector de evento
         p.volcar()

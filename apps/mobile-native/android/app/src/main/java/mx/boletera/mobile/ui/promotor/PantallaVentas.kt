@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.promotor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -25,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ErrorEquipo
+import mx.boletera.mobile.data.EstadoDeRitmo
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.MatrizDeVentas
 import mx.boletera.mobile.data.PromotorApi
@@ -32,6 +35,8 @@ import mx.boletera.mobile.data.ResumenEvento
 import mx.boletera.mobile.data.VentasPorTipo
 import mx.boletera.mobile.data.ZonaResumen
 import mx.boletera.mobile.data.clasificarError
+import mx.boletera.mobile.data.curvaDeRitmo
+import mx.boletera.mobile.data.descripcionDeCurva
 import mx.boletera.mobile.data.eventShareUrl
 import mx.boletera.mobile.data.nombreArchivoVentas
 import mx.boletera.mobile.data.fraseDeRitmo
@@ -66,6 +71,7 @@ import mx.boletera.mobile.ui.admin.Anillo
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BotonDeFila
+import mx.boletera.mobile.ui.v4.V4CurvaDeRitmo
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
@@ -304,10 +310,28 @@ private fun VentasPorDiaV4(r: ResumenEvento) {
 private fun RitmoDeVenta(r: ResumenEvento) {
     val piel = LocalPiel.current
     val ritmo = remember(r) { ritmoPromotor(r, System.currentTimeMillis()) }
+    // La curva por hora solo existe si el API ya manda `hourly` y hay algo que dibujar; si no, la tarjeta queda como siempre.
+    val curva = remember(r) { curvaDeRitmo(r.porHora) }
     val ahora = System.currentTimeMillis()
     val cuando = FormatoEquipo.cuandoEmpieza(r.empieza, ahora)
     Carta {
-        Texto("Ritmo de venta", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Texto("Ritmo de venta", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            curva?.estado?.let { ChipDeRitmo(it) }
+        }
+        if (curva != null) {
+            Spacer(Modifier.height(Esp.S))
+            V4CurvaDeRitmo(
+                real = curva.real,
+                esperado = curva.esperado,
+                color = VerdePromotor,
+                fondo = piel.superficie,
+                descripcion = descripcionDeCurva(curva),
+            )
+            Spacer(Modifier.height(Esp.S))
+            LeyendaDeRitmo()
+            Divisor(Modifier.padding(vertical = Esp.S))
+        }
         FilaDato("Hoy, hasta ahora", FormatoEquipo.boletos(ritmo.boletosHoy), fuerte = true)
         FilaDato("Ayer, todo el día", FormatoEquipo.boletos(ritmo.boletosAyer))
         FilaDato(
@@ -324,6 +348,44 @@ private fun RitmoDeVenta(r: ResumenEvento) {
                 modifier = Modifier.padding(top = Esp.S),
             )
         }
+    }
+}
+
+/** «Adelantado», «En ritmo» o «Atrasado» frente a lo esperado a esta hora: punto de color y palabra, nunca solo color. */
+@Composable
+private fun ChipDeRitmo(estado: EstadoDeRitmo) {
+    val c = LocalV4.current
+    val (fondo, tinta) = when (estado) {
+        EstadoDeRitmo.ADELANTADO -> c.okBg to c.ok
+        EstadoDeRitmo.EN_RITMO -> c.bg2 to c.tx2
+        EstadoDeRitmo.ATRASADO -> c.warnBg to c.warn
+    }
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(fondo).padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(tinta))
+        Spacer(Modifier.width(6.dp))
+        Text(estado.etiqueta, color = tinta, style = V4Letra.MetaStrong, maxLines = 1, softWrap = false)
+    }
+}
+
+/** «Real» (línea llena) y «Esperado» (punteada): debajo de la curva, con lo que mide el eje. */
+@Composable
+private fun LeyendaDeRitmo() {
+    val c = LocalV4.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(VerdePromotor))
+        Spacer(Modifier.width(6.dp))
+        Text("Real", color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(2) { Box(Modifier.width(6.dp).height(2.dp).background(c.tx3)) }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text("Esperado", color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, softWrap = false)
+        Spacer(Modifier.weight(1f))
+        Text("Boletos acumulados hoy", color = c.tx3, style = V4Letra.Meta.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

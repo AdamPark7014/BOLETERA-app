@@ -303,11 +303,16 @@ private fun cifrasDeLaPuerta(vm: PuertaViewModel, enLinea: Boolean): List<Pair<S
     // mismo número que el encabezado y En vivo (un solo origen: `vm.dentro`), y los avisos van aparte de los rechazos.
     vm.dentro?.let { add("Dentro ahora" to miles(it)) }
     // Palabras de la puerta, sin jerga (PU-A4-13): «Escaneos» contaba también las admisiones a mano.
-    add("Boletos revisados" to miles(vm.escaneos))
-    add("Entradas que registraste" to miles(vm.entradas))
-    add("Salidas que registraste" to miles(vm.salidas))
-    add("Rechazos" to miles(vm.rechazos))
-    if (vm.avisos > 0) add("Avisos (no se marcó)" to miles(vm.avisos))
+    // Sin nada escaneado, cuatro renglones en cero no dicen nada: una sola línea (valor vacío = nota sin cifra).
+    if (sesionSinEscaneos(vm.escaneos, vm.entradas, vm.salidas, vm.rechazos, vm.avisos)) {
+        add(SESION_SIN_ESCANEOS to "")
+    } else {
+        add("Boletos revisados" to miles(vm.escaneos))
+        add("Entradas que registraste" to miles(vm.entradas))
+        add("Salidas que registraste" to miles(vm.salidas))
+        add("Rechazos" to miles(vm.rechazos))
+        if (vm.avisos > 0) add("Avisos (no se marcó)" to miles(vm.avisos))
+    }
     // Mismo estado que dice el encabezado y En vivo: un solo origen (`estadoDeSincronizacion`).
     add("Envío" to estadoDeSincronizacion(enLinea, vm.pendientes, vm.sincronizando))
 }
