@@ -92,6 +92,11 @@ internal data class Disposicion(
     val tabletVertical: Boolean get() = minOf(anchoDp, altoDp) >= 600 && altoDp > anchoDp
     /** Tableta (también en vertical, desde 700 dp) o teléfono acostado: dos paneles. La tableta no es un teléfono estirado. */
     val dosPaneles: Boolean get() = anchoDp >= 700 || (apaisado && anchoDp >= 560)
+    /**
+     * Corte: dos paneles solo en horizontal (tableta ancha o teléfono acostado). En la tableta vertical cada panel quedaba de ~300 dp
+     * y se partían «Total vendido», «Retirar efectivo» y el folio: ahí va una columna a todo el ancho, como en el teléfono.
+     */
+    val corteDosPaneles: Boolean get() = dosPaneles && !tabletVertical
     /** Ancho del panel del carrito (a la derecha): el teléfono acostado y la tableta angosta, 340 dp; la ancha, 400. */
     val anchoCarritoDp: Int get() = if (apaisado || anchoDp < 1000) 340 else 400
     /** Riel desde 600 dp (la misma regla del Admin, el Promotor y el comprador) o con el teléfono acostado. */
@@ -199,6 +204,13 @@ private fun TaquillaContenido(
                 if (sinCabecera || vm.cierreMostrado != null) {
                     Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
                 } else Column {
+                    // En Corte, «Actualizar» va junto al título (antes ocupaba un renglón propio bajo él).
+                    val accionDeCabecera: (@Composable () -> Unit)? =
+                        if (hayTurno && !verPerfil && pestana == PestanaTaquilla.CORTE && vm.resumen is CargaPersonal.Listo) {
+                            { BotonActualizarCorte(vm) }
+                        } else {
+                            null
+                        }
                     Cabecera(
                         titulo = when {
                             verPerfil -> "Perfil"
@@ -219,6 +231,7 @@ private fun TaquillaContenido(
                         pendientes = vm.pendientes,
                         rechazadas = vm.rechazadas,
                         onPerfil = { perfilSinTurno = !perfilSinTurno },
+                        accion = accionDeCabecera,
                     )
                     // T3: «Venta anulada…» se queda hasta que la persona lo cierra (dice si hay que devolver dinero).
                     vm.avisoAnulado?.let { AvisoAnulado(it, vm::descartarAvisoAnulado) }
@@ -389,6 +402,7 @@ private fun Cabecera(
     pendientes: Int,
     rechazadas: Int,
     onPerfil: () -> Unit,
+    accion: (@Composable () -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
     val c = LocalV4.current
@@ -449,6 +463,11 @@ private fun Cabecera(
         if (pendientes > 0 || rechazadas > 0) {
             Spacer(Modifier.width(8.dp))
             PastillasDeCola(pendientes, rechazadas)
+        }
+        // Un botón propio de la pantalla (hoy, «Actualizar» del Corte) al final de la fila, en el lugar del avatar.
+        if (accion != null) {
+            Spacer(Modifier.width(8.dp))
+            accion()
         }
         if (conAvatar) {
             Spacer(Modifier.width(12.dp))

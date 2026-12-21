@@ -91,4 +91,17 @@ class TaquillaV4Test {
         assertFalse(Disposicion(390, 844, false).tabletVertical)
         assertFalse(Disposicion(390, 844, false).dosPaneles)
     }
+
+    @Test
+    fun elCorteLlevaDosPanelesSoloEnHorizontal() {
+        // Tableta vertical (800x1280, 820x1180): una columna a todo el ancho con «Últimas ventas» debajo; antes eran dos de ~300 dp.
+        assertFalse(Disposicion(800, 1280, false).corteDosPaneles)
+        assertFalse(Disposicion(820, 1180, false).corteDosPaneles)
+        // Tableta horizontal y teléfono acostado: dos paneles, cada uno con su desplazamiento.
+        assertTrue(Disposicion(1180, 820, false).corteDosPaneles)
+        assertTrue(Disposicion(1280, 800, false).corteDosPaneles)
+        assertTrue(Disposicion(844, 390, false).corteDosPaneles)
+        // Teléfono vertical: una columna, como siempre.
+        assertFalse(Disposicion(390, 844, false).corteDosPaneles)
+    }
 }

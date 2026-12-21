@@ -79,36 +79,27 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
     // las cifras y las acciones van a la izquierda y las últimas ventas a la derecha.
     // En dos paneles (tableta o teléfono acostado) cada columna se desplaza por su cuenta bajo la cabecera fija: antes, al bajar la
     // lista de ventas de la derecha, la izquierda se quedaba en blanco (A6-TAQUILLA-28).
+    // La tableta VERTICAL no lleva dos paneles: cada uno quedaba de ~300 dp y todo se partía («Total vendido», «Retirar efectivo»,
+    // el folio). Ahí va una sola columna a todo el ancho y «Últimas ventas» debajo, como en el teléfono (Adam, 21-12-2026).
+    val dosPaneles = disp.corteDosPaneles
     val desplazamiento = rememberScrollState()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
         Modifier
-            .widthIn(max = if (disp.dosPaneles) 1100.dp else 720.dp)
+            .widthIn(max = if (dosPaneles) 1100.dp else 720.dp)
             .fillMaxHeight()
-            .then(if (disp.dosPaneles) Modifier else Modifier.verticalScroll(desplazamiento))
+            .then(if (dosPaneles) Modifier else Modifier.verticalScroll(desplazamiento))
             .padding(16.dp),
     ) {
         val c = LocalV4.current
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // «Turno desde las 11:22» si es de hoy; con fecha y la duración real si no (ámbar desde las 12 horas).
-            Box(Modifier.weight(1f)) {
-                ConLetraAcotada {
-                    V4Insignia(
-                        etiquetaDeTurno(inicio) + (duracionDeTurno(inicio)?.let { " · lleva $it" } ?: ""),
-                        if (largo || !esDeHoyEnMexico(inicio)) V4Tono.Atencion else V4Tono.Ok,
-                    )
-                }
-            }
-            Box(
-                Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(c.card)
-                    .border(1.dp, c.line2, CircleShape)
-                    .tocable("Actualizar el corte", true, vm::cargarResumen),
-                contentAlignment = Alignment.Center,
-            ) {
-                V4Icono(V4GlEquipo.ArrowClockwiseBold, c.tx, tam = 22.dp, descripcion = "Actualizar")
+        // «Turno desde las 11:22» si es de hoy; con fecha y la duración real si no (ámbar desde las 12 horas). El botón de actualizar
+        // ya no ocupa este renglón: vive en la cabecera, a la derecha del título «Corte» (BotonActualizarCorte).
+        Box(Modifier.fillMaxWidth()) {
+            ConLetraAcotada {
+                V4Insignia(
+                    etiquetaDeTurno(inicio) + (duracionDeTurno(inicio)?.let { " · lleva $it" } ?: ""),
+                    if (largo || !esDeHoyEnMexico(inicio)) V4Tono.Atencion else V4Tono.Ok,
+                )
             }
         }
         // Sin señal: se ve el último dato, con su sello (TQ-A4-19).
@@ -256,7 +247,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 }
             }
         }
-        if (disp.dosPaneles) {
+        if (dosPaneles) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), content = cifras)
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), content = ventas)
@@ -268,6 +259,23 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
         }
         Spacer(Modifier.height(12.dp))
     }
+    }
+}
+
+/** «Actualizar el corte»: el círculo de 48 dp que va en la cabecera, a la derecha del título (no en un renglón propio). */
+@Composable
+internal fun BotonActualizarCorte(vm: TaquillaViewModel) {
+    val c = LocalV4.current
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(c.card)
+            .border(1.dp, c.line2, CircleShape)
+            .tocable("Actualizar el corte", true, vm::cargarResumen),
+        contentAlignment = Alignment.Center,
+    ) {
+        V4Icono(V4GlEquipo.ArrowClockwiseBold, c.tx, tam = 22.dp, descripcion = "Actualizar")
     }
 }
 
