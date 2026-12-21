@@ -111,35 +111,64 @@ extension CapturasUITests {
         }
         pausa(3)
         capturar("v4-evento", nota: "la portada: arte, chips, título, cuándo y dónde")
-        // El recinto («Elige tu lugar») queda bajo el arte: se baja hasta verlo.
-        let elige = porEtiqueta("Elige tu lugar")
-        _ = desplazarHasta(elige, maximo: 6)
+        // El recinto («Elige tu lugar») queda bajo el arte: se baja hasta que su título quede arriba y el recinto y su leyenda a la vista.
+        v4LlevarElRecintoArriba()
         let visor = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Recinto en 3D")).firstMatch
         let hayVisor: Bool = buscar([visor], timeout: 45) != nil
         if hayVisor {
             traerLienzoALaVista(visor)
-            v4SubirVisor(visor)
+            v4LlevarElRecintoArriba()
             let nota = esperarLienzoDibujado(visor, nombre: "v4-evento-recinto")
             capturar("v4-evento-recinto", nota: "Elige tu lugar con el 3D y la leyenda; \(nota)")
         } else {
             omitir("v4-evento-recinto: el 3D no apareció en 45 s (¿sin WebGL en el simulador?); se captura lo que haya")
             capturar("v4-evento-recinto", nota: "Elige tu lugar sin 3D (silueta del recinto)")
         }
+        v4RecintoEnPlano()
         capturarAlFinal("v4-evento-abajo", maximo: 10)
 
         v4CerrarYReabrirElMapa(visor: visor, habiaVisor: hayVisor)
         volver()
     }
 
-    /// Sube la ficha hasta que el 3D quede en la mitad de arriba de la pantalla, por encima de la barra flotante «Elegir lugares»: así la
-    /// captura enseña el recinto entero y no solo una franja tapada por la barra.
-    private func v4SubirVisor(_ visor: XCUIElement) {
+    /// Lleva el título «Elige tu lugar» a la parte de arriba de la pantalla (justo bajo la franja de la ficha) sin pasarse: así la captura
+    /// enseña el recinto, el selector «Plano | 3D» y la leyenda, y no la portada otra vez ni una franja tapada por la barra de compra.
+    private func v4LlevarElRecintoArriba() {
         let alto: CGFloat = app.windows.firstMatch.frame.height
-        for _ in 0..<5 {
-            guard visor.exists, visor.frame.minY > alto * 0.40 else { return }
-            deslizarArriba(0.3)
-            pausa(0.7)
+        let exacto = app.staticTexts.matching(NSPredicate(format: "label == %@", "Elige tu lugar")).firstMatch
+        let titulo: XCUIElement = exacto.exists ? exacto : porEtiqueta("Elige tu lugar")
+        for _ in 0..<12 {
+            guard titulo.exists else {
+                deslizarArriba(0.4)
+                pausa(0.8)
+                continue
+            }
+            let y: CGFloat = titulo.frame.minY
+            if y >= alto * 0.13 && y <= alto * 0.27 { return }
+            if y > alto * 0.27 {
+                deslizarArriba(min(0.5, max(0.10, (y - alto * 0.19) / alto)))
+            } else {
+                deslizarAbajo(min(0.4, max(0.10, (alto * 0.19 - y) / alto)))
+            }
+            pausa(0.8)
+        }
+    }
+
+    /// El mismo recinto en «Plano» (2D) dentro de la ficha, y de vuelta a «3D» para lo que sigue.
+    private func v4RecintoEnPlano() {
+        let plano = botonPorEtiqueta("Plano")
+        guard plano.exists, plano.tocable else {
+            omitir("v4-evento-plano: no se encontró el segmento «Plano» de la ficha")
+            return
+        }
+        tocarVisible(plano)
+        pausa(2.5)
+        capturar("v4-evento-plano", nota: "Elige tu lugar en «Plano» (2D): el plano real del recinto con la leyenda de zonas")
+        let tres = botonPorEtiqueta("3D")
+        if tres.exists, tres.tocable {
+            tocarVisible(tres)
+            pausa(2)
         }
     }
 
@@ -161,7 +190,7 @@ extension CapturasUITests {
             return
         }
         pausa(4)
-        capturar("v4-mapa-completo", nota: "el mapa a pantalla completa (se cierra enseguida)")
+        capturar("v4-mapa-completo", nota: "el mapa a pantalla completa en 3D: la hoja abre en su altura baja y el botón dice «Elige una zona» (apagado)")
         if cerrar.tocable {
             cerrar.tap()
         } else {
@@ -171,11 +200,11 @@ extension CapturasUITests {
         // La ficha arma otra vez su 3D cuando la pantalla completa ya se fue: se espera a que dibuje (hasta 45 s).
         pausa(2)
         let falla = porEtiqueta("El 3D no se dibujó bien")
-        _ = desplazarHasta(porEtiqueta("Elige tu lugar"), maximo: 8)
+        v4LlevarElRecintoArriba()
         let volvio: Bool = buscar([visor], timeout: 45) != nil
         if volvio {
             traerLienzoALaVista(visor)
-            v4SubirVisor(visor)
+            v4LlevarElRecintoArriba()
             let nota = esperarLienzoDibujado(visor, nombre: "v4-evento-tras-mapa")
             capturar("v4-evento-tras-mapa", nota: "tras cerrar el mapa completo; \(nota)")
         } else {
@@ -189,6 +218,40 @@ extension CapturasUITests {
             volcar("defecto-1-3d-sin-visor")
         } else if habiaVisor {
             capturadas.append("(comprobado) tras cerrar el mapa completo la ficha volvió a dibujar el 3D")
+        }
+        v4ZonaYButacaElegidas()
+    }
+
+    /// El mapa a pantalla completa en «Plano», una zona elegida y butacas elegidas; luego la ficha con lo elegido (la barra trae el total).
+    /// Solo se llena la selección del teléfono: nada se aparta ni se compra.
+    private func v4ZonaYButacaElegidas() {
+        let abrir = app.buttons["mapa.completo.abrir"]
+        subirAlInicio(3)
+        _ = desplazarHasta(abrir, maximo: 8)
+        guard abrir.exists, abrir.tocable else {
+            omitir("v4-mapa-asiento-elegido: la ficha no ofreció «Mapa completo»")
+            return
+        }
+        abrir.tap()
+        guard buscar([app.buttons["mapa.completo.cerrar"]], timeout: 12) != nil else {
+            omitir("v4-mapa-asiento-elegido: la pantalla completa no abrió")
+            volcar("sin-pantalla-completa-v4-asientos")
+            return
+        }
+        pausa(3)
+        let elegidos: Int = elegirAsientosEnElMapaCompleto()
+        if elegidos >= 1 {
+            pausa(1)
+            capturar("v4-mapa-asiento-elegido", nota: "\(elegidos) butaca(s) elegida(s): la hoja trae «Tus asientos» y el total")
+        } else {
+            omitir("v4-mapa-asiento-elegido: ningún toque eligió una butaca")
+        }
+        salirDelMapaCompleto()
+        pausa(2)
+        if elegidos >= 1 {
+            v4LlevarElRecintoArriba()
+            pausa(1)
+            capturar("v4-evento-con-asientos", nota: "la ficha con las butacas elegidas: el plano las marca y la barra de abajo trae el total")
         }
     }
 }

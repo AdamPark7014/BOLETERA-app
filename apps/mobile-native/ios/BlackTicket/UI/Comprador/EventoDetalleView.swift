@@ -13,6 +13,8 @@ struct EventoDetalleView: View {
     /// Sistema v2: el cartel va a sangre y los botones flotan sobre él; la barra de navegación del sistema se oculta
     /// (lo decide `EventoContenido`, que sabe cómo se reparte la ficha).
     @State private var conHeroe = false
+    /// El arte ya salió de la pantalla: los botones de arriba van sobre la franja clara (blancos con ícono de tinta), no de vidrio.
+    @State private var plegada = false
     @Environment(\.dismiss) private var cerrar
 
     /// `ofertaSugerida` y `cantidadSugerida` vienen del aviso de la lista de espera: la ficha abre con esa zona y esos
@@ -44,7 +46,7 @@ struct EventoDetalleView: View {
             .overlay(alignment: .top) {
                 if conHeroe, let evento = modelo.evento {
                     V4EventoBarraSuperior(
-                        evento: evento, conAsistente: asistenteActivo,
+                        evento: evento, conAsistente: asistenteActivo, plegada: plegada,
                         alVolver: { cerrar() }, alAsistente: { verAsistente = true }
                     )
                     .padding(.top, Esp.mini)
@@ -85,6 +87,7 @@ struct EventoDetalleView: View {
             EventoContenido(
                 modelo: modelo, evento: evento,
                 alHeroe: { (activo: Bool) in conHeroe = activo },
+                alPlegar: { (valor: Bool) in plegada = valor },
                 conAsistente: asistenteActivo
             )
         }
@@ -152,6 +155,8 @@ struct EventoContenido: View {
     let evento: EventoCatalogo
     /// Avisa a la pantalla si la ficha se dibuja con el cartel a sangre (sistema v2): ella oculta la barra de navegación.
     var alHeroe: (Bool) -> Void = { _ in }
+    /// Avisa cuándo el arte sale de la pantalla (y la franja clara toma su lugar) y cuándo vuelve.
+    var alPlegar: (Bool) -> Void = { _ in }
     /// El asistente está encendido: hay un botón de vidrio más a la derecha (el título de la franja le deja su lugar).
     var conAsistente = false
     @State private var espera: EsperaPeticion?
@@ -271,6 +276,10 @@ struct EventoContenido: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: usaHeroe, initial: true) { _, activo in alHeroe(activo) }
+        .onChange(of: heroeFuera, initial: true) { _, fuera in alPlegar(fuera) }
+        // Con el arte arriba, la hora y la batería van CLARAS (el arte es oscuro); al plegarse la franja es del color de la pantalla y
+        // vuelven a la tinta. En Noche ya son claras. Con el mapa a pantalla completa abierto no se fuerza nada.
+        .preferredColorScheme((usaHeroe && !heroeFuera && !mapaCompleto && !piel.oscura) ? ColorScheme.dark : nil)
         // Con el 3D de portada, la ficha lo abre ella (el mapa de abajo ya no está en la ficha para hacerlo).
         .task(id: conEscena3D && modelo.puedeVer3D) {
             guard conEscena3D, modelo.puedeVer3D else { return }
@@ -373,6 +382,12 @@ struct EventoContenido: View {
         }
     }
 
+    /// Hay algo que decir entre la tarjeta de cuándo y dónde y el recinto: cambio de fecha o cancelación, información de respaldo, o la
+    /// fila virtual (la de «Es tu turno» o la que espera).
+    private var hayAvisosDeLaFicha: Bool {
+        AvisoDeEventoLogica.de(ficha: evento) != nil || modelo.avisoRefresco != nil || !puedeElegir || modelo.conFila
+    }
+
     /// Alto del arte de la ficha v4: más de la mitad de la pantalla, contando la barra de estado.
     private var altoHeroeV4: CGFloat {
         min(max(medida.height * 0.54, 420), 520)
@@ -383,12 +398,16 @@ struct EventoContenido: View {
     private var cuerpoV4: some View {
         VStack(alignment: .leading, spacing: V4Espacio.seccion) {
             V4EventoInfo(evento: evento)
-            VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                EventoAvisoDeCambio(evento: evento)
-                if let aviso = modelo.avisoRefresco {
-                    BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
+            // Sin avisos, el bloque ni existe: antes dejaba un hueco de ~70 pt (dos separaciones de sección y una interna) entre la
+            // tarjeta de cuándo y dónde y «Elige tu lugar».
+            if hayAvisosDeLaFicha {
+                VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                    EventoAvisoDeCambio(evento: evento)
+                    if let aviso = modelo.avisoRefresco {
+                        BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
+                    }
+                    EventoFilaView(modelo: modelo)
                 }
-                EventoFilaView(modelo: modelo)
             }
             if mapaALaVista {
                 V4EventoRecinto(modelo: modelo, evento: evento, alAbrirMapa: { if puedeAbrirMapaCompleto { mapaCompleto = true } })
@@ -417,6 +436,8 @@ struct EventoContenido: View {
         .padding(.horizontal, V4Espacio.margen)
         .padding(.top, V4Espacio.s2)
         .padding(.bottom, V4Espacio.s8)
+        // El color de enlace («Mapa completo», «Ver todo») y de los chips es el del evento, no el café de la marca.
+        .environment(\.v4Tinte, V4Tinte(evento: evento, oscuro: piel.v4.oscuro))
     }
 
     /// Mide dónde termina el cartel en la pantalla (espacio global, sin línea base que recordar): cuando su borde de abajo ya

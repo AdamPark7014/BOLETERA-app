@@ -16,14 +16,20 @@ struct V4CaraRedonda: View {
     var activo = false
     /// Fondo de tinta con letra champaña (el asistente).
     var tinta = false
+    /// Sobre la barra clara de la ficha plegada (ya no hay arte debajo): disco de la tarjeta con el glifo en tinta, no vidrio oscuro.
+    var sobreBarra = false
 
     var body: some View {
         let c: V4Colores = piel.v4
         V4Glifo(glifo, peso, tam: lado * 0.46)
-            .foregroundStyle(tinta ? c.onInk : (activo ? V4Modulos.coral : Color.white))
+            .foregroundStyle(tinta ? c.onInk : (activo ? V4Modulos.coral : (sobreBarra ? c.tx : Color.white)))
             .frame(width: lado, height: lado)
             .background {
-                if tinta {
+                if sobreBarra && !tinta {
+                    Circle().fill(c.card)
+                        .overlay(Circle().strokeBorder(c.line2, lineWidth: 1))
+                        .v4Sombra(1, radio: lado / 2, c)
+                } else if tinta {
                     Circle().fill(c.ink)
                         .overlay(Circle().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
                 } else {
@@ -44,6 +50,8 @@ struct V4EventoBarraSuperior: View {
     @Environment(SessionStore.self) private var sesion
     let evento: EventoCatalogo
     let conAsistente: Bool
+    /// El arte ya salió de la pantalla: los botones van sobre la franja clara y no sobre el arte.
+    var plegada = false
     let alVolver: () -> Void
     let alAsistente: () -> Void
 
@@ -54,7 +62,7 @@ struct V4EventoBarraSuperior: View {
                 Haptica.toque(.light)
                 alVolver()
             } label: {
-                V4CaraRedonda(glifo: "caret-left", peso: .negrita)
+                V4CaraRedonda(glifo: "caret-left", peso: .negrita, sobreBarra: plegada)
             }
             .buttonStyle(V4EstiloPulsado())
             .accessibilityLabel("Volver")
@@ -73,7 +81,7 @@ struct V4EventoBarraSuperior: View {
                 Haptica.toque(.light)
                 GuardadosModelo.compartido.alternar(evento.id, api: sesion.comprador)
             } label: {
-                V4CaraRedonda(glifo: "heart", peso: guardado ? .relleno : .regular, activo: guardado)
+                V4CaraRedonda(glifo: "heart", peso: guardado ? .relleno : .regular, activo: guardado, sobreBarra: plegada)
             }
             .buttonStyle(V4EstiloPulsado())
             .accessibilityLabel(guardado ? "Quitar de guardados" : "Guardar evento")
@@ -83,7 +91,7 @@ struct V4EventoBarraSuperior: View {
                 subject: Text(evento.title),
                 message: Text(CompraEnlaces.textoCompartir(evento))
             ) {
-                V4CaraRedonda(glifo: "export")
+                V4CaraRedonda(glifo: "export", sobreBarra: plegada)
             }
             .buttonStyle(V4EstiloPulsado())
             .accessibilityLabel("Compartir evento")
@@ -109,7 +117,7 @@ struct V4EventoCabecera: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        let tinte: V4Tinte = V4Tinte(matiz: evento.artwork?.matiz, oscuro: c.oscuro)
+        let tinte: V4Tinte = V4Tinte(evento: evento, oscuro: c.oscuro)
         let partes: (principal: String, secundario: String?) = V4EventoLogica.partirTitulo(evento.title)
         ZStack(alignment: .bottomLeading) {
             arte(c, tinte)
@@ -436,7 +444,7 @@ struct V4EventoRecinto: View {
                             .font(V4Rol.etiqueta.font)
                             .lineLimit(1)
                     }
-                    .foregroundStyle(c.info)
+                    .foregroundStyle(tinte.evInk)
                     .frame(minHeight: V4Espacio.toqueMinimo)
                     .contentShape(Rectangle())
                 }
@@ -453,6 +461,9 @@ struct V4EventoRecinto: View {
     private func tarjeta(_ c: V4Colores) -> some View {
         let niveles: [V4NivelLeyenda] = V4EventoLogica.niveles(ofertas: evento.offers, zonas: modelo.zonasMapa)
         return VStack(spacing: 0) {
+            if modelo.puedeVer3D {
+                franjaDelSelector(c)
+            }
             escena(c)
             if let aviso = modelo.vista3D.avisoDeFallo {
                 Text(aviso)
@@ -499,13 +510,6 @@ struct V4EventoRecinto: View {
         .frame(height: altoEscena)
         .frame(maxWidth: .infinity)
         .clipped()
-        .overlay(alignment: .topLeading) {
-            if puede3D {
-                selector(en3D: en3D)
-                    .frame(width: 168)
-                    .padding(V4Espacio.s3)
-            }
-        }
         .overlay(alignment: .bottomTrailing) {
             explorar
                 .padding(V4Espacio.s3)
@@ -539,6 +543,19 @@ struct V4EventoRecinto: View {
         }
     }
 
+    /// «Plano | 3D» en su propia franja sobre la escena (no encima de ella): antes tapaba los rótulos de arriba del recinto («Platea»).
+    private func franjaDelSelector(_ c: V4Colores) -> some View {
+        HStack(spacing: V4Espacio.s3) {
+            selector(en3D: modelo.puedeVer3D && modelo.vista3D.activa)
+                .frame(width: 168)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, V4Espacio.s3)
+        .padding(.vertical, V4Espacio.s2)
+        .frame(maxWidth: .infinity)
+        .background(c.card)
+    }
+
     private func selector(en3D: Bool) -> some View {
         let alElegir: Binding<Int> = Binding<Int>(
             get: { en3D ? 1 : 0 },
@@ -550,7 +567,7 @@ struct V4EventoRecinto: View {
                 }
             }
         )
-        return V4Segmentado(opciones: ["Plano", "3D"], seleccion: alElegir, alto: 36, sobreArte: true)
+        return V4Segmentado(opciones: ["Plano", "3D"], seleccion: alElegir, alto: 36)
     }
 
     private var explorar: some View {
@@ -688,27 +705,30 @@ struct V4EventoBarraAccion: View {
     private func elegirLugares(_ c: V4Colores) -> some View {
         let desde: Double? = CarteleraLogica.estaAgotado(evento) || evento.minPriceAllIn <= 0 ? nil : evento.minPriceAllIn
         let apoyo: (arriba: String, abajo: String?)? = FichaTresD.apoyoDeElegir(zonaAgotada: modelo.zonaAgotadaTocada, desde: desde)
-        let titulo: String = FichaTresD.botonDeElegir(zonaAgotada: modelo.zonaAgotadaTocada)
+        // Dentro de la hoja del mapa ya se está eligiendo: el botón no repite «Elegir lugares», pide la zona y se apaga hasta que haya una.
+        let yaEligiendo: Bool = embebida && modelo.zonaAgotadaTocada == nil
+        let titulo: String = yaEligiendo ? "Elige una zona" : FichaTresD.botonDeElegir(zonaAgotada: modelo.zonaAgotadaTocada)
         if let apoyo {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: V4Espacio.s3) {
                     apoyoDePrecio(apoyo, c)
                     Spacer(minLength: V4Espacio.s2)
-                    botonElegir(titulo, ancho: false)
+                    botonElegir(titulo, ancho: false, apagado: yaEligiendo)
                 }
                 VStack(alignment: .leading, spacing: V4Espacio.s2) {
                     apoyoDePrecio(apoyo, c)
-                    botonElegir(titulo, ancho: true)
+                    botonElegir(titulo, ancho: true, apagado: yaEligiendo)
                 }
             }
         } else {
-            botonElegir(titulo, ancho: true)
+            botonElegir(titulo, ancho: true, apagado: yaEligiendo)
         }
     }
 
-    private func botonElegir(_ titulo: String, ancho: Bool) -> some View {
+    private func botonElegir(_ titulo: String, ancho: Bool, apagado: Bool = false) -> some View {
         V4Boton(titulo: titulo, estilo: .principal, ancho: ancho, accion: alElegirLugares)
-            .accessibilityHint("Abre el mapa para elegir la zona y los asientos")
+            .disabled(apagado)
+            .accessibilityHint(apagado ? "Toca una zona del mapa o de la lista para elegirla" : "Abre el mapa para elegir la zona y los asientos")
             .accessibilityIdentifier("comprar-elige-zona")
     }
 

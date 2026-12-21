@@ -40,7 +40,8 @@ struct MapaPantallaCompleta: View {
     let evento: EventoCatalogo
 
     @State private var hojaPuesta = false
-    @State private var detente: PresentationDetent = AlturaDeHojaDelMapa.media
+    /// La hoja abre en su altura baja (solo la barra de compra): el recinto se ve entero y se elige sobre él. Sube sola al tocar una zona.
+    @State private var detente: PresentationDetent = AlturaDeHojaDelMapa.reposo
     @State private var espera: EsperaPeticion?
 
     /// El plano llena el espacio, con los controles en una columna a un lado y sin tarjeta ni leyenda debajo (van en la hoja).
@@ -54,7 +55,7 @@ struct MapaPantallaCompleta: View {
     }
 
     private var tinte: V4Tinte {
-        V4Tinte(matiz: (modelo.evento ?? evento).artwork?.matiz, oscuro: piel.v4.oscuro)
+        V4Tinte(evento: modelo.evento ?? evento, oscuro: piel.v4.oscuro)
     }
 
     var body: some View {

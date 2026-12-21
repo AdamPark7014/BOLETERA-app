@@ -430,4 +430,18 @@ final class V4SistemaTests: XCTestCase {
         // Negro y blanco puros no salen de la rampa y cada color cabe en 24 bits.
         XCTAssertTrue(azul.allSatisfy { (h: UInt32) -> Bool in h > 0 && h <= 0xFFFFFF })
     }
+
+    func testUnEventoSinArteSeTiñeDeSuCategoriaYNoDelCaféDeLaMarca() {
+        // Cada categoría tiene su matiz propio (los cinco cuadros de «Más eventos» ya no salen del mismo tono).
+        let categorias = ["MUSIC", "SPORTS", "THEATER", "COMEDY", "FESTIVAL", "FAMILY", "CONFERENCE", "ARTS"]
+        let matices = categorias.compactMap { (k: String) -> Double? in V4Tinte.matizDeCategoria(k) }
+        XCTAssertEqual(matices.count, categorias.count)
+        XCTAssertEqual(Set(matices).count, categorias.count, "ningún par de categorías comparte matiz")
+        XCTAssertEqual(V4Tinte.matizDeCategoria("music"), V4Tinte.matizDeCategoria("MUSIC"), "no distingue mayúsculas")
+        // Una categoría desconocida o ausente cae al matiz de la marca.
+        XCTAssertNil(V4Tinte.matizDeCategoria("OTROS"))
+        XCTAssertNil(V4Tinte.matizDeCategoria(nil))
+        XCTAssertEqual(V4Tinte(matiz: V4Tinte.matizDeCategoria(nil), oscuro: false).matiz, V4Tinte.matizDeMarca)
+        XCTAssertEqual(V4Tinte(matiz: V4Tinte.matizDeCategoria("SPORTS"), oscuro: false).matiz, 128)
+    }
 }

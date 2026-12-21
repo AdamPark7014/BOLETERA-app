@@ -257,26 +257,30 @@ struct V4TarjetaDeEvento: View {
 
 // MARK: Categorías
 
-/// La tarjeta de categorías: una rejilla de cuatro columnas con el ícono de módulo y su nombre. Tocar una la filtra; tocar la elegida
-/// la quita. Con una elegida, las demás se atenúan.
+/// Las categorías: UNA fila de íconos de módulo que se desliza de lado (maqueta 01), sin tarjeta: ninguna queda huérfana en un segundo
+/// renglón ni cortada a la mitad. Tocar una la filtra; tocar la elegida la quita. Con una elegida, las demás se atenúan.
 struct V4Categorias: View {
     @Environment(\.piel) private var piel
     let items: [V4CategoriaItem]
     let elegida: String?
     let alElegir: (String) -> Void
 
-    private let columnas: [GridItem] = Array(repeating: GridItem(.flexible(), spacing: V4Espacio.s2), count: 4)
+    /// Ancho de cada celda: el ícono de 56 pt más aire a los lados; «Conferencias» y «Festivales» caben sin encogerse mucho.
+    private let anchoDeCelda: CGFloat = 84
 
     var body: some View {
         let c: V4Colores = piel.v4
-        V4Tarjeta(relleno: V4Espacio.s3) {
-            LazyVGrid(columns: columnas, alignment: .center, spacing: V4Espacio.s4) {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: V4Espacio.s1) {
                 ForEach(items) { (item: V4CategoriaItem) in
                     celda(item, c)
+                        .frame(width: anchoDeCelda)
                 }
             }
             .padding(.vertical, V4Espacio.s2)
         }
+        // La primera celda arranca en el margen de la pantalla (su ícono lleva 14 pt de aire dentro de la celda) y la última llega al borde.
+        .contentMargins(.horizontal, V4Espacio.margen - 14, for: .scrollContent)
     }
 
     private func celda(_ item: V4CategoriaItem, _ c: V4Colores) -> some View {
@@ -325,7 +329,7 @@ struct V4TarjetaCartel: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        let tinte: V4Tinte = V4Tinte(matiz: evento.artwork?.matiz, oscuro: c.oscuro)
+        let tinte: V4Tinte = V4Tinte(evento: evento, oscuro: c.oscuro)
         let alto: CGFloat = (ancho * 1.25).rounded()
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
         NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
@@ -420,7 +424,7 @@ struct V4FilaEvento: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        let tinte: V4Tinte = V4Tinte(matiz: evento.artwork?.matiz, oscuro: c.oscuro)
+        let tinte: V4Tinte = V4Tinte(evento: evento, oscuro: c.oscuro)
         let agotado: Bool = CarteleraLogica.estaAgotado(evento)
         NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
             HStack(spacing: V4Espacio.s3) {
@@ -534,7 +538,6 @@ struct V4InicioContenido: View {
             tarjetaPrincipal(ahora: ahora)
                 .padding(.horizontal, V4Espacio.margen)
             categorias(c)
-                .padding(.horizontal, V4Espacio.margen)
             if filtro.hayFiltros {
                 resultados(base, ahora: ahora, c)
                     .padding(.horizontal, V4Espacio.margen)
@@ -619,7 +622,7 @@ struct V4InicioContenido: View {
                 }
             }
         } else if !filtro.hayFiltros, let destacado = InicioMaquetaLogica.principal(eventos) {
-            let tinte: V4Tinte = V4Tinte(matiz: destacado.artwork?.matiz, oscuro: piel.v4.oscuro)
+            let tinte: V4Tinte = V4Tinte(evento: destacado, oscuro: piel.v4.oscuro)
             V4TarjetaDeEvento(
                 sobretitulo: "Destacado",
                 titulo: destacado.title,
@@ -643,6 +646,7 @@ struct V4InicioContenido: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
                 V4TituloSeccion(titulo: "Categorías")
+                    .padding(.horizontal, V4Espacio.margen)
                 V4Categorias(items: items, elegida: filtro.categoria) { (clave: String) in
                     withAnimation(V4Mov.suave) {
                         filtro.categoria = filtro.categoria == clave ? nil : clave

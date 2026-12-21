@@ -619,8 +619,29 @@ struct V4AccesosDelBoleto: View {
         }
     }
 
-    /// El tile de 56 pt con el color de su módulo y el glifo relleno.
+    /// La clave del ícono de módulo (set v5, 3D) de cada acceso.
+    private func claveDeIcono(_ acceso: V4Acceso) -> String {
+        switch acceso {
+        case .misBoletos: return "boletos"
+        case .comoLlegar: return "como_llegar"
+        case .calendario: return "agregar_calendario"
+        case .transferir: return "transferencias"
+        }
+    }
+
+    /// El ícono de 56 pt del set v5; mientras una clave no tenga imagen, el tile de color con el glifo relleno.
+    @ViewBuilder
     private func tile(_ acceso: V4Acceso, glifo: String) -> some View {
+        let clave: String = claveDeIcono(acceso)
+        if V4IconoModulo.tieneImagen(clave) {
+            V4IconoModulo(clave, lado: 56)
+        } else {
+            tileDeRespaldo(acceso, glifo: glifo)
+        }
+    }
+
+    /// El tile de 56 pt con el color de su módulo y el glifo relleno.
+    private func tileDeRespaldo(_ acceso: V4Acceso, glifo: String) -> some View {
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: 56 * V4Radio.tile, style: .continuous)
         let color: Color = colorDe(acceso)
         let letra: Color = acceso == .misBoletos ? V4Oro.c300 : Color.white

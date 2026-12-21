@@ -366,7 +366,7 @@ struct V4TarjetaResultado: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        let tinte: V4Tinte = V4Tinte(matiz: evento.artwork?.matiz, oscuro: c.oscuro)
+        let tinte: V4Tinte = V4Tinte(evento: evento, oscuro: c.oscuro)
         let agotado: Bool = CarteleraLogica.estaAgotado(evento)
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous)
         ZStack(alignment: .bottomTrailing) {

@@ -178,7 +178,7 @@ extension CapturasUITests {
     }
 
     /// Dentro del mapa a pantalla completa: «Plano», la platea, «Elegir asientos» y asientos tocados. Devuelve cuántos quedaron elegidos.
-    private func elegirAsientosEnElMapaCompleto() -> Int {
+    func elegirAsientosEnElMapaCompleto() -> Int {
         let plano = botonPorEtiqueta("Plano")
         guard plano.exists, plano.tocable else {
             omitir("elegir-lugares-plano: no se encontró el segmento «Plano» del mapa a pantalla completa")

@@ -319,6 +319,7 @@ struct V4EstiloPulsado: ButtonStyle {
 /// Título de sección (20 pt, ancho 108) con un enlace opcional a la derecha («Ver todo»).
 struct V4TituloSeccion: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Tinte) private var tinte
     let titulo: String
     var accionTitulo: String? = nil
     var accion: (() -> Void)? = nil
@@ -337,7 +338,7 @@ struct V4TituloSeccion: View {
                 } label: {
                     Text(accionTitulo)
                         .font(V4Rol.etiqueta.font)
-                        .foregroundStyle(c.info)
+                        .foregroundStyle(tinte.evInk)
                         .frame(minHeight: V4Espacio.toqueMinimo)
                         .contentShape(Rectangle())
                 }
