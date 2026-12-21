@@ -221,6 +221,8 @@ export class WaitlistService {
       reservedTicketId: entry.reservedTicketId,
       facePrice: entry.facePrice != null ? Number(entry.facePrice) : null,
       claimExpiresAt: entry.claimExpiresAt.toISOString(),
+      /** Cuánto dura el turno de compra (la app dibuja el reloj contra esto). */
+      claimWindowSeconds: Math.round(CLAIM_TTL_MS / 1000),
       email: maskedEmail,
       event: entry.event,
     };

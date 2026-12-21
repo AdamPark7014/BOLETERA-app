@@ -88,6 +88,35 @@ describe('WaitlistService (lista de espera DICE)', () => {
     expect(prisma.waitlistEntry.update).not.toHaveBeenCalled();
   });
 
+  it('getByClaimToken con turno vigente dice cuánto dura el turno de compra', async () => {
+    const { prisma, service } = setup();
+    prisma.waitlistEntry.findUnique.mockResolvedValueOnce({
+      id: 'w1',
+      eventId: 'e1',
+      status: 'NOTIFIED',
+      claimExpiresAt: new Date(now.getTime() + 47 * 60 * 1000),
+      email: 'fan@ejemplo.com',
+      quantity: 2,
+      offerId: 'o1',
+      reservedTicketId: null,
+      facePrice: 502.2,
+      event: {
+        id: 'e1',
+        title: 'Concierto',
+        slug: 'concierto',
+        startsAt: now,
+        organizationId: 'org1',
+        image: null,
+      },
+    });
+
+    const claim = await service.getByClaimToken('tok');
+
+    expect(claim.claimWindowSeconds).toBe(CLAIM_TTL_MS / 1000);
+    expect(claim.claimExpiresAt).toBe(new Date(now.getTime() + 47 * 60 * 1000).toISOString());
+    expect(claim.facePrice).toBe(502.2);
+  });
+
   it('getByClaimToken vence el enlace y lanza BadRequestException', async () => {
     const { prisma, service } = setup();
     const expiredAt = new Date(now.getTime() - 1000);
