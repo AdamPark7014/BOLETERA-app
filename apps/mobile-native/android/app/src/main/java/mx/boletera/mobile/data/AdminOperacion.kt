@@ -708,13 +708,13 @@ fun rangoDeRol(rol: String?): Int = RANGO_DE_ROL[rol?.uppercase()] ?: 0
  * Quién ve el equipo: lo mismo que `GET organizations/:id/team` (ADMIN, SUPER_ADMIN, PROMOTER y VENUE_MANAGER). Finanzas,
  * Mercadotecnia, Soporte y Auditoría entran a la app de administración pero ahí el API les da 403: la fila no se ofrece.
  */
-fun puedeVerEquipo(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN", "PROMOTER", "VENUE_MANAGER")
+fun puedeVerEquipo(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER")
 
 /**
  * Quién invita, da de alta o de baja: lo mismo que `POST` y `PATCH organizations/:id/team` (sin el gerente de recinto, que
- * solo mira). A quien solo mira no se le ofrece «Invitar», ni «Dar de baja», ni cancelar invitaciones.
+ * solo mira). El promotor no entra: `roles.guard.ts` le niega toda ruta fuera de su portal. A quien solo mira no se le ofrece «Invitar», ni «Dar de baja», ni cancelar invitaciones.
  */
-fun puedeGestionarEquipo(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN", "PROMOTER")
+fun puedeGestionarEquipo(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN")
 
 const val EQUIPO_SOLO_LECTURA = "Tu rol puede ver al equipo, pero solo quien administra la organización invita o da de baja."
 

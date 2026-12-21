@@ -30,14 +30,15 @@ class BuscadorYEquipoTest {
 
     @Test
     fun veElEquipoQuienElApiDejaLeer() {
-        listOf("ADMIN", "SUPER_ADMIN", "PROMOTER", "VENUE_MANAGER", "admin").forEach { assertTrue(it, puedeVerEquipo(it)) }
-        listOf("FINANCE", "MARKETING", "SUPPORT", "AUDITOR", "TAQUILLA", "SCANNER", "CUSTOMER").forEach { assertFalse(it, puedeVerEquipo(it)) }
+        listOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "admin").forEach { assertTrue(it, puedeVerEquipo(it)) }
+        listOf("PROMOTER", "FINANCE", "MARKETING", "SUPPORT", "AUDITOR", "TAQUILLA", "SCANNER", "CUSTOMER").forEach { assertFalse(it, puedeVerEquipo(it)) }
         assertFalse(puedeVerEquipo(null))
     }
 
     @Test
     fun soloGestionaElEquipoQuienElApiDejaEscribir() {
-        listOf("ADMIN", "SUPER_ADMIN", "PROMOTER").forEach { assertTrue(it, puedeGestionarEquipo(it)) }
+        listOf("ADMIN", "SUPER_ADMIN").forEach { assertTrue(it, puedeGestionarEquipo(it)) }
+        assertFalse(puedeGestionarEquipo("PROMOTER"))
         // El gerente de recinto ve la lista pero el API le niega invitar y dar de baja: no se le ofrece.
         assertFalse(puedeGestionarEquipo("VENUE_MANAGER"))
         assertFalse(puedeGestionarEquipo("FINANCE"))
