@@ -64,7 +64,14 @@ object V4GlEquipo {
 @Composable
 fun V4NocheSiempre(content: @Composable () -> Unit) {
     val tinte = remember { V4Tinte.de(V4Tinte.MATIZ_RESPALDO, true) }
-    CompositionLocalProvider(LocalV4 provides V4Paleta.Noche, LocalV4Tinte provides tinte, content = content)
+    // La `Piel` de siempre con los colores de Noche v4: lo que aún se escribe contra `Piel` (hojas, En vivo, Buscar) combina.
+    val piel = remember { pielDeV4(V4Paleta.Noche) }
+    CompositionLocalProvider(
+        LocalV4 provides V4Paleta.Noche,
+        LocalV4Tinte provides tinte,
+        mx.boletera.mobile.ui.LocalPiel provides piel,
+        content = content,
+    )
 }
 
 /**

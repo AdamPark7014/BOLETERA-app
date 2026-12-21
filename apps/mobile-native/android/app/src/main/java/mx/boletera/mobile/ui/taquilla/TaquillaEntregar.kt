@@ -31,6 +31,24 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Avatar
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Insignia
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4Segmentado
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.V4Tono
+import mx.boletera.mobile.ui.v4.V4Fuentes
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Text
 
 /** Entregar: buscar una orden (folio, correo o nombre) y marcarla como entregada. */
 @Composable
@@ -64,31 +82,35 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     foco.clearFocus()
                     vm.buscarOrdenes()
                 }),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(50),
+                leadingIcon = { V4Icono(V4Gl.LupaRegular, LocalV4.current.tx3, tam = 22.dp) },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = piel.acento,
+                    focusedBorderColor = LocalV4.current.ink.takeIf { !LocalV4.current.oscuro } ?: LocalV4.current.tx,
                     unfocusedBorderColor = piel.borde,
-                    cursorColor = piel.acento,
+                    cursorColor = piel.tinta,
                     focusedContainerColor = piel.superficie,
                     unfocusedContainerColor = piel.superficie,
                 ),
             )
             // Un solo botón en ese lugar: con algo escrito, buscar; con el campo vacío, escanear el boleto con la cámara (T9).
+            val c = LocalV4.current
             Box(
                 Modifier
                     .size(AlturaBoton)
-                    .background(if (puedeBuscar) piel.acento else piel.superficie, RoundedCornerShape(16.dp))
+                    .clip(CircleShape)
+                    .background(if (puedeBuscar) c.ink else c.card)
+                    .border(1.dp, if (puedeBuscar) c.ink else c.line2, CircleShape)
                     .tocable(if (puedeBuscar) "Buscar" else "Escanear boleto") {
                         foco.clearFocus()
                         if (puedeBuscar) vm.buscarOrdenes() else escaneando = true
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    if (puedeBuscar) Icons.Outlined.Search else Ph.Camera,
-                    contentDescription = if (puedeBuscar) "Buscar" else "Escanear boleto",
-                    tint = if (puedeBuscar) piel.sobreAcento else piel.acento,
-                    modifier = Modifier.size(30.dp),
+                V4Icono(
+                    if (puedeBuscar) V4Gl.LupaRegular else V4GlEquipo.ScanBold,
+                    if (puedeBuscar) c.onInk else c.tx,
+                    tam = 28.dp,
+                    descripcion = if (puedeBuscar) "Buscar" else "Escanear boleto",
                 )
             }
         }
@@ -98,11 +120,12 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
         val tituloTurno = vm.funcionActual()?.titulo
         if (!tituloTurno.isNullOrBlank()) {
             Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
-                SelectorSegmentado(
-                    opciones = listOf("Esta función" to Icons.Outlined.Inventory2, "Todas" to Icons.Outlined.Inventory2),
-                    elegida = if (vm.soloFuncionDelTurno) 0 else 1,
+                V4Segmentado(
+                    opciones = listOf("Esta función", "Todas"),
+                    indice = if (vm.soloFuncionDelTurno) 0 else 1,
                     onElegir = { vm.cambiarFiltroDeEntrega(it == 0) },
-                    conIconos = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    alto = 52.dp,
                 )
                 Texto(
                     if (vm.soloFuncionDelTurno) "Órdenes de $tituloTurno" else "Órdenes de todas las funciones",
@@ -173,13 +196,26 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     ) {
                         if (vm.verPorEntregar) {
                             item(key = "encabezado-por-entregar") {
+                                val c = LocalV4.current
+                                val faltan = PorEntregar.cuantasFaltan(visibles)
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Texto(PorEntregar.encabezado(visibles), tamano = 20.sp, peso = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    // «Por entregar · 3» se lee igual: el título y, al lado, el conteo en una insignia.
+                                    Text(PorEntregar.TITULO, color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 1)
+                                    if (faltan > 0) {
+                                        Spacer(Modifier.width(10.dp))
+                                        Box(
+                                            Modifier.clip(CircleShape).background(c.bg2).defaultMinSize(minWidth = 28.dp, minHeight = 28.dp).padding(horizontal = 8.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text("$faltan", color = c.tx2, style = V4Letra.LabelStrong, maxLines = 1)
+                                        }
+                                    }
+                                    Spacer(Modifier.weight(1f))
                                     Box(
                                         Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).tocable("Actualizar la lista") { vm.cargarPorEntregar() },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Texto("Actualizar", color = piel.acento, peso = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp))
+                                        Text("Actualizar", color = c.goldText, style = V4Letra.Strong, modifier = Modifier.padding(horizontal = 8.dp))
                                     }
                                 }
                             }
@@ -214,32 +250,43 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
 
 @Composable
 private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit, onEnviar: () -> Unit) {
-    val piel = LocalPiel.current
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(piel.superficie, RoundedCornerShape(18.dp))
-            .padding(16.dp),
-    ) {
+    val c = LocalV4.current
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            V4Avatar(iniciales(orden.comprador), tam = 44.dp)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Texto(orden.comprador, tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2)
-                Folio(orden.folio, Modifier.fillMaxWidth(), color = piel.tintaSuave, peso = FontWeight.Normal)
+                Text(orden.comprador, color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Folio(orden.folio, Modifier.fillMaxWidth(), color = c.tx3, peso = FontWeight.Normal)
             }
-            Monto(dinero(orden.total), tamano = 24.sp, color = piel.tintaSuave)
+            Spacer(Modifier.width(8.dp))
+            Monto(dinero(orden.total), tamano = 20.sp, color = c.tx)
         }
-        Spacer(Modifier.height(4.dp))
-        Texto(orden.funcion, color = piel.tintaSuave, maxLineas = 2)
-        // «2 × Pista General»: lo que se le va a entregar, sin tener que abrir la orden.
-        Texto(resumenDeBoletos(orden.boletos), color = piel.tinta, peso = FontWeight.SemiBold, maxLineas = 3)
+        Spacer(Modifier.height(12.dp))
+        // La fila gris del diseño: la función y lo que se le va a entregar («2 × Pista General»), sin abrir la orden.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(c.bg2)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Text(orden.funcion, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                V4Icono(V4Gl.Ticket, c.tx2, tam = 18.dp, modifier = Modifier.padding(top = 3.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(resumenDeBoletos(orden.boletos), color = c.tx, style = V4Letra.Strong.copy(fontSize = 15.sp, lineHeight = 21.sp), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
         Spacer(Modifier.height(12.dp))
         when {
-            orden.entregada -> Pastilla("Entregada · ${horaCorta(orden.entregadaEn)}".trimEnd(' ', '·'), piel.exito, conPunto = true)
+            orden.entregada -> V4Insignia("Entregada · ${horaCorta(orden.entregadaEn)}".trimEnd(' ', '·'), V4Tono.Ok)
             // Entregar nada es un error silencioso (TQ-G5): sin boletos no hay botón, solo la razón y la salida.
             !puedeEntregarse(orden) -> {
-                Pastilla("Sin boletos asignados", piel.aviso)
+                V4Insignia("Sin boletos asignados", V4Tono.Atencion)
                 Spacer(Modifier.height(8.dp))
-                Texto("No hay nada que entregar. Avisa a tu supervisor o a soporte.", color = piel.tintaSuave)
+                Text("No hay nada que entregar. Avisa a tu supervisor o a soporte.", color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp))
             }
             else -> BotonGrande("Entregar boletos", onEntregar)
         }
@@ -251,9 +298,15 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit, onEnviar: ()
     }
 }
 
+/**
+ * «¿Entregar estos boletos?» (diseño v4, pantalla 67): una tarjeta con quién y qué boletos, el aviso ámbar de pedir identificación y,
+ * en el pie fijo, «Sí, entregar» y «Cancelar» como texto. El doble toque lo frena el ViewModel (`entregando`): el botón queda
+ * en «cargando» y «Cancelar» apagado mientras se registra.
+ */
 @Composable
 private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
     val piel = LocalPiel.current
+    val c = LocalV4.current
     HojaInferior(
         onCerrar = vm::cancelarEntrega,
         pie = {
@@ -265,27 +318,65 @@ private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
                 cargando = vm.entregando,
                 alto = AlturaBotonPrincipal,
             )
-            Spacer(Modifier.height(8.dp))
-            BotonContorno("Cancelar", vm::cancelarEntrega, habilitado = !vm.entregando)
+            Spacer(Modifier.height(4.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .tocable("Cancelar", habilitado = !vm.entregando, onClick = vm::cancelarEntrega),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("Cancelar", color = if (vm.entregando) c.tx3 else c.tx2, style = V4Letra.Strong.copy(fontSize = 17.sp))
+            }
         },
     ) {
-        Texto("¿Entregar estos boletos?", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
-        Texto(orden.comprador, tamano = 20.sp, peso = FontWeight.SemiBold)
-        Folio(orden.folio, Modifier.fillMaxWidth(), color = piel.tintaSuave, peso = FontWeight.Normal)
-        Texto(orden.funcion, color = piel.tintaSuave)
-        Spacer(Modifier.height(12.dp))
-        orden.boletos.forEach { b ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Texto(lugarLegible(b.lugar), modifier = Modifier.weight(1f))
-                // El código técnico completo no le sirve a nadie en la ventanilla: los últimos cuatro bastan para distinguir.
-                Texto(codigoCorto(b.codigo), color = piel.tintaSuave)
+        Text("¿Entregar estos boletos?", color = c.tx, style = V4Letra.Section, modifier = Modifier.padding(vertical = 8.dp))
+        V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                V4Avatar(iniciales(orden.comprador), tam = 48.dp, anillo = c.info)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(orden.comprador, color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Folio(orden.folio, Modifier.fillMaxWidth(), color = c.tx3, peso = FontWeight.Normal)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(orden.funcion, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp))
+            Spacer(Modifier.height(8.dp))
+            V4Linea()
+            orden.boletos.forEach { b ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(c.info))
+                    Spacer(Modifier.width(10.dp))
+                    Text(lugarLegible(b.lugar), color = c.tx, style = V4Letra.Strong.copy(fontSize = 16.sp), modifier = Modifier.weight(1f))
+                    // El código técnico completo no le sirve a nadie en la ventanilla: los últimos cuatro bastan para distinguir.
+                    Text(codigoCorto(b.codigo), color = c.tx3, style = V4Letra.Meta.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+                }
+            }
+            if (orden.boletos.isEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text("Esta orden no trae boletos.", color = c.warn, style = V4Letra.Body.copy(fontSize = 16.sp))
             }
         }
-        if (orden.boletos.isEmpty()) Texto("Esta orden no trae boletos.", color = piel.aviso)
-        Texto(
-            "Pide una identificación o el correo con el que compró antes de entregar.",
-            color = piel.aviso,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(V4DimRadio))
+                .background(c.warnBg)
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            V4Icono(V4GlEquipo.IdentificationCardBold, c.warn, tam = 28.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "Pide una identificación o el correo con el que compró antes de entregar.",
+                color = c.tx,
+                style = V4Letra.Body.copy(fontSize = 16.sp),
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
+
+private val V4DimRadio = 16.dp

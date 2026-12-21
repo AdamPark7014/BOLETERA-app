@@ -38,12 +38,23 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Fuentes
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4IconoModulo
+import mx.boletera.mobile.ui.v4.V4Insignia
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.V4Tono
 
 /** Lo que hace el botón fijo de abajo de la hoja de cobro, según el método. */
 private class AccionDeCobro(val texto: String, val habilitada: Boolean, val onClick: () -> Unit)
@@ -134,7 +145,7 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                             EncabezadoDelTotal(vm, cot, mostrarTotal = true)
                         }
                         val derecha: @Composable ColumnScope.() -> Unit = {
-                            Texto("¿Con cuánto paga?", tamano = 20.sp, peso = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+                            Texto("¿Con cuánto paga?", tamano = 20.sp, peso = FontWeight.Bold, fuente = V4Fuentes.Ancho, modifier = Modifier.padding(bottom = 10.dp))
                             val fichas = opcionesEfectivoRapido(total).map { monto ->
                                 val esExacto = Math.abs(monto - total) < 0.005
                                 val recibidoActual = if (recibidoTexto.isBlank()) total else (montoDeTexto(recibidoTexto) ?: -1.0)
@@ -232,30 +243,34 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
     }
 }
 
-/** Flecha redonda (cancela el cobro) y «Cobrar»; debajo, el selector Efectivo | Tarjeta | Mixto (acostado, en la misma fila). */
+/**
+ * Flecha redonda (cancela el cobro), «Cobrar» en Archivo y el chip verde de la caja (diseño v4); debajo, las tres teclas de método
+ * Efectivo | Tarjeta | Mixto (acostado, una cápsula en la misma fila).
+ */
 @Composable
 private fun BarraDeCobrar(vm: TaquillaViewModel, apaisado: Boolean, conSelector: Boolean) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
+    val chip = chipDeTurno(vm.turno?.inicio)
     val flecha: @Composable () -> Unit = {
         Box(
             Modifier
                 .size(48.dp)
-                .background(piel.superficie, CircleShape)
-                .border(1.dp, piel.borde, CircleShape)
+                .background(c.card, CircleShape)
+                .border(1.dp, c.line2, CircleShape)
                 .clickable(enabled = !vm.cobrando, role = Role.Button, onClickLabel = "Volver a la venta", onClick = vm::cerrarCobro),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a la venta", tint = piel.tinta)
+            V4Icono(V4Gl.CaretLeft, c.tx, tam = 22.dp, descripcion = "Volver a la venta")
         }
     }
     if (apaisado) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             flecha()
             Spacer(Modifier.width(12.dp))
-            Texto("Cobrar", tamano = 22.sp, peso = FontWeight.Bold)
+            Text("Cobrar", color = c.tx, style = V4Letra.Section.copy(fontSize = 22.sp, lineHeight = 26.sp), maxLines = 1)
             if (conSelector) {
                 Spacer(Modifier.width(16.dp))
-                SelectorDeMetodo(vm, conIconos = false, modifier = Modifier.weight(1f))
+                SelectorDeMetodo(vm, fichas = false, modifier = Modifier.weight(1f))
             }
         }
         return
@@ -264,11 +279,15 @@ private fun BarraDeCobrar(vm: TaquillaViewModel, apaisado: Boolean, conSelector:
         Row(verticalAlignment = Alignment.CenterVertically) {
             flecha()
             Spacer(Modifier.width(16.dp))
-            mx.boletera.mobile.ui.comun.ConLetraAcotada { Texto("Cobrar", tamano = 28.sp, peso = FontWeight.Bold, maxLineas = 1) }
+            mx.boletera.mobile.ui.comun.ConLetraAcotada {
+                Text("Cobrar", color = c.tx, style = V4Letra.Title, maxLines = 1)
+            }
+            Spacer(Modifier.weight(1f))
+            mx.boletera.mobile.ui.comun.ConLetraAcotada { V4Insignia(chip, V4Tono.Ok) }
         }
         if (conSelector) {
             Spacer(Modifier.height(16.dp))
-            SelectorDeMetodo(vm, conIconos = false)
+            SelectorDeMetodo(vm, fichas = true)
         }
     }
 }
@@ -281,55 +300,73 @@ private fun BarraDeCobrar(vm: TaquillaViewModel, apaisado: Boolean, conSelector:
 @Composable
 private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mostrarTotal: Boolean) {
     val piel = LocalPiel.current
-    Spacer(Modifier.height(8.dp))
-    Texto("Total a cobrar", color = piel.tintaSuave, tamano = 18.sp)
-    mx.boletera.mobile.ui.comun.ConLetraAcotada {
-        Monto(
-            if (mostrarTotal) dinero(cot.total) else "…",
-            tamano = 64.sp,
-            color = piel.tinta,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-    val resumen = listOfNotNull(resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre), vm.funcionActual()?.titulo?.takeIf { it.isNotBlank() })
-        .joinToString(" · ")
-    Texto(resumen, color = piel.tintaSuave, maxLineas = 2)
-    val calculado = vm.totalConfirmado && !cot.estimado && !vm.verificando && vm.errorVerificacion == null && vm.avisoDeTotal == null && vm.cortesia == null
-    if (calculado) {
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = piel.exito, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(8.dp))
-            Texto(TotalConfirmado.CALCULADO_CORTO, color = piel.exito, peso = FontWeight.SemiBold)
+    val c = LocalV4.current
+    // Tarjeta del evento (diseño v4): qué se está vendiendo, en una línea que se lee de un vistazo antes de cobrar.
+    val evento = vm.funcionActual()?.titulo?.takeIf { it.isNotBlank() }
+    val resumen = resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre)
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            V4IconoModulo("boletos", tam = 44.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                if (evento != null) {
+                    Text(evento, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                Text(resumen, color = c.tx2, style = V4Letra.Meta, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
         }
     }
-    EstadoDelTotal(vm)
+    Spacer(Modifier.height(12.dp))
+    // «Total a cobrar»: la cifra grande en su propia tarjeta. Si el servidor ya la calculó, lleva la marca verde de calculado (no
+    // «confirmado»: una cotización no es la orden, TaquillaRonda7Test). Los estados raros salen de `EstadoDelTotal`.
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+        Text("Total a cobrar", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
+        mx.boletera.mobile.ui.comun.ConLetraAcotada {
+            Monto(
+                if (mostrarTotal) dinero(cot.total) else "…",
+                tamano = 56.sp,
+                color = c.tx,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        val calculado = vm.totalConfirmado && !cot.estimado && !vm.verificando && vm.errorVerificacion == null && vm.avisoDeTotal == null && vm.cortesia == null
+        if (calculado) {
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                V4Icono(V4Gl.CheckCircleFill, c.ok, tam = 20.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(TotalConfirmado.CALCULADO_CORTO, color = c.ok, style = V4Letra.LabelStrong.copy(fontSize = 15.sp))
+            }
+        }
+        EstadoDelTotal(vm)
+    }
     Spacer(Modifier.height(20.dp))
 }
 
 /** La cifra clave del efectivo, grande y teñida de su color: «Cambio $317.20» (verde) o «Faltan $30.00» (rojo), con lo recibido. */
 @Composable
 private fun TarjetaDeCambio(titulo: String, monto: String, recibido: String, color: androidx.compose.ui.graphics.Color) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(24.dp)
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(V4Dim.RLg)
+    val fondo = if (color == c.bad || color == LocalPiel.current.peligro) c.badBg else c.okBg
     // Con letra grande el «Recibido» baja a su renglón y la cifra no se corta.
     val apilada = LocalDensity.current.fontScale >= 1.3f
     Column(
         Modifier
             .fillMaxWidth()
-            .background(color.copy(alpha = 0.12f), forma)
-            .border(2.dp, color, forma)
+            .background(fondo, forma)
+            .border(1.5.dp, color.copy(alpha = 0.55f), forma)
             .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
         if (apilada) {
-            Texto(titulo, peso = FontWeight.Bold, tamano = 20.sp, maxLineas = 1)
-            Texto("Recibido $recibido", color = piel.tintaSuave, maxLineas = 1)
+            Text(titulo, color = color, style = V4Letra.Strong.copy(fontSize = 18.sp), maxLines = 1)
+            Text("Recibido $recibido", color = c.tx2, style = V4Letra.Meta, maxLines = 1)
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Texto(titulo, peso = FontWeight.Bold, tamano = 20.sp, maxLineas = 1, modifier = Modifier.weight(1f))
-                Texto("Recibido $recibido", color = piel.tintaSuave, maxLineas = 1)
+                Text(titulo, color = color, style = V4Letra.Strong.copy(fontSize = 18.sp), maxLines = 1, modifier = Modifier.weight(1f))
+                Text("Recibido $recibido", color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp), maxLines = 1)
             }
         }
-        Monto(monto, color = color, tamano = 48.sp, modifier = Modifier.fillMaxWidth())
+        Monto(monto, color = color, tamano = 44.sp, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -397,7 +434,7 @@ private fun PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro, filaCambio:
     val piel = LocalPiel.current
     // Botones del pie: la letra se acota a 1.5 para que «Confirmar cobro $450.00» no pase a tres renglones ni se corte.
     mx.boletera.mobile.ui.comun.ConLetraAcotada(1.5f) {
-        Column(Modifier.fillMaxWidth().background(piel.superficie)) {
+        Column(Modifier.fillMaxWidth().background(piel.fondo)) {
             Linea()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp)) {
                 val boton: @Composable (Modifier) -> Unit = { m ->
@@ -484,13 +521,15 @@ private fun CampoReferenciaTarjeta(vm: TaquillaViewModel) {
 
 @Composable
 private fun FichaDeBillete(texto: String, elegida: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(20.dp)
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(50)
+    // Ficha del diseño v4: la elegida es negra con letra champaña (en Noche, champaña con letra negra); el resto, blanca con filo.
     Box(
         modifier
             .heightIn(min = AlturaBoton)
-            .background(if (elegida) fondoDeElegido() else piel.superficie, forma)
-            .border(if (elegida) 2.dp else 1.dp, if (elegida) piel.tinta else piel.borde, forma)
+            .clip(forma)
+            .background(if (elegida) c.ink else c.card)
+            .border(1.dp, if (elegida) c.ink else c.line2, forma)
             .semantics { selected = elegida }
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 8.dp),
@@ -498,7 +537,13 @@ private fun FichaDeBillete(texto: String, elegida: Boolean, modifier: Modifier, 
     ) {
         // Los billetes («$500», «Exacto», «Otro monto») no pasan de 1.3: en la mitad del ancho no caben a 2.0 y se cortaban (TQ-A4-11).
         mx.boletera.mobile.ui.comun.ConLetraAcotada {
-            Texto(texto, tamano = 20.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center, maxLineas = 1)
+            Text(
+                texto,
+                color = if (elegida) c.onInk else c.tx,
+                style = V4Letra.Strong.copy(fontSize = 18.sp, fontFamily = V4Fuentes.Ancho),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
         }
     }
 }

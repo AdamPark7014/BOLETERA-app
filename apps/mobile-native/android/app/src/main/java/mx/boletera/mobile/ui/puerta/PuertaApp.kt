@@ -113,6 +113,17 @@ fun PuertaApp(
     onCambiarPerfil: (Perfil) -> Unit,
     onSalir: () -> Unit,
 ) {
+    // La Puerta es un quiosco: siempre Noche (diseño v4), sin importar la apariencia del teléfono.
+    V4NocheSiempre { PuertaContenido(api, session, onCambiarPerfil, onSalir) }
+}
+
+@Composable
+private fun PuertaContenido(
+    api: ApiClient,
+    session: SessionStore,
+    onCambiarPerfil: (Perfil) -> Unit,
+    onSalir: () -> Unit,
+) {
     val contexto = LocalContext.current.applicationContext
     val vm: PuertaViewModel = viewModel(
         key = "puerta-${session.userId()}",
@@ -175,8 +186,6 @@ fun PuertaApp(
         if (telefono != null) marcarNumero(contexto, telefono) else verSupervision = true
     }
 
-    // La Puerta es un quiosco: siempre Noche (diseño v4), sin importar la apariencia del teléfono.
-    V4NocheSiempre {
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = piel.fondo,
@@ -271,7 +280,6 @@ fun PuertaApp(
             },
             onSeguir = { confirmarCambio = false },
         )
-    }
     }
 }
 

@@ -33,6 +33,18 @@ import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.ReglasTeclado
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4FilaDeCifra
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 
 /** Texto del monto tecleado con comas de millar: «1234.5» → «$1,234.5». Vacío = «$0». */
 internal fun montoTecleado(texto: String): String {
@@ -353,12 +365,20 @@ private fun ColumnScope.PieDeApertura(
     extra()
 }
 
-/** Resumen del turno que se acaba de cerrar. «Listo» regresa a abrir turno. */
+/**
+ * Resumen del turno que se acaba de cerrar (diseño v4, pantalla 69): el círculo verde con la paloma, «TURNO CERRADO» en Archivo, una
+ * tarjeta con las cifras y la diferencia (Cuadra, Sobran o Faltan) y «Listo». «Listo» regresa a abrir turno.
+ */
 @Composable
 internal fun TurnoCerradoScreen(vm: TaquillaViewModel) {
-    val piel = LocalPiel.current
+    val v4 = LocalV4.current
     val c = vm.cierreMostrado ?: return
     val cuadra = Math.abs(c.diferencia) < 0.005
+    val colorDiferencia = when {
+        cuadra -> v4.ok
+        c.diferencia > 0 -> v4.warn
+        else -> v4.bad
+    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
@@ -368,37 +388,65 @@ internal fun TurnoCerradoScreen(vm: TaquillaViewModel) {
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            androidx.compose.material3.Icon(
-                Icons.Outlined.CheckCircle,
-                contentDescription = null,
-                tint = piel.exito,
-                modifier = Modifier.size(72.dp),
-            )
             Spacer(Modifier.height(8.dp))
-            Monto("TURNO CERRADO", tamano = 40.sp, color = piel.exito)
-            Spacer(Modifier.height(16.dp))
-            Column(
-                Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp),
+            Box(
+                Modifier.size(88.dp).clip(CircleShape).background(v4.okBg),
+                contentAlignment = Alignment.Center,
             ) {
-                FilaMonto("Vendido en el turno", dinero(c.ventaTotal))
-                FilaMonto("Ventas", c.transacciones.toString())
-                FilaMonto("Efectivo esperado", dinero(c.esperado))
-                FilaMonto("Efectivo contado", dinero(c.contado))
-                FilaMonto(
-                    when {
-                        cuadra -> "Diferencia"
-                        c.diferencia > 0 -> "Sobran"
-                        else -> "Faltan"
-                    },
-                    if (cuadra) "Cuadra" else dinero(Math.abs(c.diferencia)),
-                    color = if (cuadra) piel.exito else piel.aviso,
-                    grande = true,
+                Box(Modifier.size(64.dp).clip(CircleShape).background(v4.ok), contentAlignment = Alignment.Center) {
+                    V4Icono(V4Gl.Check, v4.card, tam = 34.dp)
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            ConLetraAcotada {
+                Text(
+                    "TURNO CERRADO",
+                    color = v4.ok,
+                    style = V4Letra.Title,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { heading() },
                 )
+            }
+            Spacer(Modifier.height(16.dp))
+            V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 12.dp)) {
+                V4FilaDeCifra("Vendido en el turno", dinero(c.ventaTotal))
+                V4Linea()
+                V4FilaDeCifra("Ventas", c.transacciones.toString())
+                V4Linea()
+                V4FilaDeCifra("Efectivo esperado", dinero(c.esperado))
+                V4Linea()
+                V4FilaDeCifra("Efectivo contado", dinero(c.contado))
+                V4Linea()
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when {
+                            cuadra -> "Diferencia"
+                            c.diferencia > 0 -> "Sobran"
+                            else -> "Faltan"
+                        },
+                        color = v4.tx2,
+                        style = V4Letra.Strong,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        if (cuadra) "Cuadra" else dinero(Math.abs(c.diferencia)),
+                        color = colorDiferencia,
+                        style = V4Letra.FigL,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
             Spacer(Modifier.height(24.dp))
             BotonGrande("Listo", onClick = vm::descartarCierre, alto = AlturaBotonPrincipal)
-            Spacer(Modifier.height(8.dp))
-            Texto("Entrega el efectivo y el corte a tu supervisor.", color = piel.tintaSuave, alineacion = TextAlign.Center, tamano = 16.sp)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Entrega el efectivo y el corte a tu supervisor.",
+                color = v4.tx2,
+                style = V4Letra.Body.copy(fontSize = 16.sp),
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

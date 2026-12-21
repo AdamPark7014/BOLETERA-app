@@ -435,15 +435,38 @@ private val METODOS = listOf(
     MetodoPago.MIXTO to Icons.Outlined.AccountBalanceWallet,
 )
 
+/** La clave del módulo v4 (con su ícono) de cada método. */
+private fun claveDeModulo(m: MetodoPago): String = when (m) {
+    MetodoPago.EFECTIVO -> "efectivo"
+    MetodoPago.TARJETA -> "tarjeta"
+    MetodoPago.MIXTO -> "mixto"
+}
+
+/**
+ * Efectivo | Tarjeta | Mixto. Con `fichas` (la página de Cobrar en vertical) son tres teclas con el ícono de su módulo encima, como en
+ * el diseño v4; si no (teléfono acostado, poco alto), la cápsula segmentada de una fila.
+ */
 @Composable
-internal fun SelectorDeMetodo(vm: TaquillaViewModel, conIconos: Boolean, modifier: Modifier = Modifier) {
-    SelectorSegmentado(
-        opciones = METODOS.map { (m, icono) -> m.etiqueta to icono },
-        elegida = METODOS.indexOfFirst { it.first == vm.metodo }.coerceAtLeast(0),
-        onElegir = { vm.elegirMetodo(METODOS[it].first) },
-        modifier = modifier.fillMaxWidth(),
-        conIconos = conIconos,
-    )
+internal fun SelectorDeMetodo(vm: TaquillaViewModel, fichas: Boolean, modifier: Modifier = Modifier) {
+    val elegida = METODOS.indexOfFirst { it.first == vm.metodo }.coerceAtLeast(0)
+    if (fichas) {
+        mx.boletera.mobile.ui.comun.ConLetraAcotada(1.15f) {
+            mx.boletera.mobile.ui.v4.V4TeclasDeMetodo(
+                teclas = METODOS.map { (m, _) -> mx.boletera.mobile.ui.v4.V4TeclaMetodo(claveDeModulo(m), m.etiqueta) },
+                elegida = elegida,
+                onElegir = { vm.elegirMetodo(METODOS[it].first) },
+                modifier = modifier,
+            )
+        }
+    } else {
+        SelectorSegmentado(
+            opciones = METODOS.map { (m, icono) -> m.etiqueta to icono },
+            elegida = elegida,
+            onElegir = { vm.elegirMetodo(METODOS[it].first) },
+            modifier = modifier.fillMaxWidth(),
+            conIconos = false,
+        )
+    }
 }
 
 /** Cortesía y código de descuento: piden el PIN del gerente y quedan a la vista con «Quitar». */

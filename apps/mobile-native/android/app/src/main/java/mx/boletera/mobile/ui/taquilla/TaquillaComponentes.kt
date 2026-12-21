@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -38,12 +39,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Fuentes
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.v4Sombra
 
 /*
  * Piezas de la taquilla. Vara de quiosco: letra mínima de 16 sp y botones de 64 dp o más,
@@ -66,7 +72,10 @@ internal fun String.sinCifrasHuerfanas(): String = replace(" $", "\u00A0$").repl
 internal fun Modifier.tocable(descripcion: String, habilitado: Boolean = true, onClick: () -> Unit): Modifier =
     this.clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick)
 
-/** Monto o número grande (Bebas Neue) con cifras tabulares. */
+/**
+ * Monto o número grande (Archivo ancho, diseño v4) con cifras tabulares. Si no cabe a su tamaño, la letra baja de a poco hasta
+ * que cabe en una línea: «$30,300.00» a 56 sp en un teléfono angosto ya no se corta con «…».
+ */
 @Composable
 internal fun Monto(
     texto: String,
@@ -76,17 +85,21 @@ internal fun Monto(
     peso: FontWeight = FontWeight.Bold,
     alineacion: TextAlign? = null,
 ) {
+    var tam by remember(texto, tamano) { mutableStateOf(tamano) }
     Text(
         texto,
         modifier = modifier,
         color = color,
-        fontSize = tamano,
+        fontSize = tam,
         fontWeight = peso,
-        fontFamily = Fuentes.Titulos,
+        fontFamily = V4Fuentes.Ancho,
+        letterSpacing = (-0.02).em,
         textAlign = alineacion,
         style = NumerosTabulares,
         maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { if (it.hasVisualOverflow && tam.value > 12f) tam = (tam.value * 0.92f).sp },
     )
 }
 
@@ -100,7 +113,7 @@ internal fun Texto(
     peso: FontWeight = FontWeight.Normal,
     alineacion: TextAlign? = null,
     maxLineas: Int = Int.MAX_VALUE,
-    fuente: androidx.compose.ui.text.font.FontFamily = Fuentes.Texto,
+    fuente: androidx.compose.ui.text.font.FontFamily = V4Fuentes.Texto,
     /** Tachado u otra decoración (un asiento ya ocupado se tacha: la forma lo dice, no solo el color). */
     decoracion: androidx.compose.ui.text.style.TextDecoration? = null,
 ) {
@@ -162,9 +175,9 @@ internal fun interlineadoDeTitulo(tamano: TextUnit): TextUnit =
     if (tamano.isSp && tamano.value >= 22f) (tamano.value * 1.2f).sp else TextUnit.Unspecified
 
 /**
- * Botón de acción: ≥ 64 dp de alto, esquinas redondas, letra grande.
- * Apagado no es «transparente»: es un fondo liso con letra clara (≥ 7:1) para que se lea «Elige una zona»
- * desde lejos. Con letra al 200 % el texto baja a dos renglones y el botón crece (heightIn).
+ * Botón de acción (diseño v4): una pastilla de ≥ 64 dp. Sin color propio es el botón principal del tema: negro con letra champaña
+ * en Marfil y champaña con letra negra en Noche, con su sombra suave. Apagado no es «transparente»: es un fondo liso con letra clara
+ * para que se lea «Elige una zona» desde lejos. Con letra al 200 % el texto baja a dos renglones y el botón crece (heightIn).
  */
 @Composable
 internal fun BotonGrande(
@@ -172,7 +185,7 @@ internal fun BotonGrande(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     habilitado: Boolean = true,
-    /** Sin color propio, el botón principal del tema: en Marfil tinta con letra dorada; en Noche, oro con letra oscura. */
+    /** Sin color propio, el botón principal del tema. */
     fondo: Color? = null,
     tinta: Color? = null,
     alto: Dp = AlturaBoton,
@@ -182,19 +195,23 @@ internal fun BotonGrande(
     apagadoFondo: Color? = null,
     apagadoTinta: Color? = null,
 ) {
-    val piel = LocalPiel.current
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val activo = habilitado && !cargando
-    val fondoApagado = apagadoFondo ?: lerp(piel.fondo, piel.tintaSuave, 0.2f)
-    val tintaApagada = apagadoTinta ?: piel.tintaSuave
-    val pincel: Brush = fondo?.let { SolidColor(it) } ?: bt.primaryFill
-    val tintaBoton = tinta ?: bt.onPrimary
+    val fondoApagado = apagadoFondo ?: c.bg2
+    val tintaApagada = apagadoTinta ?: c.tx3
+    val relleno = if (habilitado) (fondo ?: c.ink) else fondoApagado
+    val tintaBoton = tinta ?: c.onInk
+    val forma = RoundedCornerShape(50)
+    val principalDelTema = habilitado && fondo == null
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = alto)
-            // Pastilla (rediseño 20-12-2026): la acción principal es una sola y redonda.
-            .background(if (habilitado) pincel else SolidColor(fondoApagado), RoundedCornerShape(50))
+            .then(if (principalDelTema) Modifier.v4Sombra(2, forma) else Modifier)
+            .clip(forma)
+            // Pastilla (diseño v4): la acción principal es una sola y redonda.
+            .background(relleno)
+            .then(if (principalDelTema && !c.oscuro) Modifier.border(1.dp, V4Oro.C500.copy(alpha = 0.45f), forma) else Modifier)
             .clickable(enabled = activo, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -203,15 +220,16 @@ internal fun BotonGrande(
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 if (icono != null) {
-                    Icon(icono, contentDescription = null, tint = if (habilitado) tintaBoton else tintaApagada, modifier = Modifier.size(28.dp))
+                    Icon(icono, contentDescription = null, tint = if (habilitado) tintaBoton else tintaApagada, modifier = Modifier.size(26.dp))
                     Spacer(Modifier.width(10.dp))
                 }
                 Text(
                     texto,
                     color = if (habilitado) tintaBoton else tintaApagada,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = Fuentes.Texto,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = V4Fuentes.Ancho,
+                    letterSpacing = (-0.01).em,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -222,7 +240,7 @@ internal fun BotonGrande(
     }
 }
 
-/** Botón con contorno, para lo secundario (Cancelar, Cambiar…). */
+/** Botón secundario (diseño v4): pastilla blanca con filo, para Cancelar, Cambiar… Con `color` propio, el filo y la letra lo toman. */
 @Composable
 internal fun BotonContorno(
     texto: String,
@@ -233,25 +251,32 @@ internal fun BotonContorno(
     icono: ImageVector? = null,
     alto: Dp = AlturaBoton,
 ) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(50)
+    val propio = color != LocalPiel.current.tinta
+    val letra = if (habilitado) color else color.copy(alpha = 0.4f)
     Box(
         modifier
             .fillMaxWidth()
             .heightIn(min = alto)
-            .border(BorderStroke(1.5.dp, if (habilitado) color.copy(alpha = 0.6f) else color.copy(alpha = 0.25f)), RoundedCornerShape(50))
+            .clip(forma)
+            .background(c.card)
+            .border(BorderStroke(if (propio) 1.5.dp else 1.dp, if (propio) color.copy(alpha = if (habilitado) 0.6f else 0.25f) else c.line2), forma)
             .clickable(enabled = habilitado, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             if (icono != null) {
-                Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(26.dp))
+                Icon(icono, contentDescription = null, tint = letra, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(10.dp))
             }
             Text(
                 texto,
-                color = color,
-                fontSize = 18.sp,
+                color = letra,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
-                fontFamily = Fuentes.Texto,
+                fontFamily = V4Fuentes.Ancho,
+                letterSpacing = (-0.01).em,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -262,7 +287,7 @@ internal fun BotonContorno(
     }
 }
 
-/** Botón redondo de − y + de los contadores. */
+/** Botón de − y + de los contadores (diseño v4): cuadrado redondeado blanco con filo y el símbolo en el tono de acento. */
 @Composable
 internal fun BotonRedondo(
     simbolo: String,
@@ -272,19 +297,23 @@ internal fun BotonRedondo(
     color: Color = LocalPiel.current.acento,
     tamano: Dp = AlturaBoton,
 ) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(tamano * 0.30f)
     Box(
         Modifier
             .size(tamano)
-            .background(if (habilitado) color.copy(alpha = 0.18f) else Color.Transparent, CircleShape)
-            .border(2.dp, if (habilitado) color else color.copy(alpha = 0.3f), CircleShape)
+            .clip(forma)
+            .background(c.card)
+            .border(1.dp, c.line2, forma)
             .clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             simbolo,
-            color = if (habilitado) color else color.copy(alpha = 0.4f),
-            fontSize = if (tamano < AlturaBoton) 26.sp else 32.sp,
-            fontWeight = FontWeight.Bold,
+            color = if (habilitado) color else color.copy(alpha = 0.35f),
+            fontSize = if (tamano < AlturaBoton) 26.sp else 30.sp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = V4Fuentes.Texto,
         )
     }
 }
@@ -372,17 +401,17 @@ internal fun TecladoNumerico(
     }
 }
 
-/** Etiqueta pequeña con color (En línea, Entregada, Agotado…). */
+/** Etiqueta pequeña con color (En línea, Entregada, Agotado…), en el lenguaje de `V4Insignia`: fondo tenue y letra del color. */
 @Composable
 internal fun Pastilla(texto: String, color: Color, modifier: Modifier = Modifier, conPunto: Boolean = false, maxLineas: Int = 1) {
     Row(
         modifier
-            .background(color.copy(alpha = 0.16f), RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.14f), RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (conPunto) {
-            Box(Modifier.size(10.dp).background(color, CircleShape))
+            Box(Modifier.size(8.dp).background(color, CircleShape))
             Spacer(Modifier.width(8.dp))
         }
         Text(
@@ -390,7 +419,7 @@ internal fun Pastilla(texto: String, color: Color, modifier: Modifier = Modifier
             color = color,
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
-            fontFamily = Fuentes.Texto,
+            fontFamily = V4Fuentes.Texto,
             maxLines = maxLineas,
             overflow = TextOverflow.Ellipsis,
         )
@@ -455,7 +484,7 @@ internal fun EstadoVacio(icono: ImageVector, titulo: String, detalle: String, co
     ) {
         Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(if (acostado) 40.dp else 56.dp))
         Spacer(Modifier.height(if (acostado) 8.dp else 16.dp))
-        Texto(titulo, tamano = 20.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
+        Texto(titulo, tamano = 20.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center, fuente = V4Fuentes.Ancho)
         Spacer(Modifier.height(6.dp))
         Texto(detalle, color = piel.tintaSuave, alineacion = TextAlign.Center)
     }
@@ -482,8 +511,10 @@ internal fun HojaInferior(
     ModalBottomSheet(
         onDismissRequest = onCerrar,
         sheetState = estado,
-        containerColor = piel.superficie,
+        // Diseño v4: la hoja es del color de la pantalla y las tarjetas blancas van encima; esquinas de 28 dp y asa suave.
+        containerColor = piel.fondo,
         contentColor = piel.tinta,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = if (apaisado) null else ({ BottomSheetDefaults.DragHandle(color = piel.borde) }),
     ) {
         Column(
@@ -511,7 +542,7 @@ internal fun HojaInferior(
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .height(28.dp)
-                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, piel.superficie))),
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, piel.fondo))),
                     )
                 }
             }
@@ -541,12 +572,13 @@ internal fun ColumnScope.PieDeAccion(
     habilitado: Boolean = true,
     cargando: Boolean = false,
     error: String? = null,
-    fondo: Color = LocalPiel.current.acento,
-    tinta: Color = LocalPiel.current.sobreAcento,
+    fondo: Color? = null,
+    tinta: Color? = null,
 ) {
     val piel = LocalPiel.current
     error?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(vertical = 6.dp)) }
-    if (LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp) {
+    // Diseño v4: «Cancelar» (40 %) y la acción principal (60 %) lado a lado; con letra grande, una sobre otra.
+    if (LocalDensity.current.fontScale <= 1.15f || LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             BotonContorno("Cancelar", onCancelar, Modifier.weight(0.4f), habilitado = !cargando)
             BotonGrande(
@@ -694,8 +726,9 @@ private fun hayRed(ctx: Context): Boolean {
 
 
 /**
- * Selector de dos o tres opciones pegadas (Efectivo | Tarjeta | Mixto). La elegida lleva fondo de acento
- * y una marca ✓ además del color: no se distingue solo por el tono. Cada opción ≥ 56 dp de alto.
+ * Selector de dos o tres opciones pegadas (Efectivo | Tarjeta | Mixto), en el lenguaje de `V4Segmentado`: pista gris y la opción
+ * elegida levantada en blanco con su sombra y la letra en negrita; la forma y el peso la distinguen, no solo el color. Cada opción
+ * ≥ 56 dp de alto.
  */
 @Composable
 internal fun SelectorSegmentado(
@@ -707,7 +740,7 @@ internal fun SelectorSegmentado(
     alto: Dp = 56.dp,
 ) {
     val piel = LocalPiel.current
-    // Pastilla (rediseño 20-12-2026): contenedor redondo y la opción elegida con lavado de oro, borde dorado y letra dorada.
+    val c = LocalV4.current
     val forma = RoundedCornerShape(50)
     // Las tres opciones comparten el ancho de la hoja: con letra 2.0 «Efectivo» no cabe en un tercio. La letra de las
     // opciones se acota a 1.15 (18 sp, bien legible) y el nombre completo se ve siempre (TQ-A4-11).
@@ -718,8 +751,8 @@ internal fun SelectorSegmentado(
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(piel.superficie, forma)
-                .border(1.dp, piel.borde, forma)
+                .clip(forma)
+                .background(c.bg2)
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -729,8 +762,10 @@ internal fun SelectorSegmentado(
                     Modifier
                         .weight(1f)
                         .heightIn(min = alto)
-                        .background(if (activa) fondoDeElegido() else Color.Transparent, forma)
-                        .then(if (activa) Modifier.border(1.5.dp, piel.acento, forma) else Modifier)
+                        .then(if (activa) Modifier.v4Sombra(1, forma) else Modifier)
+                        .clip(forma)
+                        .background(if (activa) c.card else Color.Transparent)
+                        .then(if (activa && c.oscuro) Modifier.border(1.dp, c.line2, forma) else Modifier)
                         .semantics { selected = activa }
                         .clickable(role = Role.RadioButton, onClickLabel = texto) { onElegir(i) }
                         .padding(horizontal = 4.dp, vertical = 6.dp),
@@ -738,15 +773,15 @@ internal fun SelectorSegmentado(
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     if (iconos) {
-                        Icon(icono, contentDescription = null, tint = if (activa) piel.acento else piel.tintaSuave, modifier = Modifier.size(22.dp))
+                        Icon(icono, contentDescription = null, tint = if (activa) c.tx else c.tx3, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(
                         texto,
-                        color = if (activa) piel.acento else piel.tinta,
+                        color = if (activa) c.tx else c.tx2,
                         fontSize = 16.sp,
-                        fontWeight = if (activa) FontWeight.Bold else FontWeight.SemiBold,
-                        fontFamily = Fuentes.Texto,
+                        fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
+                        fontFamily = V4Fuentes.Texto,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

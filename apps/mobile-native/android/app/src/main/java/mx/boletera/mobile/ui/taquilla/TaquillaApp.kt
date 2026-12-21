@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
 import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.Fuentes
@@ -39,18 +40,36 @@ import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4BarraInferior
+import mx.boletera.mobile.ui.v4.V4EquipoTema
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Insignia
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Pestana
+import mx.boletera.mobile.ui.v4.V4Tono
 
 /**
  * Las cuatro pestañas (rediseño 20-12-2026: Perfil dejó de ser un avatar suelto en la cabecera y pasó a la barra). Sistema v2: ya no
  * hay un color por módulo; la pestaña activa lleva el dorado de acción y las demás el neutro suave, así el color siempre dice «esto
  * es lo que está abierto» y nada más.
  */
-private enum class PestanaTaquilla(val etiqueta: String, val icono: ImageVector) {
-    VENDER("Vender", Icons.Outlined.PointOfSale),
-    ENTREGAR("Entregar", Icons.Outlined.Inventory2),
-    CORTE("Corte", Icons.Outlined.ReceiptLong),
-    PERFIL("Perfil", Icons.Outlined.Person),
+private enum class PestanaTaquilla(val etiqueta: String) {
+    VENDER("Vender"),
+    ENTREGAR("Entregar"),
+    CORTE("Corte"),
+    PERFIL("Perfil"),
 }
+
+/** La barra del diseño v4 (la misma del comprador): glifo en línea inactivo y relleno activo, en la misma cápsula flotante. */
+private val PestanasDeTaquilla: List<V4Pestana> = listOf(
+    V4Pestana(PestanaTaquilla.VENDER.name, "Vender", V4Gl.Ticket, V4Gl.TicketFill),
+    V4Pestana(PestanaTaquilla.ENTREGAR.name, "Entregar", V4GlEquipo.PackageRegular, V4GlEquipo.PackageFill),
+    V4Pestana(PestanaTaquilla.CORTE.name, "Corte", V4GlEquipo.CalculatorRegular, V4GlEquipo.CalculatorFill),
+    V4Pestana(PestanaTaquilla.PERFIL.name, "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill),
+)
 
 /**
  * Cómo se acomoda la pantalla según el aparato. Se calcula una vez aquí y baja a las pantallas.
@@ -84,6 +103,17 @@ internal fun rememberDisposicion(): Disposicion {
  */
 @Composable
 fun TaquillaApp(
+    api: ApiClient,
+    session: SessionStore,
+    onCambiarPerfil: (Perfil) -> Unit,
+    onSalir: () -> Unit,
+) {
+    // Diseño v4: Marfil por omisión (o Noche si la persona lo eligió) y la `Piel` de siempre con esos colores.
+    V4EquipoTema { TaquillaContenido(api, session, onCambiarPerfil, onSalir) }
+}
+
+@Composable
+private fun TaquillaContenido(
     api: ApiClient,
     session: SessionStore,
     onCambiarPerfil: (Perfil) -> Unit,
@@ -150,7 +180,9 @@ fun TaquillaApp(
                             hayTurno -> pestana.etiqueta
                             else -> nombreLegibleDeCaja(vm.terminal?.nombre)
                         },
-                        subtitulo = if (hayTurno) subtituloDeCaja(vm.terminal?.nombre, vm.turno?.inicio, true) else null,
+                        subtitulo = if (hayTurno) nombreLegibleDeCaja(vm.terminal?.nombre) else null,
+                        // «Caja abierta · 6:00 p. m.»: el chip verde del diseño; sin hora del servidor, solo «Caja abierta».
+                        chipTurno = if (hayTurno && !verPerfil) chipDeTurno(vm.turno?.inicio) else null,
                         enLinea = enLinea,
                         iniciales = iniciales(session.userName() ?: session.userEmail()),
                         // Con turno, Perfil vive en la barra de abajo: la cabecera no repite el avatar.
@@ -282,15 +314,22 @@ internal fun nombreLegibleDeCaja(terminal: String?): String {
 internal fun iniciales(nombre: String?): String =
     (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
 
+/** «Caja abierta · 6:00 p. m.»; sin la hora del servidor no se inventa una: «Caja abierta». */
+internal fun chipDeTurno(inicioIso: String?): String {
+    val hora = horaCorta(inicioIso)
+    return if (hora.isBlank()) "Caja abierta" else "Caja abierta · $hora"
+}
+
 /**
- * Cabecera de la taquilla (rediseño 20-12-2026): el nombre de la pantalla en grande y, debajo, la caja y desde cuándo está abierta; sin
- * logo ni banda de color. El aviso «Sin señal» y las ventas por enviar viajan a la derecha, en la misma fila. Perfil ya no es un
- * avatar aquí (con turno está en la barra); solo sin turno, que no hay barra, el avatar lleva al perfil.
+ * Cabecera de la taquilla (diseño v4): el nombre de la pantalla en Archivo grande y, a la derecha, el chip verde «Caja abierta · hora».
+ * Debajo, la caja. El aviso «Sin señal» y las ventas por enviar viajan en la misma fila. Con turno, Perfil está en la barra; solo
+ * sin turno (no hay barra) el avatar lleva al perfil.
  */
 @Composable
 private fun Cabecera(
     titulo: String,
     subtitulo: String?,
+    chipTurno: String?,
     enLinea: Boolean,
     iniciales: String,
     conAvatar: Boolean,
@@ -301,13 +340,14 @@ private fun Cabecera(
     onPerfil: () -> Unit,
 ) {
     val piel = LocalPiel.current
+    val c = LocalV4.current
     Row(
         Modifier
             .fillMaxWidth()
             .background(piel.fondo)
             .statusBarsPadding()
             .heightIn(min = 56.dp)
-            .padding(start = 16.dp, end = 16.dp, top = if (compacta) 4.dp else 12.dp, bottom = if (compacta) 4.dp else 8.dp),
+            .padding(start = 20.dp, end = 16.dp, top = if (compacta) 4.dp else 12.dp, bottom = if (compacta) 4.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (conVolver) {
@@ -315,7 +355,7 @@ private fun Cabecera(
                 Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Volver", onClick = onPerfil),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver", tint = piel.tinta)
+                V4Icono(V4Gl.CaretLeft, c.tx, tam = 26.dp, descripcion = "Volver")
             }
             Spacer(Modifier.width(8.dp))
         }
@@ -330,10 +370,8 @@ private fun Cabecera(
             ConLetraAcotada {
                 Text(
                     titulo,
-                    color = piel.tinta,
-                    fontSize = if (compacta) 22.sp else 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = Fuentes.Texto,
+                    color = c.tx,
+                    style = if (compacta) V4Letra.Section.copy(fontSize = 22.sp, lineHeight = 26.sp) else V4Letra.Title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -341,13 +379,16 @@ private fun Cabecera(
             if (subtitulo != null) {
                 Text(
                     subtitulo,
-                    color = piel.tintaSuave,
-                    fontSize = 16.sp,
-                    fontFamily = Fuentes.Texto,
+                    color = c.tx2,
+                    style = V4Letra.Meta.copy(fontSize = 14.sp),
                     maxLines = if (letraGrande) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (chipTurno != null) {
+            Spacer(Modifier.width(8.dp))
+            ConLetraAcotada { V4Insignia(chipTurno, V4Tono.Ok) }
         }
         if (!enLinea) {
             Spacer(Modifier.width(8.dp))
@@ -360,14 +401,15 @@ private fun Cabecera(
         }
         if (conAvatar) {
             Spacer(Modifier.width(12.dp))
-            // El mismo avatar de toda la app (AvatarBT): letra oscura sobre el ámbar, 7:1; no se sale del círculo con letra grande.
             Box(
                 Modifier
                     .size(48.dp)
+                    .clip(CircleShape)
+                    .background(c.ink)
                     .clickable(role = Role.Button, onClickLabel = "Abrir perfil", onClick = onPerfil),
                 contentAlignment = Alignment.Center,
             ) {
-                AvatarBT(iniciales, colorDePerfil(Perfil.TAQUILLA), tamano = 48.dp, tamanoLetra = 18.sp)
+                ConLetraAcotada { Text(iniciales, color = c.onInk, style = V4Letra.FigS, maxLines = 1, softWrap = false) }
             }
         }
     }
@@ -384,82 +426,51 @@ private fun IndicadorSinSenal() {
             .semantics(mergeDescendants = true) { contentDescription = "Sin señal" },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = piel.aviso, modifier = Modifier.size(24.dp))
+        V4Icono(V4Gl.WifiSlash, piel.aviso, tam = 22.dp)
     }
 }
 
 @Composable
 private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
-    val piel = LocalPiel.current
-    // Con letra enorme las etiquetas no se cortan ni rebasan la barra: la letra de la navegación se acota a 1.3.
-    ConLetraAcotada {
-    NavigationBar(containerColor = piel.superficie, contentColor = piel.tinta) {
-        PestanaTaquilla.entries.forEach { p ->
-            val activa = p == actual
-            NavigationBarItem(
-                selected = activa,
-                onClick = { onElegir(p) },
-                icon = {
-                    // Activa: dorado de acción con su pastilla. Inactiva: neutro suave (la forma del ícono y la etiqueta bastan).
-                    Icon(p.icono, contentDescription = p.etiqueta, tint = if (activa) piel.acento else piel.tintaSuave, modifier = Modifier.size(30.dp))
-                },
-                label = {
-                    // Cuatro pestañas en 360 dp: 15 sp (con la letra del sistema a 1.3 máx.) y «Entregar» cabe completo.
-                    Text(
-                        p.etiqueta,
-                        fontSize = 15.sp,
-                        fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
-                        fontFamily = Fuentes.Texto,
-                        color = if (activa) piel.acento else piel.tintaSuave,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = piel.acento,
-                    unselectedIconColor = piel.tintaSuave,
-                    selectedTextColor = piel.acento,
-                    unselectedTextColor = piel.tintaSuave,
-                    indicatorColor = piel.acento.copy(alpha = 0.18f),
-                ),
-                modifier = Modifier.heightIn(min = 72.dp),
-            )
-        }
-    }
-    }
+    // Barra flotante del diseño v4 (la misma del comprador): la pestaña activa es la cápsula negra con letra champaña.
+    V4BarraInferior(
+        pestanas = PestanasDeTaquilla,
+        actual = actual.name,
+        onIr = { ruta -> PestanaTaquilla.entries.firstOrNull { it.name == ruta }?.let(onElegir) },
+    )
 }
 
 /** Riel lateral para el teléfono acostado y las tablets: las cuatro pestañas sin gastar alto. */
 @Composable
 private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
     val piel = LocalPiel.current
+    val c = LocalV4.current
     ConLetraAcotada {
     // El riel va abajo, en la zona del pulgar (TQ-A4-22), no centrado a media altura.
-    NavigationRail(containerColor = piel.superficie, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
+    NavigationRail(containerColor = piel.fondo, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
         Spacer(Modifier.weight(1f))
-        PestanaTaquilla.entries.forEach { p ->
+        PestanaTaquilla.entries.forEachIndexed { i, p ->
             val activa = p == actual
+            val glifos = PestanasDeTaquilla[i]
             NavigationRailItem(
                 selected = activa,
                 onClick = { onElegir(p) },
-                icon = { Icon(p.icono, contentDescription = p.etiqueta, tint = if (activa) piel.acento else piel.tintaSuave, modifier = Modifier.size(28.dp)) },
+                icon = { V4Icono(if (activa) glifos.glifoActivo else glifos.glifo, if (activa) c.onInk else c.tx3, tam = 26.dp, descripcion = p.etiqueta) },
                 label = {
                     Text(
                         p.etiqueta,
-                        fontSize = 16.sp,
-                        fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
-                        fontFamily = Fuentes.Texto,
-                        color = if (activa) piel.acento else piel.tintaSuave,
+                        color = if (activa) c.tx else c.tx3,
+                        style = V4Letra.Tab.copy(fontSize = 13.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = piel.acento,
-                    unselectedIconColor = piel.tintaSuave,
-                    selectedTextColor = piel.acento,
-                    unselectedTextColor = piel.tintaSuave,
-                    indicatorColor = piel.acento.copy(alpha = 0.18f),
+                    selectedIconColor = c.onInk,
+                    unselectedIconColor = c.tx3,
+                    selectedTextColor = c.tx,
+                    unselectedTextColor = c.tx3,
+                    indicatorColor = c.ink,
                 ),
                 modifier = Modifier.heightIn(min = 64.dp),
             )

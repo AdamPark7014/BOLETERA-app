@@ -29,7 +29,25 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4IconoModulo
+import mx.boletera.mobile.ui.v4.V4Insignia
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.V4Tono
+import mx.boletera.mobile.ui.v4.V4FilaDeCifra
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 
 /** Corte: lo que lleva el turno y el cierre con el efectivo contado. */
 @Composable
@@ -70,56 +88,77 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
             .then(if (disp.dosPaneles) Modifier else Modifier.verticalScroll(desplazamiento))
             .padding(16.dp),
     ) {
+        val c = LocalV4.current
         Row(verticalAlignment = Alignment.CenterVertically) {
             // «Turno desde las 11:22» si es de hoy; con fecha y la duración real si no (ámbar desde las 12 horas).
-            Texto(
-                etiquetaDeTurno(inicio) + if (duracion != null) " · lleva $duracion" else "",
-                color = if (largo || !esDeHoyEnMexico(inicio)) piel.aviso else piel.tintaSuave,
-                peso = if (largo) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.weight(1f),
-            )
+            Box(Modifier.weight(1f)) {
+                ConLetraAcotada {
+                    V4Insignia(
+                        etiquetaDeTurno(inicio) + if (duracion != null) " · lleva $duracion" else "",
+                        if (largo || !esDeHoyEnMexico(inicio)) V4Tono.Atencion else V4Tono.Ok,
+                    )
+                }
+            }
             Box(
                 Modifier
-                    .size(AlturaBoton)
-                    .background(piel.superficie, RoundedCornerShape(16.dp))
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(c.card)
+                    .border(1.dp, c.line2, CircleShape)
                     .tocable("Actualizar el corte", true, vm::cargarResumen),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Actualizar", tint = piel.tinta, modifier = Modifier.size(30.dp))
+                V4Icono(V4GlEquipo.ArrowClockwiseBold, c.tx, tam = 22.dp, descripcion = "Actualizar")
             }
         }
         // Sin señal: se ve el último dato, con su sello (TQ-A4-19).
         if (!enLinea) {
-            Spacer(Modifier.height(6.dp))
-            Texto(
-                "Sin señal: es el último dato${vm.resumenCargadoMs?.let { " (de las " + horaDeMs(it) + ")" } ?: ""}. Se actualiza al volver la señal.",
-                color = piel.aviso,
-                peso = FontWeight.SemiBold,
-            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(V4Dim.RSm)).background(c.warnBg).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                V4Icono(V4GlEquipo.CloudSlashBold, c.warn, tam = 22.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Sin señal: es el último dato${vm.resumenCargadoMs?.let { " (de las " + horaDeMs(it) + ")" } ?: ""}. Se actualiza al volver la señal.",
+                    color = c.tx,
+                    style = V4Letra.Strong.copy(fontSize = 15.sp, lineHeight = 21.sp),
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
 
         val cifras: @Composable ColumnScope.() -> Unit = {
-            // Lo más importante: cuánto efectivo debe haber en la caja.
+            // Lo más importante: cuánto efectivo debe haber en la caja (la tarjeta oscura del diseño, con la cifra en champaña).
+            val oscuro = c.oscuro
+            val fondoHeroe = if (oscuro) c.card2 else c.ink
+            val letraHeroe = if (oscuro) c.tx else c.onInk
+            val letraSuave = if (oscuro) c.tx2 else c.onInk.copy(alpha = 0.72f)
             Column(
-                Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(V4Dim.RXl))
+                    .background(fondoHeroe)
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
-                Texto("Efectivo que debe haber en caja", color = piel.tintaSuave, alineacion = TextAlign.Center)
-                // v2: la cifra que importa va en la tinta normal y más grande (56 sp); el color de la pestaña no la tiñe.
-                Monto(dinero(r.efectivoEsperado), tamano = 56.sp, color = piel.tinta)
+                Text("Efectivo que debe haber en caja", color = letraSuave, style = V4Letra.Label.copy(fontSize = 15.sp))
+                // La cifra que importa va en champaña y grande; baja de tamaño sola si no cabe (Monto).
+                ConLetraAcotada { Monto(dinero(r.efectivoEsperado), tamano = 48.sp, color = V4Oro.C300, modifier = Modifier.fillMaxWidth()) }
+                Spacer(Modifier.height(8.dp))
+                FilaEnHeroe("Fondo inicial", dinero(r.fondo), letraSuave, letraHeroe)
+                FilaEnHeroe("Ventas en efectivo", dinero(r.efectivo), letraSuave, letraHeroe)
+                if (r.retiros > 0.004) FilaEnHeroe("Retiros", "−" + dinero(r.retiros), letraSuave, if (oscuro) c.warn else V4Oro.C300)
             }
             Spacer(Modifier.height(14.dp))
-            // Las acciones del corte van arriba, sin desplazar (TQ-A4-12): «Cerrar turno» es lo principal.
-            // Verde sólido y con letra oscura: es una acción principal, no se debe ver apagada.
+            // Las acciones del corte van arriba, sin desplazar (TQ-A4-12): «Cerrar turno» es lo principal y sale primero; «Retirar
+            // efectivo» (pide el PIN del gerente) es lo menos común y va debajo, en secundario.
             BotonGrande(
                 "Cerrar turno",
                 onClick = vm::abrirCierre,
                 // Con ventas sin enviar el efectivo no cuadra con el servidor: primero se envían (T5).
                 habilitado = vm.pendientes == 0,
-                // v2 §4.11: «Cerrar turno» es la acción final, en neutro: ni dorado de acción ni verde de dinero.
-                fondo = piel.destacado,
-                tinta = piel.sobreDestacado,
                 alto = AlturaBotonPrincipal,
             )
             if (vm.pendientes > 0) {
@@ -136,27 +175,34 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 BotonContorno("Enviar ahora", onClick = { vm.enviarPendientes(incluirRechazadas = true) }, habilitado = !vm.enviandoPendientes, color = piel.aviso, icono = Ph.ArrowsClockwise)
             }
             Spacer(Modifier.height(10.dp))
-            // «Retirar efectivo» saca dinero de la caja a media jornada (pide el PIN del gerente).
             BotonContorno("Retirar efectivo de la caja", onClick = vm::abrirRetiro, icono = Icons.Outlined.Savings)
             Spacer(Modifier.height(14.dp))
-            Column(Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp)) {
-                FilaMonto("Fondo inicial", dinero(r.fondo))
-                FilaMonto("Ventas en efectivo", dinero(r.efectivo))
-                if (r.retiros > 0.004) FilaMonto("Retiros", "−" + dinero(r.retiros), color = piel.aviso)
-                FilaMonto("Ventas con tarjeta", dinero(r.tarjeta))
-                FilaMonto("Total vendido", dinero(r.ventaTotal), grande = true)
-                FilaMonto("Ventas", r.transacciones.toString())
-                if (r.cortesias > 0) FilaMonto("Cortesías", r.cortesias.toString())
-                if (vm.pendientes > 0) FilaMonto("Por enviar (sin señal)", vm.pendientes.toString(), color = piel.aviso)
+            V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
+                Text("Total vendido", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
+                ConLetraAcotada { Monto(dinero(r.ventaTotal), tamano = 36.sp, color = c.tx, modifier = Modifier.fillMaxWidth()) }
+                Spacer(Modifier.height(10.dp))
+                BarraDeMetodos(r.efectivo, r.tarjeta)
+                Spacer(Modifier.height(8.dp))
+                V4FilaDeCifra("Efectivo", dinero(r.efectivo), colorEtiqueta = c.tx2)
+                V4FilaDeCifra("Ventas con tarjeta", dinero(r.tarjeta), colorEtiqueta = c.tx2)
+                V4Linea(Modifier.padding(vertical = 4.dp))
+                V4FilaDeCifra("Ventas", r.transacciones.toString(), colorEtiqueta = c.tx2)
+                if (r.cortesias > 0) V4FilaDeCifra("Cortesías", r.cortesias.toString(), colorEtiqueta = c.tx2)
+                if (vm.pendientes > 0) V4FilaDeCifra("Por enviar (sin señal)", vm.pendientes.toString(), colorValor = c.warn, colorEtiqueta = c.tx2)
             }
         }
         val ventas: @Composable ColumnScope.() -> Unit = {
-            Texto("Últimas ventas", tamano = 20.sp, peso = FontWeight.Bold)
+            Text("Últimas ventas", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp))
             Spacer(Modifier.height(8.dp))
             if (r.recientes.isEmpty()) {
-                Texto("Todavía no hay ventas en este turno.", color = piel.tintaSuave)
+                Text("Todavía no hay ventas en este turno.", color = c.tx2, style = V4Letra.Body)
             } else {
-                r.recientes.forEach { v -> FilaDeVentaReciente(vm, v) }
+                V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    r.recientes.forEachIndexed { i, v ->
+                        if (i > 0) V4Linea()
+                        FilaDeVentaReciente(vm, v)
+                    }
+                }
             }
         }
         if (disp.dosPaneles) {
@@ -180,7 +226,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
  */
 @Composable
 private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val detalle = listOfNotNull(
         horaCorta(v.creada).takeIf { it.isNotBlank() },
         "${v.boletos} ${if (v.boletos == 1) "boleto" else "boletos"}",
@@ -192,24 +238,60 @@ private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
         .fillMaxWidth()
         .heightIn(min = 56.dp)
         .clickable(role = Role.Button, onClickLabel = "Ver la venta ${v.folio}") { vm.elegirVenta(v) }
-        .padding(vertical = 8.dp)
+        .padding(vertical = 10.dp)
     if (LocalDensity.current.fontScale > 1.3f) {
         Column(alTocar) {
             Folio(v.folio, Modifier.fillMaxWidth())
-            Texto(detalle, color = piel.tintaSuave)
+            Text(detalle, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp))
             Monto(dinero(v.total), tamano = 22.sp)
         }
     } else {
         Row(alTocar, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Folio(v.folio, Modifier.fillMaxWidth())
-                Texto(detalle, color = piel.tintaSuave)
+                Text(detalle, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             Monto(dinero(v.total), tamano = 22.sp)
         }
     }
 }
+
+/** Un renglón de la tarjeta oscura de caja: «Fondo inicial … $1,000.00» en letra clara. */
+@Composable
+private fun FilaEnHeroe(etiqueta: String, valor: String, colorEtiqueta: androidx.compose.ui.graphics.Color, colorValor: androidx.compose.ui.graphics.Color) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(etiqueta, color = colorEtiqueta, style = V4Letra.Body.copy(fontSize = 16.sp), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(10.dp))
+        Text(valor, color = colorValor, style = V4Letra.Strong.copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * La barra de «Total vendido»: efectivo en verde y tarjeta en azul, cada uno en proporción a lo que vendió. Es adorno que además
+ * dice algo (la proporción); los importes exactos van en las filas de abajo, así que no lleva texto propio.
+ */
+@Composable
+private fun BarraDeMetodos(efectivo: Double, tarjeta: Double) {
+    val c = LocalV4.current
+    val e = maxOf(0.0, efectivo)
+    val t = maxOf(0.0, tarjeta)
+    val suma = e + t
+    Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(c.bg2)) {
+        if (suma > 0.004) {
+            if (e > 0.004) Box(Modifier.weight(e.toFloat()).fillMaxHeight().background(c.ok))
+            if (e > 0.004 && t > 0.004) Spacer(Modifier.width(2.dp))
+            if (t > 0.004) Box(Modifier.weight(t.toFloat()).fillMaxHeight().background(c.info))
+        }
+    }
+}
+
+/**
+ * El total contado por billetes, escrito como si se hubiera tecleado («1250» o «1250.5»): al pasar de «Contar por billetes» a
+ * «Teclear el total» la cifra se conserva y el cierre da el mismo resultado de un modo y del otro.
+ */
+internal fun textoDeMontoContado(monto: Double): String =
+    java.math.BigDecimal.valueOf(redondear2(monto)).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
 /** Cierre: cuenta el efectivo (en un total o por billetes y monedas), ve la diferencia y, si es grande, el PIN del gerente. */
 @Composable
@@ -253,30 +335,45 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
             )
         },
     ) {
+        val c = LocalV4.current
         val resumen: @Composable ColumnScope.() -> Unit = {
-            Texto("Cerrar turno", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
-            FilaMonto("Debe haber en caja", dinero(r.efectivoEsperado))
-            FilaMonto(
-                "Efectivo contado",
-                if (porBilletes) dinero(contado ?: 0.0) else montoTecleado(contadoTexto),
-                color = piel.acento,
-                grande = true,
-            )
-            Spacer(Modifier.height(6.dp))
-            BotonContorno(
-                if (porBilletes) "Teclear el total" else "Contar por billetes y monedas",
-                onClick = { porBilletes = !porBilletes },
-            )
-            if (contado != null) {
-                Spacer(Modifier.height(12.dp))
-                when {
-                    Math.abs(diferencia) < 0.005 -> FilaMonto("Diferencia", "Cuadra", color = piel.exito, grande = true)
-                    diferencia > 0 -> FilaMonto("Sobran", dinero(diferencia), color = piel.aviso, grande = true)
-                    else -> FilaMonto("Faltan", dinero(-diferencia), color = piel.peligro, grande = true)
+            Text("Cerrar turno", color = c.tx, style = V4Letra.Section, modifier = Modifier.padding(vertical = 8.dp))
+            V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
+                V4FilaDeCifra("Debe haber en caja", dinero(r.efectivoEsperado))
+                V4Linea(Modifier.padding(vertical = 6.dp))
+                Text("Efectivo contado", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
+                // Lo contado, en el bronce de la marca y grande: es lo que se va moviendo mientras se cuenta.
+                ConLetraAcotada {
+                    Monto(
+                        if (porBilletes) dinero(contado ?: 0.0) else montoTecleado(contadoTexto),
+                        tamano = 44.sp,
+                        color = c.goldText,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                BotonContorno(
+                    if (porBilletes) "Teclear el total" else "Contar por billetes y monedas",
+                    onClick = {
+                        // Del conteo por billetes al total tecleado: lo contado pasa tal cual (no se pierde al cambiar de modo).
+                        if (porBilletes) contado?.let { contadoTexto = textoDeMontoContado(it) }
+                        porBilletes = !porBilletes
+                    },
+                    alto = 56.dp,
+                )
+                if (contado != null) {
+                    Spacer(Modifier.height(6.dp))
+                    V4Linea(Modifier.padding(vertical = 4.dp))
+                    // «Cuadra», «Sobran» o «Faltan»: la palabra y el color dicen lo mismo, y la cifra va aparte.
+                    when {
+                        Math.abs(diferencia) < 0.005 -> FilaDeDiferencia("Diferencia", "Cuadra", c.ok)
+                        diferencia > 0 -> FilaDeDiferencia("Sobran", dinero(diferencia), c.warn)
+                        else -> FilaDeDiferencia("Faltan", dinero(-diferencia), c.bad)
+                    }
                 }
             }
             if (pidePin) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Texto("Con esta diferencia el cierre pide el PIN de tu gerente.", color = piel.aviso)
                 Spacer(Modifier.height(8.dp))
                 CampoPin(pin) { pin = it }
@@ -284,20 +381,23 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
         }
         val conteoUi: @Composable ColumnScope.() -> Unit = {
             if (porBilletes) {
-                DENOMINACIONES.forEach { valor ->
-                    val n = conteo[valor] ?: 0
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Monto(billete(valor), tamano = 26.sp, color = piel.tinta, modifier = Modifier.weight(1f))
-                        Contador(
-                            valor = n,
-                            onMenos = { conteo[valor] = maxOf(0, n - 1) },
-                            onMas = { conteo[valor] = n + 1 },
-                            puedeBajar = n > 0,
-                            puedeSubir = n < 999,
-                            compacto = true,
-                            color = piel.acento,
-                            modifier = Modifier.width(190.dp),
-                        )
+                V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    DENOMINACIONES.forEachIndexed { i, valor ->
+                        val n = conteo[valor] ?: 0
+                        if (i > 0) V4Linea()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Monto(billete(valor), tamano = 24.sp, color = c.tx, modifier = Modifier.weight(1f))
+                            Contador(
+                                valor = n,
+                                onMenos = { conteo[valor] = maxOf(0, n - 1) },
+                                onMas = { conteo[valor] = n + 1 },
+                                puedeBajar = n > 0,
+                                puedeSubir = n < 999,
+                                compacto = true,
+                                color = c.tx,
+                                modifier = Modifier.width(190.dp),
+                            )
+                        }
                     }
                 }
             } else {
@@ -305,6 +405,17 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
             }
         }
         DosColumnasSiApaisado(disp.apaisado, resumen, conteoUi)
+    }
+}
+
+/** «Diferencia … Cuadra» (verde), «Sobran … $50.00» (ámbar) o «Faltan … $50.00» (rojo), en Archivo para que se lea de lejos. */
+@Composable
+private fun FilaDeDiferencia(etiqueta: String, valor: String, color: androidx.compose.ui.graphics.Color) {
+    val c = LocalV4.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(etiqueta, color = c.tx2, style = V4Letra.Strong, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(10.dp))
+        Text(valor, color = color, style = V4Letra.FigM, maxLines = 1, softWrap = false)
     }
 }
 
