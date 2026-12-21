@@ -8,9 +8,10 @@ import {
   getTaquillaUser,
 } from './auth';
 import { formatDateTime } from '@boletera/ui';
-import { eventZoneNote } from '@boletera/shared';
+import { checkoutConflictFromBody, eventZoneNote, reviewAdvice } from '@boletera/shared';
 import type { PaymentPart } from './cash';
-import { labelPaymentParts } from './cash';
+import { labelPaymentParts, money } from './cash';
+import { readSyncResult, type SyncFailure } from './sync-result';
 import { availableByOffer, fetchAvailability } from './inventory';
 import { saveOfflineQuota } from './offline-catalog';
 import { buildEscPosReceipt, printEscPos, printViaSerial } from './thermal';
@@ -68,6 +69,11 @@ export type OfflinePosPayload = {
     paymentParts?: PaymentPart[];
     cashReceived?: number;
     changeGiven?: number;
+    /**
+     * El total que el cajero tenía en pantalla (en mixto, el completo). Si al subir la venta el total real es mayor, el
+     * API no la registra y responde `ORDER_TOTAL_CHANGED`: queda en la cola con su aviso. Las cortesías no lo mandan.
+     */
+    expectedTotal?: number;
   };
 };
 
@@ -410,10 +416,16 @@ export async function posCheckout(params: {
   paymentParts?: PaymentPart[];
   cashReceived?: number;
   changeGiven?: number;
+  /**
+   * El total que el cajero tiene en pantalla (en mixto, el completo). Si el total real es mayor, el API no cobra ni crea
+   * la orden y responde 409 `ORDER_TOTAL_CHANGED`; menor o igual no pide nada. Las cortesías no lo mandan.
+   */
+  expectedTotal?: number;
   /** Boletos con tipo de comprador (INAPAM, Niño…); el resto es general. */
   buyerTypes?: { buyerTypeId: string; quantity: number }[];
 }) {
   const clientSaleId = params.clientSaleId || crypto.randomUUID();
+  const isComp = params.isComp || params.paymentMethod === 'COMP';
   return apiJson<CheckoutResult>('/taquilla/checkout', {
     method: 'POST',
     body: JSON.stringify({
@@ -430,7 +442,7 @@ export async function posCheckout(params: {
         buyerName: params.buyerName,
         buyerEmail: params.buyerEmail,
         buyerPhone: params.buyerPhone,
-        isComp: params.isComp || params.paymentMethod === 'COMP',
+        isComp,
         compReason: params.compReason,
         managerPin: params.managerPin,
         discountCode: params.discountCode,
@@ -438,6 +450,7 @@ export async function posCheckout(params: {
         paymentParts: params.paymentParts,
         cashReceived: params.cashReceived,
         changeGiven: params.changeGiven,
+        ...(params.expectedTotal != null && !isComp ? { expectedTotal: params.expectedTotal } : {}),
         ...(params.buyerTypes?.length ? { buyerTypes: params.buyerTypes } : {}),
       },
     }),
@@ -761,22 +774,63 @@ export function willcallFulfill(orderId: string) {
 // Offline
 // ---------------------------------------------------------------------------
 
-export async function syncOfflineSales(transactions: OfflinePosPayload[]) {
+/** Lo que contesta el API al sincronizar; `failures` es aditivo y un API anterior no lo manda. */
+export type OfflineSyncResponse = {
+  synced: number;
+  failed?: number;
+  errors?: unknown;
+  failures?: unknown;
+};
+
+/**
+ * Una venta sin señal que el servidor NO aceptó. Se lanza para que la venta SE QUEDE en la cola local y quede apuntada
+ * en `failedSync` con su motivo: nunca se descarta una venta ya cobrada al cliente ni se reenvía con otra clave.
+ */
+export class OfflineSyncError extends Error {
+  constructor(
+    message: string,
+    public failures: SyncFailure[]
+  ) {
+    super(message);
+    this.name = 'OfflineSyncError';
+  }
+}
+
+/**
+ * Sube UNA venta de la cola y solo regresa si de verdad quedó registrada. Si el API la rechazó (por devolver, fallida,
+ * total cambiado, en proceso…) lanza `OfflineSyncError` con el consejo para el cajero (`reviewAdvice` de
+ * `@boletera/shared`); un 409 sin código conocido cae al motivo del servidor.
+ */
+export async function syncQueuedSale(payload: OfflinePosPayload): Promise<void> {
+  const res = await syncOfflineSales([payload]);
+  const outcome = readSyncResult(res, 1);
+  if (outcome.ok) return;
+  const first = outcome.failures[0] ?? { message: '', body: {} };
+  const conflict = checkoutConflictFromBody(first.body);
+  const amount = Number(payload.checkoutData.expectedTotal ?? 0);
+  // `ORDER_PENDING` («sigue en proceso, se volverá a intentar») no pide nada al cajero: va con el texto del servidor.
+  const message =
+    first.code !== 'ORDER_PENDING' && (conflict || amount > 0)
+      ? reviewAdvice(conflict, amount, money)
+      : first.message;
+  throw new OfflineSyncError(message, outcome.failures);
+}
+
+export async function syncOfflineSales(
+  transactions: OfflinePosPayload[]
+): Promise<OfflineSyncResponse> {
   const terminalId = getTerminalId();
   if (!terminalId || !transactions.length) return { synced: 0 };
-  return apiJson<{ synced: number; failed?: number }>(
-    `/taquilla/offline/sync/${encodeURIComponent(terminalId)}`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        transactions: transactions.map((t) => ({
-          sessionId: t.sessionId,
-          clientSaleId: t.clientSaleId,
-          checkoutData: { ...t.checkoutData, clientSaleId: t.clientSaleId },
-        })),
-      }),
-    }
-  );
+  return apiJson<OfflineSyncResponse>(`/taquilla/offline/sync/${encodeURIComponent(terminalId)}`, {
+    method: 'POST',
+    body: JSON.stringify({
+      transactions: transactions.map((t) => ({
+        sessionId: t.sessionId,
+        clientSaleId: t.clientSaleId,
+        checkoutData: { ...t.checkoutData, clientSaleId: t.clientSaleId },
+      })),
+    }),
+  });
 }
 
 /**
@@ -827,23 +881,47 @@ export function reserveLocalQuota(eventId: string, qty: number): boolean {
   return true;
 }
 
-export function pushFailedSync(item: { clientSaleId: string; error: string }) {
-  const list = getFailedSync();
+export type FailedSyncItem = {
+  clientSaleId: string;
+  /** El motivo, con el consejo para el cajero cuando el servidor rechazó la venta. */
+  error: string;
+  at: string;
+  /** `true`: el servidor la rechazó y alguien debe revisarla. Sin esto fue solo la red y se reintenta sola. */
+  review?: boolean;
+};
+
+/** Apunta el fallo de una venta; si ya estaba apuntada (mismo `clientSaleId`) se actualiza, no se repite. */
+export function pushFailedSync(item: { clientSaleId: string; error: string; review?: boolean }) {
+  const list = getFailedSync().filter((f) => f.clientSaleId !== item.clientSaleId);
   list.push({ ...item, at: new Date().toISOString() });
   localStorage.setItem(FAILED_SYNC_KEY, JSON.stringify(list.slice(-20)));
 }
 
-export function getFailedSync(): Array<{ clientSaleId: string; error: string; at: string }> {
+export function getFailedSync(): FailedSyncItem[] {
   if (typeof window === 'undefined') return [];
   try {
-    return JSON.parse(localStorage.getItem(FAILED_SYNC_KEY) || '[]') as Array<{
-      clientSaleId: string;
-      error: string;
-      at: string;
-    }>;
+    const list = JSON.parse(localStorage.getItem(FAILED_SYNC_KEY) || '[]') as FailedSyncItem[];
+    return Array.isArray(list) ? list : [];
   } catch {
     return [];
   }
+}
+
+/** Esa venta ya subió: deja de estar apuntada. Las demás siguen apuntadas. */
+export function dropFailedSync(clientSaleId: string) {
+  const list = getFailedSync();
+  const next = list.filter((f) => f.clientSaleId !== clientSaleId);
+  if (next.length === list.length) return;
+  localStorage.setItem(FAILED_SYNC_KEY, JSON.stringify(next));
+}
+
+/** Deja apuntadas solo las ventas que siguen en la cola local (las que ya no están, ya se resolvieron). */
+export function keepFailedSync(stillQueued: string[]) {
+  const keep = new Set(stillQueued);
+  const list = getFailedSync();
+  const next = list.filter((f) => keep.has(f.clientSaleId));
+  if (next.length === list.length) return;
+  localStorage.setItem(FAILED_SYNC_KEY, JSON.stringify(next));
 }
 
 export function clearFailedSync() {

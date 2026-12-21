@@ -12,9 +12,8 @@ import { Glifo } from './Glifos';
 import { IconoV5 } from './IconoV5';
 import { ICONO_CORTE, ICONO_MENU } from './iconos';
 import type { ShiftInfo } from './shift-context';
+import { TEMA_KEY } from './tema-key';
 import s from './ShellV5.module.scss';
-
-const TEMA_KEY = 'bt.taquilla.v5.theme';
 
 /** Tema de la venta: Marfil por omisión (Adam, 20-12); el elegido se guarda en esta caja. */
 function useTema() {

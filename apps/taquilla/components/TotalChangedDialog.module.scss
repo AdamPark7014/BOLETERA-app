@@ -1,0 +1,84 @@
+// «El total cambió»: la caja y el título son los de Dialog.module.scss (igual que el PIN de gerente y la reautenticación);
+// aquí solo el cuerpo y los botones, que llevan textos largos («Cancelar y devolver $1,250.00»).
+
+.dialog {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.line {
+  margin: 0;
+  color: var(--text, #f3f0e8);
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+
+  button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 56px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong, #34343a);
+    background: var(--surface-2, #242424);
+    color: var(--text, #f3f0e8);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-wrap: balance;
+    cursor: pointer;
+
+    &[aria-disabled='true'] {
+      opacity: 0.6;
+      cursor: progress;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--focus, #c6a56d);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.cancel {
+  order: 0;
+}
+
+.confirm {
+  order: 1;
+}
+
+// Teléfono: los botones se apilan, el principal arriba; las dos cifras largas caben completas.
+@media (max-width: 520px) {
+  .actions {
+    flex-direction: column-reverse;
+  }
+}
+
+// Teléfono horizontal: la caja no pasa del alto de la pantalla y se desplaza por dentro.
+@media (max-height: 480px) {
+  .line {
+    font-size: 18px;
+  }
+
+  .actions button {
+    min-height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .actions button {
+    transition: none;
+  }
+}

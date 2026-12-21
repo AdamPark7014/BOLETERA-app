@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { BlackTicketRoot } from '@boletera/ui';
+import { PendingRefundScreen } from '@/components/PendingRefundScreen';
 import { ReauthDialog } from '@/components/ReauthDialog';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { ShiftSync } from '@/components/ShiftSync';
@@ -30,6 +31,9 @@ export default function TaquillaLayout({ children }: { children: React.ReactNode
           {/* El diálogo de reautenticación vive en el layout: un 401 puede llegar
               desde cualquier pantalla y no debe tumbar la venta en curso. */}
           <ReauthDialog />
+          {/* «Devuelve $X al cliente» cubre TODAS las rutas (venta, corte, buscar, entrega, puerta, ajustes y el
+              login) y sobrevive a cerrar la pestaña: no se puede vender con una devolución pendiente. */}
+          <PendingRefundScreen />
           {children}
         </BlackTicketRoot>
       </body>

@@ -1,0 +1,320 @@
+// «Devuelve $X al cliente»: pantalla completa y bloqueante. Todo lee `--v4-*` (alcance `V4Root`, claro por omisión y oscuro
+// si la caja lo eligió): ni un color ni una sombra fuera de los tokens. El monto es lo más grande de la pantalla y el
+// botón queda SIEMPRE a la vista: la barra de abajo no se desplaza, solo lo de arriba.
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--v4-bg);
+  color: var(--v4-tx);
+}
+
+.scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 4vh, 48px) clamp(16px, 4vw, 48px) clamp(12px, 2vh, 24px);
+}
+
+.card {
+  // `margin: auto` centra sin recortar el principio cuando el contenido es más alto que la pantalla.
+  margin: auto;
+  width: min(100%, 880px);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 2.2vh, 22px);
+  text-align: center;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.glyph {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--v4-r-pill);
+  background: var(--v4-warn-bg);
+  color: var(--v4-warn-text);
+  border: 1px solid color-mix(in srgb, var(--v4-warn) 38%, transparent);
+}
+
+.count {
+  padding: 6px 14px;
+  border-radius: var(--v4-r-pill);
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line-2);
+  color: var(--v4-tx-2);
+  font-family: var(--v4-f-text);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.titleSide {
+  font-family: var(--v4-f-display);
+  font-weight: 700;
+  font-size: clamp(22px, 3.4vw, 36px);
+  line-height: 1.15;
+  font-stretch: 112%;
+  color: var(--v4-tx-2);
+}
+
+.amount {
+  max-width: 100%;
+  font-family: var(--v4-f-display);
+  font-weight: 800;
+  font-size: clamp(36px, 12vw, 120px);
+  line-height: 1;
+  // El monto manda: crece con el ancho de su tarjeta y se frena con el alto de la pantalla.
+  font-size: clamp(36px, min(13cqw, 26vh), 132px);
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
+  color: var(--v4-tx);
+  overflow-wrap: anywhere;
+}
+
+.body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.6vh, 14px);
+}
+
+.lead {
+  margin: 0;
+  max-width: 34em;
+  font-family: var(--v4-f-text);
+  font-weight: 500;
+  font-size: clamp(18px, 2.2vw, 24px);
+  line-height: 1.4;
+  color: var(--v4-tx-2);
+  text-wrap: balance;
+}
+
+.folio {
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: var(--v4-r-pill);
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line-2);
+  font-family: var(--v4-f-mono);
+  font-weight: 600;
+  font-size: clamp(16px, 1.8vw, 19px);
+  line-height: 1.3;
+  color: var(--v4-tx-2);
+  overflow-wrap: anywhere;
+}
+
+.lines {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 10px;
+
+  li {
+    padding: 14px 20px;
+    border-radius: var(--v4-r-md);
+    background: var(--v4-card);
+    border: 1px solid var(--v4-line-2);
+    box-shadow: var(--v4-sh-1);
+    font-family: var(--v4-f-text);
+    font-weight: 700;
+    font-size: clamp(18px, 2.4vw, 26px);
+    line-height: 1.3;
+    color: var(--v4-tx);
+    text-wrap: balance;
+  }
+}
+
+.warning {
+  margin: 4px 0 0;
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: var(--v4-r-md);
+  background: var(--v4-bad-bg);
+  border: 1px solid color-mix(in srgb, var(--v4-bad) 34%, transparent);
+  color: var(--v4-bad);
+  font-family: var(--v4-f-text);
+  font-weight: 700;
+  font-size: clamp(17px, 2vw, 21px);
+  line-height: 1.35;
+}
+
+// La barra del botón no se desplaza: «Ya lo devolví» siempre se ve, aun con el teléfono horizontal.
+.bar {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 12px clamp(16px, 4vw, 48px) calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--v4-card);
+  border-top: 1px solid var(--v4-line-2);
+}
+
+.button {
+  width: min(100%, 560px);
+  min-height: 64px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--v4-r-pill);
+  background: var(--v4-cta);
+  color: var(--v4-on-cta);
+  font-family: var(--v4-f-text);
+  font-weight: 700;
+  font-size: clamp(18px, 2.2vw, 22px);
+  line-height: 1.1;
+  cursor: pointer;
+  transition:
+    background var(--v4-t-1),
+    opacity var(--v4-t-1);
+
+  &:hover {
+    background: var(--v4-cta-hover);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--v4-gold-deep);
+    outline-offset: 3px;
+  }
+
+  // Los primeros instantes: el botón se ve apagado y no responde, para que un Enter repetido no cierre la devolución.
+  &[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: progress;
+  }
+}
+
+// Teléfono horizontal y pantallas bajas: dos columnas (monto a la izquierda, detalle a la derecha) para que todo quepa.
+@media (max-height: 520px) and (min-width: 600px) {
+  .scroll {
+    padding: 10px clamp(16px, 3vw, 32px);
+  }
+
+  .card {
+    width: min(100%, 980px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(16px, 4vw, 40px);
+    row-gap: 6px;
+    align-items: center;
+    text-align: left;
+  }
+
+  .head {
+    grid-column: 1;
+    grid-row: 1;
+    justify-content: flex-start;
+    align-self: end;
+  }
+
+  .glyph {
+    width: 44px;
+    height: 44px;
+  }
+
+  .title {
+    grid-column: 1;
+    grid-row: 2;
+    align-items: flex-start;
+    align-self: start;
+    // La columna del monto es la que manda: el monto se mide contra ella, no contra toda la tarjeta.
+    container-type: inline-size;
+  }
+
+  .body {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .titleSide {
+    font-size: 20px;
+  }
+
+  .amount {
+    font-size: clamp(30px, min(14cqw, 22vh), 88px);
+    white-space: nowrap;
+  }
+
+  .lead {
+    font-size: 18px;
+    line-height: 1.3;
+    max-width: none;
+  }
+
+  .folio {
+    align-self: flex-start;
+    padding: 2px 12px;
+    font-size: 15px;
+  }
+
+  .lines {
+    margin-top: 0;
+    gap: 6px;
+
+    li {
+      padding: 8px 14px;
+      font-size: 18px;
+    }
+  }
+
+  .warning {
+    margin-top: 0;
+    padding: 8px 14px;
+    font-size: 16px;
+  }
+
+  .bar {
+    padding-block: 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .button {
+    min-height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: aparece 240ms var(--v4-ease) both;
+  }
+
+  @keyframes aparece {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}

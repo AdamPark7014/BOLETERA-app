@@ -6,6 +6,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "skipLibCheck": true,
+    // Las piezas puras de `lib` (sale-conflict, sync-result) se importan con su extensión (`./x.ts`) para que
+    // `node --test --experimental-strip-types` las corra tal cual, igual que en apps/web.
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./*"] }

@@ -4,11 +4,28 @@ import { friendlyError } from '@/lib/errors';
 import { eventWhenText } from '@/lib/event-zone';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { apiJson, getTaquillaToken } from '@/lib/auth';
+import {
+  checkoutConflictFrom,
+  pendingRefundFromCancel,
+  planForConflict,
+  retryAfterTotalConfirmed,
+  type TotalChangedConflict,
+  type TotalChangedPrompt,
+} from '@boletera/shared';
+import { ApiError, apiJson, getTaquillaToken } from '@/lib/auth';
 import { PosSeatMap, type PosMapData } from '@/components/PosSeatMap';
 import { PosShell } from '@/components/PosShell';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
+import { TotalChangedDialog } from '@/components/TotalChangedDialog';
 import { enqueueSale } from '@/lib/offline-queue';
+import { addRefund } from '@/lib/pending-refunds';
+import {
+  cobroDeTerminalVale,
+  reenvioConTotalNuevo,
+  tenderOf,
+  type CobroDeTerminal,
+  type IntentoCobro,
+} from '@/lib/sale-conflict';
 import { anyDigitPressed, digitPressed, fKeyPressed, type Hotkey } from '@/lib/hotkeys';
 import {
   computeCash,
@@ -153,8 +170,26 @@ function VentaFlow() {
   const [lastBuyer, setLastBuyer] = useState<{ email?: string; phone?: string } | undefined>();
   /** Sin turno abierto (p. ej. tras cerrar el corte): no se vende hasta abrir uno con su fondo. */
   const [noShift, setNoShift] = useState(false);
+  /**
+   * 409 `ORDER_TOTAL_CHANGED`: el total real subió. Mientras esté puesto, el diálogo «El total cambió» tapa la venta y no
+   * se puede cobrar otra vez ni cambiarla; lleva el cobro armado para reenviarlo con LA MISMA clave si se confirma.
+   */
+  const [totalAsk, setTotalAsk] = useState<{
+    prompt: TotalChangedPrompt;
+    conflict: TotalChangedConflict;
+    intent: IntentoCobro;
+  } | null>(null);
+  /** 409 `ORDER_FAILED`: la venta no se completó y sigue armada; se queda a la vista hasta el siguiente cobro. */
+  const [retryNotice, setRetryNotice] = useState<string | null>(null);
 
   const holdRef = useRef<string[]>([]);
+  /**
+   * Lo que la terminal ya cobró en una venta fallida que sigue armada: el siguiente cobro solo la registra, sin pedir ni
+   * simular la terminal otra vez. Vale solo para esa misma venta (forma de pago y cantidad).
+   */
+  const terminalChargeRef = useRef<CobroDeTerminal | null>(null);
+  /** El cobro con el total nuevo que el diálogo «El total cambió» le deja a `sell` al confirmar. */
+  const resendRef = useRef<IntentoCobro | null>(null);
   /**
    * Cancelación del cobro con tarjeta. Antes Esc sólo apagaba el aviso y
    * `loading`, pero la promesa seguía y la venta SE COBRABA igual (y con
@@ -167,9 +202,9 @@ function VentaFlow() {
   /** Función cuyo plano ya abrió «Elegir en plano» por omisión (para no pisar lo que el cajero cambie después). */
   const pickedAutoFor = useRef('');
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, ms = 4000) => {
     setToast(msg);
-    setTimeout(() => setToast((t) => (t === msg ? null : t)), 4000);
+    setTimeout(() => setToast((t) => (t === msg ? null : t)), ms);
   }, []);
 
   // --- sesión / red -------------------------------------------------------
@@ -230,7 +265,8 @@ function VentaFlow() {
   useEffect(() => {
     const onConflict = (ev: Event) => {
       const detail = (ev as CustomEvent<{ message?: string }>).detail;
-      if (detail?.message) showToast(detail.message);
+      // Las ventas sin red que el servidor no aceptó traen su consejo: es largo y el cajero debe alcanzar a leerlo.
+      if (detail?.message) showToast(detail.message, 12000);
     };
     window.addEventListener('bt-sync-conflict', onConflict);
     return () => window.removeEventListener('bt-sync-conflict', onConflict);
@@ -636,6 +672,8 @@ function VentaFlow() {
       setReleaseAsk(false);
       setMethod(compMode ? 'COMP' : 'CASH');
       setQuote(null);
+      setRetryNotice(null);
+      terminalChargeRef.current = null;
       if (line) setChargedLine(line);
       qtyBuffer.current = { value: '', at: 0 };
       queueMicrotask(() => filterRef.current?.focus());
@@ -643,44 +681,93 @@ function VentaFlow() {
     [compMode]
   );
 
+  /**
+   * La venta murió (por devolver, o cancelada con la terminal ya cobrada): nada de «vendido», recibo ni boletos. Se limpia
+   * la venta armada, el comprador y los apartados que ya no sirven; la pantalla «Devuelve $X al cliente» se encarga del resto.
+   */
+  const dropSale = useCallback(() => {
+    setTotalAsk(null);
+    void releaseHolds();
+    setBuyerName('');
+    setBuyerEmail('');
+    setBuyerPhone('');
+    setBuyerOpen(false);
+    setLastChange(null);
+    setChargedLine(null);
+    reset();
+  }, [releaseHolds, reset]);
+
+  /**
+   * Cobra la venta armada. `resendRef` solo lo llena el diálogo «El total cambió» tras confirmar el total nuevo: el mismo
+   * cobro (misma `clientSaleId`, la orden no se creó) con el total nuevo, sin volver a pedir la terminal. Cada toque nuevo
+   * a «Cobrar» arma una `clientSaleId` NUEVA: una venta fallida o por devolver no se repite con la misma clave.
+   */
   const sell = useCallback(async () => {
-    if (loading) return;
+    const retry = resendRef.current;
+    // Con «El total cambió» abierto solo se cobra desde el propio diálogo: nada de cobrar otra vez encima.
+    if (loading || (totalAsk && !retry)) return;
+    resendRef.current = null;
     if (!eventId || !offer) {
       showToast('Selecciona evento y zona');
       return;
     }
-    if (ticketCount < 1) {
-      showToast('Indica la cantidad');
-      return;
-    }
-    if (typeError) {
-      showToast(typeError);
-      return;
-    }
-    if (method === 'CASH' && !cash.sufficient) {
-      showToast(`Faltan ${money(cash.missing)}`);
-      return;
-    }
-    if (method === 'MIXED') {
-      if (!mixed.valid || mixed.cashPart <= 0 || mixed.cardPart <= 0) {
-        showToast(mixed.error || 'El efectivo y la tarjeta deben sumar el total');
+    if (!retry) {
+      if (ticketCount < 1) {
+        showToast('Indica la cantidad');
         return;
       }
-      if (!mixedCash.sufficient) {
-        showToast(`Faltan ${money(mixedCash.missing)} en efectivo`);
+      if (typeError) {
+        showToast(typeError);
         return;
       }
-    }
-    if (method === 'COMP' && !managerPin) {
-      setPendingAuth('COMP');
-      return;
+      if (method === 'CASH' && !cash.sufficient) {
+        showToast(`Faltan ${money(cash.missing)}`);
+        return;
+      }
+      if (method === 'MIXED') {
+        if (!mixed.valid || mixed.cashPart <= 0 || mixed.cardPart <= 0) {
+          showToast(mixed.error || 'El efectivo y la tarjeta deben sumar el total');
+          return;
+        }
+        if (!mixedCash.sufficient) {
+          showToast(`Faltan ${money(mixedCash.missing)} en efectivo`);
+          return;
+        }
+      }
+      if (method === 'COMP' && !managerPin) {
+        setPendingAuth('COMP');
+        return;
+      }
     }
 
+    // Lo que el cajero tiene a la vista: con eso se manda `expectedTotal` y se reparte una devolución si hace falta.
+    const tender = tenderOf(method);
+    const cashNow =
+      method === 'MIXED' ? mixedCash : method === 'CASH' ? computeCash(due, cashReceived) : null;
+    const intent: IntentoCobro = retry ?? {
+      clientSaleId: crypto.randomUUID(),
+      sale: {
+        tender: tender ?? 'CASH',
+        expectedTotal: due,
+        ...(tender === 'MIXED' ? { cardAmount: mixed.cardPart } : {}),
+        ...(cashNow ? { cashReceived: cashNow.received } : {}),
+      },
+      paymentParts: method === 'MIXED' ? mixed.parts : undefined,
+      cash: cashNow ? { received: cashNow.received, change: cashNow.change } : null,
+      // Venta fallida con la terminal ya cobrada: solo se registra, no se vuelve a cobrar.
+      terminalReady: cobroDeTerminalVale(
+        terminalChargeRef.current,
+        method,
+        method === 'MIXED' ? mixed.cardPart : due
+      ),
+    };
+    if (!intent.terminalReady) terminalChargeRef.current = null;
+
     setLoading(true);
-    const needsCard = method === 'CARD' || method === 'MIXED';
+    setRetryNotice(null);
+    const needsCard = (method === 'CARD' || method === 'MIXED') && !intent.terminalReady;
     if (needsCard) setCardWaiting(true);
     cardCancelRef.current = needsCard ? 'waiting' : 'idle';
-    const clientSaleId = crypto.randomUUID();
 
     try {
       const { terminalId, sessionId } = requirePosSession();
@@ -711,9 +798,6 @@ function VentaFlow() {
       }
 
       const apiMethod = method === 'MIXED' ? 'CASH' : method;
-      const mixedParts = method === 'MIXED' ? mixed.parts : undefined;
-      const cashForChange =
-        method === 'MIXED' ? mixedCash : method === 'CASH' ? computeCash(due, cashReceived) : null;
 
       const result = await posCheckout({
         terminalId,
@@ -732,18 +816,28 @@ function VentaFlow() {
         compReason: method === 'COMP' ? compReason : undefined,
         managerPin: method === 'COMP' ? managerPin : undefined,
         discountCode: discountUnlocked && promoCode ? promoCode : undefined,
-        clientSaleId,
-        paymentParts: mixedParts,
-        cashReceived: cashForChange?.received,
-        changeGiven: cashForChange?.change,
+        clientSaleId: intent.clientSaleId,
+        paymentParts: intent.paymentParts,
+        cashReceived: intent.cash?.received,
+        changeGiven: intent.cash?.change,
+        // Lo que el cajero ve en pantalla: si el total real es mayor, el API no cobra y pide confirmarlo (409).
+        expectedTotal: method === 'COMP' ? undefined : intent.sale.expectedTotal,
         buyerTypes: buyerTypeLines,
       });
 
+      terminalChargeRef.current = null;
       setHoldIds([]);
       setHoldExpiresAt(null);
       const realTotal = round2(Number(result.total));
-      const finalCash =
-        method === 'MIXED'
+      // Con el total confirmado en el diálogo, el efectivo y el cambio son los del reenvío (la tarjeta no se mueve).
+      const finalCash = retry
+        ? method === 'MIXED'
+          ? mixedCashState(
+              intent.paymentParts?.find((p) => p.method === 'CASH')?.amount ?? 0,
+              intent.cash?.received ?? 0
+            )
+          : computeCash(realTotal, intent.cash?.received ?? realTotal)
+        : method === 'MIXED'
           ? mixedCashState(splitMixedPayment(realTotal, cashPart).cashPart, cashReceived)
           : computeCash(realTotal, cashReceived);
       const rec = await fetchReceipt(result.orderId, terminalId).catch(() => null);
@@ -753,7 +847,9 @@ function VentaFlow() {
           ...(method === 'CASH' || method === 'MIXED'
             ? { cashReceived: finalCash.received, changeGiven: finalCash.change }
             : {}),
-          ...(mixedParts ? { paymentParts: mixedParts, paymentMethod: 'MIXED' } : {}),
+          ...(intent.paymentParts
+            ? { paymentParts: intent.paymentParts, paymentMethod: 'MIXED' }
+            : {}),
         };
         setReceipt(enriched);
         saveLastReceipt(enriched);
@@ -782,13 +878,41 @@ function VentaFlow() {
       setQuote(null);
       window.dispatchEvent(new Event('bt-shift-refresh'));
       // El cambio ya sale grande y una sola vez en el recibo: no se repite en un aviso.
-      if (Math.abs(realTotal - due) > 0.009 && (method === 'CASH' || method === 'MIXED')) {
+      if (
+        Math.abs(realTotal - intent.sale.expectedTotal) > 0.009 &&
+        (method === 'CASH' || method === 'MIXED')
+      ) {
         showToast(`El total final fue ${money(realTotal)}. Revisa el cambio.`);
       }
     } catch (err) {
       if (err instanceof NoShiftError) {
         setNoShift(true);
         showToast(err.message);
+        return;
+      }
+      // Los tres 409 del cobro: antes de la rama sin red y de cualquier otro error. Los textos son los de `@boletera/shared`.
+      const conflict = err instanceof ApiError ? checkoutConflictFrom(err.status, err.body) : null;
+      if (conflict) {
+        const plan = planForConflict(conflict, intent.sale, new Date().toISOString(), money);
+        if (plan.type === 'ASK_TOTAL') {
+          // El servidor no cobró ni creó la orden. Se confirma el total nuevo (o se cancela y, si la terminal ya cobró, se devuelve).
+          setTotalAsk({ prompt: plan.prompt, conflict: plan.conflict, intent });
+        } else if (plan.type === 'SHOW_REFUND') {
+          // El dinero entró y los boletos no salieron: pantalla «Devuelve $X al cliente». Sin recibo, sin boletos, sin «vendido».
+          addRefund(plan.refund);
+          dropSale();
+        } else {
+          // Venta fallida sin cobro del servidor: sigue armada y el siguiente toque a Cobrar usa una clientSaleId NUEVA.
+          // Con la terminal ya cobrada (tarjeta o mixto) esa vez solo se registra.
+          terminalChargeRef.current = plan.terminalAlreadyCharged
+            ? {
+                method: method === 'MIXED' ? 'MIXED' : 'CARD',
+                amount: method === 'MIXED' ? mixed.cardPart : due,
+              }
+            : null;
+          setRetryNotice(plan.notice);
+          void releaseHolds();
+        }
         return;
       }
       if (!navigator.onLine) {
@@ -804,7 +928,7 @@ function VentaFlow() {
             type: 'pos',
             terminalId,
             sessionId,
-            clientSaleId,
+            clientSaleId: intent.clientSaleId,
             checkoutData: {
               eventId,
               offerId: offer.id,
@@ -816,14 +940,16 @@ function VentaFlow() {
               cashierId: getCashierId(),
               buyerName: buyerName.trim() || undefined,
               buyerEmail: buyerEmail.trim() || undefined,
-              clientSaleId,
+              clientSaleId: intent.clientSaleId,
               ...(method === 'MIXED'
                 ? {
-                    paymentParts: mixed.parts,
-                    cashReceived: mixedCash.received,
-                    changeGiven: mixedCash.change,
+                    paymentParts: intent.paymentParts,
+                    cashReceived: intent.cash?.received,
+                    changeGiven: intent.cash?.change,
                   }
                 : {}),
+              // El total que el cajero vio: si al subir la venta el total real es mayor, el API no la registra y queda por revisar.
+              ...(method === 'COMP' ? {} : { expectedTotal: intent.sale.expectedTotal }),
               ...(buyerTypeLines.length ? { buyerTypes: buyerTypeLines } : {}),
             },
           };
@@ -850,6 +976,7 @@ function VentaFlow() {
     }
   }, [
     loading,
+    totalAsk,
     eventId,
     offer,
     ticketCount,
@@ -873,9 +1000,61 @@ function VentaFlow() {
     due,
     showToast,
     reset,
+    dropSale,
+    releaseHolds,
     buyerTypeLines,
     typeError,
   ]);
+
+  /** «El total cambió» → confirmar: el mismo cobro con el total nuevo; la terminal ya aprobó, solo se registra. */
+  const confirmTotal = useCallback(() => {
+    if (!totalAsk) return;
+    const next = reenvioConTotalNuevo(
+      totalAsk.intent,
+      retryAfterTotalConfirmed(totalAsk.intent.sale, totalAsk.conflict)
+    );
+    resendRef.current = next;
+    setTotalAsk(null);
+    void sell();
+  }, [totalAsk, sell]);
+
+  /**
+   * «El total cambió» → cancelar. Efectivo: no se cobró nada, el diálogo se cierra y la venta sigue armada. Con la terminal
+   * ya cobrada hay que devolver lo cobrado: pantalla «Devuelve $X al cliente» y la venta armada se limpia.
+   */
+  const cancelTotal = useCallback(() => {
+    if (!totalAsk) return;
+    const owed = totalAsk.prompt.refundOnCancel;
+    const { intent, conflict } = totalAsk;
+    setTotalAsk(null);
+    if (owed == null) {
+      queueMicrotask(() => chargeRef.current?.focus());
+      return;
+    }
+    addRefund(
+      pendingRefundFromCancel(
+        owed,
+        intent.sale.tender,
+        intent.sale.cardAmount,
+        conflict.currency,
+        crypto.randomUUID(),
+        new Date().toISOString()
+      )
+    );
+    dropSale();
+  }, [totalAsk, dropSale]);
+
+  // Con la terminal ya cobrada y el total por decidir, cerrar la pestaña dejaría un cobro sin dueño.
+  const askHoldsTerminal = totalAsk != null && totalAsk.prompt.refundOnCancel != null;
+  useEffect(() => {
+    if (!askHoldsTerminal) return undefined;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [askHoldsTerminal]);
 
   // --- teclado ------------------------------------------------------------
   const pushQtyDigit = useCallback((digit: number) => {
@@ -901,7 +1080,8 @@ function VentaFlow() {
   }, []);
 
   const hotkeys = useMemo<Hotkey[]>(() => {
-    if (pendingAuth) return [];
+    // Con un diálogo encima (PIN, «El total cambió») las teclas son suyas, no de la venta.
+    if (pendingAuth || totalAsk) return [];
     if (releaseAsk) {
       return [
         {
@@ -1161,6 +1341,7 @@ function VentaFlow() {
     ];
   }, [
     pendingAuth,
+    totalAsk,
     releaseAsk,
     releaseLast,
     stage,
@@ -1577,19 +1758,27 @@ function VentaFlow() {
       backHref="/venta"
       hotkeys={hotkeys}
       escapeGoesBack={false}
-      hotkeysEnabled={!pendingAuth}
+      hotkeysEnabled={!pendingAuth && !totalAsk}
       variant="v5"
       eventHue={eventHue}
       hints={hints}
       footNote="Cortesía y descuento piden el PIN de un gerente"
     >
       <div className={styles.venta}>
-        {offline || noShift ? (
+        {offline || noShift || retryNotice ? (
           <div className={styles.avisos}>
             {offline ? (
               <p className={styles.aviso} role="status">
                 Sin red. La venta queda guardada en este equipo y el folio dirá «En cola».
               </p>
+            ) : null}
+            {retryNotice ? (
+              <div className={`${styles.aviso} ${styles.avisoMal}`} role="alert">
+                <span>{retryNotice}</span>
+                <button type="button" onClick={() => setRetryNotice(null)}>
+                  Entendido
+                </button>
+              </div>
             ) : null}
             {noShift ? (
               <div className={`${styles.aviso} ${styles.avisoMal}`} role="alert">
@@ -1726,6 +1915,12 @@ function VentaFlow() {
           </p>
         ) : null}
       </div>
+
+      <TotalChangedDialog
+        prompt={totalAsk?.prompt ?? null}
+        onConfirm={confirmTotal}
+        onCancel={cancelTotal}
+      />
 
       <ManagerPinDialog
         open={pendingAuth === 'COMP'}
