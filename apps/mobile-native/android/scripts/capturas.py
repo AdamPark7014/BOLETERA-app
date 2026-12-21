@@ -750,13 +750,18 @@ def admin(p: Pantalla) -> None:
     # Tableta horizontal: Eventos y Órdenes van en dos paneles; se desliza sobre el de la lista (a ~30 % del ancho) o sobre el del detalle
     # (a ~72 %), no sobre la raya del medio.
     dos = os.environ.get("PANTALLA") == "tablet-h"
+    # Teléfono acostado (844 × 390): una sola columna con riel, pero tan bajita que cada bloque cae mucho más abajo de la pantalla.
+    ph = os.environ.get("PANTALLA") == "telefono-h"
+    alto_chips = 0.55 if dos else 0.95 if ph else 0.4
+    en_perfil = lambda: setattr(p, "x_scroll", 0.75 if (dos or ph) else None)  # noqa: E731
     en_lista = lambda: setattr(p, "x_scroll", 0.3 if dos else None)  # noqa: E731
     en_detalle = lambda: setattr(p, "x_scroll", 0.72 if dos else None)  # noqa: E731
     al_centro = lambda: setattr(p, "x_scroll", None)  # noqa: E731
 
     with Paso(p, "hoy", rec):
         p.captura("hoy-arriba", ["Por atender", "Vendido hoy", "Todo al corriente"], t=40, extra_espera=2)
-        p.bajar(0.5)
+        for _ in range(3 if ph else 1):
+            p.bajar(0.5)
         p.captura("hoy-medio", ["Por canal", "Próximos eventos", "Eventos en riesgo", "Ticket promedio", "Por atender"], t=10)
         p.al_final()
         p.captura("hoy-abajo", ["Por canal", "Próximos eventos", "Eventos en riesgo", "Ticket promedio", "Por atender"], t=10)
@@ -787,7 +792,7 @@ def admin(p: Pantalla) -> None:
             ("Dinero", ["Dinero del evento", "Cobrado a compradores"]),
             ("Gestionar", ["Editar evento", "Operación de venta", "Cupones"]),
         ):
-            if p.tocar(chip, t=8, exacto=True, ymax=0.55 if dos else 0.4):
+            if p.tocar(chip, t=8, exacto=True, ymax=alto_chips):
                 time.sleep(1.2)
                 p.captura(f"evento-{nz(chip)}", marcas, t=15)
                 if chip == "Gestionar":
@@ -826,7 +831,7 @@ def admin(p: Pantalla) -> None:
             p.omitir("editar-evento", "no vi «Gala en el Foro» en la lista de eventos", p.pantallazo())
         else:
             p.tocar_nodo(n)
-            if p.tocar("Gestionar", t=40, exacto=True, ymax=0.55 if dos else 0.4) and p.tocar("Editar evento", t=15):
+            if p.tocar("Gestionar", t=40, exacto=True, ymax=alto_chips) and p.tocar("Editar evento", t=15):
                 # Maquetas 50 y 51: tarjeta del evento, publicación con su anillo, filas de «Evento», «Venta» y «Más».
                 p.captura("editar-evento", ["Revisar y publicar", "Ver la revisión", "Publicación", "Revisión del evento"], t=30, extra_espera=1.5)
                 p.bajar(0.5)
@@ -859,7 +864,7 @@ def admin(p: Pantalla) -> None:
             p.atras()
             time.sleep(1)
         p.volcar()
-        fila = p.buscar(re.compile(r"ORD-|CI-ORD"), ymin=0.3, ymax=0.9)
+        fila = p.buscar(re.compile(r"ORD-|CI-ORD"), ymin=0.3, ymax=0.97 if ph else 0.9)
         if fila:
             p.tocar_nodo(fila[0])
             p.captura("orden-detalle", ["Boletos de la orden", "Método de pago", "Subtotal", "Copiar"], t=25, extra_espera=1)
@@ -892,6 +897,7 @@ def admin(p: Pantalla) -> None:
 
     with Paso(p, "perfil", rec):
         pestana(p, "Perfil", ["Cambiar de perfil", "Mi organización", "Cerrar sesión"], t=20)
+        en_perfil()
         p.captura("perfil", ["Cambiar de perfil", "Eventos próximos", "Mi organización"], t=10)
         p.bajar(0.55)
         p.captura("perfil-medio", ["Mi organización", "Recintos y mapas", "Mi cuenta"], t=10)
@@ -945,6 +951,7 @@ def admin(p: Pantalla) -> None:
                     time.sleep(1)
         else:
             p.omitir("recinto-editor", "no vi ningún recinto en la lista", p.pantallazo())
+        al_centro()
 
 
 # ---------------------------------------------------------------------------------------------------------------------
