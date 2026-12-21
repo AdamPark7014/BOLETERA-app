@@ -2199,7 +2199,8 @@ final class CapturasUITests: XCTestCase {
             volcar("sin-veredicto-\(captura)")
             return
         }
-        pausa(1)
+        // Rediseño 12: el pase limpio (`demo:pase`) se cierra solo a los 1.5 s, sin botón «Siguiente»; los demás veredictos esperan el toque.
+        pausa(codigo == "demo:pase" ? 0.2 : 1)
         capturar(captura)
         // El veredicto es un botón a pantalla ancha: tocarlo lo cierra. Se comprueba que se fue.
         for _ in 0..<3 {
