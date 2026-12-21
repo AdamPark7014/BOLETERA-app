@@ -1,0 +1,82 @@
+[
+  {
+    "id": "boletos",
+    "nombre": "Boletos",
+    "uso": "Mis boletos (acceso de Inicio con boleto, perfil, menú) y firma de la marca",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_boletos.imageset",
+      "android": "v5_mod_boletos",
+      "web": "iconos-v5/boletos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "corte",
+    "nombre": "Corte",
+    "uso": "Taquilla: corte de caja",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_corte.imageset",
+      "android": "v5_mod_corte",
+      "web": "iconos-v5/corte-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "efectivo",
+    "nombre": "Efectivo",
+    "uso": "Taquilla: cobro en efectivo (método de pago)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_efectivo.imageset",
+      "android": "v5_mod_efectivo",
+      "web": "iconos-v5/efectivo-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "entregar",
+    "nombre": "Entregar",
+    "uso": "Taquilla: entregar boletos (will call)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_entregar.imageset",
+      "android": "v5_mod_entregar",
+      "web": "iconos-v5/entregar-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "escanear",
+    "nombre": "Escanear",
+    "uso": "Escanear (puerta)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_escanear.imageset",
+      "android": "v5_mod_escanear",
+      "web": "iconos-v5/escanear-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "mixto",
+    "nombre": "Mixto",
+    "uso": "Taquilla: cobro mixto, efectivo y tarjeta",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_mixto.imageset",
+      "android": "v5_mod_mixto",
+      "web": "iconos-v5/mixto-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "puerta",
+    "nombre": "Puerta",
+    "uso": "Rol Puerta (control de acceso)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_puerta.imageset",
+      "android": "v5_mod_puerta",
+      "web": "iconos-v5/puerta-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "tarjeta",
+    "nombre": "Tarjeta",
+    "uso": "Método de pago: tarjeta (comprador, taquilla)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_tarjeta.imageset",
+      "android": "v5_mod_tarjeta",
+      "web": "iconos-v5/tarjeta-{claro|oscuro}-{64|128|192}.webp"
+    }
+  }
+]

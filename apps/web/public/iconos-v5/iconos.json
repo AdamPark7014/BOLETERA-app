@@ -1,0 +1,162 @@
+[
+  {
+    "id": "agregar_calendario",
+    "nombre": "Agregar al calendario",
+    "uso": "Acceso «Agregar al calendario» de Inicio con boleto",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_agregar_calendario.imageset",
+      "android": "v5_mod_agregar_calendario",
+      "web": "iconos-v5/agregar_calendario-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "arte",
+    "nombre": "Arte",
+    "uso": "Categoría Arte",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_arte.imageset",
+      "android": "v5_mod_arte",
+      "web": "iconos-v5/arte-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "boletos",
+    "nombre": "Boletos",
+    "uso": "Mis boletos (acceso de Inicio con boleto, perfil, menú) y firma de la marca",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_boletos.imageset",
+      "android": "v5_mod_boletos",
+      "web": "iconos-v5/boletos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "comedia",
+    "nombre": "Comedia",
+    "uso": "Categoría Comedia",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_comedia.imageset",
+      "android": "v5_mod_comedia",
+      "web": "iconos-v5/comedia-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "como_llegar",
+    "nombre": "Cómo llegar",
+    "uso": "Acceso «Cómo llegar» de Inicio con boleto y tarjeta del recinto",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_como_llegar.imageset",
+      "android": "v5_mod_como_llegar",
+      "web": "iconos-v5/como_llegar-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "conferencias",
+    "nombre": "Conferencias",
+    "uso": "Categoría Conferencias",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_conferencias.imageset",
+      "android": "v5_mod_conferencias",
+      "web": "iconos-v5/conferencias-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "deportes",
+    "nombre": "Deportes",
+    "uso": "Categoría Deportes",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_deportes.imageset",
+      "android": "v5_mod_deportes",
+      "web": "iconos-v5/deportes-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "familiar",
+    "nombre": "Familiar",
+    "uso": "Categoría Familiar",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_familiar.imageset",
+      "android": "v5_mod_familiar",
+      "web": "iconos-v5/familiar-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "festivales",
+    "nombre": "Festivales",
+    "uso": "Categoría Festivales",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_festivales.imageset",
+      "android": "v5_mod_festivales",
+      "web": "iconos-v5/festivales-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "musica",
+    "nombre": "Música",
+    "uso": "Categoría Música (Inicio, filtros, tarjetas de evento)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_musica.imageset",
+      "android": "v5_mod_musica",
+      "web": "iconos-v5/musica-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "otros",
+    "nombre": "Otros",
+    "uso": "Categoría Otros y respaldo de cualquier categoría desconocida",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_otros.imageset",
+      "android": "v5_mod_otros",
+      "web": "iconos-v5/otros-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "oxxo",
+    "nombre": "Efectivo en tienda",
+    "uso": "Método de pago: efectivo en tienda (icono genérico, sin marca de terceros)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_oxxo.imageset",
+      "android": "v5_mod_oxxo",
+      "web": "iconos-v5/oxxo-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "spei",
+    "nombre": "SPEI",
+    "uso": "Método de pago: transferencia SPEI",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_spei.imageset",
+      "android": "v5_mod_spei",
+      "web": "iconos-v5/spei-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "tarjeta",
+    "nombre": "Tarjeta",
+    "uso": "Método de pago: tarjeta (comprador, taquilla)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_tarjeta.imageset",
+      "android": "v5_mod_tarjeta",
+      "web": "iconos-v5/tarjeta-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "teatro",
+    "nombre": "Teatro",
+    "uso": "Categoría Teatro",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_teatro.imageset",
+      "android": "v5_mod_teatro",
+      "web": "iconos-v5/teatro-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "transferencias",
+    "nombre": "Transferir",
+    "uso": "Acceso «Transferir» de Inicio con boleto y Transferencias del perfil",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_transferencias.imageset",
+      "android": "v5_mod_transferencias",
+      "web": "iconos-v5/transferencias-{claro|oscuro}-{64|128|192}.webp"
+    }
+  }
+]
