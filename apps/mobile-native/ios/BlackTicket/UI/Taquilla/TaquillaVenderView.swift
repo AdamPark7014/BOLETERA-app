@@ -580,7 +580,7 @@ struct TaquillaVenderView: View {
                     if let detalle = modelo.funcion?.detalle, !detalle.isEmpty {
                         if compacta {
                             // TQ4-12 / TQ6-09: acostado o con letra grande, el detalle va junto («Sáb 20 dic · 8:00 p. m. · Foro»).
-                            Text(TaquillaTextos.unir(TaquillaTextos.partes(de: detalle)))
+                            Text(TaquillaTextos.unir(TaquillaTextos.partes(de: V4Hora.a24(detalle))))
                                 .font(V4Taq.texto(17))
                                 .foregroundStyle(piel.tintaSuave)
                                 .lineLimit(renglones)

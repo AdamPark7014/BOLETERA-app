@@ -43,7 +43,7 @@ struct TaquillaFuncionesHoja: View {
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
                 if !funcion.detalle.isEmpty {
-                    Text(funcion.detalle)
+                    Text(V4Hora.a24(funcion.detalle))
                         .font(V4Taq.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.leading)

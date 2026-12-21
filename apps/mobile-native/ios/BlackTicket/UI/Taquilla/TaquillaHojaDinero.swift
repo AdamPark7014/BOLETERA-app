@@ -421,7 +421,7 @@ struct TaquillaLineaDePartes: View {
     var color: Color? = nil
 
     var body: some View {
-        let partes: [String] = TaquillaTextos.partes(de: texto)
+        let partes: [String] = TaquillaTextos.partes(de: V4Hora.a24(texto))
         let tinta: Color = color ?? piel.tintaSuave
         ViewThatFits(in: .horizontal) {
             Text(TaquillaTextos.unir(partes))

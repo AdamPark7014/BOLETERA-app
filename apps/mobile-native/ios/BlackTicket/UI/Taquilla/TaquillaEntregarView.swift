@@ -455,7 +455,7 @@ struct TaquillaEntregarView: View {
 
     private func tarjetaOrden(_ orden: TaquillaOrden, principal: Bool) -> some View {
         let c: BtColores = piel.bt
-        let entrega: String? = orden.textoDeEntrega(usuarioId: modelo.usuarioId)
+        let entrega: String? = orden.textoDeEntrega(usuarioId: modelo.usuarioId).map { (t: String) -> String in V4Hora.a24(t) }
         let lugares: [String] = TaquillaEntregarReglas.lugares(orden)
         let tieneCorreo: Bool = TaquillaEntregarReglas.tieneCorreoDeVerdad(orden)
         var partes: [String] = []

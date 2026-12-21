@@ -229,7 +229,7 @@ struct TaquillaIncidentesCorte: View {
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(incidentes) { (incidente: TaquillaIncidenteCobro) in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(TaquillaCobroPerdido.linea(incidente))
+                    Text(V4Hora.a24(TaquillaCobroPerdido.linea(incidente)))
                         .font(V4Taq.texto(17, .semibold))
                         .foregroundStyle(piel.tinta)
                         .fixedSize(horizontal: false, vertical: true)
