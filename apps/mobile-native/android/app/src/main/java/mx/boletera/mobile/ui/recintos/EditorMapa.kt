@@ -430,7 +430,7 @@ private fun ZonasLista(vm: EditorVM, detalleEnLinea: Boolean) {
             val elegida = z.id == vm.zonaElegida
             ZonaFicha(z, elegida, onClick = { vm.elegirZona(if (elegida) null else z.id) }, modifier = Modifier.fillMaxWidth())
             // Con poco alto (teléfono acostado) las acciones de la zona van pegadas a su fila, sin tener que desplazarse a buscarlas.
-            if (elegida && detalleEnLinea) DetalleZona(vm, z, enTarjeta = true)
+            if (elegida && detalleEnLinea) DetalleZona(vm, z, enTarjeta = true, enLinea = true)
         }
     }
 }
@@ -442,19 +442,22 @@ private val COLORES_ZONA = listOf(
 
 /** Un botón tonal con su glifo arriba y su rótulo abajo: tres caben en una fila del teléfono sin cortar el texto. */
 @Composable
-private fun AccionDeZona(texto: String, glifo: @Composable (Color) -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier, habilitado: Boolean = true) {
+private fun AccionDeZona(
+    texto: String, glifo: @Composable (Color) -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier, habilitado: Boolean = true,
+    compacta: Boolean = false,
+) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(V4Dim.RMd)
     val letra = if (habilitado) c.tx else c.tx3
     Column(
         modifier
-            .heightIn(min = 72.dp)
+            .heightIn(min = if (compacta) 56.dp else 72.dp)
             .clip(forma)
             .background(c.bg2)
             .clickable(enabled = habilitado, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 10.dp),
+            .padding(horizontal = 6.dp, vertical = if (compacta) 6.dp else 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(if (compacta) 2.dp else 6.dp, Alignment.CenterVertically),
     ) {
         glifo(letra)
         Text(texto, style = V4Letra.Meta, color = letra, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -462,28 +465,29 @@ private fun AccionDeZona(texto: String, glifo: @Composable (Color) -> Unit, onCl
 }
 
 @Composable
-private fun DetalleZona(vm: EditorVM, z: Zona, enTarjeta: Boolean) {
+private fun DetalleZona(vm: EditorVM, z: Zona, enTarjeta: Boolean, enLinea: Boolean = false) {
     val c = LocalV4.current
     var renombrar by remember(z.id) { mutableStateOf(false) }
     var colores by remember(z.id) { mutableStateOf(false) }
     var ajustes by remember(z.id) { mutableStateOf(false) }
     val libre = vm.ocupado == null
     val contenido: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(z.nombre, style = V4Letra.Section, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(verticalArrangement = Arrangement.spacedBy(if (enLinea) 8.dp else 10.dp)) {
+            // En línea (pantalla baja) el nombre ya está en la fila de arriba: solo se dice lo que falta.
+            if (!enLinea) Text(z.nombre, style = V4Letra.Section, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 (if (z.conButacas) "Con butacas · ${lugaresTexto(z.capacidad)}" else if (z.capacidad > 0) "De pie · ${lugaresTexto(z.capacidad)}" else "De pie") +
                     (z.nivelPrecio?.let { " · Nivel $it" } ?: "") + if (z.bloqueada) " · Protegida de la IA" else "",
                 style = V4Letra.Label, color = c.tx2,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccionDeZona("Cambiar nombre", { t -> V4Icono(V4Gl.Pencil, t, tam = 22.dp) }, { renombrar = true }, Modifier.weight(1f), libre)
-                AccionDeZona("Color", { t -> V4IconoVector(Ph.Palette, t, tam = 22.dp) }, { colores = true }, Modifier.weight(1f), libre)
-                AccionDeZona("Nivel y protección", { t -> V4IconoVector(Ph.CurrencyCircleDollar, t, tam = 22.dp) }, { ajustes = true }, Modifier.weight(1f), libre)
+                AccionDeZona("Cambiar nombre", { t -> V4Icono(V4Gl.Pencil, t, tam = 22.dp) }, { renombrar = true }, Modifier.weight(1f), libre, compacta = enLinea)
+                AccionDeZona("Color", { t -> V4IconoVector(Ph.Palette, t, tam = 22.dp) }, { colores = true }, Modifier.weight(1f), libre, compacta = enLinea)
+                AccionDeZona("Nivel y protección", { t -> V4IconoVector(Ph.CurrencyCircleDollar, t, tam = 22.dp) }, { ajustes = true }, Modifier.weight(1f), libre, compacta = enLinea)
             }
         }
     }
-    if (enTarjeta) TarjetaRec { Column(Modifier.padding(16.dp)) { contenido() } } else contenido()
+    if (enTarjeta) TarjetaRec { Column(Modifier.padding(if (enLinea) 12.dp else 16.dp)) { contenido() } } else contenido()
     if (ajustes) HojaAjustesZona(vm, z.id, onCerrar = { ajustes = false })
     if (renombrar) HojaNombreZona(z.nombre, onGuardar = { vm.renombrarZona(z.id, it); renombrar = false }, onCerrar = { renombrar = false })
     if (colores) HojaColorZona(z.color, onElegir = { vm.recolorearZona(z.id, it); colores = false }, onCerrar = { colores = false })

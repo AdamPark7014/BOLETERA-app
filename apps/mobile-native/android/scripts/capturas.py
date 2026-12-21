@@ -1276,7 +1276,11 @@ def admin(p: Pantalla) -> None:
                 p.volcar()
                 if (dos or ph) and p.tocar_si_hay("Pista general", **zona_kw):
                     time.sleep(1)
+                    if dos:
+                        p.bajar(0.4)  # con cinco zonas la tarjeta de la elegida queda bajo la lista: se baja para verla entera
                     p.captura("recinto-zona-pie", ["De pie", "Cambiar nombre", "Color"], t=10, extra_espera=1)
+                    if dos:
+                        p.subir(0.4)
                     p.tocar_si_hay("Pista general", **zona_kw)
                     time.sleep(1)
                 if p.tocar("Más acciones", t=8, campo="desc"):
