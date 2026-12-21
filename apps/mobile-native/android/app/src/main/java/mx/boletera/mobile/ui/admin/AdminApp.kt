@@ -102,6 +102,9 @@ internal const val ANCHO_MAXIMO_CONTENIDO_DP = 720
 /** Desde cuántos dp de alto: un teléfono acostado (844 × 390) tiene ancho de sobra pero no alto para dos paneles. */
 internal const val ALTO_DOS_PANELES_DP = 480
 
+/** El ancho de Hoy en tableta horizontal (el `AnchoContenido` de las otras apps): ahí la tarjeta de ventas y «Por atender» van lado a lado. */
+internal const val ANCHO_HOY_EXPANDIDO_DP = 1040
+
 /** Ancho de la lista cuando va junto al detalle. */
 internal const val ANCHO_LISTA_DP = 400
 
@@ -124,10 +127,10 @@ internal fun anchoMaximoContenido(clase: ClaseDeAncho): Int =
 
 /** Pone el contenido centrado y con un ancho máximo: en una tableta no queda una sola columna de 1,400 px. */
 @Composable
-private fun Centrado(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+private fun Centrado(modifier: Modifier = Modifier, maximoDp: Int? = null, contenido: @Composable () -> Unit) {
     val clase = claseDeAncho(LocalConfiguration.current.screenWidthDp)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = anchoMaximoContenido(clase).dp).fillMaxSize()) { contenido() }
+        Box(Modifier.widthIn(max = (maximoDp ?: anchoMaximoContenido(clase)).dp).fillMaxSize()) { contenido() }
     }
 }
 
@@ -452,7 +455,8 @@ private fun AdminRaiz(
                             cabecera = cabeceraOrdenes,
                         )
                     } else {
-                        Centrado {
+                        // Hoy en tableta horizontal usa todo el ancho de lectura (dos columnas); lo demás, la columna de siempre.
+                        Centrado(maximoDp = if (pestana == PESTANA_HOY && clase == ClaseDeAncho.EXPANDIDA) ANCHO_HOY_EXPANDIDO_DP else null) {
                             when (pestana) {
                                 PESTANA_HOY -> HoyPantalla(
                                     tablero = tablero,

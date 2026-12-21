@@ -181,42 +181,56 @@ private fun HoyContenido(
                 val listaRitmo = (ritmo.estado as? EstadoCarga.Listo)?.dato.orEmpty()
                 val atrasados = eventosEnAlerta(listaRitmo)
 
-                if (periodo == PeriodoReporte.HOY) {
-                    when (val e = tablero.estado) {
-                        EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(380.dp), V4Dim.RXl)
-                        is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar = { scope.launch { tablero.cargar(conIndicador = true) } })
-                        is EstadoCarga.Listo -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
-                                HeroDeHoy(e.dato, e.actualizadoMs, e.aviso != null) {
-                                    salidas.onAbrirOrdenes(FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0))
+                // Tableta horizontal: la tarjeta de lo vendido a la izquierda; «Por atender» y «Por canal» a la derecha.
+                val dosColumnas = LocalConfiguration.current.let { it.screenWidthDp >= 900 && it.screenHeightDp >= 480 }
+                val tarjeta: @Composable () -> Unit = {
+                    if (periodo == PeriodoReporte.HOY) {
+                        when (val e = tablero.estado) {
+                            EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(380.dp), V4Dim.RXl)
+                            is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar = { scope.launch { tablero.cargar(conIndicador = true) } })
+                            is EstadoCarga.Listo -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
+                                    HeroDeHoy(e.dato, e.actualizadoMs, e.aviso != null) {
+                                        salidas.onAbrirOrdenes(FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0))
+                                    }
                                 }
                             }
                         }
-                    }
-                } else {
-                    when (val e = reporte.estado) {
-                        EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(380.dp), V4Dim.RXl)
-                        is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar = { scope.launch { reporte.cargar(conIndicador = true) } })
-                        is EstadoCarga.Listo -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
-                                HeroDePeriodo(e.dato, periodo) {
-                                    salidas.onAbrirOrdenes(
-                                        FiltroOrdenes(estado = "COMPLETED", desdeMs = FormatoEquipo.inicioDelDiaMxMs(System.currentTimeMillis(), periodo.dias - 1)),
-                                    )
+                    } else {
+                        when (val e = reporte.estado) {
+                            EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(380.dp), V4Dim.RXl)
+                            is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar = { scope.launch { reporte.cargar(conIndicador = true) } })
+                            is EstadoCarga.Listo -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
+                                    HeroDePeriodo(e.dato, periodo) {
+                                        salidas.onAbrirOrdenes(
+                                            FiltroOrdenes(estado = "COMPLETED", desdeMs = FormatoEquipo.inicioDelDiaMxMs(System.currentTimeMillis(), periodo.dias - 1)),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-
-                val t = (tablero.estado as? EstadoCarga.Listo)?.dato
-                if (t != null) {
-                    PorAtenderHoy(itemsPorAtender(t.pendientes, alertas, atrasados), atrasados, eventos, salidas)
-                    if (periodo == PeriodoReporte.HOY) PorCanalHoy(t.canales, salidas.onAbrirOrdenes)
-                } else if (tablero.estado is EstadoCarga.Cargando) {
-                    V4Esqueleto(Modifier.fillMaxWidth().height(200.dp), V4Dim.RLg)
+                val lateral: @Composable () -> Unit = {
+                    val t = (tablero.estado as? EstadoCarga.Listo)?.dato
+                    if (t != null) {
+                        PorAtenderHoy(itemsPorAtender(t.pendientes, alertas, atrasados), atrasados, eventos, salidas)
+                        if (periodo == PeriodoReporte.HOY) PorCanalHoy(t.canales, salidas.onAbrirOrdenes)
+                    } else if (tablero.estado is EstadoCarga.Cargando) {
+                        V4Esqueleto(Modifier.fillMaxWidth().height(200.dp), V4Dim.RLg)
+                    }
+                }
+                if (dosColumnas) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) {
+                        Column(Modifier.weight(1f)) { tarjeta() }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) { lateral() }
+                    }
+                } else {
+                    tarjeta()
+                    lateral()
                 }
 
                 when (val e = ritmo.estado) {
