@@ -211,6 +211,8 @@ struct EventoCatalogo: Identifiable, Hashable {
     var rescheduledFrom: String? = nil
     /// El arte del evento que publica el API (matiz del tema y recortes); `nil` si el servidor aún no lo manda. Lo usa el diseño v4.
     var artwork: EventoArte? = nil
+    /// Zona horaria del recinto («America/Mexico_City»), si el API la manda: la cuenta regresiva de Inicio cuenta los días en ella.
+    var timezone: String? = nil
 
     /// El evento se canceló: ya no se vende y el aviso lo dice.
     var cancelado: Bool { status?.uppercased() == "CANCELLED" }
@@ -228,7 +230,7 @@ extension EventoCatalogo: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, slug, title, startsAt, venue, image, bannerImage, minPriceAllIn, currency, offers
         case policies, supportWhatsapp, artists, buyerTypes, category, genre, salesStartAt, allowResale, series
-        case status, cancellationReason, rescheduledFrom, artwork
+        case status, cancellationReason, rescheduledFrom, artwork, timezone
     }
 
     private struct Serie: Decodable {
@@ -254,8 +256,9 @@ extension EventoCatalogo: Decodable {
         /// Con el id y el slug se puede seguir al recinto (`me/follows/VENUE/:id`) sin otra llamada.
         let id: String?
         let slug: String?
+        let timezone: String?
 
-        enum CodingKeys: String, CodingKey { case id, slug, name, city, address, boxOfficeHours, latitude, longitude }
+        enum CodingKeys: String, CodingKey { case id, slug, name, city, address, boxOfficeHours, latitude, longitude, timezone }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -267,6 +270,7 @@ extension EventoCatalogo: Decodable {
             boxOfficeHours = c.texto(.boxOfficeHours)
             latitude = c.numero(.latitude)
             longitude = c.numero(.longitude)
+            timezone = c.texto(.timezone)
         }
     }
 
@@ -324,6 +328,7 @@ extension EventoCatalogo: Decodable {
         cancellationReason = c.texto(.cancellationReason)
         rescheduledFrom = c.texto(.rescheduledFrom)
         artwork = c.objeto(.artwork, de: EventoArte.self)
+        timezone = c.texto(.timezone) ?? recinto?.timezone
     }
 }
 

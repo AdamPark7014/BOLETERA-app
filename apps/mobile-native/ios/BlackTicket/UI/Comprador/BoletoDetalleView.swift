@@ -52,8 +52,11 @@ struct BoletoDetalleView: View {
 
     let modelo: BoletosModelo
     let eventoId: String
+    /// La hoja que Inicio pidió abrir con el boleto («Agregar al calendario», «Transferir»); `.verQR` o `nil` = ninguna. Se atiende una vez.
+    private let accionInicial: AccionAlAbrirBoleto?
 
     @State private var seleccion: String
+    @State private var accionAtendida = false
     @State private var extras = BoletoAccionesModelo()
     @State private var hoja: BoletoHoja?
     @State private var copiado = false
@@ -68,9 +71,10 @@ struct BoletoDetalleView: View {
     private var enHorizontal: Bool { claseVertical == .compact }
     private var ladoDelCodigo: CGFloat { enHorizontal ? 150 : (piel.v2 ? 300 : 240) }
 
-    init(modelo: BoletosModelo, eventoId: String, boletoInicial: String? = nil) {
+    init(modelo: BoletosModelo, eventoId: String, boletoInicial: String? = nil, accionInicial: AccionAlAbrirBoleto? = nil) {
         self.modelo = modelo
         self.eventoId = eventoId
+        self.accionInicial = accionInicial
         let ordenados: [WalletTicket] = modelo.cartera(eventoId: eventoId)
             .map { CompradorBoletosLogica.boletosOrdenados($0) } ?? []
         _seleccion = State(initialValue: boletoInicial ?? ordenados.first?.id ?? "")
@@ -122,7 +126,10 @@ struct BoletoDetalleView: View {
         .toolbarBackground(piel.fondo, for: .navigationBar)
         .toolbarColorScheme(piel.esquema, for: .navigationBar)
         .task(id: eventoId) {
+            // «Agregar al calendario» no depende de la red: se abre ya. «Transferir» espera a saber si el boleto ya está ofrecido.
+            if accionInicial == .calendario { atenderAccionInicial() }
             await extras.cargarPendientes(comprador: sesion.comprador)
+            if accionInicial == .transferir { atenderAccionInicial() }
         }
         .onChange(of: idsBoletos) { _, _ in corregirSeleccion() }
         // Al cambiar la letra o girar el teléfono se vuelve a medir, empezando por el cálculo de siempre (que sobra).
@@ -572,6 +579,24 @@ struct BoletoDetalleView: View {
 
     private func ofertaVigente(de boleto: WalletTicket) -> TransferenciaPendiente? {
         extras.pendientes.first { $0.ticketId == boleto.id }
+    }
+
+    /// Abre la hoja que pidió Inicio, una sola vez y con las mismas reglas de siempre: calendario solo para un boleto vigente de un
+    /// evento que no ha pasado; transferir solo si el permiso es «permitida». Si no aplica, se queda el QR sin hoja ni error.
+    private func atenderAccionInicial() {
+        guard !accionAtendida, hoja == nil, let accion = accionInicial, let cartera, let boleto = boletoActual else { return }
+        guard boleto.esUtilizable, !CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt) else { return }
+        switch accion {
+        case .verQR:
+            break
+        case .calendario:
+            if let evento = RecordatoriosLogica.paraCalendario(cartera.event) { hoja = .calendario(evento) }
+        case .transferir:
+            if permiso(de: boleto) == .permitida {
+                hoja = .transferir(BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion))
+            }
+        }
+        accionAtendida = true
     }
 
     /// Si el boleto que se veía desaparece de la lista (se transfirió o se vendió), pasa al primero que quede.

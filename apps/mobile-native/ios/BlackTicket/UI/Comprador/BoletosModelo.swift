@@ -31,6 +31,14 @@ final class BoletosModelo {
 
     var carteras: [Wallet] { estado.valor ?? [] }
 
+    /// Arranca con la cartera que Inicio ya leyó, para que «Abrir QR» enseñe el boleto al instante y sin señal (el QR se genera en el
+    /// teléfono). No pisa nada ya cargado; la recarga normal la reemplaza en cuanto llega.
+    func sembrar(_ carteras: [Wallet], propiedad: PropiedadBoletos) {
+        guard estado.valor == nil, !carteras.isEmpty else { return }
+        estado = .listo(CompradorBoletosLogica.ordenar(carteras))
+        if self.propiedad == .vacia { self.propiedad = propiedad }
+    }
+
     /// Los boletos de un evento. Se busca por evento (no por folio) para que la pantalla de detalle
     /// siga encontrándolos aunque la cartera cambie de «orden» a «cuenta» al recargar.
     func cartera(eventoId: String) -> Wallet? {

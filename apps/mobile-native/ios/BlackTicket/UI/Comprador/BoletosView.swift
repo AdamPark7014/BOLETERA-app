@@ -4,6 +4,8 @@ import SwiftUI
 enum RutaBoletos: Hashable {
     /// Los boletos de un evento (por id de evento).
     case evento(String)
+    /// El QR de un boleto concreto (desde «Abrir QR» de Inicio), con la hoja que se pidió encima si se pidió una.
+    case boleto(evento: String, boleto: String, accion: AccionAlAbrirBoleto)
     case reventa
 }
 
@@ -49,6 +51,8 @@ struct BoletosView: View {
                 switch destino {
                 case .evento(let eventoId):
                     BoletoDetalleView(modelo: modelo, eventoId: eventoId)
+                case .boleto(let eventoId, let boletoId, let accion):
+                    BoletoDetalleView(modelo: modelo, eventoId: eventoId, boletoInicial: boletoId, accionInicial: accion)
                 case .reventa:
                     ReventaView()
                 }
@@ -135,7 +139,28 @@ struct BoletosView: View {
 
     // MARK: Carga
 
+    /// Atiende lo que Inicio pidió abrir («Tu boleto de hoy», «Abrir QR»): el evento y, si se dijo, el boleto y su hoja.
+    /// Devuelve `true` si lo abrió. Con la cartera sembrada desde Inicio abre al instante, sin esperar la red.
+    @discardableResult
+    private func atenderPedidoDeInicio() -> Bool {
+        guard let pedido = nav.eventoParaAbrir, modelo.cartera(eventoId: pedido) != nil else { return false }
+        let boletoId: String? = nav.boletoParaAbrir
+        let accion: AccionAlAbrirBoleto = nav.accionParaAbrir ?? .verQR
+        nav.eventoParaAbrir = nil
+        nav.boletoParaAbrir = nil
+        nav.accionParaAbrir = nil
+        if let boletoId, modelo.cartera(eventoId: pedido)?.tickets.contains(where: { (t: WalletTicket) -> Bool in t.id == boletoId }) == true {
+            ruta = [.boleto(evento: pedido, boleto: boletoId, accion: accion)]
+        } else {
+            ruta = [.evento(pedido)]
+        }
+        return true
+    }
+
     private func cargar(abrirOrden: Bool) async {
+        // Primero lo que ya se sabe: la cartera de Inicio. Así «Abrir QR» no espera a la red ni falla sin señal.
+        modelo.sembrar(nav.carteras, propiedad: nav.propiedad)
+        atenderPedidoDeInicio()
         let folio: String? = abrirOrden ? nav.ordenParaAbrir : nil
         let eventoAbierto: String? = await modelo.cargar(comprador: sesion.comprador, folioAbrir: folio)
         // El folio ya se intentó: no se vuelve a abrir cada vez que se regresa a la pestaña.
@@ -145,12 +170,9 @@ struct BoletosView: View {
         if let eventoAbierto {
             ruta = [.evento(eventoAbierto)]
         }
-        // «Tu boleto de hoy» en Inicio pide abrir un evento concreto.
-        if let pedido = nav.eventoParaAbrir, !Task.isCancelled {
-            nav.eventoParaAbrir = nil
-            if modelo.cartera(eventoId: pedido) != nil {
-                ruta = [.evento(pedido)]
-            }
+        // «Tu boleto de hoy» en Inicio pide abrir un evento concreto (si no se pudo antes, con la cartera ya cargada).
+        if !Task.isCancelled {
+            if !atenderPedidoDeInicio() { nav.eventoParaAbrir = nil; nav.boletoParaAbrir = nil; nav.accionParaAbrir = nil }
         }
     }
 

@@ -6,6 +6,16 @@ enum CompradorPestana: String, Hashable, CaseIterable {
     case inicio, buscar, boletos, perfil
 }
 
+/// Qué debe abrir Boletos, además del boleto, cuando se llega desde Inicio.
+enum AccionAlAbrirBoleto: Hashable {
+    /// Solo el QR del boleto.
+    case verQR
+    /// El QR y, encima, la hoja «Agregar al calendario» de siempre.
+    case calendario
+    /// El QR y, encima, la hoja «Transferir» de siempre (si el boleto se puede transferir).
+    case transferir
+}
+
 /// Estado compartido entre las pestañas del comprador: cuál está abierta y qué hay que refrescar
 /// cuando otra pestaña cambió algo (por ejemplo, una compra nueva o un boleto transferido).
 @MainActor
@@ -43,6 +53,9 @@ final class CompradorNavegacion {
             if let datos: Data = try? await api.api.get("resale/mine") {
                 ventas = ReventaMisVentasParser.ventas(datos)
             }
+            if let datos: Data = try? await api.api.get("orders/mine") {
+                propiedad = OrdenesCuentaParser.leer(datos)
+            }
         } else {
             ventas = []
         }
@@ -51,12 +64,32 @@ final class CompradorNavegacion {
     /// Id de un evento que Boletos debe abrir al aparecer («Tu boleto de hoy» en Inicio).
     var eventoParaAbrir: String?
 
+    /// El boleto concreto que Boletos debe abrir (el QR de ese boleto) y lo que se hace al abrirlo: «Abrir QR» de Inicio.
+    var boletoParaAbrir: String?
+    var accionParaAbrir: AccionAlAbrirBoleto?
+
     /// Cambia a Boletos y abre los boletos de ese evento.
     func irABoletos(abrirEvento eventoId: String) {
         eventoParaAbrir = eventoId
+        boletoParaAbrir = nil
+        accionParaAbrir = nil
         versionBoletos += 1
         pestana = .boletos
     }
+
+    /// Cambia a Boletos y abre el QR de ESE boleto, con la hoja de `accion` si se pide. Funciona sin señal: Boletos arranca con la
+    /// cartera que Inicio ya tiene (la última que se leyó, de la red o de la copia del teléfono).
+    func irABoletos(abrirEvento eventoId: String, boleto boletoId: String?, accion: AccionAlAbrirBoleto = .verQR) {
+        eventoParaAbrir = eventoId
+        boletoParaAbrir = boletoId
+        accionParaAbrir = boletoId == nil ? nil : accion
+        versionBoletos += 1
+        pestana = .boletos
+    }
+
+    /// Qué boletos son de órdenes de la cuenta (`orders/mine`): con ello Inicio sabe si «Transferir» aplica a un boleto. Vacía hasta
+    /// que se lee; sin esa información el boleto se da por propio (la pantalla del boleto vuelve a decidir con su mensaje de siempre).
+    private(set) var propiedad: PropiedadBoletos = .vacia
 
     /// Pide recargar Boletos sin cambiar de pestaña.
     func boletosCambiaron() {

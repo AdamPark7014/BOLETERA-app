@@ -17,9 +17,34 @@ extension CapturasUITests {
         capturarAlFinal("v4-inicio-final", maximo: 8)
         subirAlInicio()
 
+        v4InicioConBoleto()
         v4EventoSinMapa()
         cerrarHojasAbiertas()
         v4EventoConMapa()
+    }
+
+    /// Inicio con boleto (pantalla 47): la tarjeta con la cuenta regresiva y «Abrir QR», y a dónde lleva «Abrir QR» (directo al QR del primer
+    /// boleto, sin pasar por la lista). Si la cuenta de prueba no tiene un boleto próximo, el Inicio sigue siendo la cartelera y se anota.
+    private func v4InicioConBoleto() {
+        let abrirQR = app.buttons["inicio.abrir-qr"]
+        subirAlInicio(3)
+        _ = desplazarHasta(abrirQR, maximo: 3)
+        guard abrirQR.waitForExistence(timeout: 4) else {
+            omitir("v4-inicio-con-boleto: la cuenta de prueba no tiene un boleto próximo (no salió «Abrir QR»); el Inicio quedó como cartelera")
+            return
+        }
+        subirAlInicio(3)
+        capturar("v4-inicio-con-boleto", nota: "tarjeta con foto, cuenta regresiva, Abrir QR y los accesos")
+        _ = desplazarHasta(abrirQR, maximo: 3)
+        guard abrirQR.tocable else {
+            omitir("v4-inicio-abrir-qr: «Abrir QR» no estaba tocable")
+            return
+        }
+        abrirQR.tap()
+        pausa(3)
+        capturar("v4-inicio-abrir-qr", nota: "«Abrir QR» llega directo al QR del primer boleto")
+        volverAInicioDeComprador()
+        pausa(1)
     }
 
     /// «Concierto de Prueba»: la ficha sin mapa del recinto (cartel, cuándo y dónde, lista de zonas).
@@ -54,6 +79,7 @@ extension CapturasUITests {
         let hayVisor: Bool = buscar([visor], timeout: 45) != nil
         if hayVisor {
             traerLienzoALaVista(visor)
+            v4SubirVisor(visor)
             let nota = esperarLienzoDibujado(visor, nombre: "v4-evento-recinto")
             capturar("v4-evento-recinto", nota: "Elige tu lugar con el 3D y la leyenda; \(nota)")
         } else {
@@ -64,6 +90,17 @@ extension CapturasUITests {
 
         v4CerrarYReabrirElMapa(visor: visor, habiaVisor: hayVisor)
         volver()
+    }
+
+    /// Sube la ficha hasta que el 3D quede en la mitad de arriba de la pantalla, por encima de la barra flotante «Elegir lugares»: así la
+    /// captura enseña el recinto entero y no solo una franja tapada por la barra.
+    private func v4SubirVisor(_ visor: XCUIElement) {
+        let alto: CGFloat = app.windows.firstMatch.frame.height
+        for _ in 0..<5 {
+            guard visor.exists, visor.frame.minY > alto * 0.40 else { return }
+            deslizarArriba(0.3)
+            pausa(0.7)
+        }
     }
 
     /// DEFECTO 1: abrir el mapa completo, cerrarlo y comprobar que la ficha vuelve a dibujar el 3D.
@@ -98,6 +135,7 @@ extension CapturasUITests {
         let volvio: Bool = buscar([visor], timeout: 45) != nil
         if volvio {
             traerLienzoALaVista(visor)
+            v4SubirVisor(visor)
             let nota = esperarLienzoDibujado(visor, nombre: "v4-evento-tras-mapa")
             capturar("v4-evento-tras-mapa", nota: "tras cerrar el mapa completo; \(nota)")
         } else {

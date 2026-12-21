@@ -106,18 +106,20 @@ enum V4InicioLogica {
     private static let cerrojo = NSLock()
     private static var formateadores: [String: DateFormatter] = [:]
 
-    static func formatear(_ patron: String, _ fecha: Date) -> String {
+    /// Da formato a una fecha en la zona de la Ciudad de México o, si se pide, en la del recinto.
+    static func formatear(_ patron: String, _ fecha: Date, zona: TimeZone = Formato.calendarioMx.timeZone) -> String {
         cerrojo.lock()
         defer { cerrojo.unlock() }
+        let clave: String = patron + "|" + zona.identifier
         let f: DateFormatter
-        if let guardado = formateadores[patron] {
+        if let guardado = formateadores[clave] {
             f = guardado
         } else {
             f = DateFormatter()
             f.locale = Formato.idioma
-            f.timeZone = Formato.calendarioMx.timeZone
+            f.timeZone = zona
             f.dateFormat = patron
-            formateadores[patron] = f
+            formateadores[clave] = f
         }
         return f.string(from: fecha)
     }

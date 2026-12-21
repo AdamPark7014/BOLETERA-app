@@ -608,20 +608,16 @@ struct V4InicioContenido: View {
 
     @ViewBuilder
     private func tarjetaPrincipal(ahora: Date) -> some View {
-        if let proximo = V4InicioLogica.proximoEvento(carteras: nav.carteras, ahora: ahora) {
-            let ficha: EventoCatalogo? = V4InicioLogica.evento(id: proximo.eventoId, en: eventos)
-            let tinte: V4Tinte = V4Tinte(matiz: ficha?.artwork?.matiz, oscuro: piel.v4.oscuro)
-            V4TarjetaDeEvento(
-                sobretitulo: proximo.esHoy ? "Tu boleto de hoy" : "Tu próximo evento",
-                titulo: proximo.titulo,
-                fecha: V4InicioLogica.fechaDelEvento(proximo.inicio),
-                recinto: proximo.recinto,
-                fuente: ficha.map { (e: EventoCatalogo) -> V4ArteFuente in V4Imagen.fuente(e, variante: "poster", ancho: 112, escala: escala) } ?? .ninguna,
-                glifo: V4Imagen.glifo(ficha),
-                tinte: tinte, dias: proximo.dias, hora: CompradorLogica.horaDe(proximo.inicio),
-                pieTitulo: Formato.boletos(proximo.boletos), pieDetalle: proximo.ubicacion,
-                accionTitulo: "Ver boleto", slug: ficha?.slug,
-                accion: { nav.irABoletos(abrirEvento: proximo.eventoId) })
+        let conBoleto: [V4FuncionConBoleto] = V4InicioBoletoLogica.funciones(carteras: nav.carteras, ahora: ahora)
+        if !conBoleto.isEmpty {
+            // Con boleto próximo: la tarjeta con foto, cuenta regresiva y «Abrir QR», y los accesos. El «Destacado» baja debajo.
+            V4InicioBoleto(carteras: nav.carteras, eventos: eventos)
+            if !filtro.hayFiltros, let destacado = V4InicioBoletoLogica.destacadoSinBoleto(eventos, funciones: conBoleto) {
+                VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                    V4TituloSeccion(titulo: "Destacado")
+                    V4ListaDeEventos(eventos: [destacado], ahora: ahora)
+                }
+            }
         } else if !filtro.hayFiltros, let destacado = InicioMaquetaLogica.principal(eventos) {
             let tinte: V4Tinte = V4Tinte(matiz: destacado.artwork?.matiz, oscuro: piel.v4.oscuro)
             V4TarjetaDeEvento(
