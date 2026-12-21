@@ -25,10 +25,11 @@ describe('EventManagementService: series y residencias nacen en borrador', () =>
     };
     const prisma = {
       ...db,
+      venue: { findUnique: jest.fn(async () => ({ timezone: 'America/Tijuana' })) },
       $transaction: jest.fn(async (fn: (tx: typeof db) => unknown) => fn(db)),
     };
     const service = new EventManagementService(prisma as never, {} as never, {} as never);
-    return { service, events, offers };
+    return { service, events, offers, prisma };
   }
 
   const dates = [{ date: '2027-03-01T02:00:00.000Z' }, { date: '2027-03-08T02:00:00.000Z' }];
@@ -79,6 +80,39 @@ describe('EventManagementService: series y residencias nacen en borrador', () =>
     expect(events.map((e) => [e.status, String(e.maxPrice)])).toEqual([
       [EventStatus.DRAFT, '300'],
       [EventStatus.DRAFT, '300'],
+    ]);
+  });
+
+  it('sin regla de recurrencia, la serie y sus fechas toman la zona del recinto', async () => {
+    const { service, events, prisma } = make();
+    await service.createEventSeries('org1', {
+      seriesName: 'Gira',
+      description: '',
+      venueId: 'v1',
+      occurrences: dates,
+    });
+    expect(prisma.venue.findUnique).toHaveBeenCalledWith({
+      where: { id: 'v1' },
+      select: { timezone: true },
+    });
+    expect(events.map((e) => e.timezone)).toEqual(['America/Tijuana', 'America/Tijuana']);
+  });
+
+  it('la residencia usa la zona del recinto y conserva el reloj al cambiar el horario', async () => {
+    const { service, events } = make();
+    await service.createResidency('org1', {
+      name: 'Residencia',
+      venueId: 'v1',
+      startDate: new Date('2026-03-08T04:00:00.000Z'), // 7-mar 20:00 en Tijuana
+      frequency: 'weekly',
+      occurrenceCount: 2,
+      capacity: 100,
+      basePrice: 300,
+    });
+    expect(events.map((e) => e.timezone)).toEqual(['America/Tijuana', 'America/Tijuana']);
+    expect(events.map((e) => (e.startsAt as Date).toISOString())).toEqual([
+      '2026-03-08T04:00:00.000Z',
+      '2026-03-15T03:00:00.000Z',
     ]);
   });
 });

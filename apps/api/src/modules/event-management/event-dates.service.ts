@@ -415,9 +415,10 @@ export class EventDatesService {
         'Esta fecha está cancelada. Usa «Repetir» para traerla de nuevo.'
       );
     }
-    const oldZone = zoneOf(event.timezone);
     const changesVenue = !!patch.venueId && patch.venueId !== event.venueId;
     const venues = await this.venueMap(orgId, [event.venueId, patch.venueId]);
+    // Las fechas se leen en la zona del recinto; `event.timezone` solo cuenta si el recinto no la trae.
+    const oldZone = zoneOf(venues.get(event.venueId)?.timezone ?? event.timezone);
     const venue = venues.get(patch.venueId || event.venueId);
     if (!venue) throw new BadRequestException('Elige uno de tus recintos.');
     const timeZone = changesVenue ? venue.timezone : oldZone;

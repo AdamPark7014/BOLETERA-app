@@ -358,7 +358,7 @@ export class EventSeriesService {
             totalCapacity: true,
             metadata: true,
             rescheduledFrom: true,
-            venue: { select: { id: true, name: true, city: true } },
+            venue: { select: { id: true, name: true, city: true, timezone: true } },
             seatMap: { select: { id: true } },
             artists: {
               orderBy: { sortOrder: 'asc' },
@@ -419,6 +419,8 @@ export class EventSeriesService {
       recurrence: rule ? { ...rule, summary: safeSummary(rule) } : null,
       template: storedTemplate(series.template),
       events: series.events.map((event) => {
+        // Zona de sus fechas: la del recinto; la guardada en el evento o en la serie solo si el recinto no la trae.
+        const zoneOfEvent = event.venue?.timezone || event.timezone || series.timezone;
         const sale = resolveSaleStatus(
           {
             status: event.status as SaleWindowInput['status'],
@@ -449,7 +451,7 @@ export class EventSeriesService {
           startsAt: event.startsAt.toISOString(),
           endsAt: event.endsAt?.toISOString() ?? null,
           doorsAt: event.doorsAt?.toISOString() ?? null,
-          localDate: localDate(event.startsAt, event.timezone || series.timezone),
+          localDate: localDate(event.startsAt, zoneOfEvent),
           totalCapacity: event.totalCapacity,
           sale: {
             state: sale.state,
@@ -461,7 +463,7 @@ export class EventSeriesService {
             orders: event._count.orders,
             sold: soldBy.get(event.id) ?? 0,
           },
-          timezone: event.timezone || series.timezone,
+          timezone: zoneOfEvent,
           salesStartAt: event.salesStartAt?.toISOString() ?? null,
           salesEndAt: event.salesEndAt?.toISOString() ?? null,
           rescheduledFrom: event.rescheduledFrom?.toISOString() ?? null,

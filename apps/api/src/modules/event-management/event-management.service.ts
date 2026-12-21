@@ -26,6 +26,8 @@ import { SalePhaseQuotaService, type PhaseQuotaUsage } from './sale-phase-quota.
 import { resolvePhaseStatus, withResolvedStatus } from './sale-phase-status';
 import { storedRule, storedTemplate } from './event-series.service';
 import { readAgeInput } from '../discovery/public-event';
+import { resolveVenueZone } from '@boletera/shared';
+import { residencyStarts } from './residency-dates';
 
 type EventMetadata = Record<string, unknown>;
 
@@ -80,6 +82,15 @@ export class EventManagementService {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '')}-${Date.now().toString(36)}`;
+  }
+
+  /** Zona horaria del recinto (la plataforma si no se encuentra): ahí se leen y se muestran las fechas. */
+  private async venueZone(venueId: string): Promise<string> {
+    const venue = await this.prisma.venue.findUnique({
+      where: { id: venueId },
+      select: { timezone: true },
+    });
+    return resolveVenueZone(venue?.timezone);
   }
 
   private async mergeMetadata(eventId: string, patch: EventMetadata) {
@@ -153,6 +164,11 @@ export class EventManagementService {
     }
 
     const price = new Decimal(data.basePrice);
+    // La zona del evento es la del recinto (las fechas se leen y se muestran en ella); si el panel manda una
+    // `timezone` explícita, esa manda.
+    const timezone = data.timezone
+      ? resolveVenueZone(data.timezone)
+      : await this.venueZone(data.venueId);
     const event = await this.prisma.$transaction(async (tx) => {
       const created = await tx.event.create({
         data: {
@@ -165,7 +181,7 @@ export class EventManagementService {
           endsAt: endsAt ?? undefined,
           salesStartAt,
           salesEndAt,
-          timezone: data.timezone ?? 'America/Mexico_City',
+          timezone,
           status: EventStatus.DRAFT,
           image: data.imageUrl,
           totalCapacity: data.capacity,
@@ -286,7 +302,7 @@ export class EventManagementService {
       basePrice: first.basePrice ?? 100,
     };
     const zone = template?.zoneName?.trim();
-    const timezone = rule?.timezone ?? 'America/Mexico_City';
+    const timezone = rule?.timezone ?? (await this.venueZone(data.venueId));
 
     const { series, occurrences } = await this.prisma.$transaction(
       async (tx) => {
@@ -385,9 +401,21 @@ export class EventManagementService {
   ) {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
     const events = [];
-    let currentDate = new Date(data.startDate);
-    const dayInMs = 24 * 60 * 60 * 1000;
-    let created = 0;
+    // Las funciones se calculan en la hora del recinto: el mismo reloj en cada fecha, con o sin cambio de horario.
+    const timezone = await this.venueZone(data.venueId);
+    const starts = residencyStarts({
+      start: new Date(data.startDate),
+      frequency: data.frequency,
+      count: data.occurrenceCount,
+      zone: timezone,
+      exceptions: data.exceptions,
+    });
+    if (starts.length === 0) {
+      throw new BadRequestException(
+        'La residencia necesita una fecha de inicio válida y al menos una función'
+      );
+    }
+    const dayFormat = new Intl.DateTimeFormat('es-MX', { timeZone: timezone });
 
     // Fila EventSeries para que la residencia aparezca en el catálogo de series.
     const series = await this.prisma.eventSeries.create({
@@ -399,26 +427,22 @@ export class EventManagementService {
         description: `Residencia: ${data.name}`,
         kind: EventSeriesKind.RESIDENCY,
         status: EventSeriesStatus.ACTIVE,
+        timezone,
         template: { capacity: data.capacity, basePrice: data.basePrice },
       },
     });
 
-    while (created < data.occurrenceCount) {
-      // Del JSON llegan textos: se convierten antes de comparar.
-      if (data.exceptions?.some((d) => new Date(d).toDateString() === currentDate.toDateString())) {
-        currentDate = new Date(currentDate.getTime() + dayInMs);
-        continue;
-      }
-
+    let created = 0;
+    for (const startsAt of starts) {
       const event = await this.prisma.event.create({
         data: {
-          title: `${data.name} — ${currentDate.toLocaleDateString('es-MX')}`,
+          title: `${data.name} — ${dayFormat.format(startsAt)}`,
           description: `Residencia: ${data.name}`,
-          slug: this.slugify(`${data.name}-${currentDate.toISOString()}`),
+          slug: this.slugify(`${data.name}-${startsAt.toISOString()}`),
           organizationId: orgId,
           venueId: data.venueId,
-          startsAt: new Date(currentDate),
-          timezone: 'America/Mexico_City',
+          startsAt,
+          timezone,
           status: EventStatus.DRAFT,
           totalCapacity: data.capacity,
           minPrice: new Decimal(data.basePrice),
@@ -435,13 +459,6 @@ export class EventManagementService {
       });
       events.push(event);
       created++;
-
-      if (data.frequency === 'daily') currentDate = new Date(currentDate.getTime() + dayInMs);
-      else if (data.frequency === 'weekly')
-        currentDate = new Date(currentDate.getTime() + 7 * dayInMs);
-      else if (data.frequency === 'biweekly')
-        currentDate = new Date(currentDate.getTime() + 14 * dayInMs);
-      else currentDate.setMonth(currentDate.getMonth() + 1);
     }
 
     return {
@@ -616,7 +633,8 @@ export class EventManagementService {
     const calendar: Record<string, unknown[]> = {};
     let total = 0;
     events.forEach((event) => {
-      const timeZone = event.timezone || DEFAULT_EVENT_TIME_ZONE;
+      // La zona del recinto manda; la del evento (guardada al crearlo) solo si el recinto no la trae.
+      const timeZone = event.venue?.timezone || event.timezone || DEFAULT_EVENT_TIME_ZONE;
       const dateKey = localDateKey(event.startsAt, timeZone);
       if (!dateKey.startsWith(monthPrefix)) return;
       total += 1;
@@ -1135,12 +1153,14 @@ export class EventManagementService {
       }
     }
 
+    let newVenueZone: string | null = null;
     if (patch.venueId) {
       const venue = await this.prisma.venue.findFirst({
         where: { id: patch.venueId, organizationId: orgId },
-        select: { id: true },
+        select: { id: true, timezone: true },
       });
       if (!venue) throw new BadRequestException('El recinto no pertenece a tu organización.');
+      newVenueZone = resolveVenueZone(venue.timezone);
     }
 
     // Con compras no se mueve el día ni el recinto por edición directa: eso es reprogramar y
@@ -1218,6 +1238,8 @@ export class EventManagementService {
     if (patch.doorsAt !== undefined) data.doorsAt = doorsAt;
     if (patch.venueId !== undefined) {
       data.venue = { connect: { id: patch.venueId } };
+      // La zona del evento es la de su recinto: al cambiarlo, el reloj del evento cambia con él.
+      if (newVenueZone && patch.venueId !== current.venueId) data.timezone = newVenueZone;
     }
     if (patch.category !== undefined) data.category = patch.category as EventCategory;
     if (patch.rating !== undefined) data.rating = patch.rating;
