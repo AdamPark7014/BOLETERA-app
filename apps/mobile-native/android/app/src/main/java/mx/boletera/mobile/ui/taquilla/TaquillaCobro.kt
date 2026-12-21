@@ -146,7 +146,7 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                             EncabezadoDelTotal(vm, cot, mostrarTotal = true)
                         }
                         val derecha: @Composable ColumnScope.() -> Unit = {
-                            Texto("¿Con cuánto paga?", tamano = 20.sp, peso = FontWeight.Bold, fuente = V4Fuentes.Ancho, modifier = Modifier.padding(bottom = 10.dp))
+                            Texto("¿Con cuánto paga?", tamano = 20.sp, peso = FontWeight.Bold, fuente = V4Fuentes.Ancho, modifier = Modifier.padding(bottom = 8.dp))
                             val fichas = opcionesEfectivoRapido(total).map { monto ->
                                 val esExacto = Math.abs(monto - total) < 0.005
                                 val recibidoActual = if (recibidoTexto.isBlank()) total else (montoDeTexto(recibidoTexto) ?: -1.0)
@@ -310,7 +310,7 @@ private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mos
         Row(verticalAlignment = Alignment.CenterVertically) {
             // El cartel del evento (diseño 08), el mismo de «Elegir función»; sin función, el ícono de boletos.
             if (funcion != null) {
-                PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 56.dp, color = mx.boletera.mobile.ui.v4.V4Oro.C400, conFecha = false)
+                PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 48.dp, color = mx.boletera.mobile.ui.v4.V4Oro.C400, conFecha = false)
             } else {
                 V4IconoModulo("boletos", tam = 44.dp)
             }
@@ -326,7 +326,7 @@ private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mos
     Spacer(Modifier.height(12.dp))
     // «Total a cobrar»: la cifra grande en su propia tarjeta. Si el servidor ya la calculó, lleva la marca verde de calculado (no
     // «confirmado»: una cotización no es la orden, TaquillaRonda7Test). Los estados raros salen de `EstadoDelTotal`.
-    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
         Text("Total a cobrar", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
         mx.boletera.mobile.ui.comun.ConLetraAcotada {
             Monto(
@@ -339,7 +339,8 @@ private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mos
         // «Total calculado por el servidor» se quitó (Adam, 21-12-2026): es jerga. Si la orden fija otra cifra, `EstadoDelTotal` lo dice.
         EstadoDelTotal(vm)
     }
-    Spacer(Modifier.height(20.dp))
+    // Un poco menos de aire aquí: con las fichas de billetes sugeridos (dos filas) todo cabe sin desplazar en un teléfono de 900 dp.
+    Spacer(Modifier.height(14.dp))
 }
 
 /** La cifra clave del efectivo, grande y teñida de su color: «Cambio $317.20» (verde) o «Faltan $30.00» (rojo), con lo recibido. */
