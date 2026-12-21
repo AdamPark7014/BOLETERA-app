@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -115,7 +117,8 @@ import mx.boletera.mobile.ui.comun.destello
  * zona, fila y asiento, y el titular con «Cambiar»; los puntos del carrusel; y debajo Transferir, Reventa y Más y los datos de apoyo.
  * Solo cambia la presentación: el QR se firma y se renueva en el teléfono (`RotatingTicketCode`, sirve sin señal), la pantalla sube al
  * brillo máximo mientras el QR está a la vista, se avisa si alguien graba o captura, y cada regla de transferir, reventa y titular es
- * la de siempre. El teléfono acostado sigue con `TicketScreen` (grupo 90-93).
+ * la de siempre. En tableta vertical la columna se ensancha a 704 dp (QR de 312); en tableta horizontal va en dos paneles (QR de 236 y los
+ * boletos de la compra a la derecha) y en teléfono acostado en tres columnas (QR de 172): maquetas 93.
  */
 @Composable
 fun V4BoletoScreen(
@@ -178,39 +181,71 @@ fun V4BoletoScreen(
         }
     }
 
-    V4Tema {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            V4BoletoBarra(
-                titulo = etiquetaBoleto(pager.currentPage + 1, boletos.size),
-                subtitulo = V4BoletoLogica.ubicacionCorta(actual.section, actual.row, actual.ubicacion),
+    val forma = v4Forma()
+    V4Tema(columna = false) {
+        if (forma.acostada) {
+            // Tableta horizontal (dos paneles) y teléfono acostado (tres columnas): el QR manda, no se desliza.
+            V4BoletoAcostado(
+                forma = forma,
+                evento = evento,
+                boletos = boletos,
+                indiceInicial = pager.currentPage,
+                visual = visual,
+                sincronizada = sincronizada,
+                titularFallback = titularFallback,
+                captura = captura,
+                aviso = aviso,
+                error = error,
+                yaPaso = yaPaso,
+                opciones = opciones,
+                lugarDelEvento = lugar,
                 onVolver = onVolver,
-                onMas = if (opciones.isNotEmpty()) ({ masAbierto = true }) else null,
+                onTransferir = onTransferir,
+                onVender = onVender,
+                onMas = { masAbierto = true },
+                onTitular = onTitular,
             )
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = V4Dim.Pad),
-                pageSpacing = 24.dp,
-                key = { boletos[it].id },
-            ) { i ->
-                V4PaginaDelBoleto(
-                    evento = evento,
-                    boleto = boletos[i],
-                    visual = visual,
-                    sincronizada = sincronizada,
-                    titularFallback = titularFallback,
-                    esActual = pager.currentPage == i,
-                    total = boletos.size,
-                    posicion = pager.currentPage,
-                    captura = captura,
-                    aviso = aviso,
-                    error = error,
-                    yaPaso = yaPaso,
-                    onTransferir = { onTransferir(boletos[i]) },
-                    onVender = { onVender(boletos[i]) },
-                    onMas = { masAbierto = true },
-                    onTitular = onTitular?.let { f -> { f(boletos[i]) } },
+        } else {
+            // Teléfono: la columna de lectura de siempre. Tableta vertical: una sola columna centrada a 704 dp y el QR a 312.
+            Column(
+                Modifier
+                    .widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V else V4Dim.AnchoLectura)
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+            ) {
+                V4BoletoBarra(
+                    titulo = etiquetaBoleto(pager.currentPage + 1, boletos.size),
+                    subtitulo = V4BoletoLogica.ubicacionCorta(actual.section, actual.row, actual.ubicacion),
+                    onVolver = onVolver,
+                    onMas = if (opciones.isNotEmpty()) ({ masAbierto = true }) else null,
                 )
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = V4Dim.Pad),
+                    pageSpacing = 24.dp,
+                    key = { boletos[it].id },
+                ) { i ->
+                    V4PaginaDelBoleto(
+                        evento = evento,
+                        boleto = boletos[i],
+                        visual = visual,
+                        sincronizada = sincronizada,
+                        titularFallback = titularFallback,
+                        esActual = pager.currentPage == i,
+                        total = boletos.size,
+                        posicion = pager.currentPage,
+                        captura = captura,
+                        aviso = aviso,
+                        error = error,
+                        yaPaso = yaPaso,
+                        ladoMax = if (forma == V4Forma.TABLET_V) 312.dp else 184.dp,
+                        onTransferir = { onTransferir(boletos[i]) },
+                        onVender = { onVender(boletos[i]) },
+                        onMas = { masAbierto = true },
+                        onTitular = onTitular?.let { f -> { f(boletos[i]) } },
+                    )
+                }
             }
         }
         if (masAbierto) {
@@ -265,6 +300,7 @@ private fun V4PaginaDelBoleto(
     aviso: String?,
     error: String?,
     yaPaso: Boolean,
+    ladoMax: Dp = 184.dp,
     onTransferir: () -> Unit,
     onVender: () -> Unit,
     onMas: () -> Unit,
@@ -290,6 +326,7 @@ private fun V4PaginaDelBoleto(
             vigente = vigente,
             sincronizada = sincronizada,
             titular = V4BoletoLogica.titular(boleto.holderName, titularFallback),
+            ladoMax = ladoMax,
             onTitular = onTitular,
         )
         if (total > 1) V4PuntosDelCarrusel(total, posicion)
@@ -309,6 +346,7 @@ private fun V4BoletoTarjeta(
     vigente: Boolean,
     sincronizada: Boolean,
     titular: String,
+    ladoMax: Dp = 184.dp,
     onTitular: (() -> Unit)?,
 ) {
     val c = LocalV4.current
@@ -320,7 +358,7 @@ private fun V4BoletoTarjeta(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val ancho = maxWidth
             // La placa del QR: grande para leerse de una pasada en la puerta, sin pasarse del ancho del teléfono.
-            val lado = ((ancho - V4Dim.Pad * 2) / 1.1f).coerceIn(140.dp, 184.dp)
+            val lado = ((ancho - V4Dim.Pad * 2) / 1.1f).coerceIn(140.dp, ladoMax)
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -925,5 +963,301 @@ private fun V4HojaDelBoleto(opciones: List<OpcionDeBoleto>, onCerrar: () -> Unit
             }
         }
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/* ── Tableta horizontal y teléfono acostado (maquetas 93) ── */
+
+/** Los avisos de siempre (evento cancelado o con nueva fecha, captura, ya pasó, éxito, error) para las disposiciones en columnas. */
+@Composable
+private fun V4AvisosDelBoleto(evento: WalletEvent, captura: AvisoDeCaptura, yaPaso: Boolean, aviso: String?, error: String?) {
+    avisoDeEvento(evento)?.let { V4AvisoDelEvento(it) }
+    textoDeCaptura(captura)?.let { V4BannerDelBoleto(it, V4Tono.Atencion, V4Gl.WarningCircleFill) }
+    if (yaPaso && !evento.cancelado) V4BannerDelBoleto("Este evento ya pasó.", V4Tono.Info, V4Gl.Clock)
+    aviso?.let { V4BannerDelBoleto(it, V4Tono.Ok, V4Gl.CheckCircleFill) }
+    error?.let { V4BannerDelBoleto(it, V4Tono.Error, V4Gl.WarningCircleFill) }
+}
+
+/** El QR (o, si el boleto ya no abre la puerta, su estado) con el mismo alto de siempre. */
+@Composable
+private fun V4CodigoODeEstado(vigente: Boolean, evento: WalletEvent, boleto: WalletTicket, lado: Dp, sincronizada: Boolean) {
+    if (vigente) V4BoletoCodigo(evento, boleto, lado, sincronizada) else V4BoletoInactivo(evento, boleto, lado)
+}
+
+@Composable
+private fun V4BoletoAcostado(
+    forma: V4Forma,
+    evento: WalletEvent,
+    boletos: List<WalletTicket>,
+    indiceInicial: Int,
+    visual: VisualEvento,
+    sincronizada: Boolean,
+    titularFallback: String?,
+    captura: AvisoDeCaptura,
+    aviso: String?,
+    error: String?,
+    yaPaso: Boolean,
+    opciones: List<OpcionDeBoleto>,
+    lugarDelEvento: String?,
+    onVolver: () -> Unit,
+    onTransferir: (WalletTicket) -> Unit,
+    onVender: (WalletTicket) -> Unit,
+    onMas: () -> Unit,
+    onTitular: ((WalletTicket) -> Unit)?,
+) {
+    var indice by rememberSaveable { mutableStateOf(indiceInicial.coerceIn(0, (boletos.size - 1).coerceAtLeast(0))) }
+    val actual = boletos.getOrNull(indice) ?: boletos.firstOrNull() ?: return
+    val vigente = actual.esUtilizable && !evento.cancelado
+    val titular = V4BoletoLogica.titular(actual.holderName, titularFallback)
+    val imagen = visual.imagen ?: evento.image
+    val cambiarTitular: (() -> Unit)? = onTitular?.let { f -> { f(actual) } }
+    if (forma == V4Forma.TABLET_H) {
+        Row(
+            Modifier.fillMaxSize().statusBarsPadding().padding(start = 12.dp, end = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            // Izquierda: la tarjeta del boleto, con el QR de 236 dp.
+            Column(Modifier.width(452.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                V4BoletoTarjeta(
+                    evento = evento,
+                    boleto = actual,
+                    imagen = imagen,
+                    vigente = vigente,
+                    sincronizada = sincronizada,
+                    titular = titular,
+                    ladoMax = 236.dp,
+                    onTitular = cambiarTitular,
+                )
+            }
+            // Derecha: los boletos de la compra, las acciones, cómo llegar y lo demás.
+            Column(
+                Modifier.weight(1f).widthIn(max = 560.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                V4BoletoBarra(
+                    titulo = etiquetaBoleto(indice + 1, boletos.size),
+                    subtitulo = V4BoletoLogica.ubicacionCorta(actual.section, actual.row, actual.ubicacion),
+                    onVolver = onVolver,
+                    onMas = onMas,
+                )
+                V4AvisosDelBoleto(evento, captura, yaPaso, aviso, error)
+                if (boletos.size > 1) V4BoletosDeLaCompra(boletos, indice, titularFallback) { indice = it }
+                V4AccionesDelBoleto(activo = vigente, onTransferir = { onTransferir(actual) }, onVender = { onVender(actual) }, onMas = onMas)
+                if (!lugarDelEvento.isNullOrBlank()) {
+                    val comoLlegar = opciones.firstOrNull { it.texto == "Cómo llegar" }
+                    V4TarjetaComoLlegar(recintoCorto(lugarDelEvento).orEmpty(), comoLlegar?.onClick)
+                }
+                V4OtrasAccionesDelBoleto(
+                    opciones = opciones.filter { it.texto != "Cómo llegar" },
+                    repartir = if (boletos.size > 1 && vigente) ({ onTransferir(actual) }) else null,
+                )
+                V4DetallesDelBoleto(evento, actual, vigente)
+            }
+        }
+    } else {
+        // Teléfono acostado: una sola tarjeta negra en tres columnas (cartel y datos | QR de 172 dp | zona, fila, asiento y acciones).
+        val partes = remember(evento.title) { V4BoletoLogica.partirTitulo(evento.title) }
+        val fecha = remember(evento.startsAt) { V4InicioBoletoLogica.fechaYHora(evento.startsAt) }
+        val recinto = remember(evento.venue) { recintoCorto(evento.venue) }
+        val arte = evento.arte
+        val tarjeta = RoundedCornerShape(V4Dim.R2xl)
+        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding()) {
+        val altoDeLaTarjeta = (maxHeight - 16.dp).coerceAtLeast(260.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)) {
+            val hayAvisos = avisoDeEvento(evento) != null || textoDeCaptura(captura) != null || yaPaso || aviso != null || error != null
+            if (hayAvisos) {
+                Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    V4AvisosDelBoleto(evento, captura, yaPaso, aviso, error)
+                }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(altoDeLaTarjeta)
+                    .v4Sombra(2, tarjeta)
+                    .clip(tarjeta)
+                    .background(V4Negro)
+                    .border(1.dp, V4Oro.C300.copy(alpha = 0.24f), tarjeta)
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // Cartel, título, cuándo y dónde.
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    V4ImagenEvento(
+                        url = imagen,
+                        titulo = evento.title,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp).aspectRatio(1.35f).clip(RoundedCornerShape(V4Dim.RMd)),
+                        arte = arte,
+                        uso = UsoArte.CARTEL,
+                        anchoPx = 480,
+                        tituloDeRespaldo = false,
+                    )
+                    Text(partes.first, color = Color.White, style = V4Letra.Section, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                    partes.second?.let { Text(it, color = V4Oro.C300, style = V4Letra.LabelStrong, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    if (fecha.isNotEmpty()) Text(fecha, color = Color.White, style = V4Letra.LabelStrong, maxLines = 1)
+                    if (!recinto.isNullOrBlank()) Text(recinto, color = Color.White.copy(alpha = 0.72f), style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                // El QR.
+                Column(Modifier.width(206.dp).fillMaxHeight().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    V4CodigoODeEstado(vigente, evento, actual, 172.dp, sincronizada)
+                }
+                // Zona, fila, asiento, titular y las tres acciones.
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(etiquetaBoleto(indice + 1, boletos.size), color = Color.White, style = V4Letra.Section, modifier = Modifier.weight(1f))
+                        if (boletos.size > 1) {
+                            V4SaltoDeBoleto(V4Gl.CaretLeft, "Boleto anterior", indice > 0) { indice -= 1 }
+                            V4SaltoDeBoleto(V4Gl.CaretRight, "Boleto siguiente", indice < boletos.lastIndex) { indice += 1 }
+                        }
+                    }
+                    V4CeldasDelBoleto(actual)
+                    V4TitularDelBoleto(titular, cambiarTitular)
+                    V4AccionEnTarjeta("Transferir", V4Gl.PaperPlaneTiltFill, vigente) { onTransferir(actual) }
+                    V4AccionEnTarjeta("Poner en reventa", V4Gl.TagFill, vigente) { onVender(actual) }
+                    V4AccionEnTarjeta("Más", V4Gl.DotsThree, true, onMas)
+                }
+            }
+            // Lo demás del boleto (puerta, tipo, códigos y la franja del show) queda debajo de la tarjeta, sin quitarse.
+            Spacer(Modifier.height(16.dp))
+            V4DetallesDelBoleto(evento, actual, vigente)
+        }
+        }
+    }
+}
+
+/** «Boletos de esta compra»: una fila por boleto con su lugar y su titular; el elegido lleva el filo de la tinta. */
+@Composable
+private fun V4BoletosDeLaCompra(boletos: List<WalletTicket>, indice: Int, titularFallback: String?, onElegir: (Int) -> Unit) {
+    val c = LocalV4.current
+    val tinte = LocalV4Tinte.current
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(16.dp)) {
+        Text(
+            "BOLETOS DE ESTA COMPRA",
+            color = c.tx2,
+            style = V4Letra.MetaStrong,
+            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp).semantics { heading() },
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            boletos.forEachIndexed { i, b ->
+                val activo = i == indice
+                val forma = RoundedCornerShape(V4Dim.RMd)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(forma)
+                        .background(if (activo) tinte.evSoft else Color.Transparent)
+                        .border(if (activo) 2.dp else 1.dp, if (activo) tinte.ev else c.line, forma)
+                        .selectable(selected = activo, role = Role.RadioButton, onClick = { onElegir(i) })
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(c.ink), contentAlignment = Alignment.Center) {
+                        V4Icono(V4Gl.QrCode, c.onInk, tam = 24.dp)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(etiquetaBoleto(i + 1, boletos.size), color = c.tx, style = V4Letra.Strong)
+                        Text(b.ubicacion, color = c.tx2, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(
+                        V4BoletoLogica.titular(b.holderName, titularFallback),
+                        color = c.tx2,
+                        style = V4Letra.Meta,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 120.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** El recinto en una tarjeta negra con «Cómo llegar» (abre el mapa); sin la acción, solo el nombre. */
+@Composable
+private fun V4TarjetaComoLlegar(recinto: String, onComoLlegar: (() -> Unit)?) {
+    val forma = RoundedCornerShape(V4Dim.RXl)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(V4Negro)
+            .border(1.dp, V4Oro.C300.copy(alpha = 0.24f), forma)
+            .padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Dónde es", color = Color.White.copy(alpha = 0.62f), style = V4Letra.Label)
+            Text(recinto, color = Color.White, style = V4Letra.Section, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        if (onComoLlegar != null) V4Boton("Cómo llegar", onComoLlegar, estilo = V4EstiloBoton.Champana, anchoCompleto = false, alto = 48.dp)
+    }
+}
+
+/** Repartir boletos, calendario, reenviar al correo y PDF: las acciones de siempre de «Más», en filas con su flecha. */
+@Composable
+private fun V4OtrasAccionesDelBoleto(opciones: List<OpcionDeBoleto>, repartir: (() -> Unit)?) {
+    val c = LocalV4.current
+    val filas = buildList {
+        if (repartir != null) add(OpcionDeBoleto("Repartir boletos", Ph.PaperPlaneTilt, true, repartir))
+        addAll(opciones)
+    }
+    if (filas.isEmpty()) return
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl) {
+        filas.forEachIndexed { i, o ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .alpha(if (o.activa) 1f else 0.4f)
+                    .clickable(enabled = o.activa, role = Role.Button, onClick = o.onClick)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(o.icono, contentDescription = null, tint = c.tx2, modifier = Modifier.size(22.dp))
+                Text(o.texto, color = c.tx, style = V4Letra.Strong, modifier = Modifier.weight(1f))
+                V4Icono(V4Gl.CaretRight, c.tx3, tam = 18.dp)
+            }
+            if (i < filas.lastIndex) V4Linea(Modifier.padding(start = 54.dp))
+        }
+    }
+}
+
+/** Una acción en la tarjeta negra (teléfono acostado): contorno claro, glifo y texto. Apagada baja a 40 %. */
+@Composable
+private fun V4AccionEnTarjeta(texto: String, glifo: Int, activa: Boolean, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(V4Dim.RMd)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .alpha(if (activa) 1f else 0.4f)
+            .clip(forma)
+            .border(1.dp, Color.White.copy(alpha = 0.24f), forma)
+            .clickable(enabled = activa, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        V4Icono(glifo, Color.White, tam = 20.dp)
+        Text(texto, color = Color.White, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Una flecha chica para pasar de un boleto de la compra al otro en la tarjeta negra. */
+@Composable
+private fun V4SaltoDeBoleto(glifo: Int, descripcion: String, activo: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(V4Dim.Tap)
+            .clip(CircleShape)
+            .alpha(if (activo) 1f else 0.3f)
+            .clickable(enabled = activo, role = Role.Button, onClickLabel = descripcion, onClick = onClick)
+            .semantics { contentDescription = descripcion },
+        contentAlignment = Alignment.Center,
+    ) {
+        V4Icono(glifo, Color.White, tam = 20.dp)
     }
 }

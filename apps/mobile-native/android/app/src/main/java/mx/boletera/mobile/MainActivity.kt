@@ -95,6 +95,7 @@ import mx.boletera.mobile.ui.v4.V4CartelDeReventa
 import mx.boletera.mobile.ui.v4.V4AbonoPagoScreen
 import mx.boletera.mobile.ui.v4.V4AbonosScreen
 import mx.boletera.mobile.ui.v4.V4EntradaComprador
+import mx.boletera.mobile.ui.v4.V4RielDelComprador
 import mx.boletera.mobile.ui.v4.V4EsperaScreen
 import mx.boletera.mobile.ui.v4.V4HojaDeTransferencia
 import mx.boletera.mobile.ui.v4.V4TransferenciasScreen
@@ -413,7 +414,13 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
         Row(Modifier.fillMaxSize()) {
-        if (showBar && horizontal) RielComprador(items = barra, rutaActual = route, onIr = ::irATab)
+        // El boleto de una compra (QR grande) también lleva el riel, con Boletos marcado: así lo dibujan las maquetas 93.
+        val rutaDelRiel = if (route.startsWith("boleto/")) Tab.Boletos.route else route
+        if ((showBar || rutaDelRiel != route) && horizontal) {
+            // Tableta y teléfono acostado: el riel flotante del diseño v4 (Inicio · Buscar · Boletos · Perfil, con el globo de Boletos).
+            if (rutaDelRiel in PESTANAS_V4) V4RielDelComprador(v4PestanasComprador(proximos), rutaDelRiel, ::irATab)
+            else RielComprador(items = barra, rutaActual = route, onIr = ::irATab)
+        }
         NavHost(
             navController = nav,
             startDestination = Tab.Inicio.route,
@@ -525,64 +532,19 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             }
             composable(Tab.Boletos.route) {
                 LaunchedEffect(Unit) { vm.cargarCartera() }
-                // Tableta acostada: la lista de eventos a la izquierda y el boleto elegido a la derecha, sin salir de la
-                // pantalla (COMP-A4-06). En teléfono y tableta vertical, el boleto abre a pantalla completa como siempre.
-                val dosPaneles = ventana().dosPaneles
-                var elegido by rememberSaveable { mutableStateOf<String?>(null) }
-                val cartelera: @Composable () -> Unit = {
-                    V4BoletosScreen(
-                        estado = cartera,
-                        visual = visual,
-                        ahora = ahora,
-                        onAgregarOrden = vm::agregarOrden,
-                        onAbrirBoleto = { _, t ->
-                            if (dosPaneles) elegido = t.id else nav.navigate("boleto/${Uri.encode(t.id)}")
-                        },
-                        onRefrescar = vm::cargarCartera,
-                        onOlvidar = vm::olvidar,
-                        onReenviar = vm::reenviar,
-                        onVerCartelera = { irATab(Tab.Inicio.route) },
-                        onReventa = { nav.navigate("reventa") },
-                    )
-                }
-                if (dosPaneles) {
-                    DosPaneles(
-                        anchoMaestro = 440.dp,
-                        maestro = cartelera,
-                        detalle = {
-                            val id = elegido
-                            if (id == null) {
-                                Box(Modifier.fillMaxSize().background(Marca.Fondo), contentAlignment = Alignment.Center) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(Esp.S),
-                                        modifier = Modifier.padding(Esp.XL),
-                                    ) {
-                                        Text("Elige un boleto", style = Tipo.Subtitulo, color = Marca.Tinta)
-                                        Text(
-                                            "Toca uno de la lista para ver su código QR y poder entrar al evento.",
-                                            style = Tipo.Cuerpo,
-                                            color = Marca.TintaSuave,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        )
-                                    }
-                                }
-                            } else {
-                                DetalleDeBoleto(
-                                    ticketId = id,
-                                    vm = vm,
-                                    cartera = cartera,
-                                    visual = visual,
-                                    onVolver = { elegido = null; vm.cargarCartera() },
-                                    onNoEncontrado = { elegido = null },
-                                    onVender = { nav.navigate("reventa?ticket=${Uri.encode(it)}") },
-                                )
-                            }
-                        },
-                    )
-                } else {
-                    cartelera()
-                }
+                // El boleto abre siempre en su pantalla (en tableta horizontal y teléfono acostado, con el riel y el QR grande), no en un panel.
+                V4BoletosScreen(
+                    estado = cartera,
+                    visual = visual,
+                    ahora = ahora,
+                    onAgregarOrden = vm::agregarOrden,
+                    onAbrirBoleto = { _, t -> nav.navigate("boleto/${Uri.encode(t.id)}") },
+                    onRefrescar = vm::cargarCartera,
+                    onOlvidar = vm::olvidar,
+                    onReenviar = vm::reenviar,
+                    onVerCartelera = { irATab(Tab.Inicio.route) },
+                    onReventa = { nav.navigate("reventa") },
+                )
             }
             composable(
                 "boleto/{ticketId}",
@@ -1137,51 +1099,25 @@ private fun DetalleDeBoleto(
         // Los boletos de la misma compra se pasan con el dedo (pager): el de la ruta es solo el primero que se ve.
         val hermanos = remember(wallet, boleto.id) { wallet.tickets.filter { it.esUtilizable || it.id == boleto.id } }
         val i = hermanos.indexOfFirst { it.id == boleto.id }.coerceAtLeast(0)
-        // Teléfono vertical (y tableta en panel): el diseño v4 (maqueta 06). Acostado sigue la pantalla de siempre (grupo 90-93).
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-            val acostado = maxWidth > maxHeight
-            val titularFallback = boleto.holderName ?: vm.session.userName()
-            val visualDelEvento = visual(wallet.event.id)
-            if (acostado) {
-                TicketScreen(
-                    evento = wallet.event,
-                    boletos = hermanos,
-                    indiceInicial = i,
-                    sincronizada = cartera.sincronizada,
-                    titularFallback = titularFallback,
-                    visual = visualDelEvento,
-                    pdfBusy = ticketUi.pdfBusy,
-                    resendBusy = ticketUi.resendBusy,
-                    aviso = ticketUi.aviso,
-                    error = ticketUi.error,
-                    onVolver = onVolver,
-                    onTransferir = { transfer = it },
-                    onVender = { onVender(it.id) },
-                    onDescargarPdf = { vm.descargarPdf(wallet, it) },
-                    onReenviar = { vm.reenviarDesdeBoleto(wallet) },
-                    onTitular = { titularDe = it },
-                )
-            } else {
-                V4BoletoScreen(
-                    evento = wallet.event,
-                    boletos = hermanos,
-                    indiceInicial = i,
-                    sincronizada = cartera.sincronizada,
-                    titularFallback = titularFallback,
-                    visual = visualDelEvento,
-                    pdfBusy = ticketUi.pdfBusy,
-                    resendBusy = ticketUi.resendBusy,
-                    aviso = ticketUi.aviso,
-                    error = ticketUi.error,
-                    onVolver = onVolver,
-                    onTransferir = { transfer = it },
-                    onVender = { onVender(it.id) },
-                    onDescargarPdf = { vm.descargarPdf(wallet, it) },
-                    onReenviar = { vm.reenviarDesdeBoleto(wallet) },
-                    onTitular = { titularDe = it },
-                )
-            }
-        }
+        // El diseño v4 (maquetas 06 y 93): una sola pantalla que se acomoda a teléfono, tableta vertical y horizontal, y teléfono acostado.
+        V4BoletoScreen(
+            evento = wallet.event,
+            boletos = hermanos,
+            indiceInicial = i,
+            sincronizada = cartera.sincronizada,
+            titularFallback = boleto.holderName ?: vm.session.userName(),
+            visual = visual(wallet.event.id),
+            pdfBusy = ticketUi.pdfBusy,
+            resendBusy = ticketUi.resendBusy,
+            aviso = ticketUi.aviso,
+            error = ticketUi.error,
+            onVolver = onVolver,
+            onTransferir = { transfer = it },
+            onVender = { onVender(it.id) },
+            onDescargarPdf = { vm.descargarPdf(wallet, it) },
+            onReenviar = { vm.reenviarDesdeBoleto(wallet) },
+            onTitular = { titularDe = it },
+        )
     }
     val enTransferencia = transfer
     if (enTransferencia != null) {
