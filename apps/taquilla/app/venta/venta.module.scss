@@ -392,7 +392,7 @@ $champana-2: #e3cfa9;
   small i {
     font: 500 11px var(--v4-f-mono);
     font-style: normal;
-    color: var(--v4-tx-4);
+    color: var(--v4-tx-3);
   }
 }
 
@@ -1383,7 +1383,7 @@ $champana-2: #e3cfa9;
 }
 
 .ttMudo b {
-  color: var(--v4-tx-4);
+  color: var(--v4-tx-3);
 }
 
 .tipos {
@@ -2326,6 +2326,29 @@ $champana-2: #e3cfa9;
 }
 
 @media (max-width: 720px) {
+  // Objetivos táctiles de 44 px con 8 px entre ellos (Apple HIG / Material).
+  .modo button,
+  .fnMas,
+  .dscBtn {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .nomBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .stp button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .zc,
+  .pm {
+    gap: 8px;
+  }
+
   .avisos {
     padding: 10px 16px 0;
   }

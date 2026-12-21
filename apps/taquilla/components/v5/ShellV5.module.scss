@@ -119,7 +119,7 @@
     padding: 2px 7px;
     border-radius: 6px;
     background: var(--v4-sunk);
-    color: var(--v4-tx-3);
+    color: var(--v4-tx-2);
   }
 }
 
@@ -153,7 +153,8 @@
 
 .shiftWarn {
   background: var(--v4-warn-bg);
-  color: var(--v4-warn);
+  // Un tono más hondo que el del tema: 4.5:1 sobre el fondo ámbar.
+  color: color-mix(in srgb, var(--v4-warn) 80%, #000);
 }
 
 .shiftBad {
@@ -311,7 +312,7 @@
     padding: 2px 7px;
     border-radius: 6px;
     background: var(--v4-sunk);
-    color: var(--v4-tx-3);
+    color: var(--v4-tx-2);
   }
 
   &:hover {
@@ -390,7 +391,7 @@
 
   i {
     font-style: normal;
-    color: var(--v4-tx-4);
+    color: var(--v4-tx-3);
   }
 }
 
@@ -462,7 +463,7 @@
   .shift,
   .shiftWarn,
   .shiftBad {
-    height: 34px;
+    height: 44px;
     padding: 0 11px;
     font-size: 13px;
   }
