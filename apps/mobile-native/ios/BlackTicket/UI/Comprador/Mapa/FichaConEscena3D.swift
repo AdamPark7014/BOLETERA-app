@@ -27,7 +27,8 @@ struct EventoEscena3DDeFicha: View {
         var partes: [String] = []
         let categoria: String = CategoriaEvento.nombre(evento.category)
         if !categoria.isEmpty { partes.append(categoria) }
-        let cuando: String = CompradorLogica.diaYHora(evento.startsAt)
+        // La hora en la zona del recinto del evento (no la del teléfono ni la de México por costumbre).
+        let cuando: String = CompradorLogica.diaYHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
         if !cuando.isEmpty { partes.append(cuando) }
         return partes.joined(separator: " · ").uppercased()
     }
