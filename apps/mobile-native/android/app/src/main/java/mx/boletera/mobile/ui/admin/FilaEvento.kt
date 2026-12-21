@@ -30,6 +30,7 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.RitmoEvento
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.etiquetaEstadoEvento
+import mx.boletera.mobile.data.ritmoSeDice
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
@@ -54,12 +55,15 @@ internal data class EventoVista(
     val porcentaje: Int get() = FormatoEquipo.porcentaje(vendidos, capacidad)
     val avance: Float get() = if (capacidad <= 0) 0f else (vendidos.toFloat() / capacidad).coerceIn(0f, 1f)
     val riesgo: Riesgo? get() = ritmo?.riesgo
-    val esperado: Float? get() = ritmo?.ritmoEsperado?.toFloat()
-    val esperadoPct: Int? get() = ritmo?.let { FormatoEquipo.porcentaje(it.ritmoEsperado * 100.0) }
     val terminado: Boolean get() = estado == "COMPLETED" || estado == "CANCELLED"
 
     /** Se vendió todo el aforo. */
     val agotado: Boolean get() = capacidad > 0 && vendidos >= capacidad
+
+    /** ¿El ritmo compara algo? Sin meta de fecha (esperado 0 %), agotado o terminado no: ni «Esperado 0 %» ni «Al corriente». */
+    val ritmoDice: Boolean get() = ritmo != null && ritmoSeDice(ritmo.ritmoEsperado, terminado, vendidos, capacidad)
+    val esperado: Float? get() = ritmo?.takeIf { ritmoDice }?.ritmoEsperado?.toFloat()
+    val esperadoPct: Int? get() = ritmo?.takeIf { ritmoDice }?.let { FormatoEquipo.porcentaje(it.ritmoEsperado * 100.0) }
 
     /** Va al corriente y además 10 puntos o más por delante de lo que pide la fecha. */
     val adelantado: Boolean
@@ -126,7 +130,7 @@ internal fun etiquetaDeEvento(e: EventoVista): EtiquetaEvento? = when {
         EtiquetaEvento(etiquetaEstadoEvento(e.estado), tonoDeEstado(e.estado))
     e.agotado -> EtiquetaEvento("Agotado", TonoEtiqueta.EXITO)
     e.adelantado -> EtiquetaEvento("Adelantado", TonoEtiqueta.EXITO)
-    e.riesgo != null -> EtiquetaEvento(e.riesgo!!.etiqueta, tonoDeRiesgo(e.riesgo!!))
+    e.riesgo != null && e.ritmoDice -> EtiquetaEvento(e.riesgo!!.etiqueta, tonoDeRiesgo(e.riesgo!!))
     e.estado != "SCHEDULED" -> EtiquetaEvento(etiquetaEstadoEvento(e.estado), tonoDeEstado(e.estado))
     else -> null
 }

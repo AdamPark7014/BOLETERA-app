@@ -78,6 +78,9 @@ internal fun LiquidacionesPantalla(
     }
 }
 
+/** «−$1,200» para lo que resta; «$0» (sin signo) si no hay nada. */
+private fun restando(monto: Double): String = if (monto > 0.004) "−" + FormatoEquipo.pesos(monto) else FormatoEquipo.pesos(0.0)
+
 @Composable
 private fun LiquidacionesContenido(l: Liquidaciones, periodo: PeriodoReporte, orgNombre: String?, alSinSesion: () -> Unit) {
     val piel = LocalPiel.current
@@ -87,8 +90,9 @@ private fun LiquidacionesContenido(l: Liquidaciones, periodo: PeriodoReporte, or
         Cifra(FormatoEquipo.pesos(r.netoAPagar), 36.sp, piel.tinta)
         Divisor(Modifier.padding(vertical = Esp.S))
         FilaDato("Ventas brutas", FormatoEquipo.pesos(r.ventasBrutas))
-        FilaDato("Comisión", "−" + FormatoEquipo.pesos(r.comision))
-        FilaDato("Reembolsos", "−" + FormatoEquipo.pesos(r.reembolsos), colorValor = if (r.reembolsos > 0.0) piel.aviso else piel.tinta)
+        // «−$0» no existe: un monto en cero va sin signo (y lo que resta, con él).
+        FilaDato("Comisión", restando(r.comision))
+        FilaDato("Reembolsos", restando(r.reembolsos), colorValor = if (r.reembolsos > 0.0) piel.aviso else piel.tinta)
         Divisor(Modifier.padding(vertical = Esp.S))
         FilaDato("Pagos por hacer", FormatoEquipo.pesos(r.pagosPendientes), colorValor = if (r.pagosPendientes > 0.0) piel.aviso else piel.tinta)
         FilaDato("Pagos hechos", FormatoEquipo.pesos(r.pagosCompletados), colorValor = piel.exito.takeIf { r.pagosCompletados > 0.0 } ?: piel.tinta)
@@ -273,9 +277,21 @@ private fun ConciliacionContenido(c: Conciliacion, periodo: PeriodoReporte, orgN
     )
 }
 
-/** Los motivos del API vienen en minúsculas y sin punto: se les da forma de frase. */
-internal fun textoDeDescuadre(motivo: String): String =
-    motivo.trim().replaceFirstChar { it.uppercase() }.let { if (it.endsWith(".")) it else "$it." }
+/**
+ * Los motivos del API vienen en minúsculas, sin punto y a veces con una palabra en inglés («orden sin Payment asociado»): se dicen
+ * en español claro, por lo que de verdad pasa. Un motivo que no se conoce se capitaliza y se le pone punto.
+ */
+internal fun textoDeDescuadre(motivo: String): String {
+    val m = motivo.trim()
+    val moneda = Regex("""moneda liquidada (\S+)\s*≠\s*moneda de la orden (\S+)""", RegexOption.IGNORE_CASE).find(m)
+    return when {
+        m.contains("sin payment", ignoreCase = true) -> "La orden no tiene un pago registrado."
+        m.startsWith("importe liquidado", ignoreCase = true) -> "El importe cobrado no coincide con el total de la orden."
+        moneda != null -> "El pago está en ${moneda.groupValues[1]} y la orden en ${moneda.groupValues[2]}."
+        else -> m.replace(Regex("payment", RegexOption.IGNORE_CASE), "pago").replaceFirstChar { it.uppercase() }
+            .let { if (it.endsWith(".")) it else "$it." }
+    }
+}
 
 @Composable
 private fun CuadreDeMonedaTarjeta(m: CuadreDeMoneda) {
@@ -292,8 +308,10 @@ private fun CuadreDeMonedaTarjeta(m: CuadreDeMoneda) {
         Divisor(Modifier.padding(vertical = Esp.Mini))
         FilaDato("Diferencia", FormatoEquipo.pesos(m.diferencia, 2), fuerte = true, colorValor = if (m.diferencia != 0.0) piel.peligro else piel.tinta)
         FilaDato("Neto", FormatoEquipo.pesos(m.neto, 2), fuerte = true)
-        if (m.sinPago > 0) Texto("${cuantos(m.sinPago, "orden", "órdenes")} sin pago asociado.", tam = 14.sp, color = piel.aviso)
+        if (m.sinPago > 0) Texto("${cuantos(m.sinPago, "orden", "órdenes")} sin pago registrado.", tam = 14.sp, color = piel.aviso)
         if (m.descuadradas > 0) Texto("${cuantos(m.descuadradas, "orden", "órdenes")} con importe distinto.", tam = 14.sp, color = piel.aviso)
+        // «No cuadra» sin qué hacer era un callejón: una frase con el siguiente paso.
+        if (!m.cuadra) Texto("Qué hacer: abre cada orden de abajo y confirma en el panel de pagos si el cobro llegó. Aquí solo se ve; se corrige en el panel web.", tam = 14.sp, color = piel.tintaSuave, modifier = Modifier.padding(top = Esp.Mini))
     }
 }
 

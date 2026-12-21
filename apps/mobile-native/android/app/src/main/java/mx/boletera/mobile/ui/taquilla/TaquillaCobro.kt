@@ -116,7 +116,7 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                 val izquierda: @Composable ColumnScope.() -> Unit = {
                     EncabezadoDeCobro(vm, compacto = disp.apaisado)
                     FilaMonto("Total", dinero(total), grande = true)
-                    Texto(cot.desglose().sinCifrasHuerfanas(), color = piel.tintaSuave, maxLineas = 2)
+                    cot.desgloseSiAporta()?.let { Texto(it.sinCifrasHuerfanas(), color = piel.tintaSuave, maxLineas = 2) }
                     EstadoDelTotal(vm)
                     FilaMonto(
                         "Recibido",
@@ -178,11 +178,8 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                     CampoReferenciaTarjeta(vm)
                     Spacer(Modifier.height(8.dp))
                     if (confirmado) {
-                        Texto(
-                            "Cobra ${dinero(maxOf(0.0, tarjeta))} en la terminal y toca el botón solo cuando diga «Aprobada». " +
-                                TotalConfirmado.LA_ORDEN_MANDA,
-                            color = piel.tintaSuave,
-                        )
+                        // Una línea: si el total de la orden cambia, el aviso de arriba (avisoDeTotal) dice cuánto ajustar.
+                        Texto("Cobra ${dinero(maxOf(0.0, tarjeta))} en la terminal y toca cuando diga «Aprobada».", color = piel.tintaSuave)
                     }
                 }
                 DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
@@ -191,17 +188,12 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
                 val izquierda: @Composable ColumnScope.() -> Unit = {
                     EncabezadoDeCobro(vm, compacto = disp.apaisado)
                     FilaMonto("Total a cobrar", if (confirmado) dinero(total) else "…", grande = true)
-                    if (confirmado) Texto(cot.desglose().sinCifrasHuerfanas(), color = piel.tintaSuave, maxLineas = 2)
+                    if (confirmado) cot.desgloseSiAporta()?.let { Texto(it.sinCifrasHuerfanas(), color = piel.tintaSuave, maxLineas = 2) }
                     EstadoDelTotal(vm)
                 }
                 val derecha: @Composable ColumnScope.() -> Unit = {
                     if (confirmado) {
-                        Texto(
-                            "Cobra ${dinero(total)} en la terminal bancaria. Toca el botón de abajo solo cuando la terminal diga «Aprobada». " +
-                                TotalConfirmado.LA_ORDEN_MANDA,
-                            color = piel.tintaSuave,
-                            tamano = 17.sp,
-                        )
+                        Texto("Cobra ${dinero(total)} en la terminal y toca cuando diga «Aprobada».", color = piel.tintaSuave, tamano = 17.sp)
                     } else if (!enCurso) {
                         Texto(TotalConfirmado.ESPERA, color = piel.tintaSuave, tamano = 17.sp)
                     }
@@ -258,7 +250,6 @@ internal fun DosColumnasSiApaisado(
 @Composable
 private fun EstadoDelTotal(vm: TaquillaViewModel) {
     val piel = LocalPiel.current
-    val exige = exigeTotalConfirmado(vm.metodo, vm.cortesia != null)
     val estimado = (vm.cotizacion as? Cotizacion.Lista)?.estimado == true
     when {
         // Sin señal en efectivo se cobra con un total estimado: se dice, y se dice que el servidor lo confirma al enviar.
@@ -282,12 +273,7 @@ private fun EstadoDelTotal(vm: TaquillaViewModel) {
             peso = FontWeight.SemiBold,
             modifier = Modifier.padding(vertical = 6.dp),
         )
-        // Una cotización no es la orden: se dice qué es, sin llamarla «confirmada» (A6-TAQUILLA-02).
-        exige && vm.totalConfirmado -> Texto(
-            TotalConfirmado.CALCULADO,
-            color = piel.tintaSuave,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
+        // «Total calculado por el servidor…» se quitó: era jerga. Si la orden fija otra cifra, `avisoDeTotal` (arriba) dice cuánto ajustar.
     }
 }
 
@@ -539,7 +525,8 @@ internal fun VentaCobradaScreen(
         Column(
             Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp),
         ) {
-            if (hero.esCambio || exito.metodo != MetodoPago.EFECTIVO || exito.cortesia) FilaMonto("Total", dinero(cobro.total), grande = true)
+            // El total solo aparte cuando la cifra grande de arriba es OTRA (el cambio, o la cortesía): si no, saldría dos veces.
+            if (hero.esCambio || exito.cortesia) FilaMonto("Total", dinero(cobro.total), grande = true)
             if (cobro.boletos > 0) FilaMonto("Boletos", cobro.boletos.toString())
             FilaMonto("Pago", if (exito.cortesia) "Cortesía" else exito.metodo.etiqueta)
             if (exito.metodo == MetodoPago.MIXTO && exito.efectivoMixto != null && !exito.cortesia) {
@@ -615,9 +602,21 @@ private fun AccionesDeExito(onNueva: () -> Unit, onEntregar: (() -> Unit)?, onEn
     }
     if (onEntregar != null || onAnular != null) {
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onEntregar != null) BotonContorno("Registrar entrega", onEntregar, Modifier.weight(1f), color = piel.tinta, alto = 56.dp)
-            if (onAnular != null) BotonContorno("Anular venta", onAnular, Modifier.weight(1f), color = piel.peligro, alto = 56.dp)
+        // «Marcar entregada» es el estado de la orden (no se confunde con «Enviar boletos»); «Anular» es lo menos común y va como
+        // texto, no como otro botón de contorno: tres cajas iguales debajo de «Nueva venta» eran ruido (capturas reales de Android).
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onEntregar != null) BotonContorno("Marcar entregada", onEntregar, Modifier.weight(1f), color = piel.tinta, alto = 56.dp)
+            if (onAnular != null) {
+                Box(
+                    Modifier
+                        .weight(if (onEntregar != null) 0.8f else 1f)
+                        .heightIn(min = 56.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Anular esta venta", onClick = onAnular),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Texto("Anular venta", color = piel.peligro, peso = FontWeight.SemiBold, tamano = 17.sp, alineacion = TextAlign.Center)
+                }
+            }
         }
     }
 }

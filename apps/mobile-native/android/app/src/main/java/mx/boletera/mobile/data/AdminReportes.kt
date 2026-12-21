@@ -137,6 +137,20 @@ fun consultaDeReporte(desde: String?, hasta: String?, organizacionId: String? = 
 
 // ───────────────────────── Ventas de la organización ─────────────────────────
 
+/** Más de este cambio (en %) contra una base mínima ya no dice nada: «▲ 836 %» sobre $60 es ruido; se dice lo que había antes. */
+const val CAMBIO_SIN_SENTIDO_PCT = 500.0
+
+/**
+ * Cómo se dice el cambio contra el periodo anterior. Normal: «▲ 12 %». Con una base mínima (más de 500 %) el porcentaje no
+ * informa: «Antes: $60» (o «Sin ventas antes» si no hubo nada). null si no hay con qué comparar.
+ */
+fun textoDeCambio(variacionPct: Double?, anterior: Double, unidad: String = "count"): String? {
+    val v = variacionPct ?: return null
+    if (kotlin.math.abs(v) <= CAMBIO_SIN_SENTIDO_PCT) return FormatoEquipo.variacion(v)
+    if (anterior <= 0.0) return "Sin ventas antes"
+    return "Antes: " + if (unidad == "mxn") FormatoEquipo.pesos(anterior) else FormatoEquipo.entero(anterior.toInt())
+}
+
 data class KpiReporte(
     val clave: String,
     val etiqueta: String,

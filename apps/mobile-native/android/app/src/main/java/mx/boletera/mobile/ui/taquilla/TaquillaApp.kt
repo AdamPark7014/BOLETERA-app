@@ -219,7 +219,9 @@ private fun cifrasDelTurno(vm: TaquillaViewModel): List<Pair<String, String>> {
     val inicio = r?.inicio ?: vm.turno?.inicio
     return buildList {
         if (vm.turno != null) {
-            add("Turno" to etiquetaDeTurno(inicio).removePrefix("Turno desde ").ifBlank { "abierto" })
+            // «Turno · las 8:30 p. m.» no decía desde cuándo: la etiqueta lo dice y el valor es solo la hora (o la fecha).
+            val desde = etiquetaDeTurno(inicio).removePrefix("Turno desde ").removePrefix("las ")
+            if (desde.isBlank() || desde == "Turno abierto") add("Turno" to "abierto") else add("Turno desde" to desde)
         }
         if (r != null) {
             add("Ventas" to r.transacciones.toString())

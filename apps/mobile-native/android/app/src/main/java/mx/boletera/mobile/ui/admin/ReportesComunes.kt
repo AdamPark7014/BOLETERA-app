@@ -33,12 +33,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import mx.boletera.mobile.data.CAMBIO_SIN_SENTIDO_PCT
 import mx.boletera.mobile.data.FilaDeReparto
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.OrganizacionElegible
 import mx.boletera.mobile.data.PeriodoReporte
 import mx.boletera.mobile.data.PuntoDeSerie
 import mx.boletera.mobile.data.etiquetaDeDia
+import mx.boletera.mobile.data.textoDeCambio
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
@@ -173,13 +175,16 @@ internal fun SelectorDeOrganizacion(
 internal fun TextoDeVariacion(variacionPct: Double?, anterior: Double, valor: Double, modifier: Modifier = Modifier, sobreOscuro: Boolean = false) {
     val piel = LocalPiel.current
     val v = variacionPct
+    // Con una base mínima el porcentaje no dice nada («▲ 836 %»): se dice lo que había antes, en tono neutro.
+    val sinSentido = v != null && kotlin.math.abs(v) > CAMBIO_SIN_SENTIDO_PCT
     val (texto, color) = when {
+        sinSentido -> (textoDeCambio(v, anterior, "mxn") ?: return) to piel.tintaSuave
         v != null -> (FormatoEquipo.variacion(v) ?: return) to (if (v >= 0) piel.exito else piel.peligro)
         valor > 0.0 && anterior <= 0.0 -> "Sin ventas antes: es nuevo" to piel.tintaSuave
         else -> return
     }
     Texto(
-        texto + if (v != null) " vs. el periodo anterior" else "",
+        texto + if (v != null && !sinSentido) " vs. el periodo anterior" else "",
         modifier,
         tam = 14.sp,
         peso = FontWeight.SemiBold,

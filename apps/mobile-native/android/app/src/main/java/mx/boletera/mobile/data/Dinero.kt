@@ -18,7 +18,9 @@ object Dinero {
 
     /** Con exactamente `decimales` decimales (0 o 2). Un número roto (NaN, infinito) es «$0». */
     fun pesos(valor: Double, decimales: Int = 2): String {
-        val v = if (valor.isNaN() || valor.isInfinite()) 0.0 else valor
+        val roto = if (valor.isNaN() || valor.isInfinite()) 0.0 else valor
+        // Un «cero con signo» (−0.0, o −0.004 que redondea a 0) se escribía «-$0»: lo que redondea a cero es cero, sin signo.
+        val v = if (java.math.BigDecimal.valueOf(roto).setScale(decimales.coerceAtLeast(0), RoundingMode.HALF_UP).signum() == 0) 0.0 else roto
         val patron = if (decimales <= 0) "$#,##0" else "$#,##0." + "0".repeat(decimales)
         val f = DecimalFormat(patron, SIMBOLOS)
         f.roundingMode = RoundingMode.HALF_UP

@@ -32,6 +32,7 @@ import mx.boletera.mobile.data.AdminNegocioApi
 import mx.boletera.mobile.data.AnaliticaDeEvento
 import mx.boletera.mobile.data.CuponDeReporte
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.KpiReporte
 import mx.boletera.mobile.data.OcupacionDeZona
 import mx.boletera.mobile.data.OrganizacionElegible
 import mx.boletera.mobile.data.PeriodoReporte
@@ -42,6 +43,7 @@ import mx.boletera.mobile.data.diasDelPeriodo
 import mx.boletera.mobile.data.nombreArchivoAnalitica
 import mx.boletera.mobile.data.nombreDeArchivoDeReporte
 import mx.boletera.mobile.data.puedeElegirOrganizacion
+import mx.boletera.mobile.data.textoDeCambio
 import mx.boletera.mobile.data.puedeVerConciliacion
 import mx.boletera.mobile.data.puedeVerLiquidaciones
 import mx.boletera.mobile.data.rangoDelPeriodo
@@ -209,18 +211,19 @@ private fun ResumenDeVentas(r: ReporteDeVentas, periodo: PeriodoReporte, dias: L
     DosColumnas(
         izquierda = { m ->
             val k = r.kpi("ticketsSold")
-            CifraDeReporte("Boletos", FormatoEquipo.entero((k?.valor ?: 0.0).toInt()), m, nota = k?.let { notaDeCambio(it.variacionPct) })
+            CifraDeReporte("Boletos", FormatoEquipo.entero((k?.valor ?: 0.0).toInt()), m, nota = k?.let { notaDeCambio(it) })
         },
         derecha = { m ->
             val k = r.kpi("ordersCompleted")
-            CifraDeReporte("Órdenes", FormatoEquipo.entero((k?.valor ?: 0.0).toInt()), m, nota = k?.let { notaDeCambio(it.variacionPct) })
+            CifraDeReporte("Órdenes", FormatoEquipo.entero((k?.valor ?: 0.0).toInt()), m, nota = k?.let { notaDeCambio(it) })
         },
     )
     DosColumnas(
         izquierda = { m -> CifraDeReporte("Boleto promedio", FormatoEquipo.pesos(r.kpi("averageTicketPrice")?.valor ?: 0.0), m) },
         derecha = { m -> CifraDeReporte("Ventas netas", FormatoEquipo.pesos(r.kpi("netRevenue")?.valor ?: 0.0), m) },
     )
-    r.proyeccionIngresos?.takeIf { periodo != PeriodoReporte.HOY && it > 0.0 }?.let { p ->
+    // Si la proyección no pasa de lo ya vendido (el periodo terminó, o va justo al ritmo) no agrega nada: no se enseña.
+    r.proyeccionIngresos?.takeIf { periodo != PeriodoReporte.HOY && it > 0.0 && it > (bruto?.valor ?: 0.0) * 1.02 }?.let { p ->
         Carta {
             Texto("Proyección del periodo", tam = 14.sp, color = piel.tintaSuave)
             Cifra(FormatoEquipo.pesos(p), 24.sp, piel.tinta)
@@ -237,7 +240,8 @@ private fun ResumenDeVentas(r: ReporteDeVentas, periodo: PeriodoReporte, dias: L
     }
 }
 
-private fun notaDeCambio(pct: Double?): String? = FormatoEquipo.variacion(pct)?.let { "$it vs. antes" }
+private fun notaDeCambio(k: KpiReporte): String? =
+    textoDeCambio(k.variacionPct, k.anterior, k.unidad)?.let { if (it.startsWith("▲") || it.startsWith("▼")) "$it vs. antes" else it }
 
 @Composable
 private fun OcupacionPorEvento(carga: Carga<List<RitmoEvento>>, eventos: List<RitmoEvento>, onAbrir: (RitmoEvento) -> Unit) {

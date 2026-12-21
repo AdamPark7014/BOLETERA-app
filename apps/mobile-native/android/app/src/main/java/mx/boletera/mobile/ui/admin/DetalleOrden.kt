@@ -187,7 +187,7 @@ internal fun DetalleOrden(
                     val correo = (d.correo ?: orden.correo)?.takeIf { it.isNotBlank() && !esCorreoInterno(it) && !orden.sinCorreoReal }
                     val telefono = d.telefono?.takeIf { it.isNotBlank() }
 
-                    // Con quién se habla: el dato a la vista, y las acciones arriba (antes había que bajar tres pantallas).
+                    // Con quién se habla: el dato a la vista arriba; escribir, llamar y reenviar van debajo de los datos de la orden.
                     if (correo == null && orden.sinCorreoReal) {
                         // Una venta de taquilla no pide correo: se dice, en vez de dejar un hueco o pintar el correo de relleno.
                         Texto("Sin correo del comprador: es una venta de taquilla.", tam = 14.sp, color = piel.tintaSuave, maxLineas = 3)
@@ -202,6 +202,59 @@ internal fun DetalleOrden(
                             }
                         }
                     }
+
+                    Carta {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Texto("Estado", color = piel.tintaSuave)
+                            Etiquetita(etiquetaEstadoOrden(d.estado), colorDeEstadoOrden(d.estado))
+                        }
+                        FilaDato("Fecha", FormatoEquipo.fechaHora(d.creada).ifBlank { "Sin dato" })
+                        FilaDato("Método de pago", etiquetaMetodoPago(d.metodo))
+                        FilaDato("Canal", etiquetaCanal(d.canal).ifBlank { "Sin dato" })
+                        // Una orden cobrada sin partidas (órdenes sembradas o importadas) no dice «0 boletos»: la fila se calla.
+                        textoBoletosDeOrden(d.boletosComprados)?.let { FilaDato("Boletos", it) }
+                    }
+                    Carta {
+                        FilaDato("Subtotal", FormatoEquipo.pesos(d.subtotal))
+                        if (d.cargos > 0.0) FilaDato("Cargos por servicio", FormatoEquipo.pesos(d.cargos))
+                        // Sin este renglón el Total no sumaba a la vista: $1,920,000 + $192,000 ≠ $2,419,200 (A6-ADM-02).
+                        if (d.impuestos > 0.0) FilaDato("Impuestos", FormatoEquipo.pesos(d.impuestos))
+                        if (d.descuento > 0.0) FilaDato("Descuento", "−" + FormatoEquipo.pesos(d.descuento))
+                        Divisor()
+                        FilaDato("Total", FormatoEquipo.pesos(d.total), fuerte = true)
+                        if (d.reembolsado > 0.0) FilaDato("Reembolsado", FormatoEquipo.pesos(d.reembolsado), colorValor = piel.aviso)
+                        // Pedidos y sin cerrar: el dinero todavía no sale del portal de pagos (se cierran en Órdenes › Reembolsos).
+                        d.reembolsosAbiertos.takeIf { it.isNotEmpty() }?.let { abiertos ->
+                            FilaDato("Reembolsos por cerrar", FormatoEquipo.pesos(abiertos.sumOf { it.importe }), colorValor = piel.aviso)
+                        }
+                    }
+                    if (d.boletos.isNotEmpty()) {
+                        Carta {
+                            Texto("Boletos de la orden", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
+                            d.boletos.take(8).forEach { b ->
+                                if (letraGrande) {
+                                    // Con letra grande el estado baja debajo del código: ya no se pegan entre sí.
+                                    Column(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = Esp.Mini)) {
+                                        Texto(b.codigo ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
+                                        if (b.codigo != null) Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
+                                        Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
+                                    }
+                                } else {
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f).padding(end = Esp.S)) {
+                                            Texto(b.codigo ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
+                                            if (b.codigo != null) Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
+                                        }
+                                        Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
+                                    }
+                                }
+                            }
+                            if (d.boletos.size > 8) Texto("y ${d.boletos.size - 8} más", tam = 14.sp, color = piel.tintaSuave)
+                        }
+                    }
+
+                    // Los datos primero (estado, total, boletos); las acciones, debajo (capturas reales de Android: dos botones de ancho
+                    // completo iban antes del estado y del total).
                     val escribir: (@Composable (Modifier) -> Unit)? = correo?.let { c ->
                         { m ->
                             BotonBT(
@@ -282,56 +335,6 @@ internal fun DetalleOrden(
                     }
                     mensaje?.let { Texto(it, color = piel.exito, peso = FontWeight.SemiBold) }
                     errorAccion?.let { Texto(it, color = piel.peligro, peso = FontWeight.SemiBold) }
-
-                    Carta {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Texto("Estado", color = piel.tintaSuave)
-                            Etiquetita(etiquetaEstadoOrden(d.estado), colorDeEstadoOrden(d.estado))
-                        }
-                        FilaDato("Fecha", FormatoEquipo.fechaHora(d.creada).ifBlank { "Sin dato" })
-                        FilaDato("Método de pago", etiquetaMetodoPago(d.metodo))
-                        FilaDato("Canal", etiquetaCanal(d.canal).ifBlank { "Sin dato" })
-                        // Una orden cobrada sin partidas (órdenes sembradas o importadas) no dice «0 boletos»: la fila se calla.
-                        textoBoletosDeOrden(d.boletosComprados)?.let { FilaDato("Boletos", it) }
-                    }
-                    Carta {
-                        FilaDato("Subtotal", FormatoEquipo.pesos(d.subtotal))
-                        if (d.cargos > 0.0) FilaDato("Cargos por servicio", FormatoEquipo.pesos(d.cargos))
-                        // Sin este renglón el Total no sumaba a la vista: $1,920,000 + $192,000 ≠ $2,419,200 (A6-ADM-02).
-                        if (d.impuestos > 0.0) FilaDato("Impuestos", FormatoEquipo.pesos(d.impuestos))
-                        if (d.descuento > 0.0) FilaDato("Descuento", "−" + FormatoEquipo.pesos(d.descuento))
-                        Divisor()
-                        FilaDato("Total", FormatoEquipo.pesos(d.total), fuerte = true)
-                        if (d.reembolsado > 0.0) FilaDato("Reembolsado", FormatoEquipo.pesos(d.reembolsado), colorValor = piel.aviso)
-                        // Pedidos y sin cerrar: el dinero todavía no sale del portal de pagos (se cierran en Órdenes › Reembolsos).
-                        d.reembolsosAbiertos.takeIf { it.isNotEmpty() }?.let { abiertos ->
-                            FilaDato("Reembolsos por cerrar", FormatoEquipo.pesos(abiertos.sumOf { it.importe }), colorValor = piel.aviso)
-                        }
-                    }
-                    if (d.boletos.isNotEmpty()) {
-                        Carta {
-                            Texto("Boletos de la orden", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
-                            d.boletos.take(8).forEach { b ->
-                                if (letraGrande) {
-                                    // Con letra grande el estado baja debajo del código: ya no se pegan entre sí.
-                                    Column(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = Esp.Mini)) {
-                                        Texto(b.codigo ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
-                                        if (b.codigo != null) Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
-                                        Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
-                                    }
-                                } else {
-                                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f).padding(end = Esp.S)) {
-                                            Texto(b.codigo ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
-                                            if (b.codigo != null) Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
-                                        }
-                                        Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
-                                    }
-                                }
-                            }
-                            if (d.boletos.size > 8) Texto("y ${d.boletos.size - 8} más", tam = 14.sp, color = piel.tintaSuave)
-                        }
-                    }
 
                     if (confirmarCancelar) {
                         val c = confirmacionDeCancelarOrden(d.folio, d.estado)

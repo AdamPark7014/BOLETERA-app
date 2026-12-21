@@ -4,11 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.stickyHeader
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +36,7 @@ import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.RitmoEvento
 import mx.boletera.mobile.data.ZonaResumen
 import mx.boletera.mobile.data.etiquetaEstadoEvento
+import mx.boletera.mobile.data.ritmoSeDice
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
@@ -112,11 +111,8 @@ internal fun EventoDetalle(
     // también «Dinero del evento», ADM-A4-18).
     var elegida by rememberSaveable { mutableIntStateOf(0) }
     val activa = elegida.coerceIn(0, (secciones.size - 1).coerceAtLeast(0))
-    // Con letra 2.0 los cuatro chips no caben en una fila junto a la flecha: pasan a su propio renglón, en dos filas.
+    // Con letra 2.0 los títulos se acomodan en cuatro líneas y la póster pasa arriba del título.
     val letraGrande = densidad.fontScale > 1.3f
-    // Con cinco secciones (Resumen, Zonas, Días, Dinero, Gestionar) en un teléfono angosto la última quedaba fuera de la pantalla sin
-    // pista de que existía: los chips pasan a su propio renglón y se parten en dos filas, todos a la vista.
-    val chipsEnSuRenglon = letraGrande || (secciones.size >= 5 && LocalConfiguration.current.screenWidthDp < 600)
     val chips: @Composable () -> Unit = {
         secciones.forEachIndexed { i, sec ->
             ChipFiltro(sec.etiqueta, activo = i == activa, onClick = {
@@ -127,40 +123,22 @@ internal fun EventoDetalle(
     }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        // Una sola fila fija de 56 dp: volver y los saltos. Antes eran dos filas (casi el 20 % de la pantalla).
-        // Si los chips van en su renglón y no hay flecha de volver (panel de tableta), la fila de arriba no se dibuja vacía.
-        if (mostrarVolver || !chipsEnSuRenglon) Row(
+        // Solo «volver» arriba: el título del evento va primero y las pestañas, justo debajo de él (antes iban arriba del título y la
+        // última se cortaba en el borde). Sin flecha (panel de tableta) no se dibuja una fila vacía.
+        if (mostrarVolver) Row(
             Modifier.fillMaxWidth().heightIn(min = Alto.Fila),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (mostrarVolver) {
-                Box(
-                    Modifier
-                        .padding(start = Esp.S)
-                        .size(Alto.Toque)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClickLabel = "Volver a $volverA", onClick = onVolver),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a $volverA", tint = piel.tinta, modifier = Modifier.size(24.dp))
-                }
-            } else {
-                Spacer(Modifier.width(Esp.Margen))
+            Box(
+                Modifier
+                    .padding(start = Esp.S)
+                    .size(Alto.Toque)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = "Volver a $volverA", onClick = onVolver),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a $volverA", tint = piel.tinta, modifier = Modifier.size(24.dp))
             }
-            if (secciones.isNotEmpty() && !chipsEnSuRenglon) {
-                Row(
-                    Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = Esp.S),
-                    horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) { chips() }
-            }
-        }
-        if (secciones.isNotEmpty() && chipsEnSuRenglon) {
-            FlowRow(
-                Modifier.fillMaxWidth().padding(horizontal = Esp.Margen),
-                horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                verticalArrangement = Arrangement.spacedBy(Esp.S),
-            ) { chips() }
         }
 
         LazyColumn(
@@ -189,6 +167,16 @@ internal fun EventoDetalle(
                         PosterDeEvento(imagen, titulo, empieza, ancho = 96.dp)
                         textos(Modifier.weight(1f))
                     }
+                }
+            }
+            if (secciones.isNotEmpty()) {
+                // Las pestañas se quedan pegadas arriba al bajar; en renglones (nunca una fila que se corta) para que se vean todas.
+                stickyHeader(key = "pestanas") {
+                    FlowRow(
+                        Modifier.fillMaxWidth().background(piel.fondo).padding(horizontal = Esp.Margen, vertical = Esp.S),
+                        horizontalArrangement = Arrangement.spacedBy(Esp.S),
+                        verticalArrangement = Arrangement.spacedBy(Esp.S),
+                    ) { chips() }
                 }
             }
             when (val e = resumen.estado) {
@@ -245,7 +233,11 @@ private fun TarjetaResumen(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: 
     val t = r.totales
     val forma = RoundedCornerShape(Radio.Tarjeta)
     val color = ritmo?.let { colorDeRiesgo(it.riesgo) } ?: MoradoEventos
-    val esperado = ritmo?.ritmoEsperado?.toFloat()
+    // El ritmo solo se dice cuando compara algo: sin meta de fecha («Esperado 0 %»), con el evento agotado o ya terminado no hay
+    // contra qué medir y «Al corriente» sería relleno (capturas reales de Android).
+    val conRitmo = ritmo != null && ritmoSeDice(ritmo.ritmoEsperado, ritmo.terminado, t.vendidos, t.capacidad)
+    val agotado = t.capacidad > 0 && t.vendidos >= t.capacidad
+    val esperado = ritmo?.ritmoEsperado?.toFloat()?.takeIf { conRitmo }
     val apagado = piel.sobreDestacado.copy(alpha = 0.72f)
     val avance = if (t.capacidad <= 0) 0f else (t.vendidos.toFloat() / t.capacidad).coerceIn(0f, 1f)
     Column(Modifier.fillMaxWidth().background(piel.destacado, forma).padding(Esp.L)) {
@@ -256,7 +248,8 @@ private fun TarjetaResumen(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: 
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Texto("Boletos vendidos", tam = 14.sp, color = Marca_Dorado, peso = FontWeight.SemiBold)
-            if (ritmo != null && !ritmo.terminado) EtiquetaDeRiesgo(ritmo.riesgo, sobreOscuro = true)
+            if (ritmo != null && conRitmo) EtiquetaDeRiesgo(ritmo.riesgo, sobreOscuro = true)
+            else if (agotado && ritmo?.terminado != true) Etiquetita("Agotado", piel.exito, sobreOscuro = true)
             else Etiquetita(etiquetaEstadoEvento(r.estado), colorDeEstado(r.estado), sobreOscuro = true)
         }
         Row(Modifier.padding(top = Esp.Mini), verticalAlignment = Alignment.Bottom) {
@@ -270,23 +263,22 @@ private fun TarjetaResumen(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: 
             )
         }
         Spacer(Modifier.height(Esp.S))
-        BarraRitmo(avance, if (ritmo?.terminado == true) null else esperado, color)
+        BarraRitmo(avance, esperado, color)
         Spacer(Modifier.height(Esp.Mini))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Texto("${FormatoEquipo.pctTexto(t.porcentajeVendido)} vendido", tam = 14.sp, color = piel.sobreDestacado, tabular = true)
-            if (ritmo != null && !ritmo.terminado) {
+            if (ritmo != null && conRitmo) {
                 Texto("Esperado ${FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(ritmo.ritmoEsperado * 100.0))}", tam = 14.sp, color = apagado, tabular = true)
             }
         }
-        if (ritmo != null && ritmo.enAlerta && ritmo.puntosDeAtraso > 0) {
+        // «Al corriente» ya lo dice la etiqueta de arriba: la frase solo habla cuando hay atraso que explicar.
+        if (ritmo != null && conRitmo && ritmo.enAlerta && ritmo.puntosDeAtraso > 0) {
             Texto(
                 "Va ${ritmo.puntosDeAtraso} puntos abajo del ritmo esperado por la fecha.",
                 tam = 14.sp,
                 color = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier.padding(top = Esp.S),
             )
-        } else if (ritmo != null && ritmo.riesgo == Riesgo.AL_CORRIENTE && !ritmo.terminado) {
-            Texto("Va al ritmo que pide la fecha.", tam = 14.sp, color = apagado, modifier = Modifier.padding(top = Esp.S))
         }
         // El camino a las órdenes de este evento va arriba, junto al avance: no hay que bajar hasta el final de la tarjeta.
         if (t.ordenes > 0) {

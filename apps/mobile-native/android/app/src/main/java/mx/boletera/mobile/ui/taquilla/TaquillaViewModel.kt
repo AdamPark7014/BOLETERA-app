@@ -33,6 +33,9 @@ sealed interface Cotizacion {
     ) : Cotizacion {
         /** «$780.00 + cargo $120.00 + IVA $82.80»: de dónde sale el total. */
         fun desglose(): String = desgloseDeTotal(subtotal, cargos, impuestos, descuento)
+
+        /** El desglose solo cuando dice algo que el total no dice: sin cargo, IVA ni descuento sería «$500.00» repetido bajo «Total $500.00». */
+        fun desgloseSiAporta(): String? = desglose().takeIf { cargos > 0.004 || impuestos > 0.004 || descuento > 0.004 }
     }
     data class Falla(val mensaje: String) : Cotizacion
 }

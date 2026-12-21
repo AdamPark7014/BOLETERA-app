@@ -93,6 +93,13 @@ data class RitmoEvento(
         get() = FormatoEquipo.porcentaje(((ritmoEsperado - ritmoReal) * 100.0).coerceAtLeast(0.0))
 }
 
+/**
+ * ¿Tiene sentido decir el ritmo («Esperado 40 %», «Al corriente»)? Solo si compara algo: el evento sigue en venta, aún no se agota
+ * y la fecha ya pide al menos 1 % del aforo. Sin eso es «Esperado 0 %» y un semáforo verde de relleno.
+ */
+fun ritmoSeDice(esperado: Double, terminado: Boolean, vendidos: Int, capacidad: Int): Boolean =
+    !terminado && capacidad > 0 && vendidos < capacidad && FormatoEquipo.porcentaje(esperado * 100.0) > 0
+
 /** `codigo` es null cuando el API no lo manda (Finanzas ve la orden sin el código de cada boleto). */
 data class TicketOrden(val codigo: String?, val estado: String, val lugar: String)
 
