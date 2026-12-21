@@ -572,9 +572,16 @@ export function EventFicha(p: EventFichaProps) {
                         vistaPrevia
                       />
                     ) : (
-                      <p className={f.mapaCarga} role="status">
-                        Cargando el plano…
-                      </p>
+                      <div className={f.mapaCarga} role="status">
+                        {/* Esqueleto del recinto (escenario y tres gradas): ocupa el mismo lugar que el plano. */}
+                        <svg className={f.mapaEsq} viewBox="0 0 320 160" aria-hidden="true">
+                          <rect x="110" y="6" width="100" height="22" rx="5" />
+                          <path d="M105 150 A55 55 0 0 1 215 150" />
+                          <path d="M75 150 A85 85 0 0 1 245 150" />
+                          <path d="M45 150 A115 115 0 0 1 275 150" />
+                        </svg>
+                        <span>Cargando el plano…</span>
+                      </div>
                     )}
                   </div>
                   <p className={f.leyenda}>

@@ -663,10 +663,43 @@
 
 .mapaCarga {
   display: grid;
-  place-items: center;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
   min-height: 280px;
   color: rgb(255 255 255 / 70%);
   font-size: 14px;
+}
+
+.mapaEsq {
+  width: min(100%, 420px);
+  height: auto;
+  fill: rgb(255 255 255 / 10%);
+  stroke: rgb(255 255 255 / 16%);
+  stroke-width: 12;
+  stroke-linecap: round;
+
+  rect {
+    stroke: none;
+  }
+
+  path {
+    fill: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: latir 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes latir {
+  from {
+    opacity: 0.5;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .leyenda {
