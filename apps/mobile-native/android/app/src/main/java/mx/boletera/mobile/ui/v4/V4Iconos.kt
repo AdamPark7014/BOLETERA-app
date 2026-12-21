@@ -83,6 +83,7 @@ object V4Gl {
     val ArrowsOut: Int get() = R.drawable.v4_gl_arrows_out_bold
     val ArrowRight: Int get() = R.drawable.v4_gl_arrow_right_bold
     val ArrowUpRight: Int get() = R.drawable.v4_gl_arrow_up_right_bold
+    val ArrowUpLeft: Int get() = R.drawable.v4_gl_arrow_up_left_regular
     val Bell: Int get() = R.drawable.v4_gl_bell_regular
     val CalendarFill: Int get() = R.drawable.v4_gl_calendar_blank_fill
     val CalendarPlus: Int get() = R.drawable.v4_gl_calendar_plus_bold
@@ -94,8 +95,10 @@ object V4Gl {
     val Check: Int get() = R.drawable.v4_gl_check_bold
     val CheckCircleFill: Int get() = R.drawable.v4_gl_check_circle_fill
     val Clock: Int get() = R.drawable.v4_gl_clock_regular
+    val ClockCounterClockwise: Int get() = R.drawable.v4_gl_clock_counter_clockwise_regular
     val CubeFill: Int get() = R.drawable.v4_gl_cube_fill
     val DotsThree: Int get() = R.drawable.v4_gl_dots_three_bold
+    val FireFill: Int get() = R.drawable.v4_gl_fire_fill
     val Export: Int get() = R.drawable.v4_gl_export_bold
     val EyeFill: Int get() = R.drawable.v4_gl_eye_fill
     val Heart: Int get() = R.drawable.v4_gl_heart_bold
@@ -115,6 +118,7 @@ object V4Gl {
     val Plus: Int get() = R.drawable.v4_gl_plus_bold
     val QrCode: Int get() = R.drawable.v4_gl_qr_code_bold
     val QrCodeFill: Int get() = R.drawable.v4_gl_qr_code_fill
+    val SlidersHorizontalFill: Int get() = R.drawable.v4_gl_sliders_horizontal_fill
     val SparkleFill: Int get() = R.drawable.v4_gl_sparkle_fill
     val TicketFill: Int get() = R.drawable.v4_gl_ticket_fill
     val Ticket: Int get() = R.drawable.v4_gl_ticket_regular

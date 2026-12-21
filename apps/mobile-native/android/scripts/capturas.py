@@ -262,25 +262,29 @@ def comprador(p: Pantalla) -> None:
             p.esperar([re.compile(r"\d+ resultados?"), "Nada exacto", "No encontramos"], t=20)
         p.ocultar_teclado()
         p.captura("buscar-resultados", [re.compile(r"\d+ resultados?"), "Nada exacto", "No encontramos"], t=10)
-        # filtros
-        if p.tocar("Fecha", t=8, ymin=0.08, ymax=0.6):
+        # filtros: un solo botón «Filtros» abre la hoja con fecha, precio y ciudad; «Ver N resultados» los aplica
+        if p.tocar("Filtros", t=8, ymin=0.08, ymax=0.45):
             p.captura("buscar-filtro-fecha", ["Cualquier fecha", "Este fin de semana"], t=10)
-            if not p.tocar_si_hay("Este mes"):
-                p.tocar_si_hay("Cualquier fecha")
-            time.sleep(1)
-            p.captura("buscar-filtrado", ["Quitar", "Ningún resultado cumple", re.compile(r"\d+ resultados?")], t=10)
-        if p.tocar("Precio", t=8, ymin=0.08, ymax=0.6):
+            if not p.tocar_si_hay("Este mes", exacto=True):
+                p.tocar_si_hay("Cualquier fecha", exacto=True)
+            time.sleep(0.8)
             p.captura("buscar-filtro-precio", ["Cualquier precio", "Hasta $500"], t=10)
-            p.tocar_si_hay("Cualquier precio")
+            p.tocar_si_hay("Hasta $500", exacto=True)
+            time.sleep(0.8)
+            if not p.tocar_si_hay(re.compile(r"Ver( \d+)? resultados?")):
+                p.atras()
+            time.sleep(1.2)
+            p.captura("buscar-filtrado", ["Quitar todo", "Ningún resultado cumple", re.compile(r"\d+ resultados?")], t=10)
         else:
-            p.omitir("buscar-filtro-precio", "no vi el chip «Precio»", p.pantallazo())
+            p.omitir("buscar-filtro-fecha", "no vi el botón «Filtros»", p.pantallazo())
+            p.omitir("buscar-filtro-precio", "no vi el botón «Filtros»", p.pantallazo())
         # Los filtros se quitan: con «Este mes» puesto, «Gala en el Foro» (a 20 días) no sale y el recorrido siguiente se pierde
         # (así salió vacío el comprador de la corrida 50720101561).
         p.ocultar_teclado()
         p.volcar()
-        if not p.tocar_si_hay("Quitar filtros"):
+        if not p.tocar_si_hay("Quitar filtros") and not p.tocar_si_hay("Quitar todo"):
             for _ in range(3):
-                if not p.tocar_si_hay("Quitar", exacto=True, ymin=0.08, ymax=0.5):
+                if not p.tocar_si_hay(re.compile(r"Hasta \$500|Este mes|Puebla"), ymin=0.08, ymax=0.5):
                     break
                 time.sleep(0.8)
                 p.volcar()

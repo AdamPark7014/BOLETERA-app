@@ -91,6 +91,8 @@ const GLIFOS = [
   ['wifi-slash', 'bold'], ['x', 'bold'],
   // Inicio con boleto (accesos y reintentar)
   ['paper-plane-tilt', 'fill'], ['calendar-plus', 'fill'], ['qr-code', 'fill'], ['arrow-clockwise', 'bold'],
+  // Buscar (recientes, populares, filtros)
+  ['clock-counter-clockwise', 'regular'], ['arrow-up-left', 'regular'], ['fire', 'fill'], ['sliders-horizontal', 'fill'],
 ];
 
 const args = process.argv.slice(2);

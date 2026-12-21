@@ -79,11 +79,11 @@ import mx.boletera.mobile.ui.comprador.RielComprador
 import mx.boletera.mobile.ui.comprador.boletosDeHoy
 import mx.boletera.mobile.ui.comprador.quitarChip
 import mx.boletera.mobile.ui.comprador.recientesCon
-import mx.boletera.mobile.ui.comprador.BuscarScreen
 import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.FiltroInicio
 import mx.boletera.mobile.ui.v4.V4Acceso
 import mx.boletera.mobile.ui.v4.V4BarraDelShell
+import mx.boletera.mobile.ui.v4.V4BuscarScreen
 import mx.boletera.mobile.ui.v4.V4InicioLogica
 import mx.boletera.mobile.ui.v4.V4InicioScreen
 import mx.boletera.mobile.ui.v4.v4PestanasComprador
@@ -181,7 +181,7 @@ private sealed class Tab(val route: String) {
 }
 
 /** Pestañas del comprador que ya se ven con el diseño v4 (barra inferior incluida). Crece conforme se aprueba cada pantalla. */
-private val PESTANAS_V4 = setOf(Tab.Inicio.route)
+private val PESTANAS_V4 = setOf(Tab.Inicio.route, Tab.Buscar.route)
 
 /** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
 private const val RUTA_EVENTO = "evento/{slug}?oferta={oferta}&cantidad={cantidad}"
@@ -362,7 +362,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val estadoDeVersion by vm.version.collectAsState()
     val versionCerrada by vm.avisoVersionCerrado.collectAsState()
     val avisoVersion = (estadoDeVersion as? EstadoDeVersion.Disponible)?.takeIf { (it.version ?: "?") != versionCerrada }
-    val asangre = route == Tab.Inicio.route || route.startsWith("evento/") || route.startsWith("boleto/")
+    val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route.startsWith("evento/") || route.startsWith("boleto/")
     Scaffold(
         containerColor = Marca.Fondo,
         contentWindowInsets = if (asangre) {
@@ -465,8 +465,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val b by vm.buscar.collectAsState()
                 val enfocar by vm.enfocarBuscar.collectAsState()
                 val recientes by vm.recientes.collectAsState()
+                val guardadosBuscar by vm.guardados.collectAsState()
                 val proximosEventos = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
-                BuscarScreen(
+                V4BuscarScreen(
                     estado = b,
                     proximos = proximosEventos,
                     onTexto = vm::escribirBusqueda,
@@ -483,7 +484,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     enfocar = enfocar,
                     onEnfoqueUsado = vm::enfoqueBuscarUsado,
                     recientes = recientes,
+                    onBorrarRecientes = vm::borrarRecientes,
                     onQuitarChip = vm::quitarChipBusqueda,
+                    guardados = guardadosBuscar,
+                    onGuardar = { vm.alternarGuardado(it.id) },
                     ahora = ahora,
                 )
             }
@@ -1312,6 +1316,12 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         val lista = recientesCon(_recientes.value, q)
         _recientes.value = lista
         prefsComprador.edit().putString("recientes", lista.joinToString("\n")).apply()
+    }
+
+    /** «Borrar» de Recientes: vacía la lista y la olvida también en el teléfono. */
+    fun borrarRecientes() {
+        _recientes.value = emptyList()
+        prefsComprador.edit().remove("recientes").apply()
     }
 
     /** Quita de la búsqueda lo que decía un chip (la × de «Buscaste:») y vuelve a buscar. */
