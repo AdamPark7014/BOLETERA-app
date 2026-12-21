@@ -91,7 +91,7 @@ internal fun HojaFasesDeVenta(
     val fases = rememberCarga("fases-${ev.id}", 0L, alSinSesion) { api.fases(ev.id) }
     // null = ninguna abierta; una fase vacía de id = fase nueva.
     var editando by remember { mutableStateOf<FaseDeVenta?>(null) }
-    HojaDeGestion(titulo = "Fases de venta", subtitulo = "Preventa, socios, venta general y puerta", onCerrar = onCerrar) {
+    HojaDeGestion(titulo = "Fases de venta", subtitulo = "Preventa, socios, venta general y puerta", onCerrar = onCerrar, conCambios = editando != null) {
         CargaVista(
             carga = fases,
             alReintentar = { alcance.launch { fases.cargar() } },
@@ -328,7 +328,7 @@ internal fun HojaTiposDeComprador(
     val alcance = rememberCoroutineScope()
     val tipos = rememberCarga("tipos-${ev.id}", 0L, alSinSesion) { api.tiposDeComprador(ev.id) }
     var editando by remember { mutableStateOf<TipoDeComprador?>(null) }
-    HojaDeGestion(titulo = "Tipos de comprador", subtitulo = "Niño, INAPAM, estudiante…", onCerrar = onCerrar) {
+    HojaDeGestion(titulo = "Tipos de comprador", subtitulo = "Niño, INAPAM, estudiante…", onCerrar = onCerrar, conCambios = editando != null) {
         CargaVista(
             carga = tipos,
             alReintentar = { alcance.launch { tipos.cargar() } },

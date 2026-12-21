@@ -195,7 +195,8 @@ private fun HojaDeArtista(
     val piel = LocalPiel.current
     val alcance = rememberCoroutineScope()
     val accion = rememberAccionEnHoja(alSinSesion, artista?.id ?: NUEVO)
-    var f by remember(artista?.id) { mutableStateOf(artista?.let { formaDeArtista(it) } ?: FormaDeArtista()) }
+    val fInicial = remember(artista?.id) { artista?.let { formaDeArtista(it) } ?: FormaDeArtista() }
+    var f by remember(artista?.id) { mutableStateOf(fInicial) }
     var intentado by remember(artista?.id) { mutableStateOf(false) }
     var borrando by remember(artista?.id) { mutableStateOf(false) }
     val errores = validarArtista(f)
@@ -206,6 +207,7 @@ private fun HojaDeArtista(
         subtitulo = artista?.resumen,
         onCerrar = onCerrar,
         textoCerrar = if (editable) "Cerrar" else "Listo",
+        conCambios = editable && f != fInicial,
         fija = if (editable) ({
             MensajesDeAccion(accion)
             BotonBT(

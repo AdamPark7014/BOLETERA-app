@@ -391,4 +391,26 @@ class AdminEventosTest {
             assertFalse("$rol no debería ver Recintos", puedeVerRecintos(rol))
         }
     }
+
+    // ── Salir de «Crear evento» sin tirar el trabajo ──
+
+    @Test fun elBorradorEnBlancoNoCuentaComoTrabajoDeLaPersona() {
+        val b = borradorEnBlanco(1_800_000_000_000L)
+        assertFalse(borradorTieneContenido(b))
+        assertFalse(creacionTieneCambios(b, "", hayCartel = false))
+        assertFalse(creacionTieneCambios(b, "   ", hayCartel = false))
+    }
+
+    @Test fun cualquierCosaEscritaOSubidaPideConfirmarAlSalir() {
+        val b = borradorEnBlanco(1_800_000_000_000L)
+        assertTrue(creacionTieneCambios(b, "Concierto el 14 de marzo", hayCartel = false))
+        assertTrue(creacionTieneCambios(b, "", hayCartel = true))
+        assertTrue(borradorTieneContenido(b.copy(titulo = "Rock en el Foro")))
+        assertTrue(borradorTieneContenido(b.copy(artistas = listOf("Ana"))))
+        assertTrue(borradorTieneContenido(b.copy(recintoId = "v1")))
+        assertTrue(borradorTieneContenido(b.copy(zonas = listOf(ZonaDeBorrador("General", 650.0, null)))))
+        assertTrue(borradorTieneContenido(b.copy(zonas = listOf(ZonaDeBorrador("General", 0.0, 200)))))
+        assertTrue(borradorTieneContenido(b.copy(zonas = listOf(ZonaDeBorrador("VIP", 0.0, null)))))
+        assertTrue(borradorTieneContenido(b.copy(zonas = b.zonas + ZonaDeBorrador("", 0.0, null))))
+    }
 }

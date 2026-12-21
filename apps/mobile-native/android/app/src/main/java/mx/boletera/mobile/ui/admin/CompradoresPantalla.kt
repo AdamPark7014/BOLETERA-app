@@ -76,6 +76,7 @@ internal fun CompradoresPantalla(
     var buscado by rememberSaveable { mutableStateOf("") }
     var orden by rememberSaveable { mutableStateOf(OrdenDeCompradores.RECIENTES) }
     var abierto by remember { mutableStateOf<String?>(null) }
+    var ordenAbierta by remember { mutableStateOf<OrdenAdmin?>(null) }
     LaunchedEffect(texto) {
         if (texto.trim() != buscado) {
             delay(500)
@@ -175,7 +176,13 @@ internal fun CompradoresPantalla(
     }
     val elegido = (carga.estado as? EstadoCarga.Listo)?.dato?.let { agruparCompradores(it.ordenes, orden).compradores.firstOrNull { c -> c.clave == abierto } }
     if (elegido != null) {
-        HojaDeComprador(elegido, admin, rol, alSinSesion, alCambiar = { alcance.launch { carga.cargar() } }, onCerrar = { abierto = null })
+        // Una hoja a la vez: la orden toma el lugar del comprador (no se apila encima) y al cerrarla se vuelve a él.
+        val o = ordenAbierta
+        if (o != null) {
+            DetalleOrden(orden = o, admin = admin, rol = rol, alSinSesion = alSinSesion, alCambiar = { alcance.launch { carga.cargar() } }, onCerrar = { ordenAbierta = null })
+        } else {
+            HojaDeComprador(elegido, admin, rol, alSinSesion, onAbrirOrden = { ordenAbierta = it }, onCerrar = { abierto = null })
+        }
     }
 }
 
@@ -211,14 +218,13 @@ private fun HojaDeComprador(
     admin: AdminApi,
     rol: String?,
     alSinSesion: () -> Unit,
-    alCambiar: () -> Unit,
+    onAbrirOrden: (OrdenAdmin) -> Unit,
     onCerrar: () -> Unit,
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     val accion = rememberAccionEnHoja(alSinSesion, c.clave)
-    var orden by remember(c.clave) { mutableStateOf<OrdenAdmin?>(null) }
     var reenviando by remember(c.clave) { mutableStateOf(false) }
     val puedeReenviar = rol?.uppercase() in ROLES_QUE_REENVIAN
     val ultima = c.ordenesRecientes.firstOrNull { it.estado == "COMPLETED" && !it.sinCorreoReal }
@@ -248,7 +254,7 @@ private fun HojaDeComprador(
         MensajesDeAccion(accion)
         TituloSeccion("Órdenes")
         c.ordenesRecientes.forEach { o ->
-            Carta(Modifier.clickable(role = Role.Button, onClick = { orden = o })) {
+            Carta(Modifier.clickable(role = Role.Button, onClick = { onAbrirOrden(o) })) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f).padding(end = Esp.S)) {
                         Texto(o.folio, peso = FontWeight.SemiBold, maxLineas = 1, tabular = true)
@@ -282,8 +288,5 @@ private fun HojaDeComprador(
             },
             onCancelar = { reenviando = false },
         )
-    }
-    orden?.let { o ->
-        DetalleOrden(orden = o, admin = admin, rol = rol, alSinSesion = alSinSesion, alCambiar = alCambiar, onCerrar = { orden = null })
     }
 }

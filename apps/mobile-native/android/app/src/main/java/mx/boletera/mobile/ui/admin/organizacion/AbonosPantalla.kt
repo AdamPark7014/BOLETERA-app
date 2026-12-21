@@ -212,7 +212,8 @@ private fun HojaDeAbono(
     val alcance = rememberCoroutineScope()
     val accion = rememberAccionEnHoja(alSinSesion, abono?.id ?: "nuevo")
     var editando by remember(abono?.id) { mutableStateOf(abono == null) }
-    var f by remember(abono) { mutableStateOf(abono?.let { formaDeAbono(it) } ?: FormaDeAbono()) }
+    val fInicial = remember(abono) { abono?.let { formaDeAbono(it) } ?: FormaDeAbono() }
+    var f by remember(abono) { mutableStateOf(fInicial) }
     var intentado by remember(abono?.id) { mutableStateOf(false) }
     var confirma by remember(abono?.id) { mutableStateOf<String?>(null) }
     val errores = validarAbono(f, existentes, abono)
@@ -234,6 +235,7 @@ private fun HojaDeAbono(
         titulo = abono?.nombre ?: "Abono nuevo",
         subtitulo = abono?.let { "${it.temporada} · ${it.estado}" },
         onCerrar = onCerrar,
+        conCambios = editando && f != fInicial,
         fija = if (editando) ({
             MensajesDeAccion(accion)
             BotonBT(

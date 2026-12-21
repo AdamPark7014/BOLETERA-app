@@ -54,6 +54,7 @@ import mx.boletera.mobile.data.FaltaDelBorrador
 import mx.boletera.mobile.data.FechaLocal
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.borradorEnBlanco
+import mx.boletera.mobile.data.creacionTieneCambios
 import mx.boletera.mobile.data.cuerpoParaCrear
 import mx.boletera.mobile.data.etiquetaDeCategoria
 import mx.boletera.mobile.data.parseBorrador
@@ -75,6 +76,7 @@ import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberAccionEnHoja
 import mx.boletera.mobile.ui.admin.rememberCarga
 import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
@@ -150,6 +152,10 @@ internal fun CrearEventoPantalla(
     var cartel by remember { mutableStateOf<FotoElegida?>(null) }
     var leyendoCartel by remember { mutableStateOf(false) }
     var avisoLocal by remember { mutableStateOf<String?>(null) }
+    // Qué pregunta está abierta: salir con lo escrito, o pedirle otra vez a la IA sobre un borrador ya corregido a mano.
+    var confirmar by rememberSaveable { mutableStateOf(Confirmar.NINGUNA) }
+    // Se corrigió el borrador que armó la IA: volver a armarlo lo reemplazaría.
+    var corregidoTrasLaIa by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
     val recintos = rememberCarga("recintos", 0L, alSinSesion) { api.recintos() }
@@ -176,7 +182,8 @@ internal fun CrearEventoPantalla(
 
     fun atras() {
         when (ruta) {
-            RutaDeCreacion.ELEGIR -> alCerrar()
+            RutaDeCreacion.ELEGIR ->
+                if (creacionTieneCambios(borrador, textoIa, cartel != null)) confirmar = Confirmar.SALIR else alCerrar()
             RutaDeCreacion.IA -> ruta = RutaDeCreacion.ELEGIR
             RutaDeCreacion.REVISAR -> { ruta = RutaDeCreacion.IA; mostrarFaltas = false }
             RutaDeCreacion.MANUAL -> if (pasoAMano > 0) { pasoAMano -= 1; mostrarFaltas = false } else ruta = RutaDeCreacion.ELEGIR
@@ -186,9 +193,13 @@ internal fun CrearEventoPantalla(
     // Mientras la IA o el alta trabajan, «atrás» no hace nada: salir a medias dejaría el evento creado sin que se vea.
     BackHandler { if (!accionCrear.trabajando && !accionIa.trabajando) atras() }
 
-    fun armarConIa() {
+    fun armarConIa(yaConfirmado: Boolean = false) {
         if (!sePuedePedirBorrador(textoIa, cartel != null)) {
             avisoLocal = "Escribe o dicta una frase, o sube el cartel."
+            return
+        }
+        if (corregidoTrasLaIa && !yaConfirmado) {
+            confirmar = Confirmar.REEMPLAZAR
             return
         }
         avisoLocal = null
@@ -196,6 +207,7 @@ internal fun CrearEventoPantalla(
             accionIa.correr {
                 val b = api.borradorConIa(textoIa, cartel?.imagen)
                 borrador = if (b.zonas.isEmpty()) b.copy(zonas = borradorEnBlanco(System.currentTimeMillis()).zonas) else b
+                corregidoTrasLaIa = false
                 mostrarFaltas = false
                 ruta = RutaDeCreacion.REVISAR
             }
@@ -245,7 +257,7 @@ internal fun CrearEventoPantalla(
                 accion = accionIa,
                 aviso = avisoLocal,
                 alAtras = ::atras,
-                alArmar = ::armarConIa,
+                alArmar = { armarConIa() },
             )
 
             RutaDeCreacion.REVISAR -> {
@@ -273,10 +285,11 @@ internal fun CrearEventoPantalla(
                 ) {
                     ResumenDeFaltas(visibles)
                     AvisosDeLaIa(borrador.avisos)
-                    TarjetaDatosDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas)
-                    TarjetaFechaYRecinto(borrador, { borrador = it }, faltas, mostrarFaltas, recintos, onAbrirRecintos)
-                    TarjetaZonasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
-                    TarjetaExtrasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintos)
+                    val corregir: (BorradorDeEvento) -> Unit = { borrador = it; corregidoTrasLaIa = true }
+                    TarjetaDatosDelBorrador(borrador, corregir, faltas, mostrarFaltas)
+                    TarjetaFechaYRecinto(borrador, corregir, faltas, mostrarFaltas, recintos, onAbrirRecintos)
+                    TarjetaZonasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
+                    TarjetaExtrasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintos)
                     NotaDeBorrador(conCartel = cartel != null)
                 }
             }
@@ -345,6 +358,7 @@ internal fun CrearEventoPantalla(
                     cartel = null
                     pasoAMano = 0
                     mostrarFaltas = false
+                    corregidoTrasLaIa = false
                     creadoId = ""
                     ruta = RutaDeCreacion.ELEGIR
                 },
@@ -352,7 +366,32 @@ internal fun CrearEventoPantalla(
             )
         }
     }
+
+    when (confirmar) {
+        Confirmar.NINGUNA -> Unit
+        Confirmar.SALIR -> ConfirmacionBT(
+            titulo = "¿Salir sin crear el evento?",
+            mensaje = "Lo que ya escribiste o subiste se pierde. Si solo quieres revisar algo, vuelve y sigue donde ibas.",
+            textoAccion = "Descartar y salir",
+            onConfirmar = { confirmar = Confirmar.NINGUNA; alCerrar() },
+            onCancelar = { confirmar = Confirmar.NINGUNA },
+            peligro = true,
+            textoCancelar = "Seguir editando",
+        )
+        Confirmar.REEMPLAZAR -> ConfirmacionBT(
+            titulo = "¿Armarlo otra vez con la IA?",
+            mensaje = "Corregiste el borrador. Si la IA lo arma de nuevo, tus correcciones se reemplazan por lo que ella entienda.",
+            textoAccion = "Reemplazar mis correcciones",
+            onConfirmar = { confirmar = Confirmar.NINGUNA; armarConIa(yaConfirmado = true) },
+            onCancelar = { confirmar = Confirmar.NINGUNA },
+            peligro = true,
+            textoCancelar = "Conservar mi borrador",
+        )
+    }
 }
+
+/** La pregunta abierta en «Crear evento»; `rememberSaveable` la guarda con su nombre. */
+private enum class Confirmar { NINGUNA, SALIR, REEMPLAZAR }
 
 // ───────────────────────── Estructura de una pantalla con pie ─────────────────────────
 

@@ -69,6 +69,8 @@ internal fun HojaDeEdicion(
     alGuardar: () -> Unit,
     onCerrar: () -> Unit,
     textoGuardar: String = "Guardar cambios",
+    /** Ya se cambió algo sin guardar: cerrar la hoja pregunta antes de descartarlo. */
+    hayCambios: Boolean = false,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     HojaDeGestion(
@@ -76,6 +78,7 @@ internal fun HojaDeEdicion(
         subtitulo = subtitulo,
         onCerrar = onCerrar,
         textoCerrar = "Cancelar",
+        conCambios = hayCambios,
         fija = {
             MensajesDeAccion(accion)
             BotonBT(textoGuardar, alGuardar, cargando = accion.trabajando)
@@ -98,7 +101,8 @@ internal fun HojaDatosDelEvento(
 ) {
     val alcance = rememberCoroutineScope()
     val accion = rememberAccionEnHoja(alSinSesion, ev.id)
-    var d by remember { mutableStateOf(DatosParaGuardar(ev.titulo, ev.descripcion, ev.categoria, ev.clasificacion, ev.recintoId, ev.aforo.toString(), ev.explicacionDelAforo)) }
+    val dInicial = remember { DatosParaGuardar(ev.titulo, ev.descripcion, ev.categoria, ev.clasificacion, ev.recintoId, ev.aforo.toString(), ev.explicacionDelAforo) }
+    var d by remember { mutableStateOf(dInicial) }
     var intento by remember { mutableStateOf(false) }
     val faltas = faltasDeDatos(d)
     fun error(k: String) = if (intento) faltas[k] else null
@@ -107,6 +111,7 @@ internal fun HojaDatosDelEvento(
         subtitulo = ev.titulo,
         accion = accion,
         onCerrar = onCerrar,
+        hayCambios = d != dInicial,
         alGuardar = {
             intento = true
             if (faltas.isEmpty()) {
@@ -157,7 +162,8 @@ internal fun HojaHorariosDelEvento(
 ) {
     val alcance = rememberCoroutineScope()
     val accion = rememberAccionEnHoja(alSinSesion, ev.id)
-    var h by remember { mutableStateOf(HorariosParaGuardar(ev.inicioLocal, ev.finLocal, ev.puertasLocal, ev.abreVentaLocal, ev.cierraVentaLocal)) }
+    val hInicial = remember { HorariosParaGuardar(ev.inicioLocal, ev.finLocal, ev.puertasLocal, ev.abreVentaLocal, ev.cierraVentaLocal) }
+    var h by remember { mutableStateOf(hInicial) }
     var intento by remember { mutableStateOf(false) }
     val faltas = faltasDeHorarios(h)
     fun error(k: String) = if (intento) faltas[k] else null
@@ -166,6 +172,7 @@ internal fun HojaHorariosDelEvento(
         subtitulo = "Hora de ${ev.recintoNombre.ifBlank { "el recinto" }}",
         accion = accion,
         onCerrar = onCerrar,
+        hayCambios = h != hInicial,
         alGuardar = {
             intento = true
             if (faltas.isEmpty()) {
@@ -196,7 +203,8 @@ internal fun HojaPoliticasDelEvento(
 ) {
     val alcance = rememberCoroutineScope()
     val accion = rememberAccionEnHoja(alSinSesion, ev.id)
-    var p by remember { mutableStateOf(politicasParaEditar(ev)) }
+    val pInicial = remember { politicasParaEditar(ev) }
+    var p by remember { mutableStateOf(pInicial) }
     var intento by remember { mutableStateOf(false) }
     val faltas = faltasDePoliticas(p)
     fun error(k: String) = if (intento) faltas[k] else null
@@ -205,6 +213,7 @@ internal fun HojaPoliticasDelEvento(
         subtitulo = "Reventa, transferencia, reembolso y edades",
         accion = accion,
         onCerrar = onCerrar,
+        hayCambios = p != pInicial,
         alGuardar = {
             intento = true
             if (faltas.isEmpty()) {
@@ -300,7 +309,8 @@ private fun HojaDeUnaZona(
     val piel = LocalPiel.current
     val alcance = rememberCoroutineScope()
     val accion = rememberAccionEnHoja(alSinSesion, zona.id)
-    var z by remember { mutableStateOf(ZonaParaGuardar(zona.nombre, FormatoNumero.sinCerosDeMas(zona.precio), zona.aLaVenta)) }
+    val zInicial = remember { ZonaParaGuardar(zona.nombre, FormatoNumero.sinCerosDeMas(zona.precio), zona.aLaVenta) }
+    var z by remember { mutableStateOf(zInicial) }
     var intento by remember { mutableStateOf(false) }
     val falta = faltaDeZona(z)
     val cambios = cambiosDeZona(zona, z)
@@ -309,6 +319,7 @@ private fun HojaDeUnaZona(
         subtitulo = "${FormatoEquipo.entero(zona.vendidos)} vendidos · ${FormatoEquipo.entero(zona.restantes)} disponibles",
         accion = accion,
         onCerrar = onCerrar,
+        hayCambios = z != zInicial,
         alGuardar = {
             intento = true
             if (falta == null) {

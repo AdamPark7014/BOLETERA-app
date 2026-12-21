@@ -194,7 +194,9 @@ internal fun ReembolsosPantalla(
             }
         }
     }
-    abierto?.let { r ->
+    // Una hoja a la vez: la orden toma el lugar del reembolso (no se apila encima) y al cerrarla se vuelve a él.
+    val ordenDelReembolso = ordenAbierta
+    if (ordenDelReembolso == null) abierto?.let { r ->
         HojaDeReembolsoAbierto(
             r = r,
             negocio = negocio,
@@ -210,9 +212,9 @@ internal fun ReembolsosPantalla(
             onCerrar = { abierto = null },
         )
     }
-    ordenAbierta?.let { o ->
+    if (ordenDelReembolso != null) {
         DetalleOrden(
-            orden = o,
+            orden = ordenDelReembolso,
             admin = admin,
             rol = rol,
             alSinSesion = alSinSesion,

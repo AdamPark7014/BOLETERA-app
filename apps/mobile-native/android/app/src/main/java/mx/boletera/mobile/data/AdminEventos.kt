@@ -253,6 +253,21 @@ fun borradorEnBlanco(ahoraMs: Long, zonaId: String? = null): BorradorDeEvento = 
     zonas = listOf(ZonaDeBorrador("General", 0.0, null)),
 )
 
+/**
+ * ¿La persona ya puso algo suyo en el borrador? Sirve para no tirar su trabajo al salir sin avisar. La fecha sugerida y la zona
+ * «General» en cero vienen de [borradorEnBlanco], no cuentan: un borrador que solo tiene eso se puede cerrar sin preguntar.
+ */
+fun borradorTieneContenido(b: BorradorDeEvento): Boolean =
+    b.titulo.isNotBlank() || b.descripcion.isNotBlank() || b.resumen.isNotBlank() || b.genero.isNotBlank() ||
+        b.etiquetas.isNotEmpty() || b.artistas.isNotEmpty() || b.recintoId.isNotBlank() || b.recintoTexto.isNotBlank() ||
+        b.ciudad.isNotBlank() || b.funciones.isNotEmpty() || b.fases.isNotEmpty() || b.notaDePrecios.isNotBlank() ||
+        b.edadMinima != null || b.duracionMin != null ||
+        b.zonas.any { it.precio > 0.0 || it.cupo != null || it.nombre.isNotBlank() && it.nombre != "General" } || b.zonas.size > 1
+
+/** Salir de «Crear evento» perdería algo: lo dictado o escrito para la IA, el cartel subido o el borrador con datos. */
+fun creacionTieneCambios(borrador: BorradorDeEvento, textoIa: String, hayCartel: Boolean): Boolean =
+    textoIa.isNotBlank() || hayCartel || borradorTieneContenido(borrador)
+
 fun parseBorrador(raw: String): BorradorDeEvento {
     val o = JSONObject(raw)
     val evidencia = o.optJSONObject("evidence")?.let { e ->

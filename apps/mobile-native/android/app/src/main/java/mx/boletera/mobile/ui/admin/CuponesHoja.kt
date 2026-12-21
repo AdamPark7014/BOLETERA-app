@@ -75,7 +75,9 @@ internal fun HojaCupones(
     val accion = rememberAccionEnHoja(alSinSesion, eventoId)
     var vista by remember { mutableStateOf<VistaDeCupones>(VistaDeCupones.Lista) }
 
-    HojaDeGestion("Cupones", eventoTitulo, onCerrar) {
+    // Con el formulario de crear o editar a la vista, cerrar la hoja pregunta antes de tirar lo escrito.
+    val enFormulario = vista is VistaDeCupones.Crear || vista is VistaDeCupones.Editar
+    HojaDeGestion("Cupones", eventoTitulo, onCerrar, conCambios = enFormulario) {
         CargaVista(
             carga = carga,
             alReintentar = { alcance.launch { carga.cargar(conIndicador = true) } },

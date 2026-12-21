@@ -133,7 +133,12 @@ internal fun EditarEventoPantalla(
                             AvisoAmbar("Ya tiene compras: el recinto y el día de inicio no se pueden cambiar.")
                         }
                         if (datos.sePuedeEditar) {
-                            TarjetaDePublicacion(datos, (publicacion.estado as? EstadoCarga.Listo)?.dato, alToque = { hoja = SeccionDeEdicion.PUBLICAR })
+                            TarjetaDePublicacion(
+                                datos,
+                                publicacion.estado,
+                                alToque = { hoja = SeccionDeEdicion.PUBLICAR },
+                                alReintentar = { alcance.launch { publicacion.cargar() } },
+                            )
                             GrupoBT(
                                 titulo = "Evento",
                                 filas = listOf(
@@ -237,11 +242,17 @@ private fun EncabezadoDelEvento(ev: EventoEditable) {
     }
 }
 
-/** Lo que falta para publicar, en una tarjeta que se toca: borrador = botón principal; ya publicado = repaso. */
+/**
+ * Lo que falta para publicar, en una tarjeta que se toca: borrador = botón principal; ya publicado = repaso. «Revisando…» solo
+ * mientras la revisión se lee: si falla dice que no pudo y deja reintentar, no se queda girando para siempre.
+ */
 @Composable
-private fun TarjetaDePublicacion(ev: EventoEditable, lista: ListaDePublicacion?, alToque: () -> Unit) {
+private fun TarjetaDePublicacion(ev: EventoEditable, estado: EstadoCarga<ListaDePublicacion>, alToque: () -> Unit, alReintentar: () -> Unit) {
     val piel = LocalPiel.current
+    val lista = (estado as? EstadoCarga.Listo)?.dato
+    val fallo = estado as? EstadoCarga.Fallo
     val color = when {
+        fallo != null -> piel.aviso
         lista == null -> piel.tintaSuave
         lista.bloqueos > 0 -> piel.peligro
         lista.avisos > 0 -> piel.aviso
@@ -249,7 +260,8 @@ private fun TarjetaDePublicacion(ev: EventoEditable, lista: ListaDePublicacion?,
     }
     Carta {
         Texto(if (ev.esBorrador) "Publicación" else "Revisión del evento", tam = 14.sp, color = piel.tintaSuave)
-        Texto(lista?.resumen ?: "Revisando…", tam = 18.sp, peso = FontWeight.SemiBold, color = color)
+        Texto(lista?.resumen ?: if (fallo != null) "No pude revisar lo que falta" else "Revisando…", tam = 18.sp, peso = FontWeight.SemiBold, color = color)
+        if (fallo != null) Texto(fallo.error.mensaje, tam = 14.sp, color = piel.tintaSuave, modifier = Modifier.padding(top = Esp.Mini))
         if (ev.esBorrador) {
             Texto("Mientras sea borrador, nadie lo ve ni puede comprar.", tam = 14.sp, color = piel.tintaSuave, modifier = Modifier.padding(top = Esp.Mini))
         }
@@ -260,5 +272,6 @@ private fun TarjetaDePublicacion(ev: EventoEditable, lista: ListaDePublicacion?,
             estilo = if (ev.esBorrador) EstiloBoton.Primario else EstiloBoton.Secundario,
             icono = if (ev.esBorrador) Ph.Broadcast else Ph.ShieldCheck,
         )
+        if (fallo != null) BotonBT("Volver a revisar", alReintentar, Modifier.padding(top = Esp.S), estilo = EstiloBoton.Texto)
     }
 }

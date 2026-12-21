@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -28,6 +29,7 @@ import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.BotonBT
+import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.HojaBT
@@ -89,6 +91,9 @@ internal fun MensajesDeAccion(accion: AccionEnHoja, modifier: Modifier = Modifie
 /**
  * La hoja de una gestión: título de 24, quién es (el evento) en gris y el contenido que se desplaza; al final siempre
  * un «Listo». Una hoja = una decisión.
+ *
+ * `conCambios`: la hoja es un formulario y la persona ya cambió algo sin guardar. Cerrarla (el botón de abajo, jalarla, tocar fuera
+ * o «atrás») pregunta antes de tirar lo escrito, en lugar de perderlo en silencio.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,11 +104,36 @@ internal fun HojaDeGestion(
     textoCerrar: String = "Listo",
     /** Una acción que se queda fija abajo, a la vista aunque el contenido se desplace (compartir el estado de cuenta). */
     fija: (@Composable ColumnScope.() -> Unit)? = null,
+    conCambios: Boolean = false,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val piel = LocalPiel.current
-    val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val hayCambios by rememberUpdatedState(conCambios)
+    var preguntando by remember { mutableStateOf(false) }
+    // Cualquier intento de ocultarla (jalar, tocar fuera, «atrás») pasa por aquí: con cambios sin guardar no se oculta, se pregunta.
+    val estado = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { nuevo ->
+            if (nuevo == SheetValue.Hidden && hayCambios) {
+                preguntando = true
+                false
+            } else {
+                true
+            }
+        },
+    )
     val alcance = rememberCoroutineScope()
+    if (preguntando) {
+        ConfirmacionBT(
+            titulo = "¿Descartar los cambios?",
+            mensaje = "Lo que cambiaste aquí todavía no se guarda. Si sales ahora, se pierde.",
+            textoAccion = "Descartar cambios",
+            onConfirmar = { preguntando = false; onCerrar() },
+            onCancelar = { preguntando = false },
+            peligro = true,
+            textoCancelar = "Seguir editando",
+        )
+    }
     HojaBT(onCerrar = onCerrar, estado = estado) {
         Column(Modifier.padding(horizontal = Esp.Margen)) {
             Cifra(titulo, 24.sp, piel.tinta, maxLineas = 2, peso = FontWeight.SemiBold)
@@ -125,7 +155,7 @@ internal fun HojaDeGestion(
         }
         BotonBT(
             textoCerrar,
-            { alcance.launch { estado.hide() }.invokeOnCompletion { onCerrar() } },
+            { if (hayCambios) preguntando = true else alcance.launch { estado.hide() }.invokeOnCompletion { onCerrar() } },
             Modifier.padding(horizontal = Esp.Margen).padding(bottom = Esp.M),
             estilo = EstiloBoton.Secundario,
         )

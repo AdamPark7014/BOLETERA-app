@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -170,13 +171,15 @@ internal fun HojaMetaDeVentas(
     val alcance = rememberCoroutineScope()
     val carga = rememberCarga("meta-$eventoId", 0L, alSinSesion) { ops.meta(eventoId) }
     val accion = rememberAccionEnHoja(alSinSesion, eventoId)
-    HojaDeGestion("Meta de ventas", eventoTitulo, onCerrar) {
+    // Lo tecleado y sin guardar: cerrar la hoja pregunta antes de tirarlo.
+    var sinGuardar by remember { mutableStateOf(false) }
+    HojaDeGestion("Meta de ventas", eventoTitulo, onCerrar, conCambios = sinGuardar) {
         CargaVista(
             carga = carga,
             alReintentar = { alcance.launch { carga.cargar(conIndicador = true) } },
             esqueleto = { Esqueleto(Modifier.fillMaxWidth().height(180.dp), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)) },
         ) { meta ->
-            FormularioDeMeta(meta, vendidos, ingreso, accion) { boletos, dinero ->
+            FormularioDeMeta(meta, vendidos, ingreso, accion, alCambiarSinGuardar = { sinGuardar = it }) { boletos, dinero ->
                 alcance.launch {
                     if (accion.correr("Meta guardada.") { ops.fijarMeta(eventoId, boletos, dinero) }) carga.cargar()
                 }
@@ -191,11 +194,16 @@ private fun FormularioDeMeta(
     vendidos: Int,
     ingreso: Double,
     accion: AccionEnHoja,
+    alCambiarSinGuardar: (Boolean) -> Unit,
     guardar: (Int?, Double?) -> Unit,
 ) {
     val piel = LocalPiel.current
-    var boletos by remember(meta) { mutableStateOf(meta.boletos?.toString().orEmpty()) }
-    var dinero by remember(meta) { mutableStateOf(meta.ingreso?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }.orEmpty()) }
+    val boletosGuardado = meta.boletos?.toString().orEmpty()
+    val dineroGuardado = meta.ingreso?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }.orEmpty()
+    var boletos by remember(meta) { mutableStateOf(boletosGuardado) }
+    var dinero by remember(meta) { mutableStateOf(dineroGuardado) }
+    val sinGuardar = boletos != boletosGuardado || dinero != dineroGuardado
+    SideEffect { alCambiarSinGuardar(sinGuardar) }
     val boletosLeido = leerNumeroDeMeta(boletos)
     val dineroLeido = leerNumeroDeMeta(dinero)
 
