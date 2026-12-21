@@ -18,8 +18,11 @@ export const MODULO_DE_SECCION: Record<string, ModuleIconId> = {
 export const ETIQUETA_BARRA: Record<string, string> = {
   inicio: 'Inicio',
   eventos: 'Eventos',
+  recintos: 'Recintos',
   ordenes: 'Ventas',
   finanzas: 'Dinero',
+  mercadotecnia: 'Promoción',
+  equipo: 'Equipo',
 };
 
 export function moduloDeSeccion(id: string): ModuleIconId {

@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -151,30 +152,28 @@ function Campana({ token, role }: { token: string | null; role: string | null })
   );
 }
 
-/**
- * En teléfono y tablet angosta el menú es una hoja que se abre desde «Más»: cerrada no debe seguir en la página
- * con una veintena de enlaces ocultos (ni para lectores de pantalla ni en el orden de tabulación). Se monta al
- * abrir y, al cerrar, se queda lo que dura la animación de salida. En escritorio es la barra lateral y no se desmonta.
- */
-function useMenuMontado(abierto: boolean): boolean {
-  const [angosto, setAngosto] = useState(false);
-  const [montado, setMontado] = useState(true);
+/** Lee una media query del navegador (falso en el servidor y en el primer pintado; se corrige al montar). */
+function useMedia(consulta: string): boolean {
+  const [coincide, setCoincide] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1100px)');
-    const leer = () => setAngosto(mq.matches);
+    const mq = window.matchMedia(consulta);
+    const leer = () => setCoincide(mq.matches);
     leer();
     mq.addEventListener('change', leer);
     return () => mq.removeEventListener('change', leer);
-  }, []);
-  useEffect(() => {
-    if (!angosto || abierto) {
-      setMontado(true);
-      return;
-    }
-    const t = window.setTimeout(() => setMontado(false), 400);
-    return () => window.clearTimeout(t);
-  }, [angosto, abierto]);
-  return montado || abierto;
+  }, [consulta]);
+  return coincide;
+}
+
+/**
+ * En teléfono y tablet el menú es una hoja que se abre desde la barra de abajo: cerrada no debe seguir en la página
+ * con una veintena de enlaces ocultos (ni para lectores de pantalla ni en el orden de tabulación, ni para quien
+ * cuente los módulos «escondidos»). Se monta al abrir y se quita en el mismo instante en que se cierra (el velo ya
+ * se va igual). En escritorio es la barra lateral y no se desmonta.
+ */
+function useMenuMontado(abierto: boolean): boolean {
+  const angosto = useMedia('(max-width: 1100px)');
+  return abierto || !angosto;
 }
 
 /**
@@ -217,10 +216,12 @@ function useTituloVisible(): boolean {
 export function MarcoV5(p: MarcoV5Props) {
   const tituloVisible = useTituloVisible();
   const menuMontado = useMenuMontado(p.menuOpen);
+  // Tablet y teléfono acostado (721–1100 px): caben todos los módulos en la barra de abajo, cada uno a un toque.
+  const barraAncha = useMedia('(min-width: 721px) and (max-width: 1100px)');
   const { tema, alternar } = useTemaV5();
   const org = useNombreOrganizacion(p.token, p.organizationId);
   const [buscaMovil, setBuscaMovil] = useState(false);
-  const tabs = p.sections.slice(0, 4);
+  const tabs = barraAncha ? p.sections : p.sections.slice(0, 4);
   const masActivo =
     p.menuOpen || (Boolean(p.activeSection) && !tabs.some((g) => g.id === p.activeSection));
 
@@ -498,7 +499,11 @@ export function MarcoV5(p: MarcoV5Props) {
         </div>
 
         {p.sections.length > 0 ? (
-          <nav className={s.tabs} aria-label="Módulos">
+          <nav
+            className={barraAncha ? `${s.tabs} ${s.tabsAncha}` : s.tabs}
+            style={{ '--tabs': tabs.length + 1 } as CSSProperties}
+            aria-label="Módulos"
+          >
             {tabs.map((g) => {
               const on = g.id === p.activeSection && !p.menuOpen;
               return (
@@ -521,7 +526,7 @@ export function MarcoV5(p: MarcoV5Props) {
               onClick={() => p.onMenu(!p.menuOpen)}
             >
               <IconoModulo id="mas" size={30} />
-              <span>Más</span>
+              <span>{barraAncha ? 'Menú' : 'Más'}</span>
             </button>
           </nav>
         ) : null}

@@ -149,6 +149,14 @@
   color: var(--v4-tx-2);
   place-items: center;
   cursor: pointer;
+  &:hover {
+    background: var(--v4-sunk);
+    color: var(--v4-tx);
+  }
+  &:active {
+    background: color-mix(in srgb, var(--v4-sunk) 80%, var(--v4-tx) 12%);
+    transform: scale(0.95);
+  }
 }
 
 .org {
@@ -349,6 +357,13 @@
   &:hover {
     color: var(--v4-tx);
     border-color: var(--v4-tx);
+    background: var(--v4-sunk);
+  }
+  &:active {
+    color: var(--v4-tx);
+    border-color: var(--v4-tx);
+    background: color-mix(in srgb, var(--v4-sunk) 80%, var(--v4-tx) 12%);
+    transform: scale(0.97);
   }
   &:focus-visible {
     outline: 2px solid var(--v4-gold);
@@ -374,6 +389,16 @@
   padding: 0 40px;
   background: var(--v4-bg);
   border-bottom: 1px solid var(--v4-line);
+}
+// Botones de la barra (Exportar, Modo día): el borde ya cambia en el sistema v4; aquí también el fondo, para que se note
+// en los dos temas y en monitores grandes.
+.barra [class*='__secondary'] {
+  &:hover:not(:disabled) {
+    background: var(--v4-sunk);
+  }
+  &:active:not(:disabled) {
+    background: color-mix(in srgb, var(--v4-sunk) 80%, var(--v4-tx) 12%);
+  }
 }
 .titulo {
   display: none;
@@ -510,7 +535,13 @@
   color: var(--v4-tx);
   cursor: pointer;
   &:hover {
-    border-color: var(--v4-line-2);
+    background: var(--v4-sunk);
+    border-color: var(--v4-tx-3);
+  }
+  &:active {
+    background: color-mix(in srgb, var(--v4-sunk) 80%, var(--v4-tx) 12%);
+    border-color: var(--v4-tx-2);
+    transform: scale(0.95);
   }
   &:focus-visible {
     outline: 2px solid var(--v4-gold);
@@ -684,18 +715,17 @@
     width: min(100% - 40px, 1480px);
     padding-bottom: 104px;
   }
-  .soloEscritorio {
-    display: none;
-  }
   .tabs {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    // Cuatro módulos y «Más» en el teléfono; en tablet y teléfono acostado, todos los módulos y «Menú».
+    grid-template-columns: repeat(var(--tabs, 5), 1fr);
     position: fixed;
     z-index: 60;
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 6px max(8px, calc((100% - 560px) / 2)) calc(10px + env(safe-area-inset-bottom));
+    padding: 6px max(8px, calc((100% - var(--tabs-ancho, 560px)) / 2))
+      calc(10px + env(safe-area-inset-bottom));
     background: color-mix(in srgb, var(--v4-card) 94%, transparent);
     backdrop-filter: blur(18px);
     border-top: 1px solid var(--v4-line);
@@ -712,11 +742,23 @@
     font: 600 12px/1.1 var(--v4-f-text);
     color: var(--v4-tx-2);
     cursor: pointer;
+    border-radius: 12px;
+    &:hover {
+      color: var(--v4-tx);
+      background: var(--v4-sunk);
+    }
+    &:active {
+      color: var(--v4-tx);
+      background: color-mix(in srgb, var(--v4-sunk) 80%, var(--v4-tx) 12%);
+      transform: scale(0.96);
+    }
     &:focus-visible {
       outline: 2px solid var(--v4-gold);
       outline-offset: -2px;
-      border-radius: 12px;
     }
+  }
+  .tabsAncha {
+    --tabs-ancho: 820px;
   }
   .tabOn {
     color: var(--v4-tx);
@@ -736,6 +778,9 @@
 }
 
 @media (max-width: 720px) {
+  .soloEscritorio {
+    display: none;
+  }
   .barra {
     height: 60px;
     gap: 10px;
@@ -755,6 +800,14 @@
     background: var(--v4-card);
     color: var(--v4-tx);
     cursor: pointer;
+    &:hover {
+      background: var(--v4-sunk);
+      border-color: var(--v4-tx-3);
+    }
+    &:active {
+      background: color-mix(in srgb, var(--v4-sunk) 80%, var(--v4-tx) 12%);
+      transform: scale(0.95);
+    }
   }
   .cmdk {
     display: none;

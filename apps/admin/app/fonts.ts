@@ -31,6 +31,8 @@ const archivo = Archivo({
   axes: ['wdth'],
   variable: '--font-archivo',
   display: 'swap',
+  // Si la fuente tarda o no llega, el texto cae a una sans del sistema y nunca a la serif del navegador.
+  fallback: ['Arial Narrow', 'Arial', 'sans-serif'],
 });
 
 const script = Pinyon_Script({
@@ -38,6 +40,7 @@ const script = Pinyon_Script({
   weight: '400',
   variable: '--font-script',
   display: 'swap',
+  fallback: ['cursive'],
 });
 
 const mono = Roboto_Mono({
@@ -52,12 +55,15 @@ const geist = Geist({
   subsets: ['latin', 'latin-ext'],
   variable: '--font-geist',
   display: 'swap',
+  // Sin esto, una carga lenta o fallida dejaba la pila sin familia genérica y el navegador pintaba en serif.
+  fallback: ['system-ui', 'Segoe UI', 'Arial', 'sans-serif'],
 });
 
 const geistMono = Geist_Mono({
   subsets: ['latin', 'latin-ext'],
   variable: '--font-geist-mono',
   display: 'swap',
+  fallback: ['ui-monospace', 'Consolas', 'monospace'],
 });
 
 export const blackTicketFontVars = [inter, roboto, archivo, script, mono, geist, geistMono]
