@@ -283,3 +283,7 @@ export type { HeatmapProps } from './components/Heatmap';
 
 export { FunnelChart } from './components/FunnelChart';
 export type { FunnelChartProps, FunnelStage } from './components/FunnelChart';
+
+// ------------------------------------------------------------ sistema v4 (variantes nuevas, alcance propio)
+
+export * from './components/v4';

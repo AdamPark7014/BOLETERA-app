@@ -1,0 +1,129 @@
+.wrap {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 24px;
+  font: 400 13px/1.3 var(--v4-f-text, system-ui);
+  color: var(--v4-tx-3, #6a6a76);
+}
+
+.when {
+  color: var(--v4-tx-3, #6a6a76);
+}
+
+.now {
+  font: 700 17px/1.2 var(--v4-f-display, system-ui);
+  font-stretch: 110%;
+  letter-spacing: -0.02em;
+  color: var(--v4-tx, #0b0b0f);
+}
+
+.prev {
+  color: var(--v4-tx-3, #6a6a76);
+}
+
+.plot {
+  position: relative;
+  width: 100%;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--v4-line, rgba(11, 11, 15, 0.08));
+  stroke-width: 1;
+}
+
+.base {
+  stroke: var(--v4-line-2, rgba(11, 11, 15, 0.14));
+  stroke-width: 1;
+}
+
+.tick {
+  font: 500 12px var(--v4-f-text, system-ui);
+  fill: var(--v4-tx-3, #6a6a76);
+  font-variant-numeric: tabular-nums;
+}
+
+.line {
+  fill: none;
+  stroke: var(--v4-tx, #0b0b0f);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.cmp {
+  fill: none;
+  stroke: var(--v4-tx-4, #9b9ba6);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 5;
+  stroke-linecap: round;
+}
+
+.cursor {
+  stroke: var(--v4-line-2, rgba(11, 11, 15, 0.14));
+  stroke-width: 1;
+}
+
+.dot {
+  fill: var(--v4-card, #fff);
+  stroke: var(--v4-info, #2457c5);
+  stroke-width: 2.5;
+}
+
+.live {
+  animation: ring 2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes ring {
+  50% {
+    r: 7.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live {
+    animation: none;
+  }
+}
+
+.legend {
+  display: flex;
+  gap: 18px;
+  font: 400 13px/1 var(--v4-f-text, system-ui);
+  color: var(--v4-tx-3, #6a6a76);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.keyNow,
+.keyPrev {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--v4-tx, #0b0b0f);
+}
+
+.keyPrev {
+  background: repeating-linear-gradient(90deg, var(--v4-tx-4, #9b9ba6) 0 4px, transparent 4px 7px);
+}
