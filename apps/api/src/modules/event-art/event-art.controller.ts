@@ -62,6 +62,30 @@ export class EventArtController {
     return { artwork };
   }
 
+  @Post('events/artwork/preview')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @ApiBearerAuth()
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Opciones de foto para un evento que aún no existe (pantalla «Crear evento»)',
+  })
+  async preview(
+    @CurrentUser('organizationId') orgId: string,
+    @Body() body?: { title?: string; headliner?: string; category?: string; name?: string }
+  ) {
+    if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
+    const title = typeof body?.title === 'string' ? body.title.trim() : '';
+    if (title.length < 2) throw new BadRequestException('Escribe el título del evento.');
+    const found = await this.art.searchForDraft({
+      title,
+      headliner: typeof body?.headliner === 'string' ? body.headliner : undefined,
+      category: typeof body?.category === 'string' ? body.category : undefined,
+      name: typeof body?.name === 'string' ? body.name : undefined,
+    });
+    return { candidates: found.views, notes: found.notes };
+  }
+
   @Post('events/:id/artwork/search')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @ApiBearerAuth()

@@ -159,6 +159,36 @@ export class EventArtService {
     return { ...result, views: all.map(candidateView) };
   }
 
+  /**
+   * Opciones de foto para un evento que todavía no existe (la pantalla «Crear evento»): busca con el título, el
+   * artista principal y la categoría del borrador. No guarda nada; deja las candidatas 30 minutos para aplicarlas
+   * después con `apply` sobre el evento ya creado.
+   */
+  async searchForDraft(input: {
+    title: string;
+    headliner?: string;
+    category?: string;
+    name?: string;
+  }): Promise<ArtSearchResult & { views: ArtCandidateView[] }> {
+    const headliner = input.headliner?.trim().slice(0, 80);
+    const draft = {
+      id: 'borrador',
+      title: input.title.trim().slice(0, 160),
+      startsAt: new Date(),
+      timezone: MEXICO,
+      category: (input.category ?? 'OTHER') as EventRow['category'],
+      image: null,
+      metadata: null,
+      artwork: null,
+      venue: null,
+      artists: headliner ? [{ role: 'HEADLINER', artist: { name: headliner } }] : [],
+    } as unknown as EventRow;
+    const result = await this.findCandidates(draft, input.name);
+    const all = [...(result.auto ? [result.auto] : []), ...result.offered];
+    for (const c of all) this.candidates.set(c.id, c);
+    return { ...result, views: all.map(candidateView) };
+  }
+
   private async findCandidates(event: EventRow, typedName?: string): Promise<ArtSearchResult> {
     const headliner = event.artists.find((a) => a.role === 'HEADLINER')?.artist.name;
     const kind = subjectKindOf(event.category);
