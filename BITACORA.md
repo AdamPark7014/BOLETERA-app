@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 21:20 (México) · claude-code (coordinación) · El QR es de quien tiene el boleto, compra en teléfono, panel de dinero y Docker de vuelta
+
+- **Seguridad** (`d1d9a820`): `GET /access/tickets/:id/qr` decidía el titular por la ORDEN. Quien ya había transferido o revendido un boleto seguía sacando un QR válido, y quien lo recibió tenía 403. Ahora manda `ticket.buyerEmail`; `/orders/mine` marca `transferred: true` y ya no manda el código. Comprobado en local con `qa_tk_11`: quien lo regaló 403, quien lo recibió 200. **Producción (`4052255e`) todavía tiene la falla**; publicarlo espera el OK de Adam.
+- **API:** transferencias y pagos sin Redis responden bien (`7617059d`); la sala de espera caída da 503, no «este evento no tiene fila» (`ac9562dd`); cada liquidación conserva su moneda y el CSV del promotor sale con un solo BOM (`6523dae3`).
+- **Tienda:** compra en teléfono (`4fb80031`), páginas de error, membresías y reventa (`c00e7e76`), boletos recibidos con su QR en `/boletos/[id]` y avisos de venta en Mi cuenta (`124f7368`).
+- **Panel** (`35911ad2`): tablero, órdenes, reembolsos, liquidaciones, CFDI y reportes. Cifras iguales a SQL al centavo. FINANCE sigue sin abrir órdenes: lo decide Adam.
+- **Apps:** `332f82e8` y `c223e068` arreglan el color suelto y el import que tenían la CI y Android en rojo. CI en verde en `5f4f6abb` (las corridas de después seguían en curso a esta hora).
+- **Docker** se cayó a las 20:38 por falta de memoria; levantado con `docker-destrabar.ps1` desde una terminal real. `bt-redis-demo` responde. API local en `35911ad2`.
+- **En curso:** cobros de punta a punta, segunda vuelta de las dos apps y sus capturas. Después: eventos y equipo del panel, y capataz final.
+
 ## 20-12-2026, 21:10 (México) · claude-code (agente «Android operación») · Segunda ronda: lo que mostraron las primeras capturas reales de Android y la lista de iPhone
 
 Encargo del coordinador (revisar `ios-ronda1\LISTA.md` y las capturas `android-ronda1\r0`, tomadas con `cc867f95`, antes de mis commits). Corridas `android-build.yml`: 50715141097 (`a61d3460`) VERDE; las de `332f82e8` y `1b341d4e` (50717925126, 50718234001) fallaron por choques de nombres de la ola «comprador» (`textoONulo` en `MisMembresias.kt` contra `data/RecintosModelo.kt`, `fechaConAnio` en `Abonos.kt`), no por estos cambios; `14ab914d` y `5321686e` esperan una corrida con el tronco compilando.
