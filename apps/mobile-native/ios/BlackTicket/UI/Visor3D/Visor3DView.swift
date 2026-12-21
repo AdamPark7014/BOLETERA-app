@@ -37,6 +37,10 @@ final class ControlVisor3D: ObservableObject {
     @Published private(set) var capa: CapaVisor3D = .zonas
     /// Sube con cada «reintentar»: la vista web se arma de nuevo.
     @Published private(set) var generacion = 0
+    /// El lienzo ya tiene píxeles con luz (lo mide la página). `listo` solo dice que el lienzo existe: sin esto puede haber un negro.
+    @Published private(set) var hayPrimerCuadro = false
+    /// La vista web está oculta (otra pantalla encima, app en segundo plano): los tiempos de espera no corren.
+    fileprivate(set) var estaOculto = false
 
     fileprivate weak var vista: WKWebView?
     fileprivate var jsonPendiente: String?
@@ -82,12 +86,33 @@ final class ControlVisor3D: ObservableObject {
 
     /// Arma otra vez el visor (tras un fallo).
     func reintentar() {
+        DiagnosticoVisor3D.compartido.anotar("[app] se arma el visor otra vez (generación \(generacion + 1))")
         puenteListo = false
         cargaEnviada = false
         cola.removeAll()
         vista = nil
+        hayPrimerCuadro = false
         fase = .cargando
         generacion += 1
+    }
+
+    /// El visor no sirve en este teléfono (la página lo dijo o pasó el tiempo sin que se viera nada): cae al respaldo o al plano.
+    func caer(_ codigo: String, _ mensaje: String) {
+        DiagnosticoVisor3D.compartido.anotar("[app] el visor cae: \(codigo) · \(mensaje)")
+        fase = .fallo(codigo: codigo, mensaje: mensaje)
+    }
+
+    /// Una captura de lo que la vista web enseña, medida: dice si lo que ve la persona es un rectángulo negro. Solo deja un renglón en
+    /// el diagnóstico (la decisión de caer la toma la página, que mide el búfer de WebGL).
+    func medirPantalla(_ etiqueta: String) {
+        guard let vista else { return }
+        vista.takeSnapshot(with: nil) { imagen, error in
+            if let imagen, let m = MedidaDeImagen.de(imagen: imagen) {
+                DiagnosticoVisor3D.compartido.anotar("[app] captura \(etiqueta): \(m.texto)\(m.esNegroOLiso ? " · NEGRO O LISO" : "")")
+            } else {
+                DiagnosticoVisor3D.compartido.anotar("[app] captura \(etiqueta): no se pudo (\(error?.localizedDescription ?? "sin imagen"))")
+            }
+        }
     }
 
     // MARK: Interno
@@ -102,7 +127,15 @@ final class ControlVisor3D: ObservableObject {
 
     private func enviarCarga() {
         guard let vista, let json = jsonPendiente else { return }
-        vista.callAsyncJavaScript(PuenteVisor3D.jsCargar, arguments: ["json": json], in: nil, in: .page) { _ in }
+        vista.callAsyncJavaScript(PuenteVisor3D.jsCargar, arguments: ["json": json], in: nil, in: .page) { resultado in
+            // Antes el resultado se tiraba: si `window.btVisor` no existía (el script no cargó) nadie se enteraba.
+            if case let .failure(error) = resultado {
+                DispatchQueue.main.async {
+                    DiagnosticoVisor3D.compartido.anotar("[app] cargar el recinto en la página falló: \(error.localizedDescription)")
+                }
+            }
+        }
+        DiagnosticoVisor3D.compartido.anotar("[app] recinto enviado a la página (\(json.utf8.count / 1024) KB)")
         cargaEnviada = true
         let pendientes = cola
         cola.removeAll()
@@ -117,29 +150,38 @@ final class ControlVisor3D: ObservableObject {
         }
     }
 
-    fileprivate func recibir(_ evento: EventoVisor3D) {
+    func recibir(_ evento: EventoVisor3D) {
         switch evento {
         case .puente:
             puenteListo = true
             if jsonPendiente != nil { enviarCarga() }
-        case let .listo(_, _, calidad, _):
+        case let .listo(asientos, zonas, calidad, ms):
             self.calidad = calidad
             fase = .listo
+            DiagnosticoVisor3D.compartido.anotar("[app] la página avisó listo: \(asientos) asientos, \(zonas) zonas, calidad \(calidad.rawValue), \(ms) ms")
         case let .modo(modo, asientoId):
             self.modo = modo
             self.asientoId = asientoId
         case let .calidad(calidad, _):
             self.calidad = calidad
         case let .error(codigo, mensaje):
+            DiagnosticoVisor3D.compartido.anotar("[página] error \(codigo): \(mensaje)")
             if PuenteVisor3D.tiraElVisor(codigo: codigo) { fase = .fallo(codigo: codigo, mensaje: mensaje) }
         case let .sinWebGL(motivo):
+            DiagnosticoVisor3D.compartido.anotar("[página] sin WebGL: \(motivo)")
             fase = .fallo(codigo: "sin-webgl", mensaje: motivo)
+        case let .diagnostico(texto):
+            DiagnosticoVisor3D.compartido.anotar("[página] \(texto)")
+        case let .primerCuadro(ms, detalle):
+            hayPrimerCuadro = true
+            DiagnosticoVisor3D.compartido.anotar("[página] primer cuadro con imagen a los \(ms) ms · \(detalle)")
         case .asientoTocado, .zonaTocada:
             break
         }
     }
 
     fileprivate func fallo(_ codigo: String, _ mensaje: String) {
+        DiagnosticoVisor3D.compartido.anotar("[app] fallo del visor: \(codigo) · \(mensaje) (fase \(fase))")
         if fase != .listo || codigo == "proceso-perdido" { fase = .fallo(codigo: codigo, mensaje: mensaje) }
     }
 
@@ -173,6 +215,9 @@ struct Visor3D: View {
     /// En «Desde tu asiento»: el id del asiento vecino en la misma fila (`paso` = −1 anterior, +1 siguiente), o `nil` si ya
     /// no hay. Con él, la barra del visor ofrece «Asiento anterior» y «Asiento siguiente».
     var vecinoDeAsiento: ((_ actual: String, _ paso: Int) -> String?)? = nil
+    /// Si no es `nil`, la pantalla dueña se encarga del fallo: cuando el 3D no abre o se ve en negro, este se llama (con el código y el
+    /// mensaje del fallo) y ella pasa sola al plano con un aviso; el visor no pinta su propio respaldo.
+    var alFallar: ((_ codigo: String, _ mensaje: String) -> Void)? = nil
 
     @Environment(\.piel) private var piel
     @Environment(\.scenePhase) private var escena
@@ -209,6 +254,9 @@ struct Visor3D: View {
         .background(BtFondoEscena.color)
         .clipped()
         .onAppear { explorando = (gestos == .siempre) }
+        .onChange(of: control.fase) { _, nueva in
+            if case let .fallo(codigo, mensaje) = nueva { alFallar?(codigo, mensaje) }
+        }
         .onChange(of: gestos) { _, nuevo in explorando = (nuevo == .siempre) }
         .task(id: TareaCarga(datos: datos.claveCarga, generacion: control.generacion)) {
             control.fijarCapaYCalidad(de: datos)
@@ -226,6 +274,24 @@ struct Visor3D: View {
             if control.fase == .cargando, !control.haEnviadoCarga { control.fallo("sin-puente", "La página del visor no respondió.") }
             try? await Task.sleep(nanoseconds: 15_000_000_000)
             if control.fase == .cargando, control.haEnviadoCarga { control.fallo("tiempo", "El visor 3D tardó demasiado en abrir.") }
+        }
+        .task(id: control.generacion) {
+            // «Listo» solo dice que el lienzo existe. La escena tiene que MOSTRAR algo: la página mide el búfer de WebGL y avisa
+            // `primerCuadro`; si pasan 20 s con la vista a la vista y no llegó (ni la página dio su propio veredicto), se cae al plano.
+            // El tiempo solo corre con la vista visible: una app en segundo plano o una pantalla encima no es un 3D lento.
+            var activos = 0
+            while activos < 20 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { return }
+                if control.hayPrimerCuadro { return }
+                if case .fallo = control.fase { return }
+                guard control.fase == .listo, !control.estaOculto else { continue }
+                activos += 1
+                if activos == 4 || activos == 12 { control.medirPantalla("a los \(activos) s de listo") }
+            }
+            if control.fase == .listo, !control.hayPrimerCuadro {
+                control.caer("sin-primer-cuadro", "El 3D avisó listo pero no mostró nada en 20 s.")
+            }
         }
         // Los asientos elegidos cambian a cada toque: se mandan aparte, sin reiniciar la escena.
         .onChange(of: datos.seleccion) { _, ids in control.fijarSeleccion(ids) }
@@ -262,7 +328,10 @@ struct Visor3D: View {
             case .listo:
                 EmptyView()
             case let .fallo(codigo, _):
-                RespaldoVisor3D(codigo: codigo, alVerPlano: salidaAlPlano, alReintentar: { control.reintentar() })
+                // Con `alFallar` la pantalla dueña pasa sola al plano: aquí no se deja un respaldo que parpadee antes de irse.
+                if alFallar == nil {
+                    RespaldoVisor3D(codigo: codigo, alVerPlano: salidaAlPlano, alReintentar: { control.reintentar() })
+                }
             }
 
             if control.fase == .listo, !explorando {
@@ -339,6 +408,7 @@ private struct Visor3DWebView: UIViewRepresentable {
     func updateUIView(_ vista: WKWebView, context: Context) {
         context.coordinator.alEvento = alEvento
         vista.isHidden = oculto
+        control.estaOculto = oculto
         vista.scrollView.panGestureRecognizer.isEnabled = false
         vista.isUserInteractionEnabled = capturarGestos
     }
@@ -401,17 +471,25 @@ private struct Visor3DWebView: UIViewRepresentable {
             decisionHandler(url.isFileURL && ArchivosVisor3D.permite(ruta: url.path) ? .allow : .cancel)
         }
 
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            let marco = webView.bounds.size
+            DiagnosticoVisor3D.compartido.anotar("[app] la página cargó; la vista web mide \(Int(marco.width))x\(Int(marco.height)) pt, oculta: \(webView.isHidden)")
+        }
+
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            DiagnosticoVisor3D.compartido.anotar("[app] el proceso de WebKit terminó")
             let mensaje = "El sistema cerró el visor para liberar memoria."
             alFallo("proceso-perdido", mensaje)
             alEvento(.error(codigo: "proceso-perdido", mensaje: mensaje))
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            DiagnosticoVisor3D.compartido.anotar("[app] la navegación falló: \(error.localizedDescription)")
             alFallo("sin-puente", "La página del visor no abrió.")
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            DiagnosticoVisor3D.compartido.anotar("[app] la página no pudo empezar a cargar: \(error.localizedDescription)")
             alFallo("sin-puente", "La página del visor no abrió.")
         }
     }

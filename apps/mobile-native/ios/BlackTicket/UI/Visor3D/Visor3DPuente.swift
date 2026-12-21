@@ -179,6 +179,10 @@ enum EventoVisor3D: Equatable {
     case error(codigo: String, mensaje: String)
     /// Este teléfono no ofrece WebGL: la app debe caer al plano 2D.
     case sinWebGL(motivo: String)
+    /// Un renglón de lo que midió el diagnóstico de la página (contexto, tamaño del lienzo, dibujos, píxeles…).
+    case diagnostico(texto: String)
+    /// El lienzo ya tiene píxeles con luz: se ve algo de verdad (`listo` solo dice que el lienzo existe).
+    case primerCuadro(ms: Int, detalle: String)
 }
 
 enum PuenteVisor3D {
@@ -186,9 +190,26 @@ enum PuenteVisor3D {
     static let nombreNativo = "btNativo"
 
     /// Errores tras los cuales el visor ya no sirve en este teléfono y conviene caer al plano.
-    private static let erroresQueTiranElVisor: Set<String> = ["contexto-perdido", "tiempo", "render", "datos", "json", "proceso-perdido"]
+    /// Los últimos cinco son del diagnóstico de la página: el lienzo existe pero no hay con qué verlo (no se creó el contexto, mide 0 px,
+    /// no dibuja nada o dibuja en negro). Antes de ellos la persona veía un rectángulo negro.
+    private static let erroresQueTiranElVisor: Set<String> = [
+        "contexto-perdido", "tiempo", "render", "datos", "json", "proceso-perdido",
+        "contexto-no-creado", "lienzo-cero", "sin-dibujo", "lienzo-vacio", "sin-primer-cuadro",
+    ]
 
     static func tiraElVisor(codigo: String) -> Bool { erroresQueTiranElVisor.contains(codigo) }
+
+    /// Lo que se le dice a la persona cuando el 3D no abre y la ficha le deja el plano. Sin tecnicismos y sin culparla.
+    static func avisoAlCaer(codigo: String) -> String {
+        switch codigo {
+        case "sin-webgl":
+            return "Este teléfono no puede dibujar el recinto en 3D. Usa el plano."
+        case "proceso-perdido", "contexto-perdido":
+            return "El teléfono cerró el 3D para liberar memoria. Usa el plano o toca 3D para intentarlo otra vez."
+        default:
+            return "El 3D no se dibujó bien en este teléfono. Usa el plano o toca 3D para intentarlo otra vez."
+        }
+    }
 
     // MARK: Textos de JS
 
@@ -271,6 +292,11 @@ enum PuenteVisor3D {
             return .error(codigo: codigo.isEmpty ? "desconocido" : codigo, mensaje: cadena(o, "mensaje"))
         case "sinWebGL":
             return .sinWebGL(motivo: cadena(o, "motivo"))
+        case "diagnostico":
+            let texto = cadena(o, "texto")
+            return texto.isEmpty ? nil : .diagnostico(texto: texto)
+        case "primerCuadro":
+            return .primerCuadro(ms: entero(o, "ms"), detalle: cadena(o, "detalle"))
         default:
             return nil
         }

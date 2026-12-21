@@ -6,6 +6,8 @@
  * que pasa vuelve a la app como eventos (ver `nativo.ts` y `tipos.ts`). Sin red: ni fuentes, ni mapas de entorno, ni
  * texturas se descargan; la letra de los rótulos (troika) va incrustada.
  */
+// El diagnóstico va primero: envuelve `getContext` y el dibujo antes de que three.js los use.
+import './diagnostico';
 import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Venue3DViewer } from '@boletera/venue-3d';
@@ -216,8 +218,15 @@ class Frontera extends Component<{ children: ReactNode }, { fallo: boolean }> {
   }
 }
 
+/**
+ * El alto con el que se arma el lienzo. La raíz va fija a la ventana (`position: fixed; inset: 0`), así que su alto ES el visible;
+ * se prefiere a `visualViewport`/`innerHeight`, que en un WKWebView recién creado pueden decir 0 y no avisar al cambiar (el lienzo
+ * se quedaba de 0 px: negro). Si todo dice 0 se espera a que la raíz tenga medida (`ResizeObserver`).
+ */
 function alto(): number {
-  return Math.round(window.visualViewport?.height ?? window.innerHeight);
+  const raiz = document.getElementById('raiz')?.clientHeight ?? 0;
+  const ventana = window.visualViewport?.height ?? window.innerHeight;
+  return Math.round(raiz > 0 ? raiz : ventana);
 }
 
 function useAlto(): number {
@@ -225,9 +234,13 @@ function useAlto(): number {
     (f) => {
       window.addEventListener('resize', f);
       window.visualViewport?.addEventListener('resize', f);
+      const raiz = document.getElementById('raiz');
+      const observador = typeof ResizeObserver === 'function' && raiz ? new ResizeObserver(f) : null;
+      if (raiz) observador?.observe(raiz);
       return () => {
         window.removeEventListener('resize', f);
         window.visualViewport?.removeEventListener('resize', f);
+        observador?.disconnect();
       };
     },
     alto,

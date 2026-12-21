@@ -59,6 +59,8 @@ struct Visor3DDemoView: View {
         case let .error(codigo, mensaje): return "Error \(codigo): \(mensaje)"
         case let .sinWebGL(motivo): return "Sin WebGL: \(motivo)"
         case let .puente(version): return "Puente \(version)"
+        case let .diagnostico(texto): return "Diagnóstico: \(texto)"
+        case let .primerCuadro(ms, _): return "Primer cuadro con imagen a los \(ms) ms"
         }
     }
 

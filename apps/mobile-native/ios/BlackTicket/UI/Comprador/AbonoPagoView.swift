@@ -135,15 +135,19 @@ struct AbonoPagoView: View {
                         paginaBanco = ReventaPaginaPago(url: url)
                     }
                 }
+                // Solo pruebas: en lo que se publica (Release) este botón no existe, aunque el API diga `demo`.
+                #if DEBUG
                 if compra.demo {
-                    BotonSecundario(titulo: "Simular pago (demo)", icono: "wand.and.stars") {
+                    BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2") {
                         Task { await modelo.simularPago(api: sesion.comprador) }
                     }
+                    .accessibilityIdentifier("abono.simular-pago")
                     .disabled(pago.simulando)
                     .overlay(alignment: .trailing) {
                         if pago.simulando { ProgressView().padding(.trailing, Esp.m) }
                     }
                 }
+                #endif
                 BotonTexto(titulo: "Revisar si ya se pagó") {
                     Task { await modelo.refrescarPago(api: sesion.comprador, publicId: publicId) }
                 }

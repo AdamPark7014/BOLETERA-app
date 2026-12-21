@@ -32,6 +32,8 @@ final class Vista3DDeFicha {
     private(set) var prefierePlano = false
     /// La pantalla completa del mapa está abierta: la ficha suelta su visor (dos escenas 3D a la vez no caben en el teléfono).
     private(set) var enPantallaCompleta = false
+    /// El 3D no abrió o se veía en negro y la ficha pasó sola al plano: esto es lo que se le dice a la persona (hasta que vuelva a tocar «3D»).
+    private(set) var avisoDeFallo: String?
 
     @ObservationIgnored private var abiertoSolo = false
     @ObservationIgnored private var eventoCrudo: Data?
@@ -49,6 +51,7 @@ final class Vista3DDeFicha {
             noDisponible = false
             prefierePlano = false
             abiertoSolo = false
+            avisoDeFallo = nil
         }
         self.eventId = eventId
         eventoCrudo = datos
@@ -65,6 +68,8 @@ final class Vista3DDeFicha {
         activa = true
         cargando = true
         datos = nil
+        avisoDeFallo = nil
+        DiagnosticoVisor3D.compartido.reiniciar()
         control = ControlVisor3D()
         tarea = Task { [weak self] in
             // Los asientos vendidos y apartados: si no llegan, el 3D abre igual (el apartado rechaza lo que ya no esté libre).
@@ -115,6 +120,17 @@ final class Vista3DDeFicha {
     func retirar() {
         cerrar()
         noDisponible = true
+    }
+
+    /// El 3D no abrió (sin WebGL, sin memoria, tardó) o abrió y se ve en negro: NUNCA se deja un rectángulo negro ni un respaldo a medias.
+    /// La ficha pasa sola al plano y dice por qué, con palabras de persona. Sin WebGL ya no se ofrece «3D»; con lo demás se puede reintentar.
+    func caerAlPlano(codigo: String) {
+        let aviso: String = PuenteVisor3D.avisoAlCaer(codigo: codigo)
+        DiagnosticoVisor3D.compartido.anotar("[app] la ficha pasa al plano: \(codigo)")
+        cerrar()
+        prefierePlano = true
+        if codigo == "sin-webgl" { noDisponible = true }
+        avisoDeFallo = aviso
     }
 
     /// Vuelve al plano 2D.
@@ -372,6 +388,7 @@ struct Mapa3DDeFicha: View {
                         gestos: alto == nil ? .siempre : .tocarParaExplorar,
                         pausado: !visible,
                         alSalirAlPlano: { vista.elegirPlano() },
+                        alFallar: { (codigo: String, _: String) in vista.caerAlPlano(codigo: codigo) },
                         vecinoDeAsiento: { (actual: String, paso: Int) -> String? in modelo.vecinoDeAsiento(actual, paso: paso) }
                     )
                 } else {

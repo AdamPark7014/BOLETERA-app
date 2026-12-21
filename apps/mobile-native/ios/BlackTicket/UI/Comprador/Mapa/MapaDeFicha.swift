@@ -44,6 +44,11 @@ struct MapaDeFicha: View {
         // Con la fila arriba, el mapa (plano o 3D) cede su alto: el bloque entero mide lo mismo que sin ella.
         let altoDelMapa: CGFloat? = conVista3D ? alto.map { (a: CGFloat) -> CGFloat in max(a - altoFilaVista, 120) } : alto
         VStack(spacing: 0) {
+            // El 3D no abrió o se veía en negro y la ficha pasó sola al plano: se dice por qué, sin tecnicismos.
+            if let aviso = modelo.vista3D.avisoDeFallo {
+                BannerAviso(texto: aviso, tipo: .aviso)
+                    .padding(.bottom, Esp.s)
+            }
             if conVista3D {
                 FilaVistaMapa(
                     en3D: en3D,
@@ -71,6 +76,8 @@ struct MapaDeFicha: View {
             guard conVista3D else { return }
             modelo.abrir3DPorOmision(api: sesion.comprador, oscuro: piel.oscura)
         }
+        // Lo que midió el visor, para las capturas de CI (solo DEBUG, invisible).
+        .overlay(alignment: .topLeading) { DiagnosticoVisor3DOculto() }
     }
 
     private func plano(alto: CGFloat?) -> some View {

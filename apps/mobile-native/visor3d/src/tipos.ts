@@ -65,6 +65,10 @@ export type EventoVisor =
   | { tipo: 'modo'; modo: Modo; asientoId: string | null }
   | { tipo: 'calidad'; calidad: Calidad; motivo: 'automatica' | 'app' }
   | { tipo: 'error'; codigo: string; mensaje: string }
-  | { tipo: 'sinWebGL'; motivo: string };
+  | { tipo: 'sinWebGL'; motivo: string }
+  /** Un renglón de lo que midió el diagnóstico (contexto, tamaño del lienzo, dibujos, píxeles…). Ver `diagnostico.ts`. */
+  | { tipo: 'diagnostico'; texto: string }
+  /** El lienzo tiene píxeles con luz por primera vez: ya se ve algo (a diferencia de `listo`, que solo dice que hay lienzo). */
+  | { tipo: 'primerCuadro'; ms: number; detalle: string };
 
 export const VERSION_PUENTE = '1.0.0';
