@@ -97,16 +97,25 @@ export function subtitleOf(info: Pick<PosterInfo, 'title' | 'headliner'>): strin
   return strip(title);
 }
 
+/** El renglón de abajo no repite el nombre ni dice lo mismo que el rótulo («Daniel Rodríguez en concierto»). */
+function redundantSubtitle(subtitle: string, headline: string, kicker: string): boolean {
+  const s = normalizeName(subtitle);
+  if (!s) return true;
+  if (s === normalizeName(headline) || s === normalizeName(kicker)) return true;
+  return ['concierto', 'en concierto', 'en vivo', 'live'].includes(s);
+}
+
 export function posterTexts(info: PosterInfo): PosterTexts {
   const headline = cleanSubjectName(info.headliner || info.title.split(/\s[·|–—-]\s|:\s/)[0]);
   const subtitle = subtitleOf({ title: info.title, headliner: headline });
   const { day, time } = posterDate(info.startsAt, info.timeZone);
   const support = (info.support ?? []).filter(Boolean).slice(0, 3);
   const place = [info.venueName, info.city].filter(Boolean).join(' · ').toUpperCase();
+  const kicker = KICKER[info.category ?? ''] ?? 'EN VIVO';
   return {
-    kicker: KICKER[info.category ?? ''] ?? 'EN VIVO',
+    kicker,
     headline: headline.toUpperCase(),
-    subtitle: normalizeName(subtitle) === normalizeName(headline) ? '' : subtitle.toUpperCase(),
+    subtitle: redundantSubtitle(subtitle, headline, kicker) ? '' : subtitle.toUpperCase(),
     guests: support.length ? `con ${support.join(', ')}` : '',
     date: day,
     time: `${time} H`,

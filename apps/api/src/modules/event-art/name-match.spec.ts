@@ -42,8 +42,18 @@ describe('coincidencia de nombres (un homónimo no entra solo)', () => {
       })
     ).toEqual(['Daniel Boaventura', 'Daniel Boaventura · En Casa Tour']);
     expect(searchNamesFor({ title: 'Pumas vs América: Clásico Capitalino' })).toEqual([
+      'Pumas',
+      'América',
       'Pumas vs América',
       'Pumas vs América: Clásico Capitalino',
     ]);
+  });
+
+  it('un partido se busca por cada equipo, el local primero', () => {
+    expect(searchNamesFor({ title: 'Club América vs Pumas UNAM' }).slice(0, 2)).toEqual([
+      'Club América',
+      'Pumas UNAM',
+    ]);
+    expect(searchNamesFor({ title: 'Tigres contra Rayados · Clásico Regio' })[0]).toBe('Tigres');
   });
 });

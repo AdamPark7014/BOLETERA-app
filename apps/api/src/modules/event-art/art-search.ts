@@ -7,7 +7,7 @@
  * sin homónimos; todo lo dudoso se ofrece y el promotor decide con un toque.
  */
 import { Logger } from '@nestjs/common';
-import { isConfident } from './name-match';
+import { isConfident, normalizeName } from './name-match';
 import { HttpStatusError, safeGetJson } from './safe-fetch';
 import { TtlCache } from './ttl-cache';
 import { CommonsSource } from './sources/commons.source';
@@ -143,6 +143,12 @@ export class ArtSearch {
       }
     });
     all.sort((a, b) => SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source]);
+    // Una portada de disco no dice de quién es: si otra fuente avisa que ese nombre lo comparten varios
+    // artistas, la portada tampoco se aplica sola (Daniel Rodríguez: Deezer tenía tres y la del disco era de otro).
+    const shared = new Set(all.filter((c) => c.ambiguous).map((c) => normalizeName(c.matchedName)));
+    for (const c of all) {
+      if (c.source === 'itunes' && shared.has(normalizeName(c.matchedName))) c.ambiguous = true;
+    }
     const auto = all.find((c) => isConfident(c.verdict) && !c.ambiguous) ?? null;
     const offered = all.filter((c) => c !== auto).slice(0, 8);
     return { auto, offered, notes };

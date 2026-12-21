@@ -478,6 +478,8 @@ model Event {
   description String?
   image       String?
   bannerImage String?
+  /// Juego de arte (JSON, aditivo): formatos por dispositivo, punto focal, paleta y crédito. Contrato: docs/ARTE-DEL-EVENTO.md.
+  artwork     Json?
 
   // Event Classification
   category EventCategory @default(MUSIC) // MUSIC, SPORTS, THEATER, COMEDY, etc.
@@ -972,6 +974,8 @@ model Artist {
   slug           String       @unique
   bio            String?
   image          String?
+  /// Juego de arte del artista (mismo contrato que Event.artwork, sin versiones con título).
+  artwork        Json?
   genre          String?
   website        String?
   instagram      String?

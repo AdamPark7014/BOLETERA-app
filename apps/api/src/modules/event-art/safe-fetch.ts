@@ -16,6 +16,8 @@ export const ART_HOSTS: RegExp[] = [
   /^www\.wikidata\.org$/,
   /^commons\.wikimedia\.org$/,
   /^upload\.wikimedia\.org$/,
+  // Miniaturas que Commons genera de los SVG y de las fotos enormes.
+  /^thumb\.wikimedia\.org$/,
 ];
 
 export const ART_USER_AGENT = 'BlackTicketArt/1.0 (plataforma de boletos; busca arte de eventos)';

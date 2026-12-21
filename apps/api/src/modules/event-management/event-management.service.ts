@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   Logger,
   BadRequestException,
   ConflictException,
@@ -20,6 +21,7 @@ import {
 } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { SaleWindowService } from './sale-window.service';
+import { EventArtService } from '../event-art/event-art.service';
 import { SalePhaseQuotaService, type PhaseQuotaUsage } from './sale-phase-quota.service';
 import { resolvePhaseStatus, withResolvedStatus } from './sale-phase-status';
 import { storedRule, storedTemplate } from './event-series.service';
@@ -65,7 +67,9 @@ export class EventManagementService {
   constructor(
     private prisma: PrismaService,
     private saleWindow: SaleWindowService,
-    private phaseQuota: SalePhaseQuotaService
+    private phaseQuota: SalePhaseQuotaService,
+    // Arte automático en segundo plano; opcional para no tocar las pruebas que arman el servicio a mano.
+    @Optional() private art?: EventArtService
   ) {}
 
   private slugify(text: string) {
@@ -197,6 +201,7 @@ export class EventManagementService {
     });
 
     this.logger.log(`Event created: ${event.id} (${event.title})`);
+    this.art?.queueEvent(orgId, event.id);
     return event;
   }
 
@@ -1223,11 +1228,21 @@ export class EventManagementService {
     if (patch.transferAllowed !== undefined) data.transferAllowed = patch.transferAllowed;
     if (patch.refundable !== undefined) data.refundable = patch.refundable;
 
-    return this.prisma.event.update({
+    const updated = await this.prisma.event.update({
       where: { id: eventId },
       data,
       include: { venue: true, offers: true, salePhases: true },
     });
+    // El cartel lleva título, fecha y recinto: si cambiaron, se rehace en segundo plano.
+    if (
+      patch.title !== undefined ||
+      patch.category !== undefined ||
+      patch.venueId !== undefined ||
+      patch.startDate !== undefined
+    ) {
+      this.art?.queueEvent(orgId, eventId);
+    }
+    return updated;
   }
 
   /**

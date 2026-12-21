@@ -3,10 +3,12 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { EventArtistRole, EventStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
+import { EventArtService } from '../event-art/event-art.service';
 import { FREE_CAST_KINDS, castKey } from '../../common/event-dates';
 
 type ArtistInput = {
@@ -94,7 +96,9 @@ function readRole(value: unknown): EventArtistRole {
 export class ArtistsService {
   constructor(
     private prisma: PrismaService,
-    private audit: AuditService
+    private audit: AuditService,
+    // Arte automático en segundo plano; opcional para no tocar las pruebas que arman el servicio a mano.
+    @Optional() private art?: EventArtService
   ) {}
 
   private requireOrg(orgId: string) {
@@ -142,6 +146,7 @@ export class ArtistsService {
         userId: actorId,
         metadata: { name: created.name, slug },
       });
+      this.art?.queueArtist(orgId, created.id);
       return created;
     } catch (e) {
       throw this.duplicate(e) ?? e;
@@ -164,6 +169,7 @@ export class ArtistsService {
         userId: actorId,
         metadata: { patch: data } as Record<string, unknown>,
       });
+      if (data.name !== undefined && data.name !== current.name) this.refreshArt(orgId, id);
       return updated;
     } catch (e) {
       throw this.duplicate(e) ?? e;
@@ -243,7 +249,23 @@ export class ArtistsService {
       userId: actorId,
       metadata: { artists: rows.map((r) => ({ artistId: r.artistId, role: r.role })) },
     });
+    // Cambió el cartel del evento: su arte busca al estelar nuevo.
+    this.art?.queueEvent(orgId, eventId);
     return this.eventArtists(eventId, orgId);
+  }
+
+  /** El artista cambió de nombre: su arte y el de sus próximos eventos se vuelven a buscar (en segundo plano). */
+  private refreshArt(orgId: string, artistId: string) {
+    if (!this.art) return;
+    this.art.queueArtist(orgId, artistId);
+    void this.prisma.eventArtist
+      .findMany({
+        where: { artistId, event: { organizationId: orgId, startsAt: { gte: new Date() } } },
+        select: { eventId: true },
+        take: 30,
+      })
+      .then((rows) => rows.forEach((r) => this.art?.queueEvent(orgId, r.eventId)))
+      .catch(() => undefined);
   }
 
   private async ownedEvent(eventId: string, orgId: string) {

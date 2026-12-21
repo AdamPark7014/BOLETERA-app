@@ -56,4 +56,17 @@ describe('art-copy', () => {
     expect(t.place).toBe('AUDITORIO METROPOLITANO · PUEBLA');
     expect(JSON.stringify(t).toLowerCase()).not.toContain('prueba');
   });
+
+  it('no repite «en concierto» si ya está en el rótulo', () => {
+    const t = posterTexts({
+      title: 'Daniel Rodríguez en concierto',
+      headliner: 'Daniel Rodríguez',
+      startsAt: new Date('2027-02-28T03:00:00Z'),
+      timeZone: 'America/Mexico_City',
+      venueName: 'Teatro',
+      category: 'MUSIC',
+    });
+    expect(t.kicker).toBe('EN CONCIERTO');
+    expect(t.subtitle).toBe('');
+  });
 });

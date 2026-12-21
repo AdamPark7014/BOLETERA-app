@@ -121,7 +121,7 @@ export const ART_VARIANT_NAMES = [
 export type ArtVariantName = (typeof ART_VARIANT_NAMES)[number];
 
 export type ArtImageFiles = {
-  /** Nombre base de archivo: `poster` o `poster-clean`. */
+  /** Nombre base de archivo: `poster-clean` o `poster-titled`. */
   name: string;
   /** Tamaño del archivo grande; los demás tamaños se piden con `?w=`. */
   width: number;
@@ -132,7 +132,6 @@ export type ArtImageFiles = {
   avif: string;
   /** Anchos que se pueden pedir (1x, 2x, 3x…), ya sin pasar del tamaño real de la imagen. */
   widths: number[];
-  srcset: { jpg: string; webp: string; avif: string };
 };
 
 export type ArtVariant = {
@@ -169,6 +168,8 @@ export type Artwork = {
   palette: ArtPalette;
   analysis: ArtAnalysis;
   variants: Record<ArtVariantName, ArtVariant>;
+  /** Resumen de lo que se buscó (artista, título, categoría): si no cambia, no se vuelve a buscar ni a interpretar. */
+  inputKey?: string;
   /** Plantilla de URL para cualquier ancho: `{id}/{name}.{ext}?w={w}`. */
   urlTemplate: string;
   /** Otras imágenes que se encontraron y no se aplicaron solas (nombre dudoso). */

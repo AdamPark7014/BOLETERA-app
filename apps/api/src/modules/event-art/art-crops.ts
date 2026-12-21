@@ -143,7 +143,11 @@ export function intersects(a: Rect, b: Rect): boolean {
 /** Zona que no se debe tapar ni cortar: la cara con aire arriba (cabello) y a los lados. */
 export function keepBox(focal: ArtFocal): Box | null {
   const face = focal.face;
-  if (!face) return null;
+  if (!face) {
+    // Sin cara (un logo, el ícono del arte de respaldo): si el sujeto es chico, ese es el que no se tapa.
+    const subject = focal.subject;
+    return subject && subject.w * subject.h <= 0.35 ? subject : null;
+  }
   const x = Math.max(0, face.x - 0.3 * face.w);
   const y = Math.max(0, face.y - 0.4 * face.h);
   const r = Math.min(1, face.x + face.w * 1.3);

@@ -14,6 +14,10 @@ function fakeFetch(handler: (url: string) => Response): typeof fetch {
 
 describe('descarga segura de arte (SSRF)', () => {
   it('solo https y solo hosts de la lista cerrada', () => {
+    expect(() => assertAllowedUrl('https://thumb.wikimedia.org/a.png')).not.toThrow();
+    expect(() => assertAllowedUrl('https://thumb.wikimedia.org.evil.com/a.png')).toThrow(
+      UnsafeUrlError
+    );
     expect(() => assertAllowedUrl('http://upload.wikimedia.org/a.jpg')).toThrow(UnsafeUrlError);
     expect(() => assertAllowedUrl('https://evil.example.com/a.jpg')).toThrow(/fuera de la lista/);
     expect(() => assertAllowedUrl('https://upload.wikimedia.org.evil.com/a.jpg')).toThrow(

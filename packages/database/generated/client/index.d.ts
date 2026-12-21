@@ -32273,6 +32273,7 @@ export namespace Prisma {
     description: number
     image: number
     bannerImage: number
+    artwork: number
     category: number
     genre: number
     rating: number
@@ -32449,6 +32450,7 @@ export namespace Prisma {
     description?: true
     image?: true
     bannerImage?: true
+    artwork?: true
     category?: true
     genre?: true
     rating?: true
@@ -32586,6 +32588,7 @@ export namespace Prisma {
     description: string | null
     image: string | null
     bannerImage: string | null
+    artwork: JsonValue | null
     category: $Enums.EventCategory
     genre: string | null
     rating: string | null
@@ -32655,6 +32658,7 @@ export namespace Prisma {
     description?: boolean
     image?: boolean
     bannerImage?: boolean
+    artwork?: boolean
     category?: boolean
     genre?: boolean
     rating?: boolean
@@ -32728,6 +32732,7 @@ export namespace Prisma {
     description?: boolean
     image?: boolean
     bannerImage?: boolean
+    artwork?: boolean
     category?: boolean
     genre?: boolean
     rating?: boolean
@@ -32781,6 +32786,7 @@ export namespace Prisma {
     description?: boolean
     image?: boolean
     bannerImage?: boolean
+    artwork?: boolean
     category?: boolean
     genre?: boolean
     rating?: boolean
@@ -32834,6 +32840,7 @@ export namespace Prisma {
     description?: boolean
     image?: boolean
     bannerImage?: boolean
+    artwork?: boolean
     category?: boolean
     genre?: boolean
     rating?: boolean
@@ -32874,7 +32881,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type EventOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "externalId" | "slug" | "organizationId" | "venueId" | "title" | "description" | "image" | "bannerImage" | "category" | "genre" | "rating" | "startsAt" | "endsAt" | "timezone" | "doorsAt" | "durationMinutes" | "status" | "publishedAt" | "cancelledAt" | "cancellationReason" | "announceAt" | "publishAt" | "salesStartAt" | "salesEndAt" | "rescheduledFrom" | "scheduleNote" | "seriesId" | "seriesOrder" | "minPrice" | "maxPrice" | "currency" | "totalCapacity" | "holdableCapacity" | "allowResale" | "transferAllowed" | "refundable" | "nonTransferable" | "holdExpiration" | "ticketVatTreatment" | "municipalTaxRate" | "enableDynamic" | "surgeThreshold" | "surgePriceMultiplier" | "metadata" | "createdAt" | "updatedAt", ExtArgs["result"]["event"]>
+  export type EventOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "externalId" | "slug" | "organizationId" | "venueId" | "title" | "description" | "image" | "bannerImage" | "artwork" | "category" | "genre" | "rating" | "startsAt" | "endsAt" | "timezone" | "doorsAt" | "durationMinutes" | "status" | "publishedAt" | "cancelledAt" | "cancellationReason" | "announceAt" | "publishAt" | "salesStartAt" | "salesEndAt" | "rescheduledFrom" | "scheduleNote" | "seriesId" | "seriesOrder" | "minPrice" | "maxPrice" | "currency" | "totalCapacity" | "holdableCapacity" | "allowResale" | "transferAllowed" | "refundable" | "nonTransferable" | "holdExpiration" | "ticketVatTreatment" | "municipalTaxRate" | "enableDynamic" | "surgeThreshold" | "surgePriceMultiplier" | "metadata" | "createdAt" | "updatedAt", ExtArgs["result"]["event"]>
   export type EventInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
     venue?: boolean | VenueDefaultArgs<ExtArgs>
@@ -32947,6 +32954,10 @@ export namespace Prisma {
       description: string | null
       image: string | null
       bannerImage: string | null
+      /**
+       * Juego de arte (JSON, aditivo): formatos por dispositivo, punto focal, paleta y crédito. Contrato: docs/ARTE-DEL-EVENTO.md.
+       */
+      artwork: Prisma.JsonValue | null
       category: $Enums.EventCategory
       genre: string | null
       rating: string | null
@@ -33470,6 +33481,7 @@ export namespace Prisma {
     readonly description: FieldRef<"Event", 'String'>
     readonly image: FieldRef<"Event", 'String'>
     readonly bannerImage: FieldRef<"Event", 'String'>
+    readonly artwork: FieldRef<"Event", 'Json'>
     readonly category: FieldRef<"Event", 'EventCategory'>
     readonly genre: FieldRef<"Event", 'String'>
     readonly rating: FieldRef<"Event", 'String'>
@@ -45149,6 +45161,7 @@ export namespace Prisma {
     slug: number
     bio: number
     image: number
+    artwork: number
     genre: number
     website: number
     instagram: number
@@ -45196,6 +45209,7 @@ export namespace Prisma {
     slug?: true
     bio?: true
     image?: true
+    artwork?: true
     genre?: true
     website?: true
     instagram?: true
@@ -45284,6 +45298,7 @@ export namespace Prisma {
     slug: string
     bio: string | null
     image: string | null
+    artwork: JsonValue | null
     genre: string | null
     website: string | null
     instagram: string | null
@@ -45316,6 +45331,7 @@ export namespace Prisma {
     slug?: boolean
     bio?: boolean
     image?: boolean
+    artwork?: boolean
     genre?: boolean
     website?: boolean
     instagram?: boolean
@@ -45334,6 +45350,7 @@ export namespace Prisma {
     slug?: boolean
     bio?: boolean
     image?: boolean
+    artwork?: boolean
     genre?: boolean
     website?: boolean
     instagram?: boolean
@@ -45350,6 +45367,7 @@ export namespace Prisma {
     slug?: boolean
     bio?: boolean
     image?: boolean
+    artwork?: boolean
     genre?: boolean
     website?: boolean
     instagram?: boolean
@@ -45366,6 +45384,7 @@ export namespace Prisma {
     slug?: boolean
     bio?: boolean
     image?: boolean
+    artwork?: boolean
     genre?: boolean
     website?: boolean
     instagram?: boolean
@@ -45374,7 +45393,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type ArtistOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "name" | "slug" | "bio" | "image" | "genre" | "website" | "instagram" | "spotify" | "createdAt" | "updatedAt", ExtArgs["result"]["artist"]>
+  export type ArtistOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "name" | "slug" | "bio" | "image" | "artwork" | "genre" | "website" | "instagram" | "spotify" | "createdAt" | "updatedAt", ExtArgs["result"]["artist"]>
   export type ArtistInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
     events?: boolean | Artist$eventsArgs<ExtArgs>
@@ -45400,6 +45419,10 @@ export namespace Prisma {
       slug: string
       bio: string | null
       image: string | null
+      /**
+       * Juego de arte del artista (mismo contrato que Event.artwork, sin versiones con título).
+       */
+      artwork: Prisma.JsonValue | null
       genre: string | null
       website: string | null
       instagram: string | null
@@ -45837,6 +45860,7 @@ export namespace Prisma {
     readonly slug: FieldRef<"Artist", 'String'>
     readonly bio: FieldRef<"Artist", 'String'>
     readonly image: FieldRef<"Artist", 'String'>
+    readonly artwork: FieldRef<"Artist", 'Json'>
     readonly genre: FieldRef<"Artist", 'String'>
     readonly website: FieldRef<"Artist", 'String'>
     readonly instagram: FieldRef<"Artist", 'String'>
@@ -116151,6 +116175,7 @@ export namespace Prisma {
     description: 'description',
     image: 'image',
     bannerImage: 'bannerImage',
+    artwork: 'artwork',
     category: 'category',
     genre: 'genre',
     rating: 'rating',
@@ -116386,6 +116411,7 @@ export namespace Prisma {
     slug: 'slug',
     bio: 'bio',
     image: 'image',
+    artwork: 'artwork',
     genre: 'genre',
     website: 'website',
     instagram: 'instagram',
@@ -120063,6 +120089,7 @@ export namespace Prisma {
     description?: StringNullableFilter<"Event"> | string | null
     image?: StringNullableFilter<"Event"> | string | null
     bannerImage?: StringNullableFilter<"Event"> | string | null
+    artwork?: JsonNullableFilter<"Event">
     category?: EnumEventCategoryFilter<"Event"> | $Enums.EventCategory
     genre?: StringNullableFilter<"Event"> | string | null
     rating?: StringNullableFilter<"Event"> | string | null
@@ -120135,6 +120162,7 @@ export namespace Prisma {
     description?: SortOrderInput | SortOrder
     image?: SortOrderInput | SortOrder
     bannerImage?: SortOrderInput | SortOrder
+    artwork?: SortOrderInput | SortOrder
     category?: SortOrder
     genre?: SortOrderInput | SortOrder
     rating?: SortOrderInput | SortOrder
@@ -120210,6 +120238,7 @@ export namespace Prisma {
     description?: StringNullableFilter<"Event"> | string | null
     image?: StringNullableFilter<"Event"> | string | null
     bannerImage?: StringNullableFilter<"Event"> | string | null
+    artwork?: JsonNullableFilter<"Event">
     category?: EnumEventCategoryFilter<"Event"> | $Enums.EventCategory
     genre?: StringNullableFilter<"Event"> | string | null
     rating?: StringNullableFilter<"Event"> | string | null
@@ -120282,6 +120311,7 @@ export namespace Prisma {
     description?: SortOrderInput | SortOrder
     image?: SortOrderInput | SortOrder
     bannerImage?: SortOrderInput | SortOrder
+    artwork?: SortOrderInput | SortOrder
     category?: SortOrder
     genre?: SortOrderInput | SortOrder
     rating?: SortOrderInput | SortOrder
@@ -120340,6 +120370,7 @@ export namespace Prisma {
     description?: StringNullableWithAggregatesFilter<"Event"> | string | null
     image?: StringNullableWithAggregatesFilter<"Event"> | string | null
     bannerImage?: StringNullableWithAggregatesFilter<"Event"> | string | null
+    artwork?: JsonNullableWithAggregatesFilter<"Event">
     category?: EnumEventCategoryWithAggregatesFilter<"Event"> | $Enums.EventCategory
     genre?: StringNullableWithAggregatesFilter<"Event"> | string | null
     rating?: StringNullableWithAggregatesFilter<"Event"> | string | null
@@ -121410,6 +121441,7 @@ export namespace Prisma {
     slug?: StringFilter<"Artist"> | string
     bio?: StringNullableFilter<"Artist"> | string | null
     image?: StringNullableFilter<"Artist"> | string | null
+    artwork?: JsonNullableFilter<"Artist">
     genre?: StringNullableFilter<"Artist"> | string | null
     website?: StringNullableFilter<"Artist"> | string | null
     instagram?: StringNullableFilter<"Artist"> | string | null
@@ -121427,6 +121459,7 @@ export namespace Prisma {
     slug?: SortOrder
     bio?: SortOrderInput | SortOrder
     image?: SortOrderInput | SortOrder
+    artwork?: SortOrderInput | SortOrder
     genre?: SortOrderInput | SortOrder
     website?: SortOrderInput | SortOrder
     instagram?: SortOrderInput | SortOrder
@@ -121448,6 +121481,7 @@ export namespace Prisma {
     name?: StringFilter<"Artist"> | string
     bio?: StringNullableFilter<"Artist"> | string | null
     image?: StringNullableFilter<"Artist"> | string | null
+    artwork?: JsonNullableFilter<"Artist">
     genre?: StringNullableFilter<"Artist"> | string | null
     website?: StringNullableFilter<"Artist"> | string | null
     instagram?: StringNullableFilter<"Artist"> | string | null
@@ -121465,6 +121499,7 @@ export namespace Prisma {
     slug?: SortOrder
     bio?: SortOrderInput | SortOrder
     image?: SortOrderInput | SortOrder
+    artwork?: SortOrderInput | SortOrder
     genre?: SortOrderInput | SortOrder
     website?: SortOrderInput | SortOrder
     instagram?: SortOrderInput | SortOrder
@@ -121486,6 +121521,7 @@ export namespace Prisma {
     slug?: StringWithAggregatesFilter<"Artist"> | string
     bio?: StringNullableWithAggregatesFilter<"Artist"> | string | null
     image?: StringNullableWithAggregatesFilter<"Artist"> | string | null
+    artwork?: JsonNullableWithAggregatesFilter<"Artist">
     genre?: StringNullableWithAggregatesFilter<"Artist"> | string | null
     website?: StringNullableWithAggregatesFilter<"Artist"> | string | null
     instagram?: StringNullableWithAggregatesFilter<"Artist"> | string | null
@@ -128796,6 +128832,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -128867,6 +128904,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -128934,6 +128972,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -129005,6 +129044,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -129074,6 +129114,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -129122,6 +129163,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -129171,6 +129213,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -130390,6 +130433,7 @@ export namespace Prisma {
     slug: string
     bio?: string | null
     image?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: string | null
     website?: string | null
     instagram?: string | null
@@ -130407,6 +130451,7 @@ export namespace Prisma {
     slug: string
     bio?: string | null
     image?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: string | null
     website?: string | null
     instagram?: string | null
@@ -130422,6 +130467,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -130439,6 +130485,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -130455,6 +130502,7 @@ export namespace Prisma {
     slug: string
     bio?: string | null
     image?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: string | null
     website?: string | null
     instagram?: string | null
@@ -130469,6 +130517,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -130484,6 +130533,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -138421,6 +138471,7 @@ export namespace Prisma {
     description?: SortOrder
     image?: SortOrder
     bannerImage?: SortOrder
+    artwork?: SortOrder
     category?: SortOrder
     genre?: SortOrder
     rating?: SortOrder
@@ -139425,6 +139476,7 @@ export namespace Prisma {
     slug?: SortOrder
     bio?: SortOrder
     image?: SortOrder
+    artwork?: SortOrder
     genre?: SortOrder
     website?: SortOrder
     instagram?: SortOrder
@@ -151252,6 +151304,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -151321,6 +151374,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -151970,6 +152024,7 @@ export namespace Prisma {
     slug: string
     bio?: string | null
     image?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: string | null
     website?: string | null
     instagram?: string | null
@@ -151985,6 +152040,7 @@ export namespace Prisma {
     slug: string
     bio?: string | null
     image?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: string | null
     website?: string | null
     instagram?: string | null
@@ -152246,6 +152302,7 @@ export namespace Prisma {
     description?: StringNullableFilter<"Event"> | string | null
     image?: StringNullableFilter<"Event"> | string | null
     bannerImage?: StringNullableFilter<"Event"> | string | null
+    artwork?: JsonNullableFilter<"Event">
     category?: EnumEventCategoryFilter<"Event"> | $Enums.EventCategory
     genre?: StringNullableFilter<"Event"> | string | null
     rating?: StringNullableFilter<"Event"> | string | null
@@ -152753,6 +152810,7 @@ export namespace Prisma {
     slug?: StringFilter<"Artist"> | string
     bio?: StringNullableFilter<"Artist"> | string | null
     image?: StringNullableFilter<"Artist"> | string | null
+    artwork?: JsonNullableFilter<"Artist">
     genre?: StringNullableFilter<"Artist"> | string | null
     website?: StringNullableFilter<"Artist"> | string | null
     instagram?: StringNullableFilter<"Artist"> | string | null
@@ -152977,6 +153035,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -153046,6 +153105,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -154826,6 +154886,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -154896,6 +154957,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155025,6 +155087,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155095,6 +155158,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155214,6 +155278,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155284,6 +155349,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155407,6 +155473,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155477,6 +155544,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155590,6 +155658,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155660,6 +155729,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155842,6 +155912,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155912,6 +155983,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -158939,6 +159011,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159009,6 +159082,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159303,6 +159377,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159373,6 +159448,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159455,6 +159531,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -159525,6 +159602,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -159743,6 +159821,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159813,6 +159892,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -160085,6 +160165,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -160155,6 +160236,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -160303,6 +160385,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -160373,6 +160456,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -160785,6 +160869,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -160855,6 +160940,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -161317,6 +161403,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -161387,6 +161474,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -161949,6 +162037,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -162019,6 +162108,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -162806,6 +162896,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -162876,6 +162967,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -162998,6 +163090,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163068,6 +163161,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163428,6 +163522,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -163498,6 +163593,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -163567,6 +163663,7 @@ export namespace Prisma {
     slug: string
     bio?: string | null
     image?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: string | null
     website?: string | null
     instagram?: string | null
@@ -163583,6 +163680,7 @@ export namespace Prisma {
     slug: string
     bio?: string | null
     image?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: string | null
     website?: string | null
     instagram?: string | null
@@ -163615,6 +163713,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163685,6 +163784,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163760,6 +163860,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163776,6 +163877,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -166593,6 +166695,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -166663,6 +166766,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -166804,6 +166908,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -166874,6 +166979,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -167109,6 +167215,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -167179,6 +167286,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -167488,6 +167596,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -167558,6 +167667,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -168606,6 +168716,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -168676,6 +168787,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -168849,6 +168961,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -168919,6 +169032,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -169337,6 +169451,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -169407,6 +169522,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -169574,6 +169690,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -169644,6 +169761,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -169801,6 +169919,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -169871,6 +169990,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -169953,6 +170073,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -170023,6 +170144,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -171738,6 +171860,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -171808,6 +171931,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -171945,6 +172069,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -172015,6 +172140,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -172529,6 +172655,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -172599,6 +172726,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -172681,6 +172809,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -172751,6 +172880,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -174323,6 +174453,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -174393,6 +174524,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -174534,6 +174666,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -174604,6 +174737,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -174735,6 +174869,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -174805,6 +174940,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -174972,6 +175108,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -175042,6 +175179,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -176645,6 +176783,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -176715,6 +176854,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -177053,6 +177193,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -177280,6 +177421,7 @@ export namespace Prisma {
     slug: string
     bio?: string | null
     image?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: string | null
     website?: string | null
     instagram?: string | null
@@ -177455,6 +177597,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -177524,6 +177667,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -177592,6 +177736,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178235,6 +178380,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178250,6 +178396,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178265,6 +178412,7 @@ export namespace Prisma {
     slug?: StringFieldUpdateOperationsInput | string
     bio?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     website?: NullableStringFieldUpdateOperationsInput | string | null
     instagram?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178379,6 +178527,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -178499,6 +178648,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178568,6 +178718,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178636,6 +178787,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -180624,6 +180776,7 @@ export namespace Prisma {
     description?: string | null
     image?: string | null
     bannerImage?: string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -180671,6 +180824,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -180741,6 +180895,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -180809,6 +180964,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -183762,6 +183918,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -183832,6 +183989,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -183900,6 +184058,7 @@ export namespace Prisma {
     description?: NullableStringFieldUpdateOperationsInput | string | null
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
+    artwork?: NullableJsonNullValueInput | InputJsonValue
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null

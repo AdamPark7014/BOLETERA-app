@@ -84,6 +84,12 @@ export function searchNamesFor(input: { headliner?: string | null; title: string
   push(input.headliner);
   const title = cleanSubjectName(input.title);
   const head = title.split(/\s[·|–—-]\s|:\s|\s\/\s/)[0];
+  // «Club América vs Pumas UNAM»: se busca primero el local y luego el visitante.
+  const versus = head.split(/\s+(?:vs\.?|v\.|contra)\s+/i);
+  if (versus.length === 2) {
+    push(versus[0]);
+    push(versus[1]);
+  }
   push(head);
   push(title);
   return out;

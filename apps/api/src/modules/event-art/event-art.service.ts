@@ -1,0 +1,499 @@
+import { createHash } from 'node:crypto';
+import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { ArtSearch, subjectKindOf, type ArtSearchResult } from './art-search';
+import { fallbackArt } from './art-fallback';
+import { buildArtSet, legacyImages } from './art-set';
+import { ART_URL_PREFIX, readSource } from './art-store';
+import { ArtVision, type ArtVisionResult } from './art-vision';
+import type { ArtCandidateView, ArtFocal, ArtSourceInfo, Artwork, Box } from './art-types';
+import type { PosterInfo } from './art-copy';
+import { ImageRejected, normalizeSource, type SourceImage } from './image-io';
+import { searchNamesFor } from './name-match';
+import { safeGetImage } from './safe-fetch';
+import type { ArtCandidate } from './sources/types';
+import { TtlCache } from './ttl-cache';
+
+const MEXICO = 'America/Mexico_City';
+/** Lado menor mínimo de lo que se acepta como foto principal; más chico se ofrece pero no se aplica solo. */
+const MIN_SIDE = 500;
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+export type ArtUpload = { data: string; mediaType: string };
+
+export type BuildOptions = {
+  /** Cartel o foto que subió el promotor: manda sobre todo lo demás. */
+  upload?: Buffer;
+  /** Una de las opciones que ofreció la búsqueda. */
+  candidateId?: string;
+  /** Rehacer con la misma imagen y la misma interpretación (cambió la fecha, el recinto o el punto focal). */
+  reuse?: boolean;
+  /** Un punto focal nuevo (0 a 1) puesto por el promotor. */
+  focal?: { x: number; y: number };
+  /** El promotor lo pidió: se rehace aunque la imagen sea suya. */
+  force?: boolean;
+};
+
+export type BuildResult = { artwork: Artwork | null; notes: string[] };
+
+type EventRow = NonNullable<Awaited<ReturnType<EventArtService['loadEvent']>>>;
+
+function isOurs(
+  image: string | null | undefined,
+  meta: Record<string, unknown>,
+  hasArtwork: boolean
+) {
+  if (!image) return true;
+  if (hasArtwork || meta.aiArt) return true;
+  return image.startsWith(ART_URL_PREFIX) || image.startsWith('/media/posters/');
+}
+
+export function decodeUpload(upload: ArtUpload | undefined | null): Buffer | null {
+  if (!upload?.data) return null;
+  if (!/^image\/(jpeg|png|webp)$/.test(upload.mediaType ?? '')) return null;
+  const buf = Buffer.from(upload.data.replace(/^data:[^,]*,/, ''), 'base64');
+  return buf.length > 0 && buf.length <= MAX_UPLOAD_BYTES ? buf : null;
+}
+
+function candidateView(c: ArtCandidate): ArtCandidateView {
+  return {
+    id: c.id,
+    kind: c.source,
+    label: c.sourceLabel,
+    matchedName: c.matchedName,
+    confidence: c.verdict,
+    previewUrl: c.imageUrl,
+    width: c.width,
+    height: c.height,
+    author: c.author,
+    license: c.license,
+    credit: c.credit,
+    ambiguous: c.ambiguous || undefined,
+  };
+}
+
+/** Mueve la caja entera `dx`, `dy` sin sacarla de la imagen. */
+function shiftBox(box: Box | null, dx: number, dy: number): Box | null {
+  if (!box) return null;
+  const x = Math.min(1 - box.w, Math.max(0, box.x + dx));
+  const y = Math.min(1 - box.h, Math.max(0, box.y + dy));
+  return { ...box, x, y };
+}
+
+/**
+ * Arte de eventos y artistas: busca la imagen (cartel del promotor > licencia abierta > perfil oficial),
+ * la interpreta, arma los formatos de cada pantalla y lo guarda. Nada de esto debe tumbar el alta de un
+ * evento: los errores quedan en `notes` y el evento sigue con el arte que tenía.
+ */
+@Injectable()
+export class EventArtService {
+  private readonly logger = new Logger(EventArtService.name);
+  private readonly search = new ArtSearch();
+  private readonly candidates = new TtlCache<ArtCandidate>(30 * 60 * 1000, 400);
+  private readonly running = new Map<string, Promise<unknown>>();
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly vision: ArtVision
+  ) {}
+
+  // -------------------------------------------------------------------------------------------------------
+  // Eventos
+
+  async loadEvent(orgId: string, eventId: string) {
+    return this.prisma.event.findFirst({
+      where: { id: eventId, organizationId: orgId },
+      select: {
+        id: true,
+        title: true,
+        startsAt: true,
+        timezone: true,
+        category: true,
+        image: true,
+        metadata: true,
+        artwork: true,
+        venue: { select: { name: true, city: true, timezone: true } },
+        artists: {
+          orderBy: { sortOrder: 'asc' },
+          select: { role: true, artist: { select: { name: true } } },
+        },
+      },
+    });
+  }
+
+  private posterInfo(event: EventRow): PosterInfo {
+    const headliner = event.artists.find((a) => a.role === 'HEADLINER')?.artist.name;
+    return {
+      title: event.title,
+      headliner,
+      support: event.artists.filter((a) => a.role !== 'HEADLINER').map((a) => a.artist.name),
+      startsAt: event.startsAt,
+      timeZone: event.venue?.timezone || event.timezone || MEXICO,
+      venueName: event.venue?.name ?? '',
+      city: event.venue?.city ?? '',
+      category: event.category,
+      brand: 'Black Ticket',
+    };
+  }
+
+  /** Busca opciones para el panel («Buscar otra»): no aplica nada, deja las candidatas 30 minutos. */
+  async searchForEvent(
+    orgId: string,
+    eventId: string
+  ): Promise<(ArtSearchResult & { views: ArtCandidateView[] }) | null> {
+    const event = await this.loadEvent(orgId, eventId);
+    if (!event) return null;
+    const result = await this.findCandidates(event);
+    const all = [...(result.auto ? [result.auto] : []), ...result.offered];
+    for (const c of all) this.candidates.set(c.id, c);
+    return { ...result, views: all.map(candidateView) };
+  }
+
+  private async findCandidates(event: EventRow): Promise<ArtSearchResult> {
+    const headliner = event.artists.find((a) => a.role === 'HEADLINER')?.artist.name;
+    const kind = subjectKindOf(event.category);
+    const merged: ArtSearchResult = { auto: null, offered: [], notes: [] };
+    for (const name of searchNamesFor({ headliner, title: event.title }).slice(0, 2)) {
+      const r = await this.search.find({ name, kind, minSide: MIN_SIDE });
+      merged.notes.push(...r.notes);
+      if (!merged.auto && r.auto) merged.auto = r.auto;
+      for (const c of r.offered)
+        if (!merged.offered.some((o) => o.id === c.id)) merged.offered.push(c);
+      if (merged.auto) break;
+    }
+    return merged;
+  }
+
+  /**
+   * Hace (o rehace) el arte de un evento y lo guarda. Una sola corrida a la vez por evento: si llegan dos
+   * pedidos seguidos (crear y luego editar), el segundo espera al primero y ve su resultado.
+   */
+  async buildForEvent(
+    orgId: string,
+    eventId: string,
+    options: BuildOptions = {}
+  ): Promise<BuildResult> {
+    const key = `event:${eventId}`;
+    const previous = this.running.get(key) ?? Promise.resolve();
+    const run = previous
+      .catch(() => undefined)
+      .then(() => this.buildEventNow(orgId, eventId, options));
+    this.running.set(key, run);
+    try {
+      return await run;
+    } finally {
+      if (this.running.get(key) === run) this.running.delete(key);
+    }
+  }
+
+  /**
+   * En segundo plano: no bloquea al que crea o edita el evento y nunca lanza. Varios pedidos seguidos del
+   * mismo evento (crear, poner artistas, editar) se juntan en uno, 2.5 s después del último.
+   */
+  queueEvent(orgId: string, eventId: string, options: BuildOptions = {}): void {
+    clearTimeout(this.timers.get(eventId));
+    const timer = setTimeout(() => {
+      this.timers.delete(eventId);
+      this.buildForEvent(orgId, eventId, options).catch((error) =>
+        this.logger.warn(`Arte del evento ${eventId}: ${(error as Error).message}`)
+      );
+    }, 2500);
+    timer.unref?.();
+    this.timers.set(eventId, timer);
+  }
+
+  /** Lo que decide qué imagen se busca; si no cambia entre dos corridas, la imagen y su lectura se conservan. */
+  private keyOf(event: EventRow): string {
+    const headliner = event.artists.find((a) => a.role === 'HEADLINER')?.artist.name;
+    const names = searchNamesFor({ headliner, title: event.title }).join('|').toLowerCase();
+    return createHash('sha1').update(`${names}#${event.category}`).digest('hex').slice(0, 12);
+  }
+
+  private async buildEventNow(
+    orgId: string,
+    eventId: string,
+    options: BuildOptions
+  ): Promise<BuildResult> {
+    const notes: string[] = [];
+    try {
+      const event = await this.loadEvent(orgId, eventId);
+      if (!event) return { artwork: null, notes: ['No se encontró el evento para hacer su arte.'] };
+      const meta = (event.metadata ?? {}) as Record<string, unknown>;
+      const current = (event.artwork as unknown as Artwork | null) ?? null;
+      const explicit = Boolean(options.upload || options.candidateId);
+      const ours = isOurs(event.image, meta, Boolean(current));
+      // La imagen que puso el promotor por su cuenta no se pisa sola; con «Rehacer» o al elegir otra, sí.
+      if (!ours && !explicit && !options.force) return { artwork: null, notes };
+
+      const inputKey = this.keyOf(event);
+      // Un pedido automático (alta, edición) con los mismos nombres de antes solo vuelve a dibujar.
+      const auto = !explicit && !options.force && !options.reuse;
+      const effective: BuildOptions =
+        auto && current && current.inputKey === inputKey ? { ...options, reuse: true } : options;
+      const resolved = await this.resolveSource(event, current, effective, notes);
+      const info = this.posterInfo(event);
+      const artwork = await buildArtSet({
+        ownerId: event.id,
+        source: resolved.source,
+        sourceInfo: resolved.sourceInfo,
+        analysis: resolved.vision.analysis,
+        focal: resolved.vision.focal,
+        info,
+        palette: resolved.reused ? current?.palette : undefined,
+        offered: resolved.offered,
+        inputKey,
+      });
+
+      // Dibujar tarda: se relee para no pisar lo que se haya editado mientras tanto.
+      const latest = await this.prisma.event.findUnique({
+        where: { id: event.id },
+        select: { metadata: true },
+      });
+      const legacy = legacyImages(artwork);
+      const from =
+        artwork.source.kind === 'tipografia'
+          ? 'tipografia'
+          : artwork.source.kind === 'promotor' && artwork.analysis.hasText
+            ? 'cartel'
+            : 'foto';
+      await this.prisma.event.update({
+        where: { id: event.id },
+        data: {
+          artwork: artwork as unknown as Prisma.InputJsonValue,
+          image: legacy.image,
+          bannerImage: legacy.bannerImage,
+          metadata: {
+            ...((latest?.metadata ?? meta) as Record<string, unknown>),
+            posterAspect: '3/4',
+            aiArt: { from, at: new Date().toISOString() },
+          } as Prisma.InputJsonValue,
+        },
+      });
+      return { artwork, notes };
+    } catch (error) {
+      this.logger.warn(`Arte del evento ${eventId}: ${(error as Error).message}`);
+      notes.push(
+        error instanceof ImageRejected
+          ? `La imagen no sirvió: ${error.message}.`
+          : 'No se pudo generar el arte del evento; puedes subirlo después.'
+      );
+      return { artwork: null, notes };
+    }
+  }
+
+  /** De dónde sale la imagen: lo subido, la opción elegida, la guardada, la mejor de la búsqueda o el respaldo. */
+  private async resolveSource(
+    event: EventRow,
+    current: Artwork | null,
+    options: BuildOptions,
+    notes: string[]
+  ): Promise<{
+    source: SourceImage;
+    sourceInfo: ArtSourceInfo;
+    vision: ArtVisionResult;
+    offered?: ArtCandidateView[];
+    reused: boolean;
+  }> {
+    const title = event.title;
+    const analyze = (source: SourceImage) =>
+      this.vision.analyze(source, { title, category: event.category });
+
+    // 1. Lo que subió el promotor.
+    if (options.upload) {
+      const source = await normalizeSource(options.upload, { minSide: 300 });
+      return {
+        source,
+        sourceInfo: {
+          kind: 'promotor',
+          label: 'Cartel o foto del promotor',
+          confidence: 'subida',
+          attributionRequired: false,
+          credit: '',
+          width: source.width,
+          height: source.height,
+          at: new Date().toISOString(),
+        },
+        vision: await analyze(source),
+        reused: false,
+      };
+    }
+
+    // 2. Una opción de la búsqueda.
+    if (options.candidateId) {
+      const candidate = this.candidates.get(options.candidateId);
+      if (!candidate) throw new Error('Esa opción ya venció; busca de nuevo.');
+      const source = await this.download(candidate);
+      return {
+        source,
+        sourceInfo: this.infoOf(candidate, source),
+        vision: await analyze(source),
+        offered: current?.offered,
+        reused: false,
+      };
+    }
+
+    // 3. La misma imagen de antes (cambió la fecha, el recinto o el punto focal).
+    const stored = current ? await readSource(current.id) : null;
+    const keepPromoter = current?.source.kind === 'promotor' && Boolean(stored);
+    if (stored && current && (options.reuse || keepPromoter)) {
+      const source = await normalizeSource(stored, { minSide: 100 });
+      let focal: ArtFocal = current.focal;
+      if (options.focal) {
+        const dx = options.focal.x - focal.x;
+        const dy = options.focal.y - focal.y;
+        focal = {
+          x: options.focal.x,
+          y: options.focal.y,
+          face: shiftBox(focal.face, dx, dy),
+          subject: shiftBox(focal.subject, dx, dy),
+          by: 'promotor',
+        };
+      }
+      return {
+        source,
+        sourceInfo: current.source,
+        vision: { analysis: current.analysis, focal },
+        offered: current.offered,
+        reused: true,
+      };
+    }
+
+    // 4. Lo mejor que haya en internet con licencia o perfil oficial.
+    const found = await this.findCandidates(event);
+    notes.push(...found.notes.filter((n) => /error|falló|tiempo/i.test(n)));
+    const offered = [...found.offered];
+    if (found.auto) {
+      const c = found.auto;
+      try {
+        const source = await this.download(c);
+        for (const o of [c, ...offered]) this.candidates.set(o.id, o);
+        return {
+          source,
+          sourceInfo: this.infoOf(c, source),
+          vision: await analyze(source),
+          offered: offered.slice(0, 8).map(candidateView),
+          reused: false,
+        };
+      } catch (error) {
+        notes.push(`No se pudo usar ${c.sourceLabel}: ${(error as Error).message}`);
+      }
+    }
+    for (const o of offered) this.candidates.set(o.id, o);
+
+    // 5. Nada seguro: fondo de la marca con la tipografía del evento (y las opciones, por si el promotor elige).
+    const fb = await fallbackArt(event.category);
+    return {
+      source: fb.source,
+      sourceInfo: {
+        kind: 'tipografia',
+        label: 'Fondo de la marca con la tipografía del evento',
+        confidence: 'ninguna',
+        attributionRequired: false,
+        credit: '',
+        width: fb.source.width,
+        height: fb.source.height,
+        at: new Date().toISOString(),
+      },
+      vision: { analysis: fb.analysis, focal: fb.focal },
+      offered: offered.slice(0, 8).map(candidateView),
+      reused: false,
+    };
+  }
+
+  private async download(candidate: ArtCandidate): Promise<SourceImage> {
+    const { buffer } = await safeGetImage(candidate.imageUrl);
+    return normalizeSource(buffer, { minSide: MIN_SIDE });
+  }
+
+  private infoOf(candidate: ArtCandidate, source: SourceImage): ArtSourceInfo {
+    return {
+      kind: candidate.source,
+      label: candidate.sourceLabel,
+      matchedName: candidate.matchedName,
+      confidence: candidate.verdict,
+      author: candidate.author,
+      license: candidate.license,
+      licenseUrl: candidate.licenseUrl,
+      pageUrl: candidate.pageUrl,
+      attributionRequired: candidate.attributionRequired,
+      credit: candidate.credit,
+      width: source.width,
+      height: source.height,
+      at: new Date().toISOString(),
+    };
+  }
+
+  /** Mover el punto focal: se rehace con la misma imagen, sin buscar ni llamar a la IA. */
+  async setFocal(
+    orgId: string,
+    eventId: string,
+    focal: { x: number; y: number }
+  ): Promise<BuildResult> {
+    const x = Math.min(1, Math.max(0, Number(focal.x)));
+    const y = Math.min(1, Math.max(0, Number(focal.y)));
+    if (!Number.isFinite(x) || !Number.isFinite(y))
+      return { artwork: null, notes: ['Punto focal inválido.'] };
+    return this.buildForEvent(orgId, eventId, { reuse: true, focal: { x, y }, force: true });
+  }
+
+  async artworkOf(orgId: string, eventId: string): Promise<Artwork | null | undefined> {
+    const row = await this.prisma.event.findFirst({
+      where: { id: eventId, organizationId: orgId },
+      select: { artwork: true },
+    });
+    if (!row) return undefined;
+    return (row.artwork as unknown as Artwork | null) ?? null;
+  }
+
+  // -------------------------------------------------------------------------------------------------------
+  // Artistas: solo formatos limpios (no tienen fecha ni recinto)
+
+  async buildForArtist(orgId: string, artistId: string, force = false): Promise<BuildResult> {
+    const notes: string[] = [];
+    try {
+      const artist = await this.prisma.artist.findFirst({
+        where: { id: artistId, organizationId: orgId },
+        select: { id: true, name: true, image: true, genre: true, artwork: true },
+      });
+      if (!artist) return { artwork: null, notes: ['No se encontró el artista.'] };
+      const ours =
+        !artist.image || artist.image.startsWith(ART_URL_PREFIX) || Boolean(artist.artwork);
+      if (!ours && !force) return { artwork: null, notes };
+      const kind = /com[eé]dia|stand/i.test(artist.genre ?? '') ? 'comedia' : 'musica';
+      const result = await this.search.find({ name: artist.name, kind, minSide: MIN_SIDE });
+      if (!result.auto) return { artwork: null, notes };
+      const source = await this.download(result.auto);
+      const vision = await this.vision.analyze(source, { title: artist.name });
+      const artwork = await buildArtSet({
+        ownerId: artist.id,
+        source,
+        sourceInfo: this.infoOf(result.auto, source),
+        analysis: vision.analysis,
+        focal: vision.focal,
+        info: null,
+        offered: result.offered.slice(0, 6).map(candidateView),
+      });
+      await this.prisma.artist.update({
+        where: { id: artist.id },
+        data: {
+          artwork: artwork as unknown as Prisma.InputJsonValue,
+          image: artwork.variants.icon.clean.jpg,
+        },
+      });
+      return { artwork, notes };
+    } catch (error) {
+      this.logger.warn(`Arte del artista ${artistId}: ${(error as Error).message}`);
+      return { artwork: null, notes: ['No se pudo generar el arte del artista.'] };
+    }
+  }
+
+  queueArtist(orgId: string, artistId: string): void {
+    setImmediate(() => {
+      this.buildForArtist(orgId, artistId).catch((error) =>
+        this.logger.warn(`Arte del artista ${artistId}: ${(error as Error).message}`)
+      );
+    });
+  }
+}

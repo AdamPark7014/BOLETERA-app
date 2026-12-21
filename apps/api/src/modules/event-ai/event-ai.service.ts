@@ -5,8 +5,6 @@ import {
   NotFoundException,
   type OnModuleInit,
 } from '@nestjs/common';
-import { readFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
 import { EventCategory, Prisma, SalePhaseKind } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { AuditService } from '../../common/audit.service';
@@ -14,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventManagementService } from '../event-management/event-management.service';
 import { EventDatesService } from '../event-management/event-dates.service';
 import { EventAiClaude, type ClaudeEventFacts } from './event-ai.claude';
-import { postersDir, renderEventArt } from './event-poster';
+import { EventArtService, decodeUpload } from '../event-art/event-art.service';
 import {
   allowedNumbers,
   clock,
@@ -428,7 +426,8 @@ export class EventAiService implements OnModuleInit {
     private readonly claude: EventAiClaude,
     private readonly events: EventManagementService,
     private readonly dates: EventDatesService,
-    private readonly audit: AuditService
+    private readonly audit: AuditService,
+    private readonly art: EventArtService
   ) {}
 
   onModuleInit() {
@@ -436,26 +435,12 @@ export class EventAiService implements OnModuleInit {
     this.dates.onDatesChanged((orgId, eventIds) => this.refreshDateArt(orgId, eventIds));
   }
 
-  /** Rehace solo el arte que generamos nosotros; el cartel o la imagen del promotor no se tocan. */
+  /**
+   * El cartel lleva escritos el día y el recinto: si la fecha cambió, se rehace con la misma imagen y su
+   * lectura (sin volver a buscar). El cartel o la imagen que puso el promotor por su cuenta no se tocan.
+   */
   private async refreshDateArt(orgId: string, eventIds: string[]) {
-    for (const id of eventIds) {
-      const event = await this.prisma.event.findFirst({
-        where: { id, organizationId: orgId },
-        select: { bannerImage: true, metadata: true },
-      });
-      const from = (event?.metadata as { aiArt?: { from?: string } } | null)?.aiArt?.from;
-      if (from === 'tipografia') await this.generateArt(orgId, [id]);
-      if (from === 'foto') {
-        // La portada generada es esa misma foto, sin texto: sirve de fondo para la fecha nueva.
-        const file = event?.bannerImage ? join(postersDir(), basename(event.bannerImage)) : '';
-        const photo = file ? await readFile(file).catch(() => null) : null;
-        if (!photo) continue;
-        await this.generateArt(orgId, [id], undefined, false, {
-          data: photo.toString('base64'),
-          mediaType: 'image/jpeg',
-        });
-      }
-    }
+    for (const id of eventIds) this.art.queueEvent(orgId, id, { reuse: true });
   }
 
   private async venues(orgId: string): Promise<VenueOption[]> {
@@ -614,15 +599,18 @@ export class EventAiService implements OnModuleInit {
         }
       }
     }
-    // Arte automático: el cartel si lo subieron; si no, póster con la tipografía sobre el recinto en 3D.
-    notes.push(...(await this.generateArt(orgId, ids, input?.poster)));
+    // Arte automático. Con cartel subido se arma ya (el promotor lo espera); sin él se busca la imagen del
+    // artista en segundo plano y el alta no espera a internet.
+    if (input?.poster?.data) notes.push(...(await this.generateArt(orgId, ids, input.poster)));
+    else for (const id of ids) this.art.queueEvent(orgId, id);
     return { ...main, ids, seriesId, notes: [...new Set(notes)] };
   }
 
   /**
-   * Póster (3:4) y portada (12:5) de cada evento. Nunca tumba el alta: si algo falla, queda una nota y
-   * el evento sigue con el arte de reserva de la web. `force` rehace también los que ya tienen imagen
-   * propia (botón «Rehacer arte»); sin él solo se llena lo vacío o lo que generó esta misma función.
+   * Arte de cada evento (formatos para cada pantalla; `image` 3:4 y `bannerImage` 12:5 siguen igual). Nunca
+   * tumba el alta: si algo falla queda una nota y el evento sigue con el arte de reserva de la web. `force`
+   * rehace también los que ya tienen imagen propia (botón «Rehacer arte»). Un cartel o foto subidos mandan
+   * sobre cualquier imagen de internet.
    */
   async generateArt(
     orgId: string,
@@ -632,91 +620,14 @@ export class EventAiService implements OnModuleInit {
     photo?: { data: string; mediaType: string }
   ): Promise<string[]> {
     const notes: string[] = [];
-    let cartel: Buffer | null = null;
-    if (poster?.data) {
-      if (!IMAGE_TYPES.has(poster.mediaType)) {
-        notes.push('El cartel no es JPG, PNG ni WebP: se generó el arte sin él.');
-      } else {
-        cartel = Buffer.from(poster.data.replace(/^data:[^,]*,/, ''), 'base64');
-        if (cartel.length > 6_000_000) cartel = null;
-      }
+    const cartel = decodeUpload(poster);
+    if (poster?.data && !cartel) {
+      notes.push('El cartel no es JPG, PNG ni WebP, o pesa más de 8 MB: se generó el arte sin él.');
     }
-    let photoBuf: Buffer | null = null;
-    if (photo?.data && IMAGE_TYPES.has(photo.mediaType)) {
-      photoBuf = Buffer.from(photo.data.replace(/^data:[^,]*,/, ''), 'base64');
-      if (photoBuf.length > 6_000_000) photoBuf = null;
-    }
+    const upload = cartel ?? decodeUpload(photo) ?? undefined;
     for (const id of eventIds) {
-      const event = await this.prisma.event.findFirst({
-        where: { id, organizationId: orgId },
-        select: {
-          id: true,
-          title: true,
-          startsAt: true,
-          timezone: true,
-          category: true,
-          image: true,
-          metadata: true,
-          venue: { select: { name: true, city: true, timezone: true } },
-          organization: { select: { name: true } },
-          artists: {
-            orderBy: { sortOrder: 'asc' },
-            select: { role: true, artist: { select: { name: true } } },
-          },
-        },
-      });
-      if (!event) {
-        notes.push('No se encontró el evento para hacer su arte.');
-        continue;
-      }
-      const meta = (event.metadata ?? {}) as Record<string, unknown>;
-      const ownImage = Boolean(event.image) && !meta.aiArt;
-      if (ownImage && !force) continue;
-      const aiDraft = (meta.aiDraft ?? {}) as { color?: string };
-      const head = event.artists.find((a) => a.role === 'HEADLINER')?.artist.name;
-      try {
-        const art = await renderEventArt(
-          event.id,
-          {
-            title: event.title,
-            headliner: head,
-            support: event.artists.filter((a) => a.role !== 'HEADLINER').map((a) => a.artist.name),
-            startsAt: event.startsAt,
-            timeZone: event.venue?.timezone || event.timezone || MEXICO,
-            venueName: event.venue?.name ?? '',
-            city: event.venue?.city ?? '',
-            color: aiDraft.color,
-            category: event.category,
-            brand: 'Black Ticket',
-          },
-          cartel,
-          Date.now(),
-          photoBuf
-        );
-        // Dibujar tarda: se relee para no pisar lo que se haya editado mientras tanto.
-        const latest = await this.prisma.event.findUnique({
-          where: { id: event.id },
-          select: { metadata: true },
-        });
-        await this.prisma.event.update({
-          where: { id: event.id },
-          data: {
-            image: art.image,
-            bannerImage: art.bannerImage,
-            metadata: {
-              ...((latest?.metadata ?? meta) as Record<string, unknown>),
-              posterAspect: '3/4',
-              aiArt: {
-                from: cartel ? 'cartel' : photoBuf ? 'foto' : 'tipografia',
-                at: new Date().toISOString(),
-              },
-            } as Prisma.InputJsonValue,
-          },
-        });
-      } catch (error) {
-        this.logger.warn(`Arte del evento ${event.id}: ${(error as Error).message}`);
-        notes.push('No se pudo generar el arte del evento; puedes subirlo después.');
-      }
+      const result = await this.art.buildForEvent(orgId, id, { upload, force });
+      notes.push(...result.notes);
     }
     return [...new Set(notes)];
   }

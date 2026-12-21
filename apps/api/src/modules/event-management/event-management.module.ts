@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
+import { EventArtModule } from '../event-art/event-art.module';
 import { EventPublishValidationModule } from './event-publish-validation.module';
 import { EventManagementService } from './event-management.service';
 import { EventManagementController } from './event-management.controller';
@@ -19,7 +20,7 @@ import { ArtistsController } from './artists.controller';
 
 @Module({
   // `RedisService` llega por `CommonModule`, que es @Global.
-  imports: [PrismaModule, EventPublishValidationModule],
+  imports: [PrismaModule, EventPublishValidationModule, EventArtModule],
   controllers: [
     EventManagementController,
     // Series y vista previa de recurrencia del panel (events/schedule/*).
