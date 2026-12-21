@@ -17,6 +17,7 @@ struct AdminEquipoView: View {
     private var rol: String? { sesion.usuario?.role }
     private var organizacionId: String { sesion.usuario?.organizationId ?? "" }
     private var miId: String? { sesion.usuario?.id }
+    private var puedeAdministrar: Bool { AdminEquipoCalculo.puedeAdministrar(rol: rol) }
 
     private var mensajeDeEstaHoja: Binding<MensajeHoja?> {
         Binding<MensajeHoja?>(
@@ -26,12 +27,17 @@ struct AdminEquipoView: View {
 
     var body: some View {
         AdminHojaMarco(titulo: "Equipo", subtitulo: sesion.usuario?.organizationName) {
-            if !AdminEquipoCalculo.puedeAdministrar(rol: rol) {
-                AdminSinPermisoView(detalle: "El equipo lo maneja quien administra la cuenta. Pídele que te dé de alta o te cambie el rol.")
+            if !AdminEquipoCalculo.puedeVer(rol: rol) {
+                AdminSinPermisoView(detalle: "El equipo lo ve quien administra la cuenta o el recinto. Pídele que te dé de alta o te cambie el rol.")
             } else if organizacionId.isEmpty {
                 AdminV2Aviso(texto: "No se pudo saber a qué organización pertenece tu cuenta. Vuelve a entrar.", tipo: .error)
             } else {
-                BotonBT(titulo: "Agregar a alguien", icono: "ph_plus") { agregando = true }
+                // Invitar y dar de baja son de quien administra; el gerente de recinto solo mira y se le dice por qué.
+                if puedeAdministrar {
+                    BotonBT(titulo: "Agregar a alguien", icono: "ph_plus") { agregando = true }
+                } else {
+                    AdminV2Aviso(texto: AdminEquipoCalculo.soloLectura, tipo: .info)
+                }
                 AdminCargaView(
                     pantalla: modelo.pantalla,
                     textoCargando: "Buscando al equipo…",
@@ -42,7 +48,7 @@ struct AdminEquipoView: View {
             }
         }
         .task(id: organizacionId) {
-            guard AdminEquipoCalculo.puedeAdministrar(rol: rol), !organizacionId.isEmpty else { return }
+            guard AdminEquipoCalculo.puedeVer(rol: rol), !organizacionId.isEmpty else { return }
             await modelo.cargar(api: api, organizacionId: organizacionId)
         }
         .sheet(isPresented: $agregando) {
@@ -86,7 +92,10 @@ struct AdminEquipoView: View {
 
     private func fila(_ miembro: AdminMiembro) -> DatosFila {
         let esYo: Bool = miembro.id == miId
-        let puede: Bool = AdminEquipoCalculo.puedeCambiar(actor: rol, miembro: miembro, esYo: esYo)
+        // Quien solo mira no actúa sobre nadie. Quien administra ve la baja solo donde el API la deja; en el resto, tocar la fila
+        // dice por qué no (en lugar de no hacer nada).
+        let motivo: String? = AdminEquipoCalculo.motivoSinActuar(actor: rol, miembro: miembro, esYo: esYo)
+        let puede: Bool = motivo == nil
         var d = DatosFila(titulo: miembro.nombreCompleto + (esYo ? " (tú)" : ""))
         d.icono = miembro.activo ? "ph_user" : "ph_user_circle_dashed"
         d.subtitulo = "\(AdminEquipoCalculo.rolTexto(miembro.rol)) · \(miembro.correo)"
@@ -97,6 +106,10 @@ struct AdminEquipoView: View {
             d.accion = {
                 objetivo = miembro
                 confirmando = true
+            }
+        } else if puedeAdministrar, let motivo {
+            d.accion = {
+                modelo.mensaje = MensajeHoja(tipo: .info, titulo: "No se puede cambiar", detalle: motivo)
             }
         }
         return d
@@ -115,6 +128,9 @@ struct AdminMiembroNuevoHoja: View {
     let modelo: AdminEquipoModelo
     @State private var borrador: AdminMiembroBorrador = AdminMiembroBorrador()
     @State private var modo: Modo = .contrasena
+    @State private var descartando: Bool = false
+
+    private var hayAlgoEscrito: Bool { AdminDescartar.hayAlgoEscrito(borrador) }
 
     /// Dos maneras de dar de alta: crear la cuenta con una contraseña provisional, o invitar por correo.
     enum Modo { case contrasena, invitar }
@@ -139,7 +155,22 @@ struct AdminMiembroNuevoHoja: View {
                 formulario
             }
         }
+        // Con algo escrito, ni el deslizón ni la «X» tiran el formulario sin preguntar. Al terminar (cuenta creada o invitación
+        // hecha) ya no hay nada que perder.
+        .interactiveDismissDisabled(
+            modelo.altaCreada == nil && modelo.invitacionHecha == nil
+                && AdminDescartar.bloqueaElDeslizon(hayAlgo: hayAlgoEscrito, trabajando: modelo.creando))
+        .hojaConfirmacion(
+            $descartando, titulo: AdminDescartar.titulo, mensaje: AdminDescartar.mensaje,
+            textoAccion: AdminDescartar.accion, peligro: true
+        ) {
+            cerrar()
+        }
         .hojaMensaje(Binding<MensajeHoja?>(get: { modelo.mensaje }, set: { (nuevo: MensajeHoja?) in modelo.mensaje = nuevo }))
+    }
+
+    private func intentarCerrar() {
+        if hayAlgoEscrito && !modelo.creando { descartando = true } else { cerrar() }
     }
 
     private var formulario: some View {
@@ -173,6 +204,7 @@ struct AdminMiembroNuevoHoja: View {
                 }
             }
         }
+        .adminAlCerrar { intentarCerrar() }
     }
 
     private func filaDeRol(_ rol: String) -> DatosFila {

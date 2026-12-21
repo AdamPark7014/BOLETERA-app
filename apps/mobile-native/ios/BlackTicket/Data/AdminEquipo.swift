@@ -72,11 +72,28 @@ enum AdminEquipoCalculo {
 
     static func rangoDe(_ rol: String?) -> Int { rango[(rol ?? "").uppercased()] ?? 0 }
 
-    /// Quién ve y maneja el equipo: administración. El API también lista `PROMOTER`, pero un promotor solo entra a
-    /// `promoter/*` (`@PromoterPortal`) y `organization/:id/team` le da 403.
+    /// Quién ve la lista del equipo (`GET organization/:id/team`: `@Roles` ADMIN, SUPER_ADMIN, PROMOTER y VENUE_MANAGER). El
+    /// promotor está en esa lista, pero `RolesGuard` (`roles.guard.ts:29`) solo lo deja entrar a las rutas de su portal
+    /// (`@PromoterPortal`) y `organization/:id/team` no lo es: a un promotor le da 403, así que la fila no se ofrece. Finanzas,
+    /// Mercadotecnia, Soporte y Auditoría tampoco pasan. Queda administración y el gerente de recinto, que solo mira.
+    static func puedeVer(rol: String?) -> Bool {
+        let r: String = (rol ?? "").uppercased()
+        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "VENUE_MANAGER"
+    }
+
+    /// Quién invita, da de alta o de baja (`POST` y `PATCH organization/:id/team`: `@Roles` ADMIN, SUPER_ADMIN y PROMOTER; el
+    /// promotor queda fuera por la misma razón de arriba). El gerente de recinto ve al equipo, pero no lo maneja.
     static func puedeAdministrar(rol: String?) -> Bool {
         let r: String = (rol ?? "").uppercased()
         return r == "ADMIN" || r == "SUPER_ADMIN"
+    }
+
+    /// Lo que se le dice a quien solo mira.
+    static let soloLectura = "Tu rol puede ver al equipo, pero solo quien administra la organización invita o da de baja."
+
+    /// Lo que dice la fila «Equipo» del Perfil según lo que puede hacer ahí.
+    static func subtituloDeLaFila(rol: String?) -> String {
+        puedeAdministrar(rol: rol) ? "Altas, bajas y quién puede entrar" : "Quién está en tu equipo"
     }
 
     /// Los roles que quien da el alta puede conceder: ninguno por encima del suyo.
@@ -85,10 +102,28 @@ enum AdminEquipoCalculo {
         return rolesDeAlta.filter { (r: String) -> Bool in rangoDe(r) <= tope }
     }
 
-    /// Dar de baja o reactivar: no a uno mismo y no a quien manda más.
+    /// Por qué NO se puede dar de baja ni reactivar a esa persona; `nil` si se puede. Son las reglas de `team-role.ts`
+    /// (`assertCanModifyMember`): nadie se da de baja a sí mismo, solo un súper administrador toca a otro y nadie modifica a
+    /// alguien de su mismo rango o más alto (un administrador no da de baja a otro administrador). El súper administrador
+    /// puede con todos, menos consigo mismo.
+    static func motivoSinCambiar(actor: String?, miembro: AdminMiembro, esYo: Bool) -> String? {
+        if esYo { return "No puedes dar de baja tu propia cuenta." }
+        if (actor ?? "").uppercased() == "SUPER_ADMIN" { return nil }
+        if miembro.rol.uppercased() == "SUPER_ADMIN" { return "Solo un súper administrador modifica a otro." }
+        if rangoDe(miembro.rol) >= rangoDe(actor) { return "No puedes modificar a alguien de tu mismo rango o superior." }
+        return nil
+    }
+
+    /// Dar de baja o reactivar: lo que dejan las reglas de arriba.
     static func puedeCambiar(actor: String?, miembro: AdminMiembro, esYo: Bool) -> Bool {
-        if esYo { return false }
-        return rangoDe(miembro.rol) <= rangoDe(actor)
+        motivoSinCambiar(actor: actor, miembro: miembro, esYo: esYo) == nil
+    }
+
+    /// Lo que la fila de una persona puede hacer para quien mira la pantalla: nada (con el motivo) o dar de baja o reactivar.
+    /// Quien solo mira (gerente de recinto) no actúa sobre nadie, aunque su rango sea mayor.
+    static func motivoSinActuar(actor: String?, miembro: AdminMiembro, esYo: Bool) -> String? {
+        if !puedeAdministrar(rol: actor) { return soloLectura }
+        return motivoSinCambiar(actor: actor, miembro: miembro, esYo: esYo)
     }
 
     /// Texto de un rol en palabras de la operación («Taquilla», «Administración»…).

@@ -38,11 +38,32 @@ extension View {
 
 // MARK: Marco de las hojas
 
+/// Lo que hace la «X» de una hoja en lugar de cerrarla sin más: la hoja que tiene algo escrito pregunta «¿Descartar?» primero.
+/// Sin valor, la «X» cierra como siempre.
+private struct AdminAlCerrarClave: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var adminAlCerrar: (() -> Void)? {
+        get { self[AdminAlCerrarClave.self] }
+        set { self[AdminAlCerrarClave.self] = newValue }
+    }
+}
+
+extension View {
+    /// La «X» de `AdminHojaMarco` llama a `accion` en lugar de cerrar. Va sobre la hoja (`AdminHojaMarco` o quien la envuelva).
+    func adminAlCerrar(_ accion: @escaping () -> Void) -> some View {
+        environment(\.adminAlCerrar, accion)
+    }
+}
+
 /// La hoja de las acciones del admin y del promotor: título, botón de cerrar de 48 pt y un contenido que se desplaza en una
 /// columna legible y centrada (en iPad no se estira). Siempre alta: a media altura cortaba el contenido.
 struct AdminHojaMarco<Contenido: View>: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.adminAlCerrar) private var alCerrar
 
     let titulo: String
     var subtitulo: String? = nil
@@ -67,7 +88,7 @@ struct AdminHojaMarco<Contenido: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    cerrar()
+                    if let alCerrar { alCerrar() } else { cerrar() }
                 } label: {
                     IconoBT("ph_x", tam: 20)
                         .foregroundStyle(colores.text2)

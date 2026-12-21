@@ -37,10 +37,7 @@ struct RecintoZonaHoja: View {
                     detalle: "Se quitó o se cambió. Cierra esta hoja y elige otra.", color: piel.bt.text2)
             }
         } pie: {
-            BotonBT(titulo: "Listo") {
-                aplicarNombre()
-                cerrar()
-            }
+            pieDeLaHoja
         }
         .onAppear {
             if !nombreCargado, let z = zona {
@@ -52,6 +49,37 @@ struct RecintoZonaHoja: View {
         .sheet(isPresented: $bloqueando) {
             RecintoBloqueoHoja(modelo: modelo, zonaId: zonaId, servicio: servicio)
                 .pielRecintos()
+        }
+    }
+
+    /// «Listo» solo cierra la hoja: el nivel, el color y la protección quedan en el borrador del teléfono, no en el servidor.
+    /// Con cambios sin guardar la hoja lo dice y ofrece guardar (igual que Android) en lugar de dejar creer que ya quedó.
+    @ViewBuilder private var pieDeLaHoja: some View {
+        if AdminDescartar.ajustesDeZonaPidenGuardar(mapaSinGuardar: modelo.sucio, zonaExiste: zona != nil) {
+            VStack(spacing: Esp.s) {
+                Text(AdminDescartar.ajustesDeZonaSinGuardar)
+                    .btRol(BtLetra.callout)
+                    .foregroundStyle(piel.bt.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                BotonBT(titulo: "Guardar borrador", cargando: modelo.guardando) {
+                    aplicarNombre()
+                    Task {
+                        await modelo.guardar()
+                        if !modelo.sucio { cerrar() }
+                    }
+                }
+                BotonBT(titulo: "Listo, guardo después", estilo: .secundario) {
+                    aplicarNombre()
+                    cerrar()
+                }
+                .disabled(modelo.guardando)
+            }
+        } else {
+            BotonBT(titulo: "Listo") {
+                aplicarNombre()
+                cerrar()
+            }
         }
     }
 

@@ -155,10 +155,10 @@ struct AdminRaizView: View {
             pagos.accion = { pagosAbiertos = true }
             filas.append(pagos)
         }
-        if AdminEquipoCalculo.puedeAdministrar(rol: rol) {
+        if AdminEquipoCalculo.puedeVer(rol: rol) {
             var equipo = DatosFila(titulo: "Equipo")
             equipo.icono = "ph_users"
-            equipo.subtitulo = "Altas, bajas y quién puede entrar"
+            equipo.subtitulo = AdminEquipoCalculo.subtituloDeLaFila(rol: rol)
             equipo.subtituloCompleto = true
             equipo.accion = { equipoAbierto = true }
             filas.append(equipo)
