@@ -41,6 +41,8 @@ final class ControlVisor3D: ObservableObject {
     @Published private(set) var hayPrimerCuadro = false
     /// La vista web está oculta (otra pantalla encima, app en segundo plano): los tiempos de espera no corren.
     fileprivate(set) var estaOculto = false
+    /// La captura de la vista web mostró una escena (no un fondo liso): lo que ve la persona manda sobre la medición de la página.
+    private(set) var capturaConEscena = false
 
     fileprivate weak var vista: WKWebView?
     fileprivate var jsonPendiente: String?
@@ -92,6 +94,7 @@ final class ControlVisor3D: ObservableObject {
         cola.removeAll()
         vista = nil
         hayPrimerCuadro = false
+        capturaConEscena = false
         fase = .cargando
         generacion += 1
     }
@@ -106,9 +109,10 @@ final class ControlVisor3D: ObservableObject {
     /// el diagnóstico (la decisión de caer la toma la página, que mide el búfer de WebGL).
     func medirPantalla(_ etiqueta: String) {
         guard let vista else { return }
-        vista.takeSnapshot(with: nil) { imagen, error in
+        vista.takeSnapshot(with: nil) { [weak self] imagen, error in
             if let imagen, let m = MedidaDeImagen.de(imagen: imagen) {
-                DiagnosticoVisor3D.compartido.anotar("[app] captura \(etiqueta): \(m.texto)\(m.esNegroOLiso ? " · NEGRO O LISO" : "")")
+                DiagnosticoVisor3D.compartido.anotar("[app] captura \(etiqueta): \(m.texto)\(m.esNegroOLiso ? " · NEGRO O LISO" : "")\(m.tieneEscena ? " · ESCENA VISIBLE" : "")")
+                if m.tieneEscena { self?.capturaConEscena = true }
             } else {
                 DiagnosticoVisor3D.compartido.anotar("[app] captura \(etiqueta): no se pudo (\(error?.localizedDescription ?? "sin imagen"))")
             }
@@ -166,6 +170,11 @@ final class ControlVisor3D: ObservableObject {
             self.calidad = calidad
         case let .error(codigo, mensaje):
             DiagnosticoVisor3D.compartido.anotar("[página] error \(codigo): \(mensaje)")
+            // Un veredicto de «no se ve nada» de la página no vale si la captura de la vista web SÍ muestra una escena.
+            if capturaConEscena && PuenteVisor3D.esVeredictoDeLaPagina(codigo: codigo) {
+                DiagnosticoVisor3D.compartido.anotar("[app] se ignora «\(codigo)»: la captura de la vista muestra la escena")
+                return
+            }
             if PuenteVisor3D.tiraElVisor(codigo: codigo) { fase = .fallo(codigo: codigo, mensaje: mensaje) }
         case let .sinWebGL(motivo):
             DiagnosticoVisor3D.compartido.anotar("[página] sin WebGL: \(motivo)")
@@ -288,8 +297,10 @@ struct Visor3D: View {
                 guard control.fase == .listo, !control.estaOculto else { continue }
                 activos += 1
                 if activos == 4 || activos == 12 { control.medirPantalla("a los \(activos) s de listo") }
+                // Lo que ve la persona manda: si la captura ya mostró una escena, se acabó la espera.
+                if control.capturaConEscena { return }
             }
-            if control.fase == .listo, !control.hayPrimerCuadro {
+            if control.fase == .listo, !control.hayPrimerCuadro, !control.capturaConEscena {
                 control.caer("sin-primer-cuadro", "El 3D avisó listo pero no mostró nada en 20 s.")
             }
         }

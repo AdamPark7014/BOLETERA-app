@@ -199,6 +199,11 @@ enum PuenteVisor3D {
 
     static func tiraElVisor(codigo: String) -> Bool { erroresQueTiranElVisor.contains(codigo) }
 
+    /// Los veredictos del diagnóstico de la página («no se ve nada»): los únicos que una captura con escena visible desmiente.
+    static func esVeredictoDeLaPagina(codigo: String) -> Bool {
+        ["contexto-no-creado", "lienzo-cero", "sin-dibujo", "lienzo-vacio", "sin-primer-cuadro"].contains(codigo)
+    }
+
     /// Lo que se le dice a la persona cuando el 3D no abre y la ficha le deja el plano. Sin tecnicismos y sin culparla.
     static func avisoAlCaer(codigo: String) -> String {
         switch codigo {

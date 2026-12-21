@@ -50,6 +50,10 @@ struct MedidaDeImagen: Equatable {
     /// Negro o liso: casi sin variación y sin píxeles con luz.
     var esNegroOLiso: Bool { variacion < 0.01 && conLuz < 3 }
 
+    /// Hay una escena de verdad: formas con contraste y luz, no un fondo liso (ni oscuro ni claro). Es la prueba de lo que la
+    /// persona ve en la vista web; si pasa, no se tira el 3D aunque la medición de la página diga lo contrario.
+    var tieneEscena: Bool { variacion >= 0.03 && conLuz >= 12 }
+
     var texto: String {
         String(format: "brillo %.3f, variación %.3f, %ld/%ld px con luz", brillo, variacion, conLuz, total)
     }

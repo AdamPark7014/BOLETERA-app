@@ -130,6 +130,8 @@ final class Visor3DDiagnosticoTests: XCTestCase {
         XCTAssertTrue(casiNegro.esNegroOLiso, "El fondo casi negro de la escena sigue siendo un negro")
         let gris = MedidaDeImagen.de(rgba: (0..<400).map { $0 % 4 == 3 ? UInt8(255) : UInt8(120) })
         XCTAssertFalse(gris.esNegroOLiso, "Un gris liso tiene luz: no es el negro del lienzo muerto")
+        XCTAssertFalse(gris.tieneEscena, "Pero un fondo liso tampoco es una escena")
+        XCTAssertFalse(negro.tieneEscena)
     }
 
     func testUnRecintoDibujadoNoEsNegro() {
@@ -142,6 +144,7 @@ final class Visor3DDiagnosticoTests: XCTestCase {
         }
         let m = MedidaDeImagen.de(rgba: datos)
         XCTAssertFalse(m.esNegroOLiso)
+        XCTAssertTrue(m.tieneEscena, "Formas con luz y contraste: la persona ve el recinto")
         XCTAssertEqual(m.conLuz, 60)
         XCTAssertEqual(m.total, 400)
         XCTAssertGreaterThan(m.variacion, 0.05)
@@ -169,5 +172,15 @@ final class Visor3DDiagnosticoTests: XCTestCase {
         let b = try XCTUnwrap(MedidaDeImagen.de(imagen: conEscenario))
         XCTAssertTrue(a.esNegroOLiso, a.texto)
         XCTAssertFalse(b.esNegroOLiso, b.texto)
+    }
+
+    func testSoloLosVeredictosDeLaPaginaLosDesmienteUnaCapturaConEscena() {
+        for codigo in ["contexto-no-creado", "lienzo-cero", "sin-dibujo", "lienzo-vacio", "sin-primer-cuadro"] {
+            XCTAssertTrue(PuenteVisor3D.esVeredictoDeLaPagina(codigo: codigo), codigo)
+        }
+        // Un contexto perdido o un recinto sin datos siguen tirando el visor aunque la captura anterior se viera bien.
+        for codigo in ["contexto-perdido", "proceso-perdido", "datos", "json", "tiempo", "render"] {
+            XCTAssertFalse(PuenteVisor3D.esVeredictoDeLaPagina(codigo: codigo), codigo)
+        }
     }
 }
