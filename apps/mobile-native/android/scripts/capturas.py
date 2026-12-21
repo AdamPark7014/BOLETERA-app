@@ -447,16 +447,29 @@ def comprador(p: Pantalla) -> None:
         time.sleep(3)
         sonda_3d(p, "ficha-3d")
         # Teléfono acostado: la ficha se desplaza en la columna de la derecha, no sobre el cartel.
+        # (El deslizamiento de la librería arranca a 74 % del alto: con el teléfono acostado cae sobre la barra fija «Elegir lugares»
+        # y no mueve la columna; aquí se arranca más arriba.)
+        hh = None
         if os.environ.get("PANTALLA") == "telefono-h":
             p.x_scroll = 0.72
-        p.bajar(0.5)
+            def hh(veces):
+                for _ in range(veces):
+                    sh(f"input swipe {int(p.W * 0.72)} {int(p.H * 0.60)} {int(p.W * 0.72)} {int(p.H * 0.10)} 600")
+                    time.sleep(1.0)
+        if hh:
+            hh(1)
+        else:
+            p.bajar(0.5)
         # La ficha abre el recinto en 3D si lo tiene (con el plano de relleno mientras llega el primer cuadro): para esta captura
         # se pide el plano, que no depende de la velocidad del emulador. El 3D tiene su paso aparte («ficha-3d»).
         p.volcar()
         p.tocar_si_hay("Plano", exacto=True, ymin=0.15, ymax=0.9)
         time.sleep(1.5)
         p.captura("ficha-medio", ["Mapa completo", "Cómo llegar", "Añadir al calendario", "Taquilla", "reventa", "Elegir boletos"], t=12)
-        p.al_final()
+        if hh:
+            hh(4)
+        else:
+            p.al_final()
         p.captura("ficha-abajo", ["Imagen:", "Cómo llegar", "Añadir al calendario", "reventa", "Taquilla", "Con"], t=12)
         p.al_inicio()
         p.x_scroll = None
