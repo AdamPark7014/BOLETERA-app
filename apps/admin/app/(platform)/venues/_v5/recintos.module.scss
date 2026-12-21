@@ -123,6 +123,8 @@ a.cifra:focus-visible {
 }
 
 .miniatura {
+  position: relative;
+  overflow: hidden;
   display: grid;
   place-items: center;
   align-content: center;

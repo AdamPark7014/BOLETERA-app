@@ -9,6 +9,7 @@ import { AnonymousView, NoOrgView, useSession } from '../../events/_shared/api-s
 import { formatCount } from '../../events/_ticket/read';
 import { CreateVenuePanel } from '../_components/CreateVenuePanel';
 import { failMessage, mainLayout, readVenue, type Venue } from '../_lib/ficha';
+import { MiniPlano } from './MiniPlano';
 import s from './recintos.module.scss';
 
 const ESTADO_PLANO: Record<string, { texto: string; tono: 'ok' | 'aviso' | 'quieto' }> = {
@@ -199,6 +200,7 @@ export function ListaRecintos() {
               <FilaRecinto
                 key={venue.id}
                 venue={venue}
+                token={token ?? ''}
                 columnas={columnas}
                 accesibles={resumen.hayAccesibles}
                 bloqueos={resumen.hayBloqueos}
@@ -214,12 +216,14 @@ export function ListaRecintos() {
 
 function FilaRecinto({
   venue,
+  token,
   columnas,
   accesibles,
   bloqueos,
   puedeEditar,
 }: {
   venue: Venue;
+  token: string;
   columnas: string;
   accesibles: boolean;
   bloqueos: boolean;
@@ -235,11 +239,17 @@ function FilaRecinto({
     <li className={`${s.fila} ${columnas}`}>
       <div className={`${s.miniatura} ${conPlano ? '' : s.miniaturaVacia}`} aria-hidden="true">
         {conPlano ? (
-          <>
-            <V4Icon name="map-trifold" size={24} />
-            <b>{formatCount(plano?.sections ?? null)}</b>
-            <span>{plano?.sections === 1 ? 'sección' : 'secciones'}</span>
-          </>
+          <MiniPlano
+            token={token}
+            venueId={venue.id}
+            relleno={
+              <>
+                <V4Icon name="map-trifold" size={24} />
+                <b>{formatCount(plano?.sections ?? null)}</b>
+                <span>{plano?.sections === 1 ? 'sección' : 'secciones'}</span>
+              </>
+            }
+          />
         ) : (
           <>
             <V4Icon name="map-trifold" size={24} />

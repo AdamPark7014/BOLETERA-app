@@ -267,12 +267,22 @@ function drawSections(
     if (!sec.seatCount) continue;
     if (levelIdxFilter >= 0 && sec.levelId && index.levels[levelIdxFilter] !== sec.levelId)
       continue;
-    const room = (sec.maxX - sec.minX + 16) * 1.15;
     ctx.font = `600 ${fontPx}px system-ui, sans-serif`;
-    // Todas con el mismo criterio: el nombre corto, que es como lo busca la gente en el plano.
-    const text = shortSectionName(sec.name);
+    // El nombre debe caber DENTRO de su zona (ancho de la zona a la altura de la etiqueta): primero completo, luego
+    // abreviado («Balcón Inf. Izq.»); si ni así cabe, solo el aforo; si tampoco, nada. Nunca se escribe encima de la
+    // zona de al lado.
+    const room = chordWidth(sec.shape, sec.cx, sec.cy) ?? sec.maxX - sec.minX + 16;
+    const limite = room * 0.9;
+    const corto = shortSectionName(sec.name);
+    const candidatos = [corto, abbreviateName(corto)].filter((t, i, a) => a.indexOf(t) === i);
+    let text = candidatos.find((t) => ctx.measureText(t).width <= limite) ?? '';
+    if (!text) {
+      const cuenta = sec.seatCount.toLocaleString('es-MX');
+      if (ctx.measureText(cuenta).width > limite) continue;
+      text = cuenta;
+    }
+    const soloCuenta = text === sec.seatCount.toLocaleString('es-MX') && text !== corto;
     const tw = ctx.measureText(text).width;
-    if (tw > room * 1.6) continue;
     const box = {
       x0: sec.cx - tw / 2 - fontPx * 0.3,
       x1: sec.cx + tw / 2 + fontPx * 0.3,
@@ -283,12 +293,48 @@ function drawSections(
       continue;
     placed.push(box);
     ctx.fillStyle = COLOR.clusterText;
+    if (soloCuenta) {
+      ctx.fillText(text, sec.cx, sec.cy);
+      continue;
+    }
     ctx.fillText(text, sec.cx, sec.cy - fontPx * 0.6);
     ctx.font = `${fontPx * 0.85}px system-ui, sans-serif`;
     ctx.globalAlpha = 0.75;
     ctx.fillText(sec.seatCount.toLocaleString('es-MX'), sec.cx, sec.cy + fontPx * 0.7);
     ctx.globalAlpha = 1;
   }
+}
+
+/** «Balcón Inferior Izquierdo» → «Balcón Inf. Izq.» */
+function abbreviateName(name: string): string {
+  return name
+    .replace(/\bSuperior\b/gi, 'Sup.')
+    .replace(/\bInferior\b/gi, 'Inf.')
+    .replace(/\bIzquierd[oa]\b/gi, 'Izq.')
+    .replace(/\bDerech[oa]\b/gi, 'Der.')
+    .replace(/\bCentral\b/gi, 'Centro')
+    .replace(/\bPreferente\b/gi, 'Pref.');
+}
+
+/** Ancho de la zona (su contorno) a la altura `y`, en la franja que contiene a `x`. Null sin contorno. */
+function chordWidth(shape: [number, number][] | undefined | null, x: number, y: number) {
+  if (!shape || shape.length < 3) return null;
+  const cortes: number[] = [];
+  for (let i = 0; i < shape.length; i += 1) {
+    const [x1, y1] = shape[i];
+    const [x2, y2] = shape[(i + 1) % shape.length];
+    if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
+      cortes.push(x1 + ((y - y1) * (x2 - x1)) / (y2 - y1));
+    }
+  }
+  cortes.sort((a, b) => a - b);
+  let mejor: number | null = null;
+  for (let i = 0; i + 1 < cortes.length; i += 2) {
+    const ancho = cortes[i + 1] - cortes[i];
+    if (x >= cortes[i] && x <= cortes[i + 1]) return ancho;
+    mejor = mejor === null ? ancho : Math.max(mejor, ancho);
+  }
+  return mejor;
 }
 
 /** «Nivel 300 · 324 · Visibilidad limitada» → «324»; «Platea 120 · Visibilidad limitada» → «Platea 120». */

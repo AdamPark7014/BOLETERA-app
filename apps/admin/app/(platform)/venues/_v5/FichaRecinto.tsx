@@ -226,34 +226,40 @@ export function FichaRecinto() {
 
       <div className={s.accesos}>
         <Link href={`/venues/${venue.id}/map`} className={s.acceso}>
-          {conPlano ? (
-            <PlanoMiniatura
-              token={token}
-              venueId={venue.id}
-              className={s.miniatura}
-              onResumen={setResumenPlano}
-            />
-          ) : null}
-          <span className={s.accesoVelo} aria-hidden="true" />
-          <span className={s.accesoTexto}>
-            <h2>Plano de butacas</h2>
-            <p>{butacasTexto}</p>
+          <span className={s.accesoMarco}>
+            {conPlano ? (
+              <PlanoMiniatura
+                token={token}
+                venueId={venue.id}
+                className={s.miniatura}
+                onResumen={setResumenPlano}
+              />
+            ) : null}
           </span>
-          <span className={s.flecha} aria-hidden="true">
-            <V4Icon name="arrow-right" size={18} />
+          <span className={s.accesoPie}>
+            <span className={s.accesoTexto}>
+              <h2>Plano de butacas</h2>
+              <p>{butacasTexto}</p>
+            </span>
+            <span className={s.flecha} aria-hidden="true">
+              <V4Icon name="arrow-right" size={18} />
+            </span>
           </span>
         </Link>
         <Link href={`/venues/${venue.id}/3d?studio=1`} className={`${s.acceso} ${s.accesoTres}`}>
-          <span className={s.cubo} aria-hidden="true">
-            <IconoCubo size={64} />
+          <span className={s.accesoMarco}>
+            <span className={s.cubo} aria-hidden="true">
+              <IconoCubo size={64} />
+            </span>
           </span>
-          <span className={s.accesoVelo} aria-hidden="true" />
-          <span className={s.accesoTexto}>
-            <h2>Vista 3D</h2>
-            <p>Recorre la sala desde cada lugar</p>
-          </span>
-          <span className={s.flecha} aria-hidden="true">
-            <V4Icon name="arrow-right" size={18} />
+          <span className={s.accesoPie}>
+            <span className={s.accesoTexto}>
+              <h2>Vista 3D</h2>
+              <p>Recorre la sala desde cada lugar</p>
+            </span>
+            <span className={s.flecha} aria-hidden="true">
+              <V4Icon name="arrow-right" size={18} />
+            </span>
           </span>
         </Link>
       </div>
@@ -602,17 +608,23 @@ export function FichaRecinto() {
         </p>
       ) : null}
       {lectura ? (
-        <div className={s.guardar}>Solo lectura.</div>
-      ) : (
+        <p className={s.nota}>Solo lectura: no puedes editar este recinto.</p>
+      ) : sucio || guardando ? (
+        // La barra de guardar solo aparece cuando hay algo que guardar: sin cambios no tapa nada.
         <div className={s.guardar}>
-          <span className={sucio ? s.guardarSucio : undefined} aria-live="polite">
-            {sucio ? 'Cambios sin guardar' : (aviso ?? 'No hay cambios')}
+          <span className={s.guardarSucio} aria-live="polite">
+            Cambios sin guardar
           </span>
-          <V4Button variant="primary" disabled={!sucio || guardando} onClick={() => void guardar()}>
+          <V4Button variant="primary" disabled={guardando} onClick={() => void guardar()}>
             {guardando ? 'Guardando…' : 'Guardar cambios'}
           </V4Button>
         </div>
-      )}
+      ) : aviso ? (
+        <p className={s.exito} role="status">
+          <V4Icon name="check-circle" size={16} />
+          {aviso}
+        </p>
+      ) : null}
     </div>
   );
 }

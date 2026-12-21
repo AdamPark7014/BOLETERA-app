@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   SeatMapData,
   SeatMapFocusPoint,
@@ -563,6 +564,23 @@ export function SeatMapEditor({
   const [showCirculation, setShowCirculation] = useState(false);
   const [cadReview, setCadReview] = useState<CadReviewState | null>(null);
   const [generatorsOpen, setGeneratorsOpen] = useState(false);
+  // Teléfono: el plano abre en «ver y seleccionar»; las herramientas de edición viven en una hoja «Herramientas».
+  const [telefono, setTelefono] = useState(false);
+  const [hojaAbierta, setHojaAbierta] = useState(false);
+  const [hojaEl, setHojaEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 700px)');
+    const leer = () => setTelefono(mq.matches);
+    leer();
+    mq.addEventListener('change', leer);
+    return () => mq.removeEventListener('change', leer);
+  }, []);
+  const enHoja = (nodo: ReactNode): ReactNode =>
+    telefono && hojaEl ? createPortal(nodo, hojaEl) : nodo;
+  // Al elegir una herramienta o abrir los generadores, la hoja se cierra para dejar ver el plano.
+  useEffect(() => {
+    setHojaAbierta(false);
+  }, [tool, generatorsOpen]);
   const [allIssues, setAllIssues] = useState(false);
   const [generatorPreviewSeats, setGeneratorPreviewSeats] = useState<SeatMapSeat[] | null>(null);
   const [generatorPreviewGa, setGeneratorPreviewGa] = useState<SeatMapSection | null>(null);
@@ -2814,6 +2832,25 @@ export function SeatMapEditor({
   return (
     <div className={styles.designer}>
       {statusSlot ? <div className={styles.statusSlot}>{statusSlot}</div> : null}
+      <div className={styles.hojaCaja} data-abierta={hojaAbierta || undefined}>
+        <button
+          type="button"
+          className={styles.hojaVelo}
+          aria-label="Cerrar herramientas"
+          tabIndex={-1}
+          onClick={() => setHojaAbierta(false)}
+        />
+        <div className={styles.hoja} role="dialog" aria-label="Herramientas del plano">
+          <div className={styles.hojaCab}>
+            <b>Herramientas</b>
+            <button type="button" onClick={() => setHojaAbierta(false)}>
+              Listo
+            </button>
+          </div>
+          <div className={styles.hojaCuerpo} ref={setHojaEl} />
+        </div>
+      </div>
+
       <aside className={styles.sidebar} aria-label="Propiedades del plano">
         <h2>Secciones</h2>
         <ul className={styles.secList}>
@@ -4145,8 +4182,116 @@ export function SeatMapEditor({
         </details>
       </aside>
 
-      <div className={styles.rail} role="toolbar" aria-label="Herramientas del plano">
-        <div className={styles.railGroup} role="group" aria-label="Seleccionar y mover">
+      {enHoja(
+        <div className={styles.rail} role="toolbar" aria-label="Herramientas del plano">
+          <div className={styles.railGroup} role="group" aria-label="Seleccionar y mover">
+            <RailButton
+              icon="select"
+              label="Seleccionar"
+              active={tool === 'select'}
+              onClick={() => setTool('select')}
+            />
+            <RailButton
+              icon="pan"
+              label="Mover la vista"
+              active={tool === 'pan'}
+              onClick={() => setTool('pan')}
+            />
+            <RailButton
+              icon="move"
+              label="Mover sección completa"
+              active={tool === 'move-section'}
+              disabled={!map.sections.length}
+              onClick={() => setTool('move-section')}
+            />
+            <RailButton
+              icon="transform"
+              label="Deformar sección: girar, ensanchar, curvar"
+              active={tool === 'transform'}
+              disabled={!map.sections.length || readOnly}
+              onClick={() => setTool(tool === 'transform' ? 'select' : 'transform')}
+            />
+          </div>
+          <div className={styles.railGroup} role="group" aria-label="Dibujar">
+            <RailButton
+              icon="ga"
+              label="Zona general (sin asientos)"
+              active={tool === 'ga'}
+              disabled={destructiveLocked || readOnly}
+              onClick={() => setTool(tool === 'ga' ? 'select' : 'ga')}
+            />
+            <RailButton
+              icon="aisle"
+              label="Pasillo"
+              active={tool === 'aisle'}
+              disabled={Boolean(cadLocks.aisles)}
+              onClick={() => {
+                setPolyDraft([]);
+                setTool(tool === 'aisle' ? 'select' : 'aisle');
+              }}
+            />
+            <RailButton
+              icon="obstacle"
+              label="Obstáculo"
+              active={tool === 'obstacle'}
+              disabled={Boolean(cadLocks.obstacles)}
+              onClick={() => {
+                setPolyDraft([]);
+                setTool(tool === 'obstacle' ? 'select' : 'obstacle');
+              }}
+            />
+            <RailButton
+              icon="stairs"
+              label="Escalera o vomitorio"
+              active={tool === 'stairs'}
+              disabled={Boolean(cadLocks.stairs)}
+              onClick={() => {
+                setPolyDraft([]);
+                setTool(tool === 'stairs' ? 'select' : 'stairs');
+              }}
+            />
+            <RailButton
+              icon="exit"
+              label="Salida"
+              active={tool === 'exit'}
+              disabled={Boolean(cadLocks.exits)}
+              onClick={() => setTool(tool === 'exit' ? 'select' : 'exit')}
+            />
+            <RailButton
+              icon="focus"
+              label="Punto de vista"
+              active={tool === 'focus'}
+              disabled={Boolean(cadLocks.focusPoints)}
+              onClick={() => setTool(tool === 'focus' ? 'select' : 'focus')}
+            />
+          </div>
+          <div className={styles.railGroup} role="group" aria-label="Historial">
+            <RailButton
+              icon="undo"
+              label={
+                undoLabel(history)
+                  ? `Deshacer: ${undoLabel(history)} (Ctrl+Z)`
+                  : 'Deshacer (Ctrl+Z)'
+              }
+              disabled={!canUndo(history)}
+              onClick={undo}
+            />
+            <RailButton
+              icon="redo"
+              label={
+                redoLabel(history)
+                  ? `Rehacer: ${redoLabel(history)} (Ctrl+Shift+Z)`
+                  : 'Rehacer (Ctrl+Shift+Z)'
+              }
+              disabled={!canRedo(history)}
+              onClick={redo}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className={styles.main}>
+        <div className={styles.herrMovil} role="toolbar" aria-label="Ver y seleccionar">
           <RailButton
             icon="select"
             label="Seleccionar"
@@ -4159,97 +4304,16 @@ export function SeatMapEditor({
             active={tool === 'pan'}
             onClick={() => setTool('pan')}
           />
-          <RailButton
-            icon="move"
-            label="Mover sección completa"
-            active={tool === 'move-section'}
-            disabled={!map.sections.length}
-            onClick={() => setTool('move-section')}
-          />
-          <RailButton
-            icon="transform"
-            label="Deformar sección: girar, ensanchar, curvar"
-            active={tool === 'transform'}
-            disabled={!map.sections.length || readOnly}
-            onClick={() => setTool(tool === 'transform' ? 'select' : 'transform')}
-          />
+          <button
+            type="button"
+            className={styles.herrAbrir}
+            aria-haspopup="dialog"
+            aria-expanded={hojaAbierta}
+            onClick={() => setHojaAbierta(true)}
+          >
+            Herramientas
+          </button>
         </div>
-        <div className={styles.railGroup} role="group" aria-label="Dibujar">
-          <RailButton
-            icon="ga"
-            label="Zona general (sin asientos)"
-            active={tool === 'ga'}
-            disabled={destructiveLocked || readOnly}
-            onClick={() => setTool(tool === 'ga' ? 'select' : 'ga')}
-          />
-          <RailButton
-            icon="aisle"
-            label="Pasillo"
-            active={tool === 'aisle'}
-            disabled={Boolean(cadLocks.aisles)}
-            onClick={() => {
-              setPolyDraft([]);
-              setTool(tool === 'aisle' ? 'select' : 'aisle');
-            }}
-          />
-          <RailButton
-            icon="obstacle"
-            label="Obstáculo"
-            active={tool === 'obstacle'}
-            disabled={Boolean(cadLocks.obstacles)}
-            onClick={() => {
-              setPolyDraft([]);
-              setTool(tool === 'obstacle' ? 'select' : 'obstacle');
-            }}
-          />
-          <RailButton
-            icon="stairs"
-            label="Escalera o vomitorio"
-            active={tool === 'stairs'}
-            disabled={Boolean(cadLocks.stairs)}
-            onClick={() => {
-              setPolyDraft([]);
-              setTool(tool === 'stairs' ? 'select' : 'stairs');
-            }}
-          />
-          <RailButton
-            icon="exit"
-            label="Salida"
-            active={tool === 'exit'}
-            disabled={Boolean(cadLocks.exits)}
-            onClick={() => setTool(tool === 'exit' ? 'select' : 'exit')}
-          />
-          <RailButton
-            icon="focus"
-            label="Punto de vista"
-            active={tool === 'focus'}
-            disabled={Boolean(cadLocks.focusPoints)}
-            onClick={() => setTool(tool === 'focus' ? 'select' : 'focus')}
-          />
-        </div>
-        <div className={styles.railGroup} role="group" aria-label="Historial">
-          <RailButton
-            icon="undo"
-            label={
-              undoLabel(history) ? `Deshacer: ${undoLabel(history)} (Ctrl+Z)` : 'Deshacer (Ctrl+Z)'
-            }
-            disabled={!canUndo(history)}
-            onClick={undo}
-          />
-          <RailButton
-            icon="redo"
-            label={
-              redoLabel(history)
-                ? `Rehacer: ${redoLabel(history)} (Ctrl+Shift+Z)`
-                : 'Rehacer (Ctrl+Shift+Z)'
-            }
-            disabled={!canRedo(history)}
-            onClick={redo}
-          />
-        </div>
-      </div>
-
-      <div className={styles.main}>
         <div className={`${styles.railGroup} ${styles.railZoom}`} role="group" aria-label="Zoom">
           <RailButton
             icon="zoomIn"
@@ -4295,148 +4359,150 @@ export function SeatMapEditor({
               : 'Plano con ventas: no se pueden borrar butacas ni secciones; sí ajustar posiciones y datos.'}
           </div>
         )}
-        <div className={styles.toolbar}>
-          <div className={styles.toolGroup}>
-            {tool === 'ga' && (
-              <>
-                <button type="button" onClick={finishGaZone} disabled={gaDraft.length < 3}>
-                  Cerrar zona ({gaDraft.length})
-                </button>
-                <button type="button" onClick={cancelGaZone}>
-                  Cancelar
-                </button>
-              </>
-            )}
-            {(tool === 'aisle' || tool === 'obstacle' || tool === 'stairs') && (
-              <>
-                <button
-                  type="button"
-                  onClick={finishPolyTool}
-                  disabled={polyDraft.length < (tool === 'aisle' || tool === 'stairs' ? 2 : 3)}
-                >
-                  Cerrar ({polyDraft.length})
-                </button>
-                <button type="button" onClick={cancelPolyTool}>
-                  Cancelar
-                </button>
-              </>
-            )}
-          </div>
+        {enHoja(
+          <div className={styles.toolbar}>
+            <div className={styles.toolGroup}>
+              {tool === 'ga' && (
+                <>
+                  <button type="button" onClick={finishGaZone} disabled={gaDraft.length < 3}>
+                    Cerrar zona ({gaDraft.length})
+                  </button>
+                  <button type="button" onClick={cancelGaZone}>
+                    Cancelar
+                  </button>
+                </>
+              )}
+              {(tool === 'aisle' || tool === 'obstacle' || tool === 'stairs') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={finishPolyTool}
+                    disabled={polyDraft.length < (tool === 'aisle' || tool === 'stairs' ? 2 : 3)}
+                  >
+                    Cerrar ({polyDraft.length})
+                  </button>
+                  <button type="button" onClick={cancelPolyTool}>
+                    Cancelar
+                  </button>
+                </>
+              )}
+            </div>
 
-          <div className={styles.toolGroup}>
-            <button
-              type="button"
-              className={generatorsOpen ? styles.primary : ''}
-              onClick={() => setGeneratorsOpen((o) => !o)}
-              aria-keyshortcuts="Control+Shift+G"
-              title="Generadores paramétricos (sección, filas, plantillas…)"
-            >
-              Generadores
-            </button>
-            <button
-              type="button"
-              onClick={() => addRow(12)}
-              disabled={!activeSection || destructiveLocked || readOnly}
-            >
-              + Fila
-            </button>
-            <button
-              type="button"
-              onClick={() => addGrid(5, 12)}
-              disabled={!activeSection || destructiveLocked || readOnly}
-            >
-              + Bloque 5×12
-            </button>
-            <button
-              type="button"
-              onClick={() => addCurvedRow()}
-              disabled={!activeSection || destructiveLocked || readOnly}
-              title="Fila en arco (teatro/arena)"
-            >
-              Fila curva
-            </button>
-          </div>
-
-          <div className={styles.toolGroup}>
-            <button
-              type="button"
-              onClick={deleteSelected}
-              disabled={!selected.size || destructiveLocked || readOnly}
-            >
-              Eliminar{selected.size ? ` (${selected.size.toLocaleString('es-MX')})` : ''}
-            </button>
-            {TIERS.map((t) => (
+            <div className={styles.toolGroup}>
               <button
-                key={t}
                 type="button"
-                onClick={() => applyTier(t)}
-                disabled={!selected.size}
-                title={`Marcar la selección como ${TIER_LABEL[t].toLowerCase()}`}
+                className={generatorsOpen ? styles.primary : ''}
+                onClick={() => setGeneratorsOpen((o) => !o)}
+                aria-keyshortcuts="Control+Shift+G"
+                title="Generadores paramétricos (sección, filas, plantillas…)"
               >
-                {TIER_LABEL[t]}
+                Generadores
               </button>
-            ))}
-            {/*
+              <button
+                type="button"
+                onClick={() => addRow(12)}
+                disabled={!activeSection || destructiveLocked || readOnly}
+              >
+                + Fila
+              </button>
+              <button
+                type="button"
+                onClick={() => addGrid(5, 12)}
+                disabled={!activeSection || destructiveLocked || readOnly}
+              >
+                + Bloque 5×12
+              </button>
+              <button
+                type="button"
+                onClick={() => addCurvedRow()}
+                disabled={!activeSection || destructiveLocked || readOnly}
+                title="Fila en arco (teatro/arena)"
+              >
+                Fila curva
+              </button>
+            </div>
+
+            <div className={styles.toolGroup}>
+              <button
+                type="button"
+                onClick={deleteSelected}
+                disabled={!selected.size || destructiveLocked || readOnly}
+              >
+                Eliminar{selected.size ? ` (${selected.size.toLocaleString('es-MX')})` : ''}
+              </button>
+              {TIERS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => applyTier(t)}
+                  disabled={!selected.size}
+                  title={`Marcar la selección como ${TIER_LABEL[t].toLowerCase()}`}
+                >
+                  {TIER_LABEL[t]}
+                </button>
+              ))}
+              {/*
               La selección por zona existía en el código pero no tenía botón:
               seleccionar 1.500 butacas a rectángulo es inviable, y el atajo por
               zona resuelve en 0,06 ms lo que el arrastre hace en varios pasos.
             */}
-            <button
-              type="button"
-              onClick={selectActiveSectionSeats}
-              disabled={!activeSection?.seats.length}
-              title={
-                activeSection
-                  ? `Seleccionar las ${activeSection.seats.length.toLocaleString('es-MX')} butacas de ${activeSection.name}`
-                  : 'No hay zona activa'
-              }
-            >
-              Seleccionar zona
-            </button>
-            <button type="button" onClick={() => rotateSelected(15)} disabled={!selected.size}>
-              Rotar +15°
-            </button>
-          </div>
-
-          <div className={styles.toolGroup}>
-            <button
-              type="button"
-              onClick={() => setSelected(EMPTY_SELECTION)}
-              disabled={!selected.size}
-            >
-              Quitar selección
-            </button>
-            {map.sections.length > 1 && (
-              <select
-                value=""
-                disabled={!selected.size}
-                onChange={(e) => {
-                  if (e.target.value) moveSelectionToSection(e.target.value);
-                  e.currentTarget.value = '';
-                }}
-                aria-label="Mover la selección a otra zona"
+              <button
+                type="button"
+                onClick={selectActiveSectionSeats}
+                disabled={!activeSection?.seats.length}
+                title={
+                  activeSection
+                    ? `Seleccionar las ${activeSection.seats.length.toLocaleString('es-MX')} butacas de ${activeSection.name}`
+                    : 'No hay zona activa'
+                }
               >
-                <option value="">Mover a zona…</option>
-                {map.sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                Seleccionar zona
+              </button>
+              <button type="button" onClick={() => rotateSelected(15)} disabled={!selected.size}>
+                Rotar +15°
+              </button>
+            </div>
+
+            <div className={styles.toolGroup}>
+              <button
+                type="button"
+                onClick={() => setSelected(EMPTY_SELECTION)}
+                disabled={!selected.size}
+              >
+                Quitar selección
+              </button>
+              {map.sections.length > 1 && (
+                <select
+                  value=""
+                  disabled={!selected.size}
+                  onChange={(e) => {
+                    if (e.target.value) moveSelectionToSection(e.target.value);
+                    e.currentTarget.value = '';
+                  }}
+                  aria-label="Mover la selección a otra zona"
+                >
+                  <option value="">Mover a zona…</option>
+                  {map.sections.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {hideSaveButton ? null : (
+              <button
+                type="button"
+                className={styles.primary}
+                onClick={() => void handleSave()}
+                disabled={saving}
+              >
+                {saving ? 'Guardando…' : 'Guardar mapa'}
+              </button>
             )}
           </div>
-
-          {hideSaveButton ? null : (
-            <button
-              type="button"
-              className={styles.primary}
-              onClick={() => void handleSave()}
-              disabled={saving}
-            >
-              {saving ? 'Guardando…' : 'Guardar mapa'}
-            </button>
-          )}
-        </div>
+        )}
 
         <details
           ref={createRef}
