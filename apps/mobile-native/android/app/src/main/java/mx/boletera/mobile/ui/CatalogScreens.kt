@@ -517,12 +517,12 @@ fun EventDetailScreen(
                 vista3DLegada = pantallaMapaLegada,
             )
         }
-        // Una columna (teléfono y tableta vertical) con el mapa a la vista o el evento agotado: la ficha con el diseño v4. Los
-        // demás arreglos (dos paneles, teléfono acostado, evento sin mapa) conservan el diseño anterior hasta su turno.
+        // Con el mapa a la vista o el evento agotado, en cualquier forma de pantalla (teléfono, tableta vertical o acostada y teléfono
+        // acostado): la ficha con el diseño v4 (maqueta 91). Solo el evento SIN mapa de recinto en una pantalla ancha conserva el
+        // diseño anterior hasta su turno.
         // Un evento sin mapa de recinto (teléfono vertical) también va con la ficha v4: sus zonas y su cantidad entran en «Elige tu zona».
         val sinMapaV4 = !mapaALaVista && !agotado && !dosColumnas
-        val vistaV4 = sinMapaV4 || ((mapaALaVista || agotado) && !panelMapa && !telefonoAcostadoConMapa &&
-            !(dosColumnas && !(mapaALaVista && tabletaVertical)) && !(mapaALaVista && verMapa))
+        val vistaV4 = sinMapaV4 || ((mapaALaVista || agotado) && !(mapaALaVista && verMapa))
         if (vistaV4) {
             val ahoraFicha = remember { System.currentTimeMillis() }
             val compraV4 = if (!agotado && offer != null) {
@@ -619,7 +619,10 @@ fun EventDetailScreen(
                 contenidoSinMapa = if (sinMapaV4) ({ seccionesDeCompra(null) }) else null,
             )
         }
-        if (!vistaV4) ContenidoCentrado {
+        if (!vistaV4 && mapaALaVista && verMapa) {
+            // Elegir lugares (maqueta 92) en todas las formas: el propio diseño reparte el ancho.
+            pantallaMapaV4()
+        } else if (!vistaV4) ContenidoCentrado {
             if (panelMapa) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
