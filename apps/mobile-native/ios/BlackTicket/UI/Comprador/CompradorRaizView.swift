@@ -255,9 +255,10 @@ struct PerfilCompradorView: View {
         return n == 1 ? "1 evento con corazón" : "\(n) eventos con corazón"
     }
 
-    /// El perfil v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue el de siempre.
+    /// El perfil v4 (teléfono vertical); en iPad o iPhone acostado sigue el de siempre. Con letra grande se reacomoda (cifras en
+    /// columna, nombre completo) y se queda en v4.
     private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact
     }
 
     /// Las mismas filas de «Compras» de siempre, con su ícono v5 y lo que hace cada una.

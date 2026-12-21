@@ -220,7 +220,7 @@ struct V4EsperaReloj: View {
                     }
                     .padding(.horizontal, V4Espacio.s6)
                 }
-                .frame(width: lado, height: lado)
+                .frame(width: min(lado, 240), height: min(lado, 240))
                 .padding(.vertical, V4Espacio.s2)
                 Text("Si no compras, el lugar pasa al siguiente de la lista.")
                     .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))

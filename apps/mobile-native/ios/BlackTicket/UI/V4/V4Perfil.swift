@@ -62,6 +62,7 @@ struct V4PerfilComprador: View {
     @Environment(\.piel) private var piel
     @Environment(\.openURL) private var abrirURL
     @Environment(\.displayScale) private var escala
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
 
     let cifras: [CifraPerfil]
     let compras: [V4PerfilFila]
@@ -132,6 +133,8 @@ struct V4PerfilComprador: View {
     private var cabecera: some View {
         let usuario: Usuario? = sesion.usuario
         let iniciales: String = inicialesDe(nombre: usuario?.nombreCompleto, correo: usuario?.email)
+        // Letra grande: el avatar se achica y el nombre y el correo pasan a los renglones que necesiten (nada se corta).
+        let grande: Bool = Adaptable.esLetraGrande(tamanoDeLetra)
         return VStack(alignment: .leading, spacing: V4Espacio.s6) {
             Text("Perfil")
                 .v4(.display)
@@ -147,19 +150,21 @@ struct V4PerfilComprador: View {
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
                 }
-                .frame(width: 100, height: 100)
+                .frame(width: grande ? 72 : 100, height: grande ? 72 : 100)
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: V4Espacio.s1) {
                     Text(usuario?.nombreCompleto ?? "Tu cuenta")
                         .v4(.cifraM)
                         .foregroundStyle(Color.white)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
+                        .lineLimit(grande ? nil : 2)
+                        .minimumScaleFactor(grande ? 1 : 0.7)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let correo = usuario?.email {
                         Text(CorreoPerfilR8.paraMostrar(correo))
                             .font(V4Rol.cuerpo.font)
                             .foregroundStyle(Color.white.opacity(0.72))
-                            .lineLimit(2)
+                            .lineLimit(grande ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                             .accessibilityLabel(correo)
                     }
                 }
@@ -359,10 +364,46 @@ struct V4PerfilComprador: View {
 /// Boletos próximos, eventos asistidos y ventas activas (solo las que tienen datos), sobre la tarjeta que monta la cabecera.
 struct V4PerfilCifras: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let cifras: [CifraPerfil]
 
     var body: some View {
         let c: V4Colores = piel.v4
+        if Adaptable.esLetraGrande(tamanoDeLetra) {
+            enColumna(c)
+        } else {
+            enFila(c)
+        }
+    }
+
+    /// Letra grande: una cifra por renglón, con su rótulo al lado; así ninguna etiqueta se corta.
+    private func enColumna(_ c: V4Colores) -> some View {
+        V4Tarjeta(relleno: 0, radio: V4Radio.xl, nivel: 2) {
+            VStack(spacing: 0) {
+                ForEach(0..<cifras.count, id: \.self) { indice in
+                    if indice > 0 {
+                        Rectangle().fill(c.line).frame(height: 1)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
+                        Text(cifras[indice].valor)
+                            .v4(.cifraL)
+                            .foregroundStyle(c.tx)
+                            .lineLimit(1)
+                        Text(cifras[indice].etiqueta)
+                            .font(V4Rol.cuerpo.font)
+                            .foregroundStyle(c.tx2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.vertical, V4Espacio.s3)
+                    .padding(.horizontal, V4Espacio.s4)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func enFila(_ c: V4Colores) -> some View {
         V4Tarjeta(relleno: 0, radio: V4Radio.xl, nivel: 2) {
             HStack(spacing: 0) {
                 ForEach(0..<cifras.count, id: \.self) { indice in
