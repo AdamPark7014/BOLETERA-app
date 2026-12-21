@@ -419,8 +419,8 @@ extension CapturasUITests {
             cerrarCrear()
             return
         }
-        guard tocarTexto("Abrir el evento", espera: 6) else {
-            omitir("editar-borrador: no se encontró «Abrir el evento»")
+        guard tocarTexto("Editar", exacto: true, espera: 6) else {
+            omitir("editar-borrador: no se encontró «Editar» en «Evento creado»")
             cerrarCrear()
             return
         }

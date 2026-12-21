@@ -15,6 +15,13 @@ enum AdminEvCrearRuta: Equatable {
     case listo
 }
 
+/// El atajo con el que se entra a «Crear con IA» desde la primera pantalla: escribir, dictar o subir el cartel.
+enum AdminEvAtajoIA: Equatable {
+    case escribir
+    case dictar
+    case cartel
+}
+
 enum AdminEvCrearCargaDeRecintos: Equatable {
     case cargando
     case listo

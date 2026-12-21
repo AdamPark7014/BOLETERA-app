@@ -41,40 +41,30 @@ struct AdminEvCrearView: View {
     }
 
     var body: some View {
-        let colores: BtColores = piel.bt
         Group {
             if puedeCrear {
                 flujo
             } else {
-                sinPermiso
+                V4AdminCrearSinPermiso(alAtras: { alCerrar() })
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(colores.canvas.ignoresSafeArea())
-    }
-
-    private var sinPermiso: some View {
-        VStack(spacing: 0) {
-            TopBarBT(titulo: "Crear evento", alAtras: { alCerrar() })
-            Spacer(minLength: 0)
-            AdminSinPermisoView(detalle: "Crear eventos lo hace quien administra la cuenta. Pídele que te dé acceso.")
-            Spacer(minLength: 0)
-        }
+        .v4Fondo()
     }
 
     private var flujo: some View {
         Group {
             switch modelo.ruta {
             case .elegir:
-                AdminEvCrearElegir(modelo: modelo, alAtras: { volver() })
+                V4AdminCrearElegir(modelo: modelo, alAtras: { volver() })
             case .ia:
-                AdminEvCrearIA(modelo: modelo, alAtras: { volver() })
+                V4AdminCrearIA(modelo: modelo, alAtras: { volver() })
             case .revisar:
-                AdminEvCrearRevision(modelo: modelo, alVerRecintos: alVerRecintos, alAtras: { volver() })
+                V4AdminCrearRevision(modelo: modelo, alVerRecintos: alVerRecintos, alAtras: { volver() })
             case .manual:
-                AdminEvCrearAMano(modelo: modelo, alVerRecintos: alVerRecintos, alAtras: { volver() })
+                V4AdminCrearAMano(modelo: modelo, alVerRecintos: alVerRecintos, alAtras: { volver() })
             case .listo:
-                AdminEvCrearListo(modelo: modelo, alAbrir: alAbrir, alCerrar: alCerrar)
+                V4AdminCrearListo(modelo: modelo, alAbrir: alAbrir, alCerrar: alCerrar)
             }
         }
         // Los recintos se leen al abrir y otra vez, sin ruido, cada vez que se vuelve a la app (por si se creó uno afuera).
