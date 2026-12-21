@@ -137,6 +137,10 @@ struct CompradorRaizView: View {
 @MainActor
 struct PerfilCompradorView: View {
     @Environment(CompradorNavegacion.self) private var nav
+    @Environment(\.piel) private var piel
+    @Environment(\.medidasComprador) private var medidas
+    @Environment(\.verticalSizeClass) private var claseVertical
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var verVentas = false
     @State private var verAbonos = false
     @State private var verCompras = false
@@ -231,6 +235,61 @@ struct PerfilCompradorView: View {
         return n == 1 ? "1 evento con corazón" : "\(n) eventos con corazón"
     }
 
+    /// El perfil v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue el de siempre.
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
+    }
+
+    /// Las mismas filas de «Compras» de siempre, con su ícono v5 y lo que hace cada una.
+    private var comprasV4: [V4PerfilFila] {
+        let abonos: () -> Void = { verAbonos = true }
+        let boletos: () -> Void = { nav.pestana = .boletos }
+        let compras: () -> Void = { verCompras = true }
+        let transferencias: () -> Void = { verTransferencias = true }
+        let guardados: () -> Void = { verGuardados = true }
+        let siguiendo: () -> Void = { verSiguiendo = true }
+        let ventas: () -> Void = { verVentas = true }
+        return [
+            V4PerfilFila(
+                titulo: "Abonos de temporada", subtitulo: "Compra y consulta tus abonos",
+                icono: V4PerfilIcono.modulo(clave: "abonos", glifo: "calendar-check", color: V4Modulos.lima), accion: abonos),
+            V4PerfilFila(
+                titulo: "Mis boletos",
+                icono: V4PerfilIcono.modulo(clave: "boletos", glifo: "ticket", color: V4Modulos.firma), accion: boletos),
+            V4PerfilFila(
+                titulo: "Mis compras", subtitulo: "Recibos, reembolsos y facturas",
+                icono: V4PerfilIcono.modulo(clave: "compras", glifo: "receipt", color: V4Modulos.azul), accion: compras),
+            V4PerfilFila(
+                titulo: "Transferencias", subtitulo: "Los boletos que mandas y recibes",
+                icono: V4PerfilIcono.modulo(clave: "transferencias", glifo: "paper-plane-tilt", color: V4Modulos.turquesa),
+                accion: transferencias),
+            V4PerfilFila(
+                titulo: "Guardados", subtitulo: subtituloDeGuardados,
+                icono: V4PerfilIcono.modulo(clave: "guardados", glifo: "heart", color: V4Modulos.magenta), accion: guardados),
+            V4PerfilFila(
+                titulo: "Siguiendo", subtitulo: "Artistas, recintos y avisos de venta",
+                icono: V4PerfilIcono.modulo(clave: "siguiendo", glifo: "users", color: V4Modulos.violeta), accion: siguiendo),
+            V4PerfilFila(
+                titulo: "Mis ventas en reventa", subtitulo: CompradorLogica.subtituloVentas(activas: ventasActivas),
+                icono: V4PerfilIcono.modulo(clave: "reventa", glifo: "tag", color: V4Modulos.esmeralda), accion: ventas),
+        ]
+    }
+
+    /// «Datos y seguridad» y «Recordatorios»: van al principio de «Mi cuenta».
+    private var cuentaV4: [V4PerfilFila] {
+        let datos: () -> Void = { verDatos = true }
+        let recordatorios: () -> Void = { verRecordatorios = true }
+        return [
+            V4PerfilFila(
+                titulo: "Datos y seguridad", subtitulo: "Nombre, celular y contraseña",
+                icono: V4PerfilIcono.modulo(clave: "seguridad", glifo: "shield-check", color: V4Modulos.azul), accion: datos),
+            V4PerfilFila(
+                titulo: "Recordatorios", subtitulo: subtituloDeRecordatorios,
+                icono: V4PerfilIcono.modulo(clave: "recordatorios", glifo: "bell-ringing", color: V4Modulos.ambar),
+                accion: recordatorios),
+        ]
+    }
+
     /// Cierra lo que se empujó desde el Perfil y abre la pestaña de boletos.
     private func irABoletos() {
         verCompras = false
@@ -247,8 +306,14 @@ struct PerfilCompradorView: View {
 
     var body: some View {
         NavigationStack {
-            PerfilEquipoView(cifras: cifras, gruposExtra: [grupoCompras, grupoCuenta])
-                .contenidoCentrado(maximo: Adaptable.anchoForma)
+            Group {
+                if usaV4 {
+                    V4PerfilComprador(cifras: cifras, compras: comprasV4, cuenta: cuentaV4)
+                } else {
+                    PerfilEquipoView(cifras: cifras, gruposExtra: [grupoCompras, grupoCuenta])
+                        .contenidoCentrado(maximo: Adaptable.anchoForma)
+                }
+            }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(isPresented: $verVentas) {
                     ReventaView(pestanaInicial: .ventas)

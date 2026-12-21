@@ -26,7 +26,7 @@ PEDIDOS = {
         circle-half chat-circle-dots credit-card bank storefront calendar-star receipt chart-bar calendar-dots users
         arrow-u-up-left seal-percent map-trifold identification-badge plus package calculator money coins gift qr-code
         pulse magnifying-glass dots-three clock-countdown warning house user-circle eye map-pin navigation-arrow
-        armchair cube lightning check-circle bell trend-up x-circle smiley soccer-ball star fire lock-simple arrow-clockwise calendar-plus seal-check
+        armchair cube lightning check-circle bell trend-up x-circle smiley soccer-ball star fire lock-simple arrow-clockwise calendar-plus seal-check sign-out key tray
     """,
     "regular": """
         house magnifying-glass ticket user-circle calendar-star receipt chart-bar package calculator export heart

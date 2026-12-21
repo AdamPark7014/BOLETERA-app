@@ -24,6 +24,23 @@ extension CapturasUITests {
         cerrarHojasAbiertas()
         v4Buscar()
         v4BoletosYBoleto()
+        v4Perfil()
+    }
+
+    /// Perfil (maquetas 13 y 14): la cabecera negra con el avatar y las cifras, Compras, y más abajo Mi cuenta, Ayuda, Legal y las dos salidas.
+    /// Solo se mira; no se cierra la sesión ni se elimina la cuenta.
+    private func v4Perfil() {
+        guard irAPestana("Perfil") else {
+            omitir("v4-perfil: no se encontró la pestaña Perfil")
+            return
+        }
+        pausa(2)
+        capturar("v4-perfil", nota: "cabecera negra con avatar, cifras y las filas de Compras con sus íconos")
+        desplazar(1)
+        capturarSiCambio("v4-perfil-medio", motivo: "el perfil cabe en una pantalla")
+        capturarAlFinal("v4-perfil-abajo", maximo: 8)
+        subirAlInicio(2)
+        _ = irAPestana("Inicio")
     }
 
     /// Boletos (maqueta 12) y el boleto (maqueta 06): la lista con sus tarjetas, el QR con su anillo, el segundo boleto si hay, los datos de
