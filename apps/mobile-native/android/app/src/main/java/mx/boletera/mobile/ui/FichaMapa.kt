@@ -244,25 +244,24 @@ internal fun PantallaMapa(
                     .clickable(role = Role.Button, onClickLabel = "Volver al evento", onClick = onVolver),
                 contentAlignment = Alignment.Center,
             ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
-            Column(Modifier.weight(1f).padding(horizontal = Esp.S), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Título a la izquierda, junto al botón de volver (maqueta 03): «Elegir lugares» y debajo cuándo y dónde.
+            Column(Modifier.weight(1f).padding(horizontal = Esp.S), horizontalAlignment = Alignment.Start) {
                 Text(
-                    event.title,
+                    "Elegir lugares",
                     color = bt.text1,
                     style = BtLetra.BodyStrong.estilo,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { heading() },
                 )
                 val sub = listOfNotNull(
                     diaLargo(event.startsAt).takeIf { it.isNotEmpty() },
                     horaDe(event.startsAt).takeIf { it.isNotEmpty() && !letraGrande() },
-                    event.venueName.takeUnless { letraGrande() }, // con letra grande solo el día: lo demás ya está en la ficha y así no se corta
+                    // Con letra grande solo el día: lo demás ya está en la ficha y así no se corta. Sin recinto, va el nombre del evento.
+                    (event.venueName?.takeIf { it.isNotBlank() } ?: event.title).takeUnless { letraGrande() },
                 ).joinToString(" · ")
-                if (sub.isNotEmpty()) Text(sub, color = bt.text2, style = BtLetra.Caption.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                if (sub.isNotEmpty()) Text(sub, color = bt.text2, style = BtLetra.Caption.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            // Mismo ancho que el botón de volver para que el título quede centrado de verdad.
-            Spacer(Modifier.size(Alto.Toque))
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
