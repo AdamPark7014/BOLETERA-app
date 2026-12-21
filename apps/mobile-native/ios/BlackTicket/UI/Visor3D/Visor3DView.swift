@@ -167,6 +167,12 @@ struct Visor3D: View {
     var mostrarControles = true
     /// `true` cuando el visor no se ve (otra pestaña, otra pantalla encima): se frena la escena y no gasta batería.
     var pausado = false
+    /// La salida al plano cuando el 3D no abre o tarda: SIN pintar el segmentado «Plano · 3D» (la pantalla dueña ya lo tiene
+    /// arriba del visor, como la ficha). Si `alVerPlano` existe, ese manda.
+    var alSalirAlPlano: (() -> Void)? = nil
+    /// En «Desde tu asiento»: el id del asiento vecino en la misma fila (`paso` = −1 anterior, +1 siguiente), o `nil` si ya
+    /// no hay. Con él, la barra del visor ofrece «Asiento anterior» y «Asiento siguiente».
+    var vecinoDeAsiento: ((_ actual: String, _ paso: Int) -> String?)? = nil
 
     @Environment(\.piel) private var piel
     @Environment(\.scenePhase) private var escena
@@ -175,61 +181,32 @@ struct Visor3D: View {
 
     private var colores: BtColores { piel.bt }
 
+    private var salidaAlPlano: (() -> Void)? { alVerPlano ?? alSalirAlPlano }
+
     var body: some View {
-        ZStack {
-            BtFondoEscena.color
-            Visor3DWebView(
-                datos: datos,
-                control: control,
-                capturarGestos: explorando,
-                oculto: pausado || escena != .active,
-                alEvento: { evento in
-                    if case let .asientoTocado(id, _, _, _, _, _, seleccionado) = evento, seleccionado { ultimoAsiento = id }
-                    control.recibir(evento)
-                    alEvento(evento)
-                }
-            )
-            .id(control.generacion)
-            .allowsHitTesting(explorando)
-            .accessibilityLabel("Recinto en 3D. Arrastra para girar y pellizca para acercar.")
-
-            switch control.fase {
-            case .cargando:
-                EsqueletoVisor3D()
-            case .listo:
-                EmptyView()
-            case let .fallo(codigo, _):
-                RespaldoVisor3D(codigo: codigo, alVerPlano: alVerPlano, alReintentar: { control.reintentar() })
-            }
-
-            if control.fase == .listo {
-                if !explorando {
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture { explorando = true }
-                        .accessibilityElement()
-                        .accessibilityLabel("Explorar el recinto en 3D")
-                        .accessibilityAddTraits(.isButton)
-                    VStack {
-                        Spacer()
-                        PildoraVidrio(titulo: "Explorar en 3D", icono: "ph_arrows_out", colores: colores, activa: false)
-                            .padding(.bottom, Esp.m)
-                            .allowsHitTesting(false)
-                    }
-                } else if mostrarControles {
-                    ControlesVisor3D(
-                        control: control,
-                        colores: colores,
-                        alVerPlano: alVerPlano,
-                        puedeVerDesdeAsiento: (puedeVerDesdeAsiento ?? !datos.seleccion.isEmpty) || ultimoAsiento != nil || control.modo == .seat,
-                        alVerDesdeAsiento: {
-                            if let id = control.asientoId ?? ultimoAsiento ?? datos.seleccion.last { control.verDesdeAsiento(id) }
-                        },
-                        alSoltar: gestos == .tocarParaExplorar ? { explorando = false } : nil
-                    )
-                }
+        // La escena y, DEBAJO (no encima), la barra de controles: ningún botón tapa asientos, secciones ni texto del recinto.
+        VStack(spacing: 0) {
+            lienzoDelVisor
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+            if mostrarControles, control.fase == .listo {
+                BarraVisor3D(
+                    control: control,
+                    colores: colores,
+                    alVerPlano: alVerPlano,
+                    explorando: explorando,
+                    puedeSoltar: gestos == .tocarParaExplorar,
+                    alExplorar: { explorando = true },
+                    alSoltar: { explorando = false },
+                    puedeVerDesdeAsiento: (puedeVerDesdeAsiento ?? !datos.seleccion.isEmpty) || ultimoAsiento != nil || control.modo == .seat,
+                    alVerDesdeAsiento: {
+                        if let id = control.asientoId ?? ultimoAsiento ?? datos.seleccion.last { control.verDesdeAsiento(id) }
+                    },
+                    vecino: vecinoDeAsiento
+                )
             }
         }
+        .background(BtFondoEscena.color)
         .clipped()
         .onAppear { explorando = (gestos == .siempre) }
         .onChange(of: gestos) { _, nuevo in explorando = (nuevo == .siempre) }
@@ -257,6 +234,46 @@ struct Visor3D: View {
         }
         .onChange(of: control.haEnviadoCarga) { _, enviada in
             if enviada { control.elegirTema(piel.oscura ? .noche : .marfil) }
+        }
+    }
+
+    /// Solo la escena: el WebView, la carga, el respaldo y, si la página va dentro de un scroll, el toque que la despierta.
+    private var lienzoDelVisor: some View {
+        ZStack {
+            BtFondoEscena.color
+            Visor3DWebView(
+                datos: datos,
+                control: control,
+                capturarGestos: explorando,
+                oculto: pausado || escena != .active,
+                alEvento: { evento in
+                    if case let .asientoTocado(id, _, _, _, _, _, seleccionado) = evento, seleccionado { ultimoAsiento = id }
+                    control.recibir(evento)
+                    alEvento(evento)
+                }
+            )
+            .id(control.generacion)
+            .allowsHitTesting(explorando)
+            .accessibilityLabel("Recinto en 3D. Arrastra para girar y pellizca para acercar.")
+
+            switch control.fase {
+            case .cargando:
+                EsqueletoVisor3D(alSalir: salidaAlPlano)
+            case .listo:
+                EmptyView()
+            case let .fallo(codigo, _):
+                RespaldoVisor3D(codigo: codigo, alVerPlano: salidaAlPlano, alReintentar: { control.reintentar() })
+            }
+
+            if control.fase == .listo, !explorando {
+                // Dentro de una página con scroll: un toque en cualquier parte despierta el 3D (el botón «Explorar en 3D» vive en la barra).
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { explorando = true }
+                    .accessibilityElement()
+                    .accessibilityLabel("Explorar el recinto en 3D")
+                    .accessibilityAddTraits(.isButton)
+            }
         }
     }
 }
@@ -402,56 +419,87 @@ private struct Visor3DWebView: UIViewRepresentable {
 
 // MARK: Controles nativos
 
-private struct ControlesVisor3D: View {
+/// La barra de abajo del visor: va DEBAJO de la escena, nunca encima (Adam: los botones flotando sobre el recinto tapaban
+/// secciones y asientos). Un solo renglón que se desliza de lado, con todo a 48 pt. Orden: lo que cambia de vista (plano,
+/// «Desde tu asiento» o «Vista general»), los asientos de al lado, las capas, restablecer y, si el visor va dentro de una
+/// página con scroll, «Listo» para devolverle el dedo a la página.
+private struct BarraVisor3D: View {
     @ObservedObject var control: ControlVisor3D
     let colores: BtColores
     let alVerPlano: (() -> Void)?
+    let explorando: Bool
+    let puedeSoltar: Bool
+    let alExplorar: () -> Void
+    let alSoltar: () -> Void
     let puedeVerDesdeAsiento: Bool
     let alVerDesdeAsiento: () -> Void
-    let alSoltar: (() -> Void)?
+    let vecino: ((String, Int) -> String?)?
 
     var body: some View {
+        Group {
+            if explorando { opciones } else { invitacion }
+        }
+        .padding(.vertical, Esp.s)
+        .frame(maxWidth: .infinity)
+        .background(colores.surface2)
+        .overlay(alignment: .top) { Rectangle().fill(colores.line).frame(height: 1) }
+    }
+
+    /// El visor está dormido (va dentro de un scroll): un solo botón, grande, para despertarlo.
+    private var invitacion: some View {
+        Button(action: alExplorar) {
+            PildoraVidrio(titulo: "Explorar en 3D", icono: "ph_arrows_out", colores: colores, activa: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Explorar el recinto en 3D")
+        .padding(.horizontal, Esp.s + Esp.mini)
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    private var opciones: some View {
         let enAsiento = control.modo == .seat
-        ZStack {
-            VStack(alignment: .leading, spacing: Esp.s) {
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Esp.s) {
                 if let alVerPlano { SegmentadoPlano3D(colores: colores, alVerPlano: alVerPlano) }
-                if !enAsiento {
-                    HStack(spacing: Esp.s) {
-                        ChipCapa(titulo: "Precio", activo: control.capa == .precio, colores: colores) {
-                            control.elegirCapa(control.capa == .precio ? .zonas : .precio)
+                if enAsiento {
+                    Button { control.verRecinto() } label: {
+                        PildoraVidrio(titulo: "Vista general", icono: "ph_map_trifold", colores: colores, activa: true)
+                    }
+                    .buttonStyle(.plain)
+                    if let vecino, let actual = control.asientoId {
+                        let anterior = vecino(actual, -1)
+                        let siguiente = vecino(actual, 1)
+                        BotonRedondoVidrio(icono: "ph_caret_left", descripcion: "Asiento anterior", colores: colores, habilitado: anterior != nil) {
+                            if let anterior { control.verDesdeAsiento(anterior) }
                         }
-                        ChipCapa(titulo: "Ocupación", activo: control.capa == .ocupacion, colores: colores) {
-                            control.elegirCapa(control.capa == .ocupacion ? .zonas : .ocupacion)
+                        BotonRedondoVidrio(icono: "ph_caret_right", descripcion: "Asiento siguiente", colores: colores, habilitado: siguiente != nil) {
+                            if let siguiente { control.verDesdeAsiento(siguiente) }
                         }
                     }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-            if let alSoltar {
-                Button(action: alSoltar) { PildoraVidrio(titulo: "Listo", icono: "ph_check", colores: colores, activa: false) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Listo, dejar de explorar")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            }
-
-            HStack(alignment: .bottom) {
-                if enAsiento {
-                    Button { control.verRecinto() } label: { PildoraVidrio(titulo: "Vista general", icono: "ph_map_trifold", colores: colores, activa: true) }
+                    BotonRedondoVidrio(icono: "ph_arrow_u_up_left", descripcion: "Mirar atrás", colores: colores) { control.mirarAtras() }
+                } else {
+                    if puedeVerDesdeAsiento {
+                        Button(action: alVerDesdeAsiento) {
+                            PildoraVidrio(titulo: "Desde tu asiento", icono: "ph_eye", colores: colores, activa: false)
+                        }
                         .buttonStyle(.plain)
-                } else if puedeVerDesdeAsiento {
-                    Button(action: alVerDesdeAsiento) { PildoraVidrio(titulo: "Desde tu asiento", icono: "ph_eye", colores: colores, activa: false) }
-                        .buttonStyle(.plain)
+                    }
+                    ChipCapa(titulo: "Precio", activo: control.capa == .precio, colores: colores) {
+                        control.elegirCapa(control.capa == .precio ? .zonas : .precio)
+                    }
+                    ChipCapa(titulo: "Ocupación", activo: control.capa == .ocupacion, colores: colores) {
+                        control.elegirCapa(control.capa == .ocupacion ? .zonas : .ocupacion)
+                    }
                 }
-                Spacer(minLength: Esp.s)
-                VStack(spacing: Esp.s) {
-                    if enAsiento { BotonRedondoVidrio(icono: "ph_arrow_u_up_left", descripcion: "Mirar atrás", colores: colores) { control.mirarAtras() } }
-                    BotonRedondoVidrio(icono: "ph_arrows_clockwise", descripcion: "Recentrar el recinto", colores: colores) { control.recentrar() }
+                BotonRedondoVidrio(icono: "ph_arrows_clockwise", descripcion: "Restablecer la vista del recinto", colores: colores) { control.recentrar() }
+                if puedeSoltar {
+                    Button(action: alSoltar) { PildoraVidrio(titulo: "Listo", icono: "ph_check", colores: colores, activa: false) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Listo, dejar de explorar")
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .padding(.horizontal, Esp.s + Esp.mini)
         }
-        .padding(Esp.s + Esp.mini)
     }
 }
 
@@ -535,6 +583,7 @@ private struct BotonRedondoVidrio: View {
     let icono: String
     let descripcion: String
     let colores: BtColores
+    var habilitado = true
     let accion: () -> Void
 
     var body: some View {
@@ -545,8 +594,10 @@ private struct BotonRedondoVidrio: View {
                 .background(colores.glass, in: Circle())
                 .overlay(Circle().strokeBorder(colores.line, lineWidth: 1))
                 .contentShape(Circle())
+                .opacity(habilitado ? 1 : 0.38)
         }
         .buttonStyle(.plain)
+        .disabled(!habilitado)
         .accessibilityLabel(descripcion)
     }
 }
@@ -558,32 +609,57 @@ private struct EsqueletoVisor3D: View {
     @Environment(\.piel) private var piel
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var claro = false
+    /// Pasaron unos segundos y sigue armando: se dice y se ofrece el plano (no se deja a la persona esperando sin salida).
+    @State private var tarda = false
+    /// La salida al plano; `nil`: la pantalla no la ofrece.
+    let alSalir: (() -> Void)?
 
     var body: some View {
         let tono = piel.bt.surface3
-        GeometryReader { g in
-            let w = g.size.width, h = g.size.height
-            ZStack {
-                BtFondoEscena.color
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(tono)
-                    .frame(width: w * 0.56, height: h * 0.09)
-                    .position(x: w / 2, y: h * 0.205)
-                ForEach(0..<3, id: \.self) { i in
-                    let ancho = w * (0.46 + CGFloat(i) * 0.16)
-                    Arco()
-                        .stroke(tono, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                        .frame(width: ancho, height: h * 0.20)
-                        .position(x: w / 2, y: h * (0.30 + CGFloat(i) * 0.07) + h * 0.10)
+        ZStack {
+            GeometryReader { g in
+                let w = g.size.width, h = g.size.height
+                ZStack {
+                    BtFondoEscena.color
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(tono)
+                        .frame(width: w * 0.56, height: h * 0.09)
+                        .position(x: w / 2, y: h * 0.205)
+                    ForEach(0..<3, id: \.self) { i in
+                        let ancho = w * (0.46 + CGFloat(i) * 0.16)
+                        Arco()
+                            .stroke(tono, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                            .frame(width: ancho, height: h * 0.20)
+                            .position(x: w / 2, y: h * (0.30 + CGFloat(i) * 0.07) + h * 0.10)
+                    }
+                }
+                .opacity(claro ? 0.8 : 0.45)
+            }
+            // El pie: qué está pasando y, si tarda, la salida. La escena es nocturna en los dos temas: el texto va en tonos de Noche.
+            VStack(spacing: Esp.s) {
+                Spacer(minLength: 0)
+                ProgressView()
+                    .tint(BtTemas.noche.gold)
+                Text(tarda ? "Tarda más de lo normal. Mientras, puedes ver el plano." : "Armando el recinto en 3D…")
+                    .font(BtFuente.calloutMedium)
+                    .foregroundStyle(BtTemas.noche.text2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if tarda, let alSalir {
+                    BotonBT(titulo: "Ver el plano", estilo: .secundario, accion: alSalir)
                 }
             }
-            .opacity(claro ? 0.8 : 0.45)
+            .padding(Esp.m)
         }
         .onAppear {
             guard !sinMovimiento else { claro = true; return }
             withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { claro = true }
         }
-        .accessibilityElement(children: .ignore)
+        .task {
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            tarda = true
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Cargando el recinto en 3D")
     }
 

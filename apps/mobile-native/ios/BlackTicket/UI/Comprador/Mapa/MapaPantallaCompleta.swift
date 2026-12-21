@@ -54,7 +54,7 @@ struct MapaPantallaCompleta: View {
     var body: some View {
         VStack(spacing: 0) {
             barraSuperior
-            MapaDeFicha(modelo: modelo, alto: nil, disposicion: Self.disposicion, pedirEspera: pedirEspera)
+            MapaDeFicha(modelo: modelo, alto: nil, disposicion: Self.disposicion, pedirEspera: pedirEspera, enPantallaCompleta: true)
                 .padding(.horizontal, Esp.margen)
                 // Lo que ocupa la hoja en reposo (asa y barra de compra): el plano termina justo arriba de ella.
                 .padding(.bottom, BtHojaAltura.reposo + Esp.s)

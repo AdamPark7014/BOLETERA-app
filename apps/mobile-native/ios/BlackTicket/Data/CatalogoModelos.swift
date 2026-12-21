@@ -197,6 +197,9 @@ struct EventoCatalogo: Identifiable, Hashable {
     /// Coordenadas del recinto si el API las manda: «Cómo llegar» abre el mapa en el punto exacto.
     var venueLat: Double? = nil
     var venueLng: Double? = nil
+    /// Id y slug del recinto (la ficha del API los trae): sirven para «Seguir». `nil` si el servidor aún no los manda.
+    var venueId: String? = nil
+    var venueSlug: String? = nil
     /// Serie del evento (una gira o temporada con varias fechas) y cuántas fechas tiene, si el API lo dice.
     var seriesId: String? = nil
     var seriesDateCount: Int? = nil
@@ -246,11 +249,16 @@ extension EventoCatalogo: Decodable {
         let boxOfficeHours: String?
         let latitude: Double?
         let longitude: Double?
+        /// Con el id y el slug se puede seguir al recinto (`me/follows/VENUE/:id`) sin otra llamada.
+        let id: String?
+        let slug: String?
 
-        enum CodingKeys: String, CodingKey { case name, city, address, boxOfficeHours, latitude, longitude }
+        enum CodingKeys: String, CodingKey { case id, slug, name, city, address, boxOfficeHours, latitude, longitude }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = c.texto(.id)
+            slug = c.texto(.slug)
             name = c.texto(.name)
             city = c.texto(.city)
             address = c.texto(.address)
@@ -303,7 +311,9 @@ extension EventoCatalogo: Decodable {
             salesStartAt: c.texto(.salesStartAt),
             allowResale: c.booleano(.allowResale) ?? true,
             venueLat: recinto?.latitude,
-            venueLng: recinto?.longitude
+            venueLng: recinto?.longitude,
+            venueId: recinto?.id,
+            venueSlug: recinto?.slug
         )
         let serie = c.objeto(.series, de: Serie.self)
         seriesId = serie?.id
@@ -316,6 +326,8 @@ extension EventoCatalogo: Decodable {
 
 /// Página del artista: `GET discovery/artists/{slug}`.
 struct PerfilArtista: Hashable {
+    /// Con el id se puede seguir al artista (`me/follows/ARTIST/:id`). `nil` si el servidor aún no lo manda.
+    let id: String?
     let name: String
     let slug: String
     let bio: String?
@@ -332,7 +344,7 @@ struct PerfilArtista: Hashable {
 
 extension PerfilArtista: Decodable {
     enum CodingKeys: String, CodingKey {
-        case name, slug, bio, image, genre, website, instagram, spotify, events, truncated
+        case id, name, slug, bio, image, genre, website, instagram, spotify, events, truncated
     }
 
     init(from decoder: Decoder) throws {
@@ -341,6 +353,7 @@ extension PerfilArtista: Decodable {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Artista incompleto"))
         }
         self.init(
+            id: c.texto(.id),
             name: nombre,
             slug: slug,
             bio: c.texto(.bio),

@@ -126,6 +126,8 @@ struct ArtistaContenido: View {
             if let genero = perfil.genre, !genero.isEmpty {
                 Insignia(texto: genero, color: BtAccion.marca, tamano: 13)
             }
+            // «Seguir»: te avisamos cuando anuncie fechas nuevas (como en la web). Con el id que trae la página del artista.
+            BotonSeguir(tipo: .artista, objetivoId: perfil.id, nombre: perfil.name)
             if let bio = perfil.bio, !bio.isEmpty {
                 Text(bio)
                     .font(Tipografia.texto(15))

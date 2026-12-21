@@ -28,7 +28,12 @@ final class Vista3DDeFicha {
     private(set) var control = ControlVisor3D()
     /// «Máximo 6 asientos por compra.»: se dice bajo el visor unos segundos.
     private(set) var aviso: String?
+    /// La persona tocó «Plano»: el 3D deja de abrirse solo en esta ficha.
+    private(set) var prefierePlano = false
+    /// La pantalla completa del mapa está abierta: la ficha suelta su visor (dos escenas 3D a la vez no caben en el teléfono).
+    private(set) var enPantallaCompleta = false
 
+    @ObservationIgnored private var abiertoSolo = false
     @ObservationIgnored private var eventoCrudo: Data?
     @ObservationIgnored private var eventId: String?
     @ObservationIgnored private var tarea: Task<Void, Never>?
@@ -42,6 +47,8 @@ final class Vista3DDeFicha {
         if self.eventId != eventId {
             cerrar()
             noDisponible = false
+            prefierePlano = false
+            abiertoSolo = false
         }
         self.eventId = eventId
         eventoCrudo = datos
@@ -80,6 +87,28 @@ final class Vista3DDeFicha {
                 self.activa = false
             }
         }
+    }
+
+    /// El 3D es la entrada principal de la ficha: se abre solo, UNA vez por ficha, y nunca si la persona ya eligió el plano.
+    /// Si no abre (sin WebGL, sin memoria, tarda), la ficha se queda con el plano como siempre y sin avisos de error.
+    func abrirPorOmision(api: ApiComprador, seleccion: [String], oscuro: Bool) {
+        guard ofrece, !activa, !prefierePlano, !abiertoSolo else { return }
+        abiertoSolo = true
+        abrir(api: api, seleccion: seleccion, oscuro: oscuro)
+    }
+
+    /// «Plano»: la persona prefiere el plano; el 3D no vuelve a abrirse solo (sigue a un toque en «3D»).
+    func elegirPlano() {
+        prefierePlano = true
+        cerrar()
+    }
+
+    /// La pantalla completa del mapa se abrió o se cerró. Con ella abierta, el visor de la ficha se suelta (libera la escena); al
+    /// volver se arma otra vez, con su estado limpio (la página anterior ya no existe).
+    func fijarPantallaCompleta(_ abierta: Bool) {
+        guard enPantallaCompleta != abierta else { return }
+        enPantallaCompleta = abierta
+        if activa, datos != nil { control.reintentar() }
     }
 
     /// Este teléfono no puede dibujar el 3D (sin WebGL): se vuelve al plano y no se ofrece otra vez en esta ficha, sin avisos de error.
@@ -191,6 +220,24 @@ extension EventoModelo {
     /// El tope de asientos de una zona (el mismo que usa el plano).
     private func maximoAsientosDe(_ oferta: Oferta) -> Int {
         CompraZonas.maximoCantidad(oferta)
+    }
+
+    /// Abre el 3D por sí solo al llegar a la ficha (una vez, y nunca si la persona eligió el plano).
+    func abrir3DPorOmision(api: ApiComprador, oscuro: Bool) {
+        vista3D.abrirPorOmision(
+            api: api,
+            seleccion: asientosElegidos.map { (a: AsientoElegido) -> String in a.id },
+            oscuro: oscuro
+        )
+    }
+
+    /// El asiento de al lado en su fila (`paso` −1 anterior, +1 siguiente), para pasar de uno a otro en «Desde tu asiento».
+    func vecinoDeAsiento(_ id: String, paso: Int) -> String? {
+        guard let sitio = ubicarAsiento(id), let zonas = zonasMapa,
+              let a = zonas.zonas[sitio.zona].seccion.asientos else { return nil }
+        guard let j = VecinosDeAsiento.vecino(filas: a.filas, numeros: a.numeros, palcos: a.palcos, desde: sitio.indice, paso: paso),
+              j >= 0, j < a.ids.count else { return nil }
+        return a.ids[j]
     }
 
     /// Abre el 3D (plano → 3D). `desdeAsiento` entra directo a esa butaca.
@@ -305,21 +352,27 @@ struct Mapa3DDeFicha: View {
     @Environment(\.piel) private var piel
     let modelo: EventoModelo
     var alto: CGFloat? = nil
+    /// Esta es la pantalla completa del mapa (no la ficha): la ficha se aparta mientras ella está abierta.
+    var esPantallaCompleta = false
 
     @State private var visible = true
 
     var body: some View {
         let vista: Vista3DDeFicha = modelo.vista3D
+        // La pantalla completa trae su propio visor: el de la ficha se suelta mientras tanto.
+        let cedido: Bool = vista.enPantallaCompleta && !esPantallaCompleta
         Group {
             Group {
-                if let datos = vista.datos {
+                if let datos = vista.datos, !cedido {
                     Visor3D(
                         datos: datos,
                         control: vista.control,
                         alEvento: { (e: EventoVisor3D) in modelo.atender3D(e) },
                         puedeVerDesdeAsiento: !modelo.asientosElegidos.isEmpty,
                         gestos: alto == nil ? .siempre : .tocarParaExplorar,
-                        pausado: !visible
+                        pausado: !visible,
+                        alSalirAlPlano: { vista.elegirPlano() },
+                        vecinoDeAsiento: { (actual: String, paso: Int) -> String? in modelo.vecinoDeAsiento(actual, paso: paso) }
                     )
                 } else {
                     EsqueletoMapa()

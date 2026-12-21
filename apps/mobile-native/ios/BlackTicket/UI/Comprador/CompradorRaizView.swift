@@ -136,6 +136,7 @@ struct PerfilCompradorView: View {
     @State private var verTransferencias = false
     @State private var verDatos = false
     @State private var verGuardados = false
+    @State private var verSiguiendo = false
     @State private var verRecordatorios = false
 
     private var ventasActivas: Int {
@@ -178,6 +179,12 @@ struct PerfilCompradorView: View {
                 icono: "ph_heart",
                 subtitulo: subtituloDeGuardados,
                 accion: { verGuardados = true }
+            ),
+            DatosFila(
+                titulo: "Siguiendo",
+                icono: "ph_user_check",
+                subtitulo: "Artistas, recintos y avisos de venta",
+                accion: { verSiguiendo = true }
             ),
             DatosFila(
                 titulo: "Mis ventas en reventa",
@@ -224,9 +231,10 @@ struct PerfilCompradorView: View {
         nav.pestana = .boletos
     }
 
-    /// Cierra «Guardados» y abre Buscar (el vacío invita a explorar).
+    /// Cierra «Guardados» o «Siguiendo» y abre Buscar (el vacío invita a explorar).
     private func irABuscar() {
         verGuardados = false
+        verSiguiendo = false
         nav.pestana = .buscar
     }
 
@@ -252,6 +260,9 @@ struct PerfilCompradorView: View {
                 }
                 .navigationDestination(isPresented: $verGuardados) {
                     GuardadosView(alExplorar: irABuscar)
+                }
+                .navigationDestination(isPresented: $verSiguiendo) {
+                    SiguiendoView(alExplorar: irABuscar)
                 }
                 .navigationDestination(isPresented: $verRecordatorios) {
                     AjustesDeRecordatoriosView()

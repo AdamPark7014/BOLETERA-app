@@ -16,6 +16,8 @@ struct MapaDeFicha: View {
     let disposicion: DisposicionMapa
     /// Abre la lista de espera de una zona agotada («Avisarme si se libera» de la tarjeta de la zona). `nil`: no se ofrece.
     var pedirEspera: ((Oferta?) -> Void)? = nil
+    /// Esta es la pantalla completa del mapa: su visor 3D es el que vale mientras ella está abierta (el de la ficha se suelta).
+    var enPantallaCompleta: Bool = false
 
     /// Identificador de la hoja de la zona dentro del scroll de la ficha: se usa para traerla a la vista al tocar una zona.
     static let idDeLaHoja: String = "mapa-hoja-de-zona"
@@ -23,6 +25,19 @@ struct MapaDeFicha: View {
     static let idDelMapa: String = "mapa-del-recinto"
 
     var body: some View {
+        Group {
+            if modelo.mapaUi.fase == .sinMapa, let evento = modelo.evento, !evento.offers.isEmpty {
+                // Sin mapa: no se disculpa, enseña las zonas como un plano esquemático que se toca (ver `ZonasSinMapa.swift`).
+                ZonasSinMapaView(modelo: modelo, evento: evento)
+            } else {
+                conMapa
+            }
+        }
+        .id(Self.idDelMapa)
+    }
+
+    @ViewBuilder
+    private var conMapa: some View {
         // «Plano · 3D» (M-3D): solo si el evento trae mapa y el 3D no falló. Sin mapa 3D la fila no existe y esto es el plano de siempre.
         let conVista3D: Bool = modelo.puedeVer3D
         let en3D: Bool = conVista3D && modelo.vista3D.activa
@@ -33,7 +48,7 @@ struct MapaDeFicha: View {
                 FilaVistaMapa(
                     en3D: en3D,
                     conAsiento: !modelo.asientosElegidos.isEmpty,
-                    alPlano: { modelo.vista3D.cerrar() },
+                    alPlano: { modelo.vista3D.elegirPlano() },
                     alVer3D: { modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura) },
                     alDesdeAsiento: {
                         modelo.abrir3D(
@@ -45,12 +60,17 @@ struct MapaDeFicha: View {
                 .padding(.bottom, Esp.s)
             }
             if en3D {
-                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa)
+                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa, esPantallaCompleta: enPantallaCompleta)
             } else {
                 plano(alto: altoDelMapa)
             }
         }
-        .id(Self.idDelMapa)
+        // El 3D es la entrada principal del recinto: en cuanto el mapa está listo y el evento trae 3D, se abre solo (una vez por
+        // ficha y nunca si la persona ya eligió «Plano»). Si no abre, la ficha se queda con el plano de siempre.
+        .task(id: conVista3D) {
+            guard conVista3D else { return }
+            modelo.abrir3DPorOmision(api: sesion.comprador, oscuro: piel.oscura)
+        }
     }
 
     private func plano(alto: CGFloat?) -> some View {

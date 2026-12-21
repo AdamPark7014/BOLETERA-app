@@ -651,9 +651,18 @@ struct CheckoutPagado: View {
         if piel.v2 { v2 } else { clasica }
     }
 
+    /// Lo comprado: evento, cuándo y dónde, boletos y lugares, total (el del servidor) y folio.
+    private var resumen: ResumenDeConfirmacion {
+        ResumenDeConfirmacion.armar(
+            apartado: modelo.apartado, total: modelo.total,
+            totalDeLaOrden: modelo.orden?.totalAmount, folio: modelo.orden?.publicId
+        )
+    }
+
     private var v2: some View {
-        VStack(spacing: Esp.m) {
-            CheckoutPagadoV2(titulo: modelo.apartado.evento.title)
+        let datos: ResumenDeConfirmacion = resumen
+        return VStack(spacing: Esp.m) {
+            CheckoutPagadoV2(titulo: modelo.apartado.evento.title, resumen: datos)
             if sesion.usuario == nil {
                 BannerAviso(
                     texto: "Te enviamos los boletos a \(modelo.correo). Entra con ese correo para verlos aquí.",
@@ -668,7 +677,8 @@ struct CheckoutPagado: View {
                 }
                 .accessibilityIdentifier("checkout.ver-mis-boletos")
             }
-            BotonSecundario(titulo: "Seguir explorando") {
+            BotonAgregarAlCalendario(apartado: modelo.apartado, resumen: datos, folio: datos.folio)
+            BotonTexto(titulo: "Seguir explorando") {
                 alTerminar()
                 cerrarHoja?()
             }

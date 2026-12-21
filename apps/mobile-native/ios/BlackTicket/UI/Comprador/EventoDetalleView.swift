@@ -253,6 +253,8 @@ struct EventoContenido: View {
         .fullScreenCover(isPresented: $mapaCompleto) {
             MapaPantallaCompleta(modelo: modelo, evento: evento)
         }
+        // Mientras la pantalla completa está abierta, el visor 3D de la ficha se suelta; al volver se arma de nuevo.
+        .onChange(of: mapaCompleto) { _, abierta in modelo.vista3D.fijarPantallaCompleta(abierta) }
     }
 
     // MARK: Una columna
@@ -814,6 +816,7 @@ struct EventoDatos: View {
                 if parte != .resto {
                     EventoInfoFila(icono: "calendar", color: BtAccion.marca, titulo: fecha, detalle: hora)
                     recinto
+                    seguirRecinto
                 }
                 if parte != .cuandoDonde {
                     if let horario = evento.boxOfficeHours, !horario.isEmpty {
@@ -851,6 +854,15 @@ struct EventoDatos: View {
             } else {
                 EventoInfoFila(icono: "mappin.and.ellipse", color: BtAccion.marca, titulo: nombre, detalle: detalleRecinto)
             }
+        }
+    }
+
+    /// «Seguir» al recinto, debajo de su renglón y alineado con el texto (no con el ícono): te avisamos cuando anuncie fechas.
+    @ViewBuilder
+    private var seguirRecinto: some View {
+        if let nombre = evento.venueName, !nombre.isEmpty, evento.venueId != nil || evento.venueSlug != nil {
+            SeguirRecinto(nombre: nombre, idConocido: evento.venueId, slug: evento.venueSlug)
+                .padding(.leading, 38 + 12)
         }
     }
 
