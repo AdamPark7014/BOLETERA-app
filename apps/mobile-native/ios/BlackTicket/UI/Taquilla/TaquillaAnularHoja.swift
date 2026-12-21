@@ -152,8 +152,10 @@ struct TaquillaAnularHoja: View {
             }
             .disabled(!TaquillaAnular.pinCompleto(pin))
             .accessibilityIdentifier("taquilla.anular.confirmar")
-            TaquillaBotonCancelar(titulo: "No anular") { cerrar() }
+            // Del mismo alto y ancho que «Anular venta»: antes era una cápsula chica junto a un botón de 64 pt (capturas iPhone).
+            BotonBT(titulo: "No anular", estilo: .secundario, alto: BtTamano.botonQuiosco) { cerrar() }
                 .disabled(anulando)
+                .accessibilityIdentifier("taquilla.anular.cancelar")
         }
     }
 

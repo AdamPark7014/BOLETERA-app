@@ -123,7 +123,7 @@ struct TaquillaVenderView: View {
                     if listaPlana {
                         resumenPlano
                     } else {
-                        resumenDeVenta(conBoletos: false, conPago: pagoEnDesplazamiento, conCobro: false, conTotal: false)
+                        resumenDeVenta(conBoletos: false, conPago: false, conCobro: false, conTotal: false)
                     }
                 }
             }
@@ -133,7 +133,9 @@ struct TaquillaVenderView: View {
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await modelo.cargar() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if listaPlana { barraCobroPlana } else { barraCobro(conTotal: true) }
+            // Una sola barra baja para todo (total + «Cobrar»): la de antes sumaba el selector de pago y tapaba cerca del 40 % de
+            // la pantalla, y «Elegir asiento» quedaba escondido detrás. La forma de pago se elige en la hoja de cobro.
+            barraCobroPlana
         }
     }
 
