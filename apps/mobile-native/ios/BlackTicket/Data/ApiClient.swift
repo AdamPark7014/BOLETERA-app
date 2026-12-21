@@ -121,11 +121,12 @@ final class ApiClient: @unchecked Sendable {
         consulta: [String: String?] = [:],
         auth: Bool = true,
         idempotencia: String? = nil,
-        reintentar503: Bool = true
+        reintentar503: Bool = true,
+        cabeceras: [String: String] = [:]
     ) async throws -> Data {
         try await pedir(
             "POST", ruta, consulta: consulta, cuerpo: try codificar(json), auth: auth, idempotencia: idempotencia,
-            reintentar503: reintentar503
+            reintentar503: reintentar503, cabeceras: cabeceras
         )
     }
 
@@ -277,7 +278,9 @@ final class ApiClient: @unchecked Sendable {
         auth: Bool,
         idempotencia: String?,
         bearer: String? = nil,
-        reintentar503: Bool = true
+        reintentar503: Bool = true,
+        /// Cabeceras propias de una petición (por ejemplo `x-session-id` al crear la orden).
+        cabeceras: [String: String] = [:]
     ) async throws -> Data {
         let url = try armarURL(ruta, consulta)
         #if DEBUG
@@ -304,6 +307,9 @@ final class ApiClient: @unchecked Sendable {
             }
             if let idempotencia, !idempotencia.isEmpty {
                 peticion.setValue(idempotencia, forHTTPHeaderField: "Idempotency-Key")
+            }
+            for (nombre, valor) in cabeceras where !valor.isEmpty {
+                peticion.setValue(valor, forHTTPHeaderField: nombre)
             }
 
             let resultado: (Data, URLResponse)

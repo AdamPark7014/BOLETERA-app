@@ -13,14 +13,18 @@ private let rechazoDePrueba = #"{"statusCode":400,"message":"Tarjeta rechazada"}
 @MainActor
 final class PagoCandadoTests: XCTestCase {
 
+    /// El almacén de la app de prueba (para sembrar la sesión con la que «se apartaron» los lugares).
+    private var almacenDePrueba = AlmacenMemoria()
+
     private func crearApi() -> ApiComprador {
         ProtocoloFalso.reiniciar()
+        almacenDePrueba = AlmacenMemoria()
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [ProtocoloFalso.self]
         let cliente = ApiClient(
             base: URL(string: "https://api.prueba.test/api/v1")!, caja: CajaDeToken(), sesion: URLSession(configuration: config)
         )
-        return ApiComprador(api: cliente, almacen: AlmacenMemoria())
+        return ApiComprador(api: cliente, almacen: almacenDePrueba)
     }
 
     private func apartado(holdIds: [String] = ["h1", "h2"]) -> CompraApartado {
@@ -75,6 +79,19 @@ final class PagoCandadoTests: XCTestCase {
     private func cuerposDeCotizacion() -> [[String: Any]] {
         var lista: [[String: Any]] = []
         for (i, p) in ProtocoloFalso.peticiones.enumerated() where (p.url?.path ?? "").hasSuffix("/pricing/calculate-cart") {
+            if i < ProtocoloFalso.cuerpos.count,
+               let objeto = try? JSONSerialization.jsonObject(with: ProtocoloFalso.cuerpos[i]) as? [String: Any] {
+                lista.append(objeto)
+            }
+        }
+        return lista
+    }
+
+    /// Los cuerpos (ya leídos) de las peticiones que crean la orden, en orden.
+    private func cuerposDeOrden() -> [[String: Any]] {
+        var lista: [[String: Any]] = []
+        for (i, p) in ProtocoloFalso.peticiones.enumerated()
+        where p.httpMethod == "POST" && (p.url?.path ?? "").hasSuffix("/orders") {
             if i < ProtocoloFalso.cuerpos.count,
                let objeto = try? JSONSerialization.jsonObject(with: ProtocoloFalso.cuerpos[i]) as? [String: Any] {
                 lista.append(objeto)
@@ -191,7 +208,75 @@ final class PagoCandadoTests: XCTestCase {
         XCTAssertEqual(modelo.errorPago, mensaje, "Se dice lo que dice el servidor, en español, sin esconderlo")
         XCTAssertEqual(modelo.fase, .editando)
         XCTAssertFalse(modelo.procesando)
+        XCTAssertTrue(modelo.vencido, "Sin `resume` no se puede pagar aquí: la barra manda a elegir otros lugares")
         XCTAssertEqual(pedidosDeOrden().count, 1, "No se cobra ni se reintenta solo")
+    }
+
+    func testUnaOrdenPropiaEnCursoSeRetomaConSusDatosDePago() async {
+        let api = crearApi()
+        responder(orden: {
+            (409, #"{"statusCode":409,"code":"HOLDS_IN_ANOTHER_ORDER","message":"Esos lugares ya están en otra compra en curso. Elige otros lugares para continuar.","resume":{"publicId":"ord_9","status":"PENDING_PAYMENT","expiresAt":"2099-01-01T00:00:00.000Z","accessToken":"tok9","deviceToken":"dev9","paymentAction":{"reference":"1234567890"}}}"#)
+        })
+        let modelo = await modeloListo(api: api)
+        let ok: Bool = await modelo.pagar(api: api)
+        XCTAssertTrue(ok, "Es SU orden: se sigue con ella, no se muestra un error")
+        XCTAssertEqual(modelo.orden?.publicId, "ord_9")
+        XCTAssertEqual(modelo.orden?.accessToken, "tok9")
+        XCTAssertEqual(modelo.fase, .referencia, "Con la referencia ya entregada se muestra, igual que al crearla")
+        XCTAssertEqual(modelo.avisoPago, CompraTextos.compraRetomada)
+        XCTAssertNil(modelo.errorPago)
+        XCTAssertFalse(modelo.procesando)
+        XCTAssertFalse(modelo.vencido)
+        // El candado se queda puesto: ya hay orden, otro toque no crea otra.
+        let otra: Bool = await modelo.pagar(api: api)
+        XCTAssertFalse(otra)
+        XCTAssertEqual(pedidosDeOrden().count, 1)
+    }
+
+    // MARK: El total cambió
+
+    func testLaOrdenMandaElTotalQueSeVioYLaPruebaDeLaSesionDeApartado() async {
+        let api = crearApi()
+        AlmacenCompra(almacen: almacenDePrueba).guardarSesionInvitado(id: "sesion-firmada-1", venceEn: "2099-01-01T00:00:00.000Z")
+        responder(orden: { (200, ordenDePrueba) })
+        let modelo = await modeloListo(api: api)
+        let ok: Bool = await modelo.pagar(api: api)
+        XCTAssertTrue(ok)
+        let cuerpo = cuerposDeOrden().last ?? [:]
+        XCTAssertEqual((cuerpo["expectedTotal"] as? NSNumber)?.doubleValue, 8500, "El total que se vio en pantalla")
+        let cabecera: String? = pedidosDeOrden().last?.value(forHTTPHeaderField: "x-session-id")
+        XCTAssertEqual(cabecera, "sesion-firmada-1")
+    }
+
+    func testSiElTotalCambiaSeAvisaConLasPalabrasDelServidorYElSiguientePagarLoConfirma() async {
+        let api = crearApi()
+        let mensaje = "El total cambió de $8,500.00 a $8,900.00. Confírmalo para continuar."
+        var respuestas: [(codigo: Int, cuerpo: String)] = [
+            (409, #"{"statusCode":409,"code":"ORDER_TOTAL_CHANGED","message":"\#(mensaje)","expectedTotal":8500,"total":"8900.00","currency":"MXN"}"#),
+        ]
+        responder(orden: {
+            if respuestas.isEmpty { return (200, ordenDePrueba) }
+            return respuestas.removeFirst()
+        })
+        let modelo = await modeloListo(api: api)
+        let primero: Bool = await modelo.pagar(api: api)
+        XCTAssertFalse(primero)
+        XCTAssertEqual(modelo.errorPago, mensaje)
+        XCTAssertEqual(modelo.fase, .editando)
+        XCTAssertFalse(modelo.vencido, "Aquí sí se puede seguir: se confirma el total nuevo")
+        XCTAssertFalse(modelo.procesando)
+        XCTAssertEqual(pedidosDeOrden().count, 1, "No se creó ninguna orden")
+        XCTAssertTrue(modelo.puedePagar, "Con el total ya vuelto a pedir se puede confirmar")
+
+        let segundo: Bool = await modelo.pagar(api: api)
+        XCTAssertTrue(segundo)
+        let cuerpos = cuerposDeOrden()
+        XCTAssertEqual(cuerpos.count, 2)
+        XCTAssertEqual((cuerpos.first?["expectedTotal"] as? NSNumber)?.doubleValue, 8500)
+        XCTAssertEqual((cuerpos.last?["expectedTotal"] as? NSNumber)?.doubleValue, 8900, "Confirmar es mandar el total nuevo")
+        let usadas = llaves()
+        XCTAssertEqual(usadas.count, 2)
+        XCTAssertNotEqual(usadas.first, usadas.last, "El intento que terminó en 409 no se repite con la misma llave")
     }
 
     // MARK: Una compra idéntica después es otra orden
@@ -348,6 +433,32 @@ final class PagoCandadoTests: XCTestCase {
 // MARK: Piezas puras
 
 final class CandadoYLlavesLogicaTests: XCTestCase {
+
+    private func error409(_ cuerpo: String, codigo: Int = 409) -> ApiError {
+        ApiError.desde(codigo: codigo, cuerpo: Data(cuerpo.utf8))
+    }
+
+    func testElTotalCambiadoSeLeePorElCodigoConNumeroOTexto() {
+        let numero = error409(#"{"statusCode":409,"code":"ORDER_TOTAL_CHANGED","message":"x","expectedTotal":500,"total":540,"currency":"MXN"}"#)
+        XCTAssertEqual(CompraOrden409.totalCambiado(numero), CompraOrden409.TotalCambiado(esperado: 500, nuevo: 540))
+        let texto = error409(#"{"code":"ORDER_TOTAL_CHANGED","expectedTotal":"500.00","total":"540.50"}"#)
+        XCTAssertEqual(CompraOrden409.totalCambiado(texto), CompraOrden409.TotalCambiado(esperado: 500, nuevo: 540.5))
+        XCTAssertNil(CompraOrden409.totalCambiado(error409(#"{"code":"ORDER_TOTAL_CHANGED"}"#)), "Sin el total nuevo no hay qué confirmar")
+        XCTAssertNil(CompraOrden409.totalCambiado(error409(#"{"code":"OTRA_COSA","total":540}"#)), "Se decide por el código, no por el texto")
+        XCTAssertNil(CompraOrden409.totalCambiado(error409(#"{"code":"ORDER_TOTAL_CHANGED","total":540}"#, codigo: 400)))
+    }
+
+    func testLosLugaresEnOtraOrdenSeConocenPorElCodigoYLaReanudacionSoloSiVieneResume() {
+        let ajena = error409(#"{"statusCode":409,"code":"HOLDS_IN_ANOTHER_ORDER","message":"Esos lugares ya están en otra compra en curso."}"#)
+        XCTAssertTrue(CompraOrden409.esLugaresEnOtraOrden(ajena))
+        XCTAssertNil(CompraOrden409.ordenEnCurso(ajena), "Sin `resume` no hay nada de la orden ajena")
+        let propia = error409(#"{"code":"HOLDS_IN_ANOTHER_ORDER","resume":{"publicId":"ord_7","status":"PENDING_PAYMENT","accessToken":"t","deviceToken":"d"}}"#)
+        XCTAssertTrue(CompraOrden409.esLugaresEnOtraOrden(propia))
+        XCTAssertEqual(CompraOrden409.ordenEnCurso(propia)?.publicId, "ord_7")
+        XCTAssertEqual(CompraOrden409.ordenEnCurso(propia)?.accessToken, "t")
+        XCTAssertFalse(CompraOrden409.esLugaresEnOtraOrden(error409(#"{"message":"Conflict"}"#)))
+        XCTAssertFalse(CompraOrden409.esLugaresEnOtraOrden(CancellationError()))
+    }
 
     func testElCandadoLoGanaUnoSoloYSeSueltaAMano() {
         var candado = CandadoDePago()

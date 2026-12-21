@@ -72,6 +72,9 @@ final class CheckoutModelo {
     @ObservationIgnored private var llave = CompraLlaveIntento()
     /// Un cobro a la vez en esta pantalla de pago. Se suelta si falla; con la orden creada se queda puesto.
     @ObservationIgnored private var candado = CandadoDePago()
+    /// El total que el servidor dio por bueno tras «El total cambió de $X a $Y»: solo vale para el intento (huella) que lo recibió. El
+    /// siguiente «Pagar» lo manda como `expectedTotal` y así confirma el cambio.
+    @ObservationIgnored private var totalConfirmado: (huella: String, total: Double)?
     /// El intento (huella) de la orden que se creó: si el banco la da por fallida, solo esa llave se suelta.
     @ObservationIgnored private var huellaDeLaOrden: String?
     @ObservationIgnored private var prellenado = false
@@ -352,6 +355,8 @@ final class CheckoutModelo {
             promocion: codigoPromo
         )
         let claveOrden = llave.llavePara(huella: huella)
+        // Lo que la persona vio (o lo que ya confirmó tras un aviso de total cambiado): si el real es mayor, el servidor no cobra.
+        let totalEsperado: Double? = (totalConfirmado?.huella == huella ? totalConfirmado?.total : nil) ?? total
         let celularLimpio = celular.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let creada = try await api.crearOrden(
@@ -365,7 +370,8 @@ final class CheckoutModelo {
                 mensualidades: meses,
                 tipos: tipos,
                 promocion: codigoPromo,
-                llaveIdempotencia: claveOrden
+                llaveIdempotencia: claveOrden,
+                totalEsperado: totalEsperado
             )
             orden = creada
             ordenCreada = true
@@ -374,6 +380,34 @@ final class CheckoutModelo {
             return true
         } catch {
             if esCancelacion(error) { return false }
+            if let cambio = CompraOrden409.totalCambiado(error) {
+                // Nada se apartó ni se cobró: el intento terminó. Se dice lo que dijo el servidor («El total cambió de $500.00 a
+                // $540.00. Confírmalo para continuar.»), se vuelve a cotizar y el siguiente «Pagar» confirma el total nuevo.
+                llave.olvidar(huella: huella)
+                totalConfirmado = (huella, cambio.nuevo)
+                errorPago = mensajeDe(error)
+                Haptica.error()
+                cotizacionClave = nil
+                await cotizar(api: api)
+                return false
+            }
+            if let reanudada = CompraOrden409.ordenEnCurso(error) {
+                // Los lugares están en una compra en curso que es de esta misma persona: se sigue con ella (referencia, banco o
+                // confirmación), igual que si se acabara de crear.
+                orden = reanudada
+                ordenCreada = true
+                huellaDeLaOrden = huella
+                await seguir(reanudada, api: api)
+                avisoPago = CompraTextos.compraRetomada
+                return true
+            }
+            if CompraOrden409.esLugaresEnOtraOrden(error) {
+                // Otra compra en curso tiene esos lugares y no es de esta persona: aquí no se puede pagar, hay que elegir otros.
+                vencidoPorServidor = true
+                errorPago = mensajeDe(error)
+                Haptica.error()
+                return false
+            }
             if CompraTextos.esApartadoVencido(error) {
                 vencidoPorServidor = true
                 errorPago = "El apartado venció. Vuelve al evento para elegir otra vez."

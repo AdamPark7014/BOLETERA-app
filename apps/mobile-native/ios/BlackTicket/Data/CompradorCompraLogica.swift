@@ -28,6 +28,9 @@ enum CompraTextos {
         return ApiComprador.mensajeAlApartar(error)
     }
 
+    /// Los lugares estaban en una compra en curso de esta misma persona y se sigue con ella.
+    static let compraRetomada = "Retomamos tu compra en curso."
+
     /// Alguien se adelantó con uno de los asientos elegidos en el mapa (el servidor responde 409).
     static let asientoTomado = "Alguien más apartó uno de esos asientos. Mira el mapa y elige otros."
 
@@ -687,5 +690,57 @@ struct CandadoDePago: Equatable {
 enum CompraCotizacionCobro {
     static func sufijo(metodo: String, mensualidades: Int?) -> String {
         "\(metodo.uppercased())|msi\(max(1, mensualidades ?? 1))"
+    }
+}
+
+// MARK: Los 409 de crear la orden
+
+/// Los dos 409 nuevos de `POST orders` (contrato de la API, commits e64bbe78…a44df9fb). Se decide por `code`, no por el texto:
+///  - `HOLDS_IN_ANOTHER_ORDER`: esos lugares ya están en otra compra en curso. Con `resume` es SU orden (la API comprobó que es el
+///    dueño): se sigue con ella como si se acabara de crear. Sin `resume`: hay que elegir otros lugares.
+///  - `ORDER_TOTAL_CHANGED`: el total real es MAYOR que el `expectedTotal` que se mandó; no se apartó ni cobró nada. Para confirmar
+///    se vuelve a mandar con `expectedTotal` igual al `total` nuevo.
+enum CompraOrden409 {
+    static let codigoLugaresEnOtraOrden = "HOLDS_IN_ANOTHER_ORDER"
+    static let codigoTotalCambio = "ORDER_TOTAL_CHANGED"
+
+    /// Lo que dice el 409 de total cambiado.
+    struct TotalCambiado: Equatable {
+        /// Lo que se había mandado como esperado (`expectedTotal`), si vino.
+        let esperado: Double?
+        /// El total real.
+        let nuevo: Double
+    }
+
+    static func esLugaresEnOtraOrden(_ error: Error) -> Bool {
+        guard let api = error as? ApiError else { return false }
+        return api.codigo == 409 && api.codigoError == codigoLugaresEnOtraOrden
+    }
+
+    /// La orden en curso de quien pide (`resume`), lista para seguir con su pago. `nil` si el 409 no la trae.
+    static func ordenEnCurso(_ error: Error) -> OrdenCreada? {
+        guard esLugaresEnOtraOrden(error), let api = error as? ApiError,
+              let resume = objeto(api)?["resume"] as? [String: Any],
+              JSONSerialization.isValidJSONObject(resume),
+              let datos = try? JSONSerialization.data(withJSONObject: resume) else { return nil }
+        return try? JSONDecoder().decode(OrdenCreada.self, from: datos)
+    }
+
+    static func totalCambiado(_ error: Error) -> TotalCambiado? {
+        guard let api = error as? ApiError, api.codigo == 409, api.codigoError == codigoTotalCambio,
+              let cuerpo = objeto(api), let nuevo = numero(cuerpo["total"]), nuevo >= 0 else { return nil }
+        return TotalCambiado(esperado: numero(cuerpo["expectedTotal"]), nuevo: nuevo)
+    }
+
+    private static func objeto(_ error: ApiError) -> [String: Any]? {
+        guard let cuerpo = error.cuerpo, !cuerpo.isEmpty else { return nil }
+        return (try? JSONSerialization.jsonObject(with: cuerpo)) as? [String: Any]
+    }
+
+    /// Un número que el servidor manda como número o como texto numérico («540.00»).
+    private static func numero(_ valor: Any?) -> Double? {
+        if let n = valor as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() { return n.doubleValue }
+        if let s = valor as? String { return Double(s.trimmingCharacters(in: .whitespaces)) }
+        return nil
     }
 }

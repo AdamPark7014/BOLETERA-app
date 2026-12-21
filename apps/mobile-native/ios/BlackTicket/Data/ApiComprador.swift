@@ -226,7 +226,9 @@ struct ApiComprador {
         tipos: [LineaTipoComprador],
         /// Cupón ya validado con `validarCodigo`; el servidor lo vuelve a revisar al crear la orden.
         promocion: String? = nil,
-        llaveIdempotencia: String
+        llaveIdempotencia: String,
+        /// El total que la persona vio: si el real es MAYOR el servidor contesta 409 `ORDER_TOTAL_CHANGED` y no cobra nada.
+        totalEsperado: Double? = nil
     ) async throws -> OrdenCreada {
         var cuerpo: [String: Any] = [
             "eventId": eventId,
@@ -243,7 +245,14 @@ struct ApiComprador {
         }
         if let codigo = CuponLogica.limpio(promocion) { cuerpo["promotionCode"] = codigo }
         if metodo == "CARD", let n = mensualidades, n > 1 { cuerpo["installments"] = n }
-        let datos = try await api.post("orders", json: cuerpo, auth: api.tieneSesion, idempotencia: llaveIdempotencia)
+        if let totalEsperado, totalEsperado >= 0 { cuerpo["expectedTotal"] = totalEsperado }
+        // La prueba de que los lugares son de quien compra (la sesión con la que se apartaron): con ella, repetir la llave o chocar con
+        // una orden propia en curso devuelve la orden con sus datos de pago en vez de un aviso sin más.
+        var cabeceras: [String: String] = [:]
+        if let sesionDeApartado = compra.sesionInvitadoVigente() { cabeceras["x-session-id"] = sesionDeApartado }
+        let datos = try await api.post(
+            "orders", json: cuerpo, auth: api.tieneSesion, idempotencia: llaveIdempotencia, cabeceras: cabeceras
+        )
         return try api.decodificar(OrdenCreada.self, de: datos)
     }
 
