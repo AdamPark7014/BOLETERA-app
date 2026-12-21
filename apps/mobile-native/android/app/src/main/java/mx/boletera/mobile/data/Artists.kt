@@ -16,6 +16,8 @@ data class ArtistRef(
 
 /** Página del artista: `GET discovery/artists/{slug}`. */
 data class ArtistProfile(
+    /** Para seguirlo (`me/follows/ARTIST/:id`); null si el API no lo manda. */
+    val id: String? = null,
     val name: String,
     val slug: String,
     val bio: String?,
@@ -50,6 +52,7 @@ internal fun parseArtistProfile(raw: String): ArtistProfile {
     val o = JSONObject(raw)
     val events = o.optJSONArray("events")
     return ArtistProfile(
+        id = o.optStringOrNull("id"),
         name = o.getString("name"),
         slug = o.getString("slug"),
         bio = o.optStringOrNull("bio"),

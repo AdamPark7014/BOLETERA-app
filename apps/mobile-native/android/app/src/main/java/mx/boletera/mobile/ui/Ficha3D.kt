@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,6 +59,7 @@ import mx.boletera.mobile.ui.mapa.zonaDePiso3D
 import mx.boletera.mobile.ui.mapa.zonasDeVisor3D
 import mx.boletera.mobile.ui.visor3d.DatosVisor3D
 import mx.boletera.mobile.ui.visor3d.EventoVisor3D
+import mx.boletera.mobile.ui.visor3d.FaseVisor3D
 import mx.boletera.mobile.ui.visor3d.GestosVisor3D
 import mx.boletera.mobile.ui.visor3d.TemaVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
@@ -110,6 +113,8 @@ internal fun MapaConVista3D(
     /** `TOCAR_PARA_EXPLORAR` cuando el mapa va dentro de una página con scroll; `SIEMPRE` a pantalla completa. */
     gestos: GestosVisor3D = GestosVisor3D.SIEMPRE,
     pausado: Boolean = false,
+    /** Con el teléfono acostado y en 3D, el botón de volver va dentro del riel de controles y no flota sobre el recinto. */
+    botonVolver: (@Composable () -> Unit)? = null,
 ) {
     if (!hayVista3D(ui, zonas)) {
         MapaSeccion(
@@ -125,6 +130,7 @@ internal fun MapaConVista3D(
                 ui = ui, zonas = zonas!!, evento = evento, ofertaElegidaId = ofertaElegidaId, asientosElegidos = asientosElegidos,
                 maxAsientos = maxAsientos, onElegirZona = onElegirZona, onAsientos = onAsientos, onVerPlano = { onEn3D(false) },
                 onEstados3D = onEstados3D, gestos = gestos, pausado = pausado,
+                lateral = acostado && alto == null, botonVolver = botonVolver,
                 modifier = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize(),
             )
         } else {
@@ -163,6 +169,8 @@ private fun Mapa3D(
     onEstados3D: suspend () -> String?,
     gestos: GestosVisor3D,
     pausado: Boolean,
+    lateral: Boolean,
+    botonVolver: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val bt = LocalBt.current
@@ -213,79 +221,89 @@ private fun Mapa3D(
     val alAsientos = rememberUpdatedState(onAsientos)
     val alElegirZona = rememberUpdatedState(onElegirZona)
 
-    Box(modifier) {
-        if (datos == null) {
-            PreparandoVisor3D(Modifier.fillMaxSize())
-        } else {
-            Visor3D(
-                datos = datos,
-                control = control,
-                modifier = Modifier.fillMaxSize(),
-                gestos = gestos,
-                alVerPlano = onVerPlano,
-                puedeVerDesdeAsiento = asientosElegidos.isNotEmpty(),
-                pausado = pausado,
-                alEvento = { e ->
-                    when (e) {
-                        is EventoVisor3D.AsientoTocado -> {
-                            when (val r = resolverToque3D(zonas, elegidosAhora.value, maximoAhora.value, e.id, e.zonaId, e.seleccionado)) {
-                                is Toque3D.Cambio -> {
-                                    haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    alAsientos.value(r.lista, r.zona)
-                                    control.fijarSeleccion(r.lista.map { it.id })
-                                }
-                                is Toque3D.Rechazo -> {
-                                    control.fijarSeleccion(r.ids)
-                                    r.mensaje?.let { aviso = it }
+    // Con el 3D a pantalla completa (o en el panel de tableta) los controles son de la app y van FUERA de la escena: una barra
+    // arriba, otra abajo (o un riel con el teléfono acostado). Dentro de una página con scroll (`TOCAR_PARA_EXPLORAR`) se queda el
+    // control mínimo del visor.
+    val barrasPropias = gestos == GestosVisor3D.SIEMPRE
+    val escena: @Composable (Modifier) -> Unit = { m ->
+        Box(m.background(BtTemas.Noche.canvas)) {
+            if (datos == null) {
+                AvanceDeCarga3D(paso = 1, alVerPlano = onVerPlano, modifier = Modifier.align(Alignment.Center).padding(Esp.M))
+            } else {
+                Visor3D(
+                    datos = datos,
+                    control = control,
+                    modifier = Modifier.fillMaxSize(),
+                    gestos = gestos,
+                    alVerPlano = onVerPlano,
+                    mostrarControles = !barrasPropias,
+                    puedeVerDesdeAsiento = asientosElegidos.isNotEmpty(),
+                    pausado = pausado,
+                    alEvento = { e ->
+                        when (e) {
+                            is EventoVisor3D.AsientoTocado -> {
+                                when (val r = resolverToque3D(zonas, elegidosAhora.value, maximoAhora.value, e.id, e.zonaId, e.seleccionado)) {
+                                    is Toque3D.Cambio -> {
+                                        haptico.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        alAsientos.value(r.lista, r.zona)
+                                        control.fijarSeleccion(r.lista.map { it.id })
+                                    }
+                                    is Toque3D.Rechazo -> {
+                                        control.fijarSeleccion(r.ids)
+                                        r.mensaje?.let { aviso = it }
+                                    }
                                 }
                             }
-                        }
-                        is EventoVisor3D.ZonaTocada -> {
-                            val z = zonaDePiso3D(zonas, e.id)
-                            when {
-                                z == null -> Unit
-                                z.elegible -> alElegirZona.value(z)
-                                else -> aviso = if (z.oferta == null) "Esa zona no está a la venta." else "Esa zona ya no tiene lugares."
+                            is EventoVisor3D.ZonaTocada -> {
+                                val z = zonaDePiso3D(zonas, e.id)
+                                when {
+                                    z == null -> Unit
+                                    z.elegible -> alElegirZona.value(z)
+                                    else -> aviso = if (z.oferta == null) "Esa zona no está a la venta." else "Esa zona ya no tiene lugares."
+                                }
                             }
+                            else -> Unit
                         }
-                        else -> Unit
-                    }
-                },
-            )
-            // Lo que cambia por fuera (el plano, «Quitar» de la hoja, otra zona de la lista) también se ve en la escena.
-            val ids = asientosElegidos.map { it.id }
-            LaunchedEffect(ids) { control.fijarSeleccion(ids) }
-            LaunchedEffect(ofertaElegidaId) { control.resaltarZona(ofertaElegidaId) }
-        }
-        aviso?.let { texto ->
-            Text(
-                texto,
-                style = Tipo.Secundario.seminegrita(),
-                color = bt.text1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = ALTO_SEGMENTADO_VISTA + Esp.M + Esp.Mini, start = Esp.M, end = Esp.M)
-                    .widthIn(max = 360.dp)
-                    .clip(RoundedCornerShape(BtRadio.Pill))
-                    .background(bt.glass)
-                    .border(BorderStroke(1.dp, bt.line), RoundedCornerShape(BtRadio.Pill))
-                    .padding(horizontal = Esp.M, vertical = Esp.S)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
+                    },
+                )
+                // Lo que cambia por fuera (el plano, «Quitar» de la hoja, otra zona de la lista) también se ve en la escena.
+                val ids = asientosElegidos.map { it.id }
+                LaunchedEffect(ids) { control.fijarSeleccion(ids) }
+                LaunchedEffect(ofertaElegidaId) { control.resaltarZona(ofertaElegidaId) }
+                if (control.fase is FaseVisor3D.Cargando) {
+                    AvanceDeCarga3D(paso = 2, alVerPlano = onVerPlano, modifier = Modifier.align(Alignment.Center).padding(Esp.M))
+                }
+            }
+            aviso?.let { texto ->
+                Text(
+                    texto,
+                    style = Tipo.Secundario.seminegrita(),
+                    color = bt.text1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = Esp.M, start = Esp.M, end = Esp.M)
+                        .widthIn(max = 360.dp)
+                        .clip(RoundedCornerShape(BtRadio.Pill))
+                        .background(bt.surface2)
+                        .border(BorderStroke(1.dp, bt.line), RoundedCornerShape(BtRadio.Pill))
+                        .padding(horizontal = Esp.M, vertical = Esp.S)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
         }
     }
-}
-
-/** Mientras llegan los estados de los asientos: el fondo de la escena (negro) con una línea, sin esqueleto que parpadee. */
-@Composable
-private fun PreparandoVisor3D(modifier: Modifier = Modifier) {
-    val noche = BtTemas.Noche
-    Box(
-        modifier.background(noche.canvas).semantics { contentDescription = "Preparando el recinto en 3D" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("Preparando el 3D…", style = Tipo.Secundario, color = noche.text2)
+    when {
+        !barrasPropias -> escena(modifier)
+        lateral -> Row(modifier) {
+            RielLateral3D(control = control, asientos = asientosElegidos, alPlano = onVerPlano, botonVolver = botonVolver)
+            escena(Modifier.weight(1f).fillMaxHeight())
+        }
+        else -> Column(modifier.background(BtTemas.Noche.canvas)) {
+            BarraSuperior3D(control = control, alPlano = onVerPlano)
+            escena(Modifier.weight(1f).fillMaxWidth())
+            if (control.fase is FaseVisor3D.Listo) BarraInferior3D(control = control, asientos = asientosElegidos)
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,15 +62,17 @@ internal fun ConfirmacionDePedido(
 ) {
     val bt = LocalBt.current
     val conBanco = !accion.redirectUrl.isNullOrBlank()
+    // El pedido ya existe y el formulario no se edita: «atrás» (gesto o botón) lleva a Mis boletos, no a la ficha con lugares ya apartados.
+    BackHandler(onBack = onIrBoletos)
     Box(Modifier.fillMaxSize().background(bt.canvas)) {
         ContenidoCentrado(maximo = Adaptable.AnchoForma) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Esp.S, vertical = Esp.S), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(Alto.Toque).clip(CircleShape).background(bt.glass).border(1.dp, bt.hairline, CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = "Volver", onClick = onVolver),
+                            .clickable(role = Role.Button, onClickLabel = "Ir a mis boletos", onClick = onIrBoletos),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
+                    ) { Icon(Ph.ArrowLeft, contentDescription = "Ir a mis boletos", tint = bt.text1, modifier = Modifier.size(22.dp)) }
                 }
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen),

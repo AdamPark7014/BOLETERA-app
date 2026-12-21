@@ -21,6 +21,8 @@ data class CatalogEvent(
     val currency: String,
     val offers: List<OfferCard>,
     val venueAddress: String? = null,
+    /** Para seguir el recinto (se busca su id en `discovery/venues/:slug`). */
+    val venueSlug: String? = null,
     /** Frase de edad que arma el API, igual que en la web. */
     val ageSummary: String? = null,
     val eventMinAge: Int? = null,

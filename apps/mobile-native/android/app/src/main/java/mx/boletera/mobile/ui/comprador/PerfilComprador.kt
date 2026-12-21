@@ -129,6 +129,8 @@ fun PerfilCompradorScreen(
     onCambiarPerfil: (Perfil) -> Unit = {},
     /** Falso en cuentas del equipo: no se borran solas desde aquí (las gobierna el administrador). */
     puedeEliminarCuenta: Boolean = true,
+    /** Abre un evento por su slug (desde «De quienes sigues» y «Tus avisos de venta»). Sin esto las tarjetas se ven pero no abren. */
+    onAbrirEvento: ((slug: String) -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
@@ -182,6 +184,10 @@ fun PerfilCompradorScreen(
                             ),
                         )
                     }
+                }
+                item(key = "siguiendo") {
+                    // Próximas fechas de lo que sigues y avisos de venta (me/follows, me/sale-alerts). No ocupa lugar si no hay nada.
+                    SeccionSiguiendo(Modifier.padding(horizontal = margen).padding(top = Esp.L), onAbrirEvento)
                 }
                 item(key = "cuenta") {
                     val filas = buildList {

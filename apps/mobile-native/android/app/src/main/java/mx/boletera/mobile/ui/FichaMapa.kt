@@ -167,21 +167,13 @@ internal fun PantallaMapa(
                     controlesArriba = if (con3D) Esp.M else 0.dp,
                     acostado = con3D,
                     pausado = destino == AlturaHoja.Alta,
+                    // En 3D el botón de volver vive en el riel de controles (fuera del recinto); en el plano flota abajo.
+                    botonVolver = if (con3D && en3D) ({ BotonVolverMapa(onVolver) }) else null,
                 )
-                if (con3D) {
-                    // Volver, a la derecha, en cristal: el visor tiene sus controles a la izquierda y abajo.
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(Esp.S)
-                            .size(Alto.Toque)
-                            .clip(CircleShape)
-                            .background(bt.glass)
-                            .border(1.dp, bt.hairline, CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = "Volver al evento", onClick = onVolver),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
-                } else {
+                if (con3D && !en3D) {
+                    // Volver, a la derecha, en cristal: sobre el plano no tapa zonas (el segmentado y los botones de zoom van a la izquierda).
+                    Box(Modifier.align(Alignment.TopEnd).padding(Esp.S)) { BotonVolverMapa(onVolver) }
+                } else if (!con3D) {
                 // Volver y el nombre del evento flotan en cristal sobre el mapa: no le quitan alto.
                 Row(
                     Modifier.align(Alignment.TopStart).padding(Esp.S),
@@ -319,6 +311,21 @@ internal fun PantallaMapa(
             listaDeZonas = listaDeZonas,
         )
     }
+}
+
+/** El botón de volver en cristal, de 48 dp. */
+@Composable
+private fun BotonVolverMapa(onVolver: () -> Unit) {
+    val bt = LocalBt.current
+    Box(
+        Modifier
+            .size(Alto.Toque)
+            .clip(CircleShape)
+            .background(bt.glass)
+            .border(1.dp, bt.hairline, CircleShape)
+            .clickable(role = Role.Button, onClickLabel = "Volver al evento", onClick = onVolver),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
 }
 
 /** La hoja inferior: radio 28, asa de 36×4 (se arrastra o se toca para cambiar de altura), zona de gestos de 48 dp. */
@@ -473,6 +480,9 @@ private fun HojaMedia(
     val porAsiento = z.asientos.isNotEmpty()
     val cantidad = if (porAsiento) z.asientos.size else z.cantidad
     val eligeAsientos = z.tieneAsientos && !porAsiento
+    // Sin asientos que elegir y con letra normal, el contador y el botón dorado van en UNA fila: la hoja baja ~90 dp y el recinto
+    // (plano o 3D) se ve más grande.
+    val compacto = !grande && !eligeAsientos && !porAsiento
     Column(
         modifier
             .fillMaxWidth()
@@ -525,6 +535,12 @@ private fun HojaMedia(
                     verticalAlignment = Alignment.CenterVertically,
                 ) { Text("Quitar", color = bt.goldText, style = BtLetra.BodyStrong.estilo) }
             }
+        } else if (compacto) {
+            Text(
+                if (cantidad >= z.tope) "Máximo ${z.tope} por compra" else "Hasta ${z.tope} por compra",
+                color = bt.text2,
+                style = BtLetra.Caption.estilo,
+            )
         } else {
             Stepper(cantidad = z.cantidad, tope = z.tope, onCantidad = onCantidad)
         }
@@ -543,7 +559,18 @@ private fun HojaMedia(
             grande -> "Comprar · " + precio(z.total)
             else -> textoComprar(cantidad, z.total)
         }
-        BotonBT(
+        if (compacto) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                PastillaStepper(cantidad = z.cantidad, tope = z.tope, onCantidad = onCantidad)
+                BotonBT(
+                    if (cargando) "Apartando…" else "Comprar · " + precio(z.total),
+                    onClick = { onComprar(true) },
+                    modifier = Modifier.weight(1f),
+                    habilitado = !cargando,
+                    cargando = false,
+                )
+            }
+        } else BotonBT(
             textoOro,
             onClick = { if (eligeAsientos) onVerAsientos() else onComprar(true) },
             habilitado = !cargando,
@@ -565,7 +592,6 @@ private fun HojaMedia(
 @Composable
 private fun Stepper(cantidad: Int, tope: Int, onCantidad: (Int) -> Unit) {
     val bt = LocalBt.current
-    val forma = RoundedCornerShape(BtRadio.Pill)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Boletos", color = bt.text1, style = BtLetra.Body.estilo)
@@ -575,20 +601,28 @@ private fun Stepper(cantidad: Int, tope: Int, onCantidad: (Int) -> Unit) {
                 style = BtLetra.Caption.estilo,
             )
         }
-        Row(
-            Modifier.clip(forma).background(bt.surface4).border(1.dp, bt.line, forma),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PasoStepper(Ph.Minus, "Quitar un boleto", cantidad > 1) { onCantidad(cantidad - 1) }
-            Text(
-                "$cantidad",
-                modifier = Modifier.widthIn(min = 36.dp).semantics { contentDescription = FormatoEquipo.boletos(cantidad) },
-                color = bt.text1,
-                style = BtLetra.Figure.estilo,
-                textAlign = TextAlign.Center,
-            )
-            PasoStepper(Ph.Plus, "Agregar un boleto", cantidad < tope) { onCantidad(cantidad + 1) }
-        }
+        PastillaStepper(cantidad, tope, onCantidad)
+    }
+}
+
+/** − 2 +: la pastilla sola, para ir al lado del botón dorado. */
+@Composable
+private fun PastillaStepper(cantidad: Int, tope: Int, onCantidad: (Int) -> Unit) {
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(BtRadio.Pill)
+    Row(
+        Modifier.clip(forma).background(bt.surface4).border(1.dp, bt.line, forma),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PasoStepper(Ph.Minus, "Quitar un boleto", cantidad > 1) { onCantidad(cantidad - 1) }
+        Text(
+            "$cantidad",
+            modifier = Modifier.widthIn(min = 36.dp).semantics { contentDescription = FormatoEquipo.boletos(cantidad) },
+            color = bt.text1,
+            style = BtLetra.Figure.estilo,
+            textAlign = TextAlign.Center,
+        )
+        PasoStepper(Ph.Plus, "Agregar un boleto", cantidad < tope) { onCantidad(cantidad + 1) }
     }
 }
 

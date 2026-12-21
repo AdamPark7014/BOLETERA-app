@@ -51,7 +51,12 @@ import mx.boletera.mobile.data.mapsUrl
 import mx.boletera.mobile.data.ofertaDeEspera
 import mx.boletera.mobile.data.resumenPreciosPorTipo
 import mx.boletera.mobile.data.whatsappUrl
+import mx.boletera.mobile.data.TipoSeguido
 import mx.boletera.mobile.ui.comprador.Adaptable
+import mx.boletera.mobile.ui.comprador.AvisoDeVentaProxima
+import mx.boletera.mobile.ui.comprador.BotonSeguir
+import mx.boletera.mobile.ui.comprador.etiquetaVenta
+import mx.boletera.mobile.ui.comprador.rememberIdDeRecinto
 import mx.boletera.mobile.ui.comprador.BotonPrimario
 import mx.boletera.mobile.ui.comprador.BotonSecundario
 import mx.boletera.mobile.ui.comprador.CartelEvento
@@ -174,6 +179,8 @@ fun EventDetailScreen(
 
     val offer = selected
     val agotado = event.offers.isEmpty() || event.offers.all { it.agotada }
+    // «Venta abre mañana 11:00 a. m.» mientras la venta no abre (el API manda `salesStartAt` en la ficha).
+    val ventaProxima = remember(event.salesStartAt) { etiquetaVenta(event.salesStartAt, System.currentTimeMillis()) }
     val tinta = remember(event.id, event.category) { tintaDeEvento(event.category, event.id) }
     val tope = maximoBoletos(offer)
     LaunchedEffect(tope) { if (qty > tope) qty = tope }
@@ -274,7 +281,10 @@ fun EventDetailScreen(
         val slotMapa: (@Composable () -> Unit)? = if (altoMapa != null) {
             @Composable { mapaEnLista(altoMapa) }
         } else null
-        if (agotado) {
+        if (agotado && ventaProxima != null) {
+            // La venta todavía no abre: no está «agotado», se puede pedir un aviso (me/sale-alerts).
+            AvisoDeVentaProxima(eventId = event.id, cuando = ventaProxima)
+        } else if (agotado) {
             AvisoAgotado(onEspera = {
                 event.offers.firstOrNull()?.let(onEspera) ?: onEspera(OfferCard("", "General", null, 0.0, 0.0, 0, false))
             })
@@ -492,7 +502,9 @@ fun EventDetailScreen(
                             TarjetaMapa(
                                 resumen = resumenDeZonas(event.offers),
                                 zonaElegida = offer?.let { resumenZona(niveles, it) },
-                                onClick = { verMapa = true },
+                                con3D = hayVista3D(mapaUi ?: MapaUi.SinMapa, zonasMapa),
+                                onAbrir3D = { vista3D = true; verMapa = true },
+                                onAbrirPlano = { vista3D = false; verMapa = true },
                             )
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S), content = informacionSinFecha)
                             if (event.allowResale) {
@@ -534,7 +546,9 @@ fun EventDetailScreen(
                             TarjetaMapa(
                                 resumen = resumenDeZonas(event.offers),
                                 zonaElegida = offer?.let { resumenZona(niveles, it) },
-                                onClick = { verMapa = true },
+                                con3D = hayVista3D(mapaUi ?: MapaUi.SinMapa, zonasMapa),
+                                onAbrir3D = { vista3D = true; verMapa = true },
+                                onAbrirPlano = { vista3D = false; verMapa = true },
                             )
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S), content = informacionSinFecha)
                             if (event.allowResale) {
@@ -664,11 +678,76 @@ internal fun resumenDeZonas(ofertas: List<OfferCard>): String {
     return if (max - min < 0.005) "$zonas · ${precio(min)}" else "$zonas · de ${precio(min)} a ${precio(max)}"
 }
 
-/** La tarjeta compacta del mapa (SISTEMA-V2 §5.2): un toque abre el mapa a pantalla completa. */
+/**
+ * La entrada al mapa (SISTEMA-V2 §5.2). Si el evento trae recinto en 3D, esa es la entrada principal: una tarjeta con el cubo,
+ * lo que se puede hacer ahí (girar, elegir asiento, mirar desde él) y un botón dorado «Abrir en 3D»; el plano queda como
+ * segunda opción. Sin 3D es la tarjeta del plano de siempre.
+ */
 @Composable
-private fun TarjetaMapa(resumen: String, zonaElegida: String?, onClick: () -> Unit) {
+private fun TarjetaMapa(
+    resumen: String,
+    zonaElegida: String?,
+    con3D: Boolean,
+    onAbrir3D: () -> Unit,
+    onAbrirPlano: () -> Unit,
+) {
     val bt = LocalBt.current
     val forma = RoundedCornerShape(BtRadio.Lg)
+    if (con3D) {
+        Column(
+            Modifier
+                .padding(horizontal = Adaptable.Margen, vertical = Esp.M)
+                .fillMaxWidth()
+                .clip(forma)
+                .background(bt.surface2)
+                .border(1.dp, bt.goldDeep, forma)
+                .padding(Esp.M),
+            verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini),
+        ) {
+            Row(
+                Modifier.clickable(role = Role.Button, onClickLabel = "Abrir el recinto en 3D", onClick = onAbrir3D),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(72.dp).clip(RoundedCornerShape(BtRadio.Md)).background(bt.goldWash), contentAlignment = Alignment.Center) {
+                    IconoCubo(bt.gold, tamano = 44.dp)
+                }
+                Spacer(Modifier.width(Esp.M))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        zonaElegida ?: "Mira el recinto en 3D",
+                        color = bt.text1,
+                        style = BtLetra.Subhead.estilo,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "Gira el recinto, elige tu asiento y mira cómo se ve desde ahí.",
+                        color = bt.text2,
+                        style = BtLetra.Callout.estilo,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (resumen.isNotEmpty()) Text(resumen, color = bt.text2, style = BtLetra.Caption.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            BotonBT(if (zonaElegida != null) "Cambiar lugar en 3D" else "Abrir en 3D", onAbrir3D, icono = Ph.ArrowsOut)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Alto.Toque)
+                    .clip(RoundedCornerShape(BtRadio.Pill))
+                    .clickable(role = Role.Button, onClickLabel = "Ver el plano y elegir tu lugar", onClick = onAbrirPlano),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Ph.MapTrifold, contentDescription = null, tint = bt.goldText, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(Esp.S))
+                Text("Prefiero ver el plano", color = bt.goldText, style = BtLetra.BodyStrong.estilo)
+            }
+        }
+        return
+    }
     Row(
         Modifier
             .padding(horizontal = Adaptable.Margen, vertical = Esp.M)
@@ -676,7 +755,7 @@ private fun TarjetaMapa(resumen: String, zonaElegida: String?, onClick: () -> Un
             .clip(forma)
             .background(bt.surface2)
             .border(1.dp, bt.line, forma)
-            .clickable(role = Role.Button, onClickLabel = "Ver el mapa y elegir tu lugar", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = "Ver el mapa y elegir tu lugar", onClick = onAbrirPlano)
             .padding(Esp.S + Esp.Mini),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -771,6 +850,12 @@ private fun FichaInformacion(
                 accion = "Cómo llegar",
                 onAccion = { comoLlegar(ctx, event) },
             )
+            if (event.venueSlug != null && event.venueName != null) {
+                // Seguir el recinto (como en la web): te avisamos cuando anuncie fechas nuevas.
+                Box(Modifier.padding(start = 22.dp + Esp.S + Esp.Mini, bottom = Esp.S)) {
+                    BotonSeguir(TipoSeguido.RECINTO, rememberIdDeRecinto(event.venueSlug), event.venueName)
+                }
+            }
         }
         // «Con: Artista A, Artista B»: cada nombre abre su página.
         if (event.artists.isNotEmpty()) {

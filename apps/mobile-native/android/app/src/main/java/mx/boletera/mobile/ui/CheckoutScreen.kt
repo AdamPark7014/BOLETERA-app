@@ -111,6 +111,8 @@ fun CheckoutScreen(
         }
     }
     val expired = remain <= 0 && !expiresAt.isNullOrBlank()
+    // Lo que duraba el apartado al abrir esta pantalla: la barra de la banda se vacía contra eso.
+    val totalApartado = remember(expiresAt) { remain.coerceAtLeast(1) }
 
     LaunchedEffect(lastOrder) {
         val action = lastOrder?.paymentAction ?: return@LaunchedEffect
@@ -131,23 +133,6 @@ fun CheckoutScreen(
         }
         Text(seatSummary, color = Marca.Tinta, style = Tipo.Secundario)
         Spacer(Modifier.height(Esp.S))
-        val temporizador: @Composable () -> Unit = {
-            if (!expiresAt.isNullOrBlank()) {
-                // Un reloj suelto no dice qué es: «Tu lugar está apartado» + el tiempo que queda (capataz r3, B-05).
-                Column(horizontalAlignment = if (grande) Alignment.Start else Alignment.End) {
-                    Text(
-                        if (expired) "Tu apartado venció" else "Tu lugar está apartado",
-                        color = Marca.TintaSuave,
-                        style = Tipo.Etiqueta,
-                    )
-                    Text(
-                        if (expired) "Venció" else formatMmSs(remain),
-                        color = if (expired || remain < 120) Marca.Peligro else Marca.Dorado,
-                        style = Tipo.Subtitulo.tnum().negrita(),
-                    )
-                }
-            }
-        }
         Surface(shape = RoundedCornerShape(12.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
             val totales: @Composable (Modifier) -> Unit = { m ->
                 Column(m) {
@@ -170,18 +155,7 @@ fun CheckoutScreen(
                     }
                 }
             }
-            if (grande) {
-                // Con letra grande la cuenta atrás baja debajo del total en vez de empujarlo.
-                Column(Modifier.padding(Esp.S + Esp.Mini + 2.dp), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-                    totales(Modifier.fillMaxWidth())
-                    temporizador()
-                }
-            } else {
-                Row(Modifier.padding(Esp.S + Esp.Mini + 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    totales(Modifier.weight(1f))
-                    temporizador()
-                }
-            }
+            totales(Modifier.padding(Esp.S + Esp.Mini + 2.dp).fillMaxWidth())
         }
 
         if (tipos.isNotEmpty() && cantidad > 0) {
@@ -448,6 +422,8 @@ fun CheckoutScreen(
         ContenidoCentrado(maximo = if (dosColumnas) Adaptable.AnchoForma * 2 else Adaptable.AnchoForma) {
             Column(Modifier.fillMaxSize().imePadding()) {
                 BarraTitulo("Pago", subtitulo = eventTitle, onVolver = onVolver)
+                // El reloj del apartado corre desde que se aparta el lugar: se ve siempre, aunque el formulario se desplace.
+                if (!expiresAt.isNullOrBlank()) BandaDeApartado(restante = remain, vencido = expired, total = totalApartado, onVolver = onVolver)
                 val relleno = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini)
                 if (dosColumnas) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -465,6 +441,51 @@ fun CheckoutScreen(
                     pie()
                 }
             }
+        }
+    }
+}
+
+/**
+ * «Tu lugar está apartado · 09:42». Fija bajo el título, con una barra que se vacía; a los 2 minutos se pone roja y al vencer
+ * dice qué hacer (volver a elegir). Es el mismo reloj que el pie del pago: pagar o dejarlo vencer, sin sorpresas.
+ */
+@Composable
+private fun BandaDeApartado(restante: Int, vencido: Boolean, total: Int, onVolver: () -> Unit) {
+    val urgente = vencido || restante < 120
+    val color = if (urgente) Marca.Peligro else Marca.Dorado
+    val fraccion = if (vencido) 0f else (restante.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(color.copy(alpha = 0.12f))
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (vencido) "Tu apartado venció" else "Tu lugar está apartado. Te quedan ${formatMmSs(restante)}"
+            },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Alto.Toque).padding(horizontal = Adaptable.Margen, vertical = Esp.S),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Ph.Clock, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(Esp.S))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (vencido) "Tu apartado venció" else "Tu lugar está apartado",
+                    color = Marca.Tinta,
+                    style = Tipo.Secundario.seminegrita(),
+                )
+                if (vencido) Text("Vuelve a elegir tus boletos para apartarlos de nuevo.", color = Marca.TintaSuave, style = Tipo.Etiqueta)
+            }
+            if (vencido) {
+                TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                    Text("Elegir de nuevo", color = Marca.Dorado, style = Tipo.Secundario.seminegrita())
+                }
+            } else {
+                Text(formatMmSs(restante), color = color, style = Tipo.Subtitulo.tnum().negrita())
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(3.dp).background(color.copy(alpha = 0.18f))) {
+            Box(Modifier.fillMaxWidth(fraccion).fillMaxHeight().background(color))
         }
     }
 }

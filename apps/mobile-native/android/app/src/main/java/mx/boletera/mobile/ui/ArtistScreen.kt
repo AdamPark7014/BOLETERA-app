@@ -17,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,7 +27,16 @@ import kotlinx.coroutines.withContext
 import mx.boletera.mobile.data.ArtistProfile
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.enlaceSeguro
-import mx.boletera.mobile.ui.comprador.precio
+import mx.boletera.mobile.data.TipoSeguido
+import mx.boletera.mobile.ui.comprador.Adaptable
+import mx.boletera.mobile.ui.comprador.BarraTitulo
+import mx.boletera.mobile.ui.comprador.BotonSeguir
+import mx.boletera.mobile.ui.comprador.ChipBT
+import mx.boletera.mobile.ui.comprador.EsqueletoFilas
+import mx.boletera.mobile.ui.comprador.FilaEvento
+import mx.boletera.mobile.ui.comprador.MensajeEstado
+import mx.boletera.mobile.ui.comprador.aCard
+import mx.boletera.mobile.ui.comun.Esp
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -60,6 +71,7 @@ private suspend fun descargarFoto(url: String, anchoMaximo: Int): Bitmap? = with
     }.getOrNull()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArtistScreen(
     artista: ArtistProfile?,
@@ -69,39 +81,40 @@ fun ArtistScreen(
     onVolver: () -> Unit,
     onAbrirEvento: (CatalogEvent) -> Unit,
 ) {
+    val bt = LocalBt.current
     val ctx = LocalContext.current
     var sinApp by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(Marca.Fondo).padding(horizontal = 20.dp)) {
-        TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("‹ Volver", color = Marca.TintaSuave)
-        }
+    Column(Modifier.fillMaxSize().background(Marca.Fondo)) {
+        BarraTitulo(titulo = artista?.name ?: "Artista", onVolver = onVolver)
         when {
-            artista == null && cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Marca.Dorado)
-            }
-            artista == null -> Column {
-                Text(error ?: "No pudimos cargar al artista.", color = Marca.Peligro, fontSize = 14.sp)
-                TextButton(onClick = onReintentar, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Reintentar", color = Marca.Dorado)
-                }
+            artista == null && cargando -> EsqueletoFilas(cuantas = 3, modifier = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.M))
+            artista == null -> Box(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.M)) {
+                MensajeEstado(
+                    titulo = "No pudimos cargar al artista",
+                    detalle = error ?: "Revisa tu conexión e inténtalo de nuevo.",
+                    boton = "Reintentar",
+                    onBoton = onReintentar,
+                )
             }
             else -> LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 88.dp),
+                Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(Esp.M),
+                contentPadding = PaddingValues(start = Adaptable.Margen, end = Adaptable.Margen, top = Esp.S, bottom = Esp.XL),
             ) {
                 item(key = "cabecera") {
-                    Column {
-                        artista.image?.let { enlaceSeguro(it) }?.let { url ->
-                            FotoArtista(url, artista.name)
-                            Spacer(Modifier.height(12.dp))
-                        }
-                        Text(artista.name, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Marca.Tinta)
-                        artista.genre?.let { Text(it, fontSize = 14.sp, color = Marca.DoradoSuave) }
-                        artista.bio?.let {
-                            Spacer(Modifier.height(10.dp))
-                            Text(it, fontSize = 14.sp, color = Marca.Tinta)
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
+                        artista.image?.let { enlaceSeguro(it) }?.let { url -> FotoArtista(url, artista.name) }
+                        Text(
+                            artista.name,
+                            color = bt.text1,
+                            style = BtLetra.Title.estilo,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        artista.genre?.let { Text(it, style = BtLetra.Callout.estilo, color = bt.goldText) }
+                        // Seguir al artista: te avisamos de sus fechas nuevas (`me/follows`). Sin el id del API no se puede.
+                        BotonSeguir(TipoSeguido.ARTISTA, artista.id, artista.name)
+                        artista.bio?.let { Text(it, style = BtLetra.Body.estilo, color = bt.text2) }
                     }
                 }
                 val enlaces = listOfNotNull(
@@ -111,21 +124,14 @@ fun ArtistScreen(
                 )
                 if (enlaces.isNotEmpty()) {
                     item(key = "enlaces") {
-                        Column {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                                 enlaces.forEach { (etiqueta, url) ->
-                                    TextButton(
-                                        onClick = { sinApp = !abrirEnlace(ctx, url) },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                    ) { Text(etiqueta, color = Marca.Dorado) }
+                                    ChipBT(etiqueta, activo = false, onClick = { sinApp = !abrirEnlace(ctx, url) })
                                 }
                             }
                             if (sinApp) {
-                                Text(
-                                    "No encontramos una app para abrir ese enlace.",
-                                    color = Marca.Aviso,
-                                    fontSize = 12.sp,
-                                )
+                                Text("No encontramos una app para abrir ese enlace.", color = bt.warn, style = BtLetra.Caption.estilo)
                             }
                         }
                     }
@@ -133,62 +139,28 @@ fun ArtistScreen(
                 item(key = "titulo-fechas") {
                     Text(
                         "Próximas fechas",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        color = Marca.Tinta,
-                        modifier = Modifier.padding(top = 8.dp),
+                        style = BtLetra.Headline.estilo,
+                        color = bt.text1,
+                        modifier = Modifier.padding(top = Esp.S).semantics { heading() },
                     )
                 }
                 if (artista.events.isEmpty()) {
                     item(key = "sin-fechas") {
-                        Surface(shape = RoundedCornerShape(14.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text("Sin fechas por ahora", fontWeight = FontWeight.SemiBold, color = Marca.Tinta)
-                                Text(
-                                    "Cuando anuncie una fecha, aparecerá aquí.",
-                                    fontSize = 13.sp,
-                                    color = Marca.TintaSuave,
-                                )
-                            }
-                        }
+                        MensajeEstado(
+                            titulo = "Sin fechas por ahora",
+                            detalle = if (artista.id != null) "Si lo sigues, te avisamos cuando anuncie una fecha." else "Cuando anuncie una fecha, aparecerá aquí.",
+                        )
                     }
                 } else {
-                    items(artista.events, key = { it.id }) { e ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Marca.Carbon,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onAbrirEvento(e) },
-                        ) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(e.title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Marca.Tinta)
-                                listOfNotNull(e.venueName, e.city).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
-                                    Text(it, fontSize = 13.sp, color = Marca.TintaSuave)
-                                }
-                                e.startsAt?.let {
-                                    Text(it.take(16).replace('T', ' '), fontSize = 12.sp, color = Marca.TintaSuave)
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    if (e.minPriceAllIn > 0) "Desde ${precio(e.minPriceAllIn)}" else "Ver zonas",
-                                    color = Marca.Dorado,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                )
-                            }
-                        }
-                    }
+                    items(artista.events, key = { it.id }) { e -> FilaEvento(e.aCard(), onClick = { onAbrirEvento(e) }) }
                     if (artista.truncated) {
                         item(key = "hay-mas") {
-                            Text(
-                                "Mostramos las primeras ${artista.events.size} fechas.",
-                                fontSize = 12.sp,
-                                color = Marca.TintaSuave,
-                            )
+                            Text("Mostramos las primeras ${artista.events.size} fechas.", style = BtLetra.Caption.estilo, color = bt.text2)
                         }
                     }
                 }
                 if (error != null) {
-                    item(key = "error") { Text(error, color = Marca.Peligro, fontSize = 13.sp) }
+                    item(key = "error") { Text(error, color = bt.danger, style = BtLetra.Callout.estilo) }
                 }
             }
         }
@@ -203,6 +175,6 @@ private fun FotoArtista(url: String, nombre: String) {
         bitmap = imagen.asImageBitmap(),
         contentDescription = "Foto de $nombre",
         contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)),
+        modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(BtRadio.Md)),
     )
 }
