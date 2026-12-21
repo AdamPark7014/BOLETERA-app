@@ -34,6 +34,8 @@ final class AdminEvCrearModelo {
     var ruta: AdminEvCrearRuta = .elegir
     var borrador: AdminEvBorrador = AdminEvBorrador.enBlanco(ahora: Date())
     var textoIa: String = ""
+    /// El atajo con el que se entró a «Crear con IA» desde la primera pantalla; la pantalla lo atiende una vez y lo borra.
+    var atajoIA: AdminEvAtajoIA? = nil
     /// El paso del flujo a mano (0…3).
     var paso: Int = 0
     var mostrarFaltas: Bool = false
