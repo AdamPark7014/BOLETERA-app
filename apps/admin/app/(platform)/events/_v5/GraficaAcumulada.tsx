@@ -129,6 +129,8 @@ export function GraficaAcumulada({ dias, capas, capacidad, matiz, descripcion }:
         return orden.filter((e) => e.c.total > 0);
       })()
     : [];
+  // Un nombre se muestra completo o no se muestra en la gráfica (la leyenda de abajo siempre lo trae completo).
+  const directasCaben = directas.every((e) => e.c.nombre.length <= 16);
 
   const mover = (px: number) => {
     const el = caja.current;
@@ -206,22 +208,24 @@ export function GraficaAcumulada({ dias, capas, capacidad, matiz, descripcion }:
             <path key={`${c.id}-b`} d={borde} className={s.capaBorde} />
           ))}
           <circle cx={x(n - 1)} cy={y(g.total)} r={5.5} className={s.puntoFinal} />
-          {directas.map((e) => (
-            <g key={e.c.id}>
-              <circle
-                cx={ancho - der + 12}
-                cy={e.y - 4}
-                r={4}
-                fill={colorCapa(matiz, e.k, capas.length)}
-              />
-              <text x={ancho - der + 22} y={e.y - 1} className={s.directaNombre}>
-                {recortar(e.c.nombre, 14)}
-              </text>
-              <text x={ancho - der + 22} y={e.y + 13} className={s.directaValor}>
-                {entero(e.c.total)}
-              </text>
-            </g>
-          ))}
+          {directas
+            .filter(() => directasCaben)
+            .map((e) => (
+              <g key={e.c.id}>
+                <circle
+                  cx={ancho - der + 12}
+                  cy={e.y - 4}
+                  r={4}
+                  fill={colorCapa(matiz, e.k, capas.length)}
+                />
+                <text x={ancho - der + 22} y={e.y - 1} className={s.directaNombre}>
+                  {e.c.nombre}
+                </text>
+                <text x={ancho - der + 22} y={e.y + 13} className={s.directaValor}>
+                  {entero(e.c.total)}
+                </text>
+              </g>
+            ))}
           {tip != null ? (
             <g>
               <line x1={tipX} x2={tipX} y1={arriba} y2={baseY} className={s.guiaX} />
@@ -250,7 +254,7 @@ export function GraficaAcumulada({ dias, capas, capacidad, matiz, descripcion }:
                 return (
                   <li key={c.id}>
                     <i style={{ background: colorCapa(matiz, k, capas.length) }} />
-                    <span>{recortar(c.nombre, 22)}</span>
+                    <span>{c.nombre}</span>
                     <em>{entero(c.acumulado[tip] ?? 0)}</em>
                   </li>
                 );
@@ -279,8 +283,4 @@ export function GraficaAcumulada({ dias, capas, capacidad, matiz, descripcion }:
       </ul>
     </div>
   );
-}
-
-function recortar(texto: string, max: number): string {
-  return texto.length > max ? `${texto.slice(0, max - 1).trimEnd()}…` : texto;
 }

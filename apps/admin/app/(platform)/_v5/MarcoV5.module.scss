@@ -19,6 +19,22 @@
 // V4Root pone `data-v4-theme` en el mismo nodo que `.marco`: el selector es de atributo, no de descendiente.
 .marco[data-v4-theme='light'] {
   --v4-ok: #0f7a4c;
+  // Texto secundario, de aviso y de «solo gráfica» con 4.5:1 mínimo también sobre las pastillas grises.
+  --v4-tx-3: #5f5f6b;
+  --v4-tx-4: #5f5f6b;
+  --v4-warn: #955300;
+}
+// Todo lo que se toca avisa: color, fondo, borde y sombra con transición corta (sin cambiar lo que ya declare su componente).
+:where(.marco a, .marco button) {
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.12s ease;
+}
+:where(.marco a, .marco button):active {
+  transform: translateY(1px);
 }
 .marco[data-v4-theme='dark'] {
   --campo-borde: #70707b;
@@ -58,12 +74,17 @@
   font: 600 14px/1 var(--v4-f-text);
   transition:
     top 0.15s ease,
+    background-color 0.15s ease,
     transform 0.12s ease;
+  &:hover {
+    background: var(--v4-cta-hover);
+  }
   &:focus {
     top: 12px;
   }
   &:active {
-    transform: translateY(1px);
+    background: #000;
+    transform: scale(0.98);
   }
 }
 
@@ -116,7 +137,7 @@
   gap: 10px;
   padding: 10px 12px;
   margin-bottom: 12px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--v4-card-2);
   border: 1px solid var(--v4-line);
   min-width: 0;
@@ -125,12 +146,12 @@
   flex: none;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 8px;
   display: grid;
   place-items: center;
   background: var(--v4-black);
   color: var(--v4-gold-hi);
-  font: 400 22px/1 var(--v4-f-script);
+  font: 400 20px/1 var(--v4-f-script);
   padding-bottom: 3px;
 }
 .orgTexto {
@@ -146,7 +167,7 @@
   }
   span {
     color: var(--v4-tx-3);
-    font-size: 12.5px;
+    font-size: 12px;
   }
 }
 
@@ -172,7 +193,7 @@
   min-height: 42px;
   padding: 0 10px;
   border-radius: 12px;
-  font: 600 14.5px/1.2 var(--v4-f-text);
+  font: 600 14px/1.2 var(--v4-f-text);
   letter-spacing: -0.005em;
   color: var(--v4-tx-2);
   transition: background var(--v4-t-1) var(--v4-ease);
@@ -188,6 +209,9 @@
 .niOn {
   color: var(--v4-tx);
   background: var(--v4-sunk);
+  &:hover {
+    background: color-mix(in srgb, var(--v4-sunk) 82%, var(--v4-tx) 10%);
+  }
 }
 .niTexto {
   min-width: 0;
@@ -207,7 +231,7 @@
     align-items: center;
     min-height: 34px;
     padding: 0 12px;
-    border-radius: 9px;
+    border-radius: 8px;
     font: 500 14px/1.2 var(--v4-f-text);
     color: var(--v4-tx-3);
     &:hover {
@@ -281,7 +305,7 @@
     white-space: nowrap;
   }
   span {
-    font-size: 12.5px;
+    font-size: 12px;
     color: var(--v4-tx-3);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -292,11 +316,11 @@
   flex: none;
   height: 34px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--v4-line-2);
   background: transparent;
   color: var(--v4-tx-2);
-  font: 600 13px/1 var(--v4-f-text);
+  font: 600 14px/1 var(--v4-f-text);
   cursor: pointer;
   &:hover {
     color: var(--v4-tx);
@@ -376,7 +400,7 @@
   outline: 0;
   background: transparent;
   color: var(--v4-tx);
-  font: 400 15px/1 var(--v4-f-text);
+  font: 400 16px/1 var(--v4-f-text);
   &::placeholder {
     color: var(--v4-tx-3);
   }
@@ -415,8 +439,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 10px;
-  font: 500 14.5px/1.3 var(--v4-f-text);
+  border-radius: 8px;
+  font: 500 14px/1.3 var(--v4-f-text);
   &:hover,
   &:focus-visible {
     background: var(--v4-sunk);
@@ -432,7 +456,7 @@
 .resultadoMeta {
   flex: none;
   color: var(--v4-tx-3);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .derecha {
@@ -476,10 +500,10 @@
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--v4-bad);
   color: #fff;
-  font: 700 11px/20px var(--v4-f-text);
+  font: 700 12px/20px var(--v4-f-text);
   font-style: normal;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -504,8 +528,8 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 10px;
-  font: 500 14.5px/1.3 var(--v4-f-text);
+  border-radius: 8px;
+  font: 500 14px/1.3 var(--v4-f-text);
   &:hover {
     background: var(--v4-sunk);
   }
@@ -644,7 +668,7 @@
     min-height: 54px;
     border: 0;
     background: transparent;
-    font: 600 11.5px/1.1 var(--v4-f-text);
+    font: 600 12px/1.1 var(--v4-f-text);
     color: var(--v4-tx-2);
     cursor: pointer;
     &:focus-visible {
@@ -772,7 +796,24 @@
     min-height: 44px;
   }
   .sub {
-    gap: 4px;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  // En el contenido: enlaces de tarjeta y segmentados también miden 44 px y no quedan pegados.
+  .pagina a[class*='__link'] {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .pagina button[class*='__segment'] {
+    min-height: 44px;
+  }
+  .marco a[class*='__btn'],
+  .marco button[class*='__btn'] {
+    min-height: 44px;
+  }
+  .pagina [class*='__segmented'] {
+    gap: 8px;
   }
   .salir {
     min-width: 44px;

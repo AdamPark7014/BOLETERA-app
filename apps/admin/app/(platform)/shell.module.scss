@@ -1331,7 +1331,11 @@
   background: #0b0b0c;
 }
 
-// Con el marco v5 el lienzo lo pinta el marco (claro u oscuro); el negro es solo del marco viejo.
+// Con el marco v5 el lienzo lo pinta el marco (claro u oscuro) y su propio enlace «Saltar al contenido» reemplaza este.
+.bare:has([data-marco-v5]) > .skipLink {
+  display: none;
+}
+// El negro es solo del marco viejo.
 .bare:has([data-marco-v5]),
 .bareMain:has([data-marco-v5]) {
   background: transparent;

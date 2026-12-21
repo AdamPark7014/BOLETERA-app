@@ -40,7 +40,7 @@ export function PestanasEvento({
 
   return (
     <nav className={s.pestanas} aria-label="Secciones del evento">
-      <ul className={s.pestanasLista}>
+      <ul className={s.pestanasLista} data-scroll-x>
         {principales.map((i) => (
           <li key={i.id}>
             <Link

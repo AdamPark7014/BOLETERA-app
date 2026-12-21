@@ -98,8 +98,9 @@ export function TableroV5() {
     return (
       <div className={s.pila} aria-busy="true" aria-label="Cargando el tablero">
         <V4Skeleton height={44} width={280} radius={12} />
-        <V4Skeleton height={460} radius={30} />
-        <V4Skeleton height={320} radius={22} />
+        <div className={s.heroCarga}>
+          <V4Skeleton height="100%" radius={24} />
+        </div>
       </div>
     );
   }
@@ -218,7 +219,9 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
       {siguiente ? (
         <HeroEvento evento={siguiente} token={token} puedeAbrir={puede(role, '/events')} />
       ) : eventos.isPending ? (
-        <V4Skeleton height={460} radius={30} />
+        <div className={s.heroCarga}>
+          <V4Skeleton height="100%" radius={24} />
+        </div>
       ) : prohibido(eventos.error) ? null : (
         <V4Card>
           <V4CardBody>
@@ -239,20 +242,24 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
         </V4Card>
       )}
 
-      <div className={s.dosCol}>
-        <div className={s.colIzq}>
-          <VentasCard data={data} rango={rango} />
-          <PorCanal data={data} rango={rango} role={role} />
-        </div>
-        <div className={s.colDer}>
-          <PorAtender data={data} token={token} role={role} />
-          <OrdenesVivo data={data} role={role} />
-        </div>
-      </div>
+      {eventos.isPending ? null : (
+        <>
+          <div className={s.dosCol}>
+            <div className={s.colIzq}>
+              <VentasCard data={data} rango={rango} />
+              <PorCanal data={data} rango={rango} role={role} />
+            </div>
+            <div className={s.colDer}>
+              <PorAtender data={data} token={token} role={role} />
+              <OrdenesVivo data={data} role={role} />
+            </div>
+          </div>
 
-      {porVenir.length > 0 ? <Proximos eventos={porVenir} data={data} role={role} /> : null}
+          {porVenir.length > 0 ? <Proximos eventos={porVenir} data={data} role={role} /> : null}
 
-      <Ritmo data={data} role={role} />
+          <Ritmo data={data} role={role} />
+        </>
+      )}
     </div>
   );
 }
@@ -416,16 +423,16 @@ function VentasCard({
       </V4CardBody>
       <dl className={s.tres}>
         <div>
-          <dd>{k ? entero(k.ticketsSold.value) : '—'}</dd>
           <dt>boletos</dt>
+          <dd>{k ? entero(k.ticketsSold.value) : '—'}</dd>
         </div>
         <div>
-          <dd>{k ? entero(k.ordersCompleted.value) : '—'}</dd>
           <dt>órdenes</dt>
+          <dd>{k ? entero(k.ordersCompleted.value) : '—'}</dd>
         </div>
         <div>
-          <dd>{k ? pesos(k.averageTicketPrice.value) : '—'}</dd>
           <dt>por boleto</dt>
+          <dd>{k ? pesos(k.averageTicketPrice.value) : '—'}</dd>
         </div>
       </dl>
     </V4Card>
@@ -781,7 +788,7 @@ function Proximos({
           </V4Link>
         ) : null}
       </header>
-      <ul className={s.carteles}>
+      <ul className={s.carteles} data-scroll-x>
         {lista.map((e) => {
           const pct = e.capacidad > 0 ? Math.min(100, (e.vendidos / e.capacidad) * 100) : 0;
           const fila = ritmo.get(e.id);
@@ -807,13 +814,6 @@ function Proximos({
                   <b>{dia}</b>
                   <small>{mes}</small>
                 </span>
-                {lento || ultimos || pct >= 100 ? (
-                  <span className={s.estadoChip}>
-                    <V4Tag tone={pct >= 100 ? 'dark' : lento ? 'warn' : 'gold'}>
-                      {pct >= 100 ? 'Agotado' : lento ? 'Vende lento' : `Últimos ${entero(quedan)}`}
-                    </V4Tag>
-                  </span>
-                ) : null}
                 <span className={s.cartelPct} aria-hidden="true">
                   {Math.round(pct)}
                   <small>%</small>
@@ -832,7 +832,14 @@ function Proximos({
                 <i style={{ width: `${Math.max(2, pct)}%` }} />
               </span>
               <span className={s.cartelNum}>
-                <b>{entero(e.vendidos)}</b> de {entero(e.capacidad)}
+                <span>
+                  <b>{entero(e.vendidos)}</b> de {entero(e.capacidad)}
+                </span>
+                {lento || ultimos || pct >= 100 ? (
+                  <V4Tag tone={pct >= 100 ? 'dark' : lento ? 'warn' : 'gold'}>
+                    {pct >= 100 ? 'Agotado' : lento ? 'Vende lento' : `Últimos ${entero(quedan)}`}
+                  </V4Tag>
+                ) : null}
               </span>
             </>
           );

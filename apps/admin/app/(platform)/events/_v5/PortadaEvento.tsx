@@ -101,7 +101,10 @@ export function PortadaEvento({
 
       <div className={s.portadaTexto}>
         <div className={s.tituloFila}>
-          <h1 id="evento-titulo" className={s.titulo} title={titulo}>
+          <h1
+            id="evento-titulo"
+            className={titulo.length > 40 ? `${s.titulo} ${s.tituloLargo}` : s.titulo}
+          >
             {titulo}
           </h1>
           <span className={s.estado} data-tono={tonoDeEstado(estado)}>
@@ -164,17 +167,17 @@ export function PortadaEvento({
           <dd>
             <b>{entero(vendidos)}</b>
             {total > 0 ? <small> de {entero(total)}</small> : null}
+            <span
+              className={s.pista}
+              role="progressbar"
+              aria-label="Boletos vendidos"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(pct)}
+            >
+              <i style={{ width: `${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%` }} />
+            </span>
           </dd>
-          <span
-            className={s.pista}
-            role="progressbar"
-            aria-label="Boletos vendidos"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(pct)}
-          >
-            <i style={{ width: `${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%` }} />
-          </span>
         </div>
         <div>
           <dt>Ingresos</dt>

@@ -33,14 +33,14 @@ function Cuenta({ inicio }: { inicio: string }) {
     [t ? dos(t.s) : '––', 'seg'],
   ];
   return (
-    <ul className={s.cuenta} aria-label="Falta para el evento" role="timer">
+    <div className={s.cuenta} aria-label="Falta para el evento" role="timer">
       {cajas.map(([n, u]) => (
-        <li key={u}>
+        <div key={u}>
           <b>{n}</b>
           <span>{u}</span>
-        </li>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -84,7 +84,11 @@ export function HeroEvento({
             {cuando}
           </span>
         </div>
-        <h2 className={s.heroTitulo} title={evento.title}>
+        <h2
+          className={
+            evento.title.length > 36 ? `${s.heroTitulo} ${s.heroTituloLargo}` : s.heroTitulo
+          }
+        >
           {evento.title}
         </h2>
         <ul className={s.heroMeta}>

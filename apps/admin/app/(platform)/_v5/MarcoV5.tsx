@@ -478,7 +478,7 @@ export function MarcoV5(p: MarcoV5Props) {
             </div>
           </header>
 
-          <main id="contenido-frame" className={s.pagina}>
+          <div id="contenido-frame" className={s.pagina}>
             {p.bloqueado ? (
               <V4State
                 title="No tienes acceso a esta pantalla"
@@ -494,7 +494,7 @@ export function MarcoV5(p: MarcoV5Props) {
             ) : (
               p.children
             )}
-          </main>
+          </div>
         </div>
 
         {p.sections.length > 0 ? (

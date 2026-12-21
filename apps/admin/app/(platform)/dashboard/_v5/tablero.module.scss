@@ -65,7 +65,7 @@
   gap: 28px;
   min-height: 560px;
   padding: 40px;
-  border-radius: 30px;
+  border-radius: 24px;
   overflow: hidden;
   color: #f5f5f7;
   background: radial-gradient(
@@ -102,7 +102,7 @@
   width: 100%;
   aspect-ratio: 3 / 4;
   max-height: 520px;
-  border-radius: 22px;
+  border-radius: 24px;
   overflow: hidden;
   background: hsl(var(--v4-ev-h) 40% 12%);
   box-shadow:
@@ -136,7 +136,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  font: 600 13px/1 var(--v4-f-text);
+  font: 600 14px/1 var(--v4-f-text);
 }
 .heroTitulo {
   margin: 14px 0 0;
@@ -148,11 +148,20 @@
   line-height: 1;
   letter-spacing: -0.045em;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   text-wrap: balance;
+}
+// Título largo: más chico para que se lea completo, nunca recortado con puntos suspensivos.
+.heroTituloLargo {
+  max-width: 22ch;
+  font-size: clamp(26px, 2.8vw, 40px);
+  line-height: 1.04;
+}
+// Esqueleto del héroe con la altura que tendrá el héroe, para que al cargar no salte nada.
+.heroCarga {
+  height: 572px;
+  > span {
+    display: block;
+  }
 }
 .heroMeta {
   display: grid;
@@ -180,8 +189,7 @@
   gap: 10px;
   margin: 10px 0 0;
   padding: 0;
-  list-style: none;
-  li {
+  > div {
     display: grid;
     justify-items: center;
     gap: 2px;
@@ -199,7 +207,7 @@
     font-variant-numeric: tabular-nums;
   }
   span {
-    font-size: 12.5px;
+    font-size: 12px;
     color: rgba(245, 245, 247, 0.72);
   }
 }
@@ -247,7 +255,7 @@
   min-width: 0;
   display: flex;
   padding: 22px;
-  border-radius: 26px;
+  border-radius: 24px;
   background: rgba(8, 10, 20, 0.58);
   border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(22px) saturate(1.2);
@@ -296,7 +304,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font: 600 13px/1 var(--v4-f-text);
+  font: 600 14px/1 var(--v4-f-text);
   color: var(--v4-ok);
   i {
     width: 7px;
@@ -328,10 +336,10 @@
   gap: 6px;
   min-height: 28px;
   padding: 4px 10px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--v4-ok-bg);
   color: var(--v4-ok);
-  font: 650 13.5px/1.2 var(--v4-f-text);
+  font: 650 14px/1.2 var(--v4-f-text);
 }
 .deltaBaja {
   background: var(--v4-bad-bg);
@@ -344,7 +352,7 @@
 .nota {
   margin: 0 0 8px;
   color: var(--v4-tx-3);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 .error {
   margin: 0;
@@ -354,7 +362,7 @@
   position: relative;
   min-height: 168px;
   flex: 1;
-  border-radius: 14px;
+  border-radius: 12px;
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
@@ -389,7 +397,7 @@
 }
 .semanaTitulo {
   margin: 0;
-  font: 650 13.5px/1.2 var(--v4-f-text);
+  font: 650 14px/1.2 var(--v4-f-text);
   color: var(--v4-tx-2);
 }
 .semanaVacia {
@@ -409,7 +417,7 @@
   padding: 24px;
   text-align: center;
   color: var(--v4-tx-3);
-  font-size: 14.5px;
+  font-size: 14px;
 }
 .tres {
   display: grid;
@@ -419,7 +427,7 @@
   margin-top: auto;
   > div {
     display: flex;
-    flex-direction: column-reverse;
+    flex-direction: column;
     gap: 2px;
     padding: 16px 24px;
     min-width: 0;
@@ -429,14 +437,14 @@
   }
   dd {
     margin: 0;
-    font: 700 22px/1.1 var(--v4-f-display);
+    font: 700 20px/1.1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
   dt {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--v4-tx-3);
   }
 }
@@ -459,7 +467,7 @@
   stroke-width: 1;
 }
 .eje {
-  font: 500 11.5px var(--v4-f-text);
+  font: 500 12px var(--v4-f-text);
   fill: var(--v4-tx-3);
   font-variant-numeric: tabular-nums;
 }
@@ -490,12 +498,12 @@
   stroke-width: 3;
 }
 .etiquetaFinal {
-  font: 650 12.5px var(--v4-f-text);
+  font: 650 12px var(--v4-f-text);
   fill: var(--v4-tx);
   font-variant-numeric: tabular-nums;
 }
 .etiquetaMejor {
-  font: 500 11.5px var(--v4-f-text);
+  font: 500 12px var(--v4-f-text);
   fill: var(--v4-tx-3);
 }
 .barra {
@@ -511,7 +519,7 @@
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--v4-tx-3);
   li {
     display: inline-flex;
@@ -619,9 +627,8 @@ a.filaRitmo {
   font-size: 14px;
   color: var(--v4-tx-2);
   span:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
 a.subFila:hover {
@@ -633,19 +640,15 @@ a.subFila:hover {
   min-width: 0;
   line-height: 1.3;
   b {
-    font-size: 15.5px;
+    font-size: 16px;
     font-weight: 650;
     letter-spacing: -0.01em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   span {
     color: var(--v4-tx-3);
     font-size: 14px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 }
 .cuentaMala {
@@ -660,7 +663,7 @@ a.subFila:hover {
   padding: 18px 24px 22px;
   color: var(--v4-ok);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 16px;
 }
 .verMas {
   display: block;
@@ -692,33 +695,30 @@ a.subFila:hover {
   border-radius: 50%;
   background: var(--v4-gold-soft);
   color: var(--v4-gold-text);
-  font: 700 12.5px/1 var(--v4-f-text);
+  font: 700 12px/1 var(--v4-f-text);
 }
 .ordenTexto {
   display: grid;
   gap: 4px;
   min-width: 0;
   b {
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 650;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   > span {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 4px 8px;
     min-width: 0;
   }
   em {
     min-width: 0;
     font-style: normal;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--v4-tx-3);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 }
 .ordenMonto {
@@ -726,12 +726,12 @@ a.subFila:hover {
   justify-items: end;
   text-align: right;
   b {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
   span {
-    font-size: 12.5px;
+    font-size: 12px;
     color: var(--v4-tx-3);
     white-space: nowrap;
   }
@@ -750,7 +750,7 @@ a.subFila:hover {
   gap: 16px;
   .subtitulo {
     margin-top: 4px;
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 .carteles {
@@ -798,27 +798,21 @@ a.subFila:hover {
   justify-items: center;
   min-width: 50px;
   padding: 7px 8px 6px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
   color: #0b0b0f;
   line-height: 1;
   b {
-    font: 700 21px/1 var(--v4-f-display);
+    font: 700 20px/1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.03em;
   }
   small {
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     color: #6a6a76;
   }
-}
-.estadoChip {
-  position: absolute;
-  z-index: 2;
-  right: 12px;
-  top: 12px;
 }
 .cartelPct {
   position: absolute;
@@ -836,22 +830,16 @@ a.subFila:hover {
   }
 }
 .cartelTitulo {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
 }
 .cartelMeta {
   color: var(--v4-tx-3);
-  font-size: 13.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 .cartelPista {
   display: block;
@@ -868,7 +856,13 @@ a.subFila:hover {
   }
 }
 .cartelNum {
-  font-size: 13.5px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  min-height: 24px;
+  font-size: 14px;
   color: var(--v4-tx-3);
   font-variant-numeric: tabular-nums;
   b {
@@ -891,17 +885,17 @@ a.subFila:hover {
   gap: 8px;
   min-width: 0;
   b {
-    font-size: 15.5px;
+    font-size: 16px;
     font-weight: 650;
   }
   em {
     font-style: normal;
-    font-size: 13.5px;
+    font-size: 14px;
     color: var(--v4-tx-3);
   }
   strong {
     margin-left: auto;
-    font-size: 15.5px;
+    font-size: 16px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -1005,13 +999,13 @@ a.subFila:hover {
       'izq'
       'der';
     padding: 14px 14px 18px;
-    border-radius: 26px;
+    border-radius: 24px;
     gap: 18px;
   }
   .heroFoto {
     aspect-ratio: 5 / 6;
     max-height: 420px;
-    border-radius: 18px;
+    border-radius: 16px;
   }
   .heroIzq {
     padding: 4px 6px 0;
@@ -1052,7 +1046,7 @@ a.subFila:hover {
       padding: 14px 14px;
     }
     dd {
-      font-size: 18px;
+      font-size: 20px;
     }
   }
   .carteles {
@@ -1065,8 +1059,8 @@ a.subFila:hover {
     scroll-padding-inline: 16px;
     scrollbar-width: none;
     > li {
-      flex: 0 0 62%;
-      max-width: 240px;
+      flex: 0 0 54%;
+      max-width: 220px;
       scroll-snap-align: start;
       &:nth-child(n + 4) {
         display: block;
@@ -1083,5 +1077,27 @@ a.subFila:hover {
   .botonOro,
   .botonCristal {
     transition: none;
+  }
+}
+
+// Altura del esqueleto del héroe por tamaño de pantalla (medida con el héroe ya cargado).
+@media (min-width: 2200px) {
+  .heroCarga {
+    height: 600px;
+  }
+}
+@media (max-width: 1280px) {
+  .heroCarga {
+    height: 774px;
+  }
+}
+@media (max-width: 1100px) {
+  .heroCarga {
+    height: 790px;
+  }
+}
+@media (max-width: 720px) {
+  .heroCarga {
+    height: 1200px;
   }
 }
