@@ -59,6 +59,8 @@ export type ArtPalette = {
   dominant: string;
   /** Color vivo del arte, o el dorado champaña si el arte no tiene uno que se lea. */
   accent: string;
+  /** Matiz del tema del evento (0 a 359): el del color vivo del arte, o 38 (dorado de la marca) si no hay uno. */
+  hue: number;
   dark: string;
   light: string;
   /** Color de texto que contrasta con `dark`. */
@@ -126,6 +128,8 @@ export type ArtImageFiles = {
   /** Tamaño del archivo grande; los demás tamaños se piden con `?w=`. */
   width: number;
   height: number;
+  /** Dónde cayó el punto focal dentro de ESTA imagen (0 a 1). Úsalo como `object-position` si el hueco no tiene su proporción. */
+  focal: { x: number; y: number };
   /** URLs listas, a ancho completo. */
   jpg: string;
   webp: string;

@@ -152,6 +152,15 @@ describe('EventArtService', () => {
     ]);
     expect(art.variants.poster.titled).toBeDefined();
     expect(art.variants.icon.titled).toBeUndefined();
+    for (const v of Object.values(art.variants)) {
+      for (const f of [v.clean, v.titled]) {
+        if (!f) continue;
+        expect(f.focal.x).toBeGreaterThanOrEqual(0);
+        expect(f.focal.x).toBeLessThanOrEqual(1);
+        expect(f.focal.y).toBeGreaterThanOrEqual(0);
+        expect(f.focal.y).toBeLessThanOrEqual(1);
+      }
+    }
     expect(art.offered?.[0].kind).toBe('deezer');
     expect(visionService.analyze).toHaveBeenCalledTimes(1);
 
@@ -265,6 +274,29 @@ describe('EventArtService', () => {
     expect(r.artwork!.focal.x).toBeCloseTo(0.3, 2);
     expect(r.artwork!.focal.face!.x).toBeLessThan(0.4);
     expect(visionService.analyze).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Buscar otra» con un nombre escrito busca ese nombre y deja las opciones para aplicarlas', async () => {
+    const event = makeEvent();
+    const { service, find } = setup(event);
+    find.mockResolvedValue({
+      auto: null,
+      offered: [candidate({ id: 'deezer-9', source: 'deezer' })],
+      notes: [],
+    });
+    const r = await service.searchForEvent('org1', event.id, '  Boaventura   Daniel ');
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find.mock.calls[0][0].name).toBe('Boaventura Daniel');
+    expect(r!.views.map((v) => v.id)).toEqual(['deezer-9']);
+    (safeGetImage as jest.Mock).mockResolvedValue({
+      buffer: await photo(),
+      contentType: 'image/jpeg',
+    });
+    const applied = await service.buildForEvent('org1', event.id, {
+      candidateId: 'deezer-9',
+      force: true,
+    });
+    expect(applied.artwork!.source.kind).toBe('deezer');
   });
 
   it('un evento de otra organización no existe para el servicio', async () => {

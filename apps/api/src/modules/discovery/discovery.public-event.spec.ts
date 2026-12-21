@@ -204,7 +204,14 @@ describe('DiscoveryService.getBySlug · ficha pública', () => {
     const body = await service.getBySlug('concierto', 'org-1');
     expect(body.buyerTypes.map((t) => t.name)).toEqual(['Niño', 'Prensa']);
     expect(body.artists).toEqual([
-      { name: 'Banda Uno', slug: 'banda-uno', image: null, genre: 'Banda', role: 'HEADLINER' },
+      {
+        name: 'Banda Uno',
+        slug: 'banda-uno',
+        image: null,
+        artwork: null,
+        genre: 'Banda',
+        role: 'HEADLINER',
+      },
     ]);
     const [platea] = body.offers;
     // Desde 16-12-2026 el IVA va sobre el cargo, no sobre el boleto exento:

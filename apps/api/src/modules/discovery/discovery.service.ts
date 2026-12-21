@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { publicEventPolicies, publicVenue } from './public-event';
 import { EVENT_DATE_MARKS, eventDateMark } from '../../common/event-dates';
 import { buyerTypeAllInPrice, buyerTypeAppliesTo } from '../../common/buyer-types';
+import { liteArtworkOf, publicArtwork } from '../event-art/public-artwork';
 
 const CATEGORIES = new Set(Object.values(EventCategory));
 
@@ -166,6 +167,8 @@ export class DiscoveryService {
           description: e.description,
           image: e.image,
           bannerImage: e.bannerImage,
+          /** Arte por pantalla (siete tamaños con punto focal); `null` = usar el respaldo. Ver docs/ARTE-DEL-EVENTO.md. */
+          artwork: liteArtworkOf(e.artwork),
           posterAspect: (e.metadata as { posterAspect?: string } | null)?.posterAspect ?? undefined,
           startsAt: e.startsAt,
           endsAt: e.endsAt,
@@ -278,7 +281,7 @@ export class DiscoveryService {
         artists: {
           orderBy: { sortOrder: 'asc' },
           include: {
-            artist: { select: { name: true, slug: true, image: true, genre: true } },
+            artist: { select: { name: true, slug: true, image: true, genre: true, artwork: true } },
           },
         },
       },
@@ -322,6 +325,8 @@ export class DiscoveryService {
       description: event.description,
       image: event.image,
       bannerImage: event.bannerImage,
+      /** Arte por pantalla (siete tamaños con punto focal y crédito); `null` = usar el respaldo. */
+      artwork: publicArtwork(event.artwork),
       category: event.category,
       genre: event.genre,
       rating: event.rating,
@@ -358,7 +363,11 @@ export class DiscoveryService {
       /** Todas las fechas próximas de este evento, incluida esta; vacío si es fecha única. */
       dates: dates.length > 1 || dates.some((d) => d.id !== event.id) ? dates : [],
       /** Quién se presenta, en el orden del cartel. */
-      artists: event.artists.map((a) => ({ ...a.artist, role: a.role })),
+      artists: event.artists.map((a) => ({
+        ...a.artist,
+        artwork: liteArtworkOf(a.artist.artwork),
+        role: a.role,
+      })),
       /** Tipos de comprador activos (Niño, INAPAM…). `offerIds` vacío = todas las zonas. */
       buyerTypes: event.buyerTypes.map((t) => ({
         id: t.id,
@@ -421,6 +430,7 @@ export class DiscoveryService {
         name: true,
         slug: true,
         image: true,
+        artwork: true,
         genre: true,
         events: {
           where: { event: upcoming },
@@ -428,10 +438,11 @@ export class DiscoveryService {
         },
       },
     });
-    return artists.map(({ events, ...a }) => {
+    return artists.map(({ events, artwork, ...a }) => {
       const dates = events.map((e) => e.event.startsAt).sort((x, y) => x.getTime() - y.getTime());
       return {
         ...a,
+        artwork: liteArtworkOf(artwork),
         upcomingCount: events.length,
         nextDate: dates[0] ?? null,
         cities: Array.from(new Set(events.map((e) => e.event.venue.city))).slice(0, 4),
@@ -449,6 +460,7 @@ export class DiscoveryService {
         slug: true,
         bio: true,
         image: true,
+        artwork: true,
         genre: true,
         website: true,
         instagram: true,
@@ -469,6 +481,7 @@ export class DiscoveryService {
     return {
       // Va con `id`: `me/follows/ARTIST/:id` lo necesita y sin él la tienda no podía ofrecer «Seguir».
       ...artist,
+      artwork: publicArtwork(artist.artwork),
       events: events.map((e) => ({ ...e, artistRole: roleBy.get(e.id) })),
       /** true si hay más fechas de las que caben en la página (100). */
       truncated: events.length >= 100,

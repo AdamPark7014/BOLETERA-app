@@ -1,0 +1,418 @@
+# Arte del evento: contrato `artwork` (v1)
+
+Para quien pinta imágenes de eventos: web (tienda y panel), Android, iOS, correos y PDF. Lo genera el API solo al crear
+o editar un evento (y al crear un artista). Código: `apps/api/src/modules/event-art`. Aditivo: `image` y `bannerImage`
+siguen existiendo y siguen funcionando; `artwork` es lo nuevo y mejor.
+
+## 1. Qué es, en cinco líneas
+
+1. Cada evento (y artista) puede traer `artwork`: **siete recortes ya hechos**, uno por tipo de pantalla, con el punto focal
+   calculado (la cara nunca queda cortada) y el título ya compuesto cuando hace falta.
+2. Cada recorte existe en **AVIF, WebP y JPG** y en varios anchos (1x, 2x, 3x) por URL.
+3. Trae **de dónde salió la imagen** y el **crédito** que hay que mostrar si la licencia lo exige.
+4. Trae el **tema del evento** (`eventHue`, 0 a 359) y la paleta del arte.
+5. Puede ser `null` (eventos viejos, o todavía generándose): cada pantalla usa su **respaldo** (sección 7).
+
+## 2. Dónde llega
+
+Todas las rutas son `<API>/api/v1/...`. «Corta» = `LiteArtwork`; «completa» = `PublicArtwork` (sección 3).
+
+| Ruta | Dónde va `artwork` | Forma |
+|---|---|---|
+| `GET /discovery/events` | cada evento de la cartelera | corta |
+| `GET /discovery/events/:slug` | `artwork` del evento; `artists[].artwork` | completa; corta en artistas |
+| `GET /discovery/artists` | cada artista | corta |
+| `GET /discovery/artists/:slug` | `artwork` del artista; cada `events[].artwork` | completa; corta en eventos |
+| `POST /smart-search` | cada resultado y alternativa | corta |
+| `GET /me/favorites` | `items[].event.artwork` | corta |
+| `GET /orders/:publicId` | `event.artwork` | completa |
+| `GET /orders/mine` | `[].event.artwork` (y `event.image`) | corta |
+| `GET /orders/mine/wallet` y `GET /orders/:publicId/wallet` | `event.artwork` y `event.image` | corta |
+
+No sale nunca: la clave de búsqueda, las imágenes que se encontraron y no se aplicaron, ni los datos de edición.
+
+## 3. Forma
+
+```ts
+type ArtImageFiles = {
+  name: string;            // 'card-titled'
+  width: number; height: number;   // tamaño del archivo grande
+  focal: { x: number; y: number }; // dónde cayó el punto focal DENTRO de esta imagen, 0 a 1
+  jpg: string; webp: string; avif: string; // ruta lista, ancho completo
+  widths: number[];        // anchos menores que se pueden pedir con ?w=
+};
+type ArtVariant = {
+  ratio: '1:1' | '4:5' | '3:4' | '9:19.5' | '4:3' | '16:9' | '12:5';
+  mode: 'recorte' | 'compuesto'; // compuesto = foto chica sobre su propio fondo; se pinta igual
+  clean: ArtImageFiles;    // solo la imagen
+  titled?: ArtImageFiles;  // con título, fecha y recinto ya compuestos (card, poster, phone y web)
+};
+type PublicArtwork = {
+  version: 1;
+  id: string;              // cambia en cada regeneración: la URL nunca sirve una imagen vieja
+  updatedAt: string;
+  eventHue: number;        // matiz del tema del evento (0-359); 38 = dorado de la marca si el arte no trae color
+  source: {
+    kind: 'promotor' | 'commons' | 'deezer' | 'itunes' | 'recinto' | 'tipografia';
+    label: string;         // 'Foto con licencia abierta (Wikimedia Commons)'
+    author?: string; license?: string; licenseUrl?: string; pageUrl?: string;
+    attributionRequired: boolean;
+    credit: string;        // texto listo para mostrar; '' si no hace falta
+  };
+  focal: { x: number; y: number; face: Box | null; subject: Box | null; by: 'ia' | 'atencion' | 'promotor' | 'centro' };
+  palette: { dominant: string; accent: string; hue: number; dark: string; light: string; text: string; colors: string[] };
+  analysis: { subject: string; people: number; hasText: boolean; freeZone: 'top'|'bottom'|'left'|'right'|'none'; icon: ArtIcon; eventKind: string };
+  variants: Record<'icon'|'card'|'poster'|'phone'|'tablet'|'web'|'banner', ArtVariant>;
+  urlTemplate: string;     // '/media/art/{id}/{name}.{ext}?w={w}'
+};
+type LiteArtwork = {       // lo mismo, sin source completa ni analysis
+  version: 1; id: string; updatedAt: string; eventHue: number;
+  kind: PublicArtwork['source']['kind']; credit: string;
+  focal: { x: number; y: number };
+  palette: { dominant: string; accent: string; dark: string; hue: number };
+  icon: ArtIcon; hasText: boolean;
+  variants: PublicArtwork['variants'];   // los mismos siete tamaños
+  urlTemplate: string;
+};
+// Box = { x, y, w, h } normalizado 0 a 1 sobre la FOTO ORIGINAL (no sobre los recortes).
+// ArtIcon = 'mic'|'music'|'guitar'|'theater'|'laugh'|'ball'|'trophy'|'star'|'family'|'talk'|'ticket'
+```
+
+## 4. Los siete tamaños y qué pantalla usa cuál
+
+| Variante | Proporción | Archivo grande | Anchos extra (`?w=`) | `titled` | La usan |
+|---|---|---|---|---|---|
+| `icon` | 1:1 | 768×768 | 128 · 256 · 384 | no | avatares de artista, listas, órdenes, carrito, miniaturas, notificaciones |
+| `card` | 4:5 | 1080×1350 | 320 · 640 · 960 | sí | tarjetas de inicio, búsqueda, favoritos, «Esta semana» |
+| `poster` | 3:4 | 1200×1600 | 360 · 720 · 1080 | sí | cartel de la ficha (web), boleto, cartera, PDF, correo |
+| `phone` | 9:19.5 | 1170×2535 | 390 · 780 | sí | ficha del evento en la app (héroe a pantalla completa), compartir historia |
+| `tablet` | 4:3 | 1600×1200 | 512 · 1024 | no | ficha en tablet |
+| `web` | 16:9 | 1920×1080 | 640 · 1280 | sí | héroe de la ficha y del inicio en escritorio, vista previa al compartir |
+| `banner` | 12:5 | 2400×1000 | 960 · 1920 | no | franjas (inicio, categoría, panel) |
+
+**`clean` o `titled`.** Si la pantalla ya escribe el título y la fecha (pie de tarjeta, h1 de la ficha, lista), usa
+`clean`. Si la imagen va sola (boleto, cartera, PDF, correo, compartir, notificación), usa `titled` para que nunca falte
+el nombre del evento. Si `titled` no existe, usa `clean`. Un cartel que subió el promotor con fecha y lugar impresos
+(`source.kind = 'promotor'` con `analysis.hasText`) no trae `titled`: ya es su propio cartel.
+
+**`kind = 'tipografia'`.** No había foto de nadie en internet ni subida: es el fondo de la marca con el ícono del
+género y el título. Se pinta como cualquier otra imagen; no lleva crédito.
+
+## 5. URLs, formatos y anchos
+
+- `jpg`, `webp` y `avif` son rutas relativas a la **base de la API** (la que ya incluye `/api/v1`). Web: el `next.config`
+  reescribe `/media/art/:path*` hacia la API y se usa la ruta tal cual. Apps: `API_BASE_URL + ruta`.
+- Otro ancho: `<ruta>?w=<ancho>`. Solo valen los anchos de `widths` de esa imagen y el `width` grande (sin `?w=`); cualquier
+  otro da 404. Las respuestas llevan `Cache-Control: immutable` de un año; `artwork.id` cambia al regenerar.
+- `srcset` = `widths` + el grande. 1x/2x/3x: escoge el menor ancho que cubra `ancho en pantalla × densidad`.
+- Web: `<picture>` con `avif`, `webp` y `jpg` como último recurso. Android: WebP. iOS: JPG o WebP (iOS 14 o más).
+
+```html
+<picture>
+  <source type="image/avif" srcset="/media/art/ID/card-clean.avif?w=320 320w, /media/art/ID/card-clean.avif?w=640 640w, /media/art/ID/card-clean.avif 1080w" sizes="(min-width:1100px) 280px, 46vw">
+  <source type="image/webp" srcset="… mismos anchos en .webp …" sizes="…">
+  <img src="/media/art/ID/card-clean.jpg?w=640" alt="Daniel Boaventura · En Casa Tour" width="1080" height="1350"
+       loading="lazy" decoding="async" style="object-fit:cover; object-position:54% 36%">
+</picture>
+```
+
+## 6. Punto focal
+
+- Úsalo siempre que el hueco no tenga exactamente la proporción de la variante (p. ej. un `card` 4:5 dentro de un
+  cuadrado): `object-fit: cover; object-position: <focal.x*100>% <focal.y*100>%` con el `focal` **de esa imagen**
+  (`variants.card.clean.focal`), no el global. Android: `Alignment` fraccionario; iOS: `contentsRect`/anclaje por fracción.
+- `focal` global (`artwork.focal`) y sus cajas `face`/`subject` están en coordenadas de la **foto original**: sirven para
+  el editor del panel, no para recortar los siete tamaños (esos ya vienen recortados).
+- Nunca estires, nunca `object-fit: fill`, nunca recortes tú un `phone` para otra cosa: pide la variante correcta.
+- `focal.by`: `ia` (la IA vio la cara), `atencion` (algoritmo propio, sin IA), `promotor` (lo movió el promotor en el
+  panel), `centro` (sin información).
+
+## 7. Respaldo cuando `artwork` es `null`
+
+1. Si hay `image`/`bannerImage` (eventos viejos), úsalos como hasta hoy.
+2. Si no hay nada: fondo oscuro con degradado del tema (`eventHue`, o 38 si no llega), ícono de la categoría y el título
+   escrito por la pantalla. Nunca una foto estirada, una cara cortada ni letras cortadas.
+3. `eventHue` también llega dentro de `artwork`; sin `artwork` usa 38 (o el matiz que ya definió la pantalla).
+
+## 8. Crédito (obligatorio cuando existe)
+
+Si `source.credit` no es vacío, se muestra en la **ficha del evento** (web y app) pegado al héroe o debajo de él, en
+letra de al menos 12 px, con enlace a `source.pageUrl` si existe. También en la página compartida y en el PDF del
+boleto si usan la foto. En listas y tarjetas no hace falta. Es obligatorio por la licencia (CC BY, CC BY-SA); quitarlo
+rompe la licencia de la foto.
+
+## 9. Tema del evento (`eventHue`)
+
+Entero 0 a 359. Es el matiz del color más vivo del arte; si el arte es oscuro, el del color con tinte que más pesa; si no
+tiene ninguno, 38 (el dorado de la marca). Alimenta `--ev-h` de la web y su equivalente en las apps.
+
+## 10. Ejemplos reales (Daniel Boaventura · En Casa Tour, sáb 27 feb 2027, 21:00)
+
+Detalle del evento (`GET /discovery/events/:slug`), recortado a dos de los siete tamaños:
+
+```json
+{
+  "version": 1,
+  "id": "tura0000000000-mxwwaljy",
+  "updatedAt": "2026-12-21T06:29:47.038Z",
+  "eventHue": 38,
+  "source": {
+    "kind": "commons",
+    "label": "Foto con licencia abierta (Wikimedia Commons)",
+    "author": "Naty Tôrres",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "pageUrl": "https://commons.wikimedia.org/wiki/File:Daniel_Boaventura.jpg",
+    "attributionRequired": true,
+    "credit": "Foto: Naty Tôrres · CC BY 2.0"
+  },
+  "focal": {
+    "x": 0.54,
+    "y": 0.1,
+    "face": {
+      "x": 0.44,
+      "y": 0.03,
+      "w": 0.2,
+      "h": 0.14
+    },
+    "subject": {
+      "x": 0.24,
+      "y": 0.02,
+      "w": 0.52,
+      "h": 0.94
+    },
+    "by": "ia"
+  },
+  "palette": {
+    "dominant": "#020101",
+    "accent": "#A68A6B",
+    "hue": 38,
+    "dark": "#020101",
+    "light": "#3a3738",
+    "text": "#ffffff",
+    "colors": [
+      "#020101",
+      "#3a3738",
+      "#283875",
+      "#635a58",
+      "#c89785"
+    ]
+  },
+  "analysis": {
+    "subject": "persona",
+    "people": 2,
+    "hasText": false,
+    "freeZone": "left",
+    "icon": "mic",
+    "eventKind": "concierto"
+  },
+  "variants": {
+    "card": {
+      "ratio": "4:5",
+      "mode": "recorte",
+      "clean": {
+        "name": "card-clean",
+        "width": 1080,
+        "height": 1350,
+        "focal": {
+          "x": 0.54,
+          "y": 0.12
+        },
+        "jpg": "/media/art/tura0000000000-mxwwaljy/card-clean.jpg",
+        "webp": "/media/art/tura0000000000-mxwwaljy/card-clean.webp",
+        "avif": "/media/art/tura0000000000-mxwwaljy/card-clean.avif",
+        "widths": [
+          320,
+          640,
+          960
+        ]
+      },
+      "titled": {
+        "name": "card-titled",
+        "width": 1080,
+        "height": 1350,
+        "focal": {
+          "x": 0.54,
+          "y": 0.12
+        },
+        "jpg": "/media/art/tura0000000000-mxwwaljy/card-titled.jpg",
+        "webp": "/media/art/tura0000000000-mxwwaljy/card-titled.webp",
+        "avif": "/media/art/tura0000000000-mxwwaljy/card-titled.avif",
+        "widths": [
+          320,
+          640,
+          960
+        ]
+      }
+    },
+    "phone": {
+      "ratio": "9:19.5",
+      "mode": "recorte",
+      "clean": {
+        "name": "phone-clean",
+        "width": 1170,
+        "height": 2535,
+        "focal": {
+          "x": 0.5,
+          "y": 0.1
+        },
+        "jpg": "/media/art/tura0000000000-mxwwaljy/phone-clean.jpg",
+        "webp": "/media/art/tura0000000000-mxwwaljy/phone-clean.webp",
+        "avif": "/media/art/tura0000000000-mxwwaljy/phone-clean.avif",
+        "widths": [
+          390,
+          780
+        ]
+      },
+      "titled": {
+        "name": "phone-titled",
+        "width": 1170,
+        "height": 2535,
+        "focal": {
+          "x": 0.5,
+          "y": 0.079
+        },
+        "jpg": "/media/art/tura0000000000-mxwwaljy/phone-titled.jpg",
+        "webp": "/media/art/tura0000000000-mxwwaljy/phone-titled.webp",
+        "avif": "/media/art/tura0000000000-mxwwaljy/phone-titled.avif",
+        "widths": [
+          390,
+          780
+        ]
+      }
+    },
+    "...": "icon, poster, tablet, web y banner tienen la misma forma"
+  },
+  "urlTemplate": "/media/art/{id}/{name}.{ext}?w={w}"
+}
+```
+
+En la cartelera (`GET /discovery/events`) llega la forma corta con los siete tamaños; solo cambia el contorno:
+
+```json
+{
+  "version": 1,
+  "id": "tura0000000000-mxwwaljy",
+  "updatedAt": "2026-12-21T06:29:47.038Z",
+  "eventHue": 38,
+  "kind": "commons",
+  "credit": "Foto: Naty Tôrres · CC BY 2.0",
+  "focal": {
+    "x": 0.54,
+    "y": 0.1
+  },
+  "palette": {
+    "dominant": "#020101",
+    "accent": "#A68A6B",
+    "dark": "#020101",
+    "hue": 38
+  },
+  "icon": "mic",
+  "hasText": false,
+  "variants": {
+    "icon": {
+      "ratio": "1:1",
+      "mode": "recorte",
+      "clean": {
+        "name": "icon-clean",
+        "width": 768,
+        "height": 768,
+        "focal": {
+          "x": 0.5,
+          "y": 0.315
+        },
+        "jpg": "/media/art/tura0000000000-mxwwaljy/icon-clean.jpg",
+        "webp": "/media/art/tura0000000000-mxwwaljy/icon-clean.webp",
+        "avif": "/media/art/tura0000000000-mxwwaljy/icon-clean.avif",
+        "widths": [
+          128,
+          256,
+          384
+        ]
+      }
+    },
+    "...": "card, poster, phone, tablet, web y banner igual"
+  },
+  "urlTemplate": "/media/art/{id}/{name}.{ext}?w={w}"
+}
+```
+
+Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipografia"`, sin crédito):
+
+```json
+{
+  "version": 1,
+  "id": "nada0000000000-mxww702d",
+  "updatedAt": "2026-12-21T06:26:59.221Z",
+  "eventHue": 247,
+  "kind": "tipografia",
+  "credit": "",
+  "focal": {
+    "x": 0.5,
+    "y": 0.42
+  },
+  "palette": {
+    "dominant": "#120e29",
+    "accent": "#A68A6B",
+    "dark": "#0c0b1c",
+    "hue": 247
+  },
+  "icon": "music",
+  "hasText": false,
+  "variants": {
+    "icon": {
+      "ratio": "1:1",
+      "mode": "recorte",
+      "clean": {
+        "name": "icon-clean",
+        "width": 768,
+        "height": 768,
+        "jpg": "/media/art/nada0000000000-mxww702d/icon-clean.jpg",
+        "webp": "/media/art/nada0000000000-mxww702d/icon-clean.webp",
+        "avif": "/media/art/nada0000000000-mxww702d/icon-clean.avif",
+        "widths": [
+          128,
+          256,
+          384
+        ]
+      }
+    },
+    "...": "los otros seis igual"
+  },
+  "urlTemplate": "/media/art/{id}/{name}.{ext}?w={w}"
+}
+```
+
+## 11. Lo que sigue pasando solo
+
+- Al **crear** un evento (manual o con IA) y al **cambiar** título, categoría, recinto o fecha, el arte se genera en
+  segundo plano, sin bloquear la respuesta. Un evento recién creado puede traer `artwork: null` unos segundos.
+- Al crear un artista, o al renombrarlo, igual. Una imagen externa que el promotor pegó a mano (`image`) no se descarga
+  ni se pisa sola.
+- Prioridad de la imagen: lo que sube el promotor, luego foto con licencia abierta (Wikimedia Commons), luego perfil
+  oficial (Deezer), luego portada de disco (Apple Music). Un nombre que comparten varios artistas no se aplica solo: se
+  ofrece en el panel para que el promotor elija.
+
+## 12. Panel (con sesión de PROMOTER, ADMIN o SUPER_ADMIN)
+
+Estas rutas devuelven el `artwork` guardado completo (con `offered` y `inputKey`), no el público.
+
+| Ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `GET /events/:id/artwork` | | `{ artwork }` (`null` si aún no hay) |
+| `POST /events/:id/artwork/search` | `{ name? }` (sin nombre busca el del evento) | `{ candidates, notes }`; cada candidata: `{ id, kind, label, matchedName, confidence, previewUrl, width, height, author?, license?, credit, ambiguous? }` |
+| `POST /events/:id/artwork/apply` | `{ candidateId }` o `{ upload }` | `{ ok, artwork, notes }` |
+| `PUT /events/:id/artwork/focal` | `{ x, y }` (0 a 1 sobre la foto original) | `{ ok, artwork, notes }` (rehace los siete tamaños con la misma imagen) |
+| `POST /events/:id/artwork/rebuild` | | `{ ok, artwork, notes }` (vuelve a buscar e interpretar) |
+
+- `upload` = `{ data: <base64>, mime: 'image/jpeg' | 'image/png' | 'image/webp' }`, hasta 8 MB. Si el cartel trae fecha
+  y lugar impresos, no se le escribe encima.
+- `candidates[].ambiguous = true`: varios artistas se llaman igual; mostrar la advertencia y no aplicar sin que el
+  promotor lo elija. `previewUrl` es de un servicio externo (Deezer, Apple, Wikimedia): solo para la vista previa del panel.
+- Las candidatas viven 30 minutos en memoria del servidor: `apply` con `candidateId` va después del `search`.
+- Límite: 10 búsquedas, aplicaciones o rehacer por minuto y usuario; 20 cambios de punto focal.
+
+## 13. Paridad
+
+Web: lo lee la tienda (por la reescritura de `/media/art`) y el panel. API: hecho. Android: pendiente de leer `artwork`.
+iOS: pendiente de leer `artwork`. La regla de qué imagen va en cada pantalla vive aquí y en el API; las apps no la recalculan.

@@ -45,6 +45,8 @@ export type RenderedVariant = {
   text?: Rect;
   /** Dónde quedó la foto dentro del cuadro. */
   photo: Rect;
+  /** Dónde quedó el punto focal dentro de este archivo (0 a 1): sirve de `object-position` si el hueco no tiene su proporción. */
+  focal: { x: number; y: number };
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -498,6 +500,11 @@ async function renderLogo(
     mode: 'compuesto',
     layout: 'ajustada',
     photo: { left, top, width: logo.info.width, height: logo.info.height },
+    // El logo va entero y centrado en su zona: ahí está lo que no se debe cortar.
+    focal: {
+      x: Math.round(((left + logo.info.width / 2) / W) * 1000) / 1000,
+      y: Math.round(((top + logo.info.height / 2) / H) * 1000) / 1000,
+    },
   };
 }
 
@@ -551,6 +558,13 @@ export async function renderVariant(
       width: k.width * sx,
       height: k.height * sy,
     };
+  };
+  /** El punto focal en el archivo final, entre 0 y 1 (si el recorte lo dejó fuera, se pega al borde). */
+  const focalIn = (p: Placement): { x: number; y: number } => {
+    const at = faceIn(p, { x: focal.x, y: focal.y, w: 0, h: 0 });
+    if (!at) return { x: 0.5, y: 0.5 };
+    const r = (v: number) => Math.round(clamp(v, 0, 1) * 1000) / 1000;
+    return { x: r(at.left / W), y: r(at.top / H) };
   };
   const blocked = (p: Placement): boolean => {
     const f = faceIn(p);
@@ -690,5 +704,6 @@ export async function renderVariant(
     face: faceIn(placement, focal.face),
     text: textRect,
     photo: placement.region,
+    focal: focalIn(placement),
   };
 }

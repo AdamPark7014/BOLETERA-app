@@ -43,7 +43,8 @@ function files(
   spec: VariantSpec,
   kind: 'clean' | 'titled',
   width: number,
-  height: number
+  height: number,
+  focal: { x: number; y: number }
 ): ArtImageFiles {
   const name = `${spec.name}-${kind}`;
   const widths = [
@@ -55,6 +56,7 @@ function files(
     name,
     width,
     height,
+    focal,
     jpg: artUrl(setId, name, 'jpg'),
     webp: artUrl(setId, name, 'webp'),
     avif: artUrl(setId, name, 'avif'),
@@ -86,12 +88,12 @@ export async function buildArtSet(input: BuildSetInput): Promise<Artwork> {
       const entry: ArtVariant = {
         ratio: spec.ratioLabel,
         mode: clean.mode,
-        clean: files(setId, spec, 'clean', clean.width, clean.height),
+        clean: files(setId, spec, 'clean', clean.width, clean.height, clean.focal),
       };
       if (spec.titled && input.info && !printedPoster) {
         const titled = await renderVariant(ctx, spec, 'titled', input.info);
         await writeFile(join(out, `${spec.name}-titled.jpg`), titled.jpeg);
-        entry.titled = files(setId, spec, 'titled', titled.width, titled.height);
+        entry.titled = files(setId, spec, 'titled', titled.width, titled.height, titled.focal);
       }
       variants[spec.name] = entry;
     }
@@ -127,40 +129,5 @@ export function legacyImages(artwork: Artwork): { image: string; bannerImage: st
   return {
     image: (poster.titled ?? poster.clean).jpg,
     bannerImage: banner.clean.jpg,
-  };
-}
-
-/** Versión corta para listas: lo necesario para pintar tarjetas sin cargar todo el contrato. */
-export function liteArtwork(artwork: Artwork | null | undefined) {
-  if (!artwork) return null;
-  const pick = (name: ArtVariantName) => {
-    const v = artwork.variants[name];
-    return v
-      ? { ratio: v.ratio, mode: v.mode, clean: v.clean, ...(v.titled ? { titled: v.titled } : {}) }
-      : undefined;
-  };
-  return {
-    version: artwork.version,
-    id: artwork.id,
-    updatedAt: artwork.updatedAt,
-    focal: { x: artwork.focal.x, y: artwork.focal.y },
-    palette: {
-      dominant: artwork.palette.dominant,
-      accent: artwork.palette.accent,
-      dark: artwork.palette.dark,
-    },
-    analysis: {
-      icon: artwork.analysis.icon,
-      subject: artwork.analysis.subject,
-      hasText: artwork.analysis.hasText,
-    },
-    credit: artwork.source.attributionRequired ? artwork.source.credit : '',
-    urlTemplate: artwork.urlTemplate,
-    variants: {
-      icon: pick('icon'),
-      card: pick('card'),
-      poster: pick('poster'),
-      banner: pick('banner'),
-    },
   };
 }

@@ -109,6 +109,26 @@ function saturation([r, g, b]: [number, number, number]): number {
   return max === 0 ? 0 : (max - min) / max;
 }
 
+/** Matiz del dorado de la marca: el tema del evento cae aquí cuando el arte no tiene un color que se lea. */
+export const BRAND_HUE = 38;
+
+/** Matiz (0 a 359) de un color RGB. */
+export function rgbToHue([r, g, b]: [number, number, number]): number {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d === 0) return 0;
+  let h: number;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return Math.round((h * 60 + 360) % 360) % 360;
+}
+
+export function hueOfHex(color: string): number {
+  return rgbToHue(parseHex(color));
+}
+
 export function mix(a: string, b: string, t: number): string {
   const [ar, ag, ab] = parseHex(a);
   const [br, bg, bb] = parseHex(b);
@@ -157,9 +177,16 @@ export async function computePalette(buffer: Buffer): Promise<ArtPalette> {
     if (distinct.every((d) => colorDistance(parseHex(d), r.rgb) > 60)) distinct.push(h);
     if (distinct.length >= 5) break;
   }
+  // Tema del evento: el matiz del color vivo del arte; si el arte es oscuro, el del color con tinte que más pesa
+  // (el azul de un escenario, el vino de una cortina); si no hay ninguno, el dorado de la marca.
+  const tint = rows
+    .filter((r) => r.share >= 0.01 && r.sat >= 0.35 && r.lum >= 0.004)
+    .sort((a, b) => b.share * b.sat - a.share * a.sat)[0];
+  const hue = vivid ? rgbToHue(vivid.rgb) : tint ? rgbToHue(tint.rgb) : BRAND_HUE;
   return {
     dominant: hex(...dominantRow.rgb),
     accent: vivid ? hex(...vivid.rgb) : BRAND_CHAMPAGNE,
+    hue,
     dark: hex(...dark.rgb),
     light: hex(...light.rgb),
     text: '#ffffff',

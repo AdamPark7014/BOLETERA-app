@@ -5,6 +5,7 @@ import { RedisService } from '../../common/redis.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { allInPrice, ratesFromSettings } from '../../common/pricing-rates';
 import { PrismaService } from '../prisma/prisma.service';
+import { liteArtworkOf, type LiteArtwork } from '../event-art/public-artwork';
 import { ClaudeClient } from './claude-client';
 import { normalizeQuery, type InterpretResult, type SmartSearchFilters } from './query-filters';
 import { explainChips, fuzzyIncludes, interpretQuery } from './query-interpreter';
@@ -23,6 +24,8 @@ export type SmartSearchHit = {
   category: string;
   genre: string | null;
   image: string | null;
+  /** Arte por pantalla (siete tamaños con punto focal); `null` = usar el respaldo. */
+  artwork?: LiteArtwork | null;
   minPrice: number;
   /** Precio final con cargos e IVA, el mismo que enseñan la cartelera y la ficha. */
   minPriceAllIn?: number;
@@ -233,6 +236,7 @@ export class SmartSearchService {
         category: true,
         genre: true,
         image: true,
+        artwork: true,
         minPrice: true,
         description: true,
         venue: { select: { name: true, city: true } },
@@ -269,6 +273,7 @@ export class SmartSearchService {
         category: e.category,
         genre: e.genre,
         image: e.image,
+        artwork: liteArtworkOf(e.artwork),
         minPrice: Number(e.minPrice),
         venue: e.venue,
         series: e.series,
@@ -306,6 +311,7 @@ export class SmartSearchService {
           category: true,
           genre: true,
           image: true,
+          artwork: true,
           minPrice: true,
           venue: { select: { name: true, city: true } },
           series: { select: { id: true } },
@@ -319,6 +325,7 @@ export class SmartSearchService {
         category: e.category,
         genre: e.genre,
         image: e.image,
+        artwork: liteArtworkOf(e.artwork),
         minPrice: Number(e.minPrice),
         venue: e.venue,
         series: e.series,

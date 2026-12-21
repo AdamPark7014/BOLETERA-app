@@ -141,21 +141,28 @@ export class EventArtService {
   /** Busca opciones para el panel («Buscar otra»): no aplica nada, deja las candidatas 30 minutos. */
   async searchForEvent(
     orgId: string,
-    eventId: string
+    eventId: string,
+    name?: string
   ): Promise<(ArtSearchResult & { views: ArtCandidateView[] }) | null> {
     const event = await this.loadEvent(orgId, eventId);
     if (!event) return null;
-    const result = await this.findCandidates(event);
+    const result = await this.findCandidates(event, name);
     const all = [...(result.auto ? [result.auto] : []), ...result.offered];
     for (const c of all) this.candidates.set(c.id, c);
     return { ...result, views: all.map(candidateView) };
   }
 
-  private async findCandidates(event: EventRow): Promise<ArtSearchResult> {
+  private async findCandidates(event: EventRow, typedName?: string): Promise<ArtSearchResult> {
     const headliner = event.artists.find((a) => a.role === 'HEADLINER')?.artist.name;
     const kind = subjectKindOf(event.category);
     const merged: ArtSearchResult = { auto: null, offered: [], notes: [] };
-    for (const name of searchNamesFor({ headliner, title: event.title }).slice(0, 2)) {
+    // «Buscar otra» con un nombre escrito por el promotor: se busca ese y no el del evento.
+    const typed = typedName?.replace(/\s+/g, ' ').trim().slice(0, 80);
+    const names =
+      typed && typed.length >= 2
+        ? [typed]
+        : searchNamesFor({ headliner, title: event.title }).slice(0, 2);
+    for (const name of names) {
       const r = await this.search.find({ name, kind, minSide: MIN_SIDE });
       merged.notes.push(...r.notes);
       if (!merged.auto && r.auto) merged.auto = r.auto;

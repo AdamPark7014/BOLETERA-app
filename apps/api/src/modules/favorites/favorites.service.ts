@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { EventStatus } from '@prisma/client';
 import { isPublicCatalogEvent } from '../../common/event-visibility';
 import { PrismaService } from '../prisma/prisma.service';
+import { liteArtworkOf } from '../event-art/public-artwork';
 
 /** Tope de guardados por cuenta: suficiente para cualquiera, acota el abuso. */
 export const FAVORITES_LIMIT = 200;
@@ -11,6 +12,7 @@ const EVENT_CARD = {
   slug: true,
   title: true,
   image: true,
+  artwork: true,
   startsAt: true,
   status: true,
   metadata: true,
@@ -53,6 +55,7 @@ export class FavoritesService {
             slug: e!.slug,
             title: e!.title,
             image: e!.image,
+            artwork: liteArtworkOf(e!.artwork),
             startsAt: e!.startsAt,
             status: e!.status,
             venue: e!.venue?.name ?? null,

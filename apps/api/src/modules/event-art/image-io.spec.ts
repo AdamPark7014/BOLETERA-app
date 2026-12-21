@@ -1,10 +1,12 @@
 import {
   BRAND_CHAMPAGNE,
+  BRAND_HUE,
   ImageRejected,
   computePalette,
   contrast,
   luminance,
   normalizeSource,
+  hueOfHex,
   parseHex,
   shadeColor,
   textAccent,
@@ -83,5 +85,17 @@ describe('image-io', () => {
     expect(contrast(parseHex(onDark), parseHex('#0a0a0a'))).toBeGreaterThanOrEqual(4.5);
     const dim = { ...palette, accent: '#101820' };
     expect(textAccent(dim, '#0a0a0a').toUpperCase()).toBe(BRAND_CHAMPAGNE);
+  });
+
+  it('el matiz del tema sale del color vivo del arte y cae al dorado si el arte es gris o negro', async () => {
+    expect(hueOfHex('#ff0000')).toBe(0);
+    expect(hueOfHex('#00ff00')).toBe(120);
+    expect(hueOfHex('#0000ff')).toBe(240);
+    const azul = await computePalette(await solid(120, 120, '#1f4fd8'));
+    expect(azul.hue).toBeGreaterThan(215);
+    expect(azul.hue).toBeLessThan(230);
+    const gris = await computePalette(await solid(120, 120, '#555555'));
+    expect(gris.hue).toBe(BRAND_HUE);
+    expect(BRAND_HUE).toBe(38);
   });
 });

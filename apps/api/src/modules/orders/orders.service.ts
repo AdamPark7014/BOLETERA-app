@@ -58,6 +58,7 @@ import {
 import { makeOrderItemPicker } from '../../common/order-item-picker';
 import { checkoutMethodOffered } from '../payment/payment-methods';
 import { PrismaService } from '../prisma/prisma.service';
+import { liteArtworkOf, publicArtwork } from '../event-art/public-artwork';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
 import { PricingService } from '../pricing/pricing.service';
 import { FraudService } from '../fraud/fraud.service';
@@ -147,6 +148,9 @@ const WALLET_EVENT_SELECT = {
   cancelledAt: true,
   cancellationReason: true,
   rescheduledFrom: true,
+  // El boleto de la cartera lleva el arte del evento (recortes por pantalla); ver docs/ARTE-DEL-EVENTO.md.
+  image: true,
+  artwork: true,
   venue: { select: { id: true, name: true } },
 } as const;
 
@@ -159,6 +163,8 @@ type WalletEventRow = {
   cancelledAt: Date | null;
   cancellationReason: string | null;
   rescheduledFrom: Date | null;
+  image?: string | null;
+  artwork?: unknown;
   venue: { id: string; name: string } | null;
 };
 
@@ -179,6 +185,9 @@ export function walletEventView(e: WalletEventRow) {
     cancelledAt: e.cancelledAt,
     cancellationReason: e.cancellationReason,
     rescheduledFrom: e.rescheduledFrom,
+    image: e.image ?? null,
+    /** Arte por pantalla del evento; `null` = usar el respaldo. */
+    artwork: liteArtworkOf(e.artwork),
     notice: cancelled ? ('CANCELLED' as const) : rescheduled ? ('RESCHEDULED' as const) : null,
   };
 }
@@ -1407,6 +1416,8 @@ export class OrdersService {
     });
     return {
       ...order,
+      // El JSON guardado trae datos de edición; solo sale el contrato público del arte.
+      event: { ...order.event, artwork: publicArtwork(order.event.artwork) },
       refunds: order.refunds.map(toBuyerRefund),
       pendingPayment: pendingIntent
         ? {
@@ -1780,6 +1791,8 @@ export class OrdersService {
             status: true,
             cancelledAt: true,
             cancellationReason: true,
+            image: true,
+            artwork: true,
             venue: { select: { name: true, city: true } },
           },
         },
@@ -1829,6 +1842,7 @@ export class OrdersService {
     const lower = (value?: string | null) => value?.trim().toLowerCase() || null;
     return orders.map((order) => ({
       ...order,
+      event: { ...order.event, artwork: liteArtworkOf(order.event.artwork) },
       // Un boleto que ya cambió de portador (transferido o revendido) se marca y va sin código: `ticket.code` se
       // teclea en la puerta. Tampoco se dice de quién es ahora. Mismo trato que `getForRequester`.
       items: order.items.map((item) => ({

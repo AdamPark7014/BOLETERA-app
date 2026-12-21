@@ -68,9 +68,14 @@ export class EventArtController {
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Buscar otras imágenes del artista o equipo («Buscar otra»)' })
-  async search(@CurrentUser('organizationId') orgId: string, @Param('id') id: string) {
+  async search(
+    @CurrentUser('organizationId') orgId: string,
+    @Param('id') id: string,
+    @Body() body?: { name?: string }
+  ) {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
-    const found = await this.art.searchForEvent(orgId, id);
+    const name = typeof body?.name === 'string' ? body.name : undefined;
+    const found = await this.art.searchForEvent(orgId, id, name);
     if (!found) throw new NotFoundException('Evento no encontrado');
     return { candidates: found.views, notes: found.notes };
   }
