@@ -178,10 +178,16 @@ export function isGroupShot(focal: ArtFocal): boolean {
   const heads = headsOf(focal);
   if (heads.length < 2) return false;
   const widest = heads.reduce((a, b) => (b.w > a.w ? b : a));
-  // Gente en la misma fila: alguien mucho más abajo (el público, un músico de fondo) no vuelve «de grupo» un retrato.
+  // Gente en la misma fila: alguien mucho más abajo (el público, un músico de fondo, una cabeza que la IA «ve» en un
+  // arreglo de flores) no vuelve «de grupo» un retrato. La fila se mide en cabezas: los centros a menos de 0.8 del alto
+  // de la cabeza (y nunca más de 0.16 del alto de la foto).
   const rowY = widest.y + widest.h / 2;
   return (
-    heads.filter((h) => h.w >= widest.w * 0.6 && Math.abs(h.y + h.h / 2 - rowY) <= 0.16).length >= 2
+    heads.filter(
+      (h) =>
+        h.w >= widest.w * 0.6 &&
+        Math.abs(h.y + h.h / 2 - rowY) <= Math.min(0.16, 0.8 * Math.max(h.h, widest.h))
+    ).length >= 2
   );
 }
 
@@ -473,6 +479,24 @@ export function planCover(
 export const GAZE_FAR_MARGIN = 0.12;
 
 /**
+ * Ícono con un protagonista: su cabeza ocupa entre 40 y 60 % del alto de la ventana (más chica es medio cuerpo con
+ * la cara perdida; más grande, un acercamiento sin aire). El tamaño se saca de la cabeza, nunca de la zona de
+ * cuidado ni del aire que pide la mirada: esos solo mueven la ventana. Si la foto no alcanza (pocos píxeles de
+ * alto en la cabeza o ventana ya del ancho de la foto), la ventana más grande que da la foto.
+ */
+export const ICON_HEAD_MIN = 0.4;
+export const ICON_HEAD_MAX = 0.6;
+
+/** Fracción del alto de la ventana que ocupa la cabeza del protagonista (0 si no hay cara). */
+export function iconHeadFraction(
+  src: { width: number; height: number },
+  focal: ArtFocal,
+  win: { width: number; height: number }
+): number {
+  return focal.face ? (focal.face.h * src.height) / win.height : 0;
+}
+
+/**
  * Ícono de una persona que mira hacia un lado (en coordenadas de la imagen): se le deja aire hacia donde mira, lo
  * que su cuerpo extiende de ese lado (micrófono, mano, instrumento: hasta 1.5 caras, mínimo 0.9) y del otro lado
  * un margen de 12 % de la ventana. La cara siempre entera. Si no hay mirada fiable, es el recorte centrado de
@@ -485,7 +509,27 @@ export function planGazeCover(
   focus: { x: number; y: number },
   options: { faceFraction?: number; text?: Box | null } = {}
 ): Rect {
-  const base = planCover(src, focal, ratio, focus, options);
+  const maxWidth = Math.min(src.width, src.height * ratio);
+  // Tamaño por la cabeza: 40 a 60 % del alto de la ventana.
+  const byHead = (cw: number): number => {
+    if (!focal.face) return cw;
+    const headPx = focal.face.h * src.height;
+    return Math.min(
+      maxWidth,
+      clamp(cw, (headPx * ratio) / ICON_HEAD_MAX, (headPx * ratio) / ICON_HEAD_MIN)
+    );
+  };
+  const faceFractionFor = (cw: number) => ((focal.face?.w ?? 0) * src.width) / cw;
+  let base = planCover(src, focal, ratio, focus, options);
+  if (focal.face) {
+    const sized = byHead(base.width);
+    if (Math.abs(sized - base.width) > 1) {
+      base = planCover(src, focal, ratio, focus, {
+        ...options,
+        faceFraction: faceFractionFor(sized),
+      });
+    }
+  }
   if (!focal.face || (focal.gaze !== 'left' && focal.gaze !== 'right')) return base;
   const dir = focal.gaze === 'left' ? -1 : 1;
   // La caja de la IA suele quedarse corta (pelo y orejas): se usa la zona de cuidado, que le da aire alrededor.
@@ -510,14 +554,15 @@ export function planGazeCover(
   const reach = clamp(extent, face.width * 0.9, face.width * 1.5);
   // Ancho que necesita la ventana: aire + cara, con el margen del otro lado en 12 %.
   const needed = (reach + face.width) / (1 - GAZE_FAR_MARGIN);
-  const maxWidth = Math.min(src.width, src.height * ratio);
-  const wanted = Math.min(maxWidth, Math.max(base.width, needed));
+  // El aire que pide la mirada solo agranda la ventana hasta el 40 % de cabeza; más allá, la ventana se queda
+  // y el aire se reparte dentro de ella.
+  const wanted = byHead(Math.min(maxWidth, Math.max(base.width, needed)));
   const framed =
-    wanted > base.width + 1
+    Math.abs(wanted - base.width) > 1
       ? planCover(src, focal, ratio, focus, {
           ...options,
           // planCover mide el ancho de la ventana contra la caja de la IA, no contra la zona de cuidado.
-          faceFraction: (focal.face.w * src.width) / wanted,
+          faceFraction: faceFractionFor(wanted),
         })
       : base;
   const cw = framed.width;
@@ -530,6 +575,36 @@ export function planGazeCover(
   const hi = dir < 0 ? faceStart - air : faceStart - far;
   const left = clamp(lo <= hi ? (lo + hi) / 2 : (lo + hi) / 2, 0, Math.max(0, src.width - cw));
   return { ...framed, left: Math.round(left) };
+}
+
+/**
+ * Ventana del ícono. Un protagonista: `planGazeCover` (cabeza entre 40 y 60 % del alto). Un grupo (cabezas en la
+ * misma fila): la pareja más cerrada con dos caras completas.
+ */
+export function planIconCover(
+  src: { width: number; height: number },
+  focal: ArtFocal,
+  ratio: number,
+  focus: { x: number; y: number },
+  options: {
+    faceFraction?: number;
+    groupFaceFraction?: number;
+    text?: Box | null;
+    group?: boolean;
+  } = {}
+): Rect {
+  if (options.group) {
+    const pair = planPairCrop(src, focal, ratio);
+    if (pair) return pair;
+    return planGroupCover(src, focal, ratio, focus, {
+      text: options.text,
+      faceFraction: options.groupFaceFraction,
+    });
+  }
+  return planGazeCover(src, focal, ratio, focus, {
+    faceFraction: options.faceFraction,
+    text: options.text,
+  });
 }
 
 /**

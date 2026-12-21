@@ -1,0 +1,2653 @@
+{
+ "version": 1,
+ "nota": "Lecturas REALES de la IA (puerta única, claude-haiku-5-5) de los 8 casos de prueba del arte automático, SIN la foto. Cada corrida es lo que el pipeline leyó en una pasada (1 a 3 lecturas crudas, antes de head-shape y consenso). Sirven para que las pruebas del recorte no dependan de cada corrida de la IA. Los casos sin foto (arte por reglas) no tienen lecturas.",
+ "casos": [
+  {
+   "slug": "boaventura",
+   "titulo": "Daniel Boaventura · En Casa Tour",
+   "foto": {
+    "width": 2000,
+    "height": 3000
+   },
+   "corridas": [
+    {
+     "origen": "casos-v10-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.095,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.13
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.13
+         },
+         {
+          "x": 0.74,
+          "y": 0.42,
+          "w": 0.08,
+          "h": 0.09
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.83
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.08,
+          "h": 0.07
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.085,
+        "face": {
+         "x": 0.52,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.11
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.7
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.11
+         },
+         {
+          "x": 0.75,
+          "y": 0.44,
+          "w": 0.1,
+          "h": 0.06
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "casos-v10",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.08,
+        "face": {
+         "x": 0.56,
+         "y": 0.02,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.9
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.02,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.35,
+          "w": 0.1,
+          "h": 0.06
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.76,
+          "y": 0.18,
+          "w": 0.07,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.605,
+        "y": 0.08,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.09,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.09,
+          "h": 0.1
+         },
+         {
+          "x": 0.75,
+          "y": 0.44,
+          "w": 0.1,
+          "h": 0.06
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-1-antes-del-arreglo",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.09,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.87
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.74,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-2-antes-del-arreglo",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.085,
+        "face": {
+         "x": 0.52,
+         "y": 0.02,
+         "w": 0.1,
+         "h": 0.13
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.02,
+          "w": 0.1,
+          "h": 0.13
+         },
+         {
+          "x": 0.75,
+          "y": 0.43,
+          "w": 0.08,
+          "h": 0.08
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.11,
+        "face": {
+         "x": 0.56,
+         "y": 0.05,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.87
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.05,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.76,
+          "y": 0.43,
+          "w": 0.09,
+          "h": 0.09
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-3-antes-del-arreglo",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "right",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.095,
+        "face": {
+         "x": 0.52,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.11
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.04,
+         "w": 0.5,
+         "h": 0.86
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.11
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.08,
+          "h": 0.09
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.09,
+        "face": {
+         "x": 0.52,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.04,
+         "w": 0.5,
+         "h": 0.86
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.08,
+          "h": 0.08
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-4-antes-del-arreglo",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "bottom",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.615,
+        "y": 0.095,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.11,
+         "h": 0.13
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.67
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.11,
+          "h": 0.13
+         },
+         {
+          "x": 0.75,
+          "y": 0.42,
+          "w": 0.1,
+          "h": 0.06
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.6,
+        "y": 0.09,
+        "face": {
+         "x": 0.55,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.87
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.55,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.58,
+        "y": 0.11,
+        "face": {
+         "x": 0.52,
+         "y": 0.05,
+         "w": 0.12,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.05,
+          "w": 0.12,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.08
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-5-antes-del-arreglo",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.1,
+        "face": {
+         "x": 0.52,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.14
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.14
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.75,
+          "y": 0.18,
+          "w": 0.1,
+          "h": 0.05
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-1-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.76,
+          "y": 0.17,
+          "w": 0.08,
+          "h": 0.08
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.095,
+        "face": {
+         "x": 0.52,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.11
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.04,
+         "w": 0.5,
+         "h": 0.86
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.11
+         },
+         {
+          "x": 0.75,
+          "y": 0.16,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-2-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.82
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.74,
+          "y": 0.42,
+          "w": 0.1,
+          "h": 0.06
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.6,
+        "y": 0.1,
+        "face": {
+         "x": 0.55,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.84
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.55,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.18,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.09,
+        "face": {
+         "x": 0.52,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.87
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.08
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-3-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.1,
+        "face": {
+         "x": 0.56,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.04,
+         "w": 0.5,
+         "h": 0.86
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.76,
+          "y": 0.43,
+          "w": 0.07,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.08,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-4-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.11,
+        "face": {
+         "x": 0.56,
+         "y": 0.06,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.06,
+         "w": 0.5,
+         "h": 0.84
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.06,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.06
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.6,
+        "y": 0.08,
+        "face": {
+         "x": 0.55,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.55,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.09,
+          "h": 0.08
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-5-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "right",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.6,
+        "y": 0.085,
+        "face": {
+         "x": 0.55,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.11
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.55,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.11
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.74,
+          "y": 0.14,
+          "w": 0.09,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-1-final",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.58,
+        "y": 0.09,
+        "face": {
+         "x": 0.52,
+         "y": 0.03,
+         "w": 0.12,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.03,
+          "w": 0.12,
+          "h": 0.12
+         },
+         {
+          "x": 0.74,
+          "y": 0.43,
+          "w": 0.08,
+          "h": 0.07
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.08,
+        "face": {
+         "x": 0.52,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.75,
+          "y": 0.43,
+          "w": 0.1,
+          "h": 0.06
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-2-final",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.16,
+          "w": 0.1,
+          "h": 0.08
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.085,
+        "face": {
+         "x": 0.56,
+         "y": 0.02,
+         "w": 0.1,
+         "h": 0.13
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.02,
+          "w": 0.1,
+          "h": 0.13
+         },
+         {
+          "x": 0.75,
+          "y": 0.34,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.09,
+        "face": {
+         "x": 0.52,
+         "y": 0.04,
+         "w": 0.1,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.04,
+         "w": 0.5,
+         "h": 0.86
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.04,
+          "w": 0.1,
+          "h": 0.1
+         },
+         {
+          "x": 0.74,
+          "y": 0.37,
+          "w": 0.09,
+          "h": 0.07
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-3-final",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.11,
+        "face": {
+         "x": 0.56,
+         "y": 0.05,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.87
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.05,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.76,
+          "y": 0.44,
+          "w": 0.07,
+          "h": 0.07
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.095,
+        "face": {
+         "x": 0.56,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.13
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.13
+         },
+         {
+          "x": 0.74,
+          "y": 0.42,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-4-final",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.61,
+        "y": 0.08,
+        "face": {
+         "x": 0.56,
+         "y": 0.02,
+         "w": 0.1,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.02,
+          "w": 0.1,
+          "h": 0.12
+         },
+         {
+          "x": 0.75,
+          "y": 0.33,
+          "w": 0.1,
+          "h": 0.08
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.605,
+        "y": 0.09,
+        "face": {
+         "x": 0.56,
+         "y": 0.04,
+         "w": 0.09,
+         "h": 0.1
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.04,
+          "w": 0.09,
+          "h": 0.1
+         },
+         {
+          "x": 0.74,
+          "y": 0.42,
+          "w": 0.07,
+          "h": 0.07
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.58,
+        "y": 0.1,
+        "face": {
+         "x": 0.52,
+         "y": 0.04,
+         "w": 0.12,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.04,
+          "w": 0.12,
+          "h": 0.12
+         },
+         {
+          "x": 0.74,
+          "y": 0.37,
+          "w": 0.1,
+          "h": 0.07
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "corrida-5-final",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.6,
+        "y": 0.075,
+        "face": {
+         "x": 0.55,
+         "y": 0.02,
+         "w": 0.1,
+         "h": 0.11
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.88
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.55,
+          "y": 0.02,
+          "w": 0.1,
+          "h": 0.11
+         },
+         {
+          "x": 0.74,
+          "y": 0.42,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.58,
+        "y": 0.1,
+        "face": {
+         "x": 0.52,
+         "y": 0.04,
+         "w": 0.12,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.04,
+         "w": 0.5,
+         "h": 0.86
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.04,
+          "w": 0.12,
+          "h": 0.12
+         },
+         {
+          "x": 0.73,
+          "y": 0.36,
+          "w": 0.1,
+          "h": 0.07
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.6,
+        "y": 0.095,
+        "face": {
+         "x": 0.56,
+         "y": 0.05,
+         "w": 0.08,
+         "h": 0.09
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.87
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.56,
+          "y": 0.05,
+          "w": 0.08,
+          "h": 0.09
+         },
+         {
+          "x": 0.75,
+          "y": 0.44,
+          "w": 0.1,
+          "h": 0.05
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "casos-v8-final",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.57,
+        "y": 0.085,
+        "face": {
+         "x": 0.52,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.11
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.9
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.52,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.11
+         },
+         {
+          "x": 0.73,
+          "y": 0.36,
+          "w": 0.12,
+          "h": 0.104
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "casos-v9-final",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 2,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.605,
+        "y": 0.085,
+        "face": {
+         "x": 0.555,
+         "y": 0.03,
+         "w": 0.1,
+         "h": 0.11
+        },
+        "subject": {
+         "x": 0.3,
+         "y": 0.02,
+         "w": 0.5,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.555,
+          "y": 0.03,
+          "w": 0.1,
+          "h": 0.11
+         },
+         {
+          "x": 0.75,
+          "y": 0.17,
+          "w": 0.1,
+          "h": 0.1
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "artista-mx",
+   "titulo": "Alejandro Fernández · Hecho en México",
+   "foto": {
+    "width": 750,
+    "height": 1080
+   },
+   "corridas": [
+    {
+     "origen": "casos-v10-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 1,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.52,
+        "y": 0.28,
+        "face": {
+         "x": 0.27,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.5
+        },
+        "subject": null,
+        "by": "ia"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 1,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.52,
+        "y": 0.28,
+        "face": {
+         "x": 0.27,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.5
+        },
+        "subject": null,
+        "by": "ia"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "casos-v10",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 1,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.53,
+        "y": 0.32,
+        "face": {
+         "x": 0.27,
+         "y": 0.03,
+         "w": 0.52,
+         "h": 0.58
+        },
+        "subject": {
+         "x": 0,
+         "y": 0.03,
+         "w": 1,
+         "h": 0.97
+        },
+        "by": "ia",
+        "gaze": "right"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 1,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "music",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.52,
+        "y": 0.28,
+        "face": {
+         "x": 0.27,
+         "y": 0.03,
+         "w": 0.5,
+         "h": 0.5
+        },
+        "subject": null,
+        "by": "ia"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "banda",
+   "titulo": "Café Tacvba · Tour Un Viaje",
+   "foto": {
+    "width": 3000,
+    "height": 2000
+   },
+   "corridas": [
+    {
+     "origen": "casos-v10-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 1,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.55,
+        "y": 0.355,
+        "face": {
+         "x": 0.5,
+         "y": 0.27,
+         "w": 0.1,
+         "h": 0.17
+        },
+        "subject": {
+         "x": 0.48,
+         "y": 0.27,
+         "w": 0.37,
+         "h": 0.73
+        },
+        "by": "ia"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 1,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.59,
+        "y": 0.4,
+        "face": {
+         "x": 0.53,
+         "y": 0.3,
+         "w": 0.12,
+         "h": 0.2
+        },
+        "subject": {
+         "x": 0.47,
+         "y": 0.3,
+         "w": 0.38,
+         "h": 0.7
+        },
+        "by": "ia"
+       }
+      }
+     ]
+    },
+    {
+     "origen": "casos-v10",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 1,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.58,
+        "y": 0.4,
+        "face": {
+         "x": 0.52,
+         "y": 0.3,
+         "w": 0.12,
+         "h": 0.2
+        },
+        "subject": {
+         "x": 0.47,
+         "y": 0.3,
+         "w": 0.4,
+         "h": 0.7
+        },
+        "by": "ia"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "persona",
+        "people": 1,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "left",
+        "icon": "mic",
+        "eventKind": "concierto",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.58,
+        "y": 0.4,
+        "face": {
+         "x": 0.52,
+         "y": 0.3,
+         "w": 0.12,
+         "h": 0.2
+        },
+        "subject": {
+         "x": 0.47,
+         "y": 0.3,
+         "w": 0.4,
+         "h": 0.7
+        },
+        "by": "ia",
+        "gaze": "left"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "homonimo",
+   "titulo": "Carlos Rivera en vivo",
+   "foto": null,
+   "corridas": []
+  },
+  {
+   "slug": "equipo-seleccion",
+   "titulo": "México vs Estados Unidos · Amistoso",
+   "foto": null,
+   "corridas": []
+  },
+  {
+   "slug": "equipo-club-sin-imagen-libre",
+   "titulo": "Club América vs Pumas UNAM",
+   "foto": null,
+   "corridas": []
+  },
+  {
+   "slug": "obra",
+   "titulo": "Mamma Mia!",
+   "foto": {
+    "width": 2506,
+    "height": 1872
+   },
+   "corridas": [
+    {
+     "origen": "casos-v10-intermedia",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "grupo",
+        "people": 5,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "theater",
+        "eventKind": "teatro",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.565,
+        "y": 0.205,
+        "face": {
+         "x": 0.53,
+         "y": 0.14,
+         "w": 0.07,
+         "h": 0.13
+        },
+        "subject": {
+         "x": 0.16,
+         "y": 0.14,
+         "w": 0.78,
+         "h": 0.8
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.26,
+          "y": 0.2,
+          "w": 0.075,
+          "h": 0.13
+         },
+         {
+          "x": 0.36,
+          "y": 0.15,
+          "w": 0.075,
+          "h": 0.13
+         },
+         {
+          "x": 0.53,
+          "y": 0.14,
+          "w": 0.07,
+          "h": 0.13
+         },
+         {
+          "x": 0.65,
+          "y": 0.16,
+          "w": 0.075,
+          "h": 0.13
+         },
+         {
+          "x": 0.82,
+          "y": 0.15,
+          "w": 0.08,
+          "h": 0.14
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "grupo",
+        "people": 5,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "theater",
+        "eventKind": "teatro",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.55,
+        "y": 0.2,
+        "face": {
+         "x": 0.52,
+         "y": 0.14,
+         "w": 0.06,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.15,
+         "y": 0.13,
+         "w": 0.75,
+         "h": 0.82
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.25,
+          "y": 0.2,
+          "w": 0.06,
+          "h": 0.11
+         },
+         {
+          "x": 0.36,
+          "y": 0.15,
+          "w": 0.06,
+          "h": 0.12
+         },
+         {
+          "x": 0.52,
+          "y": 0.14,
+          "w": 0.06,
+          "h": 0.12
+         },
+         {
+          "x": 0.7,
+          "y": 0.16,
+          "w": 0.06,
+          "h": 0.12
+         },
+         {
+          "x": 0.82,
+          "y": 0.13,
+          "w": 0.06,
+          "h": 0.12
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "origen": "casos-v10",
+     "lecturas": [
+      {
+       "analysis": {
+        "subject": "grupo",
+        "people": 5,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "theater",
+        "eventKind": "teatro",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.575,
+        "y": 0.2,
+        "face": {
+         "x": 0.54,
+         "y": 0.14,
+         "w": 0.07,
+         "h": 0.12
+        },
+        "subject": {
+         "x": 0.17,
+         "y": 0.13,
+         "w": 0.75,
+         "h": 0.85
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.24,
+          "y": 0.2,
+          "w": 0.07,
+          "h": 0.12
+         },
+         {
+          "x": 0.36,
+          "y": 0.15,
+          "w": 0.07,
+          "h": 0.12
+         },
+         {
+          "x": 0.54,
+          "y": 0.14,
+          "w": 0.07,
+          "h": 0.12
+         },
+         {
+          "x": 0.71,
+          "y": 0.16,
+          "w": 0.07,
+          "h": 0.12
+         },
+         {
+          "x": 0.82,
+          "y": 0.14,
+          "w": 0.08,
+          "h": 0.13
+         }
+        ],
+        "gaze": "left"
+       }
+      },
+      {
+       "analysis": {
+        "subject": "grupo",
+        "people": 5,
+        "hasText": false,
+        "textBox": null,
+        "freeZone": "top",
+        "icon": "theater",
+        "eventKind": "teatro",
+        "usable": true,
+        "by": "ia"
+       },
+       "focal": {
+        "x": 0.56,
+        "y": 0.205,
+        "face": {
+         "x": 0.53,
+         "y": 0.14,
+         "w": 0.06,
+         "h": 0.13
+        },
+        "subject": {
+         "x": 0.16,
+         "y": 0.14,
+         "w": 0.79,
+         "h": 0.86
+        },
+        "by": "ia",
+        "faces": [
+         {
+          "x": 0.25,
+          "y": 0.2,
+          "w": 0.07,
+          "h": 0.12
+         },
+         {
+          "x": 0.36,
+          "y": 0.15,
+          "w": 0.07,
+          "h": 0.13
+         },
+         {
+          "x": 0.53,
+          "y": 0.14,
+          "w": 0.06,
+          "h": 0.13
+         },
+         {
+          "x": 0.7,
+          "y": 0.16,
+          "w": 0.06,
+          "h": 0.13
+         },
+         {
+          "x": 0.82,
+          "y": 0.16,
+          "w": 0.07,
+          "h": 0.13
+         }
+        ],
+        "gaze": "left"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "sin-nada",
+   "titulo": "Noche de Salsa en el Patio",
+   "foto": null,
+   "corridas": []
+  }
+ ]
+}

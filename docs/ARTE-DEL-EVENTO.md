@@ -449,9 +449,23 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
   en `card`, `poster` y `phone` el recorte ya no puede subir más, así que se compone: la foto baja un poco sobre su fondo
   y queda aire sobre el cabello (el mismo margen que ya tenía el celular). En `tablet`, `web` y `banner`, la foto
   compuesta baja un 5 % del alto.
-- **Caja de la cara con dos lecturas.** Con un solo protagonista la IA lee dos veces y se promedian las cajas si hablan
-  de la misma cara (la caja varía hasta ~0.09 del alto entre corridas); con un grupo ya se juntaban dos lecturas. Una
-  caja de cara más ancha que alta (< 1.15× de ancho en píxeles) se alarga a 1.3× (cabeza completa, con barbilla).
+- **Consenso de varias lecturas de la IA.** Con hasta dos cabezas (un protagonista o una pareja) se hacen dos
+  lecturas, y una tercera si se contradicen (otra cara principal, o una cabeza que una ve y la otra no). La cara
+  principal se promedia solo si las lecturas difieren poco (centros a menos de media cara y tamaños parecidos); si
+  difieren, vale la que tiene la mirada confirmada con la nariz. Otra cabeza se conserva solo si la ve la mayoría de
+  las lecturas; la que ve una sola se descarta (la IA llegó a «ver» una cabeza en un arreglo de flores). La mirada
+  solo se conserva si todas las lecturas del grupo ganador coinciden. Con tres o más cabezas se mantiene la unión de
+  dos lecturas. Una caja de cara más ancha que alta (< 1.15× de ancho en píxeles) se alarga a 1.3× (cabeza completa,
+  con barbilla).
+- **«Misma fila» se mide en cabezas.** Dos cabezas son de un grupo si son de tamaño parecido y sus centros están a
+  menos de 0.8 del alto de una cabeza (y nunca más de 0.16 del alto de la foto). Una cabeza a más de eso (un músico de
+  fondo, un arreglo de flores) no vuelve de grupo un retrato.
+- **Ícono con un protagonista: la cabeza ocupa entre 40 y 60 % del alto** (`ICON_HEAD_MIN` / `ICON_HEAD_MAX` en
+  `art-crops.ts`). El tamaño de la ventana sale de la cabeza, no de la zona de cuidado ni del aire que pide la mirada
+  (esos solo mueven la ventana). Si la foto no da (ventana ya del ancho de la foto, como el cartel de 750 px de
+  Alejandro Fernández) queda la ventana más grande. Un grupo (cabezas en la misma fila) usa la pareja más cerrada con
+  dos caras completas. Lo prueba `art-lecturas.spec.ts` con las lecturas reales de la IA de los 8 casos
+  (`fixtures/lecturas-ia.json`, sin la foto): 19 corridas de Boaventura, antes y después, dan íconos equivalentes.
 - **Fondo de la foto compuesta.** Si el retrato tiene un fondo liso se prolonga su color; si no (foto de escenario), el
   fondo es la propia foto difuminada y oscurecida, no un gris liso.
 - **Datos del cartel en una columna angosta** (`web`, `tablet`, `banner`): fecha en un renglón, hora y recinto debajo; el

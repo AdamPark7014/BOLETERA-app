@@ -415,24 +415,102 @@ export function mergeFaces(a: Box[], b: Box[]): Box[] {
   return headsFrom(merged, null);
 }
 
+/** ¿Dos cajas hablan de la misma cara y difieren poco (centros a menos de media cara, tamaños parecidos)? */
+export function sameFace(a: Box, b: Box): boolean {
+  const dx = Math.abs(a.x + a.w / 2 - (b.x + b.w / 2));
+  const dy = Math.abs(a.y + a.h / 2 - (b.y + b.h / 2));
+  const wRatio = a.w / b.w;
+  const hRatio = a.h / b.h;
+  return (
+    dx <= 0.5 * Math.max(a.w, b.w) &&
+    dy <= 0.5 * Math.max(a.h, b.h) &&
+    wRatio >= 0.7 &&
+    wRatio <= 1 / 0.7 &&
+    hRatio >= 0.7 &&
+    hRatio <= 1 / 0.7
+  );
+}
+
+const meanBox = (boxes: Box[]): Box => ({
+  x: boxes.reduce((n, b) => n + b.x, 0) / boxes.length,
+  y: boxes.reduce((n, b) => n + b.y, 0) / boxes.length,
+  w: boxes.reduce((n, b) => n + b.w, 0) / boxes.length,
+  h: boxes.reduce((n, b) => n + b.h, 0) / boxes.length,
+});
+
+/** Las cabezas de una lectura que no son la del protagonista. */
+function otherHeads(r: ArtVisionResult): Box[] {
+  const main = r.focal.face;
+  const heads = r.focal.faces ?? [];
+  if (!main) return heads;
+  const nearest = heads.reduce<Box | null>(
+    (best, h) =>
+      !best || Math.hypot(h.x - main.x, h.y - main.y) < Math.hypot(best.x - main.x, best.y - main.y)
+        ? h
+        : best,
+    null
+  );
+  return heads.filter((h) => h !== nearest || !sameFace(h, main));
+}
+
+/** ¿Las lecturas se contradicen en algo que cambia el recorte (otra cara principal, o una cabeza que una no ve)? */
+export function readingsDisagree(a: ArtVisionResult, b: ArtVisionResult): boolean {
+  if (!a.focal.face || !b.focal.face) return Boolean(a.focal.face) !== Boolean(b.focal.face);
+  if (!sameFace(a.focal.face, b.focal.face)) return true;
+  const oa = otherHeads(a);
+  const ob = otherHeads(b);
+  return (
+    oa.some((h) => !ob.some((o) => sameFace(h, o))) ||
+    ob.some((h) => !oa.some((o) => sameFace(h, o)))
+  );
+}
+
 /**
- * Promedia la cara del protagonista de dos lecturas cuando hablan de la misma cara (se traslapan); si la otra
- * lectura apunta a otra persona o no vio cara, se queda la primera. La mirada solo se conserva si coinciden.
+ * Una sola lectura de la IA no es de fiar: la caja de la cara cambia hasta ~0.09 del alto entre corridas y a
+ * veces «ve» una cabeza donde hay un arreglo de flores (con una segunda cabeza parecida y a la misma altura la foto
+ * pasaba a ser de grupo y el ícono se abría a medio cuerpo). Con varias lecturas:
+ * - la cara principal se promedia solo si las lecturas difieren poco; si difieren, vale la que tiene la mirada
+ *   confirmada con la nariz (y, si ninguna o todas, la mayoría o la primera);
+ * - otra cabeza se conserva solo si la ve la mayoría de las lecturas (promediada); una que ve una sola, se descarta;
+ * - la mirada se conserva solo si todas las lecturas del grupo ganador coinciden.
  */
-export function averageMain(a: ArtVisionResult, b: ArtVisionResult): ArtVisionResult {
-  const fa = a.focal.face;
-  const fb = b.focal.face;
-  if (!fa || !fb) return a;
-  const w = Math.min(fa.x + fa.w, fb.x + fb.w) - Math.max(fa.x, fb.x);
-  const h = Math.min(fa.y + fa.h, fb.y + fb.h) - Math.max(fa.y, fb.y);
-  if (w <= 0 || h <= 0 || (w * h) / Math.min(fa.w * fa.h, fb.w * fb.h) < 0.35) return a;
-  const face: Box = {
-    x: (fa.x + fb.x) / 2,
-    y: (fa.y + fb.y) / 2,
-    w: (fa.w + fb.w) / 2,
-    h: (fa.h + fb.h) / 2,
-  };
-  let subject = a.focal.subject;
+export function consensusReadings(readings: ArtVisionResult[]): ArtVisionResult {
+  const withFace = readings.filter((r) => r.focal.face);
+  if (!withFace.length) return readings[0];
+  // Grupos de lecturas que hablan de la misma cara; gana el más grande (empate: el que confirma la nariz, luego el primero).
+  const clusters: ArtVisionResult[][] = [];
+  for (const r of withFace) {
+    const home = clusters.find((c) => sameFace(c[0].focal.face!, r.focal.face!));
+    if (home) home.push(r);
+    else clusters.push([r]);
+  }
+  const confirmed = (c: ArtVisionResult[]) => c.filter((r) => r.focal.gaze).length;
+  const winner = clusters.reduce((best, c) =>
+    c.length > best.length || (c.length === best.length && confirmed(c) > confirmed(best))
+      ? c
+      : best
+  );
+  const base = winner.find((r) => r.focal.gaze) ?? winner[0];
+  const face = winner.length > 1 ? meanBox(winner.map((r) => r.focal.face!)) : base.focal.face!;
+  // Otras cabezas: por mayoría de TODAS las lecturas con cara.
+  const need = Math.floor(withFace.length / 2) + 1;
+  const pool = withFace.flatMap((r, ri) => otherHeads(r).map((box) => ({ box, ri })));
+  const heads: Box[] = [];
+  const used = new Set<number>();
+  pool.forEach((item, i) => {
+    if (used.has(i)) return;
+    const group = [item];
+    used.add(i);
+    pool.forEach((other, k) => {
+      if (used.has(k) || other.ri === item.ri || group.some((g) => g.ri === other.ri)) return;
+      if (sameFace(item.box, other.box)) {
+        group.push(other);
+        used.add(k);
+      }
+    });
+    if (group.length >= need) heads.push(meanBox(group.map((g) => g.box)));
+  });
+  let subject = base.focal.subject;
   if (subject) {
     const x = Math.min(face.x, subject.x);
     const y = Math.min(face.y, subject.y);
@@ -444,9 +522,12 @@ export function averageMain(a: ArtVisionResult, b: ArtVisionResult): ArtVisionRe
     };
   }
   const focal = focalFrom(face, subject, 'ia');
-  if (a.focal.faces) focal.faces = a.focal.faces.map((f) => (f === fa ? face : f));
-  if (a.focal.gaze && a.focal.gaze === b.focal.gaze) focal.gaze = a.focal.gaze;
-  return { analysis: a.analysis, focal };
+  const all = headsFrom(heads, face);
+  if (all.length >= 2) focal.faces = all;
+  if (winner.every((r) => r.focal.gaze && r.focal.gaze === base.focal.gaze)) {
+    focal.gaze = base.focal.gaze;
+  }
+  return { analysis: base.analysis, focal };
 }
 
 const RULER_TOP = 26;
@@ -545,12 +626,17 @@ export class ArtVision {
         }
       }
     }
-    // Un solo protagonista: la caja de su cara cambia de una corrida a otra hasta ~0.09 del alto (una banda con
-    // el micrófono tapando la cara, el ícono quedaba con el sol arriba y la cara abajo). Una segunda lectura se
-    // promedia con la primera; si la segunda falla o dice otra cosa, vale la primera.
+    // Hasta dos cabezas (un protagonista o una pareja): una segunda lectura y, si se contradicen, una tercera;
+    // vale el consenso (ver `consensusReadings`).
     if (first.focal.face && (first.focal.faces?.length ?? 0) < 3) {
       const second = await this.ask(small, context, timeoutMs);
-      if (second) return shape(averageMain(first, second));
+      if (!second) return first;
+      const readings = [first, shape(second)];
+      if (readingsDisagree(readings[0], readings[1])) {
+        const third = await this.ask(small, context, timeoutMs);
+        if (third) readings.push(shape(third));
+      }
+      return shape(consensusReadings(readings));
     }
     return first;
   }

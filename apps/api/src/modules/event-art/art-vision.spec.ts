@@ -1,12 +1,14 @@
 import {
   attentionFocal,
-  averageMain,
+  consensusReadings,
   focalFrom,
   gazeFrom,
   headShaped,
   headsFrom,
   interpretVision,
   mergeFaces,
+  readingsDisagree,
+  sameFace,
   sanitizeBox,
   withHeadShapes,
   withRuler,
@@ -225,36 +227,89 @@ describe('art-vision', () => {
     });
   });
 
-  describe('dos lecturas de un solo protagonista', () => {
-    const reading = (face: Box, gaze?: 'left' | 'right'): ArtVisionResult => ({
-      analysis: {} as never,
-      focal: {
-        ...focalFrom(face, { x: 0.4, y: 0.2, w: 0.4, h: 0.8 }, 'ia'),
-        ...(gaze ? { gaze } : {}),
-      },
-    });
+  describe('varias lecturas de la IA: consenso', () => {
+    const reading = (
+      face: Box,
+      opts: { gaze?: 'left' | 'right'; others?: Box[] } = {}
+    ): ArtVisionResult => {
+      const focal = focalFrom(face, { x: 0.4, y: 0.02, w: 0.45, h: 0.9 }, 'ia');
+      if (opts.others?.length) focal.faces = [face, ...opts.others];
+      if (opts.gaze) focal.gaze = opts.gaze;
+      return { analysis: {} as never, focal };
+    };
+    const main = { x: 0.52, y: 0.03, w: 0.1, h: 0.11 };
 
-    it('promedia la cara cuando las dos lecturas hablan de la misma persona', () => {
-      const merged = averageMain(
+    it('promedia la cara solo si las lecturas difieren poco', () => {
+      const merged = consensusReadings([
         reading({ x: 0.5, y: 0.2, w: 0.12, h: 0.234 }),
-        reading({ x: 0.5, y: 0.3, w: 0.12, h: 0.2 })
-      );
+        reading({ x: 0.5, y: 0.3, w: 0.12, h: 0.2 }),
+      ]);
       expect(merged.focal.face!.y).toBeCloseTo(0.25, 5);
       expect(merged.focal.face!.h).toBeCloseTo(0.217, 3);
       expect(merged.focal.y).toBeCloseTo(0.25 + 0.217 / 2, 3);
     });
 
-    it('si la otra lectura apunta a otra persona, vale la primera', () => {
-      const first = reading({ x: 0.5, y: 0.2, w: 0.12, h: 0.2 });
-      const merged = averageMain(first, reading({ x: 0.1, y: 0.6, w: 0.12, h: 0.2 }));
-      expect(merged).toBe(first);
+    it('si difieren mucho, vale la que tiene la mirada confirmada con la nariz', () => {
+      const far = { x: 0.1, y: 0.6, w: 0.12, h: 0.2 };
+      const a = reading(far);
+      const b = reading(main, { gaze: 'left' });
+      expect(sameFace(far, main)).toBe(false);
+      expect(consensusReadings([a, b])).toMatchObject({ focal: { face: main, gaze: 'left' } });
+      expect(consensusReadings([b, a]).focal.face).toEqual(main);
     });
 
-    it('la mirada solo se conserva si las dos coinciden', () => {
-      const face = { x: 0.5, y: 0.2, w: 0.12, h: 0.2 };
-      expect(averageMain(reading(face, 'left'), reading(face, 'left')).focal.gaze).toBe('left');
-      expect(averageMain(reading(face, 'left'), reading(face, 'right')).focal.gaze).toBeUndefined();
-      expect(averageMain(reading(face, 'left'), reading(face)).focal.gaze).toBeUndefined();
+    it('con tres lecturas gana la cara en que coinciden dos', () => {
+      const a = reading(main);
+      const b = reading({ ...main, x: 0.55 });
+      const c = reading({ x: 0.1, y: 0.6, w: 0.12, h: 0.2 });
+      const merged = consensusReadings([a, c, b]);
+      expect(merged.focal.face!.x).toBeCloseTo(0.535, 5);
+    });
+
+    it('la mirada solo se conserva si todas las lecturas del grupo coinciden', () => {
+      expect(
+        consensusReadings([reading(main, { gaze: 'left' }), reading(main, { gaze: 'left' })]).focal
+          .gaze
+      ).toBe('left');
+      expect(
+        consensusReadings([reading(main, { gaze: 'left' }), reading(main, { gaze: 'right' })]).focal
+          .gaze
+      ).toBeUndefined();
+      expect(
+        consensusReadings([reading(main, { gaze: 'left' }), reading(main)]).focal.gaze
+      ).toBeUndefined();
+    });
+
+    it('una cabeza que ve una sola lectura de dos se descarta: no vuelve de grupo un retrato (Boaventura)', () => {
+      // La IA «vio» un segundo rostro en un arreglo de flores, a la misma altura y de tamaño parecido.
+      const ghost = { x: 0.75, y: 0.17, w: 0.1, h: 0.1 };
+      const withGhost = reading(main, { gaze: 'left', others: [ghost] });
+      const clean = reading({ ...main, x: 0.555 }, { gaze: 'left' });
+      expect(readingsDisagree(withGhost, clean)).toBe(true);
+      const merged = consensusReadings([withGhost, clean]);
+      expect(merged.focal.faces).toBeUndefined();
+      expect(merged.focal.gaze).toBe('left');
+    });
+
+    it('una cabeza que ven la mayoría de las lecturas se conserva y se promedia', () => {
+      const mate = { x: 0.7, y: 0.04, w: 0.1, h: 0.11 };
+      const merged = consensusReadings([
+        reading(main, { others: [mate] }),
+        reading(main, { others: [{ ...mate, x: 0.72 }] }),
+        reading(main),
+      ]);
+      expect(merged.focal.faces).toHaveLength(2);
+      expect(merged.focal.faces![1].x).toBeCloseTo(0.71, 5);
+    });
+
+    it('lecturas que coinciden en todo no cuentan como contradicción', () => {
+      const mate = { x: 0.7, y: 0.04, w: 0.1, h: 0.11 };
+      expect(
+        readingsDisagree(
+          reading(main, { others: [mate] }),
+          reading({ ...main, x: 0.53 }, { others: [{ ...mate, x: 0.71 }] })
+        )
+      ).toBe(false);
     });
   });
 

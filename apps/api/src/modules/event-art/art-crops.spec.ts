@@ -154,6 +154,26 @@ describe('art-crops', () => {
         ],
       };
       expect(isGroupShot(withBackground)).toBe(false);
+      // Una cabeza que la IA «ve» en un arreglo de flores: de tamaño parecido y a menos de 0.16 del alto de la
+      // foto, pero a más de una cabeza de distancia vertical, así que no es la misma fila (Boaventura).
+      const ghost: ArtFocal = {
+        ...portrait,
+        face: { x: 0.555, y: 0.03, w: 0.1, h: 0.11 },
+        faces: [
+          { x: 0.555, y: 0.03, w: 0.1, h: 0.11 },
+          { x: 0.75, y: 0.17, w: 0.1, h: 0.1 },
+        ],
+      };
+      expect(isGroupShot(ghost)).toBe(false);
+      // Dos personas lado a lado (centros a media cabeza) sí son una pareja.
+      const pair: ArtFocal = {
+        ...portrait,
+        faces: [
+          { x: 0.3, y: 0.1, w: 0.1, h: 0.13 },
+          { x: 0.5, y: 0.14, w: 0.1, h: 0.13 },
+        ],
+      };
+      expect(isGroupShot(pair)).toBe(true);
       expect(isGroupShot(focal)).toBe(true);
     });
 

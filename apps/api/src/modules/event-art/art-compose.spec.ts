@@ -580,6 +580,20 @@ describe('art-compose: nada oscurece una cabeza', () => {
     expect(corner[0] + corner[1] + corner[2]).toBeLessThan(l[0] + l[1] + l[2]); // las orillas se oscurecen
   });
 
+  it('ícono: con una segunda cabeza falsa a la misma altura la cabeza sigue ocupando 40 a 60 % del alto', async () => {
+    const icon = VARIANTS.find((v) => v.name === 'icon')!;
+    const face = { x: 0.54, y: 0.035, w: 0.1, h: 0.12 };
+    const ctx = await fixture(1000, 1500, face);
+    // La IA «vio» otra cabeza en un arreglo de flores: parece un grupo y su pareja abre el ícono a medio cuerpo.
+    const ghost = { x: 0.75, y: 0.17, w: 0.1, h: 0.09 };
+    const focal: ArtFocal = { ...ctx.focal, faces: [face, ghost], gaze: 'left' };
+    const r = await renderVariant({ ...ctx, focal }, icon, 'clean');
+    expect(r.face).toBeTruthy();
+    const frac = r.face!.height / r.height;
+    expect(frac).toBeGreaterThanOrEqual(0.38);
+    expect(frac).toBeLessThanOrEqual(0.62);
+  });
+
   it('un retrato con la cabeza pegada al borde de arriba se compone para dejarle aire en tarjeta y cartel', async () => {
     const card = VARIANTS.find((v) => v.name === 'card')!;
     const poster = VARIANTS.find((v) => v.name === 'poster')!;

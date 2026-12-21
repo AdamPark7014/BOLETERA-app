@@ -22,8 +22,7 @@ import {
   planCover,
   planGroupCover,
   planMode,
-  planGazeCover,
-  planPairCrop,
+  planIconCover,
   type Rect,
   type VariantSpec,
 } from './art-crops';
@@ -751,17 +750,19 @@ export async function renderVariant(
   const isGroup = isGroupShot(focal) && !printed;
   // Ícono: al protagonista se le deja aire hacia donde mira; en un grupo, dos caras completas.
   const coverOf = (ratio: number, at: { x: number; y: number }, useFraction: boolean): Rect => {
-    if (spec.name === 'icon' && isGroup) {
-      const pair = planPairCrop(src, focal, ratio);
-      if (pair) return pair;
-    }
-    const fraction = useFraction && !spec.groupCrop ? faceFraction : undefined;
-    if (isGroup)
-      return planGroupCover(src, focal, ratio, at, { text: printed, faceFraction: fraction });
     const how = useFraction ? { faceFraction, text: printed } : { text: printed };
-    return spec.name === 'icon'
-      ? planGazeCover(src, focal, ratio, at, how)
-      : planCover(src, focal, ratio, at, how);
+    if (spec.name === 'icon') {
+      return planIconCover(src, focal, ratio, at, {
+        ...how,
+        groupFaceFraction: useFraction && !spec.groupCrop ? faceFraction : undefined,
+        group: isGroup,
+      });
+    }
+    if (isGroup) {
+      const fraction = useFraction && !spec.groupCrop ? faceFraction : undefined;
+      return planGroupCover(src, focal, ratio, at, { text: printed, faceFraction: fraction });
+    }
+    return planCover(src, focal, ratio, at, how);
   };
   const fullCover = coverOf(spec.ratio, focus, true);
   // Un retrato cuya cabeza ya toca el borde de arriba de la propia foto no da aire arriba en un cuadro de cartel
