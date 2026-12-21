@@ -26,7 +26,7 @@ import { SalePhaseQuotaService, type PhaseQuotaUsage } from './sale-phase-quota.
 import { resolvePhaseStatus, withResolvedStatus } from './sale-phase-status';
 import { storedRule, storedTemplate } from './event-series.service';
 import { readAgeInput } from '../discovery/public-event';
-import { resolveVenueZone } from '@boletera/shared';
+import { eventTimeZone, isValidTimezone, resolveVenueZone } from '@boletera/shared';
 import { residencyStarts } from './residency-dates';
 
 type EventMetadata = Record<string, unknown>;
@@ -50,7 +50,6 @@ export type SalePhaseInput = {
 export type SalePhasePatch = Partial<SalePhaseInput>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_EVENT_TIME_ZONE = 'America/Mexico_City';
 
 /** AAAA-MM-DD del instante en la zona dada. */
 export function localDateKey(instant: Date, timeZone: string): string {
@@ -633,8 +632,8 @@ export class EventManagementService {
     const calendar: Record<string, unknown[]> = {};
     let total = 0;
     events.forEach((event) => {
-      // La zona del recinto manda; la del evento (guardada al crearlo) solo si el recinto no la trae.
-      const timeZone = event.venue?.timezone || event.timezone || DEFAULT_EVENT_TIME_ZONE;
+      // Una sola regla para la zona del evento: la guardada en él (la misma que imprimen correo, PDF y puerta).
+      const timeZone = eventTimeZone(event);
       const dateKey = localDateKey(event.startsAt, timeZone);
       if (!dateKey.startsWith(monthPrefix)) return;
       total += 1;
@@ -1067,6 +1066,8 @@ export class EventManagementService {
       endDate?: Date | string | null;
       doorsAt?: Date | string | null;
       venueId?: string;
+      /** Zona de la hora del evento. Quien edita la cambia a propósito (p. ej. al pasar a la del recinto). */
+      timezone?: string;
       category?: string;
       rating?: string | null;
       salesStartAt?: Date | string | null;
@@ -1168,7 +1169,11 @@ export class EventManagementService {
     const moved =
       patch.startDate !== undefined && startsAt.getTime() !== current.startsAt.getTime();
     const changesVenue = !!patch.venueId && patch.venueId !== current.venueId;
-    if (moved || changesVenue) {
+    if (patch.timezone !== undefined && !isValidTimezone(String(patch.timezone))) {
+      throw new BadRequestException('La zona horaria no es válida.');
+    }
+    const changesZone = patch.timezone !== undefined && patch.timezone !== current.timezone;
+    if (moved || changesVenue || changesZone) {
       const [orders, taken] = await Promise.all([
         this.prisma.order.count({ where: { eventId } }),
         this.prisma.ticket.count({
@@ -1182,7 +1187,9 @@ export class EventManagementService {
         throw new ConflictException(
           changesVenue
             ? 'Ya hay compras para este evento: no se puede cambiar de recinto. Cancélalo y crea otra fecha.'
-            : 'Ya hay compras para este evento. Usa «Reprogramar» para moverlo y avisar a los compradores.'
+            : changesZone && !moved
+              ? 'Ya hay compras para este evento: no se cambia la zona de su hora, porque ya está impresa en los boletos.'
+              : 'Ya hay compras para este evento. Usa «Reprogramar» para moverlo y avisar a los compradores.'
         );
       }
     }
@@ -1241,6 +1248,8 @@ export class EventManagementService {
       // La zona del evento es la de su recinto: al cambiarlo, el reloj del evento cambia con él.
       if (newVenueZone && patch.venueId !== current.venueId) data.timezone = newVenueZone;
     }
+    // Una zona dicha a propósito manda sobre la que trae el recinto nuevo.
+    if (patch.timezone !== undefined) data.timezone = patch.timezone;
     if (patch.category !== undefined) data.category = patch.category as EventCategory;
     if (patch.rating !== undefined) data.rating = patch.rating;
     if (patch.salesStartAt !== undefined) data.salesStartAt = salesStartAt;

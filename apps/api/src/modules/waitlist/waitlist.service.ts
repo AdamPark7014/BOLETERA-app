@@ -82,7 +82,7 @@ export class WaitlistService {
     return this.prisma.waitlistEntry.findMany({
       where: { event: { organizationId: orgId } },
       include: {
-        event: { select: { id: true, title: true, slug: true, startsAt: true } },
+        event: { select: { id: true, title: true, slug: true, startsAt: true, timezone: true } },
       },
       omit: { claimToken: true },
       orderBy: { createdAt: 'desc' },
@@ -192,6 +192,7 @@ export class WaitlistService {
             title: true,
             slug: true,
             startsAt: true,
+            timezone: true,
             organizationId: true,
             image: true,
           },

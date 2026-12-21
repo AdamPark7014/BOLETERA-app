@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'crypto';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from './mail.service';
+import { eventTimeZone } from '@boletera/shared';
 import { renderEmailDocument } from './email-layout';
 import {
   EventContext,
@@ -279,7 +280,7 @@ export class NotificationProcessor {
       title: event?.title ?? 'Evento',
       startsAt: event?.startsAt ?? null,
       endsAt: event?.endsAt ?? null,
-      timezone: event?.timezone ?? event?.venue?.timezone ?? null,
+      timezone: eventTimeZone(event),
       venueName: event?.venue?.name ?? null,
       venueAddress: event?.venue?.address ?? null,
       venueCity: event?.venue?.city ?? null,

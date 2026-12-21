@@ -500,6 +500,7 @@ export class ResaleService {
                 title: true,
                 slug: true,
                 startsAt: true,
+                timezone: true,
                 image: true,
                 venue: { select: { name: true, city: true } },
               },

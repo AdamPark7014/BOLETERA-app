@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { CATALOG_TTL_SECONDS, ReadCacheService } from '../../common/read-cache.service';
 import { createHash } from 'node:crypto';
+import { eventTimeZone } from '@boletera/shared';
 import { publicEventPolicies, publicVenue } from './public-event';
 import { EVENT_DATE_MARKS, eventDateMark } from '../../common/event-dates';
 import { buyerTypeAllInPrice, buyerTypeAppliesTo } from '../../common/buyer-types';
@@ -172,6 +173,8 @@ export class DiscoveryService {
           posterAspect: (e.metadata as { posterAspect?: string } | null)?.posterAspect ?? undefined,
           startsAt: e.startsAt,
           endsAt: e.endsAt,
+          /** Zona de la hora del evento (IANA): la misma que imprimen correo, PDF y puerta. */
+          timezone: eventTimeZone({ timezone: e.timezone }),
           status: e.status,
           category: e.category,
           genre: e.genre,
@@ -332,7 +335,7 @@ export class DiscoveryService {
       rating: event.rating,
       startsAt: event.startsAt,
       endsAt: event.endsAt,
-      timezone: event.timezone,
+      timezone: eventTimeZone(event),
       doorsAt: event.doorsAt,
       durationMinutes: event.durationMinutes,
       status: event.status,
@@ -591,6 +594,7 @@ export class DiscoveryService {
         slug: true,
         title: true,
         startsAt: true,
+        timezone: true,
         category: true,
         venue: { select: { name: true, city: true } },
       },
@@ -600,6 +604,7 @@ export class DiscoveryService {
       slug: e.slug,
       title: e.title,
       startsAt: e.startsAt,
+      timezone: e.timezone,
       category: e.category,
       venue: e.venue,
       subtitle: [e.venue?.name, e.venue?.city].filter(Boolean).join(' · '),

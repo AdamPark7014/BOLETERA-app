@@ -406,13 +406,21 @@ export class TicketTransferService {
     const [sent, received] = await Promise.all([
       this.prisma.ticketTransfer.findMany({
         where: { fromUserId: userId },
-        include: { ticket: { include: { event: { select: { title: true, startsAt: true } } } } },
+        include: {
+          ticket: {
+            include: { event: { select: { title: true, startsAt: true, timezone: true } } },
+          },
+        },
         orderBy: { createdAt: 'desc' },
         take: 50,
       }),
       this.prisma.ticketTransfer.findMany({
         where: { toEmail: user.email.toLowerCase() },
-        include: { ticket: { include: { event: { select: { title: true, startsAt: true } } } } },
+        include: {
+          ticket: {
+            include: { event: { select: { title: true, startsAt: true, timezone: true } } },
+          },
+        },
         orderBy: { createdAt: 'desc' },
         take: 50,
       }),

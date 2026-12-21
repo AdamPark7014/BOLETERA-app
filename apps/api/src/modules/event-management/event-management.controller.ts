@@ -401,6 +401,8 @@ export class EventManagementController {
       endDate?: string | null;
       doorsAt?: string | null;
       venueId?: string;
+      /** Zona de la hora del evento (IANA). */
+      timezone?: string;
       category?: string;
       rating?: string | null;
       salesStartAt?: string | null;

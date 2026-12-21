@@ -210,7 +210,11 @@ export class ResaleCheckoutService implements ExternalChargeHandler, OnModuleIni
       orderBy: { listedAt: 'desc' },
       take: 50,
       include: {
-        ticket: { include: { event: { select: { title: true, startsAt: true, slug: true } } } },
+        ticket: {
+          include: {
+            event: { select: { title: true, startsAt: true, timezone: true, slug: true } },
+          },
+        },
         checkouts: {
           where: { status: OrderStatus.COMPLETED },
           select: { sellerPayout: true, payoutStatus: true, completedAt: true },
@@ -229,6 +233,7 @@ export class ResaleCheckoutService implements ExternalChargeHandler, OnModuleIni
         event: {
           title: l.ticket.event.title,
           startsAt: l.ticket.event.startsAt.toISOString(),
+          timezone: l.ticket.event.timezone,
           slug: l.ticket.event.slug,
         },
         seat: [l.ticket.section, l.ticket.row, l.ticket.seatNumber].filter(Boolean).join(' · '),

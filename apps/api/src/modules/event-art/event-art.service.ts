@@ -15,6 +15,7 @@ import { isVersusTitle, searchNamesFor } from './name-match';
 import { safeGetImage } from './safe-fetch';
 import { hasOpenLicense, type ArtCandidate } from './sources/types';
 import { TtlCache } from './ttl-cache';
+import { eventTimeZone } from '@boletera/shared';
 
 const MEXICO = 'America/Mexico_City';
 /** Lado menor mínimo de lo que se acepta como foto principal; más chico se ofrece pero no se aplica solo. */
@@ -137,7 +138,7 @@ export class EventArtService {
       headliner,
       support: event.artists.filter((a) => a.role !== 'HEADLINER').map((a) => a.artist.name),
       startsAt: event.startsAt,
-      timeZone: event.venue?.timezone || event.timezone || MEXICO,
+      timeZone: eventTimeZone(event),
       venueName: event.venue?.name ?? '',
       city: event.venue?.city ?? '',
       category: event.category,

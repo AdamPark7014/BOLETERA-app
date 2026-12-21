@@ -14,6 +14,7 @@ import {
   describeRecurrence,
   detectScheduleConflicts,
   expandRecurrence,
+  eventTimeZone,
   isValidTimezone,
   resolveSaleStatus,
   type RecurrenceRule,
@@ -419,8 +420,11 @@ export class EventSeriesService {
       recurrence: rule ? { ...rule, summary: safeSummary(rule) } : null,
       template: storedTemplate(series.template),
       events: series.events.map((event) => {
-        // Zona de sus fechas: la del recinto; la guardada en el evento o en la serie solo si el recinto no la trae.
-        const zoneOfEvent = event.venue?.timezone || event.timezone || series.timezone;
+        // Zona de sus fechas: la guardada en el evento (la serie solo si el evento no la trae).
+        const zoneOfEvent = eventTimeZone({
+          timezone: event.timezone || series.timezone,
+          venue: event.venue,
+        });
         const sale = resolveSaleStatus(
           {
             status: event.status as SaleWindowInput['status'],

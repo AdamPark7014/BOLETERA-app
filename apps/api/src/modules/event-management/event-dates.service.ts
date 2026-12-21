@@ -15,6 +15,7 @@ import {
 import { Decimal } from '@prisma/client/runtime/library';
 import {
   DEFAULT_TURNAROUND_MINUTES,
+  eventTimeZone,
   formatLocalDateTime,
   isValidTimezone,
   parseLocalDateTime,
@@ -417,8 +418,8 @@ export class EventDatesService {
     }
     const changesVenue = !!patch.venueId && patch.venueId !== event.venueId;
     const venues = await this.venueMap(orgId, [event.venueId, patch.venueId]);
-    // Las fechas se leen en la zona del recinto; `event.timezone` solo cuenta si el recinto no la trae.
-    const oldZone = zoneOf(venues.get(event.venueId)?.timezone ?? event.timezone);
+    // Las fechas se leen en la zona guardada en el evento; la del recinto solo si el evento no la trae.
+    const oldZone = eventTimeZone({ timezone: event.timezone, venue: venues.get(event.venueId) });
     const venue = venues.get(patch.venueId || event.venueId);
     if (!venue) throw new BadRequestException('Elige uno de tus recintos.');
     const timeZone = changesVenue ? venue.timezone : oldZone;

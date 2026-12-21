@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ticketTypeLabel } from '../../common/buyer-types';
+import { eventTimeZone } from '@boletera/shared';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
@@ -175,7 +176,7 @@ export class TicketPdfService {
           title: order.event?.title ?? opts.eventTitle,
           startsAt: order.event?.startsAt ?? null,
           endsAt: order.event?.endsAt ?? null,
-          timezone: order.event?.timezone ?? order.event?.venue?.timezone ?? null,
+          timezone: eventTimeZone(order.event),
           venueName: order.event?.venue?.name ?? null,
           venueAddress: order.event?.venue?.address ?? null,
           venueCity: order.event?.venue?.city ?? null,

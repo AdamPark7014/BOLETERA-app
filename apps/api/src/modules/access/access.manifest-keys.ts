@@ -7,6 +7,7 @@
  * un teléfono de puerta expone los boletos de esa función de ese día, nunca el
  * secreto maestro ni otros eventos.
  */
+import { eventTimeZone } from '@boletera/shared';
 
 /** Zona por omisión si el evento no trae una válida. */
 export const DEFAULT_EVENT_TIMEZONE = 'America/Mexico_City';
@@ -28,14 +29,9 @@ export const EVENT_OPEN_AFTER_START_HOURS = 12;
 /** Cuánto después del fin se pueden seguir usando las claves (salidas, reingresos). */
 export const EVENT_OPEN_AFTER_END_HOURS = 3;
 
+/** Zona del manifiesto de puerta: la misma regla que correo, PDF y tienda (`Event.timezone`). */
 function validZone(timezone: string | null | undefined): string {
-  if (!timezone) return DEFAULT_EVENT_TIMEZONE;
-  try {
-    new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
-    return timezone;
-  } catch {
-    return DEFAULT_EVENT_TIMEZONE;
-  }
+  return eventTimeZone({ timezone });
 }
 
 /** Día calendario (AAAA-MM-DD) de un instante en una zona. */
