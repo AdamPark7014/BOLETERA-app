@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 00:15 (México) · claude-code (coordinación en la laptop) · Diseño nuevo de apps y web enseñado a Adam; 3D en tiempo real en rehechura
+
+- **Enseñado (no programado):** galería privada «Black Ticket · diseño nuevo» con 8 pantallas de apps, iconos por módulo, tienda, panel y taquilla, claro y oscuro, y Boaventura antes y ahora. Fuentes en `apps-2026-12-20\sistema-v4\` (apps, `tokens.css`, `SISTEMA.md`) y `apps-2026-12-20\web-v4\`; la galería se genera con `avance\v4.py`. Autocalificación: cerca de 8/10.
+- **Falta el «ahora sí» de Adam.** Hasta entonces no se programa el diseño. Preguntado a las 00:12.
+- **3D:** causa del aspecto de maqueta medida con ruta:línea (entrada de abajo). Un agente rehace `packages/venue-3d` y `apps/mobile-native/visor3d` (gradería continua, butacas con niveles de detalle, texturas, luz, nitidez y cámara que se sienta); es el único escritor de esas carpetas.
+- **Seguridad, en main sin publicar:** `a41b3e8f` (el API revisa todos los ids de organización del pedido, no solo el primero; antes se podía mezclar la empresa propia en la URL con otra en el cuerpo) y `78cd6408` (Android ya no ofrece Equipo al promotor).
+- **CI:** estuvo rojo de `f383c31a` a `8d02a1cb` por un tipo del navegador en `safe-fetch.spec.ts`; verde desde `3936867e`.
+- **En curso:** arte automático (2/8 en main), capturas de iPhone y Android, tanda 2 de maquetas (módulos por dentro). Producción sigue en `4052255e`; nada nuevo desplegado.
+- **Por confirmar:** permiso de uso de las fotos de Daniel Boaventura con el promotor.
+
 ## 21-12-2026, 00:10 (México) · claude-code (agente «iPhone comprador») · Visor 3D: mandos 1.2 en main (commit 06bfcee9), presupuesto medido y defectos del 3D con ruta:línea
 
 - **Pedido del coordinador:** «siguiente frente, sin aspecto todavía»: comandos aditivos en el visor empaquetado (`packages/venue-3d`, `apps/mobile-native/visor3d`) y, después, «cierra los mandos, prueba y sube; no abras nada nuevo de aspecto» (Adam dijo que el 3D se ve «súper chafa»; viene un cambio de fondo del dibujo, que NO es de esta entrada).
