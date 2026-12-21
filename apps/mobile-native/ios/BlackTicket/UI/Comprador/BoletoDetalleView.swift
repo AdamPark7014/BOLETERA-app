@@ -1255,6 +1255,7 @@ extension BoletoDetalleView {
                 .disabled(!activo || yaPaso || estaOfrecido(permitido))
                 .accessibilityLabel("Poner en reventa")
             }
+            recintoV4(cartera)
             if activo && (repartibles.count >= 2 || paraCalendario != nil || folio != nil) {
                 V4Tarjeta(relleno: 0) {
                     VStack(spacing: 0) {
@@ -1279,6 +1280,54 @@ extension BoletoDetalleView {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// El recinto del evento con «Cómo llegar» (maqueta 93). Sale solo si el catálogo trae el recinto; el enlace es el mismo del mapa
+    /// de la ficha (`CompraEnlaces.urlMaps`, con las coordenadas cuando el API las manda).
+    @ViewBuilder
+    private func recintoV4(_ cartera: Wallet) -> some View {
+        let c: V4Colores = piel.v4
+        if let ficha = V4InicioLogica.evento(id: cartera.event.id, en: modelo.catalogo),
+           let recinto = ficha.venueName, !recinto.isEmpty {
+            let detalle: String = V4EventoLogica.detalleDelRecinto(ficha) ?? ""
+            V4Tarjeta(relleno: 0) {
+                HStack(spacing: V4Espacio.s3) {
+                    V4IconoModulo("recintos", lado: 38)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(recinto)
+                            .font(Font.custom(V4Fuente.anchoSemibold, size: 17, relativeTo: .headline))
+                            .foregroundStyle(c.tx)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        if !detalle.isEmpty {
+                            Text(detalle)
+                                .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
+                                .foregroundStyle(c.tx2)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    if let url = CompraEnlaces.urlMaps(
+                        recinto: ficha.venueName, ciudad: ficha.city, latitud: ficha.venueLat, longitud: ficha.venueLng
+                    ) {
+                        Link(destination: url) {
+                            Text("Cómo llegar")
+                                .font(V4Rol.etiqueta.font)
+                                .foregroundStyle(c.goldText)
+                                .padding(.horizontal, V4Espacio.s3)
+                                .frame(minHeight: V4Espacio.toque)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityHint("Abre el mapa")
+                    }
+                }
+                .padding(.horizontal, V4Espacio.s4)
+                .padding(.vertical, V4Espacio.s3)
+                .frame(minHeight: 56)
             }
         }
     }
