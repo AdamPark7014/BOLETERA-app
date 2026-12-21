@@ -767,7 +767,7 @@ struct AdminEventoDetalleView: View {
                         filaDeGrupo(grupo)
                     }
                 }
-                .tarjeta(piel, relleno: 14)
+                .renglonPlano()
             }
         }
     }
@@ -781,7 +781,7 @@ struct AdminEventoDetalleView: View {
                     AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes, colorBarra: colorDeZona(zona)) { verOrdenes(ordenesDe(zona)) }
                 }
             }
-            .tarjeta(piel, relleno: 14)
+            .renglonPlano()
         }
     }
 
@@ -902,7 +902,7 @@ struct AdminEventoDetalleView: View {
                             }
                         }
                     }
-                    .tarjeta(piel, relleno: 14)
+                    .renglonPlano()
                 }
                 if !sinOrdenes && !interno.sinCobros {
                     ingresosPorZona
@@ -931,7 +931,7 @@ struct AdminEventoDetalleView: View {
                         }
                     }
                 }
-                .tarjeta(piel, relleno: 14)
+                .renglonPlano()
                 Text("La barra es la parte de los ingresos del evento que dejó cada zona.")
                     .font(Tipografia.texto(12))
                     .foregroundStyle(piel.tintaSuave)
@@ -955,7 +955,7 @@ struct AdminEventoDetalleView: View {
                 }
                 AdminFilaDato(titulo: "Estado", valor: AdminEtiquetas.estadoEvento(ficha.estado))
             }
-            .tarjeta(piel, relleno: 14)
+            .renglonPlano()
         }
     }
 }
@@ -1068,7 +1068,7 @@ struct AdminEventoVentasDetalle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             AdminEventoAvanceResumen(ficha: ficha)
-                .tarjeta(piel, relleno: 14)
+                .renglonPlano()
             if mostrarIngresos {
                 AdminMiniDato(
                     titulo: "Ingresos",

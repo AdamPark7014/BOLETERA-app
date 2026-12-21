@@ -664,7 +664,7 @@ struct AdminMiniDato: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }
-        .tarjeta(piel, relleno: 14)
+        .renglonPlano()
         .accessibilityElement(children: .combine)
     }
 }
