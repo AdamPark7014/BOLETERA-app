@@ -95,6 +95,7 @@ struct CheckoutFormulario: View {
                 CheckoutTipos(modelo: modelo)
             }
             CheckoutDatos(modelo: modelo)
+            CheckoutCodigo(modelo: modelo)
             CheckoutMetodos(modelo: modelo)
             if !piel.v2 { CheckoutTotal(modelo: modelo) }
             if modelo.apartado.config.demo {

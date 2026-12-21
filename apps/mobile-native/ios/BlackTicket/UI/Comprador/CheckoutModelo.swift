@@ -39,6 +39,15 @@ final class CheckoutModelo {
     /// Boletos con descuento por tipo de comprador: id del tipo -> cuántos.
     private(set) var seleccion: [String: Int] = [:]
 
+    // Código de descuento
+    /// El cupón que el servidor ya validó (o `nil`). El total que se ve y el que se cobra son SIEMPRE los del servidor con este cupón.
+    private(set) var codigoPromo: String?
+    /// Se le dice a la persona cuando el cupón se quitó solo porque no descontaba nada.
+    private(set) var avisoCodigo: String?
+    /// Por qué el código escrito no sirve (el motivo del servidor) o por qué no se pudo revisar (sin señal).
+    private(set) var motivoCodigo: String?
+    private(set) var validandoCodigo = false
+
     // Reloj del apartado
     private(set) var segundos: Int?
     private(set) var vencidoPorServidor = false
@@ -81,7 +90,8 @@ final class CheckoutModelo {
         TiposComprador.validar(cantidad: apartado.cantidad, tipos: apartado.evento.buyerTypes, seleccion: seleccion)
     }
 
-    var claveCotizacion: String { CheckoutLogica.claveSeleccion(seleccion) }
+    /// Identifica lo que se cotiza: los tipos elegidos y el cupón. Si cambia, hay que cotizar de nuevo y el total anterior no vale.
+    var claveCotizacion: String { CuponPagoLogica.clave(seleccion: seleccion, codigo: codigoPromo) }
 
     /// Hay un total del servidor y es de la elección que está en pantalla.
     var hayTotal: Bool {
@@ -176,11 +186,58 @@ final class CheckoutModelo {
         TiposComprador.maximoPara(cantidad: apartado.cantidad, tipo: tipo, seleccion: seleccion)
     }
 
+    // MARK: Código de descuento
+
+    /// Deja puesto (o quita, con `nil`) el cupón que el servidor validó. Cambia la clave de la cotización: la pantalla vuelve a pedir
+    /// el total con él y mientras llega no se puede pagar (el total que se vería no sería el del servidor).
+    func aplicarCodigo(_ codigo: String?) {
+        let nuevo: String? = CuponLogica.limpio(codigo)?.uppercased()
+        guard nuevo != codigoPromo else { return }
+        codigoPromo = nuevo
+        avisoCodigo = nil
+        motivoCodigo = nil
+        errorCotizacion = nil
+        errorPago = nil
+    }
+
+    func quitarCodigo() {
+        motivoCodigo = nil
+        aplicarCodigo(nil)
+    }
+
+    /// La persona volvió a escribir en el campo: el motivo del intento anterior ya no aplica.
+    func editoElCodigo() {
+        if motivoCodigo != nil { motivoCodigo = nil }
+    }
+
+    /// «Aplicar»: pregunta al servidor si el código sirve para este evento. Si sirve queda puesto y se cotiza con él; si no, se dice el
+    /// motivo del servidor (vencido, agotado, no aplica) y el total no cambia. Sin señal se dice y se puede reintentar.
+    func validarCodigo(_ escrito: String, api: ApiComprador) async {
+        guard !validandoCodigo, !vencido, let codigo = CuponPagoLogica.paraValidar(escrito) else { return }
+        validandoCodigo = true
+        motivoCodigo = nil
+        avisoCodigo = nil
+        defer { validandoCodigo = false }
+        do {
+            switch try await api.validarCodigo(codigo, eventId: apartado.evento.id, correo: correo) {
+            case .aplicado(let aplicado):
+                aplicarCodigo(aplicado)
+            case .noAplica(let motivo):
+                motivoCodigo = motivo
+            }
+        } catch {
+            if esCancelacion(error) { return }
+            motivoCodigo = mensajeDe(error)
+        }
+    }
+
     // MARK: Cotizar
 
     /// Pide el total al servidor. Con cambios seguidos en los tipos espera 250 ms antes de preguntar y
     /// descarta respuestas viejas. Si la elección no vale (el servidor la rechazaría) no pregunta.
     func cotizar(api: ApiComprador) async {
+        // Ya hay un total del servidor para esta misma elección (por ejemplo, tras quitarse solo un cupón que no descontaba).
+        if hayTotal && errorCotizacion == nil { return }
         if yaCotizo {
             do {
                 try await Task.sleep(nanoseconds: CheckoutLogica.esperaCotizacionMs * 1_000_000)
@@ -192,6 +249,8 @@ final class CheckoutModelo {
         generacionCotizacion += 1
         let mia = generacionCotizacion
         let clave = claveCotizacion
+        let codigo: String? = codigoPromo
+        let seleccionAlPedir: [String: Int] = seleccion
         if avisoTipos != nil {
             cotizacion = nil
             cotizacionClave = nil
@@ -206,12 +265,20 @@ final class CheckoutModelo {
                 eventId: apartado.evento.id,
                 offerId: apartado.oferta.id,
                 cantidad: apartado.cantidad,
-                seleccion: seleccion
+                seleccion: seleccion,
+                promocion: codigo
             )
             if Task.isCancelled || mia != generacionCotizacion { return }
             cotizacion = resultado
             cotizacionClave = clave
             cotizando = false
+            // El servidor no rechaza un cupón malo al cotizar: solo no descuenta. Con descuento cero el cupón no se presume
+            // «aplicado»: se quita, se avisa y el total que quedó es el normal.
+            if codigo == codigoPromo, CuponLogica.sinEfecto(codigo: codigo, descuento: resultado.discount) {
+                codigoPromo = nil
+                avisoCodigo = CuponLogica.avisoSinDescuento
+                cotizacionClave = CuponPagoLogica.clave(seleccion: seleccionAlPedir, codigo: nil)
+            }
         } catch {
             if esCancelacion(error) || mia != generacionCotizacion { return }
             cotizacion = nil
@@ -246,7 +313,8 @@ final class CheckoutModelo {
             tipos: tipos,
             nombre: nombre,
             correo: correo,
-            celular: celular
+            celular: celular,
+            promocion: codigoPromo
         )
         let claveOrden = llave.llavePara(huella: huella)
         let celularLimpio = celular.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -261,6 +329,7 @@ final class CheckoutModelo {
                 metodo: metodo,
                 mensualidades: meses,
                 tipos: tipos,
+                promocion: codigoPromo,
                 llaveIdempotencia: claveOrden
             )
             orden = creada
