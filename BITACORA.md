@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 21:45 (México) · claude-code (agente «Android operación») · Rediseño en PAUSA: qué quedó cambiado (taquilla 09 y 10, tema claro, RECHAZO) y cómo seguir
+
+Adam vio la maqueta y no le convence: el coordinador pidió parar el aspecto de las pantallas 09-12 y el tema claro, dejar `main` compilando y seguir con lo funcional. Una nueva dirección visual vendrá después.
+
+- **Subido antes de la pausa** (todo compila; la corrida 50722523163 de `c04aa5f2` solo falló una prueba, ver abajo):
+  - `957edef5` tema y rechazo: Taquilla en Marfil por omisión (`Pieles.claroPorOmision`, `Apariencia.eligioAMano`/`resolverOscuro`/`modoVisible`; quien eligió a mano la conserva), RECHAZO `#B91C1C → #991B1B` (tokens JSON, `BtTokens.kt` y `BtTokens.swift` regenerados).
+  - `f9c47d27` 09 Vender: renglones planos de zona y tipo, selector de función, atajos «Código o cortesía» y «Datos del comprador», una sola barra «Cobrar», pestaña Perfil. Nuevo `TaquillaPlano.kt` (`BotonPaso`, `ContadorPlano`, `fondoDeElegido`, `colorDeBarra`).
+  - `c04aa5f2` 10 Cobrar: página completa (`PantallaDeCobro`) con método en pantalla, billetes sugeridos y cambio grande fijo arriba de «Confirmar cobro».
+- **Falló en la corrida 50722523163:** `PuertaVeredictoUiTest.laLuminanciaDeCadaTokenCoincideConSuComentario`: fijaba 0.11 para el rojo viejo; con `#991B1B` la luminancia es 0.076. Prueba actualizada a 0.08 (no se debilitó: sigue acotando ±0.02).
+- **No hecho (pausa):** 11 Admin Hoy y 12 Puerta veredicto no se tocaron en el árbol; el borrador de Hoy quedó guardado fuera del repo (no es parte de `main`). Taquilla Entregar, Corte, Eventos, Órdenes y Reportes siguen con su aspecto anterior.
+- **Sigue (funcional):** asientos desde la taquilla, hojas apiladas, formularios que pierden datos con «Listo», nada encimado, paridad con la web (matriz de ventas del promotor, Sala/Accesos). Donde se toque, separar la lógica de la vista para que cambiar la piel salga barato.
+
 ## 20-12-2026, 21:20 (México) · claude-code (coordinación) · El QR es de quien tiene el boleto, compra en teléfono, panel de dinero y Docker de vuelta
 
 - **Seguridad** (`d1d9a820`): `GET /access/tickets/:id/qr` decidía el titular por la ORDEN. Quien ya había transferido o revendido un boleto seguía sacando un QR válido, y quien lo recibió tenía 403. Ahora manda `ticket.buyerEmail`; `/orders/mine` marca `transferred: true` y ya no manda el código. Comprobado en local con `qa_tk_11`: quien lo regaló 403, quien lo recibió 200. **Producción (`4052255e`) todavía tiene la falla**; publicarlo espera el OK de Adam.

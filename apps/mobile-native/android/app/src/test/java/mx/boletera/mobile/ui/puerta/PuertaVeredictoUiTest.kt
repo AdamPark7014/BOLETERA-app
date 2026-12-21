@@ -115,10 +115,10 @@ class PuertaVeredictoUiTest {
     }
 
     @Test fun laLuminanciaDeCadaTokenCoincideConSuComentario() {
-        // Los comentarios de BtTokens dicen 0.41 / 0.58 / 0.11 / 0.05: si el token cambia, esta prueba lo avisa.
+        // Los comentarios de BtTokens dicen 0.41 / 0.58 / 0.08 / 0.05: si el token cambia, esta prueba lo avisa.
         assertEquals(0.41, lum(BtVeredicto.Pase.fondo), 0.02)
         assertEquals(0.58, lum(BtVeredicto.PideId.fondo), 0.02)
-        assertEquals(0.11, lum(BtVeredicto.Rechazo.fondo), 0.02)
+        assertEquals(0.08, lum(BtVeredicto.Rechazo.fondo), 0.02) // #991B1B: ≈0.076 (antes #B91C1C, 0.11)
         assertEquals(0.05, lum(BtVeredicto.Repite.fondo), 0.02)
         assertNotEquals(lum(BtVeredicto.Pase.fondo), lum(BtVeredicto.PideId.fondo))
     }
