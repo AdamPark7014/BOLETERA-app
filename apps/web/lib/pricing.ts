@@ -45,6 +45,16 @@ export type CartPricingRequest = {
   items: { offerId: string; quantity: number }[];
   promotionCode?: string;
   buyerTypes?: BuyerTypeLine[];
+  /**
+   * Forma de pago con la que se va a cobrar. La API (`pricing.controller.ts` → `quoteScope`) la lee y la pasa a las
+   * reglas de cobro: una regla «cargo por forma de pago» puede cambiar el total.
+   */
+  paymentMethod?: string;
+  /**
+   * Meses sin intereses. Hoy la API de cotización NO lo lee (solo `paymentMethod`); se manda para que el total siga
+   * al plan en cuanto lo lea. Una regla con `minInstallments` sí cambia el total en la orden.
+   */
+  installments?: number;
 };
 
 /**

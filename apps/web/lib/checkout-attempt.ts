@@ -39,6 +39,8 @@ export function checkoutFingerprint(input: {
   promotionCode?: string;
   /** Tipos de comprador: si cambian, es otra compra (otro total) y otra llave. */
   buyerTypes?: { buyerTypeId: string; offerId: string; quantity: number }[];
+  /** Meses sin intereses (solo tarjeta, más de 1): otro plan es otro cobro y otra llave. */
+  installments?: number;
 }): string {
   const types = (input.buyerTypes ?? [])
     .filter((t) => t.quantity > 0)
@@ -51,6 +53,7 @@ export function checkoutFingerprint(input: {
     input.paymentMethod,
     input.promotionCode?.trim().toUpperCase() ?? '',
     ...(types ? [types] : []),
+    ...(input.installments && input.installments > 1 ? [`msi${input.installments}`] : []),
   ].join('|');
 }
 

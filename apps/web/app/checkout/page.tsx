@@ -16,6 +16,7 @@ import {
 import { useCartStore } from '@/lib/cart-store';
 import { orderPath, saveOrderAccessToken, saveOrderDeviceToken } from '@/lib/order-access';
 import { describeSeats, seatSummaryLines } from '@/components/seatmap/seat-labels';
+import { conCandado, crearCandado } from '@/lib/tienda/candado';
 import {
   formatCountdown,
   isDeferredMethod,
@@ -237,12 +238,16 @@ function CheckoutForm() {
   const [method, setMethod] = useState<PaymentMethodId>('CARD');
   /** Meses sin intereses (solo tarjeta y total ≥ umbral). Viaja al PaymentIntent. */
   const [installments, setInstallments] = useState<number>(1);
+  /** Meses elegidos solo cuentan con tarjeta y más de 1; lo que se cotiza, se cobra y marca la llave del intento. */
+  const msiElegido = method === 'CARD' && installments > 1 ? installments : undefined;
   /** Hay sesión iniciada: el comprador se ve como tarjeta y los campos se abren con «Editar». */
   const [cuenta, setCuenta] = useState(false);
   const [editarDatos, setEditarDatos] = useState(false);
   const [tono, setTono] = useState({ h: 38, k: 1 });
   const [tiempoInicial, setTiempoInicial] = useState(0);
   const [loading, setLoading] = useState(false);
+  /** Un solo cobro a la vez para «Pagar», «Reintentar» y el envío del formulario (lib/tienda/candado.ts). */
+  const [candadoCobro] = useState(crearCandado);
   const [pricing, setPricing] = useState<CartPricing | null>(null);
   const [pricingLoading, setPricingLoading] = useState(false);
   /** Total que el comprador tiene delante; nunca se cobra otro sin confirmar. */
@@ -433,6 +438,9 @@ function CheckoutForm() {
         items: pricingItems,
         promotionCode: promoValid ? promo : undefined,
         ...(buyerTypeLines.length ? { buyerTypes: buyerTypeLines } : {}),
+        // Una regla de cobro puede depender de la forma de pago o de los meses: se cotiza con lo que se va a cobrar.
+        paymentMethod: method,
+        ...(msiElegido ? { installments: msiElegido } : {}),
       },
       controller.signal
     )
@@ -447,7 +455,19 @@ function CheckoutForm() {
         if (!controller.signal.aborted) setPricingLoading(false);
       });
     return () => controller.abort();
-  }, [eventId, pricingItems, promo, promoValid, buyerTypeLines]);
+  }, [eventId, pricingItems, promo, promoValid, buyerTypeLines, method, msiElegido]);
+
+  // Regresar con «atrás» desde la pasarela puede devolver esta página tal como quedó (cobrando, con el candado puesto):
+  // al volver, el comprador puede intentar de nuevo.
+  useEffect(() => {
+    const alVolver = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      candadoCobro.soltar();
+      setLoading(false);
+    };
+    window.addEventListener('pageshow', alVolver);
+    return () => window.removeEventListener('pageshow', alVolver);
+  }, [candadoCobro]);
 
   async function validatePromo() {
     if (!promo.trim() || !eventId) return;
@@ -526,6 +546,16 @@ function CheckoutForm() {
   }
 
   async function pay() {
+    await conCandado(candadoCobro, cobrar);
+  }
+
+  /**
+   * El cobro. Regresa `true` solo cuando la orden quedó creada y la página va a navegar (pasarela o página de la
+   * orden): ahí el candado y «Procesando…» se quedan puestos, porque un toque de más crearía otra orden con otra
+   * llave (la del intento ya se borró) sobre los mismos asientos.
+   */
+  async function cobrar(): Promise<boolean> {
+    let navega = false;
     const errors = validate(name, email, phone);
     setFieldErrors(errors);
     setShowErrors(true);
@@ -533,7 +563,7 @@ function CheckoutForm() {
       // Con sesión los campos pueden estar plegados: se abren y se montan antes de llevarles el foco.
       flushSync(() => setEditarDatos(true));
       focusFirstError(errors);
-      return;
+      return false;
     }
 
     setLoading(true);
@@ -548,12 +578,14 @@ function CheckoutForm() {
         items: pricingItems,
         promotionCode: promoValid ? promo : undefined,
         ...(buyerTypeLines.length ? { buyerTypes: buyerTypeLines } : {}),
+        paymentMethod: method,
+        ...(msiElegido ? { installments: msiElegido } : {}),
       });
       if (freshTypeError) {
         // Mismo 400 que daría la orden: se corrige antes de cobrar.
         setTypeError(freshTypeError);
         setLoading(false);
-        return;
+        return false;
       }
       if (fresh) {
         const freshTotal = pricingTotal(fresh);
@@ -566,7 +598,7 @@ function CheckoutForm() {
         if (!sameTotal(approved, freshTotal)) {
           setPriceChange({ from: approved, to: freshTotal });
           setLoading(false);
-          return;
+          return false;
         }
       }
       setPriceChange(null);
@@ -577,6 +609,7 @@ function CheckoutForm() {
         paymentMethod: method,
         promotionCode: promoValid ? promo : undefined,
         buyerTypes: buyerTypeLines,
+        installments: msiElegido,
       });
 
       // Cuerpo estricto: el ValidationPipe rechaza con 400 cualquier campo no
@@ -589,9 +622,7 @@ function CheckoutForm() {
         buyerEmail: email.trim(),
         paymentMethod: method,
       };
-      if (method === 'CARD' && installments > 1) {
-        body.installments = installments;
-      }
+      if (msiElegido) body.installments = msiElegido;
       if (multiLine) {
         body.items = orderLines.map((l) => ({ offerId: l.offerId, holdIds: l.holdIds }));
       } else {
@@ -622,7 +653,7 @@ function CheckoutForm() {
         const info = await readApiError(res, 'No se pudo crear la orden');
         setFailure(info);
         if (info.needsNewHold) handleHoldExpired();
-        return;
+        return false;
       }
 
       const order = (await res.json()) as CreatedOrder;
@@ -637,13 +668,14 @@ function CheckoutForm() {
 
       const action = order.paymentAction;
       // CentumPay se paga dentro de nuestra página; la dirección la lee de la orden.
+      navega = true;
       if (action?.gateway === 'CENTUMPAY' && embeddablePaymentUrl(action.redirectUrl)) {
         router.push(orderPath(order.publicId, order.accessToken, '/pago', { method }));
-        return;
+        return true;
       }
       if (action?.redirectUrl) {
         window.location.href = action.redirectUrl;
-        return;
+        return true;
       }
 
       if (action) {
@@ -655,15 +687,25 @@ function CheckoutForm() {
             concept: action.metadata?.concept ?? '',
           })
         );
-        return;
+        return true;
       }
 
       router.push(orderPath(order.publicId, order.accessToken));
+      return true;
     } catch (e) {
       setFailure(networkError(e));
+      return false;
     } finally {
-      setLoading(false);
+      // Navegando se queda en «Procesando…»; si la navegación no ocurre (bloqueada, o se volvió con «atrás»), el
+      // candado se suelta solo a los 30 s o al regresar a la página (efecto `pageshow`).
+      if (navega) window.setTimeout(liberarCobro, 30_000);
+      else setLoading(false);
     }
+  }
+
+  function liberarCobro() {
+    candadoCobro.soltar();
+    setLoading(false);
   }
 
   const seatLabels =
@@ -1137,7 +1179,12 @@ function CheckoutForm() {
                       : failure.message}
                   </span>
                   {failure.kind === 'network' ? (
-                    <button type="button" className={p.alertaLink} onClick={() => void pay()}>
+                    <button
+                      type="button"
+                      className={p.alertaLink}
+                      disabled={loading}
+                      onClick={() => void pay()}
+                    >
                       Reintentar
                     </button>
                   ) : null}
