@@ -8,12 +8,7 @@ import { NamedStatus, formatEventLong } from '@boletera/ui';
 import { useTenantBrand } from '@/components/TenantBrand';
 import { OrderQrCards } from '@/components/OrderQrCards';
 import { SimulateDemoPaymentButton } from '@/components/SimulateDemoPaymentButton';
-import {
-  deviceHeaders,
-  fetchOrderResource,
-  orderPath,
-  resolveOrderAccessToken,
-} from '@/lib/order-access';
+import { fetchOrderResource, orderPath, resolveOrderAccessToken } from '@/lib/order-access';
 import { isDeferredMethod } from '@/lib/payment-window';
 import { getStoredUser } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
@@ -40,6 +35,8 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 type OrderTicket = {
   code: string;
+  /** La API lo marca (con `code: null`) cuando el boleto ya está a nombre de otra persona. */
+  transferred?: boolean;
   section?: string | null;
   row?: string | null;
   seatNumber?: string | null;
@@ -231,31 +228,19 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   useEffect(() => {
     if (state.phase !== 'ready' || state.order.status !== 'COMPLETED') return;
     const controller = new AbortController();
-    const headers: HeadersInit = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
-    Object.assign(headers, deviceHeaders(publicId));
-    fetch(`${API}/orders/${encodeURIComponent(publicId)}/wallet`, {
-      headers,
-      credentials: 'include',
-      signal: controller.signal,
-      cache: 'no-store',
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          data: {
-            tickets?: { code?: string; holderName?: string | null; gate?: string | null }[];
-          } | null
-        ) => {
-          if (!data?.tickets?.length) return;
-          const map: Record<string, { holderName?: string | null; gate?: string | null }> = {};
-          for (const t of data.tickets) {
-            if (t.code) map[t.code] = { holderName: t.holderName ?? null, gate: t.gate ?? null };
-          }
-          setWalletByCode(map);
-        }
-      )
-      .catch(() => undefined);
+    // Misma credencial que el resto de la orden (sesión, enlace y teléfono confirmado). Antes se mandaba el token del
+    // enlace como «Bearer» sin ?accessToken: la API lo tomaba por anónimo y contestaba 403 aunque el comprador estuviera
+    // dentro.
+    void fetchOrderResource<{
+      tickets?: { code?: string; holderName?: string | null; gate?: string | null }[];
+    }>(API, publicId, '/wallet', token, { signal: controller.signal }).then((res) => {
+      if (!res.ok || !res.data?.tickets?.length) return;
+      const map: Record<string, { holderName?: string | null; gate?: string | null }> = {};
+      for (const t of res.data.tickets) {
+        if (t.code) map[t.code] = { holderName: t.holderName ?? null, gate: t.gate ?? null };
+      }
+      setWalletByCode(map);
+    });
     return () => controller.abort();
   }, [state, publicId, token]);
 
@@ -293,6 +278,11 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
       holderName: walletByCode[t.code]?.holderName ?? null,
       gate: walletByCode[t.code]?.gate ?? null,
     }));
+  // Boletos de esta orden que ya tiene otra persona (transferidos o revendidos): no se muestran con QR, pero la orden
+  // lo dice para que el total cobrado no parezca de más.
+  const heldElsewhere = order.items
+    .flatMap((i) => i.tickets)
+    .filter((t) => t.transferred || !t.code).length;
   const when = order.event?.startsAt ? new Date(order.event.startsAt) : null;
   const cal = googleCalendarUrl(order, brand.name);
   const pendingMeta = order.pendingPayment?.metadata;
@@ -355,7 +345,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                 publicId={order.publicId}
                 accessToken={token}
                 onDeviceVerified={() => void load()}
-                expectedCount={tickets.length || 1}
+                expectedCount={tickets.length - heldElsewhere || 1}
                 seats={tickets}
                 holderName={order.buyerName ?? null}
                 event={
@@ -370,6 +360,13 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                     : null
                 }
               />
+            ) : null}
+            {completed && heldElsewhere > 0 ? (
+              <p className={styles.muted} role="status">
+                {heldElsewhere === 1
+                  ? '1 boleto de esta orden ya lo tiene otra persona (lo transferiste o lo vendiste).'
+                  : `${heldElsewhere} boletos de esta orden ya los tiene otra persona (los transferiste o los vendiste).`}
+              </p>
             ) : null}
 
             {showDeferred && (

@@ -110,7 +110,7 @@ export default function CartPage() {
   const clear = useCartStore((s) => s.clear);
   const router = useRouter();
   const [tick, setTick] = useState(0);
-  // El carrito no guarda la foto del evento: se pide a la ficha pública, como en el pago.
+  // Los carritos nuevos traen la foto (`item.image`); los guardados antes no: esa foto se pide a la ficha pública.
   const [images, setImages] = useState<Record<string, string | null>>({});
 
   useEffect(() => {
@@ -119,6 +119,7 @@ export default function CartPage() {
   }, []);
 
   const slugsKey = rawItems
+    .filter((i) => !i.image)
     .map((i) => i.slug)
     .filter(Boolean)
     .join('|');
@@ -252,9 +253,9 @@ export default function CartPage() {
                   <article key={item.eventId} className={styles.card}>
                     <div className={styles.cardInner}>
                       <div className={styles.posterThumb} aria-hidden="true">
-                        {item.slug && images[item.slug] ? (
+                        {item.image || (item.slug && images[item.slug]) ? (
                           <Image
-                            src={images[item.slug]!}
+                            src={(item.image || images[item.slug ?? '']) as string}
                             alt=""
                             fill
                             sizes="96px"

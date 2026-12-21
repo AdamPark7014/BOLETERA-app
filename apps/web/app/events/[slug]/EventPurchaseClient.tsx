@@ -611,6 +611,7 @@ export function EventPurchaseClient({
       startsAt,
       venueName,
       venueCity,
+      image,
       expiresAt,
       seatCount,
       currency,

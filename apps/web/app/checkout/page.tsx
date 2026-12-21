@@ -204,9 +204,17 @@ function CheckoutForm() {
   const failureRef = useRef<HTMLDivElement>(null);
   // En el teléfono el aviso queda al final de la página y el botón de pagar va fijo abajo: sin esto, un error
   // del servidor no se ve (el botón solo vuelve a decir «Pagar»).
+  const expiredRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (failure) failureRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [failure]);
+    if (failure && !holdExpired) {
+      failureRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, [failure, holdExpired]);
+  // El servidor dijo que el apartado venció: el aviso de arriba ya trae la salida («Volver al evento»); se lleva a la
+  // vista en vez de repetir el mismo mensaje abajo, donde el teléfono se queda tras tocar «Pagar».
+  useEffect(() => {
+    if (holdExpired) expiredRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [holdExpired]);
   const [gatewayInfo, setGatewayInfo] = useState<GatewayInfo | null>(null);
   const [offered, setOffered] = useState<PaymentMethodId[] | null>(null);
   const [msiConfig, setMsiConfig] = useState<{ minTotal: number; plans: number[] }>({
@@ -755,7 +763,7 @@ function CheckoutForm() {
             ) : null}
 
             {expired ? (
-              <div className={styles.alert} role="alert">
+              <div className={styles.alert} role="alert" ref={expiredRef}>
                 <strong>El apartado venció.</strong>
                 <span>Tus lugares se liberaron. Vuelve al evento y elige de nuevo.</span>
                 <Link href={backHref} className={styles.alertLink}>
@@ -1000,7 +1008,7 @@ function CheckoutForm() {
                 {formatTicketAmount(priceChange.to)}. Toca pagar otra vez para confirmar.
               </p>
             ) : null}
-            {failure ? (
+            {failure && !expired ? (
               <div className={styles.alert} role="alert" ref={failureRef}>
                 <span>
                   {failure.kind === 'network'

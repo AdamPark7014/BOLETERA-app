@@ -19,6 +19,11 @@ export type CartItem = {
   startsAt?: string;
   venueName?: string;
   venueCity?: string;
+  /**
+   * Foto del evento al apartar. Opcional: los carritos guardados antes de este campo no la traen y la pantalla del
+   * carrito la pide a la ficha pública, como antes.
+   */
+  image?: string | null;
   expiresAt: string;
   seatCount: number;
   currency?: string;

@@ -249,10 +249,23 @@ function PagoContent() {
             <h1>Pago cancelado</h1>
             <p>
               No se realizó ningún cargo{isDemoFlow ? ' (demo)' : ' en Banorte'}. Tus lugares siguen
-              apartados un rato más; puedes intentarlo de nuevo.
+              apartados un rato más
+              {isDemoFlow
+                ? '; puedes intentarlo de nuevo.'
+                : '; vuelve al evento si quieres elegirlos de nuevo.'}
             </p>
             <div className={styles.actions}>
-              <Link href={orderPath(publicId, token)} className={styles.link}>
+              {isDemoFlow && !isDeferred ? (
+                // Antes el texto decía «puedes intentarlo de nuevo» y no había con qué: la orden pendiente de tarjeta
+                // no muestra botón de pago. En demo, volver a la pasarela demo es otra vuelta con ?result=ok.
+                <Link
+                  href={orderPath(publicId, token, '/pago', { result: 'ok', demo: '1', method })}
+                  className={styles.link}
+                >
+                  Intentar el pago de nuevo
+                </Link>
+              ) : null}
+              <Link href={orderPath(publicId, token)} className={styles.ghost}>
                 Ver estado de la orden
               </Link>
               <Link href="/events" className={styles.ghost}>
