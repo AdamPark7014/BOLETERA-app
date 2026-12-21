@@ -261,7 +261,12 @@ private struct CifraPuerta: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .tarjeta(piel)
+        // Rediseño 20-12-2026: cada cifra es un renglón plano con filete arriba (antes tres cajas de alturas distintas).
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) {
+            Rectangle().fill(piel.borde).frame(height: 1)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(etiquetaAccesible)
         .accessibilityIdentifier("puerta.enVivo.\(titulo)")
@@ -335,7 +340,10 @@ private struct EnvioEnVivoPuerta: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .tarjeta(piel)
+        .padding(.vertical, 12)
+        .overlay(alignment: .top) {
+            Rectangle().fill(piel.borde).frame(height: 1)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("puerta.enVivo.envio")
     }
