@@ -72,6 +72,7 @@ import type { OrderRequester } from './orders.dto';
 import { DEVICE_REQUIRED_CODE, issueDeviceToken, verifyDeviceToken } from './order-device';
 import { maskClabe } from './clabe';
 import { HoldsClaimedError, claimHolds, holdsInAnotherOrder } from './hold-claim';
+import { orderTotalChanged, totalExceedsExpected } from './order-total';
 import {
   holdIdsOfIntents,
   normalizeEmail,
@@ -277,6 +278,11 @@ export class OrdersService {
     paymentMethod?: string;
     /** Meses sin intereses (tarjeta). Se guarda en PaymentIntent; Banorte aún no lo cobra. */
     installments?: number;
+    /**
+     * Total que el comprador aprobó en pantalla. Si el de la orden es mayor, 409 `ORDER_TOTAL_CHANGED` con el total
+     * nuevo en vez de cobrar más (order-total.ts). Opcional: sin él, todo igual que antes.
+     */
+    expectedTotal?: number;
     promotionCode?: string;
     affiliateRef?: string;
     channel?: SalesChannel;
@@ -597,6 +603,15 @@ export class OrdersService {
       fees = 0;
       taxAmount = 0;
       totalAmount = 0;
+    }
+    // El comprador aprobó un total en pantalla: si el de la orden es mayor, no se le cobra más sin confirmarlo.
+    // Sin apartar, sin reclamar y sin tocar la pasarela (ver order-total.ts).
+    if (!isComp && totalExceedsExpected(roundMoney(totalAmount), dto.expectedTotal)) {
+      throw orderTotalChanged(
+        roundMoney(dto.expectedTotal!),
+        roundMoney(totalAmount),
+        event.currency
+      );
     }
     const frozenLines = freezeChargeLines(chargeLines, totalAmount, isComp);
 

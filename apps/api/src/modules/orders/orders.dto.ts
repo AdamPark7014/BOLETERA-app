@@ -7,6 +7,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   Max,
@@ -107,6 +108,12 @@ export class CreateOrderDto {
   @Min(1)
   @Max(12)
   installments?: number;
+
+  /** Total que el comprador aprobó en pantalla; si el real es mayor, la orden responde 409 `ORDER_TOTAL_CHANGED`. */
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
+  expectedTotal?: number;
 
   @IsOptional()
   @IsString()

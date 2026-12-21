@@ -76,7 +76,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
   });
 
   /** Evento de admisión general con `n` lugares ya apartados (hold ACTIVE + boleto HELD, 1 a 1). */
-  async function seed(n: number, opts: { guestSession?: string } = {}) {
+  async function seed(n: number, opts: { guestSession?: string; quoted?: boolean } = {}) {
     seq += 1;
     const slug = `${TAG}-${Date.now().toString(36)}-${seq}`;
     const org = await prisma.organization.create({
@@ -136,10 +136,15 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
           quantity: 1,
           expiresAt: new Date(Date.now() + 10 * 60_000),
           sessionId: opts.guestSession,
-          quotedSubtotal: '100.00',
-          quotedFees: '15.00',
-          quotedTaxes: '2.40',
-          quotedTotal: '117.40',
+          // Un apartado viejo o parcial no trae cotización: sin ella no hay tope.
+          ...(opts.quoted === false
+            ? {}
+            : {
+                quotedSubtotal: '100.00',
+                quotedFees: '15.00',
+                quotedTaxes: '2.40',
+                quotedTotal: '117.40',
+              }),
         },
       });
       holdIds.push(hold.id);
@@ -168,15 +173,21 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
     const service = new OrdersService(
       prisma as never,
       {
-        calculatePrice: jest.fn(async ({ quantity }: { quantity: number }) => ({
-          subtotal: 100 * quantity,
-          fees: 15 * quantity,
-          taxes: 2.4 * quantity,
-          total: 117.4 * quantity,
-          discount: 0,
-          lines: [],
-          breakdown: { appliedRules: [] },
-        })),
+        // Los meses (`installments` > 1) suman $20 por boleto de cargo a cargo del comprador.
+        calculatePrice: jest.fn(
+          async ({ quantity, installments }: { quantity: number; installments?: number }) => {
+            const msi = installments && installments > 1 ? 20 * quantity : 0;
+            return {
+              subtotal: 100 * quantity,
+              fees: 15 * quantity + msi,
+              taxes: 2.4 * quantity,
+              total: 117.4 * quantity + msi,
+              discount: 0,
+              lines: [],
+              breakdown: { appliedRules: [] },
+            };
+          }
+        ),
       } as never,
       {
         analyzeFraud: jest.fn(async () => ({ recommendedAction: 'ALLOW', flags: [], score: 0 })),
@@ -743,6 +754,70 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
       const live = await prisma.order.count({ where: { eventId: s.event.id, status: 'PENDING' } });
       expect(live).toBe(1);
+    });
+  });
+  // ---------------------------------------------------------------------------------------------------------------
+  // «El total cambió»: nunca se cobra más de lo que el comprador aprobó en pantalla.
+  // ---------------------------------------------------------------------------------------------------------------
+  describe('expectedTotal · el total cambió', () => {
+    const totalCode = (e: unknown) =>
+      (e as { getResponse?: () => { code?: string } }).getResponse?.().code;
+
+    it('el total aprobado es el de la orden: la compra sigue', async () => {
+      const s = await seed(2);
+      const { service } = makeService();
+      const order = await create(service, online(s, key('k-tot-1'), { expectedTotal: 234.8 }));
+      expect(order.status).toBe('PENDING');
+    });
+
+    it('los meses suman un cargo que la pantalla no cotizó y el apartado no tiene tope: 409 con el total nuevo, sin apartar ni cobrar', async () => {
+      const s = await seed(2, { quoted: false });
+      const { service, createIntent } = makeService();
+      const err = await create(
+        service,
+        online(s, key('k-tot-2'), { installments: 3, expectedTotal: 234.8 })
+      ).catch((e) => e);
+      expect(err).toMatchObject({ status: 409 });
+      expect(totalCode(err)).toBe('ORDER_TOTAL_CHANGED');
+      expect(err.getResponse()).toMatchObject({
+        statusCode: 409,
+        expectedTotal: 234.8,
+        total: 274.8,
+        currency: 'MXN',
+      });
+      expect(createIntent).not.toHaveBeenCalled();
+      expect(await prisma.order.count({ where: { eventId: s.event.id } })).toBe(0);
+      const holds = await prisma.seatHold.findMany({ where: { id: { in: s.holdIds } } });
+      expect(holds.map((h) => h.orderId)).toEqual([null, null]);
+    });
+
+    it('el comprador confirma el total nuevo y reenvía: ahora sí se abre la orden', async () => {
+      const s = await seed(2, { quoted: false });
+      const { service } = makeService();
+      const order = await create(
+        service,
+        online(s, key('k-tot-3'), { installments: 3, expectedTotal: 274.8 })
+      );
+      const row = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+      expect(Number(row.totalAmount)).toBe(274.8);
+    });
+
+    it('con apartados cotizados el tope protege: se cobra la cotización y no hay 409', async () => {
+      const s = await seed(2);
+      const { service } = makeService();
+      const order = await create(
+        service,
+        online(s, key('k-tot-4'), { installments: 3, expectedTotal: 234.8 })
+      );
+      const row = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+      expect(Number(row.totalAmount)).toBe(234.8);
+    });
+
+    it('un total menor que el aprobado no pide confirmación: nunca paga más', async () => {
+      const s = await seed(2);
+      const { service } = makeService();
+      const order = await create(service, online(s, key('k-tot-5'), { expectedTotal: 999 }));
+      expect(order.status).toBe('PENDING');
     });
   });
 });
