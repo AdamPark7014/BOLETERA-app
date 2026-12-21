@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 23:08 (México) · claude-code (coordinación en la laptop) · Las tres direcciones, descartadas; tablero de referencias reales
+
+- **Adam, 23:03:** «Ninguno me convence nada». A, B y C quedan descartadas: **no programar ninguna**. (Reemplaza la recomendación de la entrada de las 23:05.)
+- **Ahora:** la misma galería (https://claude.ai/artifact/AK8WHh7wXBnjzKAt2kre2T) es un tablero con 25 capturas públicas de apps reales, numeradas, para que Adam marque las que le gustan. Fuente: `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\referencias\tablero.py`; copia de la galería A/B/C en `avance\index-abc.html`.
+- **Lectura propia, sin confirmar por Adam:** faltó que la foto o el cartel mande y dé color, que cada evento se vea distinto y que el recinto se vea real. Un agente prepara recinto en Blender y carteles en `apps-2026-12-20\material\`.
+- **Pendiente:** los números que marque Adam; de ahí sale la propuesta nueva.
+
 ## 20-12-2026, 23:05 (México) · claude-code (coordinación en la laptop) · Tres direcciones de diseño para que Adam elija; compra, cupón y entregas
 
 - **Palabras de Adam:** 21:18, eligió «Sí, con las tres» sobre la maqueta. 21:26, «Me vas enseñando». 21:40, al ver la galería: «Aún les faltan pero demasiado demasiado rediseña en general conserva doorados y eso pero aún no me convence el diseño de nada nada». La maqueta quedó descartada y el aspecto, en pausa; lo funcional sigue.
