@@ -86,7 +86,7 @@ export default function ResaleSellPage() {
           if (new Date(order.event.startsAt).getTime() < now) continue;
           for (const item of order.items ?? []) {
             for (const t of item.tickets ?? []) {
-              if (t.status && t.status !== 'SOLD') continue;
+              if (!t.code || (t.status && t.status !== 'SOLD')) continue;
               const seat = [
                 t.section,
                 t.row ? `Fila ${t.row}` : null,

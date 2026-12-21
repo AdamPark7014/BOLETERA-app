@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { TicketState } from '@boletera/ui';
+import { Field, TicketButton, TicketState } from '@boletera/ui';
 import { leerMensaje, mensajeEnEspanol } from '@/lib/api-message';
 import { formatShortDate } from '@/lib/refund-policy';
 import { API_BASE as API } from '@/lib/api';
@@ -29,7 +29,7 @@ const STATUS: Record<string, string> = {
 };
 
 /**
- * «Mis ventas en reventa»: qué tengo publicado y cuánto recibiré. Solo aparece
+ * «En reventa»: qué tengo publicado y cuánto recibiré. Solo aparece
  * si la persona ha publicado algo; si falla, no estorba al resto de la cuenta.
  */
 export function MySalesSection() {
@@ -69,7 +69,7 @@ export function MySalesSection() {
   if (!sales) {
     return (
       <section className={styles.section} aria-labelledby="sales-title">
-        <h2 id="sales-title">Mis ventas en reventa</h2>
+        <h2 id="sales-title">En reventa</h2>
         <p className={styles.hint} role="status">
           Cargando tus ventas…
         </p>
@@ -79,7 +79,7 @@ export function MySalesSection() {
   if (sales.length === 0) {
     return (
       <section className={styles.section} aria-labelledby="sales-title">
-        <h2 id="sales-title">Mis ventas en reventa</h2>
+        <h2 id="sales-title">En reventa</h2>
         <TicketState
           kind="empty"
           title="Aún no vendes boletos"
@@ -154,31 +154,34 @@ export function MySalesSection() {
     }
   }
 
+  const clabeHint =
+    clabeMsg ??
+    (clabeMasked
+      ? `Guardada: ${clabeMasked}. Aquí ves el estado del depósito de cada venta.`
+      : 'La usamos solo para depositarte lo de tus ventas.');
+
   return (
     <section className={styles.section} aria-labelledby="sales-title">
-      <h2 id="sales-title">Mis ventas en reventa</h2>
-      <form className={styles.orderLinks} onSubmit={saveClabe}>
-        <label>
-          CLABE para depósito
-          <input
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={18}
-            value={clabe}
-            onChange={(e) => setClabe(e.target.value.replace(/\D/g, '').slice(0, 18))}
-            placeholder={clabeMasked ?? '18 dígitos'}
-            aria-describedby="clabe-help"
-          />
-        </label>
-        <button type="submit" disabled={savingClabe || clabe.length !== 18}>
-          Guardar CLABE
-        </button>
-        <p id="clabe-help">
-          {clabeMsg ??
-            (clabeMasked
-              ? `Guardada: ${clabeMasked}. Estado del depósito en cada venta.`
-              : 'La usamos solo para depositarte lo de tus ventas.')}
-        </p>
+      <h2 id="sales-title">En reventa</h2>
+      <form className={styles.clabeCard} onSubmit={saveClabe}>
+        <Field
+          id="ventas-clabe"
+          label="CLABE para depósito"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={18}
+          value={clabe}
+          onChange={(e) => setClabe(e.target.value.replace(/\D/g, '').slice(0, 18))}
+          placeholder={clabeMasked ?? '18 dígitos'}
+          hint={clabeHint}
+        />
+        <TicketButton
+          type="submit"
+          variant="secondary"
+          disabled={savingClabe || clabe.length !== 18}
+        >
+          {savingClabe ? 'Guardando…' : 'Guardar CLABE'}
+        </TicketButton>
       </form>
       {saleMsg ? (
         <p
@@ -188,51 +191,61 @@ export function MySalesSection() {
           {saleMsg.text}
         </p>
       ) : null}
-      <ul className={styles.list}>
+      <ul className={styles.cardList}>
         {sales.map((s) => (
-          <li key={s.id}>
-            <div>
+          <li key={s.id} className={styles.cardItem}>
+            <div className={styles.cardHead}>
               <strong>{s.event.title}</strong>
-              <span className={styles.status}>{STATUS[s.status] ?? s.status}</span>
+              <span className={styles.saleStatus} data-status={s.status}>
+                {STATUS[s.status] ?? s.status}
+              </span>
             </div>
-            <p>
+            <p className={styles.cardMeta}>
               {formatShortDate(s.event.startsAt)}
               {s.seat ? ` · ${s.seat}` : ''}
             </p>
-            <p>
-              {s.payout
-                ? `Recibes ${formatMoney(s.payout.amount, s.currency)} · ${
-                    s.payout.status === 'PAID' ? 'depositado' : 'depósito en proceso'
-                  }`
-                : s.status === 'ACTIVE'
-                  ? `Publicado en ${formatMoney(s.askingPrice, s.currency)}`
-                  : null}
-            </p>
+            {s.payout || s.status === 'ACTIVE' ? (
+              <p className={styles.saleAmount}>
+                {s.payout
+                  ? `Recibes ${formatMoney(s.payout.amount, s.currency)} · ${
+                      s.payout.status === 'PAID' ? 'depositado' : 'depósito en proceso'
+                    }`
+                  : `Publicado en ${formatMoney(s.askingPrice, s.currency)}`}
+              </p>
+            ) : null}
             {s.status === 'ACTIVE' ? (
-              <div className={styles.orderLinks}>
-                <Link href="/resale">Ver en la reventa</Link>
+              <div className={styles.saleActions}>
+                <Link href="/resale" className={styles.cardLink}>
+                  Ver en la reventa
+                </Link>
                 {confirmId === s.id ? (
                   <>
-                    <span>¿Retirar este boleto de la reventa?</span>
-                    <button
+                    <span className={styles.saleAsk}>¿Retirar este boleto de la reventa?</span>
+                    <TicketButton
                       type="button"
+                      variant="secondary"
                       onClick={() => void cancelSale(s.id)}
                       disabled={busyId === s.id}
                     >
                       {busyId === s.id ? 'Retirando…' : 'Sí, retirar'}
-                    </button>
-                    <button
+                    </TicketButton>
+                    <TicketButton
                       type="button"
+                      variant="secondary"
                       onClick={() => setConfirmId(null)}
                       disabled={busyId === s.id}
                     >
                       No
-                    </button>
+                    </TicketButton>
                   </>
                 ) : (
-                  <button type="button" onClick={() => setConfirmId(s.id)}>
+                  <TicketButton
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setConfirmId(s.id)}
+                  >
                     Retirar de la reventa
-                  </button>
+                  </TicketButton>
                 )}
               </div>
             ) : null}

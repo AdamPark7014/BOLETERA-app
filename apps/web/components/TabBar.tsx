@@ -17,6 +17,8 @@ const HIDDEN_PREFIXES = [
   '/cart',
   '/espera',
   '/orders',
+  // El boleto recibido es la pantalla del QR en la puerta: igual que /orders, sin pestañas.
+  '/boletos',
   // El pago de un abono o una membresía es un paso de compra: sin pestañas que distraigan.
   '/abonos/pago',
   '/membresias/pago',

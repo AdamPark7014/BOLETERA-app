@@ -42,20 +42,20 @@ export function FollowingSection() {
   return (
     <section className={styles.section} aria-labelledby="following-title">
       <h2 id="following-title">De quienes sigues</h2>
-      <ul className={styles.list}>
+      <ul className={styles.cardList}>
         {items.map((e) => (
-          <li key={e.id}>
-            <div>
+          <li key={e.id} className={styles.cardItem}>
+            <div className={styles.cardHead}>
               <strong>{e.title}</strong>
             </div>
-            <p>
+            <p className={styles.cardMeta}>
               {formatEventDateTime(new Date(e.startsAt))}
               {e.venue ? ` · ${e.venue}` : ''}
-              {e.because ? ` · Porque sigues a ${e.because}` : ''}
             </p>
-            <div className={styles.orderLinks}>
-              <Link href={`/events/${e.slug}`}>Ver evento</Link>
-            </div>
+            {e.because ? <p className={styles.cardBecause}>Porque sigues a {e.because}</p> : null}
+            <Link href={`/events/${e.slug}`} className={styles.cardLink}>
+              Ver evento
+            </Link>
           </li>
         ))}
       </ul>

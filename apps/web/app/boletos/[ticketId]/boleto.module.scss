@@ -1,0 +1,174 @@
+@use '../../../styles/bt' as bt;
+
+// Boleto recibido: una columna de 560 px con el QR sobre blanco, como el boleto de una compra propia.
+
+.page {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 16px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  @include bt.phone {
+    padding-top: 8px;
+  }
+}
+
+.loading {
+  margin: 0;
+  min-height: 320px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text-secondary);
+  font: var(--body-sm);
+}
+
+.stub {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px;
+  border-radius: 22px;
+  background: var(--card);
+
+  @include bt.phone {
+    padding: 20px 16px;
+  }
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  h1 {
+    margin: 0;
+    @include bt.headline(40px);
+    line-height: 0.95;
+    color: var(--text);
+  }
+}
+
+.when {
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--body-sm);
+}
+
+.venue {
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--body);
+}
+
+.qrBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.qrFrame {
+  display: grid;
+  place-items: center;
+  width: 272px;
+  height: 272px;
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+
+  img {
+    display: block;
+    width: 240px;
+    height: 240px;
+  }
+}
+
+.qrSkeleton {
+  width: 240px;
+  height: 240px;
+  border-radius: 8px;
+  background: #e9e9e9;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--body-sm);
+  text-align: center;
+}
+
+.cancelled {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--danger-wash);
+  color: var(--danger);
+  font: var(--body-sm);
+}
+
+.facts {
+  display: grid;
+  gap: 0;
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  dt {
+    color: var(--text-secondary);
+    font: var(--body-sm);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text);
+    font: var(--body);
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    font: inherit;
+    letter-spacing: 0.04em;
+  }
+}
+
+// Cartera dice que es suyo pero el API no entrega el QR: aviso con salida, no una pantalla vacía.
+.noQr {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--danger-wash);
+  color: var(--text);
+
+  p {
+    margin: 0;
+    font: var(--body-sm);
+  }
+}
+
+.noQrActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.helpLink {
+  color: var(--text);
+  font: var(--body-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -32,6 +32,8 @@ import { ResendTicketButton } from '@/app/orders/[publicId]/ResendTicketButton';
 import { MySalesSection } from './MySalesSection';
 import { MyDataSection } from './MyDataSection';
 import { FollowingSection } from './FollowingSection';
+import { ReceivedTickets } from './ReceivedTickets';
+import { SaleAlertsSection } from './SaleAlertsSection';
 import { leerMensaje, mensajeEnEspanol } from '@/lib/api-message';
 import { DeleteAccountSection } from './DeleteAccountSection';
 
@@ -45,6 +47,8 @@ type TicketRow = {
   section?: string | null;
   row?: string | null;
   seatNumber?: string | null;
+  /** Ya es de otra persona (transferido o revendido); llega sin código. */
+  transferred?: boolean;
 };
 
 type OrderRow = {
@@ -177,6 +181,15 @@ type LoadState = 'loading' | 'ready' | 'expired' | 'error';
 
 type CuentaTab = 'proximos' | 'pasados' | 'ventas' | 'membresia' | 'datos';
 
+/** El título dice dónde estás (antes todas las pestañas decían «Mis boletos»). */
+const TAB_TITLE: Record<CuentaTab, string> = {
+  proximos: 'Mis boletos',
+  pasados: 'Compras anteriores',
+  ventas: 'Mis ventas',
+  membresia: 'Mi membresía',
+  datos: 'Mi cuenta',
+};
+
 const CUENTA_TABS: { id: CuentaTab; label: string }[] = [
   { id: 'proximos', label: 'Próximos' },
   { id: 'pasados', label: 'Pasados' },
@@ -217,6 +230,10 @@ export default function CuentaPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [transfers, setTransfers] = useState<TransferRow[]>([]);
   const [state, setState] = useState<LoadState>('loading');
+  /** Boletos que llegaron por transferencia o reventa (cartera); null = aún no se lee. */
+  const [receivedCount, setReceivedCount] = useState<number | null>(null);
+  /** Sube con cada lectura de la cuenta (aceptar, transferir…) para que la cartera se vuelva a leer. */
+  const [walletKey, setWalletKey] = useState(0);
   const [transferCode, setTransferCode] = useState('');
   const [transferForm, setTransferForm] = useState({ ticketId: '', toEmail: '', message: '' });
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -226,6 +243,13 @@ export default function CuentaPage() {
   const [showTools, setShowTools] = useState(false);
   const [tab, setTab] = useState<CuentaTab>('proximos');
   const [membership, setMembership] = useState<MembershipState>({ kind: 'loading' });
+
+  // En el teléfono las pestañas se desplazan: la activa siempre queda a la vista (antes «Datos» quedaba fuera).
+  useEffect(() => {
+    document
+      .querySelector('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [tab, state]);
 
   // La barra inferior abre «Boletos» o «Cuenta» (?tab=datos) en esta misma página.
   useEffect(() => {
@@ -284,7 +308,17 @@ export default function CuentaPage() {
         return;
       }
 
-      setOrders((await ordersRes.json()) as OrderRow[]);
+      // Un boleto transferido o revendido ya no es de esta persona: no cuenta ni se ofrece aquí.
+      const rows = (await ordersRes.json()) as OrderRow[];
+      setOrders(
+        rows.map((order) => ({
+          ...order,
+          items: order.items?.map((item) => ({
+            ...item,
+            tickets: item.tickets?.filter((ticket) => !ticket.transferred),
+          })),
+        }))
+      );
 
       if (transfersRes.ok) {
         const t = (await transfersRes.json()) as {
@@ -299,6 +333,7 @@ export default function CuentaPage() {
         setTransfers([]);
       }
       setState('ready');
+      setWalletKey((k) => k + 1);
     } catch {
       setState('error');
     }
@@ -314,6 +349,7 @@ export default function CuentaPage() {
     const code = p.get('transfer');
     if (code) {
       setTransferCode(code);
+      setTab('proximos');
       setShowTools(true);
     }
     if (p.get('membresia') === 'activa') {
@@ -344,6 +380,15 @@ export default function CuentaPage() {
   );
 
   const completedOrders = orders.filter((o) => o.status === 'COMPLETED');
+
+  /** Códigos de los boletos que ya salen en mis propias órdenes: la cartera no los repite. */
+  const ownCodes = useMemo(
+    () =>
+      new Set(
+        orders.flatMap((o) => o.items?.flatMap((i) => (i.tickets ?? []).map((t) => t.code)) ?? [])
+      ),
+    [orders]
+  );
 
   const upcoming = useMemo(() => {
     const now = Date.now();
@@ -572,32 +617,17 @@ export default function CuentaPage() {
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
         {toast && (
-          <p className={toast.type === 'ok' ? styles.toastOk : styles.toastErr} role="status">
+          // Flotante: el aviso salía arriba de todo y quien pedía factura o transfería, 1,700 px más abajo, no lo veía.
+          <p
+            className={`${toast.type === 'ok' ? styles.toastOk : styles.toastErr} ${styles.toastFloat}`}
+            role={toast.type === 'ok' ? 'status' : 'alert'}
+          >
             {toast.text}
           </p>
         )}
 
         <header className={styles.hero}>
-          <h1>Mis boletos</h1>
-          {user && (
-            <p className={styles.user}>
-              {user.firstName} {user.lastName} · {user.email}
-            </p>
-          )}
-          <div className={styles.heroActions}>
-            <button
-              type="button"
-              className={styles.toolsToggle}
-              onClick={() => setShowTools((v) => !v)}
-              aria-expanded={showTools}
-              aria-controls="cuenta-tools"
-            >
-              {showTools ? 'Ocultar transferir y factura' : 'Transferir boleto o pedir factura'}
-            </button>
-            <button type="button" className={styles.browse} onClick={logout}>
-              Cerrar sesión
-            </button>
-          </div>
+          <h1>{TAB_TITLE[tab]}</h1>
         </header>
 
         {(state === 'ready' || state === 'loading') && (
@@ -665,7 +695,7 @@ export default function CuentaPage() {
           </section>
         ) : (
           <>
-            {refunds.length > 0 && (
+            {refunds.length > 0 && (tab === 'proximos' || tab === 'pasados') && (
               <section className={styles.refunds} aria-labelledby="refunds-title">
                 <h2 id="refunds-title">
                   Tu dinero de vuelta ({refunds.length}
@@ -718,7 +748,9 @@ export default function CuentaPage() {
 
             {tab === 'membresia' ? (
               <section className={styles.section} aria-labelledby="membership-title">
-                <h2 id="membership-title">Mi membresía</h2>
+                <h2 id="membership-title" className={styles.srOnly}>
+                  Mi membresía
+                </h2>
                 {membership.kind === 'loading' && (
                   <p className={styles.loading} role="status">
                     Cargando tu membresía…
@@ -814,7 +846,9 @@ export default function CuentaPage() {
               </section>
             ) : null}
 
-            {tab === 'proximos' ? (
+            {/* Sin compras propias y con boletos recibidos, esta sección iría vacía y solo sumaría un hueco. */}
+            {tab === 'proximos' &&
+            (state !== 'ready' || upcomingGroups.length > 0 || receivedCount === 0) ? (
               <section className={styles.wallet} aria-labelledby="wallet-title">
                 {/* Ya lo dice la pestaña «Próximos»: el título queda para lectores de pantalla. */}
                 <h2 id="wallet-title" className={styles.srOnly}>
@@ -827,7 +861,7 @@ export default function CuentaPage() {
                   </p>
                 )}
 
-                {state === 'ready' && upcomingGroups.length === 0 && (
+                {state === 'ready' && upcomingGroups.length === 0 && receivedCount === 0 && (
                   <TicketState
                     title="Aún no tienes boletos próximos"
                     action={
@@ -943,13 +977,96 @@ export default function CuentaPage() {
               </section>
             ) : null}
 
+            {state === 'ready' && tab === 'proximos' ? (
+              <ReceivedTickets
+                ownCodes={ownCodes}
+                refreshKey={walletKey}
+                onLoaded={setReceivedCount}
+              />
+            ) : null}
+
+            {state === 'ready' && tab === 'proximos' ? <SaleAlertsSection /> : null}
+
             {state === 'ready' && tab === 'proximos' ? <FollowingSection /> : null}
 
             {tab === 'datos' ? (
               <MyDataSection user={user} onUserChange={(next) => setUser(next)} />
             ) : null}
 
-            <div id="cuenta-tools" className={styles.tools} hidden={!showTools}>
+            {state === 'loading' && tab === 'pasados' ? (
+              <p className={styles.loading} role="status">
+                Cargando tus compras…
+              </p>
+            ) : null}
+            {state === 'ready' && tab === 'pasados' && past.length === 0 ? (
+              <TicketState
+                kind="empty"
+                title="Aún no tienes compras anteriores"
+                body="Aquí verás tus compras pasadas, canceladas o por pagar."
+                action={
+                  <Link href="/" className="bt-action">
+                    Ver cartelera
+                  </Link>
+                }
+              />
+            ) : null}
+            {state === 'ready' && tab === 'pasados' && past.length > 0 && (
+              <section className={styles.section}>
+                <h2>Historial</h2>
+                <ul className={styles.list}>
+                  {past.map((o) => (
+                    <li key={o.publicId}>
+                      <div>
+                        <strong>{o.event.title}</strong>
+                        <span className={styles.status}>
+                          {ORDER_STATUS_LABEL[o.status] ?? o.status}
+                        </span>
+                      </div>
+                      <p>{formatMoney(o.totalAmount, o.currency ?? 'MXN')}</p>
+                      <div className={styles.orderLinks}>
+                        {o.status === 'PENDING' ? (
+                          <Link href={`/orders/${o.publicId}`} className="bt-action">
+                            Completar pago
+                          </Link>
+                        ) : (
+                          <Link href={`/orders/${o.publicId}`}>Ver detalle</Link>
+                        )}
+                        {o.status === 'COMPLETED' && (
+                          <>
+                            <a
+                              href={`${API}/orders/${o.publicId}/tickets.pdf`}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                void downloadTicketsPdf(o.publicId);
+                              }}
+                            >
+                              PDF de boletos
+                            </a>
+                            <ResendTicketButton apiBase={API} publicId={o.publicId} />
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {state === 'ready' && (tab === 'proximos' || tab === 'pasados') ? (
+              <button
+                type="button"
+                className={styles.toolsToggle}
+                onClick={() => setShowTools((v) => !v)}
+                aria-expanded={showTools}
+                aria-controls="cuenta-tools"
+              >
+                {showTools ? 'Ocultar transferir y factura' : 'Transferir boleto o pedir factura'}
+              </button>
+            ) : null}
+            <div
+              id="cuenta-tools"
+              className={styles.tools}
+              hidden={!showTools || (tab !== 'proximos' && tab !== 'pasados')}
+            >
               {transferCode && (
                 <section className={styles.section}>
                   <h2>Aceptar boleto</h2>
@@ -1096,48 +1213,16 @@ export default function CuentaPage() {
               )}
             </div>
 
-            {state === 'ready' && tab === 'pasados' && past.length > 0 && (
-              <section className={styles.section}>
-                <h2>Historial</h2>
-                <ul className={styles.list}>
-                  {past.map((o) => (
-                    <li key={o.publicId}>
-                      <div>
-                        <strong>{o.event.title}</strong>
-                        <span className={styles.status}>
-                          {ORDER_STATUS_LABEL[o.status] ?? o.status}
-                        </span>
-                      </div>
-                      <p>{formatMoney(o.totalAmount, o.currency ?? 'MXN')}</p>
-                      <div className={styles.orderLinks}>
-                        {o.status === 'PENDING' ? (
-                          <Link href={`/orders/${o.publicId}`} className="bt-action">
-                            Completar pago
-                          </Link>
-                        ) : (
-                          <Link href={`/orders/${o.publicId}`}>Ver detalle</Link>
-                        )}
-                        {o.status === 'COMPLETED' && (
-                          <>
-                            <a
-                              href={`${API}/orders/${o.publicId}/tickets.pdf`}
-                              onClick={(event) => {
-                                event.preventDefault();
-                                void downloadTicketsPdf(o.publicId);
-                              }}
-                            >
-                              PDF de boletos
-                            </a>
-                            <ResendTicketButton apiBase={API} publicId={o.publicId} />
-                          </>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {state === 'ready' && tab === 'datos' ? <DeleteAccountSection /> : null}
+            {state === 'ready' && tab === 'datos' ? (
+              <>
+                <section className={styles.section} aria-label="Sesión">
+                  <TicketButton type="button" variant="secondary" onClick={logout}>
+                    Cerrar sesión
+                  </TicketButton>
+                </section>
+                <DeleteAccountSection />
+              </>
+            ) : null}
           </>
         )}
       </main>
