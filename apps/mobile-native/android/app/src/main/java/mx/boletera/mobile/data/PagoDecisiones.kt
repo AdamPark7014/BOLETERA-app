@@ -210,3 +210,13 @@ fun leerValidacionDeCodigo(codigo: String, respuestaOk: Boolean, cuerpo: String?
     return if (valido) ResultadoDeCodigo.Aplicado(codigo.trim().uppercase(Locale.ROOT))
     else ResultadoDeCodigo.NoAplica(motivoDeCodigo(o?.optString("reason")))
 }
+
+/**
+ * El texto de un error listo para enseñarse: con punto final y sin lo que un servidor manda por omisión («Internal Server Error»,
+ * una lista de validaciones). null si no hay error. Para los lugares donde un error del servidor se pinta tal cual.
+ */
+fun fraseSegura(error: String?, queSeIntentaba: String = "completar eso"): String? {
+    val t = error?.trim().orEmpty()
+    if (t.isEmpty()) return null
+    return if (esTextoTecnico(t)) "No pudimos $queSeIntentaba. Inténtalo de nuevo en un momento." else conPunto(t)
+}

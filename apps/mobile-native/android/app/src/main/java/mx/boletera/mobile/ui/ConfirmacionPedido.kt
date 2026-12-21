@@ -88,6 +88,9 @@ internal fun ConfirmacionDePedido(
     /** Para preguntar cómo va el pago al volver del banco (`GET orders/:id/status`) y reintentar la tarjeta. */
     publicId: String? = null,
     accessToken: String? = null,
+    /** Cuándo es el evento (ISO) y dónde: con esto aparece «Añadir al calendario». Sin la fecha el botón no se muestra. */
+    inicioIso: String? = null,
+    lugar: String = "",
 ) {
     val bt = LocalBt.current
     val contexto = LocalContext.current
@@ -177,6 +180,19 @@ internal fun ConfirmacionDePedido(
                         Text(eventTitle, color = bt.text1, style = BtLetra.Headline.estilo)
                         if (eventDetail.isNotBlank()) Text(eventDetail, color = bt.text2, style = BtLetra.Callout.estilo)
                         if (seatSummary.isNotBlank()) Text(seatSummary, color = bt.text2, style = BtLetra.Callout.estilo)
+                        if (!inicioIso.isNullOrBlank() && estado != EstadoDePedido.RECHAZADO && estado != EstadoDePedido.VENCIDO) {
+                            Row(
+                                Modifier.heightIn(min = Alto.Toque).clip(RoundedCornerShape(BtRadio.Pill))
+                                    .clickable(role = Role.Button, onClickLabel = "Añadir $eventTitle al calendario") {
+                                        agregarEventoAlCalendario(contexto, eventTitle, inicioIso, lugar)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Ph.CalendarDots, contentDescription = null, tint = bt.goldText, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(Esp.S))
+                                Text("Añadir al calendario", color = bt.goldText, style = BtLetra.BodyStrong.estilo)
+                            }
+                        }
                         Row(Modifier.padding(top = Esp.S), verticalAlignment = Alignment.CenterVertically) {
                             Text("Total", color = bt.text2, style = BtLetra.Callout.estilo, modifier = Modifier.weight(1f))
                             Text(precio(total), color = bt.text1, style = BtLetra.Figure.estilo)

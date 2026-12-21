@@ -52,6 +52,9 @@ import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.tintaDeEvento
 import org.json.JSONArray
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.data.EstadoDePedido
+import mx.boletera.mobile.data.esTextoTecnico
+import mx.boletera.mobile.data.estadoDePedido
 
 /**
  * Reventa oficial. Ya no es pestaña: se entra desde el boleto («Vender», con ese boleto elegido)
@@ -119,7 +122,12 @@ fun ResaleScreen(
         Column(Modifier.padding(horizontal = Adaptable.Margen)) {
             error?.let {
                 Spacer(Modifier.height(Esp.S))
-                Text(it, color = Marca.Peligro, style = Tipo.Secundario)
+                // Un texto técnico («Internal Server Error») nunca llega a la persona: se cambia por una frase con qué hacer.
+                Text(
+                    if (esTextoTecnico(it)) "No pudimos completar eso. Inténtalo de nuevo en un momento." else it,
+                    color = Marca.Peligro,
+                    style = Tipo.Secundario,
+                )
             }
             aviso?.let {
                 Spacer(Modifier.height(Esp.S))
@@ -127,7 +135,17 @@ fun ResaleScreen(
             }
             lastCheckout?.let {
                 Spacer(Modifier.height(Esp.S))
-                Text("Compra ${it.publicId}: ${it.status}", color = Marca.Exito, style = Tipo.Secundario)
+                Text(
+                    when (estadoDePedido(it.status)) {
+                        EstadoDePedido.PAGADO -> "Listo: compraste este boleto. Ya está en Mis boletos."
+                        EstadoDePedido.RECHAZADO -> "El banco no aceptó el pago. No se hizo ningún cargo."
+                        EstadoDePedido.PENDIENTE, EstadoDePedido.DESCONOCIDO ->
+                            if (it.redirectUrl != null) "Falta terminar el pago en tu banco." else "Tu compra está pendiente de pago."
+                        else -> "Tu compra quedó registrada. Revisa Mis compras."
+                    },
+                    color = Marca.Exito,
+                    style = Tipo.Secundario,
+                )
                 it.redirectUrl?.let { url ->
                     val ctx = LocalContext.current
                     TextButton(onClick = { openCustomTab(ctx, url) }, modifier = Modifier.heightIn(min = Alto.Toque)) {

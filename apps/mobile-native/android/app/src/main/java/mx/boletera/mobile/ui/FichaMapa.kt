@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.data.CatalogEvent
+import mx.boletera.mobile.data.fraseSegura
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.ui.comprador.Adaptable
@@ -549,7 +550,7 @@ private fun HojaMedia(
             Spacer(Modifier.height(Esp.S))
             CampoBT(valor = codigo, onCambio = onCodigo, etiqueta = "Código de preventa")
         }
-        error?.let { Text(it, color = bt.danger, style = BtLetra.Callout.estilo, modifier = Modifier.padding(top = Esp.S)) }
+        fraseSegura(error, "apartar tus lugares")?.let { Text(it, color = bt.danger, style = BtLetra.Callout.estilo, modifier = Modifier.padding(top = Esp.S)) }
       }
 
         Spacer(Modifier.height(Esp.M))

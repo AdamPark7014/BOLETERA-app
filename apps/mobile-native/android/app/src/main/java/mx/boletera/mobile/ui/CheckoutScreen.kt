@@ -38,6 +38,7 @@ import mx.boletera.mobile.data.CreatedOrder
 import mx.boletera.mobile.data.PaymentAction
 import mx.boletera.mobile.data.PaymentConfig
 import mx.boletera.mobile.data.avisoDeFalloDePago
+import mx.boletera.mobile.data.fraseSegura
 import mx.boletera.mobile.data.correoPlausible
 import mx.boletera.mobile.data.puedePagar
 import mx.boletera.mobile.data.toqueRepetido
@@ -96,6 +97,9 @@ fun CheckoutScreen(
     /** Cupón ya validado; quien llama lo guarda, vuelve a cotizar con él y lo manda al crear la orden (`promotionCode`). */
     codigoPromo: String? = null,
     onCodigoPromo: (String?) -> Unit = {},
+    /** Cuándo es el evento (ISO) y el lugar: con ellos la confirmación ofrece «Añadir al calendario». */
+    eventoInicio: String? = null,
+    eventoLugar: String = "",
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
@@ -254,7 +258,7 @@ fun CheckoutScreen(
                 Text(it, color = Marca.Aviso, style = Tipo.Secundario)
             }
             if (avisoTipos == null) {
-                errorCotizacion?.let {
+                fraseSegura(errorCotizacion, "calcular el total")?.let {
                     Spacer(Modifier.height(Esp.Mini))
                     Text(it, color = Marca.Peligro, style = Tipo.Secundario)
                     TextButton(onClick = onRecotizar, modifier = Modifier.heightIn(min = Alto.Toque)) {
@@ -452,6 +456,8 @@ fun CheckoutScreen(
             onVolver = onVolver,
             publicId = lastOrder?.publicId,
             accessToken = lastOrder?.accessToken,
+            inicioIso = eventoInicio,
+            lugar = eventoLugar,
         )
         return
     }

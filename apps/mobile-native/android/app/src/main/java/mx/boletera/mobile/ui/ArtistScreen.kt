@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import mx.boletera.mobile.data.ArtistProfile
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.enlaceSeguro
+import mx.boletera.mobile.data.fraseSegura
 import mx.boletera.mobile.data.TipoSeguido
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.BarraTitulo
@@ -92,7 +93,7 @@ fun ArtistScreen(
             artista == null -> Box(Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.M)) {
                 MensajeEstado(
                     titulo = "No pudimos cargar al artista",
-                    detalle = error ?: "Revisa tu conexión e inténtalo de nuevo.",
+                    detalle = fraseSegura(error, "cargar al artista") ?: "Revisa tu conexión e inténtalo de nuevo.",
                     boton = "Reintentar",
                     onBoton = onReintentar,
                 )
@@ -160,7 +161,7 @@ fun ArtistScreen(
                     }
                 }
                 if (error != null) {
-                    item(key = "error") { Text(error, color = bt.danger, style = BtLetra.Callout.estilo) }
+                    item(key = "error") { Text(fraseSegura(error, "cargar todo").orEmpty(), color = bt.danger, style = BtLetra.Callout.estilo) }
                 }
             }
         }

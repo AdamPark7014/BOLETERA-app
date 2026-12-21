@@ -231,4 +231,13 @@ class PagoDecisionesTest {
         assertFalse(cartQuoteBody("ev1", "o1", 2, emptyMap()).has("promotionCode"))
         assertFalse(cartQuoteBody("ev1", "o1", 2, emptyMap(), "  ").has("promotionCode"))
     }
+
+    @Test
+    fun unErrorTecnicoNuncaSeEnseñaTalCual() {
+        assertNull(fraseSegura(null))
+        assertNull(fraseSegura("  "))
+        assertEquals("Los lugares ya no están.", fraseSegura("Los lugares ya no están"))
+        assertEquals("No pudimos apartar tus lugares. Inténtalo de nuevo en un momento.", fraseSegura("Internal Server Error", "apartar tus lugares"))
+        assertEquals("No pudimos completar eso. Inténtalo de nuevo en un momento.", fraseSegura("""[{"field":"x"}]"""))
+    }
 }

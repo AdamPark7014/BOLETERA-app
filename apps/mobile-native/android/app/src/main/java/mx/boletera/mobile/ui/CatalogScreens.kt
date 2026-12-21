@@ -46,6 +46,7 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.HoldResult
 import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.data.cantidadDeEspera
+import mx.boletera.mobile.data.fraseSegura
 import mx.boletera.mobile.data.eventShareUrl
 import mx.boletera.mobile.data.mapsUrl
 import mx.boletera.mobile.data.ofertaDeEspera
@@ -977,12 +978,19 @@ private fun FilaInfo(
     }
 }
 
-private fun agregarAlCalendario(ctx: Context, event: CatalogEvent) {
-    val inicio = FormatoEquipo.parseInstante(event.startsAt) ?: return
+private fun agregarAlCalendario(ctx: Context, event: CatalogEvent) =
+    agregarEventoAlCalendario(
+        ctx, event.title, event.startsAt,
+        listOfNotNull(event.venueName, event.venueAddress, event.city).joinToString(", "),
+    )
+
+/** Abre «Nuevo evento» del calendario del teléfono con el título, la hora y el lugar. Lo usan la ficha y la confirmación de la compra. */
+internal fun agregarEventoAlCalendario(ctx: Context, titulo: String, inicioIso: String?, lugar: String) {
+    val inicio = FormatoEquipo.parseInstante(inicioIso) ?: return
     val intent = Intent(Intent.ACTION_INSERT).apply {
         data = CalendarContract.Events.CONTENT_URI
-        putExtra(CalendarContract.Events.TITLE, event.title)
-        putExtra(CalendarContract.Events.EVENT_LOCATION, listOfNotNull(event.venueName, event.venueAddress, event.city).joinToString(", "))
+        putExtra(CalendarContract.Events.TITLE, titulo)
+        putExtra(CalendarContract.Events.EVENT_LOCATION, lugar)
         putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, inicio)
         putExtra(CalendarContract.EXTRA_EVENT_END_TIME, inicio + 3 * 60 * 60 * 1000L)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1496,7 +1504,7 @@ private fun BarraCompra(
                     }
                 }
             }
-            error?.let { Text(it, color = Marca.Peligro, style = Tipo.Secundario, modifier = Modifier.padding(bottom = Esp.S)) }
+            fraseSegura(error, "apartar tus lugares")?.let { Text(it, color = Marca.Peligro, style = Tipo.Secundario, modifier = Modifier.padding(bottom = Esp.S)) }
             BotonPrimario(texto, onComprar, Modifier.fillMaxWidth(), enabled = habilitado, cargando = false)
         }
     }
