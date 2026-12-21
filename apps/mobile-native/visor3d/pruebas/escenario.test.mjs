@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -160,4 +160,18 @@ test('convergencia vertical: sin inclinación o desde arriba no toca la proyecci
   assert.ok(correccionDe(40, 0.85) < correccionDe(28, 0.85));
   assert.equal(correccionDe(60, 0.85), 0);
   assert.equal(correccionDe(Number.NaN, 0.85), 0);
+});
+
+test('la bandera realista queda apagada por omisión (la encienden web e iPhone desde su lado)', () => {
+  const main = readFileSync(join(aqui, '../src/main.tsx'), 'utf8');
+  // Estado inicial y lectura de `cargar`: sin `realista` en los datos, el dibujo de siempre.
+  assert.match(main, /\n\s*realista: false,/);
+  assert.match(main, /realista: datos\.realista \?\? false/);
+  // Y el ligero (poca GPU o memoria) siempre cae al dibujo de siempre aunque la app lo pida.
+  assert.match(main, /realista=\{e\.realista && !e\.ligero\}/);
+  const viewer = readFileSync(
+    join(aqui, '../../../../packages/venue-3d/src/Venue3DViewer.tsx'),
+    'utf8'
+  );
+  assert.match(viewer, /realista = false,/);
 });

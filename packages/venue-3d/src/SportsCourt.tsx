@@ -133,7 +133,10 @@ export function SportsCourt({
   animate,
   unit = 1,
   hide,
+  realista = false,
 }: {
+  /** Dibujo realista: la tapa del marcador no se sobreexpone con el reflector de arriba (se leía como un disco crema enorme). */
+  realista?: boolean;
   pose: StagePose;
   quality: RenderQuality;
   animate: boolean;
@@ -264,11 +267,11 @@ export function SportsCourt({
         <mesh position={[0, bh * 0.7, 0]} visible={!hide?.scoreboard}>
           <cylinderGeometry args={[bw * 0.55, bw * 0.55, bh * 0.25, 24]} />
           <meshStandardMaterial
-            color="#111216"
+            color={realista ? '#08090c' : '#111216'}
             emissive="#e8cf98"
-            emissiveIntensity={0.35}
+            emissiveIntensity={realista ? 0.04 : 0.35}
             metalness={0.6}
-            roughness={0.4}
+            roughness={realista ? 0.7 : 0.4}
           />
         </mesh>
         <mesh position={[0, bh * 3, 0]} visible={!hide?.mast && !hide?.scoreboard}>

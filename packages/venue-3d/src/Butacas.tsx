@@ -38,7 +38,14 @@ const deshabilitado = (s: LaidOutSeat) =>
  *  - ocupada: la misma butaca, con el asiento plegado (otra malla) y 45 % menos luz;
  *  - elegida: champaña (y se ilumina aparte).
  */
-function tapizar(c: THREE.Color, base: TapizBase, ocupada: boolean, elegida: boolean, oscura = false) {
+function tapizar(
+  c: THREE.Color,
+  base: TapizBase,
+  ocupada: boolean,
+  elegida: boolean,
+  oscura = false,
+  vivo = false
+) {
   if (elegida) {
     c.set('#f1dba6');
     return;
@@ -49,9 +56,14 @@ function tapizar(c: THREE.Color, base: TapizBase, ocupada: boolean, elegida: boo
   _zona.getHSL(_hsl);
   _zona.setHSL(_hsl.h, _hsl.s * 0.55, Math.min(_hsl.l, 0.5));
   c.lerp(_zona, 0.14);
-  if (oscura) {
-    c.multiplyScalar(0.5);
-    c.lerp(_ciruela, 0.22);
+  if (oscura && vivo) {
+    // Vista general: rojo butaca de teatro, vivo (como en el render), con un velo apenas del tono de la zona.
+    c.set('#b5142d');
+    c.lerp(_zona, 0.08);
+  } else if (oscura) {
+    // Desde un asiento: la butaca de enfrente casi negra; solo su canto recibe luz.
+    c.multiplyScalar(0.3);
+    c.lerp(_ciruela, 0.2);
   }
   if (ocupada) c.multiplyScalar(0.55);
 }
@@ -76,8 +88,8 @@ function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
 {
   float w = max(fwidth(vLP.y), fwidth(vLP.x)) * 1.2;
   float fino = 1.0 - smoothstep(0.02, 0.09, w);
-  float canto = smoothstep(1.02, 1.05, vLP.y) * step(0.6, vLP.y);
-  totalEmissiveRadiance += vec3(0.34, 0.22, 0.38) * canto * fino * 0.45;
+  float canto = smoothstep(1.036, 1.05, vLP.y) * step(0.6, vLP.y);
+  totalEmissiveRadiance += vec3(0.34, 0.22, 0.38) * canto * fino * 0.3;
 }`
       );
   };
@@ -99,6 +111,8 @@ export type ButacasProps = {
   tapiz?: TapizBase;
   /** Dibujo realista de sala a oscuras: tapiz oscuro (ciruela), tejido marcado y solo el canto de arriba del respaldo iluminado. */
   oscura?: boolean;
+  /** Con `oscura`: en la vista general el tapiz es rojo vivo; desde un asiento (sin esto) es casi negro. */
+  vivo?: boolean;
   quality: 'low' | 'medium' | 'high';
   /** Estático: calcula una vez el detalle (para capturas y pruebas). */
   congelar?: boolean;
@@ -149,6 +163,7 @@ export function Butacas({
   look,
   tapiz = 'vino',
   oscura = false,
+  vivo = false,
   quality,
   congelar = false,
 }: ButacasProps) {
@@ -186,14 +201,34 @@ export function Butacas({
       const c = seatInstanceColor(s, selectedIds.has(s.id), heatBySeat?.get(s.id), look, dim);
       if (heatBySeat?.get(s.id) || dim > 0) {
         // Capas de datos y enfoque: se respeta el color pedido, solo que como tapiz (sin brillo de pintura).
-        if (!selectedIds.has(s.id)) c.multiplyScalar(0.8);
-      } else tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura);
+        if (!selectedIds.has(s.id)) {
+          if (oscura) {
+            // Sala a oscuras: la luz se come el color de la capa (Precio, Ocupación, Vista) y se leía como lodo. Se sube el brillo y la
+            // viveza para que cada zona se distinga igual que en el dibujo de siempre.
+            c.getHSL(_hsl);
+            c.setHSL(_hsl.h, Math.min(1, _hsl.s * 1.3), Math.min(0.72, _hsl.l * 1.55 + 0.06));
+          } else c.multiplyScalar(0.8);
+        }
+      } else tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura, vivo);
       arr[i * 3] = c.r;
       arr[i * 3 + 1] = c.g;
       arr[i * 3 + 2] = c.b;
     }
     return arr;
-  }, [real, n, selectedIds, heatBySeat, focusIds, dimAmount, tapiz, oscura, look?.taken, look?.selected, look?.dimTo]);
+  }, [
+    real,
+    n,
+    selectedIds,
+    heatBySeat,
+    focusIds,
+    dimAmount,
+    tapiz,
+    oscura,
+    vivo,
+    look?.taken,
+    look?.selected,
+    look?.dimTo,
+  ]);
 
   // Materiales.
   const recursos = useMemo(() => {

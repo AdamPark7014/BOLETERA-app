@@ -15,6 +15,8 @@ interface Punto {
   /** Más butacas = más prioridad al repartir el lugar. */
   peso: number;
   color: string;
+  /** Es el letrero del escenario (o de la cancha). */
+  esc?: boolean;
 }
 
 /** «Gradería 1er nivel · 103» → grupo «1er nivel»; sección «103». */
@@ -34,11 +36,17 @@ export function EtiquetasHtml({
   seats,
   distanciaRef,
   escenario,
+  textoEscenario = 'Escenario',
+  protegido,
 }: {
   seats: LaidOutSeat[];
   /** Distancia de la cámara a la vista general: sirve para decidir qué nivel de letrero toca. */
   distanciaRef: number;
   escenario?: { x: number; y: number; z: number } | null;
+  /** Lo que dice el letrero fijo: «Escenario», o «Cancha» en un partido. */
+  textoEscenario?: string;
+  /** Puntos del mundo que encierran el escenario (o la cancha): ningún otro letrero se pone encima de lo que ocupan en pantalla. */
+  protegido?: ReadonlyArray<{ x: number; y: number; z: number }> | null;
 }) {
   const { gl } = useThree();
   // El escenario llega como objeto nuevo en cada render: se fija por valores para no rehacer los letreros (y su aparición).
@@ -120,11 +128,24 @@ export function EtiquetasHtml({
     const lista: HTMLDivElement[] = [];
     const todos: Punto[] = [
       ...puntos,
-      ...(escFijo ? [{ texto: 'Escenario', nivel: 'grupo' as const, x: escFijo.x, y: escFijo.y, z: escFijo.z, peso: 1e9, color: '#f3dfae' }] : []),
+      ...(escFijo
+        ? [
+            {
+              texto: textoEscenario,
+              esc: true,
+              nivel: 'grupo' as const,
+              x: escFijo.x,
+              y: escFijo.y,
+              z: escFijo.z,
+              peso: 1e9,
+              color: '#f3dfae',
+            },
+          ]
+        : []),
     ];
     for (const p of todos) {
       const el = document.createElement('div');
-      const esc = p.texto === 'Escenario';
+      const esc = p.esc === true;
       el.textContent = p.texto;
       el.style.cssText = [
         'position:absolute;left:0;top:0;will-change:transform;white-space:nowrap;opacity:0;',
@@ -152,7 +173,7 @@ export function EtiquetasHtml({
       capa.current = null;
       nodos.current = [];
     };
-  }, [gl, puntos, escFijo]);
+  }, [gl, puntos, escFijo, textoEscenario]);
 
   const _v = useMemo(() => new THREE.Vector3(), []);
   const colocados = useRef<number[]>([]);
@@ -165,7 +186,20 @@ export function EtiquetasHtml({
     const fase = rel > 0.62 ? 'lejos' : rel > 0.3 ? 'medio' : 'cerca';
     const todos: Punto[] = [
       ...puntos,
-      ...(escFijo ? [{ texto: 'Escenario', nivel: 'grupo' as const, x: escFijo.x, y: escFijo.y, z: escFijo.z, peso: 1e9, color: '' }] : []),
+      ...(escFijo
+        ? [
+            {
+              texto: textoEscenario,
+              esc: true,
+              nivel: 'grupo' as const,
+              x: escFijo.x,
+              y: escFijo.y,
+              z: escFijo.z,
+              peso: 1e9,
+              color: '',
+            },
+          ]
+        : []),
     ];
     // El escenario va primero en prioridad.
     const orden = todos.map((_, i) => i).sort((a, b) => todos[b]!.peso - todos[a]!.peso);
@@ -177,21 +211,56 @@ export function EtiquetasHtml({
       const p = todos[i]!;
       const el = lista[i];
       if (!el) continue;
-      const esc = p.texto === 'Escenario';
-      let visible =
-        esc ? fase !== 'cerca' : p.nivel === 'grupo' ? fase === 'lejos' : fase === 'medio';
+      const esc = p.esc === true;
+      let visible = esc
+        ? fase !== 'cerca'
+        : p.nivel === 'grupo'
+          ? fase === 'lejos'
+          : fase === 'medio';
       if (visible) {
         _v.set(p.x, p.y, p.z).project(camera);
         if (_v.z > 1) visible = false;
         else {
-          const cx = (_v.x * 0.5 + 0.5) * size.width;
-          const cy = (-_v.y * 0.5 + 0.5) * size.height;
+          let cx = (_v.x * 0.5 + 0.5) * size.width;
+          let cy = (-_v.y * 0.5 + 0.5) * size.height;
           const w = el.offsetWidth || 60;
           const h = 20;
+          // Lo que ocupa el escenario (o la cancha) en pantalla: el letrero se pone arriba de eso, nunca encima.
+          let caja: [number, number, number, number] | null = null;
+          if (esc && protegido && protegido.length > 0) {
+            let x0 = Infinity;
+            let x1 = -Infinity;
+            let y0 = Infinity;
+            let y1 = -Infinity;
+            for (const q of protegido) {
+              _v.set(q.x, q.y, q.z).project(camera);
+              const px = (_v.x * 0.5 + 0.5) * size.width;
+              const py = (-_v.y * 0.5 + 0.5) * size.height;
+              x0 = Math.min(x0, px);
+              x1 = Math.max(x1, px);
+              y0 = Math.min(y0, py);
+              y1 = Math.max(y1, py);
+            }
+            if (x1 > x0 && y1 > y0) {
+              caja = [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0];
+              cx = caja[0];
+              cy = y0 - h / 2 - 8;
+              if (cy - h / 2 < 10) cy = y1 + h / 2 + 8;
+            }
+          }
           // El letrero entero tiene que caber en el cuadro (con margen): el que se cortaría en el borde se oculta.
-          if (cx - w / 2 < 10 || cx + w / 2 > size.width - 10 || cy - h / 2 < 10 || cy + h / 2 > size.height - 10) visible = false;
+          if (
+            cx - w / 2 < 10 ||
+            cx + w / 2 > size.width - 10 ||
+            cy - h / 2 < 10 ||
+            cy + h / 2 > size.height - 10
+          )
+            visible = false;
           for (let k = 0; k < colocado.length; k += 4) {
-            if (Math.abs(cx - colocado[k]!) < (w + colocado[k + 2]!) / 2 + 6 && Math.abs(cy - colocado[k + 1]!) < (h + colocado[k + 3]!) / 2 + 4) {
+            if (
+              Math.abs(cx - colocado[k]!) < (w + colocado[k + 2]!) / 2 + 6 &&
+              Math.abs(cy - colocado[k + 1]!) < (h + colocado[k + 3]!) / 2 + 4
+            ) {
               visible = false;
               break;
             }
@@ -203,6 +272,7 @@ export function EtiquetasHtml({
           }
           if (visible) {
             colocado.push(cx, cy, w, h);
+            if (caja) colocado.push(caja[0], caja[1], caja[2], caja[3]);
             el.style.transform = `translate(${Math.round(cx - w / 2)}px,${Math.round(cy - h / 2)}px)`;
           }
         }

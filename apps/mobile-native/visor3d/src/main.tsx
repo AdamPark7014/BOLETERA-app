@@ -548,6 +548,7 @@ function useVigilante(generacion: number, hayDatos: boolean): void {
     let fase: 'lienzo' | 'calentando' | 'midiendo' = 'lienzo';
     let cuadros = 0;
     let t0 = 0;
+    let rondas = 0;
     const limite = performance.now() + 15000;
     const paso = (t: number) => {
       if (!vivo) return;
@@ -568,7 +569,7 @@ function useVigilante(generacion: number, hayDatos: boolean): void {
           cuadros = 0;
           t0 = t;
         }
-      } else {
+      } else if (t >= t0) {
         cuadros += 1;
         if (document.visibilityState !== 'visible') {
           // En segundo plano los cuadros se frenan solos: eso no es un teléfono lento.
@@ -581,6 +582,15 @@ function useVigilante(generacion: number, hayDatos: boolean): void {
           if (fps < 24 && menor) {
             poner({ calidad: menor });
             emitir({ tipo: 'calidad', calidad: menor, motivo: 'automatica' });
+            // El dibujo realista es más pesado: un solo nivel menos puede no bastar. Se vuelve a medir (con un respiro para que la
+            // escena se acomode) y, si aún no da los cuadros, baja otro nivel; al final, el dibujo de siempre.
+            rondas += 1;
+            if (rondas < 4) {
+              t0 = t + 1200;
+              cuadros = 0;
+              requestAnimationFrame(paso);
+            }
+            return;
           } else if (fps < 24 && !estado.ligero) {
             pasarALigero(`${Math.round(fps)} cuadros/s con la calidad más baja`);
           }
@@ -803,6 +813,12 @@ function armarPlazos(): void {
   const dibujosAntes = dibujosHechos();
   plazoRearmar = window.setTimeout(() => {
     if (!recuperandoContexto || !visible()) return;
+    // Con el dibujo realista (el más pesado) la pérdida de contexto casi siempre es falta de memoria gráfica: no se vuelve a armar lo
+    // mismo con un nivel menos, se cae directo al dibujo de siempre, que sí cabe.
+    if (!perdidoEnSegundoPlano && estado.realista && !estado.ligero) {
+      pasarALigero('contexto perdido con el dibujo realista: se vuelve al de siempre');
+      return;
+    }
     // Un teléfono sin memoria baja de calidad; uno que solo tuvo la página oculta, no.
     const menor = perdidoEnSegundoPlano ? null : SIGUIENTE_MAS_BAJA[estado.calidad];
     poner({ generacion: estado.generacion + 1, ...(menor ? { calidad: menor } : {}) });

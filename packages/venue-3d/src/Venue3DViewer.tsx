@@ -671,7 +671,9 @@ function overviewFrame(
   realista = false,
   sala?: { w: number; d: number; y: number; h: number; metro: number; alto?: number },
   /** Lo más alto del escenario (armadura de luces), para que no quede cortado en recintos chicos. */
-  cima?: { x: number; y: number; z: number }
+  cima?: { x: number; y: number; z: number },
+  /** Arena: la cámara se acerca hasta llenar el ancho y mira más de frente; en un concierto apunta hacia el escenario. */
+  arena?: { concierto: boolean; escenario: { x: number; z: number; ancho: number } }
 ) {
   const audienceZ = seats.length ? seats.reduce((sum, seat) => sum + seat.pz, 0) / seats.length : 0;
   const side = stageZ - audienceZ > b.rz * 0.25 ? -1 : 1;
@@ -679,7 +681,11 @@ function overviewFrame(
   if (realista && sala && Math.abs(stageZ - audienceZ) > b.rz * 0.25)
     return salaFrame(b, aspect, stageZ, -side, sala);
   if (phone && aspect < 0.9)
-    return { ...phoneOverviewFrame(b, aspect, side, realista, cima), fov: 40, adentro: false };
+    return {
+      ...phoneOverviewFrame(b, aspect, side, realista, cima, arena),
+      fov: 40,
+      adentro: false,
+    };
   // En un cuadro angosto (teléfono) se aleja lo justo para que no se corten las alas del recinto.
   const narrow = Math.min(2.2, Math.max(1, 1.5 / Math.max(0.4, aspect)));
   const reach = Math.max(b.rx * 1.02, b.rz * 1.15, 4) * narrow;
@@ -774,9 +780,10 @@ function phoneOverviewFrame(
   aspect: number,
   side: number,
   realista = false,
-  cima?: { x: number; y: number; z: number }
+  cima?: { x: number; y: number; z: number },
+  arena?: { concierto: boolean; escenario: { x: number; z: number; ancho: number } }
 ) {
-  if (realista) return phoneOverviewFrameRealista(b, aspect, side, cima);
+  if (realista) return phoneOverviewFrameRealista(b, aspect, side, cima, arena);
   const ELEV = PHONE_ELEVATION;
   const FILL = PHONE_FILL;
   const LIFT = PHONE_LIFT;
@@ -804,22 +811,46 @@ function phoneOverviewFrameRealista(
   b: VenueBounds,
   aspect: number,
   side: number,
-  cima?: { x: number; y: number; z: number }
+  cima?: { x: number; y: number; z: number },
+  arena?: { concierto: boolean; escenario: { x: number; z: number; ancho: number } }
 ) {
   // Escenario arriba y de frente: cámara de tres cuartos desde atrás y arriba. Llena por altura (≈ 56 % del cuadro); lo que
   // sobra de ancho se recorta en las alas y se recorre con el dedo.
-  const ELEV = (40 * Math.PI) / 180;
+  const ELEV = ((arena ? (arena.concierto ? 36 : 34) : 40) * Math.PI) / 180;
   const tanV = Math.tan(PHONE_FOV_V / 2);
   const tanH = tanV * Math.max(0.3, aspect);
   const dAncho = b.rx / tanH;
   const dAlto = (2 * b.rz * Math.sin(ELEV) + b.top * Math.cos(ELEV)) / (2 * tanV * 0.56);
   let distance = Math.max(Math.min(dAncho, Math.max(dAlto, dAncho * 0.5)), b.top * 3, 6);
   const baseY = b.top * 0.2;
-  const target: [number, number, number] = [b.cx, baseY, b.cz];
+  // Arena: la cámara se acerca hasta llenar el ancho del cuadro (las alas del aro se recortan) y mira más de frente. En un partido el
+  // aro entero es la vista; en un concierto el escenario con su muro de video tiene que quedar grande: se acerca hasta que ocupe ~72 %
+  // del ancho y el punto de mira se corre hacia él, con la pista debajo.
+  let mx = b.cx;
+  let mz = b.cz;
+  if (arena) {
+    if (!arena.concierto) distance = Math.max(dAncho * 0.5, b.top * 3, 6);
+    else {
+      const k = 0.3;
+      mx = b.cx + (arena.escenario.x - b.cx) * k;
+      mz = b.cz + (arena.escenario.z - b.cz) * k;
+      const dts = Math.hypot(arena.escenario.x - mx, arena.escenario.z - mz);
+      let d = Math.max(b.top * 3, 6);
+      for (let it = 0; it < 120; it++) {
+        const horiz = d * Math.cos(ELEV) + dts;
+        const vert = d * Math.sin(ELEV) + baseY;
+        const ds = Math.hypot(horiz, vert);
+        if (arena.escenario.ancho / (2 * ds * tanH) <= 0.62) break;
+        d *= 1.03;
+      }
+      distance = Math.min(d, dAncho * 1.1);
+    }
+  }
+  const target: [number, number, number] = [mx, baseY, mz];
   const poner = (dist: number): [number, number, number] => [
-    b.cx,
+    mx,
     baseY + Math.max(MIN_CAM_Y, dist * Math.sin(ELEV)),
-    b.cz + side * dist * Math.cos(ELEV),
+    mz + side * dist * Math.cos(ELEV),
   ];
   let eye = poner(distance);
   // La cima del escenario (pantalla y armadura de luces) tiene que caber en el cuadro: en un recinto chico quedaba cortada arriba.
@@ -1277,6 +1308,30 @@ function Scene({
       realista && stagePose ? pantallaMundo(stagePose, stageZ, metro, tipoRecinto) : undefined,
     [realista, stagePose, stageZ, metro, tipoRecinto]
   );
+  // Lo que el escenario (o la cancha) ocupa en el mundo: ningún letrero se pone encima.
+  const zonaEscenario = useMemo(() => {
+    if (!realista || !stagePose) return null;
+    const rot = stagePose.rotation ?? 0;
+    const hw = stagePose.width / 2;
+    const hd = stagePose.depth / 2;
+    const base = stagePose.y + (stagePose.height ?? 0.2);
+    const alturas =
+      stageKind === 'field'
+        ? [base, base + 12 * metro]
+        : !pantallaEnMundo
+          ? [base]
+          : [base, pantallaEnMundo.arriba];
+    const out: { x: number; y: number; z: number }[] = [];
+    for (const y of alturas)
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          out.push({
+            x: stagePose.x + Math.cos(rot) * sx * hw + Math.sin(rot) * sz * hd,
+            y,
+            z: stagePose.z - Math.sin(rot) * sx * hw + Math.cos(rot) * sz * hd,
+          });
+    return out;
+  }, [realista, stagePose, stageKind, pantallaEnMundo, metro]);
   const canvasAspect = Math.round((viewport.width / Math.max(1, viewport.height)) * 10) / 10 || 1.6;
   const overview = useMemo(
     () =>
@@ -1301,8 +1356,18 @@ function Scene({
               alto: pantallaEnMundo?.arriba,
             }
           : undefined,
-        pantallaEnMundo
+        pantallaEnMundo && stageKind !== 'field'
           ? { x: pantallaEnMundo.x, y: pantallaEnMundo.arriba, z: pantallaEnMundo.z }
+          : undefined,
+        tipoRecinto === 'arena' && stagePose
+          ? {
+              concierto: stageKind !== 'field',
+              escenario: {
+                x: stagePose.x,
+                z: stagePose.z,
+                ancho: pantallaEnMundo?.ancho ?? stagePose.width,
+              },
+            }
           : undefined
       ),
     [
@@ -1499,6 +1564,22 @@ function Scene({
         : vendidas,
     [vendidas, ambiente, fromSeat, selectedIds, commandPose, cameraShot, focusIds]
   );
+  // La pista (admisión general) también se ve con gente en la portada de un concierto, aunque aún no haya ventas: de adorno, en la misma
+  // vista general sin nada elegido (figuras de pocos triángulos).
+  const pistaDeAdorno =
+    realista &&
+    ambiente.length > 0 &&
+    !fromSeat &&
+    selectedIds.size === 0 &&
+    !commandPose &&
+    !cameraShot &&
+    !focusIds &&
+    stageKind !== 'field';
+  const gaZonesVistas = useMemo(() => {
+    if (!pistaDeAdorno || !gaZones || gaZones.length === 0) return gaZones;
+    const k = Math.min(1, Math.max(0, publicoAmbiente)) * 0.9;
+    return gaZones.map((z) => ({ ...z, sold: Math.max(z.sold, Math.round(z.capacity * k)) }));
+  }, [pistaDeAdorno, gaZones, publicoAmbiente]);
   // Realista: la luz de la sala la dan el resplandor del escenario y el entorno; las luces generales solo rellenan.
   // La vista general (portada) lleva un poco más de luz de sala que la sentada: el render de Blender se lee mejor así.
   const kSala = fromSeat ? 1 : 1.55;
@@ -1568,13 +1649,14 @@ function Scene({
           color={stageKind === 'field' ? '#fff6e6' : '#ffe6c8'}
           colorB={stageKind === 'field' ? '#e3ecff' : '#8a97ff'}
           radio={Math.max(bounds0.rx, bounds0.rz) * (stageKind === 'field' ? 2.0 : 0.95)}
-          intensidad={stageKind === 'field' ? 0.6 : 0.8}
-          sala={luminancia(theme.background) < 0.3 ? (stageKind === 'field' ? 0.5 : 0.5) : 0}
+          intensidad={tipoRecinto === 'arena' ? 1.0 : stageKind === 'field' ? 0.6 : 0.8}
+          sala={luminancia(theme.background) < 0.3 ? (tipoRecinto === 'arena' ? 1.35 : 0.5) : 0}
           animar={animate}
         />
       ) : null}
       <VenueArchitecture
         realista={realista}
+        arena={tipoRecinto === 'arena'}
         metro={metro}
         seats={venueSeats}
         stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
@@ -1593,6 +1675,7 @@ function Scene({
           animate={animate}
           unit={(seatSize ?? 0.3) / 0.3}
           hide={hide}
+          realista={realista}
         />
       ) : realista ? (
         <EscenarioSala
@@ -1646,13 +1729,16 @@ function Scene({
             }}
             tapiz={stageKind === 'field' ? 'azul' : 'vino'}
             oscura={realista && stageKind !== 'field'}
+            vivo={!fromSeat}
             quality={quality}
           />
           <Publico
             butacas={publicoVisible}
             m={metro}
             borroso={fromSeat}
-            sala={luminancia(theme.background) < 0.3 ? 0.62 : 0.95}
+            sala={
+              luminancia(theme.background) < 0.3 ? (tipoRecinto === 'arena' ? 1.3 : 0.62) : 0.95
+            }
             contorno={stageKind === 'field' ? '#fff3dc' : '#4dadff'}
             animar={animate}
           />
@@ -1684,21 +1770,49 @@ function Scene({
             distanciaRef={overview.adentro ? overview.eye[1] / 0.75 : overview.distance}
             escenario={
               stagePose && !overview.adentro
-                ? { x: stagePose.x, y: (stagePose.height ?? 0.2) + 0.5 * metro, z: stagePose.z }
+                ? {
+                    x: stagePose.x,
+                    // El letrero flota sobre el escenario (sobre su armadura) o sobre la cancha, no encima de lo que se quiere ver.
+                    y:
+                      stageKind === 'field'
+                        ? stagePose.y + (stagePose.height ?? 0.2) + 14 * metro
+                        : pantallaEnMundo
+                          ? pantallaEnMundo.arriba + 1.4 * metro
+                          : (stagePose.height ?? 0.2) + 0.5 * metro,
+                    z: stagePose.z,
+                  }
                 : null
             }
+            textoEscenario={stageKind === 'field' ? 'Cancha' : 'Escenario'}
+            protegido={zonaEscenario}
           />
         ) : (
           <SectionNameLabels seats={seats} seatSize={seatSize} />
         )
       ) : null}
-      {gaZones && gaZones.length > 0 && toWorld ? (
+      {gaZonesVistas && gaZonesVistas.length > 0 && toWorld ? (
         <StandingCrowd
-          zones={gaZones}
+          zones={gaZonesVistas}
           toWorld={toWorld}
           unit={(seatSize ?? 0.3) / 0.3}
           stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
-          maxPeople={ligero ? 600 : quality === 'low' ? 1500 : quality === 'medium' ? 4000 : 6000}
+          maxPeople={
+            pistaDeAdorno
+              ? ligero
+                ? 600
+                : quality === 'low'
+                  ? 900
+                  : 2000
+              : ligero
+                ? 600
+                : quality === 'low'
+                  ? 1500
+                  : quality === 'medium'
+                    ? 4000
+                    : 6000
+          }
+          ambiente={pistaDeAdorno}
+          realista={realista}
           occupancyColor={occupancyMode ? occupancyColor : undefined}
           phones={concertMood}
           onPickZone={onPickGaZone}

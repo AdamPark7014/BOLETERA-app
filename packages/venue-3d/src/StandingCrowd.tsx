@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PhoneLights, pickPhones } from './PhoneLights';
 import { personColors } from './InstancedSeats';
+import { conResplandor } from './materiales';
 
 /**
  * Público de pie en una zona de admisión general (pista, «GA»): no hay butacas que pintar, así
@@ -55,6 +56,41 @@ function headGeometry() {
   return standingHead;
 }
 
+let ligeroBody: THREE.BufferGeometry | null = null;
+let ligeroHead: THREE.BufferGeometry | null = null;
+
+/** Persona de adorno de lejos (pista llena en la portada): ~40 triángulos, no los ~300 de la de cerca. */
+function cuerpoLigero() {
+  if (ligeroBody) return ligeroBody;
+  // Tronco que se afina hacia la cintura y hombros anchos encima: de lejos y desde arriba se lee gente, no estacas.
+  const tronco = new THREE.CylinderGeometry(0.1, 0.075, 0.42, 6, 1, true);
+  tronco.translate(0, 0.21, 0);
+  const hombros = new THREE.CylinderGeometry(0.135, 0.12, 0.1, 6, 1, false);
+  hombros.translate(0, 0.46, 0);
+  ligeroBody = mergeGeometries([tronco.toNonIndexed(), hombros.toNonIndexed()])!;
+  return ligeroBody;
+}
+
+function cabezaLigera() {
+  if (ligeroHead) return ligeroHead;
+  ligeroHead = new THREE.OctahedronGeometry(0.085, 0);
+  ligeroHead.translate(0, 0.62, 0);
+  return ligeroHead;
+}
+
+/** Ropa y piel variadas para la gente de adorno de la pista (de lejos, un mar de colores y no de estacas grises). */
+function ropaDeAdorno(r: number, ropa: THREE.Color, piel: THREE.Color) {
+  const t = (r >>> 2) % 12;
+  const u = ((r >>> 9) % 100) / 100;
+  // Ropa de concierto: mucho negro y azul marino, algo de mezclilla y blanco, y de vez en cuando un color (nada de pasteles).
+  if (t < 4) ropa.setHSL(0.62, 0.15, 0.03 + u * 0.04);
+  else if (t < 7) ropa.setHSL(0.62, 0.4, 0.09 + u * 0.08);
+  else if (t === 7) ropa.setHSL(0.1, 0.08, 0.34 + u * 0.22);
+  else if (t < 10) ropa.setHSL(0.58, 0.35, 0.16 + u * 0.08);
+  else ropa.setHSL(u, 0.5, 0.17 + u * 0.08);
+  piel.setHSL(0.06 + u * 0.03, 0.38, 0.14 + ((r >>> 17) % 30) / 100);
+}
+
 function inside(x: number, y: number, pts: [number, number][]) {
   let hit = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -88,6 +124,8 @@ export function StandingCrowd({
   occupancyColor,
   onPickZone,
   phones = false,
+  ambiente = false,
+  realista = false,
 }: {
   /** Tocar el piso de la zona la elige para comprar por cantidad. */
   onPickZone?: (zone: GaZone3D) => void;
@@ -102,9 +140,21 @@ export function StandingCrowd({
   occupancyColor?: (ratio: number) => string;
   /** Teléfonos encendidos entre la gente de pie. */
   phones?: boolean;
+  /** Gente de adorno (pista llena de lejos): figuras de pocos triángulos. */
+  ambiente?: boolean;
+  /** Dibujo realista: piso y gente reciben el resplandor del escenario. */
+  realista?: boolean;
 }) {
-  const body = useMemo(() => bodyGeometry(), []);
-  const head = useMemo(() => headGeometry(), []);
+  const body = useMemo(() => (ambiente ? cuerpoLigero() : bodyGeometry()), [ambiente]);
+  const head = useMemo(() => (ambiente ? cabezaLigera() : headGeometry()), [ambiente]);
+  const matCuerpo = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
+    return realista ? conResplandor(m, { resplandor: 1.1 }) : m;
+  }, [realista]);
+  const matCabeza = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
+    return realista ? conResplandor(m, { resplandor: 1.1 }) : m;
+  }, [realista]);
   const bodyMesh = useRef<THREE.InstancedMesh>(null);
   const headMesh = useRef<THREE.InstancedMesh>(null);
 
@@ -138,7 +188,13 @@ export function StandingCrowd({
         if (!inside(x, y, zone.points)) continue;
         const wx = (x - toWorld.cx) * toWorld.scale;
         const wz = (y - toWorld.cy) * toWorld.scale;
-        candidates.push({ x, y, d: Math.hypot(wx - stage.x, wz - stage.z) + rand() * 2.5 });
+        candidates.push({
+          x,
+          y,
+          d: ambiente
+            ? Math.hypot(wx - stage.x, wz - stage.z) * (0.55 + rand() * 0.9)
+            : Math.hypot(wx - stage.x, wz - stage.z) + rand() * 2.5,
+        });
       }
       candidates.sort((a, b) => a.d - b.d);
       for (const c of candidates.slice(0, want)) {
@@ -155,9 +211,10 @@ export function StandingCrowd({
       }
     }
     return out;
-  }, [zones, toWorld, stage.x, stage.z, maxPeople]);
+  }, [zones, toWorld, stage.x, stage.z, maxPeople, ambiente]);
 
   useLayoutEffect(() => {
+    const k = unit * (ambiente ? 1.25 : 1);
     const b = bodyMesh.current;
     const h = headMesh.current;
     if (!b || !h) return;
@@ -167,11 +224,12 @@ export function StandingCrowd({
       const p = people[i]!;
       _dummy.position.set(p.x, 0.02, p.z);
       _dummy.rotation.set(0, p.rot, 0);
-      _dummy.scale.set(unit, unit * p.tall, unit);
+      _dummy.scale.set(k, k * p.tall, k);
       _dummy.updateMatrix();
       b.setMatrixAt(i, _dummy.matrix);
       h.setMatrixAt(i, _dummy.matrix);
-      personColors(p.zone, p.r, _color, _head);
+      if (ambiente) ropaDeAdorno(p.r, _color, _head);
+      else personColors(p.zone, p.r, _color, _head);
       b.setColorAt(i, _color);
       h.setColorAt(i, _head);
     }
@@ -179,7 +237,7 @@ export function StandingCrowd({
     h.instanceMatrix.needsUpdate = true;
     if (b.instanceColor) b.instanceColor.needsUpdate = true;
     if (h.instanceColor) h.instanceColor.needsUpdate = true;
-  }, [people, unit]);
+  }, [people, unit, ambiente]);
 
   const phonePoints = useMemo(
     () =>
@@ -212,20 +270,29 @@ export function StandingCrowd({
           // El plano XY de la forma se acuesta sobre el piso (XZ).
           geo.rotateX(Math.PI / 2);
           const ratio = z.capacity > 0 ? z.sold / z.capacity : 0;
+          const color = occupancyColor
+            ? occupancyColor(ratio)
+            : _floor
+                .set(z.color ?? '#8a6a3d')
+                // Piso de pista real: concreto oscuro bajo la gente; el tono de la zona apenas se insinúa.
+                .lerp(new THREE.Color(realista ? '#262330' : '#0e0d0f'), realista ? 0.9 : 0.9)
+                .getStyle();
+          const m = new THREE.MeshStandardMaterial({
+            color,
+            roughness: 0.85,
+            metalness: 0.05,
+            side: THREE.DoubleSide,
+            transparent: Boolean(occupancyColor),
+            opacity: occupancyColor ? 0.85 : 1,
+          });
           return {
             id: z.id,
             zone: z,
             geo,
-            color: occupancyColor
-              ? occupancyColor(ratio)
-              : _floor
-                  .set(z.color ?? '#8a6a3d')
-                  // Piso de pista real: concreto oscuro bajo la gente; el tono de la zona apenas se insinúa.
-                  .lerp(new THREE.Color('#0e0d0f'), 0.9)
-                  .getStyle(),
+            mat: realista ? conResplandor(m, { resplandor: 1.8 }) : m,
           };
         }),
-    [zones, toWorld, occupancyColor]
+    [zones, toWorld, occupancyColor, realista]
   );
 
   const cap = Math.max(1, people.length);
@@ -260,14 +327,7 @@ export function StandingCrowd({
               : undefined
           }
         >
-          <meshStandardMaterial
-            color={f.color}
-            roughness={0.85}
-            metalness={0.05}
-            side={THREE.DoubleSide}
-            transparent={Boolean(occupancyColor)}
-            opacity={occupancyColor ? 0.85 : 1}
-          />
+          <primitive object={f.mat} attach="material" />
         </mesh>
       ))}
       <instancedMesh
@@ -277,10 +337,10 @@ export function StandingCrowd({
         receiveShadow
         frustumCulled={false}
       >
-        <meshStandardMaterial roughness={0.9} metalness={0} />
+        <primitive object={matCuerpo} attach="material" />
       </instancedMesh>
       <instancedMesh ref={headMesh} args={[head, undefined, cap]} frustumCulled={false}>
-        <meshStandardMaterial roughness={0.7} metalness={0} />
+        <primitive object={matCabeza} attach="material" />
       </instancedMesh>
       <PhoneLights points={phonePoints} size={0.045 * unit} />
     </group>

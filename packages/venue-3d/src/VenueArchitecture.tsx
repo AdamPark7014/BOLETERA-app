@@ -245,7 +245,10 @@ function RoofRig({
   const techoReal = useMemo(
     () =>
       realista
-        ? conResplandor(new THREE.MeshStandardMaterial({ color: '#150f0b', roughness: 0.92, metalness: 0 }), { resplandor: 1.8 })
+        ? conResplandor(
+            new THREE.MeshStandardMaterial({ color: '#150f0b', roughness: 0.92, metalness: 0 }),
+            { resplandor: 1.8 }
+          )
         : null,
     [realista]
   );
@@ -277,41 +280,61 @@ function RoofRig({
   // Desde arriba (vista de maqueta) el techo se quita para ver el recinto completo.
   useFrame(({ camera }) => {
     if (group.current) group.current.visible = !realista && camera.position.y < roofY - 0.2;
+    // Los plafones cuelgan del techo: desde arriba (arena vista en perspectiva) flotarían como rayas negras sobre la cancha.
+    if (plafonMalla.current) plafonMalla.current.visible = camera.position.y < roofY - 0.2;
   });
 
   return (
     <>
-    {/* Techo: solo se ve desde adentro (su cara mira hacia abajo), así que desde arriba no tapa la sala ni aparece de golpe al bajar. */}
-    <mesh position={[b.cx, roofY, b.cz]} rotation={[Math.PI / 2, 0, 0]} scale={[b.rx, b.rz, 1]} visible={realista}>
-      <circleGeometry args={[1, 64]} />
-      {techoReal ? (
-        <primitive object={techoReal} attach="material" />
-      ) : (
-        <meshStandardMaterial color="#0b0b0d" roughness={0.95} />
-      )}
-    </mesh>
-    {realista && plafones.length > 0 ? (
-      <instancedMesh ref={plafonMalla} args={[undefined, undefined, plafones.length * 2]} frustumCulled={false}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshBasicMaterial color="#ffffff" toneMapped={false} />
-      </instancedMesh>
-    ) : null}
-    <group ref={group}>
-      {!realista ? (
-        <mesh position={[b.cx, roofY, b.cz]} rotation={[Math.PI / 2, 0, 0]} scale={[b.rx, b.rz, 1]}>
-          <circleGeometry args={[1, 64]} />
+      {/* Techo: solo se ve desde adentro (su cara mira hacia abajo), así que desde arriba no tapa la sala ni aparece de golpe al bajar. */}
+      <mesh
+        position={[b.cx, roofY, b.cz]}
+        rotation={[Math.PI / 2, 0, 0]}
+        scale={[b.rx, b.rz, 1]}
+        visible={realista}
+      >
+        <circleGeometry args={[1, 64]} />
+        {techoReal ? (
+          <primitive object={techoReal} attach="material" />
+        ) : (
           <meshStandardMaterial color="#0b0b0d" roughness={0.95} />
-        </mesh>
+        )}
+      </mesh>
+      {realista && plafones.length > 0 ? (
+        <instancedMesh
+          ref={plafonMalla}
+          args={[undefined, undefined, plafones.length * 2]}
+          frustumCulled={false}
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshBasicMaterial color="#ffffff" toneMapped={false} />
+        </instancedMesh>
       ) : null}
-      <instancedMesh ref={truss} args={[undefined, undefined, Math.max(1, beams.length)]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#2a2a2e" roughness={0.45} metalness={0.8} wireframe={false} />
-      </instancedMesh>
-      <instancedMesh ref={lamps} args={[undefined, undefined, Math.max(1, lampSpots.length)]}>
-        <cylinderGeometry args={[0.035, 0.045, 0.05, 12]} />
-        <meshStandardMaterial color="#111" emissive="#ffe2b0" emissiveIntensity={0.55} />
-      </instancedMesh>
-    </group>
+      <group ref={group}>
+        {!realista ? (
+          <mesh
+            position={[b.cx, roofY, b.cz]}
+            rotation={[Math.PI / 2, 0, 0]}
+            scale={[b.rx, b.rz, 1]}
+          >
+            <circleGeometry args={[1, 64]} />
+            <meshStandardMaterial color="#0b0b0d" roughness={0.95} />
+          </mesh>
+        ) : null}
+        <instancedMesh ref={truss} args={[undefined, undefined, Math.max(1, beams.length)]}>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial
+            color="#2a2a2e"
+            roughness={0.45}
+            metalness={0.8}
+            wireframe={false}
+          />
+        </instancedMesh>
+        <instancedMesh ref={lamps} args={[undefined, undefined, Math.max(1, lampSpots.length)]}>
+          <cylinderGeometry args={[0.035, 0.045, 0.05, 12]} />
+          <meshStandardMaterial color="#111" emissive="#ffe2b0" emissiveIntensity={0.55} />
+        </instancedMesh>
+      </group>
     </>
   );
 }
@@ -339,8 +362,11 @@ export function VenueArchitecture({
   look,
   realista = false,
   metro = 1,
+  arena = false,
 }: {
   realista?: boolean;
+  /** Arena: sin las líneas de luz cálida onduladas del muro (son de una sala con escenario al frente). */
+  arena?: boolean;
   /** Unidades del mundo por metro (solo con el dibujo realista: la altura de la sala y las luces de pared van en metros). */
   metro?: number;
   seats: LaidOutSeat[];
@@ -410,7 +436,9 @@ export function VenueArchitecture({
   );
   // Dos líneas de luz cálida que ondulan en el muro (la sala está a oscuras; lo único que no es del escenario).
   const lineasMuro = useMemo(() => {
-    if (!realista) return [];
+    // Solo en una sala grande, con la pared de fondo lejos: en un teatro o un recinto chico el tubo cruza junto a la pantalla y parece una
+    // barra suelta.
+    if (!realista || arena || seats.length < 3000) return [];
     const perim = Math.PI * (3 * (b.rx + b.rz) - Math.sqrt((3 * b.rx + b.rz) * (b.rx + 3 * b.rz)));
     const ciclos = Math.max(6, Math.round(perim / (14 * metro)));
     // A 5 y 8.5 m del piso (no sobre la última fila): son las que se ven en los muros junto al escenario, a la altura del ojo.
@@ -422,17 +450,28 @@ export function VenueArchitecture({
         const y =
           k === 2
             ? wallH - 0.32 * metro
-            : Math.min(wallH - 0.5 * metro, alturaM * metro + Math.sin(a * ciclos + k * 1.7) * 0.3 * metro);
-        pts.push(new THREE.Vector3(b.cx + Math.cos(a) * b.rx * 0.996, y, b.cz + Math.sin(a) * b.rz * 0.996));
+            : Math.min(
+                wallH - 0.5 * metro,
+                alturaM * metro + Math.sin(a * ciclos + k * 1.7) * 0.3 * metro
+              );
+        pts.push(
+          new THREE.Vector3(b.cx + Math.cos(a) * b.rx * 0.996, y, b.cz + Math.sin(a) * b.rz * 0.996)
+        );
       }
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), N, 0.07 * metro, 5, true);
+      return new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(pts, true),
+        N,
+        0.07 * metro,
+        5,
+        true
+      );
     });
     // Las dos ondulantes llevan el mismo color: una sola geometría (una llamada de dibujo); la del borde de arriba va aparte.
     const claras = mergeGeometries([tubos[0]!, tubos[1]!])!;
     tubos[0]!.dispose();
     tubos[1]!.dispose();
     return [claras, tubos[2]!];
-  }, [realista, b, wallH, metro]);
+  }, [realista, arena, seats.length, b, wallH, metro]);
   const ribbonY = b.top + 0.55;
   const ribbonH = Math.max(0.16, (b.rx + b.rz) * 0.012);
   const exitSigns = useMemo(() => {

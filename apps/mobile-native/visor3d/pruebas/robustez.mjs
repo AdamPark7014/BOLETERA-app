@@ -17,7 +17,12 @@
  *   ligero-fuera      en ligero, con el lienzo fuera de pantalla no dibuja aunque lo toquen; al volver, dibuja
  *   ligero-contexto   en ligero, si el sistema le quita el contexto y lo devuelve, vuelve a dibujar
  *   oculto-vuelve     igual, pero el sistema devuelve el contexto con la página oculta: al volver a verse dibuja y vuelve a avisar `listo`
+ *   realista-baja     con el dibujo realista encendido y un teléfono lento (SwiftShader, `ligero` prohibido): el visor baja solo de calidad
+ *                     (`calidad` automática), vuelve a medir y, si aún no da cuadros, cae al dibujo de siempre (`nivel ligero`) y sigue dibujando
+ *   sin-webgl         el teléfono no ofrece WebGL: avisa `sinWebGL` (la app cae al plano) y no truena
  *
+ * Con `--realista` TODOS los casos corren con el dibujo realista encendido (los de contexto perdido y página oculta incluidos).
+
  *   node pruebas/robustez.mjs [carpeta del bundle] [--solo nombre,nombre] [--vista 390x844] [--captura carpeta]
  *
  * Por omisión prueba el bundle de iOS. Sale con 1 si algún caso no se comporta como se espera.
@@ -31,8 +36,11 @@ import { servir } from './servidor.mjs';
 const aqui = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const opcion = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
-const bundle = resolve(args[0] && !args[0].startsWith('--') ? args[0] : join(aqui, '../../ios/Resources/Visor3D'));
+const bundle = resolve(
+  args[0] && !args[0].startsWith('--') ? args[0] : join(aqui, '../../ios/Resources/Visor3D')
+);
 const solo = opcion('--solo')?.split(',');
+const realistaTodos = args.includes('--realista');
 const [ancho, alto] = opcion('--vista', '390x844').split('x').map(Number);
 const carpetaCapturas = opcion('--captura') ? resolve(opcion('--captura')) : null;
 if (carpetaCapturas) mkdirSync(carpetaCapturas, { recursive: true });
@@ -60,7 +68,12 @@ function romper(caso) {
   window.__dibujosPrueba = 0;
   for (const clase of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
     if (!clase) continue;
-    for (const nombre of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    for (const nombre of [
+      'drawElements',
+      'drawArrays',
+      'drawElementsInstanced',
+      'drawArraysInstanced',
+    ]) {
       const original = clase.prototype[nombre];
       if (typeof original !== 'function') continue;
       clase.prototype[nombre] = function (...a) {
@@ -103,6 +116,13 @@ function romper(caso) {
       if (!oculto) for (const cb of pendientes.splice(0)) raf(cb);
     };
   }
+  if (caso === 'sin-webgl') {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
+      if (/webgl/.test(String(tipo))) return null;
+      return original.call(this, tipo, ...resto);
+    };
+  }
   if (caso === 'worker-lanza') {
     window.Worker = function () {
       throw new Error('Worker bloqueado (prueba)');
@@ -111,7 +131,9 @@ function romper(caso) {
     const Original = window.Worker;
     window.Worker = class extends Original {
       constructor() {
-        super(URL.createObjectURL(new Blob(['self.onmessage=()=>{};'], { type: 'text/javascript' })));
+        super(
+          URL.createObjectURL(new Blob(['self.onmessage=()=>{};'], { type: 'text/javascript' }))
+        );
       }
     };
   } else if (caso === 'letra-rota') {
@@ -123,7 +145,8 @@ function romper(caso) {
 }
 
 /** Los errores tras los que las apps dejan el 3D y caen al plano (`Visor3DPuente.erroresQueTiranElVisor` en iOS, `ERRORES_QUE_TIRAN_EL_3D` en Android). */
-const FATALES = /^error:(contexto-perdido|tiempo|render|datos|json|proceso-perdido|contexto-no-creado|lienzo-cero|sin-dibujo|lienzo-vacio|sin-primer-cuadro)$/;
+const FATALES =
+  /^error:(contexto-perdido|tiempo|render|datos|json|proceso-perdido|contexto-no-creado|lienzo-cero|sin-dibujo|lienzo-vacio|sin-primer-cuadro)$/;
 
 const CASOS = {
   normal: { espera: 'dibuja' },
@@ -139,12 +162,19 @@ const CASOS = {
   'ligero-auto': { espera: 'ligero-auto' },
   'ligero-fuera': { espera: 'ligero-fuera' },
   'ligero-contexto': { espera: 'ligero-contexto' },
+  'realista-baja': { espera: 'realista-baja' },
+  'sin-webgl': { espera: 'sin-webgl' },
 };
 
 const srv = await servir({ '/': bundle });
 const navegador = await chromium.launch({
   channel: 'chrome',
-  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'],
+  args: [
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+    '--enable-webgl',
+  ],
 });
 
 async function probar(caso) {
@@ -157,23 +187,72 @@ async function probar(caso) {
   await contexto.addInitScript(romper, caso);
   const pagina = await contexto.newPage();
   const diag = [];
+  const errores = [];
+  pagina.on('pageerror', (e) => errores.push(String(e.message ?? e).slice(0, 160)));
   pagina.on('console', (m) => {
     const t = m.text();
-    if (t.startsWith('[btVisor]') && /diagnostico/.test(t)) diag.push(t.replace(/^\[btVisor\] /, ''));
+    if (t.startsWith('[btVisor]') && /diagnostico/.test(t))
+      diag.push(t.replace(/^\[btVisor\] /, ''));
   });
   await pagina.goto(`${srv.url}/index.html`);
-  await pagina.waitForFunction(() => window.btVisor && window.__btEventos?.some((e) => e.tipo === 'puente'));
+  await pagina.waitForFunction(
+    () => window.btVisor && window.__btEventos?.some((e) => e.tipo === 'puente')
+  );
   // Los casos de contexto/página oculta prueban el visor completo: el nivel ligero se prohíbe (Chrome con SwiftShader lo elegiría solo).
   // Los casos `ligero-*` lo dejan elegir solo, que es lo que pasa en un emulador sin GPU.
   const ligero = caso.startsWith('ligero') ? undefined : false;
-  await pagina.evaluate((d) => window.btVisor.cargar({ ...d, tema: 'noche', calidad: 'media', ligero: d.__ligero }), { ...datos, __ligero: ligero });
-  const tipos = () => pagina.evaluate(() => (window.__btEventos ?? []).map((e) => e.tipo + (e.codigo ? `:${e.codigo}` : '')));
+  const realista = realistaTodos || caso.startsWith('realista');
+  if (caso === 'sin-webgl') {
+    // Sin WebGL el visor ni arma la escena: solo avisa `sinWebGL` por el puente.
+    await pagina
+      .waitForFunction(() => window.__btEventos?.some((e) => e.tipo === 'sinWebGL'), null, {
+        timeout: 5000,
+      })
+      .catch(() => {});
+    const t = await pagina.evaluate(() =>
+      (window.__btEventos ?? []).map((e) => e.tipo + (e.codigo ? `:${e.codigo}` : ''))
+    );
+    const fallos = [];
+    if (!t.includes('sinWebGL')) fallos.push('no avisó sinWebGL con el teléfono sin WebGL');
+    if (t.some((x) => FATALES.test(x)))
+      fallos.push(
+        `avisó un error grave en lugar de caer limpio: ${t.filter((x) => FATALES.test(x)).join(', ')}`
+      );
+    if (errores.length) fallos.push(`la página lanzó errores: ${errores.join(' | ')}`);
+    await contexto.close();
+    return {
+      caso,
+      fallos,
+      lienzo: 'sin lienzo (a propósito)',
+      nota: `eventos: ${t.join(', ')}`,
+      diag: [],
+    };
+  }
+  await pagina.evaluate(
+    (d) =>
+      window.btVisor.cargar({
+        ...d,
+        tema: 'noche',
+        calidad: 'media',
+        ligero: d.__ligero,
+        realista: d.__realista,
+      }),
+    { ...datos, __ligero: ligero, __realista: realista }
+  );
+  const tipos = () =>
+    pagina.evaluate(() =>
+      (window.__btEventos ?? []).map((e) => e.tipo + (e.codigo ? `:${e.codigo}` : ''))
+    );
   const dibujos = () => pagina.evaluate(() => window.__dibujosPrueba);
 
   const fallos = [];
   const espera = CASOS[caso].espera;
   // Hasta 14 s para el primer cuadro con imagen (con la letra rota se esperan 3,5 s de plazo y después se dibuja).
-  await pagina.waitForFunction(() => window.__btEventos?.some((e) => e.tipo === 'primerCuadro'), null, { timeout: 14000 }).catch(() => {});
+  await pagina
+    .waitForFunction(() => window.__btEventos?.some((e) => e.tipo === 'primerCuadro'), null, {
+      timeout: 14000,
+    })
+    .catch(() => {});
   const primer = (await tipos()).includes('primerCuadro');
   const lienzo = await pagina.evaluate(() => {
     const c = document.querySelector('canvas');
@@ -192,7 +271,9 @@ async function probar(caso) {
             const c = document.querySelector('canvas');
             let i = 0;
             const id = setInterval(() => {
-              c?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 100 + i, clientY: 300 }));
+              c?.dispatchEvent(
+                new PointerEvent('pointermove', { bubbles: true, clientX: 100 + i, clientY: 300 })
+              );
               if (++i >= n) {
                 clearInterval(id);
                 ok();
@@ -202,14 +283,17 @@ async function probar(caso) {
         [n, cada]
       );
     const ev = await eventos();
-    const avisoCalidad = ev.find((e) => e.tipo === 'calidad' && e.motivo === 'automatica' && e.calidad === 'baja');
+    const avisoCalidad = ev.find(
+      (e) => e.tipo === 'calidad' && e.motivo === 'automatica' && e.calidad === 'baja'
+    );
     if (!avisoCalidad) fallos.push('no avisó «calidad baja» automática al elegir el nivel ligero');
     // Densidad de píxeles 1: con deviceScaleFactor 2 el lienzo mide lo mismo en px que en css.
     const medidas = await pagina.evaluate(() => {
       const c = document.querySelector('canvas');
       return { w: c.width, cw: c.clientWidth };
     });
-    if (medidas.w > medidas.cw * 1.05) fallos.push(`el lienzo no va a densidad 1 (${medidas.w} px para ${medidas.cw} css)`);
+    if (medidas.w > medidas.cw * 1.05)
+      fallos.push(`el lienzo no va a densidad 1 (${medidas.w} px para ${medidas.cw} css)`);
     // La ventana inicial de cuadros (6 s) y el vuelo de arranque terminan; después, quieto.
     await pagina.waitForTimeout(9000);
     if (espera === 'ligero-auto') {
@@ -259,18 +343,69 @@ async function probar(caso) {
       const b = await dibujos();
       const t = await tipos();
       nota = `dibujos ${a} → ${b}`;
-      if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error que tira el 3D: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+      if (t.some((x) => FATALES.test(x)))
+        fallos.push(
+          `avisó un error que tira el 3D: ${t.filter((x) => FATALES.test(x)).join(', ')}`
+        );
       if (b <= a + 15) fallos.push(`no volvió a dibujar tras recuperar el contexto (${nota})`);
     }
     const t = await tipos();
-    if (t.some((x) => FATALES.test(x))) fallos.push(`errores graves: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+    if (t.some((x) => FATALES.test(x)))
+      fallos.push(`errores graves: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+  } else if (espera === 'realista-baja') {
+    // Lento con el dibujo realista: baja un nivel, vuelve a medir y al final cae al dibujo de siempre, sin dejar de dibujar.
+    await pagina
+      .waitForFunction(
+        () =>
+          window.__btEventos?.some(
+            (e) => e.tipo === 'diagnostico' && /nivel ligero/.test(e.texto ?? '')
+          ),
+        null,
+        { timeout: 30000 }
+      )
+      .catch(() => {});
+    const ev = await pagina.evaluate(() => window.__btEventos ?? []);
+    const calidades = ev
+      .filter((e) => e.tipo === 'calidad' && e.motivo === 'automatica')
+      .map((e) => e.calidad);
+    const ligeroAviso = ev.find(
+      (e) => e.tipo === 'diagnostico' && /nivel ligero/.test(e.texto ?? '')
+    );
+    nota = `calidades automáticas: ${calidades.join(' → ') || 'ninguna'}; ${ligeroAviso ? ligeroAviso.texto : 'sin nivel ligero'}`;
+    if (!calidades.length) fallos.push('no bajó de calidad solo aunque los cuadros caían');
+    if (!ligeroAviso)
+      fallos.push('no cayó al dibujo de siempre (nivel ligero) con los cuadros por debajo de 24/s');
+    const a = await dibujos();
+    await pagina.waitForTimeout(3000);
+    const b = await dibujos();
+    if (b <= a + 5) fallos.push(`dejó de dibujar tras bajar de calidad (${a} → ${b})`);
+    const t = await tipos();
+    if (t.some((x) => FATALES.test(x)))
+      fallos.push(`avisó un error que tira el 3D: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
   } else if (espera === 'recarga') {
     // Cada carga de datos es otro lienzo: la app debe recibir otro `primerCuadro` (con `n` mayor) cuando ese lienzo muestre imagen.
-    const nDe = () => pagina.evaluate(() => Math.max(0, ...(window.__btEventos ?? []).filter((e) => e.tipo === 'primerCuadro').map((e) => e.n ?? 0)));
+    const nDe = () =>
+      pagina.evaluate(() =>
+        Math.max(
+          0,
+          ...(window.__btEventos ?? [])
+            .filter((e) => e.tipo === 'primerCuadro')
+            .map((e) => e.n ?? 0)
+        )
+      );
     const n1 = await nDe();
     if (n1 !== 1) fallos.push(`el primer primerCuadro debía traer n=1 y trae ${n1}`);
-    await pagina.evaluate((d) => window.btVisor.cargar({ ...d, tema: 'noche', calidad: 'media', ligero: false }), datos);
-    await pagina.waitForFunction(() => (window.__btEventos ?? []).some((e) => e.tipo === 'primerCuadro' && e.n >= 2), null, { timeout: 14000 }).catch(() => {});
+    await pagina.evaluate(
+      (d) => window.btVisor.cargar({ ...d, tema: 'noche', calidad: 'media', ligero: false }),
+      datos
+    );
+    await pagina
+      .waitForFunction(
+        () => (window.__btEventos ?? []).some((e) => e.tipo === 'primerCuadro' && e.n >= 2),
+        null,
+        { timeout: 14000 }
+      )
+      .catch(() => {});
     const n2 = await nDe();
     nota = `primerCuadro n ${n1} → ${n2}`;
     if (n2 < 2) fallos.push(`tras cargar otra vez no volvió a avisar primerCuadro (${nota})`);
@@ -294,18 +429,27 @@ async function probar(caso) {
     // Más que los dos plazos de recuperación (1,2 s y 4,5 s): con la página oculta no deben contar.
     await pagina.waitForTimeout(6500);
     let t = await tipos();
-    if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error estando la página oculta: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+    if (t.some((x) => FATALES.test(x)))
+      fallos.push(
+        `avisó un error estando la página oculta: ${t.filter((x) => FATALES.test(x)).join(', ')}`
+      );
     await pagina.evaluate(() => window.__poner(false));
     await pagina.waitForTimeout(6000);
     t = await tipos();
     const despues = await dibujos();
     const listosDespues = t.filter((x) => x === 'listo').length;
     nota = `dibujos ${antes} → ${despues}; listo ${listosAntes} → ${listosDespues}`;
-    if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error que tira el 3D al volver a verse: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
+    if (t.some((x) => FATALES.test(x)))
+      fallos.push(
+        `avisó un error que tira el 3D al volver a verse: ${t.filter((x) => FATALES.test(x)).join(', ')}`
+      );
     if (despues <= antes + 20) fallos.push(`no volvió a dibujar al volver a verse (${nota})`);
-    if (listosDespues <= listosAntes) fallos.push(`no volvió a avisar «listo» por el puente (${nota})`);
-    if (t.filter((x) => x === 'primerCuadro').length <= primerosAntes) fallos.push(`no volvió a avisar primerCuadro al volver a verse (${nota})`);
-    if (t.filter((x) => x === 'calidad').length > calidadesAntes + 1) fallos.push('bajó de calidad por haber estado oculta (no es falta de memoria)');
+    if (listosDespues <= listosAntes)
+      fallos.push(`no volvió a avisar «listo» por el puente (${nota})`);
+    if (t.filter((x) => x === 'primerCuadro').length <= primerosAntes)
+      fallos.push(`no volvió a avisar primerCuadro al volver a verse (${nota})`);
+    if (t.filter((x) => x === 'calidad').length > calidadesAntes + 1)
+      fallos.push('bajó de calidad por haber estado oculta (no es falta de memoria)');
     const perdido = await pagina.evaluate(() => {
       const c = document.querySelector('canvas');
       return !c || (c.getContext('webgl2') ?? c.getContext('webgl'))?.isContextLost();
@@ -325,8 +469,12 @@ async function probar(caso) {
       const despues = await dibujos();
       const t = await tipos();
       nota = `dibujos ${antes} → ${despues}`;
-      if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error que tira el 3D: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
-      if (despues <= antes + 20) fallos.push(`la escena no volvió a dibujar tras rearmarse (${nota})`);
+      if (t.some((x) => FATALES.test(x)))
+        fallos.push(
+          `avisó un error que tira el 3D: ${t.filter((x) => FATALES.test(x)).join(', ')}`
+        );
+      if (despues <= antes + 20)
+        fallos.push(`la escena no volvió a dibujar tras rearmarse (${nota})`);
       const perdido = await pagina.evaluate(() => {
         const c = document.querySelector('canvas');
         return !c || (c.getContext('webgl2') ?? c.getContext('webgl'))?.isContextLost();
@@ -339,14 +487,23 @@ async function probar(caso) {
       const despues = await dibujos();
       const t = await tipos();
       nota = `dibujos ${antes} → ${despues}`;
-      if (t.some((x) => FATALES.test(x))) fallos.push(`avisó un error que tira el 3D aunque el sistema devolvió el contexto: ${t.filter((x) => FATALES.test(x)).join(', ')}`);
-      if (despues <= antes + 20) fallos.push(`no volvió a dibujar tras recuperar el contexto (${nota})`);
+      if (t.some((x) => FATALES.test(x)))
+        fallos.push(
+          `avisó un error que tira el 3D aunque el sistema devolvió el contexto: ${t.filter((x) => FATALES.test(x)).join(', ')}`
+        );
+      if (despues <= antes + 20)
+        fallos.push(`no volvió a dibujar tras recuperar el contexto (${nota})`);
     } else {
       // El aviso llega a los 4,5 s de la pérdida: se espera con margen (con un plazo fijo igual al del visor la prueba era una carrera).
       const t0 = Date.now();
       await pagina
         .waitForFunction(
-          () => window.__btEventos?.some((e) => e.tipo === 'error' && (e.codigo === 'contexto-perdido' || e.codigo === 'contexto-no-creado')),
+          () =>
+            window.__btEventos?.some(
+              (e) =>
+                e.tipo === 'error' &&
+                (e.codigo === 'contexto-perdido' || e.codigo === 'contexto-no-creado')
+            ),
           null,
           { timeout: 9000 }
         )
@@ -364,7 +521,13 @@ async function probar(caso) {
   }
   if (carpetaCapturas) await pagina.screenshot({ path: join(carpetaCapturas, `${caso}.png`) });
   await contexto.close();
-  return { caso, fallos, lienzo, nota, diag: diag.filter((l) => /webglcontext|sigue en 300|veredicto|primer cuadro/.test(l)).slice(-4) };
+  return {
+    caso,
+    fallos,
+    lienzo,
+    nota,
+    diag: diag.filter((l) => /webglcontext|sigue en 300|veredicto|primer cuadro/.test(l)).slice(-4),
+  };
 }
 
 let mal = 0;

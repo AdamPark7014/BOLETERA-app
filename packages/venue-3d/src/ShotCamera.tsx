@@ -23,7 +23,7 @@ function easeInOutCubic(t: number) {
 const FOV_SENTADO_MAX = 74;
 const FOV_SENTADO_MIN = 38;
 /** La pantalla del escenario ocupa esta fracción del ancho del cuadro desde un asiento (el resto es margen, repartido parejo a los lados). */
-const PANTALLA_LLENA = 0.9;
+const PANTALLA_LLENA = 0.95;
 
 /**
  * Vuela a una toma (asiento, arriba, de lado) y, al llegar, deja mover la vista:

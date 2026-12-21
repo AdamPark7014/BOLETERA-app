@@ -535,9 +535,9 @@ function construirFila(
     if (cortes.includes(i)) continue;
     const pasillo = (p as N).pasilloDespues === true;
     const malla = pasillo ? out.pasillo : out.concreto;
-    const ar = pasillo ? 0.2 : cr;
-    const ag = pasillo ? 0.195 : cg;
-    const ab = pasillo ? 0.185 : cb;
+    const ar = pasillo ? 0.045 : cr;
+    const ag = pasillo ? 0.043 : cg;
+    const ab = pasillo ? 0.04 : cb;
     if (pasillo) out.estadisticas.pasillos += 1;
 
     // Huella: cuatro franjas a lo hondo con la oclusión horneada (clara al frente, oscura contra la contrahuella de atrás).
@@ -596,9 +596,9 @@ function construirFila(
       p.fx,
       0,
       p.fz,
-      pasillo ? 0.5 : fr * 0.9,
-      pasillo ? 0.48 : fg * 0.9,
-      pasillo ? 0.45 : fb * 0.9
+      pasillo ? 0.1 : fr * 0.9,
+      pasillo ? 0.095 : fg * 0.9,
+      pasillo ? 0.09 : fb * 0.9
     );
     const b0 = v(
       malla,
@@ -608,9 +608,9 @@ function construirFila(
       q.fx,
       0,
       q.fz,
-      pasillo ? 0.5 : fr * 0.9,
-      pasillo ? 0.48 : fg * 0.9,
-      pasillo ? 0.45 : fb * 0.9
+      pasillo ? 0.1 : fr * 0.9,
+      pasillo ? 0.095 : fg * 0.9,
+      pasillo ? 0.09 : fb * 0.9
     );
     const a1 = v(
       malla,
@@ -620,9 +620,9 @@ function construirFila(
       p.fx,
       0,
       p.fz,
-      pasillo ? 0.5 : fr * 0.9,
-      pasillo ? 0.48 : fg * 0.9,
-      pasillo ? 0.45 : fb * 0.9
+      pasillo ? 0.1 : fr * 0.9,
+      pasillo ? 0.095 : fg * 0.9,
+      pasillo ? 0.09 : fb * 0.9
     );
     const b1 = v(
       malla,
@@ -632,9 +632,9 @@ function construirFila(
       q.fx,
       0,
       q.fz,
-      pasillo ? 0.5 : fr * 0.9,
-      pasillo ? 0.48 : fg * 0.9,
-      pasillo ? 0.45 : fb * 0.9
+      pasillo ? 0.1 : fr * 0.9,
+      pasillo ? 0.095 : fg * 0.9,
+      pasillo ? 0.09 : fb * 0.9
     );
     const a2 = v(malla, rx(p), p.y - bandaP, rz(p), p.fx, 0, p.fz, ar * 0.8, ag * 0.8, ab * 0.8);
     const b2 = v(malla, rx(q), q.y - bandaQ, rz(q), q.fx, 0, q.fz, ar * 0.8, ag * 0.8, ab * 0.8);
@@ -647,10 +647,10 @@ function construirFila(
       // Nariz iluminada: una línea cálida al borde del escalón.
       const y = 0.004 * M;
       const w = 0.045 * M;
-      const l0 = v(out.luz, rx(p), p.y + y, rz(p), 0, 1, 0, 1, 0.78, 0.45);
-      const l1 = v(out.luz, rx(q), q.y + y, rz(q), 0, 1, 0, 1, 0.78, 0.45);
-      const l2 = v(out.luz, rx(q) - q.fx * w, q.y + y, rz(q) - q.fz * w, 0, 1, 0, 1, 0.78, 0.45);
-      const l3 = v(out.luz, rx(p) - p.fx * w, p.y + y, rz(p) - p.fz * w, 0, 1, 0, 1, 0.78, 0.45);
+      const l0 = v(out.luz, rx(p), p.y + y, rz(p), 0, 1, 0, 0.5, 0.38, 0.22);
+      const l1 = v(out.luz, rx(q), q.y + y, rz(q), 0, 1, 0, 0.5, 0.38, 0.22);
+      const l2 = v(out.luz, rx(q) - q.fx * w, q.y + y, rz(q) - q.fz * w, 0, 1, 0, 0.5, 0.38, 0.22);
+      const l3 = v(out.luz, rx(p) - p.fx * w, p.y + y, rz(p) - p.fz * w, 0, 1, 0, 0.5, 0.38, 0.22);
       cuad(out.luz, l0, l1, l2, l3);
     }
 

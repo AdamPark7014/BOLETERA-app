@@ -224,10 +224,10 @@ function texturaCiclorama(): THREE.CanvasTexture | null {
   const g = c.getContext('2d')!;
   // Azul de teatro, no de bandera: poco saturado, oscuro arriba y a los lados, con un baño más claro detrás de los músicos.
   const d = g.createLinearGradient(0, 0, 0, 256);
-  d.addColorStop(0, '#03060e');
-  d.addColorStop(0.3, '#08122d');
-  d.addColorStop(0.62, '#0c1d52');
-  d.addColorStop(1, '#16306f');
+  d.addColorStop(0, '#0a1330');
+  d.addColorStop(0.3, '#0e1b48');
+  d.addColorStop(0.62, '#10256c');
+  d.addColorStop(1, '#1a3a88');
   g.fillStyle = d;
   g.fillRect(0, 0, 256, 256);
   const baño = g.createRadialGradient(128, 214, 6, 128, 214, 150);
@@ -647,19 +647,21 @@ export function EscenarioSala({
       ),
     [pantallaW, pantallaH, pantallaY, pantallaZ]
   );
+  // Arena vista desde arriba: la viga de adelante pegada al muro de video (si no, desde el aire cruza la pantalla por la mitad).
+  const zDelante = zFondo + 2.8;
   const vigas = useMemo(() => {
     if (arena) {
       // Armadura abierta sobre la tarima: dos vigas a lo ancho, dos a lo hondo y cuatro torres en las esquinas.
       const ancho = Wm * 1.08;
       const alto = trussY - H;
       const cajas: { tam: [number, number, number]; pos: [number, number, number] }[] = [
-        { tam: [ancho, 0.6, 0.6], pos: [0, trussY, Dm * 0.32] },
+        { tam: [ancho, 0.6, 0.6], pos: [0, trussY, zDelante] },
         { tam: [ancho, 0.6, 0.6], pos: [0, trussY - 0.5, zFondo + 0.5] },
-        { tam: [0.6, 0.6, Dm * 0.9], pos: [-ancho / 2, trussY, zFondo + Dm * 0.45] },
-        { tam: [0.6, 0.6, Dm * 0.9], pos: [ancho / 2, trussY, zFondo + Dm * 0.45] },
+        { tam: [0.6, 0.6, zDelante - zFondo], pos: [-ancho / 2, trussY, (zDelante + zFondo) / 2] },
+        { tam: [0.6, 0.6, zDelante - zFondo], pos: [ancho / 2, trussY, (zDelante + zFondo) / 2] },
       ];
       for (const sx of [-1, 1]) {
-        for (const zz of [Dm * 0.32, zFondo + 0.5])
+        for (const zz of [zDelante, zFondo + 0.5])
           cajas.push({ tam: [0.7, alto, 0.7], pos: [sx * (ancho / 2), H + alto / 2, zz] });
       }
       return cajasUnidas(cajas);
@@ -670,7 +672,7 @@ export function EscenarioSala({
         pos: [0, trussY - i * 0.4, zz],
       }))
     );
-  }, [arena, Wm, Dm, H, trussY, zFondo]);
+  }, [arena, Wm, Dm, H, trussY, zFondo, zDelante]);
   useEffect(
     () => () => {
       telones?.dispose();
@@ -692,14 +694,14 @@ export function EscenarioSala({
         o.position.set(
           f * Wm * (arena ? 1.0 : 1.2),
           trussY - (delante ? 0.62 : 1.12),
-          delante ? Dm * (arena ? 0.32 : 0.3) : zFondo + 0.5
+          delante ? (arena ? zDelante : Dm * 0.3) : zFondo + 0.5
         );
         o.updateMatrix();
         m.setMatrixAt(i, o.matrix);
       }
       m.instanceMatrix.needsUpdate = true;
     }
-  }, [Wm, Dm, H, trussY, zFondo, arena, nFocos]);
+  }, [Wm, Dm, H, trussY, zFondo, arena, nFocos, zDelante]);
 
   const alaW = 3.0;
   const alaH = pantallaH * 1.18;
@@ -809,7 +811,8 @@ export function EscenarioSala({
         />
       </instancedMesh>
 
-      {quality === 'low' ? null : <Haces Wm={Wm} Dm={Dm} H={H} trussY={trussY} />}
+      {/* En un recinto chico los haces de los lados se leían como barras sueltas junto a la pantalla: solo van en salas con tarima de verdad. */}
+      {quality === 'low' || Wm < 12 ? null : <Haces Wm={Wm} Dm={Dm} H={H} trussY={trussY} />}
       <ElencoHorneado Wm={Wm} Dm={Dm} H={H} sentado={sentado} elenco={elenco} tipo={tipo} />
     </group>
   );

@@ -125,6 +125,10 @@ const fragmento = /* glsl */ `
     // Las filas cercanas: más tenue todavía; y de la cintura del recorte hacia abajo (lo que solo asoma entre dos butacas) nada de filo.
     c *= mix(1.0, 0.55, kc) * (1.0 - 0.45 * suave);
     c *= smoothstep(0.1, 0.42, vAlto);
+    // Cuerpo de las siluetas: un azul grafito apenas más claro que el fondo, para que se lean cabezas y hombros y no solo el filo
+    // (de lejos un poco más claro; de cerca casi negro, con su filo).
+    vec3 cuerpo = mix(vec3(0.026, 0.032, 0.052), vec3(0.007, 0.009, 0.016), kc) * (0.75 + 0.45 * uSala) * (1.0 - 0.45 * deFrente);
+    c = max(c, cuerpo * smoothstep(0.02, 0.2, vAlto));
     gl_FragColor = vec4(c, mix(1.0, smoothstep(0.4, 0.56, t.a), suave));
     #include <colorspace_fragment>
   }
