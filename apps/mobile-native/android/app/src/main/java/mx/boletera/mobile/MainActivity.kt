@@ -28,12 +28,12 @@ import mx.boletera.mobile.ui.comprador.HojaDeTitular
 import mx.boletera.mobile.ui.comun.abrirEnCalendario
 import mx.boletera.mobile.ui.comun.abrirEnMapa
 import mx.boletera.mobile.data.CuentaApi
-import mx.boletera.mobile.ui.comprador.AcercaDeScreen
+import mx.boletera.mobile.ui.v4.V4AcercaDeScreen
 import mx.boletera.mobile.ui.comprador.ActualizarAppScreen
 import mx.boletera.mobile.ui.comprador.AvisoDeVersion
 import mx.boletera.mobile.ui.comprador.abrirTienda
-import mx.boletera.mobile.ui.comprador.AjustesScreen
-import mx.boletera.mobile.ui.comprador.LicenciasScreen
+import mx.boletera.mobile.ui.v4.V4AjustesScreen
+import mx.boletera.mobile.ui.v4.V4LicenciasScreen
 import mx.boletera.mobile.ui.comprador.PerfilCompradorScreen
 import mx.boletera.mobile.ui.comprador.cifrasComprador
 import mx.boletera.mobile.ui.comprador.ventasActivas
@@ -947,9 +947,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     },
                 )
             }
-            composable("ajustes") { AjustesScreen(onVolver = { nav.popBackStack() }) }
-            composable("acerca") { AcercaDeScreen(onVolver = { nav.popBackStack() }, onLicencias = { nav.navigate("licencias") }) }
-            composable("licencias") { LicenciasScreen(onVolver = { nav.popBackStack() }) }
+            composable("ajustes") { V4AjustesScreen(onVolver = { nav.popBackStack() }) }
+            composable("acerca") { V4AcercaDeScreen(onVolver = { nav.popBackStack() }, onLicencias = { nav.navigate("licencias") }) }
+            composable("licencias") { V4LicenciasScreen(onVolver = { nav.popBackStack() }) }
             composable("puntos") {
                 val pts by vm.puntos.collectAsState()
                 LaunchedEffect(Unit) { vm.cargarPuntos() }
