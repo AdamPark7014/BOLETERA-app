@@ -498,11 +498,14 @@ class BuyerApi(
         val llave = llaveDePedido(
             huellaDePedido(eventId, holdIds, paymentMethod, installments, promotionCode, buyerTypes, buyerEmail),
         )
+        // La sesión de invitado con la que se apartaron los lugares prueba que esta orden es suya (retomar una compra en curso).
+        val sesion = runCatching { session.ensureGuestSession(api) }.getOrNull()
         val raw = api.post(
             "orders",
             body,
             auth = session.isLoggedIn(),
             idempotencyKey = llave,
+            sessionId = sesion,
         )
         val o = JSONObject(raw)
         val action = o.optJSONObject("paymentAction")

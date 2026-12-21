@@ -145,7 +145,7 @@ fun avisoDeConflicto(c: ConflictoDeOrden, dinero: (Double) -> String): AvisoDePa
         AvisoDePago(
             CausaDePago.TOTAL_CAMBIO,
             "El total cambió",
-            "Antes ${dinero(c.esperado)}, ahora ${dinero(c.total)}. Revisa el importe y toca Pagar otra vez para confirmar.",
+            "De ${dinero(c.esperado)} a ${dinero(c.total)}. Toca Pagar otra vez para confirmar.",
         )
 }
 

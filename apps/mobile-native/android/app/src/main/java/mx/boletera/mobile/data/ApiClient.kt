@@ -78,7 +78,9 @@ class ApiClient(private val session: SessionStore) {
         tiempoLargo: Boolean = false,
         /** Dinero: que OkHttp no reenvíe el POST solo tras una falla de conexión (el servidor puede haberlo recibido). */
         sinReintentoDeRed: Boolean = false,
-    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503, tiempoLargo, sinReintentoDeRed)
+        /** Sesión de invitado FIRMADA con la que se apartaron los lugares (`x-session-id`): con ella el servidor reconoce SU orden en curso. */
+        sessionId: String? = null,
+    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503, tiempoLargo, sinReintentoDeRed, sessionId)
 
     suspend fun put(
         path: String,
@@ -153,6 +155,7 @@ class ApiClient(private val session: SessionStore) {
         reintentar503: Boolean = true,
         tiempoLargo: Boolean = false,
         sinReintentoDeRed: Boolean = false,
+        sessionId: String? = null,
     ): String = withContext(Dispatchers.IO) {
         val url = if (path.startsWith("http")) path else "$base/${path.trimStart('/')}"
         // Comparte el pool de conexiones del cliente de siempre; solo cambian los plazos de lectura y escritura.
@@ -180,6 +183,7 @@ class ApiClient(private val session: SessionStore) {
             idempotencyKey?.takeIf { it.isNotBlank() }?.let {
                 builder.header("Idempotency-Key", it)
             }
+            sessionId?.takeIf { it.isNotBlank() }?.let { builder.header("x-session-id", it) }
             cliente.newCall(builder.build()).execute().use { res ->
                 val raw = res.body?.string().orEmpty()
                 if (res.code == 503 && reintentar503) {

@@ -87,7 +87,7 @@ class ConflictoOrdenTest {
 
         val total = avisoDeConflicto(ConflictoDeOrden.TotalCambio(558.0, 589.9, "MXN"), pesos)
         assertEquals("El total cambió", total.titulo)
-        assertEquals("Antes $558.00, ahora $589.90. Revisa el importe y toca Pagar otra vez para confirmar.", total.detalle)
+        assertEquals("De $558.00 a $589.90. Toca Pagar otra vez para confirmar.", total.detalle)
         assertTrue(total.soloAviso)
         assertFalse(total.elegirDeNuevo)
         assertFalse(total.continuarCompra)

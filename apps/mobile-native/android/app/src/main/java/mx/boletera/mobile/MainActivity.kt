@@ -2559,6 +2559,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     installments = installments,
                     buyerTypes = buyerTypeLines(c.offerId, c.typeSelection),
                     promotionCode = c.codigoPromo,
+                    // El total que la persona está viendo: si el real es mayor, el servidor avisa (409) y no cobra.
+                    expectedTotal = c.estimatedTotal,
                 )
                 ordenCreada = true
                 order.accessToken?.let { /* guest access token kept client-side if needed */ }

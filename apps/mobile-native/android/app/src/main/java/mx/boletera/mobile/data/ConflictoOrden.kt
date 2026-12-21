@@ -30,7 +30,7 @@ sealed interface ConflictoDeOrden {
     data class TotalCambio(val esperado: Double, val total: Double, val moneda: String?) : ConflictoDeOrden
 }
 
-private fun JSONObject.textoONulo(clave: String): String? = optStringOrNull(clave)?.trim()?.takeIf { it.isNotEmpty() }
+private fun JSONObject.textoDeConflicto(clave: String): String? = optStringOrNull(clave)?.trim()?.takeIf { it.isNotEmpty() }
 
 private fun JSONObject.monto(clave: String): Double? {
     if (!has(clave) || isNull(clave)) return null
@@ -47,10 +47,10 @@ private fun JSONObject.monto(clave: String): Double? {
 fun interpretarConflictoDeOrden(codigoHttp: Int, cuerpo: String?): ConflictoDeOrden? {
     if (codigoHttp != 409 || cuerpo.isNullOrBlank()) return null
     val o = runCatching { JSONObject(cuerpo) }.getOrNull() ?: return null
-    return when (o.textoONulo("code")) {
+    return when (o.textoDeConflicto("code")) {
         HOLDS_IN_ANOTHER_ORDER -> {
             val resume = o.optJSONObject("resume")
-            val publicId = resume?.textoONulo("publicId")
+            val publicId = resume?.textoDeConflicto("publicId")
             if (resume == null || publicId == null) {
                 ConflictoDeOrden.LugaresEnOtraOrden(null)
             } else {
@@ -59,16 +59,16 @@ fun interpretarConflictoDeOrden(codigoHttp: Int, cuerpo: String?): ConflictoDeOr
                 ConflictoDeOrden.LugaresEnOtraOrden(
                     OrdenARetomar(
                         publicId = publicId,
-                        accessToken = resume.textoONulo("accessToken"),
+                        accessToken = resume.textoDeConflicto("accessToken"),
                         paymentAction = accion?.let {
                             PaymentAction(
-                                gateway = it.textoONulo("gateway"),
-                                intentId = it.textoONulo("intentId"),
-                                redirectUrl = it.textoONulo("redirectUrl"),
-                                reference = it.textoONulo("reference"),
-                                clabe = meta?.textoONulo("clabe"),
-                                concept = meta?.textoONulo("concept"),
-                                status = it.textoONulo("status"),
+                                gateway = it.textoDeConflicto("gateway"),
+                                intentId = it.textoDeConflicto("intentId"),
+                                redirectUrl = it.textoDeConflicto("redirectUrl"),
+                                reference = it.textoDeConflicto("reference"),
+                                clabe = meta?.textoDeConflicto("clabe"),
+                                concept = meta?.textoDeConflicto("concept"),
+                                status = it.textoDeConflicto("status"),
                             )
                         },
                     ),
@@ -79,7 +79,7 @@ fun interpretarConflictoDeOrden(codigoHttp: Int, cuerpo: String?): ConflictoDeOr
             val esperado = o.monto("expectedTotal")
             val total = o.monto("total")
             // Sin los dos importes no se puede enseñar «antes y ahora»: queda el error genérico, que tampoco cobra.
-            if (esperado == null || total == null) null else ConflictoDeOrden.TotalCambio(esperado, total, o.textoONulo("currency"))
+            if (esperado == null || total == null) null else ConflictoDeOrden.TotalCambio(esperado, total, o.textoDeConflicto("currency"))
         }
         else -> null
     }
