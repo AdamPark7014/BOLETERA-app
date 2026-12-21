@@ -596,3 +596,52 @@ enum PuertaTextosV2 {
             : "Sirve para contar cuánta gente pasa por cada puerta."
     }
 }
+
+// MARK: Rediseño 12 (20-12-2026): el lugar en columnas y el contexto de arriba
+
+/// Una columna de «Sección · Fila · Asiento»: la etiqueta chica arriba y el valor grande abajo. Sin etiqueta, solo el valor.
+struct ColumnaDeLugar: Equatable, Identifiable {
+    let etiqueta: String?
+    let valor: String
+
+    var id: String { (etiqueta ?? "") + "|" + valor }
+}
+
+extension ConstructorDeAspecto {
+
+    /// «Sección Cielo 301» y «Fila C · Asiento 14» → [Sección / Cielo 301], [Fila / C], [Asiento / 14]. Lo que el servidor no dijo no
+    /// se inventa: sin lugar, no hay columnas.
+    static func columnasDeLugar(seccion: String?, filaYAsiento: String?) -> [ColumnaDeLugar] {
+        var partes: [String] = []
+        if let seccion, !seccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { partes.append(seccion) }
+        if let filaYAsiento, !filaYAsiento.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            partes.append(contentsOf: ReglasPuerta.partesDeLugar(filaYAsiento))
+        }
+        return partes.map { (parte: String) -> ColumnaDeLugar in columnaDeLugar(parte) }
+    }
+
+    private static func columnaDeLugar(_ parte: String) -> ColumnaDeLugar {
+        let limpio: String = parte.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let corte = limpio.firstIndex(where: { (c: Character) -> Bool in c.isWhitespace }) else {
+            return ColumnaDeLugar(etiqueta: nil, valor: limpio)
+        }
+        let etiqueta: String = String(limpio[..<corte])
+        let valor: String = String(limpio[limpio.index(after: corte)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return valor.isEmpty ? ColumnaDeLugar(etiqueta: nil, valor: etiqueta) : ColumnaDeLugar(etiqueta: etiqueta, valor: valor)
+    }
+}
+
+/// Lo que va arriba a la izquierda del veredicto a pantalla completa, debajo del nombre del evento.
+enum ContextoDeVeredicto {
+
+    /// «Entrada · Puerta Norte», con lo que se sabe: sin puerta elegida solo «Entrada»; sin nada, `nil`.
+    static func linea(modo: ModoPuerta?, puerta: String?) -> String? {
+        var partes: [String] = []
+        if let modo { partes.append(modo.etiqueta) }
+        if let puerta {
+            let limpia: String = puerta.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !limpia.isEmpty { partes.append(limpia) }
+        }
+        return partes.isEmpty ? nil : partes.joined(separator: " · ")
+    }
+}

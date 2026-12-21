@@ -20,6 +20,9 @@ struct VeredictoPuertaView: View {
     let veredicto: VeredictoPuerta
     /// Las puertas de la función: sirven para decir por cuál puerta entró antes un boleto («YA ENTRÓ»).
     var puertas: [PuertaDeAcceso] = []
+    /// Arriba a la izquierda (pantalla 12): el evento y «Entrada · Puerta Norte». Lo que no se sabe no se enseña.
+    var eventoTitulo: String? = nil
+    var contexto: String? = nil
     let alCerrar: () -> Void
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOverActivo
     @Environment(\.accessibilityReduceMotion) var reducirMovimiento
@@ -60,6 +63,9 @@ struct VeredictoPuertaView: View {
                 if let franja = a.franja {
                     FranjaDeVeredicto(texto: franja)
                 }
+                if altoClase != .compact, eventoTitulo != nil || contexto != nil {
+                    encabezadoDelVeredicto(col)
+                }
                 GeometryReader { (geo: GeometryProxy) in
                     cuerpo(a, col, ancho: geo.size.width, alto: geo.size.height)
                 }
@@ -90,6 +96,29 @@ struct VeredictoPuertaView: View {
         .accessibilityIdentifier("puerta.veredicto")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { alCerrar() }
+    }
+
+    /// El evento y «Entrada · Puerta Norte», arriba a la izquierda: quien escanea sabe en qué puerta y de qué evento es el veredicto.
+    /// VoiceOver ya lee el veredicto entero: esto no se repite.
+    private func encabezadoDelVeredicto(_ col: BtVeredictoColor) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let titulo = eventoTitulo, !titulo.isEmpty {
+                Text(titulo)
+                    .font(letraV2(20, .bold))
+                    .foregroundStyle(col.letra)
+                    .lineLimit(2)
+            }
+            if let contexto, !contexto.isEmpty {
+                Text(contexto)
+                    .font(letraV2(17, .semibold))
+                    .foregroundStyle(col.letra)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Esp.l)
+        .padding(.top, Esp.s)
+        .accessibilityHidden(true)
     }
 
     /// Lo que lee VoiceOver: el resultado, lo que hay que revisar y la hora de la primera lectura.
@@ -168,10 +197,7 @@ struct VeredictoPuertaView: View {
         VStack(spacing: Esp.s) {
             // Con el teléfono acostado no sobra altura: el ícono se omite (la palabra y el color ya lo dicen).
             if altoClase != .compact {
-                Image(systemName: a.icono)
-                    .font(.system(size: min(72, max(40, puntos * 0.45)), weight: .bold))
-                    .foregroundStyle(col.letra)
-                    .accessibilityHidden(true)
+                iconoDelVeredicto(a, col, puntos: puntos)
             }
             PalabraDeVeredictoV2(lineas: lineas, puntos: puntos, color: col.letra)
             textosDeApoyo(a, col)
@@ -179,11 +205,84 @@ struct VeredictoPuertaView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// El pase lleva una palomita en un círculo del color de la letra (negro sobre verde); lo demás, su ícono de siempre.
+    @ViewBuilder
+    private func iconoDelVeredicto(_ a: AspectoVeredicto, _ col: BtVeredictoColor, puntos: CGFloat) -> some View {
+        if a.familia == .pase {
+            let lado: CGFloat = min(88, max(56, puntos * 0.55))
+            Image(systemName: "checkmark")
+                .font(.system(size: lado * 0.5, weight: .heavy))
+                .foregroundStyle(col.fondo)
+                .frame(width: lado, height: lado)
+                .background(col.letra, in: Circle())
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: a.icono)
+                .font(.system(size: min(72, max(40, puntos * 0.45)), weight: .bold))
+                .foregroundStyle(col.letra)
+                .accessibilityHidden(true)
+        }
+    }
+
     private func tamanoDelDetalle(_ familia: FamiliaVeredicto) -> CGFloat {
         switch familia {
         case .pideId: return 32
         case .rechazo, .repite: return 28
         case .pase: return 22
+        }
+    }
+
+    /// «Sección · Fila · Asiento» en columnas (etiqueta chica, valor grande) si caben en el ancho; si no (letra enorme, una sección con
+    /// nombre largo), en renglones como siempre. Los dos dicen exactamente lo que dijo el servidor.
+    @ViewBuilder
+    private func lugar(_ a: AspectoVeredicto, _ col: BtVeredictoColor) -> some View {
+        let columnas: [ColumnaDeLugar] = ConstructorDeAspecto.columnasDeLugar(seccion: a.seccion, filaYAsiento: a.filaYAsiento)
+        if columnas.count >= 2 && columnas.count <= 3 {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: Esp.l) {
+                    ForEach(columnas) { (c: ColumnaDeLugar) in
+                        columnaDeLugar(c, col)
+                    }
+                }
+                lugarEnRenglones(a, col)
+            }
+        } else {
+            lugarEnRenglones(a, col)
+        }
+    }
+
+    private func columnaDeLugar(_ c: ColumnaDeLugar, _ col: BtVeredictoColor) -> some View {
+        VStack(spacing: 2) {
+            if let etiqueta = c.etiqueta {
+                Text(etiqueta)
+                    .font(letraV2(16, .semibold))
+                    .foregroundStyle(col.letra)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            Text(c.valor)
+                .font(letraV2(36, .bold))
+                .foregroundStyle(col.letra)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    @ViewBuilder
+    private func lugarEnRenglones(_ a: AspectoVeredicto, _ col: BtVeredictoColor) -> some View {
+        if let seccion = a.seccion {
+            Text(seccion)
+                .font(letraV2(32, .semibold))
+                .foregroundStyle(col.letra)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let fila = a.filaYAsiento {
+            Text(fila)
+                .font(letraV2(24, .semibold))
+                .foregroundStyle(col.letra)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -211,27 +310,18 @@ struct VeredictoPuertaView: View {
                     .accessibilityIdentifier("puerta.veredicto.puerta")
             }
             if let nombre = a.nombre {
+                // Pantalla 12: el nombre en mayúsculas y letra angosta, como la palabra grande; con dos renglones si es larguísimo.
                 Text(nombre)
-                    .font(letraV2(40, .bold))
+                    .font(Tipografia.fijo(44, .heavy, condensada: true))
+                    .textCase(.uppercase)
                     .foregroundStyle(col.letra)
                     .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.5)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Esp.s)
             }
-            if let seccion = a.seccion {
-                Text(seccion)
-                    .font(letraV2(32, .semibold))
-                    .foregroundStyle(col.letra)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let fila = a.filaYAsiento {
-                Text(fila)
-                    .font(letraV2(24, .semibold))
-                    .foregroundStyle(col.letra)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            lugar(a, col)
             if let tipo = a.tipoDeBoleto {
                 Text(tipo)
                     .font(letraV2(20, .bold))

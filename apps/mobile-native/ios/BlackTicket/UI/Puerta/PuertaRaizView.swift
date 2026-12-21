@@ -255,7 +255,13 @@ struct PuertaContenedorView: View {
     /// El veredicto va encima de todo (también de la barra) para que se vea desde cualquier pestaña.
     @ViewBuilder private var capaVeredicto: some View {
         if let actual = modelo.veredicto {
-            VeredictoPuertaView(veredicto: actual, puertas: modelo.puertas, alCerrar: { modelo.descartar(actual.id) })
+            VeredictoPuertaView(
+                veredicto: actual,
+                puertas: modelo.puertas,
+                eventoTitulo: modelo.funcionActual?.titulo,
+                contexto: ContextoDeVeredicto.linea(modo: actual.modoMostrado, puerta: modelo.puertaElegida?.nombre),
+                alCerrar: { modelo.descartar(actual.id) }
+            )
                 .transition(.opacity)
         }
     }
