@@ -830,7 +830,7 @@
 .nota {
   margin-top: 16px;
   color: var(--tv-t3);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.45;
   text-align: center;
 }
@@ -1073,9 +1073,9 @@
       font-size: 32px;
     }
 
+    // Mismo cuerpo de 16 px que el resto del sitio (el capataz marcó 14 px aquí contra 16 px en las demás pantallas).
     p {
       margin-top: 4px;
-      font-size: 14px;
     }
   }
 
@@ -1102,14 +1102,34 @@
     background: rgb(255 255 255 / 6%);
     color: #fff;
     text-align: left;
+    transition:
+      background 0.15s,
+      border-color 0.15s,
+      transform 0.15s var(--tv-ease);
+
+    // Al tocarlo se nota que respondió (el plegado/desplegado de abajo tarda un cuadro en pintarse).
+    &:active {
+      transform: scale(0.98);
+      border-color: rgb(255 255 255 / 30%);
+      background: rgb(255 255 255 / 14%);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: background 0.15s;
+
+      &:active {
+        transform: none;
+      }
+    }
 
     .zbNom {
       flex: 1 1 auto;
+      padding-block: 8px;
 
+      // El nombre de la zona se lee COMPLETO: si no cabe en un renglón baja a dos (nada de «…»).
       span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        overflow-wrap: anywhere;
+        white-space: normal;
       }
     }
 
@@ -1117,6 +1137,7 @@
       flex: none;
       color: rgb(255 255 255 / 72%);
       font-size: 14px;
+      white-space: nowrap;
     }
 
     svg {
