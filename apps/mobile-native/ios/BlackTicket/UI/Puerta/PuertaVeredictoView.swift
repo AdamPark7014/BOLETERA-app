@@ -1,27 +1,29 @@
 import SwiftUI
 import UIKit
 
-/// El veredicto de un escaneo, a PANTALLA COMPLETA (Puerta v2, SISTEMA-V2 §5.6): una palabra enorme que se lee a un metro, el
-/// nombre grande y, debajo, el lugar. Nada de hoja que sube: cubre todo, también la barra de pestañas.
+/// El veredicto de un escaneo, a PANTALLA COMPLETA (Puerta v2, SISTEMA-V2 §5.6; sistema v4, maquetas `21-puerta-pase`, `22-puerta-ya-entro`
+/// y `23-puerta-otra-puerta`): una palabra enorme que se lee a un metro, el nombre grande y, debajo, el lugar. Nada de hoja que sube:
+/// cubre todo, también la barra de pestañas.
 ///
 /// Cuatro familias, que se distinguen por LUMINANCIA (también en blanco y negro) además de por palabra e ícono:
-///  - PASE (verde, letra negra): se cierra solo a los 1.5 s. Con una nota para la puerta lleva una franja negra «REVISA: …» y
-///    ya NO se cierra solo: espera «Ya revisé · siguiente».
+///  - PASE (verde, letra negra): se cierra solo a los 1.5 s (el anillo de arriba es la cuenta regresiva). Con una nota para la puerta
+///    lleva una franja negra «REVISA: …» y ya NO se cierra solo: espera «Ya revisé · siguiente».
 ///  - PIDE ID (ámbar, borde de rayas): el pase se dejó pasar sin señal y sin poder comprobar el código; hay que ver su ID.
-///  - RECHAZO (rojo, letra blanca): «YA ENTRÓ» con la hora exacta de la primera lectura y la puerta; o el motivo. «Entendido ·
-///    siguiente».
+///  - RECHAZO (rojo, letra blanca): «YA ENTRÓ» con la hora exacta de la primera lectura y la puerta; «PUERTA EQUIVOCADA» con la puerta
+///    buena; o el motivo. «Entendido · siguiente».
 ///  - REPITE (pizarra): una falla que no es del boleto (sin señal, sesión vencida): no se marcó nada, vuelve a escanear.
 ///
-/// La palabra mide el 88 % del ancho (`ReglasPalabra`); un titular largo baja a dos renglones para salir más grande. Si con
-/// letra grande el contenido no cabe, se desplaza: nada se corta. Un toque en cualquier parte lo cierra (los botones de abajo
-/// son la misma acción, grandes de 64 pt), y VoiceOver lo lee entero y lo cierra con doble toque.
+/// La palabra mide el 88 % del ancho (`ReglasPalabra`) en Archivo ancho; un titular largo baja a dos renglones para salir más grande. Si
+/// con letra grande el contenido no cabe, se desplaza: nada se corta. Un toque en cualquier parte lo cierra (el botón de abajo es la misma
+/// acción, grande), y VoiceOver lo lee entero y lo cierra con doble toque.
 @MainActor
 struct VeredictoPuertaView: View {
     let veredicto: VeredictoPuerta
     /// Las puertas de la función: sirven para decir por cuál puerta entró antes un boleto («YA ENTRÓ»).
     var puertas: [PuertaDeAcceso] = []
-    /// Arriba a la izquierda (pantalla 12): el evento y «Entrada · Puerta Norte». Lo que no se sabe no se enseña.
+    /// El evento de la función. La maqueta v4 ya no lo escribe arriba; se conserva por quien llama.
     var eventoTitulo: String? = nil
+    /// «Entrada · Puerta Norte»: una línea chica arriba, para no confundir la puerta ni el modo.
     var contexto: String? = nil
     let alCerrar: () -> Void
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOverActivo
@@ -53,24 +55,46 @@ struct VeredictoPuertaView: View {
         }
     }
 
+    /// El texto del botón de abajo: el del aspecto o, en un pase limpio (que se cierra solo), «Siguiente» (la maqueta lo dibuja).
+    private func textoDelBoton(_ a: AspectoVeredicto) -> String? {
+        if let boton = a.boton { return boton }
+        return a.familia == .pase ? "Siguiente" : nil
+    }
+
+    /// «Boleto BT-4F8K2Q»: el aspecto solo lo trae sin señal; la maqueta lo pone también en un pase con señal.
+    private func codigoDelBoleto(_ a: AspectoVeredicto) -> String? {
+        if let codigo = a.codigo { return codigo }
+        if case .pase(_, let boleto) = veredicto.resultado {
+            let legible: String = ReglasPuerta.codigoLegible(boleto.codigo)
+            return legible.isEmpty ? nil : "Boleto " + legible
+        }
+        return nil
+    }
+
     var body: some View {
         let a: AspectoVeredicto = aspecto
         let col: BtVeredictoColor = colores(a.familia)
         let cierre: Double? = segundosParaCerrar(a)
         return ZStack {
-            col.fondo.ignoresSafeArea()
+            fondoDelVeredicto(a, col)
             VStack(spacing: 0) {
                 if let franja = a.franja {
                     FranjaDeVeredicto(texto: franja)
                 }
-                if altoClase != .compact, eventoTitulo != nil || contexto != nil {
-                    encabezadoDelVeredicto(col)
+                if altoClase != .compact, let contexto, !contexto.isEmpty {
+                    Text(contexto)
+                        .font(Font.custom(V4Fuente.medium, size: 15, relativeTo: .subheadline))
+                        .foregroundStyle(col.letra.opacity(0.82))
+                        .lineLimit(1)
+                        .padding(.horizontal, Esp.l)
+                        .padding(.top, Esp.s)
+                        .accessibilityHidden(true)
                 }
                 GeometryReader { (geo: GeometryProxy) in
-                    cuerpo(a, col, ancho: geo.size.width, alto: geo.size.height)
+                    cuerpo(a, col, cierre: cierre, ancho: geo.size.width, alto: geo.size.height)
                 }
-                if let boton = a.boton {
-                    BotonDeVeredicto(texto: boton, colores: col)
+                if let boton = textoDelBoton(a) {
+                    BotonDeVeredicto(texto: boton, familia: a.familia, colores: col)
                 }
             }
             // El pase que no se pudo comprobar lleva un borde de rayas: además del color, la forma lo distingue.
@@ -98,27 +122,21 @@ struct VeredictoPuertaView: View {
         .accessibilityAction { alCerrar() }
     }
 
-    /// El evento y «Entrada · Puerta Norte», arriba a la izquierda: quien escanea sabe en qué puerta y de qué evento es el veredicto.
-    /// VoiceOver ya lee el veredicto entero: esto no se repite.
-    private func encabezadoDelVeredicto(_ col: BtVeredictoColor) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let titulo = eventoTitulo, !titulo.isEmpty {
-                Text(titulo)
-                    .font(letraV2(20, .bold))
-                    .foregroundStyle(col.letra)
-                    .lineLimit(2)
-            }
-            if let contexto, !contexto.isEmpty {
-                Text(contexto)
-                    .font(letraV2(17, .semibold))
-                    .foregroundStyle(col.letra)
-                    .lineLimit(1)
-            }
+    /// El color de la familia con un halo de luz arriba y un poco de sombra abajo (el degradado de las maquetas 21 a 23).
+    private func fondoDelVeredicto(_ a: AspectoVeredicto, _ col: BtVeredictoColor) -> some View {
+        let claro: Bool = a.familia == .pase || a.familia == .pideId
+        return ZStack {
+            col.fondo
+            RadialGradient(
+                colors: [Color.white.opacity(claro ? 0.32 : 0.14), Color.white.opacity(0)],
+                center: UnitPoint(x: 0.5, y: 0.1), startRadius: 0, endRadius: 520
+            )
+            LinearGradient(
+                colors: [Color.black.opacity(0), Color.black.opacity(0.24)],
+                startPoint: UnitPoint(x: 0.5, y: 0.45), endPoint: .bottom
+            )
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Esp.l)
-        .padding(.top, Esp.s)
-        .accessibilityHidden(true)
+        .ignoresSafeArea()
     }
 
     /// Lo que lee VoiceOver: el resultado, lo que hay que revisar y la hora de la primera lectura.
@@ -127,7 +145,7 @@ struct VeredictoPuertaView: View {
         if let franja = a.franja { texto += ". " + franja }
         if let cuando = a.cuando { texto += ". Entró a las " + cuando }
         if let puerta = a.puertaDeLaPrimera { texto += ", por " + puerta }
-        if let boton = a.boton { texto += ". " + boton }
+        if let boton = textoDelBoton(a) { texto += ". " + boton }
         return texto
     }
 
@@ -135,16 +153,17 @@ struct VeredictoPuertaView: View {
 
     /// El cuerpo, centrado si cabe y desplazable si no (letra grande, teléfono acostado): primero se prueba centrado. Con el
     /// teléfono acostado, si todo no cabe en una columna, la palabra va a la izquierda y los datos a la derecha.
-    private func cuerpo(_ a: AspectoVeredicto, _ col: BtVeredictoColor, ancho: CGFloat, alto: CGFloat) -> some View {
-        let lineas: [String] = ReglasPalabra.lineas(a.palabra)
+    private func cuerpo(_ a: AspectoVeredicto, _ col: BtVeredictoColor, cierre: Double?, ancho: CGFloat, alto: CGFloat) -> some View {
+        let lineas: [String] = ReglasPalabra.lineas(V4PuertaTextos.palabraVisible(a.palabra))
         var masAncha: CGFloat = 100
-        for linea in lineas { masAncha = max(masAncha, MedidorDePalabra.anchoA100(linea)) }
+        for linea in lineas { masAncha = max(masAncha, V4PuertaMedidor.anchoA100(linea)) }
         let puntos: CGFloat = ReglasPalabra.puntos(
             anchoA100: masAncha, anchoDisponible: ancho, altoDisponible: alto, renglones: lineas.count
         )
+        let lado: CGFloat = min(a.familia == .pase ? 134 : 106, max(64, alto * 0.17))
         let columna = VStack(spacing: 0) {
             Spacer(minLength: 0)
-            contenido(a, col, lineas: lineas, puntos: puntos)
+            contenido(a, col, lineas: lineas, puntos: puntos, lado: lado, cierre: cierre)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -160,7 +179,7 @@ struct VeredictoPuertaView: View {
             ViewThatFits(in: .vertical) {
                 columna
                 ScrollView {
-                    contenido(a, col, lineas: lineas, puntos: puntos)
+                    contenido(a, col, lineas: lineas, puntos: puntos, lado: lado, cierre: cierre)
                         .padding(.vertical, Esp.m)
                         .frame(maxWidth: .infinity)
                 }
@@ -180,7 +199,7 @@ struct VeredictoPuertaView: View {
             anchoA100: masAncha, anchoDisponible: anchoPalabra - Esp.m, altoDisponible: alto * 1.6, renglones: lineas.count
         )
         return HStack(alignment: .center, spacing: 0) {
-            PalabraDeVeredictoV2(lineas: lineas, puntos: puntos, color: col.letra)
+            V4PuertaPalabra(lineas: lineas, puntos: puntos, color: col.letra)
                 .frame(width: anchoPalabra)
                 .padding(.leading, Esp.m)
             ScrollView {
@@ -193,94 +212,52 @@ struct VeredictoPuertaView: View {
         }
     }
 
-    private func contenido(_ a: AspectoVeredicto, _ col: BtVeredictoColor, lineas: [String], puntos: CGFloat) -> some View {
-        VStack(spacing: Esp.s) {
-            // Con el teléfono acostado no sobra altura: el ícono se omite (la palabra y el color ya lo dicen).
+    private func contenido(
+        _ a: AspectoVeredicto, _ col: BtVeredictoColor, lineas: [String], puntos: CGFloat, lado: CGFloat, cierre: Double?
+    ) -> some View {
+        VStack(spacing: V4Espacio.s5) {
+            // Con el teléfono acostado no sobra altura: el anillo se omite (la palabra y el color ya lo dicen).
             if altoClase != .compact {
-                iconoDelVeredicto(a, col, puntos: puntos)
+                anilloDelVeredicto(a, col, lado: lado, cierre: cierre)
             }
-            PalabraDeVeredictoV2(lineas: lineas, puntos: puntos, color: col.letra)
+            V4PuertaPalabra(lineas: lineas, puntos: puntos, color: col.letra)
             textosDeApoyo(a, col)
         }
         .frame(maxWidth: .infinity)
     }
 
-    /// El pase lleva una palomita en un círculo del color de la letra (negro sobre verde); lo demás, su ícono de siempre.
-    @ViewBuilder
-    private func iconoDelVeredicto(_ a: AspectoVeredicto, _ col: BtVeredictoColor, puntos: CGFloat) -> some View {
-        if a.familia == .pase {
-            let lado: CGFloat = min(88, max(56, puntos * 0.55))
-            Image(systemName: "checkmark")
-                .font(.system(size: lado * 0.5, weight: .heavy))
-                .foregroundStyle(col.fondo)
-                .frame(width: lado, height: lado)
-                .background(col.letra, in: Circle())
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: a.icono)
-                .font(.system(size: min(72, max(40, puntos * 0.45)), weight: .bold))
-                .foregroundStyle(col.letra)
-                .accessibilityHidden(true)
-        }
+    /// El pase lleva la palomita dentro de un anillo que se vacía (la cuenta regresiva para cerrarse); lo demás, un aro lleno con su glifo.
+    private func anilloDelVeredicto(_ a: AspectoVeredicto, _ col: BtVeredictoColor, lado: CGFloat, cierre: Double?) -> some View {
+        let glifo: (nombre: String, peso: V4Peso) = V4PuertaTextos.glifo(deIcono: a.icono)
+        return V4PuertaAnillo(
+            lado: lado, color: col.letra, glifo: glifo.nombre, peso: glifo.peso,
+            segundos: a.familia == .pase ? cierre : nil, lleno: a.familia != .pase
+        )
+        .id(veredicto.id)
     }
 
     private func tamanoDelDetalle(_ familia: FamiliaVeredicto) -> CGFloat {
         switch familia {
-        case .pideId: return 32
-        case .rechazo, .repite: return 28
-        case .pase: return 22
+        case .pideId: return 28
+        case .rechazo, .repite: return 22
+        case .pase: return 17
         }
     }
 
-    /// «Sección · Fila · Asiento» en columnas (etiqueta chica, valor grande) si caben en el ancho; si no (letra enorme, una sección con
-    /// nombre largo), en renglones como siempre. Los dos dicen exactamente lo que dijo el servidor.
+    /// «Sección · Fila · Asiento»: la zona en negrita y, debajo, la fila y el asiento (dicen exactamente lo que dijo el servidor).
     @ViewBuilder
     private func lugar(_ a: AspectoVeredicto, _ col: BtVeredictoColor) -> some View {
-        let columnas: [ColumnaDeLugar] = ConstructorDeAspecto.columnasDeLugar(seccion: a.seccion, filaYAsiento: a.filaYAsiento)
-        if columnas.count >= 2 && columnas.count <= 3 {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: Esp.l) {
-                    ForEach(columnas) { (c: ColumnaDeLugar) in
-                        columnaDeLugar(c, col)
-                    }
-                }
-                lugarEnRenglones(a, col)
-            }
-        } else {
-            lugarEnRenglones(a, col)
-        }
-    }
-
-    private func columnaDeLugar(_ c: ColumnaDeLugar, _ col: BtVeredictoColor) -> some View {
-        VStack(spacing: 2) {
-            if let etiqueta = c.etiqueta {
-                Text(etiqueta)
-                    .font(letraV2(16, .semibold))
-                    .foregroundStyle(col.letra)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-            }
-            Text(c.valor)
-                .font(letraV2(36, .bold))
-                .foregroundStyle(col.letra)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-        }
-    }
-
-    @ViewBuilder
-    private func lugarEnRenglones(_ a: AspectoVeredicto, _ col: BtVeredictoColor) -> some View {
         if let seccion = a.seccion {
             Text(seccion)
-                .font(letraV2(32, .semibold))
+                .font(Font.custom(V4Fuente.semibold, size: 22, relativeTo: .title3))
                 .foregroundStyle(col.letra)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let fila = a.filaYAsiento {
             Text(fila)
-                .font(letraV2(24, .semibold))
-                .foregroundStyle(col.letra)
+                .font(Font.custom(V4Fuente.medium, size: 19, relativeTo: .body))
+                .foregroundStyle(col.letra.opacity(0.92))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -288,32 +265,16 @@ struct VeredictoPuertaView: View {
 
     /// Todo lo que va debajo de la palabra (con aire a los lados: la palabra sí llega al 88 % del ancho).
     private func textosDeApoyo(_ a: AspectoVeredicto, _ col: BtVeredictoColor) -> some View {
-        VStack(spacing: Esp.s) {
+        let puertaBuena: String? = V4PuertaTextos.puertaCorrecta(titulo: a.palabra, detalle: a.detalle)
+        return VStack(spacing: Esp.s) {
             if let chip = a.chip {
                 ChipDeVeredictoV2(texto: chip, color: col.letra)
             }
-            if let cuando = a.cuando {
-                Text(cuando)
-                    .font(letraV2(32, .bold))
-                    .foregroundStyle(col.letra)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Esp.s)
-                    .accessibilityIdentifier("puerta.veredicto.cuando")
-            }
-            if let puerta = a.puertaDeLaPrimera {
-                Text("Por " + puerta)
-                    .font(letraV2(24, .bold))
-                    .foregroundStyle(col.letra)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("puerta.veredicto.puerta")
-            }
             if let nombre = a.nombre {
-                // Pantalla 12: el nombre en mayúsculas y letra angosta, como la palabra grande; con dos renglones si es larguísimo.
+                // Pase: el nombre grande, en Archivo ancho, en uno o dos renglones.
                 Text(nombre)
-                    .font(Tipografia.fijo(44, .heavy, condensada: true))
-                    .textCase(.uppercase)
+                    .font(Font.custom(V4Fuente.anchoBold, size: 34, relativeTo: .title))
+                    .tracking(-0.8)
                     .foregroundStyle(col.letra)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
@@ -324,35 +285,71 @@ struct VeredictoPuertaView: View {
             lugar(a, col)
             if let tipo = a.tipoDeBoleto {
                 Text(tipo)
-                    .font(letraV2(20, .bold))
-                    .foregroundStyle(col.letra)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .background(col.letra.opacity(0.16), in: Capsule())
+                    .font(Font.custom(V4Fuente.semibold, size: 17, relativeTo: .callout))
+                    .foregroundStyle(a.familia == .rechazo || a.familia == .repite ? col.letra : V4Oro.c200)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(a.familia == .rechazo || a.familia == .repite ? col.letra.opacity(0.16) : Color.black)
+                    )
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
             }
-            if let detalle = a.detalle {
-                Text(detalle)
-                    // Lo que se lee a un metro: la orden de PIDE ID (32), el motivo de un rechazo o aviso (28). En un pase el detalle
-                    // es de apoyo (22). Antes todo iba a 20 pt en una pantalla con media altura vacía (capturas iPhone, ronda 1).
-                    .font(letraV2(tamanoDelDetalle(a.familia), a.familia == .pase ? .semibold : .bold))
+            // YA ENTRÓ: la hora de la primera lectura, la puerta y «ya se usó hace N min».
+            if let cuando = a.cuando {
+                Text("Entró a las " + cuando)
+                    .font(Font.custom(V4Fuente.medium, size: 19, relativeTo: .body))
+                    .foregroundStyle(col.letra.opacity(0.92))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("puerta.veredicto.cuando")
+            }
+            if let puerta = a.puertaDeLaPrimera {
+                HStack(spacing: 8) {
+                    V4Glifo("door", .regular, tam: 22)
+                    Text(puerta)
+                        .font(Font.custom(V4Fuente.semibold, size: 20, relativeTo: .body))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(col.letra)
+                .accessibilityIdentifier("puerta.veredicto.puerta")
+            }
+            if let yaSeUso = V4PuertaTextos.yaSeUso(cuando: a.cuando) {
+                Text(yaSeUso)
+                    .font(Font.custom(V4Fuente.semibold, size: 22, relativeTo: .title3))
                     .foregroundStyle(col.letra)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Esp.s)
             }
-            if let consejo = a.consejo {
-                Text(consejo)
-                    .font(letraV2(a.familia == .pideId ? 20 : 24, .regular))
-                    .foregroundStyle(col.letra)
+            // PUERTA EQUIVOCADA: la tarjeta blanca con la puerta buena.
+            if let puertaBuena {
+                TarjetaPuertaBuena(puerta: puertaBuena, colores: col)
+                    .padding(.top, Esp.s)
+            } else if let detalle = a.detalle {
+                Text(detalle)
+                    // Lo que se lee a un metro: la orden de PIDE ID (28), el motivo de un rechazo o aviso (22). En un pase el detalle
+                    // es de apoyo (17).
+                    .font(Font.custom(a.familia == .pase ? V4Fuente.medium : V4Fuente.semibold, size: tamanoDelDetalle(a.familia), relativeTo: .body))
+                    .foregroundStyle(col.letra.opacity(a.familia == .pase ? 0.9 : 1))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Esp.s)
+            }
+            if let textoConsejo = V4PuertaTextos.consejo(puertaBuena: puertaBuena, consejo: a.consejo) {
+                Text(textoConsejo)
+                    .font(Font.custom(V4Fuente.regular, size: a.familia == .pideId ? 17 : 18, relativeTo: .body))
+                    .foregroundStyle(col.letra.opacity(0.92))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let codigo = a.codigo {
+            if let codigo = codigoDelBoleto(a) {
                 Text(codigo)
-                    .font(letraV2(18, .semibold))
-                    .foregroundStyle(col.letra.opacity(0.9))
+                    .font(Font.custom(V4Fuente.mono, size: 15, relativeTo: .footnote))
+                    .foregroundStyle(col.letra.opacity(0.85))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
@@ -361,11 +358,6 @@ struct VeredictoPuertaView: View {
         .padding(.horizontal, Esp.l)
         .frame(maxWidth: .infinity)
     }
-}
-
-/// Letra de la hoja: crece con el sistema (acotada arriba por `dynamicTypeSize`).
-private func letraV2(_ puntos: CGFloat, _ peso: Font.Weight = .regular) -> Font {
-    .custom(Tipografia.nombreTexto(peso), size: puntos, relativeTo: .body)
 }
 
 /// Cuánto mide un renglón de la palabra grande con la letra a 100 pt (para que ocupe el 88 % del ancho de cualquier pantalla).
@@ -404,31 +396,6 @@ enum PalabraDeVeredicto {
 
 // MARK: Piezas
 
-/// La palabra grande: su tamaño ya viene medido para el ancho de la pantalla y NO crece con la letra del sistema (ya es
-/// enorme). Un titular largo va en dos renglones, cada uno en una sola línea.
-@MainActor
-private struct PalabraDeVeredictoV2: View {
-    let lineas: [String]
-    let puntos: CGFloat
-    let color: Color
-
-    var body: some View {
-        VStack(spacing: -(puntos * 0.12)) {
-            ForEach(lineas.indices, id: \.self) { (i: Int) in
-                Text(lineas[i])
-                    .font(Tipografia.fijo(puntos, .heavy, condensada: true))
-                    .foregroundStyle(color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
 /// «SIN SEÑAL» y parecidos: un dato corto debajo de la palabra, nunca la palabra gigante.
 @MainActor
 private struct ChipDeVeredictoV2: View {
@@ -437,14 +404,44 @@ private struct ChipDeVeredictoV2: View {
 
     var body: some View {
         Text(texto)
-            .font(letraV2(16, .bold))
+            .font(Font.custom(V4Fuente.semibold, size: 15, relativeTo: .subheadline))
             .foregroundStyle(color)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
-            .overlay(Capsule().stroke(color.opacity(0.75), lineWidth: 2))
+            .overlay(Capsule(style: .continuous).stroke(color.opacity(0.75), lineWidth: 1.5))
             .accessibilityIdentifier("puerta.veredicto.chip")
+    }
+}
+
+/// La tarjeta blanca de PUERTA EQUIVOCADA: «Este boleto entra por» y la puerta buena con una flecha.
+@MainActor
+private struct TarjetaPuertaBuena: View {
+    let puerta: String
+    let colores: BtVeredictoColor
+
+    var body: some View {
+        HStack(spacing: Esp.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Este boleto entra por")
+                    .font(Font.custom(V4Fuente.medium, size: 15, relativeTo: .subheadline))
+                    .foregroundStyle(colores.fondo.opacity(0.85))
+                Text(puerta)
+                    .font(Font.custom(V4Fuente.anchoBold, size: 26, relativeTo: .title2))
+                    .foregroundStyle(colores.fondo)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            V4Glifo("arrow-right", .negrita, tam: 28)
+                .foregroundStyle(colores.fondo)
+        }
+        .padding(.horizontal, Esp.m + 2)
+        .padding(.vertical, Esp.m)
+        .frame(maxWidth: 420)
+        .background(RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous).fill(colores.letra))
+        .accessibilityIdentifier("puerta.veredicto.puertaBuena")
     }
 }
 
@@ -455,7 +452,7 @@ private struct FranjaDeVeredicto: View {
 
     var body: some View {
         Text(texto)
-            .font(letraV2(18, .bold))
+            .font(Font.custom(V4Fuente.semibold, size: 17, relativeTo: .callout))
             .foregroundStyle(BtVeredicto.franja.letra)
             .lineLimit(2)
             .multilineTextAlignment(.center)
@@ -468,23 +465,27 @@ private struct FranjaDeVeredicto: View {
     }
 }
 
-/// El botón grande de abajo (64 pt): hace lo mismo que tocar la pantalla. Va con los colores invertidos del veredicto.
+/// El botón grande de abajo (60 pt): hace lo mismo que tocar la pantalla. En un pase es negro con letra champaña (como en la maqueta);
+/// en un rechazo, blanco con la letra del color del veredicto.
 @MainActor
 private struct BotonDeVeredicto: View {
     let texto: String
+    let familia: FamiliaVeredicto
     let colores: BtVeredictoColor
+
+    private var claro: Bool { familia == .pase || familia == .pideId }
 
     var body: some View {
         Text(texto)
-            .font(letraV2(20, .bold))
-            .foregroundStyle(colores.fondo)
+            .font(Font.custom(V4Fuente.semibold, size: 18, relativeTo: .body))
+            .foregroundStyle(claro ? V4Oro.c200 : colores.fondo)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             // Aire propio: con letra grande el texto pasa a dos renglones y no debe tocar el borde del botón.
             .padding(.horizontal, Esp.m)
             .padding(.vertical, Esp.s)
-            .frame(maxWidth: .infinity, minHeight: 64)
-            .background(colores.letra, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .background(Capsule(style: .continuous).fill(claro ? Color.black : colores.letra))
             .padding(.horizontal, Esp.l)
             .padding(.top, Esp.s)
             .padding(.bottom, Esp.m)

@@ -784,6 +784,32 @@ final class PuertaModelo {
     @discardableResult
     func leidoDeDemostracion(_ texto: String) -> Bool {
         guard CodigoDemoPuerta.esDeDemostracion(texto) else { return false }
+        // Dos veredictos de demostración que no están en `CodigoDemoPuerta` (es de Data): la puerta equivocada y un pase con nota para
+        // la puerta (la franja «REVISA»). Solo en la versión de pruebas; nada llega al servidor.
+        let ultimo: String = texto.lowercased().components(separatedBy: "demo:").last ?? ""
+        let nombreDemo: String = String(ultimo.prefix(while: { (c: Character) -> Bool in c.isLetter || c.isNumber }))
+        if nombreDemo == "puerta" {
+            mostrar(
+                .rechazo(RechazoPuerta(
+                    titulo: "PUERTA INCORRECTA",
+                    detalle: "Pasa por Puerta Sur",
+                    consejo: "No se marcó como usado.",
+                    codigoBoleto: "BT-4F8K2Q"
+                )),
+                validadoEnTelefono: false, listaMs: nil, origen: .demo
+            )
+            return true
+        }
+        if nombreDemo == "revisa" {
+            var boleto: PuertaBoleto = boletoDeDemostracion()
+            boleto = PuertaBoleto(
+                codigo: boleto.codigo, seccion: boleto.seccion, fila: boleto.fila, asiento: boleto.asiento,
+                funcion: boleto.funcion, titular: boleto.titular, tipo: boleto.tipo,
+                tipoComprador: boleto.tipoComprador, nota: "Credencial INAPAM vigente"
+            )
+            mostrar(.pase(.entrada, boleto), validadoEnTelefono: false, listaMs: nil, origen: .demo)
+            return true
+        }
         guard let codigo = CodigoDemoPuerta.interpretar(texto) else { return true }
         let resultado: ResultadoPuerta
         var enTelefono = false
@@ -876,7 +902,7 @@ final class PuertaModelo {
         PuertaBoleto(
             codigo: "BT-7K2M9", seccion: "Cielo 301", fila: "C", asiento: "14",
             funcion: "Final Regional", titular: "Ana López Pérez", tipo: "General",
-            tipoComprador: nil, nota: "Credencial INAPAM vigente"
+            tipoComprador: nil, nota: nil
         )
     }
     #endif

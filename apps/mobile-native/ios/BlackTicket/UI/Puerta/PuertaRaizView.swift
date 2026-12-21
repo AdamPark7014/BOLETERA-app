@@ -41,11 +41,24 @@ struct PuertaContenedorView: View {
     @State var red = MonitorRedPuerta()
     @State var eligiendoTema = false
 
-    static let items: [ItemPestana] = [
-        ItemPestana(id: PuertaDestino.escanear.rawValue, titulo: "Escanear", icono: "qrcode.viewfinder", color: ColoresPuerta.escanear),
-        ItemPestana(id: PuertaDestino.enVivo.rawValue, titulo: "En vivo", icono: "dot.radiowaves.left.and.right", color: ColoresPuerta.enVivo),
-        ItemPestana(id: PuertaDestino.buscar.rawValue, titulo: "Buscar", icono: "magnifyingglass", color: ColoresPuerta.buscar),
-        ItemPestana(id: PuertaDestino.perfil.rawValue, titulo: "Perfil", icono: "person.crop.circle.fill", color: ColoresPuerta.perfil),
+    /// Los cuatro destinos con el glifo del sistema v4 (barra flotante) y el símbolo de siempre para el riel de iPad y del teléfono acostado.
+    static let destinos: [V4DestinoEquipo] = [
+        V4DestinoEquipo(
+            id: PuertaDestino.escanear.rawValue, titulo: "Escanear", glifo: "qr-code", simbolo: "qrcode.viewfinder",
+            colorRiel: ColoresPuerta.escanear
+        ),
+        V4DestinoEquipo(
+            id: PuertaDestino.enVivo.rawValue, titulo: "En vivo", glifo: "pulse", simbolo: "dot.radiowaves.left.and.right",
+            colorRiel: ColoresPuerta.enVivo
+        ),
+        V4DestinoEquipo(
+            id: PuertaDestino.buscar.rawValue, titulo: "Buscar", glifo: "magnifying-glass", simbolo: "magnifyingglass",
+            colorRiel: ColoresPuerta.buscar
+        ),
+        V4DestinoEquipo(
+            id: PuertaDestino.perfil.rawValue, titulo: "Perfil", glifo: "user-circle", simbolo: "person.crop.circle.fill",
+            colorRiel: ColoresPuerta.perfil
+        ),
     ]
 
     private var hojaCambiarFuncion: Binding<Bool> {
@@ -77,9 +90,7 @@ struct PuertaContenedorView: View {
     }
 
     var body: some View {
-        MarcoConBarra(
-            items: Self.items, seleccion: $seleccion, alto: 64, tamanoTexto: QuioscoPuerta.letraMinima, tamanoIcono: 24
-        ) {
+        V4MarcoEquipo(destinos: Self.destinos, seleccion: $seleccion) {
             // El contenido vuelve a los valores normales de texto: el tope de abajo es solo para los rótulos de la barra.
             destinoActual
                 .lineLimit(nil)

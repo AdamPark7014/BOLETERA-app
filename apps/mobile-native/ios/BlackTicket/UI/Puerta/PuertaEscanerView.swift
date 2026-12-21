@@ -223,7 +223,7 @@ struct PuertaEscanerView: View {
             }
         case .vertical:
             VStack(spacing: 0) {
-                cabecera(compacta: false)
+                cabecera(compacta: false, conChip: true)
                 centro
                 // Con la cámara caída no hay nada que escanear: Entrada/Salida no van debajo de la tarjeta (PU3-02); el pie
                 // fijo de la tarjeta es «Ir a Buscar».
@@ -323,7 +323,7 @@ struct PuertaEscanerView: View {
 
     private var colorMarco: Color {
         // El marco lleva el mismo tono que el veredicto (y el destello): un pase sin poder comprobar el código va ámbar.
-        guard let veredicto = modelo.veredicto else { return ColoresPuerta.marcoNeutro }
+        guard let veredicto = modelo.veredicto else { return V4Oro.c300 }
         switch veredicto.tono {
         case .verde: return ColoresPuerta.marcoPase
         case .rojo: return ColoresPuerta.marcoRechazo
@@ -335,7 +335,9 @@ struct PuertaEscanerView: View {
 
     /// Arriba: la función y cuántos hay dentro; debajo, el MODO en grande («ENTRADA» / «SALIDA») y, solo si hace falta, la
     /// banda de la señal. Con letra grande la función y el aforo se apilan (PU-03).
-    private func cabecera(compacta: Bool, conBanda: Bool = true) -> some View {
+    /// Sistema v4: la función y el aforo «dentro» en una fila y, debajo, «mi puerta». El modo (Entrada/Salida) ya lo dice el selector de
+    /// abajo, así que la banda grande de antes no se dibuja (`conBanda` se conserva por compatibilidad con quien llama).
+    private func cabecera(compacta: Bool, conBanda: Bool = true, conChip: Bool = false) -> some View {
         VStack(spacing: 0) {
             Group {
                 if Adaptable.esLetraGrande(tamanoDeLetra) {
@@ -344,7 +346,7 @@ struct PuertaEscanerView: View {
                         contadorDentro(expandido: true)
                     }
                 } else {
-                    HStack(spacing: Esp.s + 2) {
+                    HStack(spacing: Esp.s) {
                         BarraFuncionPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
                         contadorDentro(expandido: false)
                     }
@@ -352,8 +354,9 @@ struct PuertaEscanerView: View {
             }
             .padding(.horizontal, Esp.margen)
             .padding(.vertical, Esp.s)
-            if conBanda {
-                BandaModoPuerta(modo: modelo.modo, compacta: compacta)
+            if conChip {
+                ChipMiPuertaView(modelo: modelo)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Esp.margen)
                     .padding(.bottom, Esp.s)
             }
@@ -389,23 +392,42 @@ struct PuertaEscanerView: View {
     /// «—» mientras no hay dato; nunca un «0» inventado (PU-07).
     private var textoDentro: String { ReglasPuerta.textoDeCifra(modelo.dentro) }
 
+    /// La pastilla verde «148 dentro» del sistema v4 (letra negra sobre el verde del PASE): la cifra arriba y la palabra debajo. Con la
+    /// columna ancha (teléfono acostado, letra grande) va en un solo renglón.
     private func contadorDentro(expandido: Bool) -> some View {
-        HStack(spacing: Esp.s) {
-            Text(textoDentro)
-                .font(Tipografia.cifra(28))
-                .foregroundStyle(ColoresPuerta.escanear)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text("dentro")
-                .font(Tipo.cuerpo)
-                .foregroundStyle(Pieles.de(.comprador, oscuro: true).tinta)
-            if expandido { Spacer(minLength: 0) }
+        let verde: V4Colores = V4Paleta.noche
+        return Group {
+            if expandido {
+                HStack(spacing: Esp.s) {
+                    cifraDeDentro
+                    Text("dentro")
+                        .font(V4Rol.fuerte.font)
+                        .foregroundStyle(verde.txInv)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, V4Espacio.s4)
+            } else {
+                VStack(spacing: 0) {
+                    cifraDeDentro
+                    Text("dentro")
+                        .font(Font.custom(V4Fuente.medium, size: 13, relativeTo: .footnote))
+                        .foregroundStyle(verde.txInv)
+                }
+                .padding(.horizontal, V4Espacio.s4)
+            }
         }
-        .padding(.horizontal, 14)
-        .frame(maxWidth: expandido ? CGFloat.infinity : nil, minHeight: Alto.campo, alignment: .leading)
-        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous))
+        .frame(maxWidth: expandido ? CGFloat.infinity : nil, minHeight: 56, alignment: .leading)
+        .background(Capsule(style: .continuous).fill(BtVeredicto.pase.fondo))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("puerta.escaner.dentro")
+    }
+
+    private var cifraDeDentro: some View {
+        Text(textoDentro)
+            .font(Font.custom(V4Fuente.anchoBold, size: 26, relativeTo: .title2))
+            .foregroundStyle(V4Paleta.noche.txInv)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
     }
 
     /// El espacio libre: aquí se centra el marco. Dentro lleva «Validando…» arriba y el texto de ayuda abajo.
@@ -428,12 +450,12 @@ struct PuertaEscanerView: View {
     /// Sobre un fondo oscuro propio: se lee aunque la cámara vea ruido (capataz, hallazgo 30).
     private var textoAyuda: some View {
         Text(modelo.modo == .entrada ? "Apunta al QR del boleto" : "Apunta al QR para registrar la salida")
-            .font(Tipografia.texto(.subtitulo, .medium))
-            .foregroundStyle(piel.tinta)
+            .font(Font.custom(V4Fuente.regular, size: 20, relativeTo: .title3))
+            .foregroundStyle(V4Paleta.noche.tx)
             .multilineTextAlignment(.center)
             .padding(.horizontal, Esp.m)
             .padding(.vertical, Esp.s)
-            .background(Color.black.opacity(0.6), in: Capsule())
+            .background(Color.black.opacity(0.45), in: Capsule(style: .continuous))
             .padding(.horizontal, Esp.l)
             .accessibilityIdentifier("puerta.escaner.ayuda")
             #if DEBUG
@@ -482,7 +504,7 @@ struct PuertaEscanerView: View {
             }
             #endif
             if let irABuscar = irABuscar {
-                BotonBT(titulo: "Ir a Buscar", icono: "magnifyingglass") {
+                V4Boton(titulo: "Ir a Buscar", glifo: "magnifying-glass", estilo: .principal) {
                     irABuscar()
                 }
                 .frame(maxWidth: 520)
@@ -504,14 +526,14 @@ struct PuertaEscanerView: View {
 
     private var validando: some View {
         HStack(spacing: 10) {
-            ProgressView().tint(piel.tinta)
+            ProgressView().tint(V4Paleta.noche.tx)
             Text("Validando…")
-                .font(Tipo.cuerpoNegrita)
-                .foregroundStyle(piel.tinta)
+                .font(V4Rol.fuerte.font)
+                .foregroundStyle(V4Paleta.noche.tx)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
-        .background(Color.black.opacity(0.65), in: Capsule())
+        .v4PuertaVidrio(Capsule(style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -520,19 +542,13 @@ struct PuertaEscanerView: View {
     /// Entrada/Salida, linterna, últimos escaneos y sonido: lo que se toca con el pulgar, abajo. Con letra muy grande
     /// el selector se queda solo en su renglón y los botones pasan debajo.
     private var controlesInferiores: some View {
-        VStack(spacing: Esp.s) {
+        VStack(spacing: Esp.m) {
             BarraDeshacerPuertaView(modelo: modelo)
-            ayudasDeEscaneo
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Esp.s) {
-                    SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
-                    botonesRapidos
-                }
-                VStack(spacing: Esp.s) {
-                    SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
-                    HStack(spacing: Esp.m) { botonesRapidos }
-                }
-            }
+            // Sistema v4: el selector de modo y, debajo, una sola fila de botones redondos (linterna, zoom, código, historial, sonido).
+            SelectorModoPuerta(modelo: modelo, sobreCamara: true)
+                .pielSobreCamara()
+                .frame(maxWidth: 380)
+            filaDeBotonesRedondos
         }
         .padding(.horizontal, Esp.margen)
         .padding(.top, Esp.s)
@@ -553,12 +569,8 @@ struct PuertaEscanerView: View {
         VStack(spacing: 0) {
             BarraDeshacerPuertaView(modelo: modelo)
                 .padding(.horizontal, Esp.margen)
-            ayudasDeEscaneo
-                .padding(.horizontal, Esp.margen)
-                .padding(.vertical, Esp.mini)
             selectorSinCamara
-            HStack(spacing: Esp.m) { botonesRapidos }
-                .frame(maxWidth: .infinity)
+            filaDeBotonesRedondos
                 .padding(.horizontal, Esp.margen)
                 .padding(.vertical, Esp.s)
         }
@@ -630,21 +642,86 @@ struct PuertaEscanerView: View {
                 rotulo: ReglasCamaraPuerta.etiquetaDeZoom(zoom),
                 etiqueta: "Zoom de la cámara, ahora \(ReglasCamaraPuerta.etiquetaDeZoom(zoom)). Toca para acercar",
                 activo: zoom > 1.05,
-                identificador: "puerta.zoom"
-            ) {
-                zoom = ControlCamaraPuerta.ponerZoom(
-                    ReglasCamaraPuerta.siguienteZoom(actual: zoom, maximo: ControlCamaraPuerta.zoomMaximo)
-                )
-            }
+                identificador: "puerta.zoom",
+                glifo: "magnifying-glass",
+                accion: { siguienteZoom() }
+            )
         }
         BotonPildoraPuerta(
             icono: "keyboard",
             rotulo: "Código",
             etiqueta: "Escribir el código del boleto a mano",
             soloIcono: altoClase == .compact,
-            identificador: "puerta.codigo.abrir"
-        ) {
-            modelo.mostrandoCodigo = true
+            identificador: "puerta.codigo.abrir",
+            glifo: "keyboard",
+            accion: { modelo.mostrandoCodigo = true }
+        )
+    }
+
+    private func siguienteZoom() {
+        zoom = ControlCamaraPuerta.ponerZoom(
+            ReglasCamaraPuerta.siguienteZoom(actual: zoom, maximo: ControlCamaraPuerta.zoomMaximo)
+        )
+    }
+
+    // MARK: Fila de botones redondos (sistema v4)
+
+    private enum BotonDeFila: Hashable {
+        case linterna
+        case zoom
+        case codigo
+        case historial
+        case sonido
+    }
+
+    /// Los botones de la fila, en el orden de la maqueta: linterna, zoom, código, historial y sonido. Lo que decide si cada uno existe
+    /// sigue siendo `ControlesDeEscanerPuerta` (sin cámara no hay linterna ni zoom; en iPad el historial es la columna «Esta sesión»).
+    private var botonesDeLaFila: [BotonDeFila] {
+        let rapidos: [BotonRapidoPuerta] = ControlesDeEscanerPuerta.botones(
+            hayCamara: !sinCamara, tieneLinterna: tieneLinterna, esIpad: esIpad
+        )
+        var fila: [BotonDeFila] = []
+        if rapidos.contains(.linterna) { fila.append(.linterna) }
+        if !sinCamara { fila.append(.zoom) }
+        fila.append(.codigo)
+        if rapidos.contains(.historial) { fila.append(.historial) }
+        if rapidos.contains(.sonido) { fila.append(.sonido) }
+        return fila
+    }
+
+    private var filaDeBotonesRedondos: some View {
+        HStack(spacing: 0) {
+            ForEach(botonesDeLaFila, id: \.self) { (boton: BotonDeFila) in
+                botonDeLaFila(boton)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(maxWidth: 420)
+    }
+
+    @ViewBuilder private func botonDeLaFila(_ boton: BotonDeFila) -> some View {
+        switch boton {
+        case .linterna:
+            botonRapido(.linterna)
+        case .historial:
+            botonRapido(.historial)
+        case .sonido:
+            botonRapido(.sonido)
+        case .zoom:
+            V4PuertaBotonRedondo(
+                etiqueta: "Zoom de la cámara, ahora \(ReglasCamaraPuerta.etiquetaDeZoom(zoom)). Toca para acercar",
+                activo: zoom > 1.05,
+                identificador: "puerta.zoom",
+                accion: { siguienteZoom() },
+                cuerpo: { V4PuertaTextoRedondo(texto: ReglasCamaraPuerta.etiquetaDeZoom(zoom)) }
+            )
+        case .codigo:
+            V4PuertaBotonRedondo(
+                etiqueta: "Escribir el código del boleto a mano",
+                identificador: "puerta.codigo.abrir",
+                accion: { modelo.mostrandoCodigo = true },
+                cuerpo: { V4Glifo("keyboard", .regular, tam: 26) }
+            )
         }
     }
 
@@ -661,30 +738,43 @@ struct PuertaEscanerView: View {
     @ViewBuilder private func botonRapido(_ boton: BotonRapidoPuerta) -> some View {
         switch boton {
         case .linterna:
-            BotonCircularPuerta(
-                icono: linterna ? "flashlight.on.fill" : "flashlight.off.fill",
+            V4PuertaBotonRedondo(
                 etiqueta: linterna ? "Apagar linterna" : "Encender linterna",
-                rotulo: "Linterna",
-                activo: linterna
-            ) {
-                linterna.toggle()
-            }
+                activo: linterna,
+                identificador: "puerta.linterna",
+                accion: { linterna.toggle() },
+                cuerpo: { V4Glifo("flashlight", linterna ? .relleno : .regular, tam: 26) }
+            )
         case .historial:
             // En iPad el historial ES la columna «Esta sesión»: no hay botón ni hoja que lo repita (PU-14).
-            BotonCircularPuerta(
-                icono: "clock.arrow.circlepath", etiqueta: "Ver los últimos escaneos", rotulo: "Historial", activo: false
-            ) {
-                modelo.mostrandoHistorial = true
-            }
+            V4PuertaBotonRedondo(
+                etiqueta: "Ver los últimos escaneos",
+                identificador: "puerta.historial.abrir",
+                accion: { modelo.mostrandoHistorial = true },
+                cuerpo: { V4Glifo("clock-counter-clockwise", .regular, tam: 26) }
+            )
         case .sonido:
-            BotonCircularPuerta(
-                icono: ajustes.sonido ? "speaker.wave.2.fill" : "speaker.slash.fill",
+            V4PuertaBotonRedondo(
                 etiqueta: ajustes.sonido ? "Silenciar los sonidos" : "Activar los sonidos",
-                rotulo: ajustes.sonido ? "Sonido" : "Silencio",
-                activo: false
-            ) {
-                ajustes.cambiarSonido(!ajustes.sonido)
-                if ajustes.sonido { Retroalimentacion.sonar(.toque) }
+                identificador: "puerta.sonido",
+                accion: {
+                    ajustes.cambiarSonido(!ajustes.sonido)
+                    if ajustes.sonido { Retroalimentacion.sonar(.toque) }
+                },
+                cuerpo: { iconoDeSonido }
+            )
+        }
+    }
+
+    /// El altavoz; silenciado lleva una diagonal encima.
+    private var iconoDeSonido: some View {
+        ZStack {
+            V4Glifo("speaker-high", .regular, tam: 26)
+                .opacity(ajustes.sonido ? 1 : 0.55)
+            if !ajustes.sonido {
+                Capsule(style: .continuous)
+                    .frame(width: 2.5, height: 30)
+                    .rotationEffect(.degrees(-45))
             }
         }
     }
@@ -784,49 +874,6 @@ private struct AnilloDeEnfoquePuerta: View {
             .stroke(Color.white, lineWidth: 2)
             .frame(width: 72, height: 72)
             .shadow(color: Color.black.opacity(0.5), radius: 4)
-    }
-}
-
-// MARK: Botón redondo de la cámara
-
-@MainActor
-private struct BotonCircularPuerta: View {
-    let icono: String
-    /// Lo que lee VoiceOver («Encender linterna»).
-    let etiqueta: String
-    /// La palabra VISIBLE debajo del círculo (PU4-07: antes eran tres círculos sin rótulo): «Linterna», «Historial», «Sonido».
-    let rotulo: String
-    let activo: Bool
-    let accion: () -> Void
-    @Environment(\.piel) var piel
-
-    var body: some View {
-        Button(action: accion) {
-            VStack(spacing: 4) {
-                Image(systemName: icono)
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(activo ? Color(hex: 0x1A1205) : Color.white)
-                    .frame(width: Alto.boton, height: Alto.boton)
-                    .background(activo ? Color(hex: 0xFFD58A) : Color.black.opacity(0.6), in: Circle())
-                    .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 2))
-                // El rótulo flota sobre la cámara junto a otros dos: su letra crece con el sistema solo hasta el tope de las barras
-                // (1.3×); más, y «Historial» se cortaría con «…».
-                Text(rotulo)
-                    .font(Tipo.cuerpoSemi)
-                    .letraAcotada()
-                    .foregroundStyle(Color.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Color.black.opacity(0.6), in: Capsule())
-                    .accessibilityHidden(true)
-            }
-            .frame(minWidth: Alto.boton + 16)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(EstiloPresionado())
-        .accessibilityLabel(etiqueta)
     }
 }
 
@@ -950,12 +997,12 @@ struct MarcoLecturaPuerta: View {
                 p.addRect(CGRect(x: -400, y: -400, width: total.width + 800, height: total.height + 800))
                 p.addRoundedRect(in: c, cornerSize: CGSize(width: 28, height: 28), style: .continuous)
             }
-            .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+            .fill(Color.black.opacity(0.5), style: FillStyle(eoFill: true))
 
             LineaLecturaPuerta(cuadro: c, color: color, quieto: quieto)
 
-            MarcoEsquinasPuerta(radio: 28, largo: max(28, c.width * 0.2))
-                .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+            MarcoEsquinasPuerta(radio: 28, largo: max(32, c.width * 0.18))
+                .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                 .frame(width: c.width, height: c.height)
                 .offset(x: c.minX, y: c.minY)
         }
@@ -1054,26 +1101,37 @@ private struct SinCamaraPuertaView: View {
     var segundaFrase: Bool = true
 
     var body: some View {
-        contenido(conIcono: conIcono, segundaFrase: segundaFrase)
-        .tarjeta(piel, relleno: EscanerSinCamaraR9.relleno(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)))
-        .frame(maxWidth: 520)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("puerta.sinCamara")
+        let c: V4Colores = piel.v4
+        let relleno: CGFloat = EscanerSinCamaraR9.relleno(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))
+        return contenido(conIcono: conIcono, segundaFrase: segundaFrase)
+            .padding(relleno)
+            .frame(maxWidth: .infinity)
+            .background {
+                RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
+                    .fill(c.card)
+                    .overlay(RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous).strokeBorder(c.line2, lineWidth: 1))
+            }
+            .frame(maxWidth: 520)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("puerta.sinCamara")
     }
 
     private func contenido(conIcono: Bool, segundaFrase: Bool) -> some View {
-        VStack(spacing: Esp.m) {
+        let c: V4Colores = piel.v4
+        return VStack(spacing: Esp.m) {
             if conIcono {
                 Image(systemName: "video.slash.fill")
-                    .font(.system(size: 44, weight: .semibold))
-                    .foregroundStyle(ColoresPuerta.buscar)
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(c.warn)
+                    .frame(width: 72, height: 72)
+                    .background(Circle().fill(c.warnBg))
                     .accessibilityHidden(true)
             }
             Text("No se pudo abrir la cámara")
-                .font(Tipo.grande)
+                .font(Font.custom(V4Fuente.anchoSemibold, size: 22, relativeTo: .title3))
                 // El título crece con el sistema solo hasta el tope de las barras (1.3×): a letra máxima ocupaba media tarjeta.
                 .letraAcotada()
-                .foregroundStyle(piel.tinta)
+                .foregroundStyle(c.tx)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -1085,11 +1143,11 @@ private struct SinCamaraPuertaView: View {
                     Text("Mientras tanto, deja pasar a mano desde Buscar.")
                 }
             }
-            .font(Tipo.cuerpo)
+            .font(V4Rol.cuerpo.font)
             // PU7-10: la frase también acota su letra al tope de las barras: a letra máxima solo se leían dos renglones antes del
             // desvanecido; así caben tres o cuatro.
             .letraAcotada()
-            .foregroundStyle(piel.tintaSuave)
+            .foregroundStyle(c.tx2)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         }

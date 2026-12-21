@@ -97,19 +97,22 @@ struct BarraFuncionPuerta: View {
         ReglasFuncion.conDetalle(escalaDeLetra: escalaDeLetra) ? (modelo.funcionActual?.detalle ?? "") : ""
     }
 
-    private var fondo: Color {
-        sobreCamara ? Color.black.opacity(0.6) : piel.superficie
+    /// Sistema v4: sobre la cámara es vidrio oscuro; en las demás pestañas, tarjeta de la piel.
+    private var colores: V4Colores {
+        sobreCamara ? V4Paleta.noche : piel.v4
     }
 
     var body: some View {
+        let c: V4Colores = colores
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous)
         Button {
             modelo.confirmandoCambioFuncion = true
         } label: {
             HStack(spacing: Esp.s + 2) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titulo)
-                        .font(Tipo.cuerpoNegrita)
-                        .foregroundStyle(piel.tinta)
+                        .font(Font.custom(V4Fuente.anchoSemibold, size: 18, relativeTo: .headline))
+                        .foregroundStyle(c.tx)
                         .lineLimit(ReglasFuncion.lineasDeNombre(escalaDeLetra: escalaDeLetra))
                         .truncationMode(.tail)
                         // Sin esto, en una pantalla con más contenido del que cabe, la pila le quitaba un renglón al nombre
@@ -119,19 +122,28 @@ struct BarraFuncionPuerta: View {
                         // Hasta tres renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21). En la columna
                         // angosta del iPad el detalle ocupa tres y con dos salía «Arena Ci…».
                         TextoPorDatosPuerta(texto: PuertaFormatos.unificarHoras(detalle), lineasPorDato: 2)
-                            .font(Tipo.cuerpo)
-                            .foregroundStyle(sobreCamara ? piel.tinta.opacity(0.85) : piel.tintaSuave)
+                            .font(V4Rol.etiqueta.font)
+                            .foregroundStyle(c.tx2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(ColoresPuerta.escanear)
+                V4Glifo("caret-down", .negrita, tam: 18)
+                    .foregroundStyle(c.tx2)
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: Alto.campo)
-            .background(fondo, in: RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous))
+            .padding(.horizontal, V4Espacio.s4)
+            .padding(.vertical, 6)
+            .frame(minHeight: 56)
+            .background {
+                if sobreCamara {
+                    forma
+                        .fill(.ultraThinMaterial)
+                        .overlay(forma.fill(c.glass))
+                        .overlay(forma.strokeBorder(c.glassLine, lineWidth: 1))
+                } else {
+                    forma.fill(c.card).v4Sombra(1, radio: V4Radio.lg, c)
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(EstiloPresionado())
@@ -141,82 +153,65 @@ struct BarraFuncionPuerta: View {
 
 // MARK: Entrada o salida
 
-/// Control segmentado grande, con color distinto por modo: verde oscuro para entrada, ámbar oscuro para salida (la
-/// letra blanca pasa 7:1). Va abajo, junto al pulgar, en la pestaña de escanear.
+/// Control segmentado v4 de Entrada y Salida: pista de vidrio (sobre la cámara) o hueco liso, y la opción activa como pastilla de tarjeta
+/// que se desliza. Va abajo, junto al pulgar, en la pestaña de escanear. Cada opción mide 52 pt de alto.
 @MainActor
 struct SelectorModoPuerta: View {
     let modelo: PuertaModelo
     var sobreCamara = false
     @Environment(\.piel) var piel
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
+    @Namespace private var espacio
+
+    private var colores: V4Colores {
+        sobreCamara ? V4Paleta.noche : piel.v4
+    }
 
     var body: some View {
-        HStack(spacing: Esp.mini) {
+        let c: V4Colores = colores
+        HStack(spacing: 0) {
             ForEach(ModoPuerta.allCases) { modo in
-                opcion(modo)
+                opcion(modo, c)
             }
         }
-        .padding(Esp.mini)
-        .background(
-            sobreCamara ? Color.black.opacity(0.7) : piel.superficie,
-            in: RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous)
-        )
-    }
-
-    private func color(_ modo: ModoPuerta) -> Color {
-        ColoresPuerta.fondo(de: modo)
-    }
-
-    private func icono(_ modo: ModoPuerta) -> String {
-        modo == .entrada ? "arrow.down.circle.fill" : "arrow.up.circle.fill"
-    }
-
-    /// Icono y palabra de una opción. Con letra grande el icono va encima de la palabra y esta puede achicarse hasta la mitad
-    /// antes de cortarse: «Entrada» nunca queda como «Entra…».
-    private func contenidoDeOpcion(_ modo: ModoPuerta, activo: Bool) -> some View {
-        Group {
-            if EtiquetasDePuertaR8.iconoArriba(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) {
-                VStack(spacing: 2) {
-                    iconoDeOpcion(modo)
-                    palabraDeOpcion(modo, activo: activo)
-                }
+        .padding(3)
+        .background {
+            if sobreCamara {
+                Capsule(style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(Capsule(style: .continuous).fill(c.glass))
+                    .overlay(Capsule(style: .continuous).strokeBorder(c.glassLine, lineWidth: 1))
             } else {
-                HStack(spacing: 6) {
-                    iconoDeOpcion(modo)
-                    palabraDeOpcion(modo, activo: activo)
-                }
+                Capsule(style: .continuous).fill(c.bg2)
             }
         }
-        .padding(.horizontal, Esp.s)
-        .padding(.vertical, Esp.mini)
     }
 
-    private func iconoDeOpcion(_ modo: ModoPuerta) -> some View {
-        Image(systemName: icono(modo))
-            .font(.system(size: 18, weight: .semibold))
-            .accessibilityHidden(true)
-    }
-
-    private func palabraDeOpcion(_ modo: ModoPuerta, activo: Bool) -> some View {
+    private func palabraDeOpcion(_ modo: ModoPuerta, _ c: V4Colores, activo: Bool) -> some View {
         Text(modo.etiqueta)
-            .font(Tipografia.texto(.subtitulo, activo ? .bold : .medium))
+            .font(Font.custom(activo ? V4Fuente.semibold : V4Fuente.medium, size: 18, relativeTo: .body))
+            .foregroundStyle(activo ? c.tx : c.tx2)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+            .padding(.horizontal, Esp.s)
     }
 
-    private func opcion(_ modo: ModoPuerta) -> some View {
-        let activo = modelo.modo == modo
+    private func opcion(_ modo: ModoPuerta, _ c: V4Colores) -> some View {
+        let activo: Bool = modelo.modo == modo
         return Button {
-            modelo.cambiarModo(modo)
+            withAnimation(V4Mov.suave) { modelo.cambiarModo(modo) }
         } label: {
-            contenidoDeOpcion(modo, activo: activo)
-            .foregroundStyle(activo ? Color.white : piel.tinta.opacity(0.85))
-            .frame(maxWidth: .infinity, minHeight: Alto.toque)
-            .background(
-                activo ? color(modo) : Color.clear,
-                in: RoundedRectangle(cornerRadius: Radio.campo - 2, style: .continuous)
-            )
-            .contentShape(Rectangle())
+            palabraDeOpcion(modo, c, activo: activo)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background {
+                    if activo {
+                        Capsule(style: .continuous)
+                            .fill(c.oscuro ? c.card2 : c.card)
+                            .overlay(Capsule(style: .continuous).strokeBorder(c.line2, lineWidth: c.oscuro ? 1 : 0))
+                            .matchedGeometryEffect(id: "pastilla", in: espacio)
+                    }
+                }
+                .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(modo.etiqueta)

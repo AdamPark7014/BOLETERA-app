@@ -13,7 +13,9 @@ extension CapturasUITests {
     /// y `veredicto-salida` (más abajo) ya fotografía el de Salida.
     static let veredictosDeEntrada: [(codigo: String, captura: String)] = [
         ("demo:pase", "veredicto-pase"),
+        ("demo:revisa", "veredicto-revisa"),
         ("demo:yaentro", "veredicto-yaentro"),
+        ("demo:puerta", "veredicto-puerta"),
         ("demo:rechazo", "veredicto-rechazo"),
         ("demo:noboleto", "veredicto-noboleto"),
         ("demo:repite", "veredicto-aviso"),

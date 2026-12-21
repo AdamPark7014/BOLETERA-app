@@ -53,31 +53,34 @@ struct ChipMiPuertaView: View {
     var body: some View {
         if let texto = modelo.textoDeMiPuerta {
             let pide: Bool = modelo.pideElegirPuerta
+            let c: V4Colores = V4Paleta.noche
             Button {
                 modelo.mostrandoPuertas = true
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "door.left.hand.open")
-                        .font(.system(size: 18, weight: .semibold))
+                    V4Glifo("door", .regular, tam: 22)
                         .accessibilityHidden(true)
                     Text(texto)
-                        .font(Tipo.cuerpoSemi)
+                        .font(Font.custom(V4Fuente.semibold, size: 18, relativeTo: .body))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 12, weight: .bold))
+                    V4Glifo("caret-down", .negrita, tam: 16)
                         .accessibilityHidden(true)
                 }
                 .letraAcotada()
-                .foregroundStyle(pide ? piel.sobreAcento : Color.white)
-                .padding(.horizontal, 14)
-                .frame(minHeight: Alto.toque)
-                .background(
-                    pide ? piel.acento : Color.black.opacity(0.6),
-                    in: Capsule()
-                )
-                .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 2))
-                .contentShape(Capsule())
+                .foregroundStyle(pide ? c.onInk : c.tx)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 56)
+                .background {
+                    if pide {
+                        Capsule(style: .continuous).fill(c.ink)
+                    } else {
+                        Capsule(style: .continuous).fill(.ultraThinMaterial)
+                            .overlay(Capsule(style: .continuous).fill(c.glass))
+                            .overlay(Capsule(style: .continuous).strokeBorder(c.glassLine, lineWidth: 1))
+                    }
+                }
+                .contentShape(Capsule(style: .continuous))
             }
             .buttonStyle(EstiloPresionado())
             .accessibilityLabel(pide ? "Elige tu puerta" : "Mi puerta: \(texto). Toca para cambiarla")
@@ -564,29 +567,44 @@ struct BotonPildoraPuerta: View {
     /// Teléfono acostado: sin rótulo, solo el ícono (la columna es angosta y no sobra altura).
     var soloIcono = false
     let identificador: String
+    /// El glifo Phosphor del sistema v4; sin él se usa el símbolo del sistema de `icono`.
+    var glifo: String? = nil
     let accion: () -> Void
     @Environment(\.piel) var piel
 
     var body: some View {
+        let c: V4Colores = V4Paleta.noche
         Button(action: accion) {
             HStack(spacing: 8) {
-                Image(systemName: icono)
-                    .font(.system(size: 20, weight: .semibold))
-                    .accessibilityHidden(true)
+                if let glifo {
+                    V4Glifo(glifo, .regular, tam: 22)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: icono)
+                        .font(.system(size: 20, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
                 if !soloIcono {
                     Text(rotulo)
-                        .font(Tipo.cuerpoSemi)
+                        .font(Font.custom(V4Fuente.semibold, size: 17, relativeTo: .body))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
             }
             .letraAcotada()
-            .foregroundStyle(activo ? piel.sobreAcento : Color.white)
+            .foregroundStyle(activo ? c.onInk : c.tx)
             .padding(.horizontal, 16)
-            .frame(minWidth: Alto.toque, minHeight: Alto.toque)
-            .background(activo ? piel.acento : Color.black.opacity(0.6), in: Capsule())
-            .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 2))
-            .contentShape(Capsule())
+            .frame(minWidth: 56, minHeight: 56)
+            .background {
+                if activo {
+                    Capsule(style: .continuous).fill(c.ink)
+                } else {
+                    Capsule(style: .continuous).fill(.ultraThinMaterial)
+                        .overlay(Capsule(style: .continuous).fill(c.glass))
+                        .overlay(Capsule(style: .continuous).strokeBorder(c.glassLine, lineWidth: 1))
+                }
+            }
+            .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(EstiloPresionado())
         .accessibilityLabel(etiqueta)
