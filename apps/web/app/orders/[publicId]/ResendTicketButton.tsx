@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TicketButton } from '@boletera/ui';
 import { fetchOrderResource } from '@/lib/order-access';
 import styles from './order.module.scss';
@@ -15,10 +15,15 @@ export function ResendTicketButton({
   apiBase,
   publicId,
   accessToken,
+  render,
+  msgClassName,
 }: {
   apiBase: string;
   publicId: string;
   accessToken?: string | null;
+  /** Presentación propia (la fila de «Acciones»); por omisión, el botón de siempre. */
+  render?: (p: { label: string; onClick: () => void; busy: boolean }) => ReactNode;
+  msgClassName?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -49,24 +54,29 @@ export function ResendTicketButton({
     );
   }
 
+  const label = busy ? 'Reenviando…' : 'Reenviar boleto';
   return (
-    <span className={styles.resend}>
-      <TicketButton
-        variant="secondary"
-        type="button"
-        onClick={() => void resend()}
-        disabled={busy}
-        aria-busy={busy}
-      >
-        {busy ? 'Reenviando…' : 'Reenviar boleto'}
-      </TicketButton>
+    <span className={render ? msgClassName : styles.resend}>
+      {render ? (
+        render({ label, onClick: () => void resend(), busy })
+      ) : (
+        <TicketButton
+          variant="secondary"
+          type="button"
+          onClick={() => void resend()}
+          disabled={busy}
+          aria-busy={busy}
+        >
+          {label}
+        </TicketButton>
+      )}
       {sentTo && (
-        <span className={styles.copyHint} role="status" aria-live="polite">
+        <span className={render ? undefined : styles.copyHint} role="status" aria-live="polite">
           Lo reenviamos a {sentTo}. Puede tardar unos minutos; revisa también spam.
         </span>
       )}
       {error && (
-        <span className={styles.resendError} role="alert">
+        <span className={render ? undefined : styles.resendError} role="alert">
           {error}
         </span>
       )}

@@ -13,6 +13,7 @@ import {
   orderApiUrl,
   readStoredOrderAccessToken,
 } from '@/lib/order-access';
+import { Icono } from './tienda/Icono';
 import { DeviceGate } from './DeviceGate';
 import { plainSeatLabel, seatNote } from './seatmap/seat-labels';
 import { readLastTicketQr, saveLastTicketQr } from '@/lib/offline-ticket';
@@ -425,16 +426,19 @@ function Stub({
         <div className={styles.stubActions}>
           {cal ? (
             <a className={styles.stubButton} href={cal} target="_blank" rel="noreferrer">
+              <Icono nombre="calendarioMas" tam={18} />
               Calendario
             </a>
           ) : null}
           {allowTransfer ? (
-            <Link href="/cuenta" className={styles.stubButton}>
+            <Link href="/cuenta?tab=transferir" className={styles.stubButton}>
+              <Icono nombre="transferir" tam={18} />
               Transferir
             </Link>
           ) : null}
           {allowResale ? (
             <Link href="/resale/vender" className={styles.stubButton}>
+              <Icono nombre="reventa" tam={18} />
               Revender
             </Link>
           ) : null}
@@ -450,7 +454,8 @@ function Stub({
                   .finally(() => setPdfBusy(false));
               }}
             >
-              {pdfBusy ? 'Descargando…' : 'Descargar PDF'}
+              <Icono nombre="pdf" tam={18} />
+              {pdfBusy ? 'Descargando…' : 'PDF'}
             </button>
           ) : null}
           {publicId ? (
@@ -478,6 +483,7 @@ function Stub({
                   .finally(() => setResendBusy(false));
               }}
             >
+              <Icono nombre="correo" tam={18} />
               {resendBusy ? 'Reenviando…' : 'Reenviar'}
             </button>
           ) : null}

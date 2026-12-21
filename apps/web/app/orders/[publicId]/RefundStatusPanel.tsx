@@ -15,8 +15,9 @@ import {
   summarizeRefunds,
   isCompensationRefund,
 } from '@/lib/refund-policy';
+import { Icono } from '@/components/tienda/Icono';
 import { RefundClabeForm, type RefundPayout } from './RefundClabeForm';
-import styles from './order.module.scss';
+import styles from './compra.module.scss';
 
 /** Fila de reembolso con la cuenta SPEI que el API devuelve (CLABE enmascarada). */
 export type BuyerRefund = OrderRefund & Omit<RefundPayout, 'id'>;
@@ -131,9 +132,11 @@ export function RefundStatusPanel({
         className={`${styles.refundPanel} ${styles[`tone_${fallback.tone}`]}`}
         aria-labelledby="refund-title"
       >
-        <p className={styles.refundKicker}>Reembolso</p>
-        <h2 id="refund-title">{fallback.headline}</h2>
-        <p className={styles.refundDetail}>{fallback.detail}</p>
+        <div className={styles.rfHead}>
+          <p className={styles.refundKicker}>Reembolso</p>
+          <h2 id="refund-title">{fallback.headline}</h2>
+          <p className={styles.refundDetail}>{fallback.detail}</p>
+        </div>
         <ul className={styles.refundRows}>
           <Row label="Medio" value={methodLabel} />
         </ul>
@@ -172,9 +175,17 @@ export function RefundStatusPanel({
       className={`${styles.refundPanel} ${styles[`tone_${copy.tone}`]}`}
       aria-labelledby="refund-title"
     >
-      <p className={styles.refundKicker}>Reembolso</p>
-      <h2 id="refund-title">{copy.headline}</h2>
-      <p className={styles.refundDetail}>{copy.detail}</p>
+      <div className={styles.rfHead}>
+        <p className={styles.refundKicker}>Reembolso</p>
+        <h2 id="refund-title">{copy.headline}</h2>
+        <p className={styles.refundDetail}>{copy.detail}</p>
+        {hasBreakdown && (
+          <p className={styles.refundNote}>
+            Te devolvemos el importe completo: el precio del boleto y también el cargo por servicio
+            y el IVA. No descontamos nada por gestión.
+          </p>
+        )}
+      </div>
 
       <ul className={styles.refundRows}>
         {hasBreakdown && (
@@ -193,13 +204,6 @@ export function RefundStatusPanel({
         <Row label="Sale hacia tu banco" value={`a más tardar el ${sentBy}`} />
         <Row label="Lo verás abonado" value={`a más tardar el ${visibleBy}`} />
       </ul>
-
-      {hasBreakdown && (
-        <p className={styles.refundNote}>
-          Te devolvemos el importe completo: el precio del boleto y también el cargo por servicio y
-          el IVA. No descontamos nada por gestión.
-        </p>
-      )}
 
       {summary.compensationTotal > 0 && (
         <div className={styles.compensation}>
@@ -314,7 +318,7 @@ export function OrderTimeline({
   if (steps.length < 2) return null;
 
   return (
-    <section className={styles.section} aria-labelledby="timeline-title">
+    <section className={styles.tarjeta} aria-labelledby="timeline-title">
       <h2 id="timeline-title">Historia de tu orden</h2>
       <ol className={styles.timeline}>
         {steps.map((step, index) => (
@@ -322,7 +326,9 @@ export function OrderTimeline({
             key={`${step.label}-${index}`}
             className={step.future ? styles.timelineFuture : undefined}
           >
-            <span className={styles.timelineDot} aria-hidden="true" />
+            <span className={styles.timelineDot} aria-hidden="true">
+              {step.future ? null : <Icono nombre="check" tam={12} />}
+            </span>
             <div>
               <p className={styles.timelineLabel}>
                 {step.label}

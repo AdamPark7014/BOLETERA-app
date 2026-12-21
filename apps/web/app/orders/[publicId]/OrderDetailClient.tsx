@@ -2,9 +2,14 @@
 
 import { cityIfNew } from '@/lib/venue-place';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SiteHeader } from '@/components/SiteHeader';
-import { NamedStatus, formatEventLong } from '@boletera/ui';
+import { formatEventLong } from '@boletera/ui';
+import { ArteEvento } from '@/components/tienda/ArteEvento';
+import { Icono, type NombreIcono } from '@/components/tienda/Icono';
+import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
+import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
+import t from '@/components/tienda/tienda.module.scss';
 import { useTenantBrand } from '@/components/TenantBrand';
 import { OrderQrCards } from '@/components/OrderQrCards';
 import { SimulateDemoPaymentButton } from '@/components/SimulateDemoPaymentButton';
@@ -12,7 +17,7 @@ import { fetchOrderResource, orderPath, resolveOrderAccessToken } from '@/lib/or
 import { isDeferredMethod } from '@/lib/payment-window';
 import { getStoredUser } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
-import { orderHasRefund } from '@/lib/refund-policy';
+import { orderHasRefund, summarizeRefunds } from '@/lib/refund-policy';
 import { DeferredPaymentPanel } from './DeferredPaymentPanel';
 
 /** El correo del comprador solo se muestra a su dueño (quien abre por enlace no ve correos ajenos). */
@@ -29,7 +34,7 @@ import {
 } from './RefundStatusPanel';
 import { ResendTicketButton } from './ResendTicketButton';
 import { TicketsPdfLink } from './TicketsPdfLink';
-import styles from './order.module.scss';
+import c from './compra.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -147,6 +152,8 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   /** Sin esto se dispararía una lectura sin credencial antes de leer el token. */
   const [tokenReady, setTokenReady] = useState(false);
   const [eventImage, setEventImage] = useState<string | null>(null);
+  const [arte, setArte] = useState<ArteDelEvento | null>(null);
+  const tono = useMemo(() => tonoDe(arte), [arte]);
   const [walletByCode, setWalletByCode] = useState<
     Record<string, { holderName?: string | null; gate?: string | null }>
   >({});
@@ -218,9 +225,19 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
     const controller = new AbortController();
     fetch(`${API}/discovery/events/${encodeURIComponent(eventSlug)}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { image?: string | null; bannerImage?: string | null } | null) => {
-        if (data) setEventImage(data.image || data.bannerImage || null);
-      })
+      .then(
+        (
+          data: {
+            image?: string | null;
+            bannerImage?: string | null;
+            artwork?: ArteDelEvento | null;
+          } | null
+        ) => {
+          if (!data) return;
+          setEventImage(data.image || data.bannerImage || null);
+          setArte(data.artwork ?? null);
+        }
+      )
       .catch(() => undefined);
     return () => controller.abort();
   }, [eventSlug]);
@@ -244,25 +261,23 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
     return () => controller.abort();
   }, [state, publicId, token]);
 
+  const envoltura = (children: ReactNode) => (
+    <>
+      <SiteHeader />
+      <TiendaRaiz tono={tono}>{children}</TiendaRaiz>
+    </>
+  );
+
   if (state.phase === 'loading') {
-    return (
-      <div className={styles.shell}>
-        <SiteHeader />
-        <main className={styles.page}>
+    return envoltura(
+      <main id="contenido" tabIndex={-1} className={c.pagina}>
+        <div className={t.envoltura}>
           {/* Esqueleto, no spinner de página: la estructura ya se ve. */}
-          <div className={styles.skeleton} role="status" aria-live="polite">
-            <span className={styles.srOnly}>Cargando tu orden…</span>
-            <div className={styles.skelLine} />
-            <div className={styles.columns}>
-              <div className={styles.skelTicket} />
-              <div className={styles.detailCol}>
-                <div className={styles.skelBlock} />
-                <div className={styles.skelBlock} />
-              </div>
-            </div>
+          <div className={c.esqueleto} role="status" aria-live="polite">
+            <span className="sr-only">Cargando tu orden…</span>
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
     );
   }
 
@@ -293,239 +308,343 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   const refunded = orderHasRefund(order.status);
   const eventCancelled = order.event?.status === 'CANCELLED';
   const hasBreakdown = order.subtotal != null && order.fees != null && order.taxAmount != null;
+  const reembolso = summarizeRefunds(order.refunds);
 
-  return (
-    <div className={styles.shell}>
-      <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={styles.page}>
-        <div className={styles.steps} aria-label="Progreso">
-          <span className={styles.stepDone}>Asientos</span>
-          <span className={showDeferred ? styles.stepActive : styles.stepDone}>Pago</span>
-          <span
-            className={showDeferred ? styles.stepTodo : styles.stepActive}
-            aria-current={showDeferred ? undefined : 'step'}
+  // Lo que dice la etiqueta de arriba: el estado real de la orden, no un texto genérico.
+  const estado: { clave: string; texto: string; icono: NombreIcono } = refunded
+    ? {
+        clave: 'reembolso',
+        texto: reembolso?.status === 'COMPLETED' ? 'Reembolsado' : 'Reembolso en camino',
+        icono: 'reembolso',
+      }
+    : eventCancelled
+      ? { clave: 'cancelado', texto: 'Evento cancelado', icono: 'alerta' }
+      : completed
+        ? { clave: 'pagado', texto: 'Pagado', icono: 'check' }
+        : {
+            clave: 'pendiente',
+            texto: showDeferred ? 'Falta un paso' : 'Pendiente',
+            icono: 'reloj',
+          };
+  const vigente = completed && !eventCancelled;
+  const kicker = vigente
+    ? 'Compra terminada'
+    : eventCancelled
+      ? 'Evento cancelado'
+      : refunded
+        ? 'Reembolso'
+        : showDeferred
+          ? 'Falta un paso'
+          : 'Tu orden';
+  const titulo = showDeferred ? 'Falta un paso' : vigente ? 'Tus boletos' : 'Tu orden';
+  const volver = { href: '/cuenta', etiqueta: 'Ir a Mis boletos' };
+
+  const fila = (icono: NombreIcono) =>
+    function Fila({ label, onClick, busy }: { label: string; onClick: () => void; busy: boolean }) {
+      return (
+        <button type="button" className={c.filaAcc} onClick={onClick} disabled={busy}>
+          <i className={c.ib}>
+            <Icono nombre={icono} tam={22} />
+          </i>
+          <span>{label}</span>
+          <Icono nombre="chevron" tam={16} />
+        </button>
+      );
+    };
+  const filaPdf = fila('pdf');
+  const filaReenviar = fila('correo');
+
+  return envoltura(
+    <main id="contenido" tabIndex={-1} className={c.pagina}>
+      <div className={`${t.envoltura} ${c.cab}`}>
+        <Link href={volver.href} className={`${t.ibtn} ${c.atras}`} aria-label={volver.etiqueta}>
+          <Icono nombre="atras" tam={22} />
+        </Link>
+        <p className={c.cabKick}>{kicker}</p>
+        <ol className={c.pasos} aria-label="Progreso">
+          <li data-ok="">
+            <b>
+              <Icono nombre="check" tam={14} />
+            </b>
+            Asientos
+          </li>
+          <li
+            {...(showDeferred
+              ? { 'data-on': '', 'aria-current': 'step' as const }
+              : { 'data-ok': '' })}
           >
+            <b>{showDeferred ? 2 : <Icono nombre="check" tam={14} />}</b>
+            Pago
+          </li>
+          <li {...(showDeferred ? {} : { 'data-on': '', 'aria-current': 'step' as const })}>
+            <b>3</b>
             Boletos
-          </span>
-        </div>
+          </li>
+        </ol>
+      </div>
 
-        <header className={styles.hero}>
-          {refunded ? (
-            <NamedStatus status="reembolsado" />
-          ) : completed ? (
-            <NamedStatus status="pagado" />
-          ) : (
-            <NamedStatus status="pendiente" />
-          )}
-          <h1>{showDeferred ? 'Falta un paso' : completed ? 'Tus boletos' : 'Tu orden'}</h1>
-          <p className={styles.sub}>
-            Orden <code>{order.publicId}</code>
-            {ownEmail(order.buyerEmail) ? ` · ${order.buyerEmail}` : ''}
-          </p>
-        </header>
-
-        {/* Lo excepcional va arriba: la cancelación y el dinero de vuelta. */}
-        <EventCancelledBanner order={order} />
-        <RefundStatusPanel
-          order={order}
-          access={{
-            apiBase: API,
-            publicId: order.publicId,
-            accessToken: token,
-            onSaved: () => void load(),
-            // «Descargar PDF» ya es el primario cuando la orden sigue cobrada.
-            primary: !completed,
-          }}
-        />
-
-        <div className={styles.columns}>
-          <div className={styles.ticketsCol}>
-            {completed ? (
-              <OrderQrCards
-                publicId={order.publicId}
-                accessToken={token}
-                onDeviceVerified={() => void load()}
-                expectedCount={tickets.length - heldElsewhere || 1}
-                seats={tickets}
-                holderName={order.buyerName ?? null}
-                event={
-                  order.event
-                    ? {
-                        title: order.event.title,
-                        startsAt: order.event.startsAt,
-                        venueName: order.event.venue?.name,
-                        image: eventImage,
-                        slug: order.event.slug,
-                      }
-                    : null
-                }
-              />
-            ) : null}
-            {completed && heldElsewhere > 0 ? (
-              <p className={styles.muted} role="status">
-                {heldElsewhere === 1
-                  ? '1 boleto de esta orden ya lo tiene otra persona (lo transferiste o lo vendiste).'
-                  : `${heldElsewhere} boletos de esta orden ya los tiene otra persona (los transferiste o los vendiste).`}
-              </p>
-            ) : null}
-
-            {showDeferred && (
-              <>
-                <DeferredPaymentPanel
-                  method={method as 'SPEI' | 'OXXO'}
-                  reference={
-                    pendingMeta?.reference || order.pendingPayment?.reference || order.publicId
-                  }
-                  clabe={pendingMeta?.clabe}
-                  concept={
-                    pendingMeta?.concept ||
-                    pendingMeta?.reference ||
-                    order.pendingPayment?.reference ||
-                    order.publicId
-                  }
-                  amount={order.totalAmount}
-                  currency={order.currency}
-                  expiresAt={order.expiresAt}
-                  demo={isDemoFlow}
-                  onExpire={() => void load()}
-                />
-                {isDemoFlow && (
-                  <SimulateDemoPaymentButton
-                    orderId={order.id}
-                    publicId={order.publicId}
-                    accessToken={token}
-                  />
-                )}
-              </>
-            )}
-
-            {!completed ? (
-              <section className={styles.section}>
-                <h2>Tus boletos ({tickets.length})</h2>
-                {(refunded || eventCancelled) && (
-                  <p className={styles.ticketsVoidNote}>
-                    Estos boletos están cancelados: ya no permiten la entrada. Los dejamos a la
-                    vista porque son el comprobante de qué se te devolvió.
-                  </p>
-                )}
-                <ul className={styles.ticketList}>
-                  {tickets.map((t) => (
-                    <li key={t.code}>
-                      <code>{t.code}</code>
-                      <span>
-                        {seatLabel(t) || 'Entrada general'}
-                        {t.buyerTypeName ? ` · ${t.buyerTypeName}` : ''}
-                      </span>
-                    </li>
-                  ))}
-                  {!tickets.length && (
-                    <li className={styles.muted}>
-                      Los códigos QR aparecerán cuando el pago se confirme.
-                    </li>
-                  )}
-                </ul>
-              </section>
-            ) : null}
+      <section className={t.envoltura} aria-labelledby="orden-titulo">
+        <div className={c.hero}>
+          <div className={c.heroArte}>
+            <ArteEvento
+              arte={arte}
+              variante="banner"
+              varianteTelefono="card"
+              respaldo={eventImage}
+              alt=""
+              prioridad
+              sizes="(max-width: 720px) 100vw, 760px"
+            />
           </div>
-
-          <aside className={styles.detailCol} aria-label="Detalle de la orden">
-            {order.event && (
-              <section className={styles.eventCard} aria-label="Evento">
-                <div>
-                  <p className={styles.kicker}>Evento</p>
-                  <h2>{order.event.title}</h2>
-                  {when && <p>{formatEventLong(when)}</p>}
-                  {order.event.venue && (
-                    <p>
+          <div className={c.heroTxt}>
+            <span className={c.estado} data-e={estado.clave}>
+              <Icono nombre={estado.icono} tam={16} />
+              {estado.texto}
+            </span>
+            <h1 id="orden-titulo" className={c.heroTit}>
+              <span>{titulo}</span>
+            </h1>
+            <p className={c.heroOrden}>
+              Orden <code>{order.publicId}</code>
+              {ownEmail(order.buyerEmail) ? ` · ${order.buyerEmail}` : ''}
+            </p>
+            {order.event ? (
+              <>
+                <p className={c.heroEvento}>{order.event.title}</p>
+                <ul className={c.heroDatos}>
+                  {when ? (
+                    <li>
+                      <Icono nombre="calendario" tam={18} />
+                      {formatEventLong(when)}
+                    </li>
+                  ) : null}
+                  {order.event.venue ? (
+                    <li>
+                      <Icono nombre="lugar" tam={18} />
                       {order.event.venue.name}
                       {cityIfNew(order.event.venue.name, order.event.venue.city)
                         ? ` · ${order.event.venue.city}`
                         : ''}
-                    </p>
-                  )}
-                  <p className={styles.amount}>
+                    </li>
+                  ) : null}
+                  <li>
+                    <Icono nombre="recibo" tam={18} />
                     {completed ? 'Pagado' : refunded ? 'Reembolso' : 'Total'} ·{' '}
                     {formatMoney(order.totalAmount, order.currency)}
-                  </p>
-                  {order.event.slug && (
-                    <Link href={`/events/${order.event.slug}`} className={styles.textLink}>
-                      Ver evento
-                    </Link>
-                  )}
-                </div>
-              </section>
-            )}
-
-            {(completed || order.status === 'PARTIALLY_REFUNDED') && (
-              <section className={styles.section} aria-label="Acciones de tus boletos">
-                {(refunded || eventCancelled) && (
-                  <p className={styles.ticketsVoidNote}>
-                    Estos boletos están cancelados: ya no permiten la entrada.
-                  </p>
-                )}
-                <div className={styles.actions}>
-                  {/* Sin teléfono confirmado no hay PDF: lleva los códigos de los boletos. */}
-                  {completed && order.deviceVerified !== false && (
-                    <TicketsPdfLink apiBase={API} publicId={order.publicId} accessToken={token} />
-                  )}
-                  <ResendTicketButton apiBase={API} publicId={order.publicId} accessToken={token} />
-                </div>
-              </section>
-            )}
-
-            {hasBreakdown && (
-              <section className={styles.section} aria-label="Desglose del importe">
-                <h2>Desglose</h2>
-                <ul className={styles.breakdown}>
-                  <li>
-                    <span>Precio de los boletos</span>
-                    <strong>{formatMoney(order.subtotal ?? 0, order.currency)}</strong>
-                  </li>
-                  <li>
-                    <span>Cargo por servicio</span>
-                    <strong>{formatMoney(order.fees ?? 0, order.currency)}</strong>
-                  </li>
-                  <li>
-                    <span>IVA</span>
-                    <strong>{formatMoney(order.taxAmount ?? 0, order.currency)}</strong>
-                  </li>
-                  {Number(order.discountAmount ?? 0) > 0 && (
-                    <li>
-                      <span>Descuento</span>
-                      <strong>−{formatMoney(order.discountAmount ?? 0, order.currency)}</strong>
-                    </li>
-                  )}
-                  <li className={styles.breakdownTotal}>
-                    <span>{completed ? 'Total cobrado' : 'Total a pagar'}</span>
-                    <strong>{formatMoney(order.totalAmount, order.currency)}</strong>
                   </li>
                 </ul>
-              </section>
-            )}
+                {order.event.slug ? (
+                  <Link href={`/events/${order.event.slug}`} className={c.heroLink}>
+                    Ver evento
+                    <Icono nombre="siguiente" tam={16} />
+                  </Link>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+        </div>
+      </section>
 
-            <OrderTimeline order={order} hasTickets={tickets.length > 0} />
+      {/* Lo excepcional va arriba: la cancelación y el dinero de vuelta. */}
+      {eventCancelled || refunded || reembolso ? (
+        <div className={`${t.envoltura} ${c.avisos}`}>
+          <EventCancelledBanner order={order} />
+          <RefundStatusPanel
+            order={order}
+            access={{
+              apiBase: API,
+              publicId: order.publicId,
+              accessToken: token,
+              onSaved: () => void load(),
+              // «Descargar PDF» ya es el primario cuando la orden sigue cobrada.
+              primary: !completed,
+            }}
+          />
+        </div>
+      ) : null}
 
-            <div className={styles.actions}>
-              {cal && completed && (
-                <a className={styles.secondary} href={cal} target="_blank" rel="noreferrer">
-                  Agregar al calendario
-                </a>
+      <div className={`${t.envoltura} ${c.cols}`}>
+        <div className={c.izq}>
+          {completed ? (
+            <OrderQrCards
+              publicId={order.publicId}
+              accessToken={token}
+              onDeviceVerified={() => void load()}
+              expectedCount={tickets.length - heldElsewhere || 1}
+              seats={tickets}
+              holderName={order.buyerName ?? null}
+              event={
+                order.event
+                  ? {
+                      title: order.event.title,
+                      startsAt: order.event.startsAt,
+                      venueName: order.event.venue?.name,
+                      image: eventImage,
+                      slug: order.event.slug,
+                    }
+                  : null
+              }
+            />
+          ) : null}
+          {completed && heldElsewhere > 0 ? (
+            <p className={c.nota} role="status">
+              {heldElsewhere === 1
+                ? '1 boleto de esta orden ya lo tiene otra persona (lo transferiste o lo vendiste).'
+                : `${heldElsewhere} boletos de esta orden ya los tiene otra persona (los transferiste o los vendiste).`}
+            </p>
+          ) : null}
+
+          {showDeferred && (
+            <>
+              <DeferredPaymentPanel
+                method={method as 'SPEI' | 'OXXO'}
+                reference={
+                  pendingMeta?.reference || order.pendingPayment?.reference || order.publicId
+                }
+                clabe={pendingMeta?.clabe}
+                concept={
+                  pendingMeta?.concept ||
+                  pendingMeta?.reference ||
+                  order.pendingPayment?.reference ||
+                  order.publicId
+                }
+                amount={order.totalAmount}
+                currency={order.currency}
+                expiresAt={order.expiresAt}
+                demo={isDemoFlow}
+                onExpire={() => void load()}
+              />
+              {isDemoFlow && (
+                <SimulateDemoPaymentButton
+                  orderId={order.id}
+                  publicId={order.publicId}
+                  accessToken={token}
+                />
               )}
-              <Link href="/cuenta" className={styles.link}>
-                Ir a Mis boletos
-              </Link>
-              {showDeferred && (
+            </>
+          )}
+
+          {!completed ? (
+            <section className={c.tarjeta}>
+              <h2>Tus boletos ({tickets.length})</h2>
+              {(refunded || eventCancelled) && (
+                <p className={c.ticketsVoidNote}>
+                  Estos boletos están cancelados: ya no permiten la entrada. Los dejamos a la vista
+                  porque son el comprobante de qué se te devolvió.
+                </p>
+              )}
+              <ul className={c.ticketList}>
+                {tickets.map((t) => (
+                  <li key={t.code}>
+                    <code>{t.code}</code>
+                    <span>
+                      {seatLabel(t) || 'Entrada general'}
+                      {t.buyerTypeName ? ` · ${t.buyerTypeName}` : ''}
+                    </span>
+                  </li>
+                ))}
+                {!tickets.length && (
+                  <li className={c.muted}>Los códigos QR aparecerán cuando el pago se confirme.</li>
+                )}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className={c.der} aria-label="Detalle de la orden">
+          <section className={c.tarjeta} aria-labelledby="acciones-titulo">
+            <h2 id="acciones-titulo">Acciones</h2>
+            {(refunded || eventCancelled) && completed ? (
+              <p className={c.ticketsVoidNote}>
+                Estos boletos están cancelados: ya no permiten la entrada.
+              </p>
+            ) : null}
+            <div className={c.listaAcc}>
+              {/* Sin teléfono confirmado no hay PDF: lleva los códigos de los boletos. */}
+              {completed && order.deviceVerified !== false ? (
+                <TicketsPdfLink
+                  apiBase={API}
+                  publicId={order.publicId}
+                  accessToken={token}
+                  render={filaPdf}
+                  msgClassName={c.filaMsg}
+                />
+              ) : null}
+              {completed || order.status === 'PARTIALLY_REFUNDED' ? (
+                <ResendTicketButton
+                  apiBase={API}
+                  publicId={order.publicId}
+                  accessToken={token}
+                  render={filaReenviar}
+                  msgClassName={c.filaMsg}
+                />
+              ) : null}
+              {cal && vigente ? (
+                <a className={c.filaAcc} href={cal} target="_blank" rel="noreferrer">
+                  <i className={c.ib}>
+                    <Icono nombre="calendarioMas" tam={22} />
+                  </i>
+                  <span>Agregar al calendario</span>
+                  <Icono nombre="chevron" tam={16} />
+                </a>
+              ) : null}
+              {showDeferred ? (
                 <Link
                   href={orderPath(order.publicId, token, '/pago', { method })}
-                  className={styles.ghost}
+                  className={c.filaAcc}
                 >
-                  Ver instrucciones completas
+                  <i className={c.ib}>
+                    <Icono nombre="recibo" tam={22} />
+                  </i>
+                  <span>Ver instrucciones completas</span>
+                  <Icono nombre="chevron" tam={16} />
                 </Link>
-              )}
+              ) : null}
+              <Link href="/cuenta" className={c.filaAcc}>
+                <i className={c.ib}>
+                  <Icono nombre="boleto" tam={22} />
+                </i>
+                <span>Ir a Mis boletos</span>
+                <Icono nombre="chevron" tam={16} />
+              </Link>
             </div>
-          </aside>
-        </div>
-      </main>
-    </div>
+          </section>
+
+          {hasBreakdown && (
+            <section className={c.tarjeta} aria-labelledby="desglose-titulo">
+              <h2 id="desglose-titulo">Desglose</h2>
+              <dl className={c.lineas}>
+                <div>
+                  <dt>Precio de los boletos</dt>
+                  <dd>{formatMoney(order.subtotal ?? 0, order.currency)}</dd>
+                </div>
+                <div>
+                  <dt>Cargo por servicio</dt>
+                  <dd>{formatMoney(order.fees ?? 0, order.currency)}</dd>
+                </div>
+                <div>
+                  <dt>IVA</dt>
+                  <dd>{formatMoney(order.taxAmount ?? 0, order.currency)}</dd>
+                </div>
+                {Number(order.discountAmount ?? 0) > 0 && (
+                  <div>
+                    <dt>Descuento</dt>
+                    <dd>−{formatMoney(order.discountAmount ?? 0, order.currency)}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className={c.total}>
+                <span>
+                  <b>{completed ? 'Total cobrado' : 'Total a pagar'}</b>
+                </span>
+                <strong>{formatMoney(order.totalAmount, order.currency)}</strong>
+              </div>
+            </section>
+          )}
+
+          <OrderTimeline order={order} hasTickets={tickets.length > 0} />
+        </aside>
+      </div>
+    </main>
   );
 }

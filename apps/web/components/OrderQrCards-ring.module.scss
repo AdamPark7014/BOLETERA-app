@@ -1,10 +1,9 @@
-@use '../styles/bt' as bt;
-
 .qrRingWrap {
   position: relative;
   display: grid;
   place-items: center;
   width: 268px;
+  max-width: 100%;
   height: 268px;
 }
 
@@ -19,14 +18,20 @@
 
 .qrRingTrack {
   fill: none;
-  stroke: var(--line-strong);
+  stroke: var(--tv-line2);
   stroke-width: 3;
 }
 
 .qrRingProgress {
   fill: none;
-  stroke: #a68a6b;
+  stroke: var(--tv-g500);
   stroke-width: 3;
   stroke-linecap: round;
   transition: stroke-dashoffset 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qrRingProgress {
+    transition: none;
+  }
 }

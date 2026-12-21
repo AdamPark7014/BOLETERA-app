@@ -2,7 +2,11 @@
 
 import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
-import styles from './order.module.scss';
+import { Icono } from '@/components/tienda/Icono';
+import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
+import t from '@/components/tienda/tienda.module.scss';
+import { tonoDe } from '@/lib/tienda/arte';
+import c from './compra.module.scss';
 
 /**
  * Pantalla para el 403 de una orden.
@@ -25,43 +29,48 @@ export function OrderAccessGate({
   const failed = reason === 'error';
 
   return (
-    <div className={styles.shell}>
+    <>
       <SiteHeader />
-      <main className={styles.page}>
-        <div className={styles.empty}>
-          <h1>
-            {notFound
-              ? 'No encontramos esa compra'
-              : failed
-                ? 'No pudimos cargar tu compra'
-                : 'Inicia sesión para ver tus boletos'}
-          </h1>
-          <p>
-            {notFound
-              ? 'Revisa el enlace de tu correo de confirmación.'
-              : failed
-                ? (message ?? 'Intenta de nuevo en unos segundos.')
-                : 'Usa el correo con el que compraste o abre el enlace de tu correo.'}
-          </p>
-          <div className={styles.actions}>
-            {notFound || failed ? (
-              <Link href="/cuenta" className={styles.secondary}>
-                Ir a mis boletos
+      <TiendaRaiz tono={tonoDe(null)}>
+        <main id="contenido" tabIndex={-1} className={c.pagina}>
+          <div className={`${t.envoltura} ${c.vacio}`}>
+            <i className={c.ib}>
+              <Icono nombre={notFound ? 'info' : failed ? 'alerta' : 'candadoLinea'} tam={28} />
+            </i>
+            <h1>
+              {notFound
+                ? 'No encontramos esa compra'
+                : failed
+                  ? 'No pudimos cargar tu compra'
+                  : 'Inicia sesión para ver tus boletos'}
+            </h1>
+            <p>
+              {notFound
+                ? 'Revisa el enlace de tu correo de confirmación.'
+                : failed
+                  ? (message ?? 'Intenta de nuevo en unos segundos.')
+                  : 'Usa el correo con el que compraste o abre el enlace de tu correo.'}
+            </p>
+            <div className={c.vacioAcc}>
+              {notFound || failed ? (
+                <Link href="/cuenta" className={`${t.btn} ${t.lg} ${t.tinta}`}>
+                  Ir a Mis boletos
+                </Link>
+              ) : (
+                <Link
+                  href={`/login?next=${encodeURIComponent(`/orders/${publicId}`)}`}
+                  className={`${t.btn} ${t.lg} ${t.tinta}`}
+                >
+                  Entrar
+                </Link>
+              )}
+              <Link href="/ayuda" className={`${t.btn} ${t.lg} ${t.linea}`}>
+                Ayuda
               </Link>
-            ) : (
-              <Link
-                href={`/login?next=${encodeURIComponent(`/orders/${publicId}`)}`}
-                className={styles.primaryLink}
-              >
-                Entrar
-              </Link>
-            )}
-            <Link href="/ayuda" className={styles.ghost}>
-              Ayuda
-            </Link>
+            </div>
           </div>
-        </div>
-      </main>
-    </div>
+        </main>
+      </TiendaRaiz>
+    </>
   );
 }

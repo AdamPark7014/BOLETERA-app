@@ -154,6 +154,7 @@ export function DeviceGate({
             autoComplete="one-time-code"
             pattern="[0-9]{6}"
             maxLength={6}
+            placeholder="••••••"
             value={code}
             onChange={(e) => {
               const next = e.target.value.replace(/\D/g, '').slice(0, 6);

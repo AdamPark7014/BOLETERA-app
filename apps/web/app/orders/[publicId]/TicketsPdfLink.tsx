@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { TicketButton } from '@boletera/ui';
 import { authHeaders, getToken } from '@/lib/auth';
 import { orderApiUrl, readOrderDeviceToken } from '@/lib/order-access';
@@ -23,29 +23,35 @@ export function TicketsPdfLink({
   apiBase,
   publicId,
   accessToken,
+  render,
+  msgClassName,
 }: {
   apiBase: string;
   publicId: string;
   accessToken?: string | null;
+  /** Presentación propia (la fila de «Acciones»): recibe la etiqueta y el clic; por omisión, el botón de siempre. */
+  render?: (p: { label: string; onClick: () => void; busy: boolean }) => ReactNode;
+  msgClassName?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const boton = (label: string, onClick: () => void, ocupado = false) =>
+    render ? (
+      render({ label, onClick, busy: ocupado })
+    ) : (
+      <TicketButton type="button" onClick={onClick} disabled={ocupado} aria-busy={ocupado}>
+        {label}
+      </TicketButton>
+    );
 
   // Con el enlace del correo el PDF pide además el teléfono confirmado (`device`).
   // Con sesión iniciada y sin pase, se baja con la sesión (camino de abajo).
   const device = readOrderDeviceToken(publicId);
   if (accessToken && (device || !getToken())) {
     const href = orderApiUrl(apiBase, publicId, '/tickets.pdf', accessToken, device);
-    return (
-      <TicketButton
-        type="button"
-        onClick={() => {
-          window.location.href = href;
-        }}
-      >
-        Descargar PDF
-      </TicketButton>
-    );
+    return boton('Descargar PDF', () => {
+      window.location.href = href;
+    });
   }
 
   async function download() {
@@ -86,12 +92,10 @@ export function TicketsPdfLink({
   if (!getToken()) return null;
 
   return (
-    <span>
-      <TicketButton type="button" onClick={() => void download()} disabled={busy} aria-busy={busy}>
-        {busy ? 'Generando PDF…' : 'Descargar PDF'}
-      </TicketButton>
+    <span className={render ? msgClassName : undefined}>
+      {boton(busy ? 'Generando PDF…' : 'Descargar PDF', () => void download(), busy)}
       {error && (
-        <span className={styles.copyHint} role="alert">
+        <span className={render ? undefined : styles.copyHint} role="alert">
           {error}
         </span>
       )}
