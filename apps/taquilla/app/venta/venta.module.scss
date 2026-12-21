@@ -231,6 +231,9 @@
 .moreEvents {
   width: 150px;
   flex: none;
+  /* Con un nombre de función de seis renglones el botón se estiraba a un óvalo alto: se queda del alto de una fila. */
+  align-self: flex-start;
+  min-height: 76px;
   border-radius: 16px;
   border: 1px dashed var(--line-strong, #34343a);
   background: transparent;
@@ -588,18 +591,6 @@
     font-size: 16px;
     overflow-wrap: anywhere;
   }
-}
-
-.steps.stepsHidden {
-  display: none;
-}
-
-.noChange {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-secondary, #a8a29a);
-  text-align: center;
 }
 
 .noShift {
@@ -1433,15 +1424,6 @@
     text-align: center;
     border-radius: 18px;
   }
-
-  /* Nombres de función larguísimos (galas, festivales) no se comen la pantalla del teléfono. */
-  .eventText strong {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-  }
 }
 
 /* Motivo del botón apagado, arriba de total + «Cobrar» en la barra del teléfono. */
@@ -1471,5 +1453,144 @@
 @media (max-width: 640px) {
   .methods {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Panel de una venta ya cobrada: solo lo vendido y «Nueva venta» como botón principal. */
+.doneBox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--ok, #4cc38a);
+  background: var(--ok-wash, rgba(76, 195, 138, 0.1));
+}
+
+.doneFolio {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 16px;
+  color: var(--ok, #4cc38a);
+  overflow-wrap: anywhere;
+}
+
+.doneTotal {
+  @include display;
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.doneMeta {
+  font-size: 18px;
+  color: var(--text-secondary, #a8a29a);
+}
+
+.secondaryAction {
+  flex: none;
+  height: 52px;
+  padding: 0 22px;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong, #34343a);
+  background: transparent;
+  color: var(--text, #fff);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  @include focus;
+
+  &:hover {
+    background: var(--elevated, #242424);
+  }
+}
+
+.chargeFoot .secondaryAction {
+  width: 100%;
+  margin-top: 4px;
+}
+
+@media (max-width: 767px) {
+  /* En teléfono el recibo de arriba ya dice folio, total y forma de pago: el panel solo deja los botones. */
+  .doneBox {
+    display: none;
+  }
+
+  .mobileBar .secondaryAction {
+    flex: none;
+    height: 48px;
+  }
+
+  /* En teléfono la lista de pasos no sirve para cobrar y se comía media pantalla: las pantallas ya dicen qué sigue. */
+  .steps {
+    display: none;
+  }
+
+  /* Secciones en renglones compactos (nombre a la izquierda, precio y lugares a la derecha), no tarjetas altas. */
+  .sections {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
+    gap: 8px;
+  }
+
+  .section,
+  .sectionOn,
+  .sectionOut {
+    height: auto;
+    min-height: 60px;
+    padding: 10px 14px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .sectionName {
+    flex: 1 1 auto;
+    width: auto;
+    padding-right: 0;
+    font-size: 18px;
+  }
+
+  .sectionFoot {
+    flex: none;
+    width: auto;
+    margin-top: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+
+  .sectionPrice {
+    font-size: 22px;
+  }
+
+  .sectionMeta,
+  .sectionOut .sectionMeta {
+    font-size: 16px;
+  }
+
+  /* Nada se corta con «…»: el nombre de la función baja a tres renglones con letra menor, sin miniatura. */
+  .eventCurrent .thumb {
+    display: none;
+  }
+
+  .eventText {
+    padding-right: 0;
+  }
+
+  .eventText strong {
+    font-size: 16px;
+    line-height: 1.15;
+  }
+
+  .eventText small {
+    font-size: 16px;
+  }
+
+  .eventCurrent {
+    height: auto;
+    min-height: 64px;
   }
 }

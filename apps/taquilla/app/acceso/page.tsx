@@ -94,6 +94,7 @@ function clock(ms: number) {
 }
 
 function seatShort(o: ScanOutcomeView) {
+  if (o.row === 'GA') return [o.section, 'Entrada general'].filter(Boolean).join(' · ');
   return [o.section, o.row ? `Fila ${o.row}` : null, o.seat].filter(Boolean).join(' · ');
 }
 
@@ -853,18 +854,28 @@ export default function AccesoPage() {
                             <strong>{outcome.section}</strong>
                           </span>
                         ) : null}
-                        {outcome.row ? (
+                        {outcome.row === 'GA' ? (
+                          // Entrada general: «GA» no es una fila ni el número un asiento.
                           <span className={styles.seatChip}>
-                            <small>Fila</small>
-                            <strong>{outcome.row}</strong>
+                            <small>Acceso</small>
+                            <strong>General</strong>
                           </span>
-                        ) : null}
-                        {outcome.seat ? (
-                          <span className={styles.seatChip}>
-                            <small>Asiento</small>
-                            <strong>{outcome.seat}</strong>
-                          </span>
-                        ) : null}
+                        ) : (
+                          <>
+                            {outcome.row ? (
+                              <span className={styles.seatChip}>
+                                <small>Fila</small>
+                                <strong>{outcome.row}</strong>
+                              </span>
+                            ) : null}
+                            {outcome.seat ? (
+                              <span className={styles.seatChip}>
+                                <small>Asiento</small>
+                                <strong>{outcome.seat}</strong>
+                              </span>
+                            ) : null}
+                          </>
+                        )}
                       </div>
                     ) : (
                       <span className={styles.seatChip}>

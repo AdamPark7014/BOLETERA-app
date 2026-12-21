@@ -53,6 +53,37 @@
   overflow-wrap: anywhere;
 }
 
+/* Turno abierto desde otro día: ámbar y con salida directa al corte. */
+.whoSubStale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 18px;
+  color: var(--warn, #f5a524);
+  overflow-wrap: anywhere;
+}
+
+.staleLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--warn, #f5a524);
+  background: var(--warn-wash, rgba(245, 165, 36, 0.12));
+  color: var(--warn, #f5a524);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:focus-visible {
+    outline: 2px solid var(--gold, #a68a6b);
+    outline-offset: 2px;
+  }
+}
+
 .topRight {
   margin-left: auto;
   display: flex;

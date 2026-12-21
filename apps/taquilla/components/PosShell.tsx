@@ -337,6 +337,9 @@ export function PosShell({
   // Hora y día en America/Mexico_City (la misma zona del reloj). Un turno abierto otro día lleva la fecha: sin ella,
   // «abierto 11:22» con el reloj en 10:39 se leía como una hora futura (16-12: el turno era del 11 de diciembre).
   const openedAt = shift?.startTime ? openedLabel(shift.startTime) : null;
+  // Un turno que abrió otro día sigue vendiendo en silencio y el corte mezcla días: se avisa en el encabezado.
+  const shiftStale =
+    Boolean(shift?.startTime) && dayKey(new Date(shift!.startTime)) !== dayKey(new Date());
   const shiftLine = [
     cashierShort ? `Turno de ${cashierShort}` : cashierName,
     openedAt ? `abierto ${openedAt}` : null,
@@ -364,6 +367,13 @@ export function PosShell({
           </span>
           {fill && headerExtra && !whoSub ? (
             <div className={styles.whoExtra}>{headerExtra}</div>
+          ) : shiftStale && !whoSub && !door ? (
+            <span className={styles.whoSubStale} title={shiftLine}>
+              {shiftLine}
+              <Link href="/corte" className={styles.staleLink}>
+                Turno de otro día · cerrar
+              </Link>
+            </span>
           ) : (
             <span className={styles.whoSub} title={whoSub ?? shiftLine}>
               {whoSub ?? shiftLine}

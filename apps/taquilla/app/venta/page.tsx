@@ -41,6 +41,7 @@ import {
   getSessionId,
   NoShiftError,
   posCheckout,
+  printBrowserReceipt,
   printReceipt,
   releasePosHolds,
   requirePosSession,
@@ -56,7 +57,10 @@ import { stockImageForCategory } from '@boletera/shared';
 import { Field, StageArt, formatTicketAmount } from '@boletera/ui';
 import { EventPicker } from '@/components/EventPicker';
 import { MixedTenderPanel, canChargeMixed } from '@/components/MixedTenderPanel';
-import { PrintableReceipt } from '@/components/PrintableReceipt';
+import {
+  PrintableReceipt,
+  paymentLabel as receiptPaymentLabel,
+} from '@/components/PrintableReceipt';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import styles from './venta.module.scss';
 
@@ -98,6 +102,14 @@ const QTY_TYPING_WINDOW_MS = 900;
 const EVENTS_CACHE_KEY = 'boletera_pos_events';
 /** Con más secciones que esto, la lista se agrupa y se puede filtrar por familia (Cielo, General, Oro…). */
 const ZONE_GROUP_FROM = 12;
+
+/** Enter y N de «Nueva venta» no valen si el foco está en un campo o botón (p. ej. el correo del comprador). */
+function onInteractive(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(target.closest('input, textarea, select, button, a, form, [contenteditable="true"]'))
+  );
+}
 
 /** «1 libre», «2 libres». */
 function libres(n: number) {
@@ -575,6 +587,18 @@ function VentaFlow() {
       .slice(0, 9);
   }, [events, filter]);
 
+  // Recién cobrada la venta, el foco va a «Nueva venta»: Enter la inicia sin buscar el botón.
+  useEffect(() => {
+    if (stage !== 'DONE') return undefined;
+    const id = requestAnimationFrame(() => {
+      const btn = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-newsale]')).find(
+        (b) => b.getClientRects().length > 0
+      );
+      btn?.focus();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [stage]);
+
   // --- cobro --------------------------------------------------------------
   const reset = useCallback(
     (line?: string) => {
@@ -738,8 +762,8 @@ function VentaFlow() {
       setSelectedSeats([]);
       setQuote(null);
       window.dispatchEvent(new Event('bt-shift-refresh'));
-      if (change > 0) showToast(`Cambio ${money(change)}`);
-      else if (Math.abs(realTotal - due) > 0.009 && (method === 'CASH' || method === 'MIXED')) {
+      // El cambio ya sale grande y una sola vez en el recibo: no se repite en un aviso.
+      if (Math.abs(realTotal - due) > 0.009 && (method === 'CASH' || method === 'MIXED')) {
         showToast(`El total final fue ${money(realTotal)}. Revisa el cambio.`);
       }
     } catch (err) {
@@ -1099,8 +1123,8 @@ function VentaFlow() {
       {
         keys: 'Enter',
         label: 'Nueva venta',
-        whileTyping: true,
-        match: (e) => e.key === 'Enter' || e.key.toLowerCase() === 'n',
+        match: (e) =>
+          (e.key === 'Enter' || e.key.toLowerCase() === 'n') && !onInteractive(e.target),
         run: () => reset(),
       },
       {
@@ -1291,7 +1315,12 @@ function VentaFlow() {
           ) : null}
 
           {stage === 'DONE' && receipt ? (
-            <PrintableReceipt receipt={receipt} onClose={() => reset()} buyer={lastBuyer} />
+            <PrintableReceipt
+              receipt={receipt}
+              onClose={() => reset()}
+              buyer={lastBuyer}
+              hideActions
+            />
           ) : null}
 
           {(stage === 'EVENT' || (stage === 'DONE' && !receipt)) && (
@@ -1638,307 +1667,360 @@ function VentaFlow() {
           )}
         </div>
 
-        <aside
-          className={styles.charge}
-          aria-label="Cobro"
-          data-compact={inSale && (method === 'CASH' || method === 'MIXED') ? 'true' : undefined}
-        >
-          <div className={chargedLine && !inSale ? styles.orderHeadDone : styles.orderHead}>
-            <span className={styles.label}>
-              {method === 'COMP' && inSale
-                ? 'Cortesía'
-                : !inSale && chargedLine
-                  ? 'Última venta'
-                  : 'Orden en curso'}
-            </span>
-            {chargedLine && !inSale ? <span className={styles.folio}>{chargedLine}</span> : null}
-          </div>
-
-          {inSale ? (
-            <div className={styles.lines}>
-              <div className={styles.line}>
-                {/* Con el plano abierto y sin asientos aún no hay renglón que cobrar: «0 × sección» confundía. */}
-                <span>
-                  {ticketCount > 0
-                    ? `${ticketCount} × ${offerName(offer)}`
-                    : 'Toca los asientos en el plano'}
-                </span>
-                <span>{ticketCount > 0 ? formatTicketAmount(subtotal) : ''}</span>
-              </div>
-              {extras.length ? (
-                <div className={styles.lineSub}>
-                  <span>
-                    {extras.map((x) => `${x.label} ${formatTicketAmount(x.amount)}`).join(' · ')}
+        {stage === 'DONE' ? (
+          <aside className={styles.charge} aria-label="Venta cobrada" data-done="true">
+            <div className={styles.doneBox}>
+              <span className={styles.label}>Venta cobrada</span>
+              <span className={styles.doneFolio}>{receipt?.receiptNumber ?? chargedLine}</span>
+              {receipt ? (
+                <>
+                  <strong className={styles.doneTotal}>{formatTicketAmount(receipt.total)}</strong>
+                  <span className={styles.doneMeta}>
+                    {receipt.quantity} {receipt.quantity === 1 ? 'boleto' : 'boletos'} ·{' '}
+                    {receiptPaymentLabel(receipt)}
                   </span>
-                </div>
+                </>
               ) : null}
             </div>
-          ) : (
-            /* Sin venta en curso: los tres pasos de la venta, con el actual encendido (antes, una frase gris).
-               Recién cobrada una venta los pasos no dicen nada y le quitan lugar al cambio: se ocultan. */
-            <ol
-              className={chargedLine ? `${styles.steps} ${styles.stepsHidden}` : styles.steps}
-              aria-label="Pasos de la venta"
-              aria-hidden={chargedLine ? true : undefined}
-            >
-              {[
-                { key: 'EVENT', n: 1, title: 'Función', hint: 'Tócala o usa su número' },
-                { key: 'ZONE', n: 2, title: 'Sección o asientos', hint: 'En el plano o la lista' },
-                { key: 'PAY', n: 3, title: 'Cobro', hint: 'Efectivo, terminal o mixto' },
-              ].map((s) => {
-                const current = s.key === (stage === 'ZONE' ? 'ZONE' : 'EVENT');
-                const done = s.key === 'EVENT' && stage === 'ZONE';
-                return (
-                  <li
-                    key={s.key}
-                    className={current ? styles.stepOn : done ? styles.stepDone : styles.step}
-                    aria-current={current ? 'step' : undefined}
-                  >
-                    <span className={styles.stepNum}>{done ? '✓' : s.n}</span>
-                    <span className={styles.stepText}>
-                      <strong>{s.title}</strong>
-                      <small>{s.hint}</small>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-
-          <div className={due > 0 ? styles.total : `${styles.total} ${styles.totalMuted}`}>
-            <span>Total a cobrar</span>
-            <strong>{formatTicketAmount(due)}</strong>
-          </div>
-
-          <div className={styles.methods} role="group" aria-label="Forma de pago">
-            {(
-              [
-                { id: 'CASH', label: 'Efectivo', hot: 'E', glyph: 'cash', tone: 'green' },
-                { id: 'CARD', label: 'Terminal', hot: 'T', glyph: 'card', tone: 'blue' },
-                { id: 'MIXED', label: 'Mixto', hot: 'X', glyph: 'mixed', tone: 'violet' },
-                { id: 'COMP', label: 'Cortesía', hot: 'C', glyph: 'gift', tone: 'gold' },
-              ] as const
-            ).map((m) => (
+            <div className={styles.chargeFoot}>
               <button
-                key={m.id}
                 type="button"
-                aria-pressed={method === m.id && inSale}
-                className={method === m.id && inSale ? styles.methodOn : styles.method}
-                style={{ '--tone': `var(--tone-${m.tone})` } as CSSProperties}
-                onClick={() => {
-                  setMethod(m.id);
-                  if (m.id === 'COMP' && !managerPin) setPendingAuth('COMP');
-                  if (m.id !== 'MIXED' && m.id !== 'CASH') setCashPart('');
-                }}
+                data-newsale
+                className={styles.chargeBtn}
+                onClick={() => reset()}
               >
-                <IconTile name={m.glyph} tone={m.tone} size="sm" />
-                <span className={styles.methodLabel}>{m.label}</span>
-                <kbd>{m.hot}</kbd>
+                Nueva venta
               </button>
-            ))}
-          </div>
-
-          {method === 'MIXED' && inSale ? (
-            <MixedTenderPanel
-              due={due}
-              cashPart={cashPart}
-              onCashPartChange={setCashPart}
-              cashReceived={cashReceived}
-              onCashReceivedChange={setCashReceived}
-            />
-          ) : null}
-
-          {method === 'CASH' && inSale ? (
-            <>
-              <div className={styles.cashRow}>
-                <label className={styles.cashBox}>
-                  <span>Recibido</span>
-                  <input
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="$0"
-                    value={cashReceived}
-                    onChange={(e) => setCashReceived(e.target.value.replace(/[^\d.]/g, ''))}
-                  />
-                </label>
-                <div
-                  className={cash.sufficient ? styles.changeBox : styles.missingBox}
-                  title={
-                    cash.sufficient && cash.change > 0
-                      ? changeBreakdownLabel(cash.change)
-                      : undefined
-                  }
+              {receipt ? (
+                <button
+                  type="button"
+                  className={styles.secondaryAction}
+                  onClick={() => printBrowserReceipt(receipt)}
                 >
-                  <span>{cash.sufficient ? 'Cambio' : 'Faltan'}</span>
-                  <strong>
-                    {formatTicketAmount(cash.sufficient ? cash.change : cash.missing)}
-                  </strong>
+                  Imprimir
+                </button>
+              ) : null}
+            </div>
+            <div className={styles.mobileBar}>
+              <button
+                type="button"
+                data-newsale
+                className={styles.chargeBtn}
+                onClick={() => reset()}
+              >
+                Nueva venta
+              </button>
+              {receipt ? (
+                <button
+                  type="button"
+                  className={styles.secondaryAction}
+                  onClick={() => printBrowserReceipt(receipt)}
+                >
+                  Imprimir
+                </button>
+              ) : null}
+            </div>
+          </aside>
+        ) : (
+          <aside
+            className={styles.charge}
+            aria-label="Cobro"
+            data-compact={inSale && (method === 'CASH' || method === 'MIXED') ? 'true' : undefined}
+          >
+            <div className={chargedLine && !inSale ? styles.orderHeadDone : styles.orderHead}>
+              <span className={styles.label}>
+                {method === 'COMP' && inSale
+                  ? 'Cortesía'
+                  : !inSale && chargedLine
+                    ? 'Última venta'
+                    : 'Orden en curso'}
+              </span>
+              {chargedLine && !inSale ? <span className={styles.folio}>{chargedLine}</span> : null}
+            </div>
+
+            {inSale ? (
+              <div className={styles.lines}>
+                <div className={styles.line}>
+                  {/* Con el plano abierto y sin asientos aún no hay renglón que cobrar: «0 × sección» confundía. */}
+                  <span>
+                    {ticketCount > 0
+                      ? `${ticketCount} × ${offerName(offer)}`
+                      : 'Toca los asientos en el plano'}
+                  </span>
+                  <span>{ticketCount > 0 ? formatTicketAmount(subtotal) : ''}</span>
                 </div>
+                {extras.length ? (
+                  <div className={styles.lineSub}>
+                    <span>
+                      {extras.map((x) => `${x.label} ${formatTicketAmount(x.amount)}`).join(' · ')}
+                    </span>
+                  </div>
+                ) : null}
               </div>
-              <ul className={styles.bills}>
-                {quickCash.slice(0, 4).map((amount, i) => (
-                  <li key={`${amount}-${i}`}>
-                    <button
-                      type="button"
-                      className={styles.bill}
-                      onClick={() => {
-                        if (stage === 'TICKETS') setStage('TENDER');
-                        setCashReceived(String(amount));
-                      }}
+            ) : (
+              /* Sin venta en curso: los tres pasos de la venta, con el actual encendido (antes, una frase gris).
+               Recién cobrada una venta los pasos no dicen nada y le quitan lugar al cambio: se ocultan. */
+              <ol className={styles.steps} aria-label="Pasos de la venta">
+                {[
+                  { key: 'EVENT', n: 1, title: 'Función', hint: 'Tócala o usa su número' },
+                  {
+                    key: 'ZONE',
+                    n: 2,
+                    title: 'Sección o asientos',
+                    hint: 'En el plano o la lista',
+                  },
+                  { key: 'PAY', n: 3, title: 'Cobro', hint: 'Efectivo, terminal o mixto' },
+                ].map((s) => {
+                  const current = s.key === (stage === 'ZONE' ? 'ZONE' : 'EVENT');
+                  const done = s.key === 'EVENT' && stage === 'ZONE';
+                  return (
+                    <li
+                      key={s.key}
+                      className={current ? styles.stepOn : done ? styles.stepDone : styles.step}
+                      aria-current={current ? 'step' : undefined}
                     >
-                      {amount === due ? 'Exacto' : billLabel(amount)}
-                      <kbd>F{i + 1}</kbd>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <div className={styles.pad} role="group" aria-label="Teclado de importe recibido">
-                {['7', '8', '9', '4', '5', '6', '1', '2', '3', '00', '0', '⌫'].map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={styles.key}
-                    aria-label={k === '⌫' ? 'Borrar un dígito' : undefined}
-                    onClick={() => pressPad(k)}
-                  >
-                    {k}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : null}
+                      <span className={styles.stepNum}>{done ? '✓' : s.n}</span>
+                      <span className={styles.stepText}>
+                        <strong>{s.title}</strong>
+                        <small>{s.hint}</small>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
 
-          {method === 'CARD' && inSale ? (
-            <div className={cardWaiting ? styles.statusWait : styles.statusBox} role="status">
-              <strong>
-                {cardWaiting ? 'Esperando la terminal' : 'Cobro con terminal bancaria'}
-              </strong>
-              <span>
-                {cardWaiting
-                  ? 'Esc cancela el cobro con tarjeta mientras no se haya enviado.'
-                  : 'Pasa la tarjeta en la terminal y confirma con Enter.'}
-              </span>
-            </div>
-          ) : null}
-
-          {method === 'COMP' && inSale ? (
-            <div className={styles.compBox}>
-              <span className={styles.compState}>
-                {managerPin ? 'Autorizada por gerente' : 'Requiere PIN de gerente'}
-              </span>
-              <Field
-                label="Motivo"
-                value={compReason}
-                onChange={(e) => setCompReason(e.target.value)}
-              />
-            </div>
-          ) : null}
-
-          {discountUnlocked ? (
-            <Field
-              label="Código de descuento"
-              value={promoCode}
-              onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-            />
-          ) : null}
-
-          {!inSale ? (
-            <div className={styles.idle}>
-              {lastChange != null && lastChange > 0 ? (
-                <div className={styles.lastChange} role="status">
-                  <span>Cambio a entregar</span>
-                  <strong>{formatTicketAmount(lastChange)}</strong>
-                  <small>{changeBreakdownLabel(lastChange)}</small>
-                </div>
-              ) : lastChange === 0 ? (
-                <p className={styles.noChange} role="status">
-                  Sin cambio que dar
-                </p>
-              ) : (
-                <span aria-hidden="true" />
-              )}
-            </div>
-          ) : null}
-
-          {releaseAsk ? (
-            <p className={styles.releaseAsk} role="alert">
-              Hay lugares apartados. Enter suelta el último apartado; Esc vuelve al cobro.
-            </p>
-          ) : null}
-
-          {/* «Cobrar» va anclado abajo del panel (aunque el panel se desplace) y, si está apagado, el motivo va
-              justo encima: el botón no se mueve cuando el motivo aparece o desaparece. */}
-          <div className={styles.chargeFoot}>
-            <ReasonNote
-              id="cobrar-reason"
-              show={Boolean(chargeReason)}
-              reserve={false}
-              className={styles.chargeReason}
-            >
-              {chargeReason ?? ''}
-            </ReasonNote>
-            <button
-              ref={chargeRef}
-              type="button"
-              className={styles.chargeBtn}
-              disabled={releaseAsk ? false : !canCharge}
-              aria-describedby={chargeReason ? 'cobrar-reason' : undefined}
-              onClick={() => {
-                if (releaseAsk) void releaseLast();
-                else void sell();
-              }}
-            >
-              {releaseAsk
-                ? 'Soltar apartado'
-                : loading
-                  ? cardWaiting
-                    ? 'Esperando terminal…'
-                    : 'Cobrando…'
-                  : method === 'COMP'
-                    ? 'Emitir cortesía'
-                    : 'Cobrar'}
-            </button>
-          </div>
-
-          <div className={styles.mobileBar} aria-hidden={false}>
-            <ReasonNote
-              id="cobrar-reason-m"
-              show={Boolean(chargeReason)}
-              reserve={false}
-              className={styles.mobileReason}
-            >
-              {chargeReason ?? ''}
-            </ReasonNote>
-            <div
-              className={
-                due > 0 ? styles.mobileTotal : `${styles.mobileTotal} ${styles.mobileTotalMuted}`
-              }
-            >
-              <span>Total</span>
+            <div className={due > 0 ? styles.total : `${styles.total} ${styles.totalMuted}`}>
+              <span>Total a cobrar</span>
               <strong>{formatTicketAmount(due)}</strong>
             </div>
-            <button
-              type="button"
-              className={styles.chargeBtn}
-              disabled={releaseAsk ? false : !canCharge}
-              aria-describedby={chargeReason ? 'cobrar-reason-m' : undefined}
-              onClick={() => {
-                if (releaseAsk) void releaseLast();
-                else void sell();
-              }}
-            >
-              {releaseAsk
-                ? 'Soltar apartado'
-                : loading
-                  ? cardWaiting
-                    ? 'Esperando…'
-                    : 'Cobrando…'
-                  : method === 'COMP'
-                    ? 'Emitir cortesía'
-                    : 'Cobrar'}
-            </button>
-          </div>
-        </aside>
+
+            <div className={styles.methods} role="group" aria-label="Forma de pago">
+              {(
+                [
+                  { id: 'CASH', label: 'Efectivo', hot: 'E', glyph: 'cash', tone: 'green' },
+                  { id: 'CARD', label: 'Terminal', hot: 'T', glyph: 'card', tone: 'blue' },
+                  { id: 'MIXED', label: 'Mixto', hot: 'X', glyph: 'mixed', tone: 'violet' },
+                  { id: 'COMP', label: 'Cortesía', hot: 'C', glyph: 'gift', tone: 'gold' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={method === m.id && inSale}
+                  className={method === m.id && inSale ? styles.methodOn : styles.method}
+                  style={{ '--tone': `var(--tone-${m.tone})` } as CSSProperties}
+                  onClick={() => {
+                    setMethod(m.id);
+                    if (m.id === 'COMP' && !managerPin) setPendingAuth('COMP');
+                    if (m.id !== 'MIXED' && m.id !== 'CASH') setCashPart('');
+                  }}
+                >
+                  <IconTile name={m.glyph} tone={m.tone} size="sm" />
+                  <span className={styles.methodLabel}>{m.label}</span>
+                  <kbd>{m.hot}</kbd>
+                </button>
+              ))}
+            </div>
+
+            {method === 'MIXED' && inSale ? (
+              <MixedTenderPanel
+                due={due}
+                cashPart={cashPart}
+                onCashPartChange={setCashPart}
+                cashReceived={cashReceived}
+                onCashReceivedChange={setCashReceived}
+              />
+            ) : null}
+
+            {method === 'CASH' && inSale ? (
+              <>
+                <div className={styles.cashRow}>
+                  <label className={styles.cashBox}>
+                    <span>Recibido</span>
+                    <input
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="$0"
+                      value={cashReceived}
+                      onChange={(e) => setCashReceived(e.target.value.replace(/[^\d.]/g, ''))}
+                    />
+                  </label>
+                  <div
+                    className={cash.sufficient ? styles.changeBox : styles.missingBox}
+                    title={
+                      cash.sufficient && cash.change > 0
+                        ? changeBreakdownLabel(cash.change)
+                        : undefined
+                    }
+                  >
+                    <span>{cash.sufficient ? 'Cambio' : 'Faltan'}</span>
+                    <strong>
+                      {formatTicketAmount(cash.sufficient ? cash.change : cash.missing)}
+                    </strong>
+                  </div>
+                </div>
+                <ul className={styles.bills}>
+                  {quickCash.slice(0, 4).map((amount, i) => (
+                    <li key={`${amount}-${i}`}>
+                      <button
+                        type="button"
+                        className={styles.bill}
+                        onClick={() => {
+                          if (stage === 'TICKETS') setStage('TENDER');
+                          setCashReceived(String(amount));
+                        }}
+                      >
+                        {amount === due ? 'Exacto' : billLabel(amount)}
+                        <kbd>F{i + 1}</kbd>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className={styles.pad} role="group" aria-label="Teclado de importe recibido">
+                  {['7', '8', '9', '4', '5', '6', '1', '2', '3', '00', '0', '⌫'].map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={styles.key}
+                      aria-label={k === '⌫' ? 'Borrar un dígito' : undefined}
+                      onClick={() => pressPad(k)}
+                    >
+                      {k}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+
+            {method === 'CARD' && inSale ? (
+              <div className={cardWaiting ? styles.statusWait : styles.statusBox} role="status">
+                <strong>
+                  {cardWaiting ? 'Esperando la terminal' : 'Cobro con terminal bancaria'}
+                </strong>
+                <span>
+                  {cardWaiting
+                    ? 'Esc cancela el cobro con tarjeta mientras no se haya enviado.'
+                    : 'Pasa la tarjeta en la terminal y confirma con Enter.'}
+                </span>
+              </div>
+            ) : null}
+
+            {method === 'COMP' && inSale ? (
+              <div className={styles.compBox}>
+                <span className={styles.compState}>
+                  {managerPin ? 'Autorizada por gerente' : 'Requiere PIN de gerente'}
+                </span>
+                <Field
+                  label="Motivo"
+                  value={compReason}
+                  onChange={(e) => setCompReason(e.target.value)}
+                />
+              </div>
+            ) : null}
+
+            {discountUnlocked ? (
+              <Field
+                label="Código de descuento"
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+              />
+            ) : null}
+
+            {!inSale ? (
+              <div className={styles.idle}>
+                {lastChange != null && lastChange > 0 ? (
+                  <div className={styles.lastChange} role="status">
+                    <span>Cambio de la última venta</span>
+                    <strong>{formatTicketAmount(lastChange)}</strong>
+                    <small>{changeBreakdownLabel(lastChange)}</small>
+                  </div>
+                ) : (
+                  <span aria-hidden="true" />
+                )}
+              </div>
+            ) : null}
+
+            {releaseAsk ? (
+              <p className={styles.releaseAsk} role="alert">
+                Hay lugares apartados. Enter suelta el último apartado; Esc vuelve al cobro.
+              </p>
+            ) : null}
+
+            {/* «Cobrar» va anclado abajo del panel (aunque el panel se desplace) y, si está apagado, el motivo va
+              justo encima: el botón no se mueve cuando el motivo aparece o desaparece. */}
+            <div className={styles.chargeFoot}>
+              <ReasonNote
+                id="cobrar-reason"
+                show={Boolean(chargeReason)}
+                reserve={false}
+                className={styles.chargeReason}
+              >
+                {chargeReason ?? ''}
+              </ReasonNote>
+              <button
+                ref={chargeRef}
+                type="button"
+                className={styles.chargeBtn}
+                disabled={releaseAsk ? false : !canCharge}
+                aria-describedby={chargeReason ? 'cobrar-reason' : undefined}
+                onClick={() => {
+                  if (releaseAsk) void releaseLast();
+                  else void sell();
+                }}
+              >
+                {releaseAsk
+                  ? 'Soltar apartado'
+                  : loading
+                    ? cardWaiting
+                      ? 'Esperando terminal…'
+                      : 'Cobrando…'
+                    : method === 'COMP'
+                      ? 'Emitir cortesía'
+                      : 'Cobrar'}
+              </button>
+            </div>
+
+            <div className={styles.mobileBar} aria-hidden={false}>
+              <ReasonNote
+                id="cobrar-reason-m"
+                show={Boolean(chargeReason)}
+                reserve={false}
+                className={styles.mobileReason}
+              >
+                {chargeReason ?? ''}
+              </ReasonNote>
+              <div
+                className={
+                  due > 0 ? styles.mobileTotal : `${styles.mobileTotal} ${styles.mobileTotalMuted}`
+                }
+              >
+                <span>Total</span>
+                <strong>{formatTicketAmount(due)}</strong>
+              </div>
+              <button
+                type="button"
+                className={styles.chargeBtn}
+                disabled={releaseAsk ? false : !canCharge}
+                aria-describedby={chargeReason ? 'cobrar-reason-m' : undefined}
+                onClick={() => {
+                  if (releaseAsk) void releaseLast();
+                  else void sell();
+                }}
+              >
+                {releaseAsk
+                  ? 'Soltar apartado'
+                  : loading
+                    ? cardWaiting
+                      ? 'Esperando…'
+                      : 'Cobrando…'
+                    : method === 'COMP'
+                      ? 'Emitir cortesía'
+                      : 'Cobrar'}
+              </button>
+            </div>
+          </aside>
+        )}
       </div>
 
       <ManagerPinDialog

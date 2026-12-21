@@ -154,7 +154,7 @@ export default function TaquillaLoginPage() {
         {resumed ? (
           <div className={styles.resumed} role="alert">
             <p>
-              <strong>Ya tenías un turno abierto</strong>
+              <strong>Ya hay un turno abierto a tu nombre</strong>
               {resumed.startedAt ? ` desde ${formatDateTime(resumed.startedAt)}` : ''}, con fondo de{' '}
               {formatTicketAmount(resumed.openingCash)}.
             </p>

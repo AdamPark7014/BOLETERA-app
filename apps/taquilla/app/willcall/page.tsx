@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Field, NamedStatus, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
+import { seatText } from '@/lib/seat-label';
 import type { Hotkey } from '@/lib/hotkeys';
 import {
   fetchReceipt,
@@ -285,12 +286,4 @@ function ticketStatus(status: string) {
     RESERVED: 'Apartado',
   };
   return names[status] ?? status;
-}
-
-function seatText(raw?: string | null) {
-  if (!raw || raw === 'ORDER') return null;
-  if (raw === 'GA') return 'General';
-  const parts = raw.split('-');
-  if (parts.length === 3) return `${parts[0]} · Fila ${parts[1]} · Asiento ${parts[2]}`;
-  return parts.join(' · ');
 }

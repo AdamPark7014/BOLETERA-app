@@ -347,12 +347,6 @@ export default function BuscarPage() {
                 <dd>{seatLabel(result.seatInfo)}</dd>
               </div>
             )}
-            {result.publicId && (
-              <div>
-                <dt>Orden</dt>
-                <dd className={styles.mono}>{result.publicId}</dd>
-              </div>
-            )}
             {result.total != null && (
               <div>
                 <dt>Total</dt>

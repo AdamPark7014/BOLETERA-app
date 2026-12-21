@@ -88,13 +88,10 @@
   color: var(--text);
   overflow-wrap: anywhere;
 
-  /* Nombres de función larguísimos no deben comerse el teléfono ni empujar el estado fuera de la tarjeta. */
+  /* Nada se corta con «…»: en teléfono el nombre baja a los renglones que necesite, con letra menor. */
   @media (max-width: 640px) {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    overflow: hidden;
+    font-size: 20px;
+    line-height: 1.2;
   }
 }
 
@@ -325,13 +322,56 @@
   grid-area: event;
   font-size: 18px;
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+
+  @media (max-width: 640px) {
+    font-size: 16px;
+  }
 }
 
 .recentMeta {
   grid-area: meta;
   font-size: 16px;
   color: var(--text-secondary);
+}
+
+/* Teléfono: los datos de la orden van en renglones (dato a la izquierda, valor a la derecha), no una tarjeta por dato. */
+@media (max-width: 640px) {
+  .details {
+    grid-template-columns: 1fr;
+    gap: 0;
+    border-top: 1px solid var(--line);
+
+    div {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      background: transparent;
+    }
+
+    dd {
+      text-align: right;
+    }
+  }
+
+  .ticketList li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 10px 12px;
+
+    code {
+      grid-column: 1 / -1;
+    }
+
+    .rawStatus {
+      justify-self: end;
+      height: 26px;
+    }
+  }
 }
