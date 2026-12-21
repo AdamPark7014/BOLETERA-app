@@ -502,6 +502,20 @@ describe('art-compose: nada oscurece una cabeza', () => {
     expect(free).toContain(`height="${Math.round(1170 * 0.16)}" fill="url(#t)"`);
   });
 
+  it('el degradado de abajo arranca antes para cubrir lo que asoma junto al título, sin subir hasta una cabeza', () => {
+    const start = (svg: string) => Number(svg.match(/id="g"[^>]*y1="(\d+)"/)![1]);
+    const H = 1600;
+    const block = { left: 90, top: 1040, width: 900, height: 480 };
+    const free = start(gradientSvg(1200, H, '#101018', phone, block, ''));
+    expect(free).toBe(block.top - Math.round(H * 0.34));
+    // La cabeza llega hasta 0.5 de la altura: el degradado no arranca más arriba que 3 % bajo ella.
+    const lowHead = start(gradientSvg(1200, H, '#101018', phone, block, '', 100, 0.5 * H));
+    expect(lowHead).toBeGreaterThanOrEqual(Math.round(0.5 * H + H * 0.03));
+    // Cabeza arriba: queda el arranque normal.
+    const highHead = start(gradientSvg(1200, H, '#101018', phone, block, '', 100, 0.25 * H));
+    expect(highHead).toBe(free);
+  });
+
   it('el degradado de arriba se acorta solo en las columnas de la cabeza', () => {
     const w = 120;
     const h = 40;

@@ -283,7 +283,8 @@ export function gradientSvg(
   spec: VariantSpec,
   text: Rect,
   withText: string,
-  headTop?: number
+  headTop?: number,
+  headBottom?: number
 ): string {
   const wide = spec.textSide === 'left';
   // El velo de arriba (para la marca) nunca cae sobre una cabeza: llega a lo más hasta un poco antes de ella.
@@ -291,6 +292,16 @@ export function gradientSvg(
     Math.round(H * 0.16),
     headTop === undefined ? Infinity : Math.round(headTop - H * 0.02)
   );
+  // El degradado de abajo (bajo el título) arranca un poco antes para cubrir lo que asoma junto al texto (botellas,
+  // instrumentos), pero nunca sube hasta una cabeza: empieza al menos 3 % de la altura por debajo de la más baja.
+  const earliest = Math.max(0, text.top - Math.round(H * 0.34));
+  const gradientStart =
+    headBottom === undefined
+      ? earliest
+      : Math.min(
+          Math.max(earliest, Math.round(headBottom + H * 0.03)),
+          Math.max(earliest, text.top - Math.round(H * 0.1))
+        );
   const defs = wide
     ? `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${Math.round(W * 0.8)}" y2="0">
          <stop offset="0" stop-color="${shade}" stop-opacity="0.94"/>
@@ -298,11 +309,12 @@ export function gradientSvg(
          <stop offset="0.6" stop-color="${shade}" stop-opacity="0.55"/>
          <stop offset="0.82" stop-color="${shade}" stop-opacity="0.2"/>
          <stop offset="1" stop-color="${shade}" stop-opacity="0"/></linearGradient>`
-    : `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="${Math.max(0, text.top - Math.round(H * 0.24))}" x2="0" y2="${H}">
+    : `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="${gradientStart}" x2="0" y2="${H}">
          <stop offset="0" stop-color="${shade}" stop-opacity="0"/>
-         <stop offset="0.38" stop-color="${shade}" stop-opacity="0.62"/>
-         <stop offset="0.7" stop-color="${shade}" stop-opacity="0.9"/>
-         <stop offset="1" stop-color="${shade}" stop-opacity="0.97"/></linearGradient>
+         <stop offset="0.2" stop-color="${shade}" stop-opacity="0.66"/>
+         <stop offset="0.4" stop-color="${shade}" stop-opacity="0.92"/>
+         <stop offset="0.7" stop-color="${shade}" stop-opacity="0.96"/>
+         <stop offset="1" stop-color="${shade}" stop-opacity="0.98"/></linearGradient>
        <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${Math.max(1, scrimH)}">
          <stop offset="0" stop-color="#000" stop-opacity="0.5"/>
          <stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>`;
@@ -1008,9 +1020,17 @@ export async function renderVariant(
     .filter((r) => r.top < H && r.top + r.height > 0 && r.left < W && r.left + r.width > 0)
     .map((r) => r.top);
   const headTop = headTops.length ? Math.min(...headTops) : undefined;
+  const headBottoms = [focal.face, ...heads]
+    .map((h) => faceIn(placement, h))
+    .filter((r): r is Rect => Boolean(r))
+    .filter((r) => r.top < H && r.top + r.height > 0 && r.left < W && r.left + r.width > 0)
+    .map((r) => r.top + r.height);
+  const headBottom = headBottoms.length ? Math.max(...headBottoms) : undefined;
   if (block) {
     layers.push({
-      input: Buffer.from(gradientSvg(W, H, shade, spec, block.rect, block.svg, headTop)),
+      input: Buffer.from(
+        gradientSvg(W, H, shade, spec, block.rect, block.svg, headTop, headBottom)
+      ),
       left: 0,
       top: 0,
     });
