@@ -43,6 +43,7 @@ const SCHEMA = {
     'hasFace',
     'face',
     'faces',
+    'gaze',
     'subjectBox',
     'hasText',
     'textBox',
@@ -57,6 +58,7 @@ const SCHEMA = {
     hasFace: { type: 'boolean' },
     face: BOX,
     faces: { type: 'array', items: BOX },
+    gaze: { type: 'string', enum: ['left', 'right', 'front'] },
     subjectBox: BOX,
     hasText: { type: 'boolean' },
     textBox: BOX,
@@ -90,6 +92,7 @@ Coordenadas: fracciones de la FOTO completa, de 0 a 1, con el origen arriba a la
 - subjectBox: la caja del sujeto principal completo (persona entera visible, grupo, escudo). Debe contener a face.
 - hasText: true si la imagen trae letras legibles como parte del diseño (portada de disco con el nombre, cartel con título, logotipo con palabras). Un sello de agua pequeño o texto en el fondo del escenario NO cuenta.
 - textBox: la caja que abarca TODAS esas letras (con ceros si hasText es false).
+- gaze: hacia dónde mira el protagonista, desde quien ve la foto: left si mira hacia el borde izquierdo de la imagen, right si hacia el derecho, front si mira al frente, a cámara o no se le ve la cara.
 - freeZone: el lado más grande y despejado donde cabría un título sin tapar al sujeto (top, bottom, left, right) o none si el sujeto llena la imagen.
 - icon: el icono de categoría que mejor representa el evento.
 - eventKind: el tipo de evento que sugiere imagen y nombre.
@@ -122,6 +125,7 @@ type RawVision = {
   hasFace: boolean;
   face: Box;
   faces?: Box[];
+  gaze?: 'left' | 'right' | 'front';
   subjectBox: Box;
   hasText: boolean;
   textBox: Box;
@@ -146,9 +150,37 @@ export function interpretVision(raw: RawVision): ArtVisionResult {
       h: Math.max(face.y + face.h, subject.y + subject.h) - y,
     };
   }
-  const focal = focalFrom(face, subject, 'ia');
-  const heads = headsFrom(raw.faces, face);
+  // La caja «principal» suele venir más corrida que la lista de cabezas: si hay lista, el protagonista es la
+  // cabeza de la lista más cercana (así no queda una persona repetida con dos cajas distintas).
+  let main = face;
+  let heads = headsFrom(raw.faces, null);
+  if (main && heads.length >= 1) {
+    const mx = main.x + main.w / 2;
+    const my = main.y + main.h / 2;
+    const near = heads.reduce((a, b) =>
+      Math.hypot(a.x + a.w / 2 - mx, a.y + a.h / 2 - my) <=
+      Math.hypot(b.x + b.w / 2 - mx, b.y + b.h / 2 - my)
+        ? a
+        : b
+    );
+    if (Math.hypot(near.x + near.w / 2 - mx, near.y + near.h / 2 - my) < 0.12) main = near;
+    else heads = headsFrom([...heads, main], null);
+  } else if (main) {
+    heads = headsFrom(raw.faces, main);
+  }
+  if (main && subject) {
+    const x = Math.min(main.x, subject.x);
+    const y = Math.min(main.y, subject.y);
+    subject = {
+      x,
+      y,
+      w: Math.max(main.x + main.w, subject.x + subject.w) - x,
+      h: Math.max(main.y + main.h, subject.y + subject.h) - y,
+    };
+  }
+  const focal = focalFrom(main, subject, 'ia');
   if (heads.length >= 2) focal.faces = heads;
+  if (main && (raw.gaze === 'left' || raw.gaze === 'right')) focal.gaze = raw.gaze;
   return {
     analysis: {
       subject: raw.subject,

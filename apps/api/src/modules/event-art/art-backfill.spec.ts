@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { ownsImage, parseArgs, runBackfill } from './art-backfill';
+import { isLocalDatabase, ownsImage, parseArgs, runBackfill } from './art-backfill';
 
 const events = [
   { id: 'e1', organizationId: 'o1', title: 'Sin imagen', image: null },
@@ -104,5 +104,15 @@ describe('art-backfill', () => {
     expect(parseArgs(['--apply', '--dry-run']).apply).toBe(false);
     expect(ownsImage('/media/art/x.jpg')).toBe(true);
     expect(ownsImage('https://otro.com/a.jpg')).toBe(false);
+  });
+
+  it('--apply solo se permite contra la base local', () => {
+    expect(isLocalDatabase('postgresql://u:p@127.0.0.1:5432/boletera')).toBe(true);
+    expect(isLocalDatabase('postgresql://u:p@localhost:5432/boletera?schema=public')).toBe(true);
+    expect(isLocalDatabase('postgresql://u:p@[::1]:5432/boletera')).toBe(true);
+    expect(isLocalDatabase('postgresql://u:p@db.produccion.example.com:5432/boletera')).toBe(false);
+    expect(isLocalDatabase('postgresql://u:p@10.0.0.5:5432/boletera')).toBe(false);
+    expect(isLocalDatabase('basura')).toBe(false);
+    expect(isLocalDatabase(undefined)).toBe(false);
   });
 });

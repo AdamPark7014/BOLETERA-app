@@ -9,6 +9,7 @@ import {
   keepBox,
   planCover,
   planGroupCover,
+  planPairCrop,
   planMode,
   usableWidths,
 } from './art-crops';
@@ -188,6 +189,37 @@ describe('art-crops', () => {
         // Celular (ventana angosta y gente pegada): al menos el protagonista queda entero.
         expect(cuts(planGroupCover(src, reported, phone.ratio, phone.focus), 1)).toBe(false);
       }
+    });
+
+    it('ícono de grupo: dos caras completas (el protagonista y quien está del lado hacia donde mira) y nadie más a medias', () => {
+      const inside = (
+        win: { left: number; width: number; top: number; height: number },
+        idx: number
+      ) => {
+        const r = boxToRect(heads[idx], src);
+        return (
+          r.left >= win.left &&
+          r.left + r.width <= win.left + win.width &&
+          r.top >= win.top &&
+          r.top + r.height <= win.top + win.height
+        );
+      };
+      const overlaps = (win: { left: number; width: number }, idx: number) => {
+        const r = boxToRect(heads[idx], src);
+        return r.left + r.width > win.left && r.left < win.left + win.width;
+      };
+      // Mira a la izquierda: la pareja es el protagonista (índice 1) y la persona de su izquierda (índice 0).
+      const left = planPairCrop(src, { ...focal, gaze: 'left' }, 1)!;
+      expect(left.width).toBe(left.height);
+      expect(inside(left, 0) && inside(left, 1)).toBe(true);
+      expect(overlaps(left, 3) || overlaps(left, 4)).toBe(false);
+      // Mira a la derecha: la pareja es el protagonista y la persona de su derecha (índice 2).
+      const right = planPairCrop(src, { ...focal, gaze: 'right' }, 1)!;
+      expect(inside(right, 1) && inside(right, 2)).toBe(true);
+      expect(overlaps(right, 4)).toBe(false);
+      expect(right.left + right.width / 2).toBeGreaterThan(left.left + left.width / 2);
+      // Un retrato (una sola persona) no es de grupo.
+      expect(planPairCrop(src, { ...focal, faces: undefined }, 1)).toBeNull();
     });
 
     it('en el celular la ventana es a toda la altura y deja a las personas principales grandes', () => {

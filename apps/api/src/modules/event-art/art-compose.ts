@@ -22,6 +22,7 @@ import {
   planCover,
   planGroupCover,
   planMode,
+  planPairCrop,
   type Rect,
   type VariantSpec,
 } from './art-crops';
@@ -32,6 +33,7 @@ import {
   BRAND_CHAMPAGNE,
   luminance,
   mix,
+  parseHex,
   shadeColor,
   textAccent,
   type SourceImage,
@@ -283,10 +285,11 @@ function gradientSvg(
 ): string {
   const wide = spec.textSide === 'left';
   const defs = wide
-    ? `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${Math.round(W * 0.72)}" y2="0">
-         <stop offset="0" stop-color="${shade}" stop-opacity="0.97"/>
-         <stop offset="0.45" stop-color="${shade}" stop-opacity="0.90"/>
-         <stop offset="0.75" stop-color="${shade}" stop-opacity="0.45"/>
+    ? `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${Math.round(W * 0.8)}" y2="0">
+         <stop offset="0" stop-color="${shade}" stop-opacity="0.94"/>
+         <stop offset="0.35" stop-color="${shade}" stop-opacity="0.84"/>
+         <stop offset="0.6" stop-color="${shade}" stop-opacity="0.55"/>
+         <stop offset="0.82" stop-color="${shade}" stop-opacity="0.2"/>
          <stop offset="1" stop-color="${shade}" stop-opacity="0"/></linearGradient>`
     : `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="${Math.max(0, text.top - Math.round(H * 0.24))}" x2="0" y2="${H}">
          <stop offset="0" stop-color="${shade}" stop-opacity="0"/>
@@ -478,6 +481,63 @@ async function backgroundLayer(
   return sharp(Buffer.from(svg)).jpeg({ quality: 94, chromaSubsampling: '4:4:4' }).toBuffer();
 }
 
+/**
+ * Lo que queda a la izquierda de una foto que va a la derecha del título: el borde izquierdo de la propia foto
+ * prolongado hacia la izquierda (cada fila con su color, desenfocado) que se oscurece hacia el borde del cuadro.
+ * Así la luz y el color de la escena siguen por debajo del texto y no queda un bloque oscuro pegado.
+ */
+export async function edgeSmear(
+  photoRaw: Buffer,
+  region: Rect,
+  W: number,
+  H: number,
+  shade: string,
+  width: number
+): Promise<Buffer> {
+  const sharp = (await import('sharp')).default;
+  const strip = Math.max(3, Math.round(region.width * 0.05));
+  const rows = new Float32Array(H * 3);
+  for (let y = 0; y < H; y++) {
+    const sy = clamp(y - region.top, 0, region.height - 1);
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    for (let x = 0; x < strip; x++) {
+      const i = (sy * region.width + x) * 3;
+      r += photoRaw[i];
+      g += photoRaw[i + 1];
+      b += photoRaw[i + 2];
+    }
+    r /= strip;
+    g /= strip;
+    b /= strip;
+    // Con el tono de la escena pero nunca más claro que un fondo: una prenda blanca en el borde no debe dejar una mancha gris.
+    const y255 = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const cap = 0.3 * 255;
+    const f = y255 > cap ? cap / y255 : 1;
+    rows[y * 3] = r * f;
+    rows[y * 3 + 1] = g * f;
+    rows[y * 3 + 2] = b * f;
+  }
+  const [sr, sg, sb] = parseHex(shade);
+  const out = Buffer.alloc(width * H * 3);
+  for (let x = 0; x < width; x++) {
+    const t = x / Math.max(1, width - 1);
+    const k = 0.3 + 0.7 * (t * t * (3 - 2 * t));
+    for (let y = 0; y < H; y++) {
+      const i = (y * width + x) * 3;
+      out[i] = Math.round(sr + (rows[y * 3] - sr) * k);
+      out[i + 1] = Math.round(sg + (rows[y * 3 + 1] - sg) * k);
+      out[i + 2] = Math.round(sb + (rows[y * 3 + 2] - sb) * k);
+    }
+  }
+  void W;
+  return sharp(out, { raw: { width, height: H, channels: 3 } })
+    .blur(Math.max(2, H * 0.05))
+    .jpeg({ quality: 94, chromaSubsampling: '4:4:4' })
+    .toBuffer();
+}
+
 async function photoLayer(
   ctx: RenderContext,
   placement: Placement
@@ -615,7 +675,14 @@ export async function renderVariant(
   const heads = headsOf(focal);
   // Foto de grupo: no se encoge al grupo ni se corta a nadie; se recortan a las personas principales.
   const isGroup = isGroupShot(focal) && !printed;
+  // Ícono: al protagonista se le deja aire hacia donde mira; en un grupo, dos caras completas.
+  const gazeShift =
+    spec.name === 'icon' ? (focal.gaze === 'left' ? 0.09 : focal.gaze === 'right' ? -0.09 : 0) : 0;
   const coverOf = (ratio: number, at: { x: number; y: number }, useFraction: boolean): Rect => {
+    if (spec.name === 'icon' && isGroup) {
+      const pair = planPairCrop(src, focal, ratio);
+      if (pair) return pair;
+    }
     const fraction = useFraction && !spec.groupCrop ? faceFraction : undefined;
     if (isGroup)
       return planGroupCover(src, focal, ratio, at, { text: printed, faceFraction: fraction });
@@ -623,7 +690,7 @@ export async function renderVariant(
       src,
       focal,
       ratio,
-      at,
+      gazeShift ? { x: clamp(at.x + gazeShift, 0.3, 0.7), y: at.y } : at,
       useFraction ? { faceFraction, text: printed } : { text: printed }
     );
   };
@@ -799,6 +866,9 @@ export async function renderVariant(
     top: number;
     raw?: { width: number; height: number; channels: 3 | 4 };
   }> = [];
+  const photo = await photoLayer(ctx, placement);
+  const { region } = placement;
+  const feather = featherSizes(region, placement.crop, W, H, src, printed);
   let base: Buffer;
   if (placement.needsBackground) {
     base = await backgroundLayer(ctx, W, H, placement, shade);
@@ -807,9 +877,24 @@ export async function renderVariant(
       .jpeg()
       .toBuffer();
   }
-  const photo = await photoLayer(ctx, placement);
-  const { region } = placement;
-  const feather = featherSizes(region, placement.crop, W, H, src, printed);
+  if (placement.layout === 'derecha' && titled && placement.needsBackground && photo.raw) {
+    // Degradado largo: la foto entra poco a poco (sin pasar por una cabeza) y por debajo sigue su propio borde.
+    const visible = heads
+      .map((h) => faceIn(placement, h))
+      .filter((r): r is Rect => Boolean(r))
+      .filter((r) => intersects(r, { left: 0, top: 0, width: W, height: H }));
+    const firstHead = visible.length ? Math.min(...visible.map((r) => r.left)) : Infinity;
+    const room = firstHead - region.left - Math.round(W * 0.03);
+    feather.left = Math.round(
+      clamp(Math.min(region.width * 0.42, room), feather.left, region.width)
+    );
+    const smearWidth = Math.min(W, region.left + feather.left);
+    const smear = await edgeSmear(photo.input, region, W, H, shade, Math.max(8, smearWidth));
+    base = await sharp(base)
+      .composite([{ input: smear, left: 0, top: 0 }])
+      .jpeg({ quality: 94, chromaSubsampling: '4:4:4' })
+      .toBuffer();
+  }
   const anyEdge = feather.top > 0 || feather.bottom > 0 || feather.left > 0 || feather.right > 0;
   if (anyEdge) {
     const alpha = featherAlpha(region.width, region.height, feather);

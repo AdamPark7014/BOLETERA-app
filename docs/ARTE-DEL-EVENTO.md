@@ -425,7 +425,9 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
   Sin opciones solo MIRA (`--dry-run`) y lista qué haría; con `--apply` genera uno por uno con pausa de 4 s (las
   fuentes abiertas limitan las peticiones). Opciones: `--org <id>`, `--limit <n>`, `--artists`, `--all-status`
   (por omisión se saltan eventos terminados o cancelados), `--pause-ms <ms>`. Respeta la imagen que el promotor puso
-  por su cuenta. Se puede repetir sin riesgo: lo que ya tiene arte no se toca. No se ha corrido en producción.
+  por su cuenta. Se puede repetir sin riesgo: lo que ya tiene arte no se toca. **`--apply` se niega a correr contra
+  cualquier base que no sea la local** (host distinto de localhost/127.0.0.1/::1); mirar sí se puede en cualquier base.
+  No se ha corrido en producción.
 
 ## 12. Panel (con sesión de PROMOTER, ADMIN o SUPER_ADMIN)
 

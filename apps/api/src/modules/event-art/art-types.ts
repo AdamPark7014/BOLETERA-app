@@ -82,6 +82,8 @@ export type ArtFocal = {
   face: Box | null;
   /** Cabeza de cada persona visible (solo cuando hay 2 o más): para no tapar ni cortar a nadie del grupo. */
   faces?: Box[];
+  /** Hacia dónde mira el protagonista (desde quien ve la foto): se le deja aire hacia ese lado. */
+  gaze?: 'left' | 'right' | 'front';
   subject: Box | null;
   /** Quién lo decidió: la IA, el algoritmo de atención o el promotor arrastrando el punto. */
   by: 'ia' | 'atencion' | 'promotor' | 'centro';

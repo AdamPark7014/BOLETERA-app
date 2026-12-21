@@ -133,6 +133,20 @@ export async function runBackfill(
   return report;
 }
 
+/**
+ * `--apply` solo corre contra la base local (Adam, 21-12-2026: nunca contra otra). Mirar (dry-run) sí se puede
+ * en cualquier base. Se juzga por el host de DATABASE_URL.
+ */
+export function isLocalDatabase(databaseUrl: string | undefined): boolean {
+  if (!databaseUrl) return false;
+  try {
+    const host = new URL(databaseUrl).hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1';
+  } catch {
+    return false;
+  }
+}
+
 export function parseArgs(argv: string[]): BackfillOptions & { help: boolean } {
   const options: BackfillOptions & { help: boolean } = { apply: false, help: false };
   for (let i = 0; i < argv.length; i++) {

@@ -4,12 +4,12 @@
  *   pnpm art:backfill --dry-run --artists      lo mismo, incluyendo artistas
  *   pnpm art:backfill --apply --limit 20       genera el arte de los 20 más recientes
  * Opciones: --org <id> · --limit <n> · --artists · --all-status · --pause-ms <ms> · --apply
- * Nunca se corre en producción sin que Adam lo pida.
+ * --apply solo corre contra la base local; en cualquier otra base el comando se niega.
  */
 import '../../load-env';
 import { PrismaClient } from '@prisma/client';
 import { ArtVision } from './art-vision';
-import { parseArgs, runBackfill } from './art-backfill';
+import { isLocalDatabase, parseArgs, runBackfill } from './art-backfill';
 import { EventArtService } from './event-art.service';
 
 function hostOf(url: string | undefined): string {
@@ -26,6 +26,13 @@ async function main() {
     console.log(
       'Uso: art:backfill [--dry-run|--apply] [--org id] [--limit n] [--artists] [--all-status] [--pause-ms ms]'
     );
+    return;
+  }
+  if (options.apply && !isLocalDatabase(process.env.DATABASE_URL)) {
+    console.error(
+      `--apply solo corre contra la base local (esta es ${hostOf(process.env.DATABASE_URL)}). Usa --dry-run para mirar.`
+    );
+    process.exitCode = 1;
     return;
   }
   const prisma = new PrismaClient();

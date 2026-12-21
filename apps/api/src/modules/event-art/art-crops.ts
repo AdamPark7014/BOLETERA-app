@@ -181,6 +181,114 @@ export function isGroupShot(focal: ArtFocal): boolean {
   return heads.filter((h) => h.w >= widest * 0.6).length >= 2;
 }
 
+/** El protagonista es la cabeza de la lista más cercana a su caja (la IA no repite las cajas al número). */
+function mainHeadIndex(rects: Rect[], mainRect: Rect | null): number {
+  if (!mainRect) return -1;
+  let idx = -1;
+  let nearest = Infinity;
+  rects.forEach((r, i) => {
+    const d = Math.hypot(
+      r.left + r.width / 2 - (mainRect.left + mainRect.width / 2),
+      r.top + r.height / 2 - (mainRect.top + mainRect.height / 2)
+    );
+    if (d < nearest) {
+      nearest = d;
+      idx = i;
+    }
+  });
+  return idx;
+}
+
+/**
+ * Recorte de ícono para una foto de grupo: dos caras completas (el protagonista y quien está a su lado, del lado
+ * hacia donde mira si se sabe), con aire alrededor y sin dejar a nadie más a medias en el borde. Devuelve null si
+ * no es foto de grupo.
+ */
+export function planPairCrop(
+  src: { width: number; height: number },
+  focal: ArtFocal,
+  ratio: number
+): Rect | null {
+  const heads = headsOf(focal);
+  if (!isGroupShot(focal) || heads.length < 2) return null;
+  const rects = heads.map((h) => boxToRect(h, src));
+  const mainRect = focal.face ? boxToRect(focal.face, src) : null;
+  const mainIdx = Math.max(0, mainHeadIndex(rects, mainRect));
+  const main = rects[mainIdx];
+  const mid = (r: Rect) => r.left + r.width / 2;
+  const others = rects.map((r, i) => ({ r, i })).filter((o) => o.i !== mainIdx);
+  const towards =
+    focal.gaze === 'left'
+      ? others.filter((o) => mid(o.r) < mid(main))
+      : focal.gaze === 'right'
+        ? others.filter((o) => mid(o.r) > mid(main))
+        : [];
+  const pool = towards.length ? towards : others;
+  const mate = pool.reduce((a, b) =>
+    Math.abs(mid(a.r) - mid(main)) <= Math.abs(mid(b.r) - mid(main)) ? a : b
+  );
+  const left = Math.min(main.left, mate.r.left);
+  const right = Math.max(main.left + main.width, mate.r.left + mate.r.width);
+  const top = Math.min(main.top, mate.r.top);
+  const bottom = Math.max(main.top + main.height, mate.r.top + mate.r.height);
+  const pad = src.width * 0.06;
+  /** Mejor posición horizontal para una ventana de ese ancho y cuántas cabezas ajenas quedan a medias. */
+  const attempt = (width: number) => {
+    const height = Math.min(src.height, width / ratio);
+    const w = height * ratio;
+    const winTop = clamp(Math.round(top - height * 0.2), 0, src.height - Math.round(height));
+    const lo = clamp(right + pad - w, 0, src.width - w);
+    const hi = clamp(left - pad, 0, src.width - w);
+    let bestX = clamp((left + right) / 2 - w / 2, 0, src.width - w);
+    let bestScore = -Infinity;
+    let bestCuts = Infinity;
+    const steps = 40;
+    for (let k = 0; k <= steps; k++) {
+      const x = lo <= hi ? lo + ((hi - lo) * k) / steps : bestX;
+      let score = -Math.abs((left + right) / 2 - (x + w / 2)) / w;
+      let cuts = 0;
+      for (const o of others) {
+        if (o.i === mate.i) continue;
+        const r = o.r;
+        if (r.top + r.height <= winTop || r.top >= winTop + height) continue;
+        const overlaps = r.left + r.width + pad * 0.5 > x && r.left - pad * 0.5 < x + w;
+        const inside = r.left - pad * 0.5 >= x && r.left + r.width + pad * 0.5 <= x + w;
+        if (overlaps && !inside) {
+          cuts++;
+          score -= 4;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestX = x;
+        bestCuts = cuts;
+      }
+    }
+    return {
+      rect: {
+        left: Math.round(bestX),
+        top: winTop,
+        width: Math.round(w),
+        height: Math.round(height),
+      },
+      cuts: bestCuts,
+    };
+  };
+  // Lo más cerrado que deje a nadie más a medias: se prueba cada vez más ancho hasta que quepa la pareja con aire
+  // sin cortar a otra cabeza (si no hay manera, la última, que es la más ancha).
+  const base = Math.max((bottom - top) * 2.6 * ratio, src.width * 0.2);
+  const widths = [1.5, 1.8, 2.2, 2.7].map((f) =>
+    Math.min(src.width, Math.max((right - left) * f, base))
+  );
+  let chosen = attempt(widths[0]);
+  for (const w of widths) {
+    chosen = attempt(w);
+    if (chosen.cuts === 0) break;
+  }
+  if (chosen.rect.width > src.width) return null;
+  return chosen.rect;
+}
+
 /**
  * Recorte de una foto de grupo: la ventana más grande con la proporción `ratio`, puesta donde queden completas
  * la cabeza del protagonista y las de quienes están a su lado, sin dejar a nadie cortado por el borde.
@@ -200,21 +308,7 @@ export function planGroupCover(
   const main = focal.face;
   const rects = heads.map((h) => boxToRect(h, src));
   const mainRect = main ? boxToRect(main, src) : null;
-  // El protagonista es la cabeza de la lista más cercana a su caja (la IA no repite las cajas al número).
-  let mainIdx = -1;
-  if (mainRect) {
-    let nearest = Infinity;
-    rects.forEach((r, i) => {
-      const d = Math.hypot(
-        r.left + r.width / 2 - (mainRect.left + mainRect.width / 2),
-        r.top + r.height / 2 - (mainRect.top + mainRect.height / 2)
-      );
-      if (d < nearest) {
-        nearest = d;
-        mainIdx = i;
-      }
-    });
-  }
+  const mainIdx = mainHeadIndex(rects, mainRect);
   // La IA ubica cada cabeza con un error de hasta ~0.04 del ancho de la foto (~0.07 sin regla): cada caja se
   // agranda con una holgura y se busca la ventana donde ninguna cabeza agrandada queda a medias en el borde.
   // Se empieza con la holgura grande y, si la geometría no deja (ventana angosta y gente pegada, como en el

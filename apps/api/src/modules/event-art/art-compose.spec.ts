@@ -1,5 +1,5 @@
 import { COMPOSE_UPSCALE, MAX_UPSCALE, VARIANTS, intersects } from './art-crops';
-import { renderVariant, buildTextBlock } from './art-compose';
+import { renderVariant, buildTextBlock, edgeSmear } from './art-compose';
 import { posterTexts, type PosterInfo } from './art-copy';
 import { computePalette, normalizeSource } from './image-io';
 import type { ArtAnalysis, ArtFocal } from './art-types';
@@ -427,3 +427,41 @@ describe('art-compose: foto de grupo', () => {
 function skinLike(p: { r: number; g: number; b: number }) {
   return p.r > 170 && p.r - p.b > 40 && p.r > p.g && p.g > p.b;
 }
+
+describe('art-compose: fondo que continúa bajo el texto', () => {
+  it('el borde de la foto se prolonga a la izquierda: sin salto en el empalme, más oscuro hacia el cuadro y sin manchas claras', async () => {
+    const sharp = (await import('sharp')).default;
+    const rw = 300;
+    const rh = 120;
+    // Foto con luz magenta arriba, una prenda blanca en medio y piso oscuro abajo.
+    const photo = Buffer.alloc(rw * rh * 3);
+    for (let y = 0; y < rh; y++)
+      for (let x = 0; x < rw; x++) {
+        const i = (y * rw + x) * 3;
+        const [r, g, b] = y < 30 ? [200, 40, 120] : y < 80 ? [250, 250, 250] : [20, 18, 24];
+        photo[i] = r;
+        photo[i + 1] = g;
+        photo[i + 2] = b;
+      }
+    const region = { left: 400, top: 0, width: rw, height: rh };
+    const out = await edgeSmear(photo, region, 700, rh, '#101018', 400);
+    const { data, info } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
+    const px = (x: number, y: number) => {
+      const i = (y * info.width + x) * info.channels;
+      return [data[i], data[i + 1], data[i + 2]];
+    };
+    const luma = (c: number[]) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+    expect(info.width).toBe(400);
+    // Nada más claro que un fondo (la prenda blanca no deja una mancha gris clara).
+    for (let y = 0; y < rh; y += 7)
+      for (let x = 0; x < 400; x += 20) expect(luma(px(x, y))).toBeLessThan(0.36);
+    // Se oscurece hacia el borde del cuadro (izquierda) y conserva el tono magenta arriba en el empalme.
+    expect(luma(px(2, 10))).toBeLessThan(luma(px(397, 10)));
+    const [r, g, b] = px(397, 8);
+    expect(r).toBeGreaterThan(g + 25);
+    expect(b).toBeGreaterThan(g);
+    // Sin saltos bruscos de una columna a la siguiente.
+    for (let x = 1; x < 400; x++)
+      expect(Math.abs(luma(px(x, 60)) - luma(px(x - 1, 60)))).toBeLessThan(0.03);
+  });
+});
