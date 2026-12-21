@@ -4,10 +4,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ApiClient
+import mx.boletera.mobile.data.ArteEvento
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Hora12
 import mx.boletera.mobile.data.Wallet
+import mx.boletera.mobile.data.parseArteEvento
 import mx.boletera.mobile.ui.Fuentes
 import org.json.JSONArray
 import org.json.JSONObject
@@ -45,6 +47,8 @@ data class EventoCard(
     val ventaAbre: String? = null,
     /** Evento con varias fechas: la tarjeta dice «4 fechas» en vez de un solo recinto. */
     val fechas: Int = 1,
+    /** Arte del API (`artwork`): recortes por uso con punto focal y matiz; null = se pinta `imagen` como siempre. */
+    val arte: ArteEvento? = null,
 )
 
 fun CatalogEvent.aCard(): EventoCard = EventoCard(
@@ -60,6 +64,7 @@ fun CatalogEvent.aCard(): EventoCard = EventoCard(
     agotado = offers.isNotEmpty() && offers.all { it.agotada },
     ventaAbre = salesStartAt,
     fechas = fechasTotal,
+    arte = arte,
 )
 
 /* ── Categorías ── */
@@ -332,6 +337,7 @@ fun parseBusquedaInteligente(raw: String, precios: Map<String, Double> = emptyMa
                 categoria = h.optString("category").takeIf { it.isNotBlank() },
                 precioDesde = precios[id],
                 agotado = h.has("available") && !h.optBoolean("available", true),
+                arte = parseArteEvento(h.optJSONObject("artwork")),
             )
         }
     val chips = o.optJSONArray("chips")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()

@@ -36,12 +36,15 @@ import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.data.ArteEvento
+import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.ui.comprador.urlImagen
 
 /*
- * Imagen del evento: UN solo componente (nunca foto estirada, cara cortada ni texto quemado cortado). Recorta con la cara arriba
- * (`foco`), y si no hay imagen o no baja, pinta un cartel tipográfico con el color del evento. Listo para recibir el campo
- * `artwork` del API (recortes por formato con punto focal): cuando llegue, solo cambian la `url` y el `foco`.
+ * Imagen del evento: UN solo componente (nunca foto estirada, cara cortada ni texto quemado cortado). Con `artwork` del API pide
+ * el recorte de su uso (icon, card, poster, phone…) y lo alinea con el punto focal de ESE recorte; sin `artwork` (eventos viejos o
+ * todavía generándose) recorta la imagen de siempre con la cara arriba (`foco`), y si tampoco hay imagen o no baja, pinta un
+ * cartel tipográfico con el color del evento.
  */
 
 /** Dónde queda el punto de interés de la foto: 0 = centro; -1 = arriba del todo. Un retrato tiene la cara en el tercio de arriba. */
@@ -49,9 +52,15 @@ val V4FocoRetrato = BiasAlignment(0f, -0.62f)
 
 @Composable
 fun V4ImagenEvento(
+    /** Imagen de siempre (`image`/`bannerImage`): el respaldo cuando el evento no trae `artwork`. */
     url: String?,
     titulo: String,
     modifier: Modifier = Modifier,
+    /** `artwork` del API: si trae el recorte de este `uso`, manda sobre `url` y su punto focal sobre `foco`. */
+    arte: ArteEvento? = null,
+    uso: UsoArte = UsoArte.TARJETA,
+    /** Con título, fecha y recinto ya compuestos en la imagen (solo si la pantalla no los escribe). */
+    titulado: Boolean = false,
     anchoPx: Int = 900,
     foco: Alignment = V4FocoRetrato,
     /** Pinta el título en el cartel de respaldo (cuando no hay imagen). */
@@ -59,25 +68,36 @@ fun V4ImagenEvento(
 ) {
     val contexto = LocalContext.current
     val tinte = LocalV4Tinte.current
-    val final = remember(url, anchoPx) { urlImagen(url, BuildConfig.WEB_BASE_URL, anchoPx) }
-    var fallo by remember(final) { mutableStateOf(false) }
+    val delArte = remember(arte, uso, titulado, anchoPx) { arte?.url(uso, anchoPx, BuildConfig.API_BASE_URL, titulado) }
+    val archivo = remember(arte, uso, titulado) { arte?.archivo(uso, titulado) }
+    val legado = remember(url, anchoPx) { urlImagen(url, BuildConfig.WEB_BASE_URL, anchoPx) }
+    // Si el recorte nuevo no baja, se intenta con la imagen de siempre; si tampoco, el cartel tipográfico.
+    var arteFallo by remember(delArte) { mutableStateOf(false) }
+    var legadoFallo by remember(legado) { mutableStateOf(false) }
+    val usandoArte = delArte != null && !arteFallo
+    val final = if (usandoArte) delArte else legado
+    val alineacion: Alignment = if (usandoArte && archivo != null) BiasAlignment(archivo.focalX * 2f - 1f, archivo.focalY * 2f - 1f) else foco
     Box(
         modifier.background(Brush.verticalGradient(listOf(lerp(tinte.evDeep, tinte.ev, 0.35f), tinte.evDeep))),
     ) {
-        if (final != null && !fallo) {
+        if (final != null && (usandoArte || !legadoFallo)) {
             AsyncImage(
                 model = ImageRequest.Builder(contexto).data(final).crossfade(true).build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alignment = foco,
+                alignment = alineacion,
                 modifier = Modifier.fillMaxSize(),
-                onError = { fallo = true },
+                onError = { if (usandoArte) arteFallo = true else legadoFallo = true },
             )
         } else if (tituloDeRespaldo) {
             CartelTipografico(titulo)
         }
     }
 }
+
+/** Matiz del tema de este evento: el `eventHue` del API si trae `artwork`; si no, el que se lee de la imagen de siempre. */
+@Composable
+fun rememberMatizDelEvento(arte: ArteEvento?, url: String?): Float? = rememberMatizDeArte(url, respaldo = arte?.matiz?.toFloat())
 
 /** El cartel de un evento sin imagen: filete champaña a 10 dp del borde y el nombre en Archivo ancho, centrado. */
 @Composable

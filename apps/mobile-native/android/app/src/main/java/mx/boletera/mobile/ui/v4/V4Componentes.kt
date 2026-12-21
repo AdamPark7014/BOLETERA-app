@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,7 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -486,4 +491,54 @@ fun V4Esqueleto(modifier: Modifier = Modifier, radio: Dp = V4Dim.RSm) {
         0.8f
     }
     Box(modifier.alpha(alfa).clip(RoundedCornerShape(radio)).background(c.bg2))
+}
+
+/**
+ * Anillo de días de «Tu próximo evento»: pista tenue, arco champaña con punta redonda y la cifra al centro. `progreso` va de 0 a 1
+ * y empieza arriba. Un rótulo chico de más de 5 letras («9:00 p. m.») no cabe en el aro: se deja solo la cifra grande.
+ */
+@Composable
+fun V4AnilloDias(
+    progreso: Float,
+    grande: String,
+    chico: String,
+    modifier: Modifier = Modifier,
+    tam: Dp = 54.dp,
+    pista: Color = Color.White.copy(alpha = 0.14f),
+    arco: Color = V4Oro.C300,
+    letra: Color = Color.White,
+) {
+    Box(
+        modifier.size(tam).semantics { contentDescription = if (chico.isNotEmpty()) "$grande $chico" else grande },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val trazo = 5.dp.toPx()
+            val lado = size.minDimension - trazo
+            val esquina = Offset(trazo / 2f, trazo / 2f)
+            val caja = Size(lado, lado)
+            drawArc(pista, 0f, 360f, false, esquina, caja, style = Stroke(width = trazo))
+            drawArc(arco, -90f, 360f * progreso.coerceIn(0f, 1f), false, esquina, caja, style = Stroke(width = trazo, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(grande, color = letra, style = V4Letra.FigS, maxLines = 1, softWrap = false)
+            if (chico.isNotEmpty() && chico.length <= 5) {
+                Text(chico, color = letra.copy(alpha = 0.7f), style = V4Letra.Tab, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+/**
+ * Toque con retroalimentación del sistema v4: la pieza se encoge a 98 % mientras se presiona (120 ms) y no pinta onda. Para
+ * tarjetas y cartel; los botones y chips ya traen la suya. `etiqueta` es lo que anuncia TalkBack («Ver el evento»).
+ */
+@Composable
+fun Modifier.v4Pulsable(onClick: () -> Unit, etiqueta: String? = null, escalaPulsada: Float = 0.98f): Modifier {
+    val fuente = remember { MutableInteractionSource() }
+    val presionado by fuente.collectIsPressedAsState()
+    val escala by animateFloatAsState(if (presionado) escalaPulsada else 1f, tween(120), label = "v4-pulso")
+    return this
+        .scale(escala)
+        .clickable(interactionSource = fuente, indication = null, role = Role.Button, onClickLabel = etiqueta, onClick = onClick)
 }

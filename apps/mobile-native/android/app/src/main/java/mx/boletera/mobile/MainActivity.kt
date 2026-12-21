@@ -80,7 +80,10 @@ import mx.boletera.mobile.ui.comprador.recientesCon
 import mx.boletera.mobile.ui.comprador.BuscarScreen
 import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.FiltroInicio
-import mx.boletera.mobile.ui.comprador.InicioScreen
+import mx.boletera.mobile.ui.v4.V4BarraDelShell
+import mx.boletera.mobile.ui.v4.V4InicioLogica
+import mx.boletera.mobile.ui.v4.V4InicioScreen
+import mx.boletera.mobile.ui.v4.v4PestanasComprador
 import mx.boletera.mobile.ui.comprador.RespuestaInteligente
 import mx.boletera.mobile.ui.comprador.VisualEvento
 import mx.boletera.mobile.ui.comprador.aCard
@@ -173,6 +176,9 @@ private sealed class Tab(val route: String) {
     data object Boletos : Tab("boletos")
     data object Perfil : Tab("perfil")
 }
+
+/** Pestañas del comprador que ya se ven con el diseño v4 (barra inferior incluida). Crece conforme se aprueba cada pantalla. */
+private val PESTANAS_V4 = setOf(Tab.Inicio.route)
 
 /** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
 private const val RUTA_EVENTO = "evento/{slug}?oferta={oferta}&cantidad={cantidad}"
@@ -364,7 +370,11 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
         },
         bottomBar = {
             // En vertical, barra abajo; con el teléfono horizontal pasa a un riel a la izquierda (más alto útil).
-            if (showBar && !horizontal) BarraComprador(items = barra, rutaActual = route, onIr = ::irATab)
+            if (showBar && !horizontal) {
+                // Las pestañas que ya tienen el diseño v4 llevan su barra; las demás conservan la de siempre hasta que se aprueben.
+                if (route in PESTANAS_V4) V4BarraDelShell(v4PestanasComprador(proximos), route, ::irATab)
+                else BarraComprador(items = barra, rutaActual = route, onIr = ::irATab)
+            }
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
@@ -379,10 +389,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val ciudad by vm.ciudad.collectAsState()
                 val guardados by vm.guardados.collectAsState()
                 val tarjetas = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
-                val boletosHoy = remember(cartera.carteras, ahora) { boletosDeHoy(cartera.carteras, ahora) }
-                InicioScreen(
+                // «Tu próximo evento»: el más cercano del que hay boletos vigentes; «Ver boleto» abre su QR sin pasar por Boletos.
+                val proximo = remember(cartera.carteras, ahora) { V4InicioLogica.proximoEvento(cartera.carteras, ahora) }
+                V4InicioScreen(
                     nombre = vm.session.userName(),
-                    correo = vm.session.userEmail(),
                     eventos = tarjetas,
                     cargando = catalogo.cargando,
                     error = catalogo.error,
@@ -390,26 +400,19 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     ciudad = ciudad,
                     ahora = ahora,
                     onCiudad = vm::elegirCiudad,
-                    // Tocar la barra de Inicio abre Buscar con el teclado listo; el micrófono dicta directo, sin teclado.
+                    // Tocar la lupa de Inicio abre Buscar con el teclado listo.
                     onBuscar = {
                         vm.pedirFocoBuscar()
                         irATab(Tab.Buscar.route)
                     },
-                    onDictado = { texto ->
-                        vm.buscarInteligente(texto)
-                        irATab(Tab.Buscar.route)
-                    },
                     onAbrirEvento = { nav.navigate("evento/${Uri.encode(it.slug)}") },
-                    onPerfil = { irATab(Tab.Perfil.route) },
                     onReintentar = vm::buscarEventos,
-                    // «Tu boleto de hoy»: un toque abre el QR del boleto, sin pasar por Boletos.
-                    boletosHoy = boletosHoy,
-                    onAbrirBoleto = { nav.navigate("boleto/${Uri.encode(it.boleto.id)}") },
+                    proximo = proximo,
+                    onAbrirBoleto = { nav.navigate("boleto/${Uri.encode(it)}") },
                     tieneBoletos = cartera.carteras.any { it.tickets.isNotEmpty() },
                     onVerBoletos = { irATab(Tab.Boletos.route) },
                     guardados = guardados,
                     onGuardar = { vm.alternarGuardado(it.id) },
-                    onVerGuardados = { nav.navigate("guardados") },
                 )
             }
             composable(Tab.Buscar.route) {

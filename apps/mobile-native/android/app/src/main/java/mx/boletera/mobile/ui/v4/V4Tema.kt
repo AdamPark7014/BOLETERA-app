@@ -228,6 +228,18 @@ fun V4Tema(
 }
 
 /**
+ * Solo la piel (colores y tinte), sin fondo ni columna: para piezas que viven fuera de una pantalla v4, como la barra inferior del
+ * shell del comprador. `V4Tema` hace lo mismo y además pinta el fondo de la pantalla.
+ */
+@Composable
+fun V4Piel(matiz: Float? = null, content: @Composable () -> Unit) {
+    val oscuro = V4.oscuro()
+    val colores = if (oscuro) V4Paleta.Noche else V4Paleta.Marfil
+    val tinte = remember(matiz, oscuro) { V4Tinte.de(matiz ?: V4Tinte.MATIZ_RESPALDO, oscuro) }
+    CompositionLocalProvider(LocalV4 provides colores, LocalV4Tinte provides tinte, content = content)
+}
+
+/**
  * Íconos de la barra de estado y de navegación según la apariencia v4 (oscuros sobre Marfil, claros sobre Noche), o claros si
  * la pantalla abre con una foto oscura. Al salir de la pantalla v4 se devuelven los de la apariencia general de la app.
  */

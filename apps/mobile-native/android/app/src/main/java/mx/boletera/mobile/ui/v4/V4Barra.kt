@@ -135,6 +135,19 @@ fun V4BarraInferior(
 }
 
 /**
+ * La barra inferior del shell del comprador: la barra flotante sobre el fondo de la pantalla v4, para que la franja que queda
+ * alrededor no muestre el fondo del Scaffold. Se usa solo en las pestañas que ya son v4; las demás conservan la barra de siempre.
+ */
+@Composable
+fun V4BarraDelShell(pestanas: List<V4Pestana>, actual: String, onIr: (String) -> Unit) {
+    V4Piel {
+        Box(Modifier.fillMaxWidth().background(LocalV4.current.bg)) {
+            V4BarraInferior(pestanas, actual, onIr)
+        }
+    }
+}
+
+/**
  * Panel que sube desde abajo sin tapar el resto (Elegir lugares, Desde tu asiento): esquinas de 36, asa, sombra de hoja y el
  * margen de la barra de navegación. No es modal: la pantalla de arriba sigue viva.
  */

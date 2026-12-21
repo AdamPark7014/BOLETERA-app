@@ -54,6 +54,8 @@ data class CatalogEvent(
     val seriesDateCount: Int? = null,
     /** Fechas que representa esta tarjeta en la cartelera; lo pone [unoPorEvento]. */
     val fechasTotal: Int = 1,
+    /** Arte del evento (siete recortes con punto focal, matiz y crédito); null = respaldo con `image`. */
+    val arte: ArteEvento? = null,
 )
 
 /** Una fecha del evento: abre su propia ficha, con su recinto y sus precios. */

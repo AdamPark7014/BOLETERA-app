@@ -41,6 +41,7 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         fechas = parseFechas(o.optJSONArray("dates")),
         seriesId = o.optJSONObject("series")?.optStringOrNull("id"),
         seriesDateCount = o.optJSONObject("series")?.optIntOrNull("dateCount"),
+        arte = parseArteEvento(o.optJSONObject("artwork")),
     )
 }
 
