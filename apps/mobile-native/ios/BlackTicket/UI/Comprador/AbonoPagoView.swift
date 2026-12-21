@@ -138,10 +138,9 @@ struct AbonoPagoView: View {
                 // Solo pruebas: en lo que se publica (Release) este botón no existe, aunque el API diga `demo`.
                 #if DEBUG
                 if compra.demo {
-                    BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2") {
+                    BotonSimularPago(identificador: "abono.simular-pago") {
                         Task { await modelo.simularPago(api: sesion.comprador) }
                     }
-                    .accessibilityIdentifier("abono.simular-pago")
                     .disabled(pago.simulando)
                     .overlay(alignment: .trailing) {
                         if pago.simulando { ProgressView().padding(.trailing, Esp.m) }

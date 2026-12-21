@@ -46,7 +46,9 @@ struct EventoZonasView: View {
                     .font(Tipo.secundario)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
-                    if let altoMapa {
+                    // Sin mapa del recinto, el «plano esquemático» de zonas repetiría la lista de abajo (la misma zona se elegía DOS veces en la
+                    // misma pantalla, captura de iPhone): la lista, que además dice cuántos quedan, es la única que elige.
+                    if let altoMapa, modelo.mapaUi.fase != .sinMapa {
                         MapaDeFicha(modelo: modelo, alto: altoMapa, disposicion: .columnaBase, pedirEspera: pedirEspera)
                     }
                 }

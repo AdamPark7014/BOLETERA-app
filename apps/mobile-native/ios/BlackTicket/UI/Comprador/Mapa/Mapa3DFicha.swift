@@ -419,7 +419,9 @@ struct SegmentadoVistaMapa: View {
     }
 
     private func segmento(_ titulo: String, activo: Bool, colores: BtColores, accion: @escaping () -> Void) -> some View {
-        Button(action: accion) {
+        // Sin `.disabled(activo)`: un botón deshabilitado atenúa su texto y el segmento elegido se veía apagado, igual que el otro
+        // (captura de iPhone: «ambos se ven apagados»). El toque sobre el que ya está elegido simplemente no hace nada.
+        Button(action: { if !activo { accion() } }) {
             Text(titulo)
                 .font(BtFuente.calloutSemibold)
                 .foregroundStyle(activo ? colores.goldText : colores.text2)
@@ -430,7 +432,6 @@ struct SegmentadoVistaMapa: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(activo)
         .accessibilityAddTraits(activo ? [.isButton, .isSelected] : .isButton)
     }
 }

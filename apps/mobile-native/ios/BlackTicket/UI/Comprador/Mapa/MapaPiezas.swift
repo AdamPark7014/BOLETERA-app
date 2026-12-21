@@ -342,62 +342,30 @@ struct EsqueletoMapa: View {
 
     var body: some View {
         TimelineView(.animation(paused: sinMovimiento)) { linea in
-            let vuelta = (linea.date.timeIntervalSinceReferenceDate / 1.5).truncatingRemainder(dividingBy: 1)
-            let brillo: Double = sinMovimiento ? 0.35 : -0.3 + 1.6 * vuelta
-            Canvas { contexto, tamano in
-                dibujar(&contexto, tamano: tamano, brillo: brillo)
-            }
+            // Un pulso suave de 1,6 s (quieto con «reducir movimiento»): la silueta del recinto respira mientras se arma el mapa.
+            let t: Double = linea.date.timeIntervalSinceReferenceDate
+            let pulso: Double = sinMovimiento ? 0.6 : 0.5 + 0.5 * sin(t * 2 * Double.pi / 1.6)
+            SiluetaDelRecinto(encendido: pulso)
         }
         .background(Color(hex: 0x080808), in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
-        // El estado de carga se dice con palabras, no solo con el brillo (MAPA-R6: estados visibles).
-        .overlay(alignment: .bottom) {
-            Text("Cargando el mapa del recinto…")
-                .font(Tipo.secundario)
-                .foregroundStyle(piel.tintaSuave)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Esp.m)
-                .padding(.bottom, Esp.m)
-                .accessibilityHidden(true)
+        // El estado de carga se dice con palabras, no solo con el brillo (MAPA-R6: estados visibles). Va ARRIBA: con la ficha a medio
+        // desplazar el pie de la tarjeta queda detrás de la barra de compra y la persona veía solo un recuadro.
+        .overlay(alignment: .top) {
+            HStack(spacing: Esp.s) {
+                ProgressView().controlSize(.small).tint(piel.acento)
+                Text("Cargando el mapa del recinto…")
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .padding(.horizontal, Esp.m)
+            .padding(.top, Esp.m)
+            .accessibilityHidden(true)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Cargando el mapa del recinto")
-    }
-
-    private func dibujar(_ contexto: inout GraphicsContext, tamano: CGSize, brillo: Double) {
-        let w = Double(tamano.width)
-        let h = Double(tamano.height)
-        let base = Color(hex: 0x1B1B1B)
-        // Escenario.
-        contexto.fill(
-            Path(roundedRect: CGRect(x: w * 0.33, y: h * 0.07, width: w * 0.34, height: h * 0.09), cornerRadius: 8),
-            with: .color(base)
-        )
-        // Tres gradas en herradura: arcos de -20 a 200 grados (por abajo, abiertos hacia el escenario).
-        let cx = w / 2
-        let cy = h * 0.52
-        for k in 0...2 {
-            let r = min(w, h) * (0.24 + Double(k) * 0.12)
-            var arco = Path()
-            var grados = -20.0
-            while grados <= 200.0 {
-                let a = grados * Double.pi / 180
-                let punto = CGPoint(x: cx + r * cos(a), y: cy + r * sin(a))
-                if grados == -20.0 { arco.move(to: punto) } else { arco.addLine(to: punto) }
-                grados += 4
-            }
-            contexto.stroke(arco, with: .color(base), style: StrokeStyle(lineWidth: min(w, h) * 0.07, lineCap: .butt, lineJoin: .round))
-        }
-        // Brillo.
-        let x = w * brillo
-        contexto.fill(
-            Path(CGRect(origin: .zero, size: tamano)),
-            with: .linearGradient(
-                Gradient(colors: [Color.white.opacity(0), Color.white.opacity(0.07), Color.white.opacity(0)]),
-                startPoint: CGPoint(x: x - w * 0.25, y: 0),
-                endPoint: CGPoint(x: x + w * 0.25, y: h * 0.4)
-            )
-        )
     }
 }

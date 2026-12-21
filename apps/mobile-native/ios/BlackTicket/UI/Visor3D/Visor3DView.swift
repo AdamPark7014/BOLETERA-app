@@ -377,6 +377,35 @@ struct Visor3D: View {
     }
 }
 
+/// Cuántas vistas web del visor hay vivas. Cada una lleva su contexto WebGL y su proceso: con dos a la vez, en un teléfono justo de memoria el
+/// sistema le quita el contexto a la más vieja (la causa más común de un 3D que se queda negro). La ficha suelta el suyo mientras la pantalla
+/// completa abre el propio; esto lo deja dicho en el diagnóstico («vistas vivas: n») para verlo en las capturas.
+enum VistasVivasVisor3D {
+    private static let candado = NSLock()
+    private static var vivas = 0
+
+    static func alCrear() {
+        candado.lock()
+        vivas += 1
+        let ahora = vivas
+        candado.unlock()
+        let nota = "[app] vistas 3D vivas: \(ahora)" + (ahora > 1 ? " (más de una: el sistema puede quitarle el contexto a la más vieja)" : "")
+        Task { @MainActor in DiagnosticoVisor3D.compartido.anotar(nota) }
+    }
+
+    static func alSoltar() {
+        candado.lock()
+        vivas = max(0, vivas - 1)
+        candado.unlock()
+    }
+
+    static var cantidad: Int {
+        candado.lock()
+        defer { candado.unlock() }
+        return vivas
+    }
+}
+
 /// Para que `.task(id:)` se repita con datos nuevos o con «reintentar», sin comparar un recinto de varios MB.
 private struct TareaCarga: Equatable {
     let datos: Int
@@ -431,6 +460,7 @@ private struct Visor3DWebView: UIViewRepresentable {
 
         context.coordinator.vista = vista
         control.vista = vista
+        VistasVivasVisor3D.alCrear()
         context.coordinator.abrir(vista)
         return vista
     }
@@ -444,6 +474,7 @@ private struct Visor3DWebView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ vista: WKWebView, coordinator: Coordinador) {
+        VistasVivasVisor3D.alSoltar()
         vista.stopLoading()
         vista.navigationDelegate = nil
         vista.configuration.userContentController.removeScriptMessageHandler(forName: PuenteVisor3D.nombreNativo)
@@ -626,7 +657,8 @@ private struct SegmentadoPlano3D: View {
     }
 
     private func segmento(_ titulo: String, activo: Bool, accion: @escaping () -> Void) -> some View {
-        Button(action: accion) {
+        // Sin `.disabled(activo)`: deshabilitado atenúa el texto y el segmento elegido se veía apagado.
+        Button(action: { if !activo { accion() } }) {
             Text(titulo)
                 .font(BtFuente.calloutSemibold)
                 .foregroundStyle(activo ? colores.goldText : colores.text2)
@@ -637,7 +669,6 @@ private struct SegmentadoPlano3D: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(activo)
         .accessibilityAddTraits(activo ? [.isButton, .isSelected] : .isButton)
     }
 }
@@ -712,7 +743,6 @@ private struct BotonRedondoVidrio: View {
 
 /// Mientras abre la escena: un teatro hecho de formas (escenario, tres filas de gradas) que respira.
 private struct EsqueletoVisor3D: View {
-    @Environment(\.piel) private var piel
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var claro = false
     /// Pasaron unos segundos y sigue armando: se dice y se ofrece el plano (no se deja a la persona esperando sin salida).
@@ -721,38 +751,33 @@ private struct EsqueletoVisor3D: View {
     let alSalir: (() -> Void)?
 
     var body: some View {
-        let tono = piel.bt.surface3
         ZStack {
-            GeometryReader { g in
-                let w = g.size.width, h = g.size.height
-                ZStack {
-                    BtFondoEscena.color
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(tono)
-                        .frame(width: w * 0.56, height: h * 0.09)
-                        .position(x: w / 2, y: h * 0.205)
-                    ForEach(0..<3, id: \.self) { i in
-                        let ancho = w * (0.46 + CGFloat(i) * 0.16)
-                        Arco()
-                            .stroke(tono, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                            .frame(width: ancho, height: h * 0.20)
-                            .position(x: w / 2, y: h * (0.30 + CGFloat(i) * 0.07) + h * 0.10)
-                    }
-                }
-                .opacity(claro ? 0.8 : 0.45)
-            }
-            // El pie: qué está pasando y, si tarda, la salida. La escena es nocturna en los dos temas: el texto va en tonos de Noche.
+            BtFondoEscena.color
+            // La silueta del recinto (escenario, pista y gradas) respira mientras se arma: nunca un rectángulo negro.
+            SiluetaDelRecinto(encendido: claro ? 1 : 0.35)
+            // Qué está pasando va ARRIBA (con la ficha a medio desplazar el pie queda detrás de la barra de compra); la salida, abajo.
+            // La escena es nocturna en los dos temas: el texto va en tonos de Noche.
             VStack(spacing: Esp.s) {
+                HStack(spacing: Esp.s) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(BtTemas.noche.gold)
+                    Text("Armando el recinto en 3D…")
+                        .font(BtFuente.calloutMedium)
+                        .foregroundStyle(BtTemas.noche.text2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
                 Spacer(minLength: 0)
-                ProgressView()
-                    .tint(BtTemas.noche.gold)
-                Text(tarda ? "Tarda más de lo normal. Mientras, puedes ver el plano." : "Armando el recinto en 3D…")
-                    .font(BtFuente.calloutMedium)
-                    .foregroundStyle(BtTemas.noche.text2)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                if tarda, let alSalir {
-                    BotonBT(titulo: "Ver el plano", estilo: .secundario, accion: alSalir)
+                if tarda {
+                    Text("Tarda más de lo normal. Mientras, puedes ver el plano.")
+                        .font(BtFuente.calloutMedium)
+                        .foregroundStyle(BtTemas.noche.text2)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let alSalir {
+                        BotonBT(titulo: "Ver el plano", estilo: .secundario, accion: alSalir)
+                    }
                 }
             }
             .padding(Esp.m)
@@ -767,15 +792,6 @@ private struct EsqueletoVisor3D: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Cargando el recinto en 3D")
-    }
-
-    /// Un arco abierto hacia abajo (la forma de una grada vista desde el escenario).
-    private struct Arco: Shape {
-        func path(in r: CGRect) -> Path {
-            var p = Path()
-            p.addArc(center: CGPoint(x: r.midX, y: r.maxY), radius: r.width / 2, startAngle: .degrees(200), endAngle: .degrees(340), clockwise: false)
-            return p
-        }
     }
 }
 

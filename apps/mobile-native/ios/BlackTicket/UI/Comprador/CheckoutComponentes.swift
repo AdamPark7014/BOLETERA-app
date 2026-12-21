@@ -260,10 +260,25 @@ struct CheckoutDatos: View {
     }
 
     private var resumen: some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            Text("Tus datos")
-                .font(Tipografia.texto(17, .bold))
-                .foregroundStyle(piel.tinta)
+        VStack(alignment: .leading, spacing: Esp.mini) {
+            // «Cambiar» en la línea del título: ya no gasta una fila entera de 44 pt y la pantalla deja ver más métodos de pago sin desplazar.
+            HStack(alignment: .center, spacing: Esp.s) {
+                Text("Tus datos")
+                    .font(Tipografia.texto(17, .bold))
+                    .foregroundStyle(piel.tinta)
+                Spacer(minLength: Esp.s)
+                Button {
+                    editando = true
+                } label: {
+                    Text("Cambiar")
+                        .font(Tipografia.texto(15, .semibold))
+                        .foregroundStyle(piel.acento)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Cambiar mis datos")
+                .accessibilityIdentifier("checkout.cambiar-datos")
+            }
             Text(CheckoutLogica.resumenDeDatos(nombre: modelo.nombre, correo: modelo.correo))
                 .font(Tipografia.texto(15))
                 .foregroundStyle(piel.tinta)
@@ -271,17 +286,6 @@ struct CheckoutDatos: View {
             Text("Aquí te mandamos tus boletos y el comprobante.")
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.tintaSuave)
-            Button {
-                editando = true
-            } label: {
-                Text("Cambiar")
-                    .font(Tipografia.texto(15, .semibold))
-                    .foregroundStyle(piel.acento)
-                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel("Cambiar mis datos")
-            .accessibilityIdentifier("checkout.cambiar-datos")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tarjeta(piel)
@@ -539,10 +543,9 @@ struct CheckoutPendiente: View {
                 if let error = modelo.errorPago {
                     BannerAviso(texto: error, tipo: .error)
                 }
-                BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2", color: BtAccion.marca) {
+                BotonSimularPago(identificador: "checkout.simular-pago") {
                     Task { await modelo.simularPagoDemo(api: sesion.comprador) }
                 }
-                .accessibilityIdentifier("checkout.simular-pago")
             }
             #endif
             if modelo.urlBanco != nil {
@@ -607,10 +610,9 @@ struct CheckoutReferencia: View {
                 if let error = modelo.errorPago {
                     BannerAviso(texto: error, tipo: .error)
                 }
-                BotonSecundario(titulo: "Simular pago (solo pruebas)", icono: "testtube.2", color: BtAccion.marca) {
+                BotonSimularPago(identificador: "checkout.simular-pago") {
                     Task { await modelo.simularPagoDemo(api: sesion.comprador) }
                 }
-                .accessibilityIdentifier("checkout.simular-pago")
             }
             #endif
             BotonSecundario(titulo: "Cerrar y pagar después", icono: "xmark") {
@@ -776,3 +778,33 @@ struct CheckoutPagado: View {
         .frame(maxWidth: .infinity)
     }
 }
+
+#if DEBUG
+/// El atajo de las compilaciones de prueba: confirma la orden sin pasar por el banco. Se ve como lo que es, una herramienta (borde
+/// punteado, letra chica, sin color de marca), para que nadie lo confunda con «Sí, ya pagué»; en lo que se publica no existe.
+struct BotonSimularPago: View {
+    @Environment(\.piel) private var piel
+    let identificador: String
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: Esp.s) {
+                Image(systemName: "testtube.2")
+                Text("Solo pruebas · simular el pago")
+            }
+            .font(Tipo.secundario)
+            .foregroundStyle(piel.tintaSuave)
+            .frame(maxWidth: .infinity, minHeight: Alto.toque)
+            .overlay(
+                RoundedRectangle(cornerRadius: Radio.campo, style: .continuous)
+                    .strokeBorder(piel.borde, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Simular pago (solo pruebas)")
+        .accessibilityIdentifier(identificador)
+    }
+}
+#endif
