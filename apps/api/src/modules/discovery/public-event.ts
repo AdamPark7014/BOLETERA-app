@@ -71,6 +71,7 @@ export function readAgeInput(value: unknown, field: string): number | null | und
 }
 
 type VenueRow = {
+  id: string;
   name: string;
   slug: string;
   address: string;
@@ -90,6 +91,8 @@ type VenueRow = {
 /** Datos del recinto que sirven para llegar y para comprar en taquilla. */
 export function publicVenue(venue: VenueRow) {
   return {
+    /** Con el id la ficha puede seguir al recinto sin pedir otra vez su página. */
+    id: venue.id,
     name: venue.name,
     slug: venue.slug,
     address: venue.address,

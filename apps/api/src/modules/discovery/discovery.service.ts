@@ -503,6 +503,7 @@ export class DiscoveryService {
       orderBy: [{ city: 'asc' }, { name: 'asc' }],
       take: 200,
       select: {
+        id: true,
         name: true,
         slug: true,
         address: true,
