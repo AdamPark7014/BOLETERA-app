@@ -1001,6 +1001,19 @@ final class TaquillaVenderModelo {
             caja.registrarDevolucion(devolucion)
             caja.resolverIncidente(id: clientSaleId)
             terminarVentaPorDevolver(caja: caja)
+        case .enProceso:
+            // `ORDER_PENDING`: el servidor todavía puede completar esta venta. NO es un rechazo: el intento sigue «incierto» (el
+            // siguiente «Cobrar» lleva la MISMA `clientSaleId`, así que no cobra doble) y no se devuelve ni se cobra otra vez.
+            intento.marcarIncierto()
+            guardarIntento()
+            avisoCobro = TaquillaTextosConflicto.enProcesoEnLinea
+            if let nuevo = TaquillaCobroPerdido.incidente(
+                conflicto: conflicto, metodo: venta.metodo, total: enviado, efectivoMixto: venta.efectivoMixto,
+                referencia: referenciaTarjeta, clientSaleId: clientSaleId
+            ) {
+                incidente = nuevo
+                caja.registrarIncidente(nuevo)
+            }
         case .ventaFallida:
             // Esa orden ya no sirve: el siguiente intento es otra venta (`clientSaleId` nuevo) y la misma venta armada.
             intento.terminar()

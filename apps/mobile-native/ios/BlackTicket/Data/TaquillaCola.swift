@@ -37,6 +37,9 @@ struct TaquillaVentaEnCola: Codable, Equatable, Identifiable {
     /// Por qué el servidor no la registró cuando fue uno de los tres 409 del cobro (total cambiado, por devolver, venta
     /// fallida). Con él la venta está «Por revisar»: el cliente ya pagó, no se envía sola ni se descarta sola.
     var conflicto: TaquillaConflictoDeCobro? = nil
+    /// Solo con `conflicto.tipo == .enProceso` (`ORDER_PENDING`): desde cuándo, cuántos reintentos y cuándo toca el siguiente.
+    /// Opcional: las ventas guardadas antes de este campo se leen igual.
+    var seguimiento: TaquillaSeguimiento? = nil
 
     var id: String { return clientSaleId }
 
@@ -128,16 +131,30 @@ struct TaquillaCola: Equatable {
         for i in ventas.indices where ventas[i].clientSaleId == clientSaleId {
             ventas[i].intentos += 1
             ventas[i].error = motivo
+            // Otra causa de rechazo: ya no está «en proceso» ni «por revisar» por un 409 anterior.
+            ventas[i].conflicto = nil
+            ventas[i].seguimiento = nil
         }
     }
 
     /// El servidor la rechazó con uno de los tres 409 del cobro: pasa a «Por revisar» con qué hacer. No se envía sola ni se
     /// reintenta con «Reintentar»: la resuelve el cajero (`resolver`) o confirma el total nuevo (`confirmarTotal`).
-    mutating func marcarConflicto(clientSaleId: String, conflicto: TaquillaConflictoDeCobro) {
+    ///
+    /// `ORDER_PENDING` (`.enProceso`) es distinto: la venta todavía puede completarse. Se anota cuándo empezó a estar en proceso,
+    /// cuántas veces volvió a contestar lo mismo y cuándo toca el siguiente intento (espaciado); sigue saliendo sola con la misma
+    /// `clientSaleId`.
+    mutating func marcarConflicto(
+        clientSaleId: String, conflicto: TaquillaConflictoDeCobro, ahora: Double = Date().timeIntervalSince1970
+    ) {
         for i in ventas.indices where ventas[i].clientSaleId == clientSaleId {
             ventas[i].intentos += 1
             ventas[i].conflicto = conflicto
             ventas[i].error = TaquillaTextosConflicto.consejoPorRevisar(conflicto, monto: ventas[i].total)
+            if conflicto.tipo == .enProceso {
+                ventas[i].seguimiento = TaquillaSeguimiento.despuesDeOtraRespuesta(ventas[i].seguimiento, ahora: ahora)
+            } else {
+                ventas[i].seguimiento = nil
+            }
         }
     }
 
@@ -151,6 +168,13 @@ struct TaquillaCola: Equatable {
             hecha = true
         }
         return hecha
+    }
+
+    /// Una venta «en proceso» se acaba de mandar: cuentan los 5 s y su espera (`TaquillaSeguimiento.anotarEnvio`).
+    mutating func anotarEnvio(clientSaleId: String, ahora: Double) {
+        for i in ventas.indices where ventas[i].clientSaleId == clientSaleId {
+            ventas[i].seguimiento?.anotarEnvio(ahora: ahora)
+        }
     }
 
     /// Anota un intento que no llegó (sin señal): no es un rechazo, la venta sigue igual de válida.
@@ -173,6 +197,112 @@ struct TaquillaCola: Equatable {
     /// Las rechazadas por otra causa (turno, lugares…): se reintentan con «Reintentar».
     var rechazadasSinConflicto: [TaquillaVentaEnCola] {
         return ventas.filter { (v: TaquillaVentaEnCola) in v.error != nil && v.conflicto == nil }
+    }
+
+    /// Las que el servidor todavía está terminando (`ORDER_PENDING`): salen solas, espaciadas, con la misma clave.
+    var enProceso: [TaquillaVentaEnCola] {
+        return ventas.filter { (v: TaquillaVentaEnCola) in v.conflicto?.tipo == .enProceso }
+    }
+
+    /// ¿Alguna «en proceso» ya toca reintentarse sola?
+    func hayEnProcesoPorReintentar(ahora: Double) -> Bool {
+        return ventas.contains { (v: TaquillaVentaEnCola) -> Bool in
+            guard v.conflicto?.tipo == .enProceso else { return false }
+            return v.seguimiento?.tocaReintentar(ahora: ahora) ?? true
+        }
+    }
+
+    /// Las «por revisar» que SÍ piden una acción del cajero (devolver, confirmar el total, resolver): las de «en proceso» no.
+    var porRevisarConAccion: [TaquillaVentaEnCola] {
+        return porRevisar.filter { (v: TaquillaVentaEnCola) in v.conflicto?.tipo != .enProceso }
+    }
+
+    /// ¿Esta venta debe salir en este envío?
+    ///  - Una «por revisar» con acción (total cambiado, por devolver, venta fallida): nunca sola ni con «Reintentar».
+    ///  - Una «en proceso»: sola cuando toca su turno (reintentos espaciados); con «Reintentar ahora» (`ahoraManual`) sin esperar
+    ///    al plazo, pero nunca dos envíos pegados de la misma venta (un doble toque no manda dos).
+    ///  - Una rechazada por otra causa: solo con «Reintentar» (`reintentarRechazadas`).
+    ///  - Una sin respuesta todavía: sí.
+    static func puedeEnviarse(
+        _ venta: TaquillaVentaEnCola, ahora: Double, reintentarRechazadas: Bool, ahoraManual: Bool
+    ) -> Bool {
+        if let c = venta.conflicto {
+            guard c.tipo == .enProceso else { return false }
+            guard let s = venta.seguimiento else { return true }
+            return ahoraManual ? s.puedeReintentarYa(ahora: ahora) : s.tocaReintentar(ahora: ahora)
+        }
+        return reintentarRechazadas || venta.error == nil
+    }
+}
+
+// MARK: Ventas en proceso (`ORDER_PENDING`)
+
+/// El rastro de una venta que el servidor todavía está terminando.
+struct TaquillaSeguimiento: Codable, Equatable {
+    /// Cuándo contestó «sigue en proceso» por primera vez (segundos desde 1970).
+    let desde: Double
+    /// Cuántas veces volvió a contestar lo mismo después de la primera.
+    let reintentos: Int
+    /// El último envío (o su respuesta): de aquí cuentan los 5 s entre envíos y la espera del siguiente.
+    var ultima: Double
+    /// Antes de esto no se reenvía sola.
+    var proximo: Double
+
+    /// Espera entre reintentos automáticos: 15 s, 30 s, 1 min, 2 min y luego cada 5 min.
+    static let esperas: [Double] = [15, 30, 60, 120, 300]
+    /// Entre dos envíos de la misma venta (incluido «Reintentar ahora») pasan al menos 5 s.
+    static let esperaMinima: Double = 5
+    /// Para que un supervisor pueda cerrar con la venta todavía en proceso: más de 15 minutos y al menos 3 reintentos.
+    static let minutosParaCerrar: Double = 15
+    static let reintentosParaCerrar: Int = 3
+
+    static func espera(reintentos: Int) -> Double {
+        let i: Int = min(max(0, reintentos), esperas.count - 1)
+        return esperas[i]
+    }
+
+    /// El seguimiento después de una respuesta más de «sigue en proceso».
+    static func despuesDeOtraRespuesta(_ anterior: TaquillaSeguimiento?, ahora: Double) -> TaquillaSeguimiento {
+        let reintentos: Int = anterior.map { (s: TaquillaSeguimiento) -> Int in s.reintentos + 1 } ?? 0
+        return TaquillaSeguimiento(
+            desde: anterior?.desde ?? ahora, reintentos: reintentos, ultima: ahora, proximo: ahora + espera(reintentos: reintentos)
+        )
+    }
+
+    /// ¿Toca el reintento automático? También si el reloj del teléfono se atrasó (el `proximo` quedó más lejos que cualquier espera):
+    /// nunca se queda esperando para siempre.
+    func tocaReintentar(ahora: Double) -> Bool {
+        return ahora >= proximo || proximo - ahora > (Self.esperas.last ?? 300)
+    }
+
+    /// «Reintentar ahora»: sin esperar al plazo, pero con 5 s entre envíos de la misma venta (y con el reloj atrasado, sí).
+    func puedeReintentarYa(ahora: Double) -> Bool {
+        return ahora < ultima || ahora - ultima >= Self.esperaMinima
+    }
+
+    /// Se acaba de mandar la venta (sea cual sea la respuesta, incluso un fallo de red o un 5xx): cuentan los 5 s y vuelve a esperar
+    /// su turno. Si la respuesta es otra vez «en proceso», `despuesDeOtraRespuesta` recalcula con un reintento más.
+    mutating func anotarEnvio(ahora: Double) {
+        ultima = ahora
+        proximo = ahora + Self.espera(reintentos: reintentos)
+    }
+
+    /// ¿Ya pasaron los plazos para que un supervisor cierre la caja con esta venta todavía en proceso?
+    func plazoCumplido(ahora: Double) -> Bool {
+        return ahora - desde > Self.minutosParaCerrar * 60 && reintentos >= Self.reintentosParaCerrar
+    }
+}
+
+enum TaquillaCierreConPendientes {
+
+    /// Un supervisor puede cerrar (con su PIN) solo si TODO lo que bloquea el cierre son ventas «en proceso» que ya pasaron los
+    /// plazos. Una venta sin enviar normal, una rechazada o una «por revisar» con acción siguen bloqueando.
+    static func puedeCerrarConSupervisor(ventas: [TaquillaVentaEnCola], ahora: Double) -> Bool {
+        if ventas.isEmpty { return false }
+        for v in ventas {
+            guard v.conflicto?.tipo == .enProceso, let s = v.seguimiento, s.plazoCumplido(ahora: ahora) else { return false }
+        }
+        return true
     }
 }
 

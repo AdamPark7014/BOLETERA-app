@@ -49,9 +49,14 @@ final class TaquillaCaja {
     private(set) var cola = TaquillaCola()
     /// Mientras se envía la cola.
     private(set) var sincronizando = false
+    /// Se está cerrando el turno (hoja de cierre): la cola no se envía mientras tanto, para que no cambie entre comprobar el PIN y
+    /// cerrar.
+    var cierreEnCurso = false
     /// Sube cada vez que el servidor registró ventas de la cola: Vender y Corte vuelven a cargar.
     private(set) var enviadasGeneracion = 0
     @ObservationIgnored private let almacenCola = TaquillaColaAlmacen()
+    /// El reloj de la cola (segundos desde 1970). Las pruebas lo adelantan para no esperar los reintentos espaciados.
+    @ObservationIgnored var reloj: () -> Double = { () -> Double in Date().timeIntervalSince1970 }
 
     @ObservationIgnored private(set) var servicio: TaquillaServicio?
     let almacen: TaquillaAlmacen
@@ -288,9 +293,24 @@ final class TaquillaCaja {
     /// Las que el servidor ya rechazó por otra causa (turno, lugares…): piden a una persona y se reintentan con «Reintentar».
     var rechazadasSinSenal: [TaquillaVentaEnCola] { return cola.rechazadasSinConflicto }
 
-    /// «Por revisar»: el cliente ya pagó y el servidor contestó un 409 del cobro (total cambiado, por devolver, venta fallida).
-    /// Ni se descartan ni se reenvían solas: las resuelve el cajero.
+    /// «Por revisar»: el cliente ya pagó y el servidor contestó un 409 del cobro (total cambiado, por devolver, venta fallida) o
+    /// todavía está terminando la venta (`ORDER_PENDING`). Las tres primeras ni se descartan ni se reenvían solas: las resuelve el
+    /// cajero. Las «en proceso» se reenvían solas, espaciadas, con la misma clave.
     var porRevisar: [TaquillaVentaEnCola] { return cola.porRevisar }
+
+    /// Las que el servidor todavía está terminando (`ORDER_PENDING`): no se devuelve ni se cobra otra vez.
+    var enProceso: [TaquillaVentaEnCola] { return cola.enProceso }
+
+    /// ¿Un supervisor puede cerrar la caja con su PIN dejando las ventas «Por revisar»? Solo si TODO lo que bloquea el cierre son
+    /// ventas «en proceso» con más de 15 minutos y al menos 3 reintentos.
+    var cierreConSupervisorPosible: Bool {
+        return TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: cola.ventas, ahora: reloj())
+    }
+
+    /// ¿Alguna «en proceso» ya toca reintentarse sola? Lo mira el ciclo de envío de la raíz (cada pocos segundos).
+    func hayEnProcesoPorReintentar() -> Bool {
+        return cola.hayEnProcesoPorReintentar(ahora: reloj())
+    }
 
     /// Guarda una venta hecha sin señal. El mismo `clientSaleId` no se guarda dos veces.
     func encolar(_ venta: TaquillaVentaEnCola) {
@@ -304,8 +324,10 @@ final class TaquillaCaja {
 
     /// «Ya devolví» o «Ya la resolví»: el cajero resolvió una venta por revisar con el cliente. Es lo ÚNICO que la saca de la cola
     /// sin que el servidor la haya registrado.
+    /// Una venta «en proceso» NO se resuelve así: todavía puede completarse en el servidor, y dar por devuelta o perdida una venta que
+    /// se completa es dinero (se sale sola de la cola cuando el servidor la acepta).
     func resolverPorRevisar(clientSaleId: String) {
-        guard cola.porRevisar.contains(where: { (v: TaquillaVentaEnCola) in v.clientSaleId == clientSaleId }) else { return }
+        guard cola.porRevisarConAccion.contains(where: { (v: TaquillaVentaEnCola) in v.clientSaleId == clientSaleId }) else { return }
         cola.quitar(clientSaleId: clientSaleId)
         guardarCola()
     }
@@ -320,20 +342,25 @@ final class TaquillaCaja {
 
     /// Manda las ventas guardadas, una por una, de la más vieja a la más nueva. Las que el servidor ya rechazó no se vuelven a
     /// mandar solas (`reintentarRechazadas`: «Reintentar» en el Corte). Sin señal se detiene y vuelve a intentar cuando haya.
-    func sincronizarCola(reintentarRechazadas: Bool = false) async {
-        if sincronizando || cola.estaVacia { return }
+    /// Las «en proceso» (`ORDER_PENDING`) salen solas cuando toca su turno (15 s, 30 s, 1 min, 2 min y cada 5 min) o con
+    /// `ahoraManual` («Reintentar ahora»), y nunca dos veces pegadas: un doble toque no manda dos envíos.
+    func sincronizarCola(reintentarRechazadas: Bool = false, ahoraManual: Bool = false) async {
+        if sincronizando || cierreEnCurso || cola.estaVacia { return }
         guard let servicio = self.servicio, let terminal = self.terminal else { return }
         sincronizando = true
         defer { sincronizando = false }
         var registradas: Int = 0
         // Las «por revisar» (409 del cobro) no salen nunca solas ni con «Reintentar»: repetir la misma `clientSaleId` daría el mismo
         // 409 en bucle, y con otra clave se cobraría de nuevo al cliente. Salen solo cuando el cajero confirma el total nuevo
-        // (`confirmarTotalDeLaCola`), y entonces ya no tienen `conflicto`.
-        let porEnviar: [TaquillaVentaEnCola] = cola.ventas.filter { (v: TaquillaVentaEnCola) in
-            if v.conflicto != nil { return false }
-            return reintentarRechazadas || v.error == nil
+        // (`confirmarTotalDeLaCola`), y entonces ya no tienen `conflicto`. La excepción son las «en proceso»: el servidor todavía las
+        // está terminando, así que se reenvían solas con la MISMA clave y espaciadas.
+        let ahora: Double = reloj()
+        let porEnviar: [TaquillaVentaEnCola] = cola.ventas.filter { (v: TaquillaVentaEnCola) -> Bool in
+            TaquillaCola.puedeEnviarse(v, ahora: ahora, reintentarRechazadas: reintentarRechazadas, ahoraManual: ahoraManual)
         }
         for venta in porEnviar {
+            // Una «en proceso» cuenta el envío ANTES de la respuesta: con un fallo de red o un 5xx también espera su turno y respeta los 5 s.
+            cola.anotarEnvio(clientSaleId: venta.clientSaleId, ahora: reloj())
             do {
                 let resultado: TaquillaResultadoSync = try await servicio.sincronizar(terminalId: terminal.id, ventas: [venta])
                 if resultado.aceptada {
@@ -341,7 +368,7 @@ final class TaquillaCaja {
                     registradas += 1
                 } else if resultado.rechazadas > 0 {
                     if let conflicto = resultado.conflicto(para: venta.clientSaleId) {
-                        cola.marcarConflicto(clientSaleId: venta.clientSaleId, conflicto: conflicto)
+                        cola.marcarConflicto(clientSaleId: venta.clientSaleId, conflicto: conflicto, ahora: reloj())
                     } else {
                         cola.marcarRechazo(
                             clientSaleId: venta.clientSaleId, motivo: TaquillaSinSenal.motivoDeRechazo(resultado.errores)

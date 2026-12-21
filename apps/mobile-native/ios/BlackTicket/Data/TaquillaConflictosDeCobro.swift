@@ -12,6 +12,9 @@ import Foundation
 //    enseña «vendido», ni se entregan boletos, ni se imprime nada.
 //  - `ORDER_FAILED` { publicId, message }: la venta falló sin cobro; repetir la misma `clientSaleId` ya no la «vende». Con el
 //    cajero presente se vuelve a empezar con una `clientSaleId` NUEVA y la venta armada; la cola sin señal no la reintenta.
+//  - `ORDER_PENDING` { publicId, message } (solo `offline/sync`): la venta TODAVÍA puede completarse en el servidor. No es un
+//    rechazo ni una devolución: se queda en «Por revisar» con «sigue en proceso», se reenvía sola con la MISMA `clientSaleId`
+//    (reintentos espaciados) y nunca se descarta ni se da por devuelta.
 //
 // Lógica pura: sin SwiftUI ni red (`TaquillaConflictosDeCobroTests.swift`).
 
@@ -24,6 +27,8 @@ struct TaquillaConflictoDeCobro: Codable, Equatable {
         case totalCambio
         case porDevolver
         case ventaFallida
+        /// `ORDER_PENDING`: la venta sigue en proceso en el servidor (puede completarse). Solo en la cola sin señal.
+        case enProceso
     }
 
     let tipo: Tipo
@@ -44,6 +49,7 @@ struct TaquillaConflictoDeCobro: Codable, Equatable {
     static let codigoTotalCambio = "ORDER_TOTAL_CHANGED"
     static let codigoPorDevolver = "SETTLEMENT_REFUND_REQUIRED"
     static let codigoVentaFallida = "ORDER_FAILED"
+    static let codigoEnProceso = "ORDER_PENDING"
 
     /// Cuánto sube el cobro con el total nuevo (siempre mayor a 0 en un `totalCambio`).
     var diferencia: Double {
@@ -83,6 +89,10 @@ struct TaquillaConflictoDeCobro: Codable, Equatable {
             return TaquillaConflictoDeCobro(
                 tipo: .ventaFallida, moneda: moneda, folio: texto(cuerpo["publicId"]), mensaje: texto(cuerpo["message"])
             )
+        case codigoEnProceso:
+            return TaquillaConflictoDeCobro(
+                tipo: .enProceso, moneda: moneda, folio: texto(cuerpo["publicId"]), mensaje: texto(cuerpo["message"])
+            )
         default:
             return nil
         }
@@ -111,6 +121,8 @@ struct TaquillaConflictoDeCobro: Codable, Equatable {
             )
         case codigoVentaFallida:
             return TaquillaConflictoDeCobro(tipo: .ventaFallida, folio: texto(objeto?["publicId"]), mensaje: api.mensajeServidor)
+        case codigoEnProceso:
+            return TaquillaConflictoDeCobro(tipo: .enProceso, folio: texto(objeto?["publicId"]), mensaje: api.mensajeServidor)
         default:
             return nil
         }
@@ -136,7 +148,21 @@ struct TaquillaConflictoDeCobro: Codable, Equatable {
         if t.contains("no se completó"), t.contains("desde el inicio") {
             return TaquillaConflictoDeCobro(tipo: .ventaFallida, mensaje: mensaje)
         }
+        if t.contains("sigue en proceso") {
+            return TaquillaConflictoDeCobro(tipo: .enProceso, folio: folioEnProceso(en: mensaje), mensaje: mensaje)
+        }
         return nil
+    }
+
+    /// «La venta BT-7 sigue en proceso…» → «BT-7» (el folio, si el texto lo trae).
+    private static func folioEnProceso(en texto: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: "venta\\s+([A-Za-z0-9-]+)\\s+sigue en proceso", options: [.caseInsensitive]) else {
+            return nil
+        }
+        let todo = NSRange(texto.startIndex..., in: texto)
+        guard let m = regex.firstMatch(in: texto, options: [], range: todo), m.numberOfRanges == 2,
+              let r = Range(m.range(at: 1), in: texto) else { return nil }
+        return String(texto[r])
     }
 
     /// Los importes «$1,250.00» de un texto, en orden.
@@ -420,6 +446,8 @@ enum TaquillaTextosConflicto {
             let antes: Double = conflicto.esperado ?? monto
             let ahora: Double = conflicto.total ?? monto
             return "El total cambió de \(Formato.moneda(antes)) a \(Formato.moneda(ahora)). Cobra \(Formato.moneda(conflicto.diferencia)) más al cliente y avisa a tu supervisor."
+        case .enProceso:
+            return enProcesoConsejo
         }
     }
 
@@ -430,7 +458,30 @@ enum TaquillaTextosConflicto {
         case .porDevolver: return "Ya devolví"
         case .totalCambio: return "Confirmar \(Formato.moneda(conflicto.total ?? 0)) y enviar"
         case .ventaFallida: return "Ya la resolví"
+        case .enProceso: return "Reintentar ahora"
         }
+    }
+
+    /// Lo que dice una venta que el servidor todavía está terminando (`ORDER_PENDING`): ni se devuelve ni se cobra otra vez.
+    static let enProcesoConsejo =
+        "La venta sigue en proceso. No devuelvas el dinero ni cobres otra vez: se vuelve a enviar sola."
+
+    /// Lo que se le explica a quien tiene SOLO ventas en proceso (si hay otras por revisar, manda `ayudaPorRevisar`).
+    static let ayudaEnProceso =
+        "El servidor todavía está terminando estas ventas. Se envían solas; no devuelvas ni cobres otra vez. Mientras estén aquí no se puede cerrar la caja; si pasan 15 minutos, un supervisor puede cerrar con su PIN."
+
+    /// Con el cajero presente, el cobro en línea contestó `ORDER_PENDING`: el siguiente «Cobrar» lleva la misma clave.
+    static let enProcesoEnLinea =
+        "La venta sigue en proceso en el servidor. No devuelvas el dinero ni cobres otra vez: espera un momento y toca «Cobrar» de nuevo; no se cobra doble."
+
+    /// Con una mezcla (algunas en proceso y otras que piden al cajero) la ayuda lo dice: las primeras se envían solas.
+    static let ayudaMezclada =
+        "El cliente ya pagó y el servidor no registró estas ventas. No se borran: resuelve cada una (las que siguen en proceso se envían solas; no devuelvas ni cobres otra vez). Mientras estén aquí no se puede cerrar la caja."
+
+    static func ayudaDelCortePorRevisar(enProceso: Int, total: Int) -> String {
+        if total > 0 && enProceso >= total { return ayudaEnProceso }
+        if enProceso > 0 { return ayudaMezclada }
+        return ayudaPorRevisar
     }
 
     static let tituloPorRevisar = "Por revisar"
@@ -441,14 +492,30 @@ enum TaquillaTextosConflicto {
         return cantidad == 1 ? "1 venta por revisar" : "\(cantidad) ventas por revisar"
     }
 
-    /// «Ana Pérez · $500.00 · 4:05 p. m.»: cliente (si se tomó), monto y hora de una venta por revisar.
+    /// «Ana Pérez · $500.00 · 4:05 p. m. · BT-12»: cliente (si se tomó), monto, hora y folio (si el servidor lo dio) de una venta
+    /// por revisar.
     static func lineaPorRevisar(_ venta: TaquillaVentaEnCola) -> String {
         var partes: [String] = []
         if let cliente = venta.cliente { partes.append(cliente) }
         partes.append(Formato.moneda(venta.total))
         if venta.creada > 0 { partes.append(Formato.hora(Date(timeIntervalSince1970: venta.creada))) }
+        if let folio = venta.conflicto?.folio, !folio.isEmpty { partes.append(folio) }
         return partes.joined(separator: " · ")
     }
+
+    // MARK: Cerrar la caja con ventas en proceso
+
+    /// El aviso de «Cerrar turno» cuando lo único que lo bloquea son ventas todavía en proceso y ya pasaron los plazos: un
+    /// supervisor puede cerrar con su PIN y quedan «Por revisar».
+    static func avisoCierreConSupervisor(cantidad: Int) -> String {
+        let cuantas: String = cantidad == 1 ? "1 venta todavía en proceso" : "\(cantidad) ventas todavía en proceso"
+        return "Hay \(cuantas) en el servidor. Un supervisor puede cerrar con su PIN: quedan «Por revisar»."
+    }
+
+    static let botonCerrarConSupervisor = "Cerrar con supervisor"
+
+    static let campoPinSupervisor =
+        "Un supervisor autoriza este cierre con su PIN de gerente. Las ventas en proceso quedan «Por revisar»: no se borran ni se dan por vendidas o devueltas."
 }
 
 // MARK: Respuesta de offline/sync con el código del conflicto

@@ -58,12 +58,20 @@ struct TaquillaContenedorView: View {
             red.iniciar(alCambiar: { (hay: Bool) in caja.cambioDeRed(hay: hay) })
         }
         .onDisappear { red.detener() }
-        // T5: con ventas guardadas se intenta enviarlas cada 30 s mientras la taquilla esté a la vista.
+        // T5: con ventas guardadas se intenta enviarlas cada 30 s mientras la taquilla esté a la vista. Las que el servidor todavía
+        // está terminando (`ORDER_PENDING`) salen en su turno (15 s, 30 s, 1 min…): por eso se mira cada 5 s.
         .task {
+            var ultimoCiclo: Double = 0
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
                 if Task.isCancelled { break }
-                if caja.pendientesSinSenal > 0 { await caja.sincronizarCola() }
+                if caja.pendientesSinSenal == 0 { continue }
+                let ahora: Double = caja.reloj()
+                let tocaElCiclo: Bool = ahora - ultimoCiclo >= 30 || ahora < ultimoCiclo
+                if tocaElCiclo || caja.hayEnProcesoPorReintentar() {
+                    if tocaElCiclo { ultimoCiclo = ahora }
+                    await caja.sincronizarCola()
+                }
             }
         }
         // Lo que el servidor registró de la cola cambia el corte y los lugares libres.

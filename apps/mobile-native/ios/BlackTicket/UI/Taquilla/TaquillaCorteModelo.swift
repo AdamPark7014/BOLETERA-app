@@ -27,8 +27,15 @@ final class TaquillaCorteModelo {
     /// que dibuja Corte y se fija al abrir la hoja (con la hoja abierta sigue al último resumen que llega). `nil` = no hay
     /// hoja de cierre abierta.
     private(set) var baseCierre: TaquillaBaseCierre?
+    /// La hoja de cierre es la de «Cerrar con supervisor»: hay ventas todavía en proceso en el servidor y un gerente autoriza el
+    /// cierre con su PIN. Esas ventas quedan «Por revisar».
+    private(set) var cierreConSupervisor = false
 
     @ObservationIgnored private var caja: TaquillaCaja?
+
+    /// Las ventas que seguían en proceso y quedan «Por revisar» al cerrar (se enseñan en el reporte del cierre, con monto y folio).
+    /// Una foto del momento del cierre: no cambia aunque la cola se mueva con el reporte abierto.
+    private(set) var enProcesoAlCerrar: [TaquillaVentaEnCola] = []
 
     func configurar(caja: TaquillaCaja) {
         self.caja = caja
@@ -85,9 +92,10 @@ final class TaquillaCorteModelo {
 
     /// Prepara la hoja de cierre con el resumen que Corte tiene a la vista: sin errores viejos. La hoja se presenta con
     /// esta base (`sheet(item:)`), nunca antes: «Debe haber» no puede salir en $0.00 por un valor sin cargar (TQ3-03).
-    func empezarCierre(con resumen: TaquillaResumen) {
+    func empezarCierre(con resumen: TaquillaResumen, conSupervisor: Bool = false) {
         errorCierre = nil
         pinFallo = .ninguno
+        cierreConSupervisor = conSupervisor
         baseCierre = TaquillaBaseCierre(resumen: resumen)
     }
 
@@ -102,17 +110,48 @@ final class TaquillaCorteModelo {
             errorCierre = "Escribe cuánto efectivo contaste."
             return
         }
-        // T5: con ventas sin enviar el corte del servidor no cuadra con el cajón; no se cierra hasta que lleguen.
+        let pinLimpio = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        // T5: con ventas sin enviar el corte del servidor no cuadra con el cajón; no se cierra hasta que lleguen. Única salida: las
+        // que siguen «en proceso» más de 15 minutos y con 3 reintentos, con el PIN de un gerente (se comprueba abajo).
+        var conSupervisor = false
         if let aviso = TaquillaCorteV2.avisoNoCerrar(pendientes: caja.pendientesSinSenal) {
-            errorCierre = aviso
+            guard cierreConSupervisor, caja.cierreConSupervisorPosible else {
+                errorCierre = aviso
+                Retroalimentacion.fallo()
+                return
+            }
+            if pinLimpio.isEmpty {
+                errorCierre = "Un supervisor tiene que escribir su PIN de gerente para cerrar con ventas en proceso."
+                Retroalimentacion.fallo()
+                return
+            }
+            conSupervisor = true
+        }
+        // Con un envío de la cola en vuelo la cola puede cambiar a medias (una devolución, un rechazo): se espera a que termine.
+        if conSupervisor && caja.sincronizando {
+            errorCierre = "Se está enviando una venta. Espera un momento e inténtalo otra vez."
             Retroalimentacion.fallo()
             return
         }
         cerrando = true
+        caja.cierreEnCurso = true
         errorCierre = nil
         pinFallo = .ninguno
-        defer { cerrando = false }
-        let pinLimpio = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        defer {
+            cerrando = false
+            caja.cierreEnCurso = false
+        }
+        if conSupervisor {
+            let autorizado: Bool = await autorizarCierreConSupervisor(caja: caja, servicio: servicio, pin: pinLimpio)
+            if !autorizado { return }
+            // Con el PIN ya comprobado se vuelve a mirar la cola: si algo cambió, la condición del supervisor ya no vale.
+            guard caja.cierreConSupervisorPosible else {
+                errorCierre = TaquillaCorteV2.avisoNoCerrar(pendientes: caja.pendientesSinSenal)
+                    ?? "La cola de ventas cambió. Revisa el corte e inténtalo de nuevo."
+                Retroalimentacion.fallo()
+                return
+            }
+        }
         do {
             let reporte = try await servicio.cerrarTurno(
                 sessionId: turno.sessionId,
@@ -121,6 +160,7 @@ final class TaquillaCorteModelo {
             )
             cierre = reporte
             ultimoCierre = reporte
+            enProcesoAlCerrar = caja.enProceso
             caja.olvidarTurno()
             estado = .inicial
             avisoRefresco = nil
@@ -154,6 +194,35 @@ final class TaquillaCorteModelo {
                 errorCierre = TaquillaErrores.aviso(error, porOmision: "No se pudo cerrar la caja. Inténtalo de nuevo.")
             }
             Retroalimentacion.fallo()
+        }
+    }
+
+    /// Con ventas todavía en proceso el cierre lo autoriza un gerente con su PIN (`POST taquilla/manager-pin/verify`, el mismo
+    /// permiso de las cortesías y de los cierres con diferencia: no hay uno nuevo). Devuelve `true` si el PIN sirvió.
+    private func autorizarCierreConSupervisor(caja: TaquillaCaja, servicio: TaquillaServicio, pin: String) async -> Bool {
+        guard let org = caja.organizacionId else {
+            errorCierre = "Todavía no está lista la caja. Inténtalo de nuevo."
+            return false
+        }
+        do {
+            try await servicio.verificarPin(organizacionId: org, pin: pin)
+            return true
+        } catch {
+            if esCancelacion(error) { return false }
+            let falloPin = TaquillaErrores.falloDePin(error)
+            if falloPin != .ninguno {
+                pinFallo = falloPin
+                if falloPin == .invalido {
+                    errorCierre = "PIN de gerente incorrecto. Pídeselo al supervisor e inténtalo otra vez."
+                } else {
+                    errorCierre = TaquillaErrores.aviso(error, porOmision: "La organización no tiene PIN de gerente configurado.")
+                }
+            } else {
+                caja.notarSenal(sinSenal: TaquillaErrores.esSinSenal(error))
+                errorCierre = TaquillaErrores.aviso(error, porOmision: "No pudimos comprobar el PIN. Inténtalo de nuevo.")
+            }
+            Retroalimentacion.fallo()
+            return false
         }
     }
 
@@ -217,5 +286,7 @@ final class TaquillaCorteModelo {
         errorCierre = nil
         pinFallo = .ninguno
         baseCierre = nil
+        cierreConSupervisor = false
+        enProcesoAlCerrar = []
     }
 }

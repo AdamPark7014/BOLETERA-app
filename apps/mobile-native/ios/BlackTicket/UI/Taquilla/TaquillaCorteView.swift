@@ -110,9 +110,14 @@ struct TaquillaCorteView: View {
     /// La hoja de cierre se presenta CON su base (el efectivo que debe haber y el umbral del PIN) tomada del mismo resumen
     /// que Corte tiene a la vista: no hay un valor aparte que pueda estar sin cargar (TQ3-03). Con ventas sin enviar no se
     /// abre: el aviso de la barra de abajo dice por qué.
+    ///
+    /// Única excepción: lo que bloquea son ventas todavía «en proceso» en el servidor con más de 15 minutos y 3 reintentos. Entonces
+    /// la hoja es la de «Cerrar con supervisor»: pide el PIN de un gerente y esas ventas quedan «Por revisar».
     private func empezarCierre(con resumen: TaquillaResumen) {
-        if !TaquillaCorteV2.puedeCerrar(pendientes: caja.pendientesSinSenal) { return }
-        modelo.empezarCierre(con: resumen)
+        let puede: Bool = TaquillaCorteV2.puedeCerrar(pendientes: caja.pendientesSinSenal)
+        let conSupervisor: Bool = !puede && caja.cierreConSupervisorPosible
+        if !puede && !conSupervisor { return }
+        modelo.empezarCierre(con: resumen, conSupervisor: conSupervisor)
     }
 
     private var cierrePedido: Binding<TaquillaBaseCierre?> {
@@ -155,11 +160,12 @@ struct TaquillaCorteView: View {
         if !caja.porRevisar.isEmpty {
             tarjetaPorRevisar
         }
+        // T5: lo vendido sin señal, arriba de todo: es lo primero que hay que resolver. También con la caja cerrada: un supervisor puede
+        // haber cerrado con ventas en proceso y una de ellas pudo cambiar después.
+        if caja.cola.cantidad > caja.porRevisar.count {
+            tarjetaSinEnviar
+        }
         if caja.abierta {
-            // T5: lo vendido sin señal, arriba de todo: es lo primero que hay que resolver.
-            if caja.cola.cantidad > caja.porRevisar.count {
-                tarjetaSinEnviar
-            }
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestran los datos de la última vez.", tipo: .aviso, tamano: 17)
             }
@@ -394,17 +400,19 @@ struct TaquillaCorteView: View {
     private var tarjetaPorRevisar: some View {
         let colores: BtColores = piel.bt
         let lista: [TaquillaVentaEnCola] = caja.porRevisar
+        // Solo «en proceso»: no es un error ni hay nada que hacer con el cliente (ámbar y sin «devolver»); con otra mezclada, rojo.
+        let soloEnProceso: Bool = !lista.isEmpty && caja.porRevisar.count == caja.enProceso.count
         let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
         return VStack(alignment: .leading, spacing: BtEspacio.s3) {
             HStack(alignment: .top, spacing: BtEspacio.s3) {
-                IconoBT("ph_warning_circle", tam: 24)
-                    .foregroundStyle(colores.danger)
+                IconoBT(soloEnProceso ? "ph_clock" : "ph_warning_circle", tam: 24)
+                    .foregroundStyle(soloEnProceso ? colores.warn : colores.danger)
                 VStack(alignment: .leading, spacing: BtEspacio.s1) {
                     Text(TaquillaTextosConflicto.tituloDelCortePorRevisar(cantidad: lista.count))
                         .v4Rol(BtLetra.bodyStrong)
                         .foregroundStyle(colores.text1)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(TaquillaTextosConflicto.ayudaPorRevisar)
+                    Text(TaquillaTextosConflicto.ayudaDelCortePorRevisar(enProceso: caja.enProceso.count, total: lista.count))
                         .v4Rol(BtLetra.body)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -416,8 +424,8 @@ struct TaquillaCorteView: View {
         }
         .padding(BtEspacio.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colores.dangerWash, in: forma)
-        .overlay(forma.stroke(colores.danger.opacity(0.55), lineWidth: 1))
+        .background(soloEnProceso ? colores.warnWash : colores.dangerWash, in: forma)
+        .overlay(forma.stroke((soloEnProceso ? colores.warn : colores.danger).opacity(0.55), lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("taquilla.corte.por-revisar")
     }
@@ -425,6 +433,8 @@ struct TaquillaCorteView: View {
     private func filaPorRevisar(_ venta: TaquillaVentaEnCola, colores: BtColores) -> some View {
         let conflicto: TaquillaConflictoDeCobro? = venta.conflicto
         let esTotal: Bool = conflicto?.tipo == .totalCambio
+        // «En proceso»: no hay «Ya la resolví» (todavía puede completarse). Solo «Reintentar ahora», con la misma clave.
+        let enProceso: Bool = conflicto?.tipo == .enProceso
         return VStack(alignment: .leading, spacing: BtEspacio.s2) {
             Text(TaquillaTextosConflicto.lineaPorRevisar(venta))
                 .v4Rol(BtLetra.bodyStrong)
@@ -436,16 +446,21 @@ struct TaquillaCorteView: View {
                 .fixedSize(horizontal: false, vertical: true)
             BotonBT(
                 titulo: TaquillaTextosConflicto.accionPorRevisar(conflicto),
-                estilo: esTotal ? .primario : .secundario, icono: esTotal ? "ph_cloud_arrow_up" : "ph_check",
-                cargando: esTotal && caja.sincronizando,
+                estilo: esTotal ? .primario : .secundario,
+                icono: esTotal ? "ph_cloud_arrow_up" : (enProceso ? "ph_arrow_clockwise" : "ph_check"),
+                cargando: (esTotal || enProceso) && caja.sincronizando,
                 alto: BtTamano.botonQuiosco, tamano: 19
             ) {
                 if esTotal {
                     Task { await caja.confirmarTotalDeLaCola(clientSaleId: venta.clientSaleId) }
+                } else if enProceso {
+                    // Un envío a la vez y 5 s entre envíos de la misma venta: un doble toque no manda dos.
+                    Task { await caja.sincronizarCola(ahoraManual: true) }
                 } else {
                     caja.resolverPorRevisar(clientSaleId: venta.clientSaleId)
                 }
             }
+            .disabled(enProceso && caja.sincronizando)
             .accessibilityIdentifier("taquilla.corte.por-revisar." + venta.clientSaleId)
         }
         .padding(.top, BtEspacio.s2)
@@ -720,8 +735,16 @@ struct TaquillaCorteView: View {
     /// «Cerrar turno» es la acción final: con ventas sin enviar (T5) queda apagado y, justo encima, dice por qué; nunca se apaga en
     /// silencio. Abrir la hoja de cierre no cambia nada por sí mismo: el cierre se confirma allí.
     private func filaDeAcciones(_ r: TaquillaResumen) -> some View {
+        // Cada 30 s se vuelve a mirar: pasar los 15 minutos de una venta en proceso abre «Cerrar con supervisor» sin tocar nada.
+        return TimelineView(.periodic(from: Date(), by: 30)) { (_: TimelineViewDefaultContext) in
+            accionesDelCorte(r)
+        }
+    }
+
+    private func accionesDelCorte(_ r: TaquillaResumen) -> some View {
         let pendientes: Int = caja.pendientesSinSenal
         let puedeCerrar: Bool = TaquillaCorteV2.puedeCerrar(pendientes: pendientes)
+        let conSupervisor: Bool = !puedeCerrar && caja.cierreConSupervisorPosible
         let colores: BtColores = piel.bt
         let alto: CGFloat = Adaptable.esLetraGrande(tamanoLetra) ? 72 : 56
         let retirar = V4Boton(titulo: "Retirar efectivo", glifo: "hand-coins", estilo: .tonal, alto: alto) {
@@ -731,13 +754,17 @@ struct TaquillaCorteView: View {
         .accessibilityIdentifier("taquilla.corte.retirar")
         // El texto visible es corto; VoiceOver y el capturador siguen leyendo el nombre completo.
         .accessibilityLabel("Retirar efectivo de la caja")
-        let cerrarTurno = V4Boton(titulo: "Cerrar turno", estilo: .principal, alto: alto) {
+        let tituloCerrar: String = conSupervisor ? TaquillaTextosConflicto.botonCerrarConSupervisor : "Cerrar turno"
+        let cerrarTurno = V4Boton(titulo: tituloCerrar, estilo: .principal, alto: alto) {
             empezarCierre(con: r)
         }
-        .disabled(!puedeCerrar)
+        .disabled(!puedeCerrar && !conSupervisor)
         .accessibilityIdentifier("taquilla.corte.cerrar-caja")
+        let avisoDeCierre: String? = conSupervisor
+            ? TaquillaTextosConflicto.avisoCierreConSupervisor(cantidad: caja.enProceso.count)
+            : TaquillaCorteV2.avisoNoCerrar(pendientes: pendientes)
         return VStack(alignment: .leading, spacing: V4Espacio.s3) {
-            if let aviso = TaquillaCorteV2.avisoNoCerrar(pendientes: pendientes) {
+            if let aviso = avisoDeCierre {
                 HStack(alignment: .top, spacing: BtEspacio.s2) {
                     IconoBT("ph_warning_circle", tam: 20)
                         .foregroundStyle(colores.warn)
@@ -1067,6 +1094,8 @@ struct TaquillaCierreHoja: View {
     }
 
     private var pedirPin: Bool {
+        // «Cerrar con supervisor»: el PIN del gerente se pide siempre, haya o no diferencia.
+        if modelo.cierreConSupervisor { return true }
         if modelo.pinFallo == .invalido { return true }
         guard let c = contado else { return false }
         return TaquillaCorteLogica.necesitaPin(contado: c, esperado: esperado, umbral: umbral)
@@ -1223,7 +1252,9 @@ struct TaquillaCierreHoja: View {
 
     private var campoPin: some View {
         return VStack(alignment: .leading, spacing: V4Espacio.s3) {
-            Text("Con esta diferencia el cierre pide el PIN de tu gerente.")
+            Text(modelo.cierreConSupervisor
+                ? TaquillaTextosConflicto.campoPinSupervisor
+                : "Con esta diferencia el cierre pide el PIN de tu gerente.")
                 .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.v4.warn)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1317,6 +1348,35 @@ struct TaquillaCierreHoja: View {
 
     // MARK: Reporte final
 
+    /// Lo que queda «Por revisar» al cerrar con un supervisor: cada venta con monto y folio. La caja no la borra ni dice que está
+    /// vendida o devuelta: sigue en proceso y se reenvía sola.
+    @ViewBuilder
+    private var ventasEnProcesoAlCerrar: some View {
+        let ventas: [TaquillaVentaEnCola] = modelo.enProcesoAlCerrar
+        if !ventas.isEmpty {
+            let c: V4Colores = piel.v4
+            VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                Text(TaquillaTextosConflicto.tituloDelCortePorRevisar(cantidad: ventas.count))
+                    .font(V4Taq.texto(17, .semibold))
+                    .foregroundStyle(c.warn)
+                ForEach(ventas) { (venta: TaquillaVentaEnCola) in
+                    Text(TaquillaTextosConflicto.lineaPorRevisar(venta))
+                        .font(V4Taq.texto(17))
+                        .foregroundStyle(c.tx)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text(TaquillaTextosConflicto.enProcesoConsejo)
+                    .font(V4Taq.texto(17))
+                    .foregroundStyle(c.tx2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .taqTarjeta(piel, relleno: V4Espacio.s4)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("taquilla.corte.cierre.por-revisar")
+        }
+    }
+
     /// Maqueta 69: la marca verde, «TURNO CERRADO», el reporte en una tarjeta y «Listo».
     private func reporteFinal(_ reporte: TaquillaCierre) -> some View {
         let c: V4Colores = piel.v4
@@ -1339,6 +1399,7 @@ struct TaquillaCierreHoja: View {
                     .accessibilityIdentifier("taquilla.corte.cierre.titulo")
                 TaquillaReporteCierre(cierre: reporte)
                     .padding(.top, V4Espacio.s2)
+                ventasEnProcesoAlCerrar
                 V4Boton(titulo: "Listo", estilo: .principal, alto: 56) {
                     modelo.descartarCierre()
                     cerrar()

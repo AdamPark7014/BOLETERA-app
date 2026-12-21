@@ -9,6 +9,7 @@ import XCTest
 private let cuerpoTotalCambio = #"{"statusCode":409,"code":"ORDER_TOTAL_CHANGED","message":"El total cambió de $500.00 a $575.00. Confírmalo para continuar.","expectedTotal":500,"total":"575","currency":"MXN"}"#
 private let cuerpoPorDevolver = #"{"statusCode":409,"code":"SETTLEMENT_REFUND_REQUIRED","message":"No se pudieron emitir los boletos. Devuelve $500.00 en efectivo al cliente.","publicId":"BT-12","refundAmount":500,"currency":"MXN","paymentMethod":"CASH","reason":"seat_lost"}"#
 private let cuerpoFallida = #"{"statusCode":409,"code":"ORDER_FAILED","message":"La venta BT-9 no se completó. Vuelve a intentarlo desde el inicio.","publicId":"BT-9"}"#
+private let cuerpoEnProceso = #"{"statusCode":409,"code":"ORDER_PENDING","message":"La venta BT-7 sigue en proceso. Se volverá a intentar.","publicId":"BT-7"}"#
 private let cobroListo = #"{"orderId":"ord-1","publicId":"BT-1","total":500,"quantity":1,"paymentMethod":"CASH"}"#
 private let cobroListo575 = #"{"orderId":"ord-1","publicId":"BT-1","total":575,"quantity":1,"paymentMethod":"CASH"}"#
 
@@ -37,6 +38,12 @@ private final class GuionDeRespuestas: @unchecked Sendable {
         cerrojo.lock(); defer { cerrojo.unlock() }
         return llamadas
     }
+}
+
+/// El reloj de la cola en las pruebas: se adelanta a mano para no esperar los reintentos espaciados.
+private final class RelojDePrueba: @unchecked Sendable {
+    var ahora: Double
+    init(_ inicio: Double) { ahora = inicio }
 }
 
 /// Las claves de la caja que viven en `UserDefaults.standard` (cola, avisos de cobro y devoluciones): cada prueba empieza sin ellas.
@@ -77,6 +84,43 @@ final class TaquillaConflictosLecturaTests: XCTestCase {
         let fallida = TaquillaConflictoDeCobro.desde(error409(cuerpoFallida))
         XCTAssertEqual(fallida?.tipo, .ventaFallida)
         XCTAssertEqual(fallida?.folio, "BT-9")
+    }
+
+    func testOrderPendingSeLeeComoVentaEnProcesoYNuncaDiceDevolverNiCobrar() {
+        let delCuerpo = TaquillaConflictoDeCobro.desde(error409(cuerpoEnProceso))
+        XCTAssertEqual(delCuerpo?.tipo, .enProceso)
+        XCTAssertEqual(delCuerpo?.folio, "BT-7")
+        XCTAssertEqual(TaquillaConflictoDeCobro.desde(cuerpo: ["code": "ORDER_PENDING", "publicId": "BT-7"])?.tipo, .enProceso)
+        // Sin `failures` se reconoce por el texto del servidor.
+        XCTAssertEqual(
+            TaquillaConflictoDeCobro.desde(texto: "La venta BT-7 sigue en proceso. Se volverá a intentar.")?.tipo, .enProceso
+        )
+        let consejo = TaquillaTextosConflicto.consejoPorRevisar(delCuerpo, monto: 500)
+        XCTAssertEqual(
+            consejo, "La venta sigue en proceso. No devuelvas el dinero ni cobres otra vez: se vuelve a enviar sola."
+        )
+        XCTAssertFalse(consejo.contains("Avisa a tu supervisor"))
+        XCTAssertEqual(TaquillaTextosConflicto.accionPorRevisar(delCuerpo), "Reintentar ahora")
+        XCTAssertEqual(
+            TaquillaTextosConflicto.ayudaDelCortePorRevisar(enProceso: 0, total: 2), TaquillaTextosConflicto.ayudaPorRevisar
+        )
+        XCTAssertEqual(
+            TaquillaTextosConflicto.ayudaDelCortePorRevisar(enProceso: 2, total: 2), TaquillaTextosConflicto.ayudaEnProceso
+        )
+        XCTAssertTrue(TaquillaTextosConflicto.ayudaEnProceso.contains("no devuelvas ni cobres otra vez"))
+        // Una mezcla no dice «no se envían solas»: las que siguen en proceso sí.
+        let mezclada = TaquillaTextosConflicto.ayudaDelCortePorRevisar(enProceso: 1, total: 2)
+        XCTAssertEqual(mezclada, TaquillaTextosConflicto.ayudaMezclada)
+        XCTAssertTrue(mezclada.contains("se envían solas"))
+        XCTAssertFalse(mezclada.contains("ni se envían solas"))
+    }
+
+    func testElAvisoDeCerrarConSupervisorDiceQueQuedanPorRevisar() {
+        XCTAssertEqual(
+            TaquillaTextosConflicto.avisoCierreConSupervisor(cantidad: 1),
+            "Hay 1 venta todavía en proceso en el servidor. Un supervisor puede cerrar con su PIN: quedan «Por revisar»."
+        )
+        XCTAssertTrue(TaquillaTextosConflicto.avisoCierreConSupervisor(cantidad: 3).contains("3 ventas todavía en proceso"))
     }
 
     func testSoloUn409ConUnCodigoConocidoEsDeEsteContrato() {
@@ -597,6 +641,43 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
         XCTAssertTrue(caja.incidentes.isEmpty, "Registrada con la clave nueva: el cobro de la terminal ya tiene venta")
     }
 
+    // MARK: ORDER_PENDING con el cajero presente
+
+    func testOrderPendingEnLineaNoEsRechazoYElSiguienteCobrarLlevaLaMismaClave() async throws {
+        cobros = [(409, cuerpoEnProceso), (200, cobroListo)]
+        let (modelo, caja, _) = try await armar("pendiente-en-linea")
+        await modelo.cobrar(recibidoTexto: "")
+        XCTAssertNil(modelo.cobrado, "Todavía no está vendida")
+        XCTAssertEqual(modelo.avisoCobro, TaquillaTextosConflicto.enProcesoEnLinea)
+        XCTAssertFalse(modelo.avisoCobro?.contains("Vuelve a cobrar") ?? false)
+        XCTAssertTrue(modelo.hayCobroSinConfirmar, "Sigue incierto: misma clave en el siguiente intento")
+        XCTAssertNotNil(modelo.venta, "La venta sigue armada")
+        XCTAssertNil(caja.devolucionActual)
+        XCTAssertTrue(caja.incidentes.isEmpty, "En efectivo no hay cobro de terminal que avisar")
+        await modelo.cobrar(recibidoTexto: "")
+        let pedidos = pedidosDeCobro()
+        XCTAssertEqual(pedidos.count, 2)
+        XCTAssertEqual(pedidos[0]["clientSaleId"] as? String, pedidos[1]["clientSaleId"] as? String, "ORDER_PENDING: la MISMA clave")
+        XCTAssertNotNil(modelo.cobrado)
+    }
+
+    func testOrderPendingConTarjetaDejaElCobroSinConfirmarYNoSinVenta() async throws {
+        cobros = [(409, cuerpoEnProceso), (200, cobroListo)]
+        let (modelo, caja, _) = try await armar("pendiente-tarjeta", metodo: .tarjeta)
+        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
+        XCTAssertNil(modelo.cobrado)
+        XCTAssertEqual(caja.incidentes.count, 1)
+        XCTAssertEqual(caja.incidentes.first?.tipo, .sinConfirmar, "La venta puede completarse: nunca «sin venta»")
+        XCTAssertTrue(modelo.hayCobroSinConfirmar)
+        _ = await esperar { modelo.totalVerificado }
+        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
+        let pedidos = pedidosDeCobro()
+        XCTAssertEqual(pedidos.count, 2)
+        XCTAssertEqual(pedidos[0]["clientSaleId"] as? String, pedidos[1]["clientSaleId"] as? String)
+        XCTAssertNotNil(modelo.cobrado)
+        XCTAssertTrue(caja.incidentes.isEmpty, "Registrada: el cobro de la terminal ya tiene venta")
+    }
+
     // MARK: Reintento incierto: misma clave
 
     func testUnReintentoPorMalaSenalLlevaLaMismaClave() async throws {
@@ -784,5 +865,356 @@ final class TaquillaConflictosDeCobroColaTests: XCTestCase {
         let venta = try JSONDecoder().decode(TaquillaVentaEnCola.self, from: Data(viejo.utf8))
         XCTAssertNil(venta.conflicto)
         XCTAssertNil(venta.error)
+    }
+
+    // MARK: ORDER_PENDING: la venta sigue en proceso en el servidor
+
+    private let enProceso = #"{"synced":0,"failed":1,"errors":["La venta BT-7 sigue en proceso. Se volverá a intentar."],"failures":[{"clientSaleId":"c1","code":"ORDER_PENDING","message":"La venta BT-7 sigue en proceso. Se volverá a intentar.","publicId":"BT-7"}],"mode":"ONLINE"}"#
+    private let enProcesoSinCodigo = #"{"synced":0,"failed":1,"errors":["La venta BT-7 sigue en proceso. Se volverá a intentar."],"mode":"ONLINE"}"#
+    private let inicio: Double = 1_766_100_000
+
+    /// La caja con la cola de una venta y su reloj de prueba.
+    private func cajaEnProceso(_ nombre: String, reloj: RelojDePrueba) -> TaquillaCaja {
+        let caja = cajaConCola(nombre, ventas: [ventaEnCola()])
+        caja.reloj = { () -> Double in reloj.ahora }
+        return caja
+    }
+
+    func testEnProcesoNoSeMuestraComoRechazadaYSeQuedaEnPorRevisarSinAccion() async {
+        respuestasDeSync = [enProceso]
+        let reloj = RelojDePrueba(inicio)
+        let caja = cajaEnProceso("proceso-uno", reloj: reloj)
+        await caja.sincronizarCola()
+        XCTAssertEqual(caja.porRevisar.count, 1)
+        XCTAssertEqual(caja.enProceso.count, 1)
+        XCTAssertEqual(caja.porRevisar.first?.conflicto?.tipo, .enProceso)
+        XCTAssertEqual(caja.porRevisar.first?.conflicto?.folio, "BT-7")
+        XCTAssertTrue(caja.rechazadasSinSenal.isEmpty, "No es un rechazo: no sale con «El servidor no aceptó», ni «Avisa a tu supervisor»")
+        XCTAssertEqual(caja.pendientesSinSenal, 1, "Sigue en la cola: no se descarta")
+        XCTAssertEqual(
+            caja.porRevisar.first?.error,
+            "La venta sigue en proceso. No devuelvas el dinero ni cobres otra vez: se vuelve a enviar sola."
+        )
+        XCTAssertEqual(caja.porRevisar.first?.seguimiento?.reintentos, 0)
+        let linea = TaquillaTextosConflicto.lineaPorRevisar(caja.porRevisar[0])
+        XCTAssertTrue(linea.hasPrefix("Ana Pérez · $500.00"), linea)
+        XCTAssertTrue(linea.hasSuffix("BT-7"), "El Corte muestra monto y folio: " + linea)
+        // «Ya la resolví» NO existe para una venta en proceso: todavía puede completarse.
+        caja.resolverPorRevisar(clientSaleId: "c1")
+        XCTAssertEqual(caja.pendientesSinSenal, 1)
+    }
+
+    func testEnProcesoSinCodigoSeReconocePorElTexto() async {
+        respuestasDeSync = [enProcesoSinCodigo]
+        let reloj = RelojDePrueba(inicio)
+        let caja = cajaEnProceso("proceso-texto", reloj: reloj)
+        await caja.sincronizarCola()
+        XCTAssertEqual(caja.enProceso.count, 1)
+        XCTAssertTrue(caja.rechazadasSinSenal.isEmpty)
+    }
+
+    func testEnProcesoSeReenviaSolaEspaciadaYConLaMismaClave() async {
+        respuestasDeSync = [enProceso, enProceso, aceptada]
+        let reloj = RelojDePrueba(inicio)
+        let caja = cajaEnProceso("proceso-espaciado", reloj: reloj)
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 1)
+        // Antes de los 15 s no sale: ni el ciclo de 30 s, ni «Reintentar», ni volver la señal.
+        reloj.ahora = inicio + 10
+        await caja.sincronizarCola()
+        await caja.sincronizarCola(reintentarRechazadas: true)
+        XCTAssertEqual(enviosDeSync, 1)
+        // A los 15 s sale sola, y el siguiente espera 30 s.
+        reloj.ahora = inicio + 16
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 2)
+        XCTAssertEqual(caja.porRevisar.first?.seguimiento?.reintentos, 1)
+        reloj.ahora = inicio + 40
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 2, "Faltan 30 s desde la última respuesta")
+        reloj.ahora = inicio + 47
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 3)
+        XCTAssertEqual(caja.pendientesSinSenal, 0, "El servidor la terminó: sale de la cola sin que nadie la resuelva")
+        let enviadas = transaccionesEnviadas()
+        XCTAssertEqual(Set(enviadas.compactMap { (t: [String: Any]) -> String? in t["clientSaleId"] as? String }), ["c1"])
+        XCTAssertEqual(enviadas.count, 3)
+    }
+
+    func testReintentarAhoraNoMandaDosEnviosPorUnDobleToque() async {
+        respuestasDeSync = [enProceso]
+        let reloj = RelojDePrueba(inicio)
+        let caja = cajaEnProceso("proceso-doble", reloj: reloj)
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 1)
+        // 1 s después de la última respuesta: ni siquiera «Reintentar ahora».
+        reloj.ahora = inicio + 1
+        await caja.sincronizarCola(ahoraManual: true)
+        XCTAssertEqual(enviosDeSync, 1)
+        // 6 s después sí, pero dos toques seguidos mandan UN envío.
+        reloj.ahora = inicio + 6
+        async let uno: Void = caja.sincronizarCola(ahoraManual: true)
+        async let dos: Void = caja.sincronizarCola(ahoraManual: true)
+        await uno
+        await dos
+        XCTAssertEqual(enviosDeSync, 2)
+        // Y un tercer toque, ya terminado el envío, tampoco: tienen que pasar 5 s.
+        await caja.sincronizarCola(ahoraManual: true)
+        XCTAssertEqual(enviosDeSync, 2)
+    }
+
+    func testUnReintentoQueFallaPorLaRedTambienEsperaSuTurno() async {
+        guion.poner([(200, enProceso), (502, "{}"), (200, aceptada)])
+        let reloj = RelojDePrueba(inicio)
+        let caja = cajaEnProceso("proceso-falla-red", reloj: reloj)
+        await caja.sincronizarCola()
+        reloj.ahora = inicio + 16
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 2)
+        XCTAssertEqual(caja.enProceso.count, 1, "Un fallo de red no la saca de «en proceso»")
+        XCTAssertEqual(caja.porRevisar.first?.seguimiento?.reintentos, 0, "No hubo una respuesta más de «en proceso»")
+        // No sale en cada ciclo de 30 s ni en cada cambio de red: vuelve a esperar 15 s desde ESE envío.
+        reloj.ahora = inicio + 20
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 2)
+        XCTAssertFalse(caja.hayEnProcesoPorReintentar())
+        reloj.ahora = inicio + 32
+        XCTAssertTrue(caja.hayEnProcesoPorReintentar())
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 3)
+        XCTAssertEqual(caja.pendientesSinSenal, 0)
+    }
+
+    func testMientrasSeCierraElTurnoLaColaNoSeEnvia() async {
+        respuestasDeSync = [aceptada]
+        let reloj = RelojDePrueba(inicio)
+        let caja = cajaEnProceso("cierre-en-curso", reloj: reloj)
+        caja.cierreEnCurso = true
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 0)
+        XCTAssertEqual(caja.pendientesSinSenal, 1)
+        caja.cierreEnCurso = false
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 1)
+        XCTAssertEqual(caja.pendientesSinSenal, 0)
+    }
+
+    func testElRelojAtrasadoNoDejaLaVentaEsperandoParaSiempre() {
+        let s = TaquillaSeguimiento(desde: inicio, reintentos: 4, ultima: inicio, proximo: inicio + 300)
+        // El teléfono se atrasó una hora: ni el reintento automático ni «Reintentar ahora» se quedan esperando.
+        XCTAssertTrue(s.tocaReintentar(ahora: inicio - 3_600))
+        XCTAssertTrue(s.puedeReintentarYa(ahora: inicio - 3_600))
+        XCTAssertFalse(s.tocaReintentar(ahora: inicio + 100))
+        XCTAssertFalse(s.puedeReintentarYa(ahora: inicio + 2))
+        XCTAssertTrue(s.puedeReintentarYa(ahora: inicio + 5))
+    }
+
+    func testUnaEnProcesoSinSeguimientoSale() {
+        var venta = ventaEnCola()
+        venta.conflicto = TaquillaConflictoDeCobro(tipo: .enProceso, folio: "BT-7")
+        XCTAssertNil(venta.seguimiento)
+        XCTAssertTrue(TaquillaCola.puedeEnviarse(venta, ahora: inicio, reintentarRechazadas: false, ahoraManual: false))
+        // Las demás «por revisar» nunca salen, y una rechazada cualquiera solo con «Reintentar».
+        venta.conflicto = TaquillaConflictoDeCobro(tipo: .ventaFallida)
+        XCTAssertFalse(TaquillaCola.puedeEnviarse(venta, ahora: inicio, reintentarRechazadas: true, ahoraManual: true))
+        venta.conflicto = nil
+        venta.error = "Session not found"
+        XCTAssertFalse(TaquillaCola.puedeEnviarse(venta, ahora: inicio, reintentarRechazadas: false, ahoraManual: false))
+        XCTAssertTrue(TaquillaCola.puedeEnviarse(venta, ahora: inicio, reintentarRechazadas: true, ahoraManual: false))
+    }
+
+    func testLosPlazosDeLosReintentosSeEspaciaYTopanEnCincoMinutos() {
+        XCTAssertEqual(TaquillaSeguimiento.espera(reintentos: 0), 15)
+        XCTAssertEqual(TaquillaSeguimiento.espera(reintentos: 1), 30)
+        XCTAssertEqual(TaquillaSeguimiento.espera(reintentos: 2), 60)
+        XCTAssertEqual(TaquillaSeguimiento.espera(reintentos: 3), 120)
+        XCTAssertEqual(TaquillaSeguimiento.espera(reintentos: 4), 300)
+        XCTAssertEqual(TaquillaSeguimiento.espera(reintentos: 40), 300)
+    }
+
+    func testSiDespuesLlegaOtroConflictoPasaAEseYYaNoSeReenvia() async {
+        respuestasDeSync = [enProceso, rechazoDevolver]
+        let reloj = RelojDePrueba(inicio)
+        let caja = cajaEnProceso("proceso-luego-devolver", reloj: reloj)
+        await caja.sincronizarCola()
+        reloj.ahora = inicio + 16
+        await caja.sincronizarCola()
+        XCTAssertEqual(caja.porRevisar.first?.conflicto?.tipo, .porDevolver)
+        XCTAssertNil(caja.porRevisar.first?.seguimiento)
+        XCTAssertTrue(caja.enProceso.isEmpty)
+        reloj.ahora = inicio + 4_000
+        await caja.sincronizarCola()
+        XCTAssertEqual(enviosDeSync, 2, "Una devolución no sale sola")
+        caja.resolverPorRevisar(clientSaleId: "c1")
+        XCTAssertEqual(caja.pendientesSinSenal, 0)
+    }
+
+    func testSiDespuesLlegaUnRechazoCualquieraYaNoEstaEnProceso() async {
+        respuestasDeSync = [enProceso, #"{"synced":0,"failed":1,"errors":["Session not found"]}"#]
+        let reloj = RelojDePrueba(inicio)
+        let caja = cajaEnProceso("proceso-luego-rechazo", reloj: reloj)
+        await caja.sincronizarCola()
+        reloj.ahora = inicio + 16
+        await caja.sincronizarCola()
+        XCTAssertTrue(caja.enProceso.isEmpty)
+        XCTAssertTrue(caja.porRevisar.isEmpty)
+        XCTAssertEqual(caja.rechazadasSinSenal.count, 1)
+        XCTAssertNil(caja.rechazadasSinSenal.first?.seguimiento)
+    }
+
+    func testUnaEnProcesoGuardadaSobreviveAReabrirLaApp() {
+        let suite = "TaquillaConflictosCola.reabrir-proceso"
+        let defaults = UserDefaults(suiteName: suite) ?? UserDefaults.standard
+        defaults.removePersistentDomain(forName: suite)
+        var cola = TaquillaCola()
+        cola.agregar(ventaEnCola())
+        cola.marcarConflicto(clientSaleId: "c1", conflicto: TaquillaConflictoDeCobro(tipo: .enProceso, folio: "BT-7"), ahora: inicio)
+        let almacen = TaquillaColaAlmacen(defaults: defaults)
+        almacen.guardar(cola, usuarioId: "u1")
+        let leida = almacen.leer(usuarioId: "u1")
+        XCTAssertEqual(leida.enProceso.count, 1)
+        XCTAssertEqual(leida.enProceso.first?.seguimiento?.desde, inicio)
+        XCTAssertEqual(leida.porRevisarConAccion.count, 0)
+    }
+
+    // MARK: Cerrar la caja con ventas en proceso: solo un supervisor, y no antes
+
+    private func colaConEnProceso(reintentos: Int) -> TaquillaCola {
+        var cola = TaquillaCola()
+        cola.agregar(ventaEnCola())
+        let proceso = TaquillaConflictoDeCobro(tipo: .enProceso, folio: "BT-7")
+        let momentos: [Double] = [0, 16, 47, 108, 400]
+        for i in 0...reintentos {
+            cola.marcarConflicto(clientSaleId: "c1", conflicto: proceso, ahora: inicio + momentos[i])
+        }
+        return cola
+    }
+
+    func testUnSupervisorSoloPuedeCerrarPasadosQuinceMinutosYTresReintentos() {
+        let conTres = colaConEnProceso(reintentos: 3)
+        XCTAssertEqual(conTres.ventas[0].seguimiento?.reintentos, 3)
+        // Tres reintentos pero solo 2 minutos: todavía no.
+        XCTAssertFalse(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: conTres.ventas, ahora: inicio + 120))
+        // Exactamente 15 minutos no es «más de 15 minutos».
+        XCTAssertFalse(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: conTres.ventas, ahora: inicio + 900))
+        XCTAssertTrue(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: conTres.ventas, ahora: inicio + 901))
+        // Más de 15 minutos pero solo 2 reintentos: tampoco.
+        let conDos = colaConEnProceso(reintentos: 2)
+        XCTAssertFalse(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: conDos.ventas, ahora: inicio + 5_000))
+        XCTAssertFalse(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: [], ahora: inicio + 5_000))
+    }
+
+    func testCualquierOtraVentaPendienteSigueBloqueandoElCierreAunConSupervisor() {
+        var cola = colaConEnProceso(reintentos: 3)
+        let tarde: Double = inicio + 5_000
+        XCTAssertTrue(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: cola.ventas, ahora: tarde))
+        // Una venta normal sin enviar.
+        cola.agregar(ventaEnCola("c2"))
+        XCTAssertFalse(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: cola.ventas, ahora: tarde))
+        // Una por revisar que sí pide una acción (devolver).
+        cola.marcarConflicto(
+            clientSaleId: "c2", conflicto: TaquillaConflictoDeCobro(tipo: .porDevolver, monto: 500, folio: "BT-12", metodo: "CASH"),
+            ahora: tarde
+        )
+        XCTAssertFalse(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: cola.ventas, ahora: tarde))
+        // Una rechazada por otra causa.
+        var otra = colaConEnProceso(reintentos: 3)
+        otra.agregar(ventaEnCola("c3"))
+        otra.marcarRechazo(clientSaleId: "c3", motivo: "Los lugares ya no estaban disponibles. Avisa a tu supervisor.")
+        XCTAssertFalse(TaquillaCierreConPendientes.puedeCerrarConSupervisor(ventas: otra.ventas, ahora: tarde))
+    }
+
+    private func resumenParaCerrar() -> TaquillaResumen {
+        return TaquillaResumen(
+            transacciones: 4, ventaTotal: 1_130, efectivo: 630, tarjeta: 500, cortesias: 0, fondo: 0, retiros: 0,
+            efectivoEsperado: 630, umbralPin: 50, inicio: "2026-12-11T23:04:00.000Z", recientes: []
+        )
+    }
+
+    private func pedidosA(_ ruta: String) -> Int {
+        return ProtocoloFalso.peticiones.filter { (p: URLRequest) -> Bool in (p.url?.path ?? "").hasSuffix(ruta) }.count
+    }
+
+    /// La caja con una venta que ya lleva 4 respuestas de «en proceso» (3 reintentos), el API inventado con el PIN y el cierre, y el
+    /// modelo de Corte.
+    private func cajaParaCerrarConSupervisor(
+        _ nombre: String, reloj: RelojDePrueba, pin: GuionDeRespuestas
+    ) async -> (TaquillaCaja, TaquillaCorteModelo) {
+        respuestasDeSync = [enProceso]
+        let caja = cajaEnProceso(nombre, reloj: reloj)
+        for atraso in [0.0, 16, 47, 108] {
+            reloj.ahora = inicio + atraso
+            await caja.sincronizarCola()
+        }
+        XCTAssertEqual(caja.porRevisar.first?.seguimiento?.reintentos, 3)
+        let sync = self.guion
+        let cierre = #"{"expectedCash":630,"closingCashCounted":630,"variance":0,"totalRevenue":1130,"totalTransactions":4}"#
+        ProtocoloFalso.respuesta = { (peticion: URLRequest) -> (codigo: Int, cuerpo: String) in
+            let ruta: String = peticion.url?.path ?? ""
+            if ruta.contains("/taquilla/offline/sync/") { return sync.siguiente() }
+            if ruta.hasSuffix("/taquilla/manager-pin/verify") { return pin.siguiente() }
+            if ruta.hasSuffix("/taquilla/session/end") { return (200, cierre) }
+            return (404, "{}")
+        }
+        let modelo = TaquillaCorteModelo()
+        modelo.configurar(caja: caja)
+        modelo.registrar(resumen: resumenParaCerrar())
+        return (caja, modelo)
+    }
+
+    func testCerrarConSupervisorPideElPinLoComprueboYDejaLaVentaPorRevisar() async {
+        let pin = GuionDeRespuestas()
+        pin.poner([(403, #"{"statusCode":403,"message":"PIN de gerente inválido"}"#), (200, "{}")])
+        let reloj = RelojDePrueba(inicio)
+        let (caja, modelo) = await cajaParaCerrarConSupervisor("cerrar-supervisor", reloj: reloj, pin: pin)
+
+        // 2 minutos después todavía no hay salida: ni con PIN.
+        reloj.ahora = inicio + 120
+        XCTAssertFalse(caja.cierreConSupervisorPosible)
+        modelo.empezarCierre(con: resumenParaCerrar(), conSupervisor: true)
+        await modelo.cerrar(contadoTexto: "630", pin: "1234")
+        XCTAssertNil(modelo.cierre)
+        XCTAssertEqual(pedidosA("/taquilla/session/end"), 0)
+        XCTAssertEqual(pedidosA("/taquilla/manager-pin/verify"), 0, "Ni se pregunta el PIN antes de tiempo")
+
+        // Pasados los 15 minutos: se pide el PIN; sin él no se cierra.
+        reloj.ahora = inicio + 1_000
+        XCTAssertTrue(caja.cierreConSupervisorPosible)
+        modelo.empezarCierre(con: resumenParaCerrar(), conSupervisor: true)
+        await modelo.cerrar(contadoTexto: "630", pin: "")
+        XCTAssertNil(modelo.cierre)
+        XCTAssertEqual(pedidosA("/taquilla/session/end"), 0)
+
+        // PIN equivocado: no cierra.
+        await modelo.cerrar(contadoTexto: "630", pin: "0000")
+        XCTAssertNil(modelo.cierre)
+        XCTAssertEqual(modelo.pinFallo, .invalido)
+        XCTAssertEqual(pedidosA("/taquilla/session/end"), 0)
+
+        // PIN bueno: cierra y la venta queda en la cola, «Por revisar», sin borrarla ni darla por vendida o devuelta.
+        await modelo.cerrar(contadoTexto: "630", pin: "1234")
+        XCTAssertNotNil(modelo.cierre)
+        XCTAssertEqual(pedidosA("/taquilla/session/end"), 1)
+        XCTAssertEqual(caja.pendientesSinSenal, 1)
+        XCTAssertEqual(caja.enProceso.count, 1)
+        XCTAssertEqual(modelo.enProcesoAlCerrar.count, 1)
+        XCTAssertTrue(caja.devoluciones.isEmpty)
+        XCTAssertTrue(TaquillaTextosConflicto.lineaPorRevisar(modelo.enProcesoAlCerrar[0]).contains("BT-7"))
+    }
+
+    func testSinElModoSupervisorCerrarConUnaVentaEnProcesoSigueBloqueado() async {
+        let pin = GuionDeRespuestas()
+        pin.poner([(200, "{}")])
+        let reloj = RelojDePrueba(inicio)
+        let (caja, modelo) = await cajaParaCerrarConSupervisor("cerrar-sin-modo", reloj: reloj, pin: pin)
+        reloj.ahora = inicio + 5_000
+        XCTAssertTrue(caja.cierreConSupervisorPosible)
+        // La hoja normal (sin «Cerrar con supervisor») ni siquiera con un PIN bueno cierra.
+        modelo.empezarCierre(con: resumenParaCerrar())
+        await modelo.cerrar(contadoTexto: "630", pin: "1234")
+        XCTAssertNil(modelo.cierre)
+        XCTAssertNotNil(modelo.errorCierre)
+        XCTAssertEqual(pedidosA("/taquilla/session/end"), 0)
+        XCTAssertEqual(pedidosA("/taquilla/manager-pin/verify"), 0)
     }
 }

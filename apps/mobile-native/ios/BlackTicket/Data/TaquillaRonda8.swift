@@ -363,7 +363,7 @@ enum TaquillaCobroPerdido {
     }
 
     /// El incidente de un cobro de tarjeta (o la parte de tarjeta de un mixto) que la terminal ya hizo cuando el servidor contestó
-    /// un 409 que NO es un fallo cualquiera: `ORDER_TOTAL_CHANGED` o `ORDER_FAILED`. `nil` si la terminal no cobró nada.
+    /// un 409 que NO es un fallo cualquiera: `ORDER_TOTAL_CHANGED`, `ORDER_FAILED` u `ORDER_PENDING`. `nil` si la terminal no cobró nada.
     static func incidente(
         conflicto: TaquillaConflictoDeCobro,
         metodo: TaquillaMetodoPago,
@@ -386,6 +386,12 @@ enum TaquillaCobroPerdido {
         case .ventaFallida:
             return TaquillaIncidenteCobro(
                 id: clientSaleId, tipo: .ventaFallida, monto: monto, metodo: metodo.rawValue, referencia: ref.isEmpty ? nil : ref,
+                hora: Formato.iso(ahora), total: total
+            )
+        case .enProceso:
+            // El servidor todavía puede completar la venta: el cobro de la terminal queda «sin confirmar», nunca «sin venta».
+            return TaquillaIncidenteCobro(
+                id: clientSaleId, tipo: .sinConfirmar, monto: monto, metodo: metodo.rawValue, referencia: ref.isEmpty ? nil : ref,
                 hora: Formato.iso(ahora), total: total
             )
         case .porDevolver:
