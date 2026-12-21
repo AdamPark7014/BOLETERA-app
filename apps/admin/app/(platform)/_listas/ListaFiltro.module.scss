@@ -1,0 +1,179 @@
+@use './base' as *;
+
+.raiz {
+  position: relative;
+  min-width: 0;
+}
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--v4-line-2);
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  font: 600 15px/1 var(--v4-f-text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s var(--v4-ease),
+    background 0.15s var(--v4-ease);
+
+  &:hover {
+    border-color: var(--v4-tx-4);
+  }
+
+  &[aria-expanded='true'] {
+    border-color: var(--v4-tx-3);
+  }
+
+  @include foco;
+
+  :global(svg) {
+    flex: none;
+    color: var(--v4-tx-3);
+  }
+}
+
+// Con un criterio puesto el botón lo dice y se tiñe del dorado de la marca.
+.activo {
+  border-color: var(--v4-gold-deep);
+  background: var(--v4-gold-soft);
+
+  :global(svg) {
+    color: var(--v4-gold-text);
+  }
+}
+
+// Teléfono, filtros en una sola fila: sin ícono y con el texto recortado con puntos suspensivos.
+.compacto .boton {
+  @include tel {
+    gap: 6px;
+    padding: 0 12px;
+
+    > :global(svg):first-child {
+      display: none;
+    }
+  }
+
+  @media (max-width: 380px) {
+    gap: 4px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  @include truncar;
+}
+
+.caret {
+  margin-left: auto;
+}
+
+.velo {
+  display: none;
+}
+
+.lista {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: max(100%, 220px);
+  max-height: min(340px, 60vh);
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+  box-shadow: var(--v4-sh-3);
+  outline: none;
+}
+
+.opcion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--v4-r-sm);
+  color: var(--v4-tx);
+  font: 500 15px/1.2 var(--v4-f-text);
+  cursor: pointer;
+
+  :global(svg) {
+    color: var(--v4-gold-text);
+  }
+}
+
+.enfocada {
+  background: var(--v4-sunk);
+}
+
+.elegida {
+  font-weight: 650;
+}
+
+@include tactil {
+  .opcion {
+    min-height: 48px;
+  }
+}
+
+// Teléfono: la lista sube como hoja desde abajo, con velo detrás.
+@include tel {
+  .velo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: var(--v4-scrim);
+  }
+
+  .lista {
+    position: fixed;
+    inset: auto 0 0;
+    top: auto;
+    z-index: 41;
+    max-height: 70vh;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lista {
+    animation: aparece 0.14s var(--v4-ease);
+  }
+
+  @include tel {
+    .lista {
+      animation: sube 0.2s var(--v4-ease);
+    }
+  }
+}
+
+@keyframes aparece {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes sube {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}

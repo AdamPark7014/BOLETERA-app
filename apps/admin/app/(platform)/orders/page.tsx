@@ -1,93 +1,62 @@
 'use client';
 
 /**
- * Lista de órdenes — la herramienta de soporte.
+ * Órdenes — la herramienta de soporte (sistema V4).
  *
- * Búsqueda, canal y estado se resuelven en el servidor (`GET /admin/orders`
- * acepta search/status/channel/cursor), así el filtro recorre todo el histórico
- * y «Cargar más» trae la página siguiente por cursor. El folio exacto además
- * puede abrirse directo (`GET /admin/orders/:id` acepta `publicId`).
+ * Búsqueda, canal y estado se resuelven en el servidor (`GET /admin/orders` acepta search/status/channel/cursor), así el
+ * filtro recorre todo el histórico y «Ver más órdenes» trae la página siguiente por cursor. El folio exacto además puede
+ * abrirse directo (`GET /admin/orders/:id` acepta `publicId`). La orden elegida vive en la dirección (`?orden=<id>`): se
+ * puede compartir, recargar y volver. Los contadores salen del servidor (`/metrics/today`, `/admin/reports/sales-daily`).
  */
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Field, TicketButton, TicketSkeleton, formatTicketAmount } from '@boletera/ui';
+import { V4Button, V4Count, V4Icon } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
-import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
+import { useSession } from '../events/_shared/api-state';
 import { buildDashboardRange } from '../dashboard/range';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
-import { SheetSelect } from '../events/_ticket/controls';
-import { SortTh, useSort } from '../events/_ticket/SortHeader';
-import styles from '../events/_ticket/frame.module.scss';
-import { formatCount, formatWhen } from '../events/_ticket/read';
-import bt from './_bt/bt.module.scss';
-import { channelWord, readOrderRows, readSalesTotals, type OrderListRow } from './_bt/read';
-import { formatMoney } from './_ui/format';
+import { ListaCabecera } from '../_listas/ListaCabecera';
+import {
+  ListaError,
+  ListaSinAcceso,
+  ListaSinOrganizacion,
+  ListaSinSesion,
+} from '../_listas/ListaEstados';
+import { ListaRoot } from '../_listas/ListaRoot';
+import { centavos } from '../_listas/dinero';
+import { rec } from '../_listas/leer';
+import { leerVentaPorDia } from '../_listas/serie';
+import { useArteEventos } from '../_listas/useArteEventos';
+import { useMedia } from '../_listas/useMedia';
+import { channelWord, readSalesTotals } from './_bt/read';
 import { orderStatusMeta } from './_ui/orderModel';
-
-/** Órdenes que exigen intervención humana, no solo lectura. */
-const NEEDS_ACTION = new Set(['PENDING_REFUND', 'FAILED']);
+import { OrdenDetalle } from './_v4/OrdenDetalle';
+import { OrdenesLista, type Filtros } from './_v4/OrdenesLista';
+import { AvisoSinBoletos, ResumenOrdenes, type CifraVenta } from './_v4/Resumen';
+import {
+  leerPagina,
+  leerPendientes,
+  ordenar,
+  pendientesDeListas,
+  siguienteOrden,
+  type Clave,
+  type Fila,
+  type Pendientes,
+  type Sentido,
+} from './_v4/ordenes';
+import s from './_v4/ordenes.module.scss';
 
 const FOLIO_RE = /^[A-Za-z0-9-]{4,}$/;
 
 /** Quienes leen el corte de venta (`GET /admin/reports/sales`): los mismos que ven la venta en Reportes. */
 const SALES_ROLES = new Set(['PROMOTER', 'ADMIN', 'SUPER_ADMIN']);
 
-/**
- * Cifras del encabezado que vienen del servidor y no de la muestra cargada (las 50 más recientes): la venta de 30
- * días —la misma de Reportes— y las órdenes que de verdad piden acción. Antes se sumaba lo cargado y salía
- * «Cobrado $12,048,487» y «Requieren acción 0» con un reembolso obligado más abajo en la lista.
- */
-function useOrdersSummary(token: string | null, enabled: boolean, canSales: boolean) {
-  const [summary, setSummary] = useState<{
-    attention: OrderListRow[] | null;
-    sales: { total: number; orders: number } | null;
-  }>({ attention: null, sales: null });
-  useEffect(() => {
-    if (!token || !enabled) return;
-    let alive = true;
-    const range = buildDashboardRange('30d');
-    const attention = Promise.all(
-      [...NEEDS_ACTION].map((status) =>
-        adminApi<unknown>(`/admin/orders?status=${status}&limit=50`, token, {
-          silent: true,
-        }).then((payload) => readOrderRows(payload).rows)
-      )
-    )
-      .then((lists) => lists.flat())
-      .catch(() => null);
-    const sales = canSales
-      ? adminApi<unknown>(
-          `/admin/reports/sales?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`,
-          token,
-          { silent: true }
-        )
-          .then(readSalesTotals)
-          .catch(() => null)
-      : Promise.resolve(null);
-    void Promise.all([attention, sales]).then(([a, s]) => {
-      if (alive) setSummary({ attention: a, sales: s });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [token, enabled, canSales]);
-  return summary;
-}
-
-export default function OrdersPage() {
-  return (
-    <Suspense fallback={null}>
-      <AdminFrame>
-        <OrdenesBody />
-      </AdminFrame>
-    </Suspense>
-  );
-}
-
-const PAGE = 50;
+const PAGINA = 50;
+/** De 12 en 12: la primera pantalla enseña lo que se alcanza a leer, aun en un monitor 2K; el resto está a un toque. */
+const DE_A = 12;
 
 const STATUS_VALUES = [
   'COMPLETED',
@@ -115,557 +84,438 @@ const CHANNEL_VALUES = [
   'API',
 ] as const;
 
-const SORT_READ = {
-  fecha: (o: OrderListRow) => o.createdAt,
-  evento: (o: OrderListRow) => o.eventTitle,
-  comprador: (o: OrderListRow) => o.buyerName || o.buyerEmail,
-  total: (o: OrderListRow) => o.amount,
+const OPCIONES_CANAL = [
+  { value: 'ALL', label: 'Todos los canales' },
+  ...CHANNEL_VALUES.map((c) => ({ value: c, label: channelWord(c) })),
+];
+const OPCIONES_ESTADO = [
+  { value: 'ALL', label: 'Todos los estados' },
+  ...STATUS_VALUES.map((x) => ({ value: x, label: orderStatusMeta(x).label })),
+];
+
+export default function OrdersPage() {
+  return (
+    <Suspense fallback={null}>
+      <AdminFrame>
+        <ListaRoot label="Órdenes">
+          <OrdenesBody />
+        </ListaRoot>
+      </AdminFrame>
+    </Suspense>
+  );
+}
+
+type Resumen = {
+  hoy: CifraVenta | null;
+  ventas: CifraVenta | null;
+  pendientes: Pendientes | null;
+  cargando: boolean;
 };
 
-export type OrderFilters = { q: string; channel: string; status: string };
+/**
+ * Cifras del encabezado que vienen del servidor y no de la muestra cargada: hoy (día de México), la venta de 30 días
+ * —la misma de Reportes— y lo que de verdad pide acción. Cada una es opcional: sin permiso o sin respuesta no se pinta.
+ */
+function useResumen(
+  token: string | null,
+  activo: boolean,
+  puedeVentas: boolean,
+  nonce: number
+): Resumen {
+  const [r, setR] = useState<Resumen>({
+    hoy: null,
+    ventas: null,
+    pendientes: null,
+    cargando: true,
+  });
+  useEffect(() => {
+    if (!token || !activo) return;
+    let vivo = true;
+    const pedir = (ruta: string) => adminApi<unknown>(ruta, token, { silent: true });
+    void (async () => {
+      const [hoyRes, ventasRes] = await Promise.allSettled([
+        pedir('/metrics/today'),
+        puedeVentas
+          ? pedir('/admin/reports/sales-daily?days=30')
+          : Promise.reject(new Error('sin permiso')),
+      ]);
+      const tablero = hoyRes.status === 'fulfilled' ? rec(hoyRes.value) : null;
+      const hoy: CifraVenta | null = tablero
+        ? {
+            centavos: centavos(rec(tablero.today).amount),
+            ordenes: Number(rec(tablero.today).orders ?? 0) || 0,
+          }
+        : null;
+
+      let pendientes = tablero ? leerPendientes(tablero.pending) : null;
+      if (!pendientes) {
+        pendientes = await pedir('/metrics/pending')
+          .then(leerPendientes)
+          .catch(() => null);
+      }
+      if (!pendientes) {
+        // Sin contadores del servidor: se cuenta con las listas de órdenes en estado de acción.
+        const contar = (estado: string) =>
+          pedir(`/admin/orders?status=${estado}&limit=${PAGINA}`)
+            .then((p) => leerPagina(p).filas.length)
+            .catch(() => null);
+        const [sinBoletos, fallidas] = await Promise.all([
+          contar('PENDING_REFUND'),
+          contar('FAILED'),
+        ]);
+        pendientes =
+          sinBoletos == null && fallidas == null
+            ? null
+            : pendientesDeListas(sinBoletos ?? 0, fallidas ?? 0);
+      }
+
+      let ventas: CifraVenta | null = null;
+      if (puedeVentas) {
+        const diaria = ventasRes.status === 'fulfilled' ? leerVentaPorDia(ventasRes.value) : null;
+        if (diaria) {
+          ventas = { centavos: centavos(diaria.totals.amount), ordenes: diaria.totals.orders };
+        } else {
+          const rango = buildDashboardRange('30d');
+          const total = await pedir(
+            `/admin/reports/sales?from=${encodeURIComponent(rango.from)}&to=${encodeURIComponent(rango.to)}`
+          )
+            .then(readSalesTotals)
+            .catch(() => null);
+          if (total) ventas = { centavos: Math.round(total.total * 100), ordenes: total.orders };
+        }
+      }
+      if (vivo) setR({ hoy, ventas, pendientes, cargando: false });
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [token, activo, puedeVentas, nonce]);
+  return r;
+}
 
 function OrdenesBody() {
   const session = useSession();
-  const [rows, setRows] = useState<OrderListRow[]>([]);
+  const router = useRouter();
+  const params = useSearchParams();
+  const token = session.token;
+  const puedeVer = hasCapability(session.role, 'orders.view');
+  const puedeReembolsar = hasCapability(session.role, 'orders.refund');
+  const puedeVentas = SALES_ROLES.has(session.role ?? '');
+  // Abierta desde un evento («Órdenes» en su menú): solo las de ese evento.
+  const eventId = params.get('evento');
+  const seleccion = params.get('orden');
+  // Con espacio, el detalle va al lado de la lista; si no, sube como hoja.
+  const ancho = useMedia('(min-width: 1180px)');
+
+  const [filas, setFilas] = useState<Fila[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [cargando, setCargando] = useState(true);
+  const [cargandoMas, setCargandoMas] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [errorMas, setErrorMas] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
-  const [filters, setFilters] = useState<OrderFilters>({ q: '', channel: 'ALL', status: 'ALL' });
-  const [query, setQuery] = useState('');
-  const token = session.token;
-  const canSee = hasCapability(session.role, 'orders.view');
-  // Se pide una sola vez por visita (aquí, no en la lista, que se vuelve a montar al cambiar de filtro).
-  const serverSummary = useOrdersSummary(token, canSee, SALES_ROLES.has(session.role ?? ''));
-  // Abierta desde un evento («Órdenes» en su menú): solo las de ese evento.
-  const eventId = useSearchParams().get('evento');
+  const [nonceResumen, setNonceResumen] = useState(0);
+  const [filtros, setFiltros] = useState<Filtros>({ q: '', channel: 'ALL', status: 'ALL' });
+  const [consulta, setConsulta] = useState('');
+  const [visibles, setVisibles] = useState(DE_A);
+  const [orden, setOrden] = useState<{ clave: Clave; sentido: Sentido } | null>(null);
+  const [folio, setFolio] = useState<{ ocupado: boolean; mensaje: string | null }>({
+    ocupado: false,
+    mensaje: null,
+  });
+  const abrirPrimera = useRef(false);
+
+  const activo = !!token && puedeVer;
+  const resumen = useResumen(token, activo, puedeVentas, nonceResumen);
+  const arte = useArteEventos(token, activo);
 
   // La búsqueda espera a que se deje de escribir: una petición por intención, no por tecla.
   useEffect(() => {
-    const id = window.setTimeout(() => setQuery(filters.q.trim()), 300);
+    const id = window.setTimeout(() => setConsulta(filtros.q.trim()), 300);
     return () => window.clearTimeout(id);
-  }, [filters.q]);
+  }, [filtros.q]);
 
-  const buildPath = useCallback(
-    (after: string | null) => {
-      const params = new URLSearchParams({ limit: String(PAGE) });
-      if (eventId) params.set('eventId', eventId);
-      if (query.length >= 2) params.set('search', query);
-      if (filters.status !== 'ALL') params.set('status', filters.status);
-      if (filters.channel !== 'ALL') params.set('channel', filters.channel);
-      if (after) params.set('cursor', after);
-      return `/admin/orders?${params.toString()}`;
+  const ruta = useCallback(
+    (despues: string | null) => {
+      const p = new URLSearchParams({ limit: String(PAGINA) });
+      if (eventId) p.set('eventId', eventId);
+      if (consulta.length >= 2) p.set('search', consulta);
+      if (filtros.status !== 'ALL') p.set('status', filtros.status);
+      if (filtros.channel !== 'ALL') p.set('channel', filtros.channel);
+      if (despues) p.set('cursor', despues);
+      return `/admin/orders?${p.toString()}`;
     },
-    [eventId, query, filters.status, filters.channel]
+    [eventId, consulta, filtros.status, filtros.channel]
+  );
+
+  const seleccionar = useCallback(
+    (id: string | null) => {
+      const q = new URLSearchParams(window.location.search);
+      if (id) q.set('orden', id);
+      else q.delete('orden');
+      const texto = q.toString();
+      router.replace(texto ? `/orders?${texto}` : '/orders', { scroll: false });
+    },
+    [router]
   );
 
   useEffect(() => {
-    if (!token || !canSee) {
-      if (session.status !== 'loading') setLoading(false);
+    if (!token || !puedeVer) {
+      if (session.status !== 'loading') setCargando(false);
       return;
     }
-    let alive = true;
+    let vivo = true;
     setError(null);
-    setLoading(true);
-    adminApi<unknown>(buildPath(null), token)
+    setErrorMas(null);
+    setCargando(true);
+    setVisibles(DE_A);
+    adminApi<unknown>(ruta(null), token)
       .then((payload) => {
-        if (!alive) return;
-        const page = readOrderRows(payload);
-        setRows(page.rows);
-        setTotal(page.total);
-        setCursor(page.hasMore ? page.nextCursor : null);
+        if (!vivo) return;
+        const pagina = leerPagina(payload);
+        setFilas(pagina.filas);
+        setTotal(pagina.total);
+        setCursor(pagina.hayMas ? pagina.siguiente : null);
+        if (abrirPrimera.current) {
+          abrirPrimera.current = false;
+          if (pagina.filas[0]) seleccionar(pagina.filas[0].id);
+        }
       })
-      .catch((cause: unknown) => {
-        if (alive) setError(cause);
+      .catch((causa: unknown) => {
+        if (vivo) setError(causa);
       })
       .finally(() => {
-        if (alive) setLoading(false);
+        if (vivo) setCargando(false);
       });
     return () => {
-      alive = false;
+      vivo = false;
     };
-  }, [token, canSee, session.status, nonce, buildPath]);
+  }, [token, puedeVer, session.status, nonce, ruta, seleccionar]);
 
-  const loadMore = useCallback(async () => {
+  const verMas = useCallback(async () => {
+    setVisibles((n) => n + DE_A);
     if (!token || !cursor) return;
-    setLoadingMore(true);
+    // Solo se pide otra página cuando lo cargado ya se mostró completo.
+    if (filas.length > visibles + DE_A) return;
+    setCargandoMas(true);
+    setErrorMas(null);
     try {
-      const page = readOrderRows(await adminApi<unknown>(buildPath(cursor), token));
-      setRows((prev) => {
-        const seen = new Set(prev.map((r) => r.id));
-        return [...prev, ...page.rows.filter((r) => !seen.has(r.id))];
+      const pagina = leerPagina(await adminApi<unknown>(ruta(cursor), token));
+      setFilas((prev) => {
+        const vistas = new Set(prev.map((f) => f.id));
+        return [...prev, ...pagina.filas.filter((f) => !vistas.has(f.id))];
       });
-      setCursor(page.hasMore ? page.nextCursor : null);
-    } catch (cause) {
-      setError(cause);
+      setCursor(pagina.hayMas ? pagina.siguiente : null);
+    } catch (causa) {
+      setErrorMas(
+        causa instanceof ApiError ? causa.userMessage : 'No se pudieron cargar más órdenes.'
+      );
     } finally {
-      setLoadingMore(false);
+      setCargandoMas(false);
     }
-  }, [token, cursor, buildPath]);
+  }, [token, cursor, filas.length, visibles, ruta]);
 
-  if (session.status === 'anonymous') return <AnonymousView />;
-  if (session.status === 'no-org') return <NoOrgView />;
-  if (!canSee && session.status !== 'loading') {
-    return (
-      <section>
-        <header className={styles.sectionHead}>
-          <h1 className={styles.sectionTitle}>Órdenes</h1>
-          <p className={styles.quiet}>Tu rol no ve órdenes.</p>
-        </header>
-      </section>
-    );
-  }
-  if (error) {
-    return (
-      <ApiErrorView
-        error={error}
-        context="abrir las órdenes"
-        onRetry={() => setNonce((n) => n + 1)}
-      />
-    );
-  }
-  if (!token || (loading && rows.length === 0 && !filtersActive(filters))) {
-    return (
-      <section aria-busy="true">
-        <header className={styles.sectionHead}>
-          <h1 className={styles.sectionTitle}>Órdenes</h1>
-        </header>
-        <div className={styles.kpis}>
-          <TicketSkeleton height={112} radius={16} label="Cargando órdenes" />
-          <TicketSkeleton height={112} radius={16} />
-          <TicketSkeleton height={112} radius={16} />
-        </div>
-        <TicketSkeleton height={420} radius={16} />
-      </section>
-    );
-  }
+  const filtrando =
+    filtros.q.trim() !== '' || filtros.channel !== 'ALL' || filtros.status !== 'ALL';
 
-  return (
-    <OrdersList
-      token={token}
-      orders={rows}
-      total={total}
-      hasMore={cursor != null}
-      loading={loading}
-      loadingMore={loadingMore}
-      onLoadMore={() => void loadMore()}
-      filters={filters}
-      setFilters={setFilters}
-      eventId={eventId}
-      serverSummary={serverSummary}
-    />
-  );
-}
-
-function filtersActive(f: OrderFilters): boolean {
-  return f.q.trim() !== '' || f.channel !== 'ALL' || f.status !== 'ALL';
-}
-
-function OrdersList({
-  token,
-  orders,
-  total,
-  hasMore,
-  loading,
-  loadingMore,
-  onLoadMore,
-  filters,
-  setFilters,
-  eventId,
-  serverSummary,
-}: {
-  token: string;
-  orders: OrderListRow[];
-  total: number | null;
-  hasMore: boolean;
-  loading: boolean;
-  loadingMore: boolean;
-  onLoadMore: () => void;
-  filters: OrderFilters;
-  setFilters: (update: (prev: OrderFilters) => OrderFilters) => void;
-  eventId: string | null;
-  serverSummary: ReturnType<typeof useOrdersSummary>;
-}) {
-  const router = useRouter();
-  // De 12 en 12: la primera pantalla enseña lo que se alcanza a leer, aun en un monitor 2K; el resto está a un toque.
-  const [shown, setShown] = useState(12);
-  const { q, channel, status } = filters;
-  const setQ = (value: string) => setFilters((f) => ({ ...f, q: value }));
-  const setChannel = (value: string) => setFilters((f) => ({ ...f, channel: value }));
-  const setStatus = (value: string) => setFilters((f) => ({ ...f, status: value }));
-  const [lookup, setLookup] = useState<{ busy: boolean; message: string | null }>({
-    busy: false,
-    message: null,
-  });
-
-  const needle = q.trim().toLowerCase();
-
-  const filtered = useMemo(
+  // Mientras el servidor aún no responde a lo escrito se filtra lo cargado; con la búsqueda del servidor puesta no
+  // (ella ignora acentos y mayúsculas y la lista de aquí no).
+  const servidorBusca = consulta.length >= 2 && consulta === filtros.q.trim();
+  const aguja = servidorBusca ? '' : filtros.q.trim().toLowerCase();
+  const filtradas = useMemo(
     () =>
-      orders.filter((o) => {
-        if (channel !== 'ALL' && o.channel !== channel) return false;
-        if (status !== 'ALL' && o.status !== status) return false;
-        if (!needle) return true;
+      filas.filter((f) => {
+        if (filtros.channel !== 'ALL' && f.channel !== filtros.channel) return false;
+        if (filtros.status !== 'ALL' && f.status !== filtros.status) return false;
+        if (!aguja) return true;
         return (
-          o.publicId.toLowerCase().includes(needle) ||
-          (o.buyerName ?? '').toLowerCase().includes(needle) ||
-          (o.buyerEmail ?? '').toLowerCase().includes(needle) ||
-          o.eventTitle.toLowerCase().includes(needle)
+          f.publicId.toLowerCase().includes(aguja) ||
+          (f.buyerName ?? '').toLowerCase().includes(aguja) ||
+          (f.buyerEmail ?? '').toLowerCase().includes(aguja) ||
+          f.eventTitle.toLowerCase().includes(aguja)
         );
       }),
-    [orders, needle, channel, status]
+    [filas, aguja, filtros.channel, filtros.status]
+  );
+  const ordenadas = useMemo(
+    () => (orden ? ordenar(filtradas, orden.clave, orden.sentido) : filtradas),
+    [filtradas, orden]
   );
 
-  const { sorted, sort, toggle } = useSort(filtered, SORT_READ);
+  const puedeBuscarFolio = FOLIO_RE.test(filtros.q.trim()) && filtradas.length === 0 && !cargando;
 
-  const channelOptions = useMemo(
-    () => [
-      { value: 'ALL', label: 'Todos los canales' },
-      ...CHANNEL_VALUES.map((c) => ({ value: c, label: channelWord(c) })),
-    ],
-    []
-  );
-
-  const statusOptions = useMemo(
-    () => [
-      { value: 'ALL', label: 'Todos los estados' },
-      ...STATUS_VALUES.map((s) => ({ value: s, label: orderStatusMeta(s).label })),
-    ],
-    []
-  );
-
-  const loadedAttention = useMemo(() => orders.filter((o) => NEEDS_ACTION.has(o.status)), [orders]);
-  // Lo que pide acción se cuenta en el servidor (todo el histórico); si no llegó, lo cargado.
-  const attention = serverSummary.attention ?? loadedAttention;
-  const completedCount = useMemo(
-    () =>
-      orders.filter((o) => o.status === 'COMPLETED' || o.status === 'PARTIALLY_REFUNDED').length,
-    [orders]
-  );
-  const sales = serverSummary.sales;
-  const salesLabel = sales
-    ? formatTicketAmount(Math.round(sales.total)).replace(/\.00(?=\s|$)/, '')
-    : null;
-
-  /** Busca el folio en el servidor cuando no está entre las recientes. */
-  async function lookupFolio() {
-    const folio = q.trim();
-    if (!folio) return;
-    setLookup({ busy: true, message: null });
+  const buscarFolio = async () => {
+    const f = filtros.q.trim();
+    if (!f || !token) return;
+    setFolio({ ocupado: true, mensaje: null });
     try {
-      const found = await adminApi<{ id: string }>(
-        `/admin/orders/${encodeURIComponent(folio)}`,
+      const hallada = await adminApi<{ id: string }>(
+        `/admin/orders/${encodeURIComponent(f)}`,
         token
       );
-      setLookup({ busy: false, message: null });
-      router.push(`/orders/${found.id}`);
+      setFolio({ ocupado: false, mensaje: null });
+      seleccionar(hallada.id);
     } catch (e) {
-      const msg =
+      const mensaje =
         e instanceof ApiError
           ? e.isNotFound
-            ? `No existe ninguna orden con folio ${folio} en tu organización.`
+            ? `No existe ninguna orden con folio ${f} en tu organización.`
             : e.userMessage
           : 'No se pudo consultar el folio.';
-      setLookup({ busy: false, message: msg });
+      setFolio({ ocupado: false, mensaje });
     }
+  };
+
+  const cambiarFiltros = (cambio: Partial<Filtros>) => {
+    setFiltros((f) => ({ ...f, ...cambio }));
+    if ('q' in cambio) setFolio({ ocupado: false, mensaje: null });
+  };
+  const limpiar = () => {
+    setFiltros({ q: '', channel: 'ALL', status: 'ALL' });
+    setFolio({ ocupado: false, mensaje: null });
+  };
+
+  const irALista = () =>
+    document.getElementById('lista-ordenes')?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
+
+  const verSinBoletos = () => {
+    abrirPrimera.current = (resumen.pendientes?.paidNotIssued ?? 0) === 1;
+    setFiltros({ q: '', channel: 'ALL', status: 'PENDING_REFUND' });
+    irALista();
+  };
+
+  const accionPendientes = () => {
+    const p = resumen.pendientes;
+    if (!p) return;
+    if (p.paidNotIssued > 0) verSinBoletos();
+    else if (p.refundRequests > 0) router.push('/orders/refunds');
+    else if (p.stuckPayments > 0) {
+      setFiltros({ q: '', channel: 'ALL', status: 'PENDING' });
+      irALista();
+    }
+  };
+
+  const alCambiar = () => {
+    setNonce((n) => n + 1);
+    setNonceResumen((n) => n + 1);
+  };
+
+  if (session.status === 'anonymous') return <ListaSinSesion />;
+  if (session.status === 'no-org') return <ListaSinOrganizacion />;
+  if (!puedeVer && session.status !== 'loading') {
+    return (
+      <>
+        <ListaCabecera titulo="Órdenes" subtitulo="Tu rol no ve órdenes." />
+        <ListaSinAcceso />
+      </>
+    );
   }
 
-  const canLookup = FOLIO_RE.test(q.trim()) && filtered.length === 0 && !loading;
-  const filtering = filtersActive(filters);
+  const activoId = seleccion ?? (ancho ? (ordenadas[0]?.id ?? null) : null);
+  const conPanel = ancho && !!activoId && !!token;
+  const porReembolsar = resumen.pendientes?.refundRequests ?? null;
+  const subtitulo =
+    total != null
+      ? `${total.toLocaleString('es-MX')} órdenes${filtrando ? ' con este filtro' : ''} · lo más reciente primero`
+      : filtrando
+        ? 'Resultado de la búsqueda, lo más reciente primero'
+        : 'Lo más reciente primero';
 
   return (
-    <section>
-      <header className={styles.sectionHead}>
-        <h1 className={styles.sectionTitle}>{eventId ? 'Órdenes del evento' : 'Órdenes'}</h1>
-        {eventId ? (
-          <Link href={`/events/${eventId}`} className={styles.cellLink}>
-            Volver al evento
-          </Link>
-        ) : null}
-        <p className={styles.quiet}>
-          {total != null
-            ? `${formatCount(total)} órdenes${filtering ? ' con este filtro' : ''}`
-            : filtering
-              ? 'Resultado de la búsqueda, lo más reciente primero'
-              : 'Lo más reciente primero'}
-        </p>
-      </header>
-
-      {/* Lo urgente primero y tocable (revisor del teléfono 19-12): antes era texto rojo suelto bajo las cifras. */}
-      {attention.length > 0 ? (
-        <button
-          type="button"
-          className={styles.alertBanner}
-          // Con una sola, directo a esa orden: ahí se decide si se reemiten los boletos o se devuelve el dinero
-          // (revisión r10: el aviso no decía cuál orden y solo ofrecía devolver).
-          onClick={() =>
-            attention.length === 1
-              ? router.push(`/orders/${attention[0]!.id}`)
-              : setStatus('PENDING_REFUND')
-          }
-        >
-          <span>
-            {attention.length === 1
-              ? `Orden de ${attention[0]!.buyerName || attention[0]!.buyerEmail || 'un comprador'} cobrada sin boletos`
-              : `${formatCount(attention.length)} órdenes cobradas sin boletos`}
-          </span>
-          <span className={styles.alertBannerAction}>
-            {attention.length === 1 ? 'Resolver ›' : 'Ver cuáles ›'}
-          </span>
-        </button>
-      ) : null}
-
-      {/* En el teléfono las tres cifras caben en una línea y la lista sube (revisor r4: «0 órdenes al abrir»). */}
-      {/* La suma es de las órdenes cargadas, no de todo el historial: se dice (revisión r11: el total no decía de
-          qué periodo era y no cuadraba con Tablero ni Reportes). */}
-      {/* Sin dinero: la suma de las órdenes cargadas no era el total de nada (revisión r14); el total con periodo
-          vive en Reportes y aquí se enlaza. */}
-      <p className={styles.phoneSummary}>
-        {sales && salesLabel ? (
+    <>
+      <ListaCabecera
+        titulo={eventId ? 'Órdenes del evento' : 'Órdenes'}
+        subtitulo={subtitulo}
+        accion={
           <>
-            {salesLabel} en 30 días · {formatCount(sales.orders)} órdenes ·{' '}
+            {eventId ? (
+              <V4Button as={Link} href={`/events/${eventId}`} variant="ghost">
+                Volver al evento
+              </V4Button>
+            ) : null}
+            <V4Button as={Link} href="/orders/refunds" variant="secondary">
+              <V4Icon name="arrow-u-up-left" size={18} />
+              Por reembolsar
+              {porReembolsar != null && porReembolsar > 0 ? (
+                <V4Count>{porReembolsar}</V4Count>
+              ) : null}
+            </V4Button>
           </>
-        ) : (
-          <>
-            {formatCount(completedCount)} de {formatCount(orders.length)} cargadas completadas
-            ·{' '}
-          </>
-        )}
-        <Link href="/reports">Ver ventas ›</Link>
-      </p>
-      <div
-        className={`${styles.kpis} ${styles.kpisDesk}`}
-        role="group"
-        aria-label="Resumen de órdenes"
-      >
-        {sales && salesLabel ? (
-          <>
-            <Link href="/reports" className={styles.kpi}>
-              <p className={styles.kpiLabel}>Venta de 30 días</p>
-              <p className={styles.kpiValue}>{salesLabel}</p>
-            </Link>
-            <Link href="/reports" className={styles.kpi}>
-              <p className={styles.kpiLabel}>Órdenes de 30 días</p>
-              <p className={styles.kpiValue}>{formatCount(sales.orders)}</p>
-            </Link>
-          </>
-        ) : (
-          <button type="button" className={styles.kpi} onClick={() => setStatus('COMPLETED')}>
-            <span className={styles.kpiLabel}>Completadas (de las cargadas)</span>
-            <span className={styles.kpiValue}>
-              {formatCount(completedCount)} de {formatCount(orders.length)}
-            </span>
-          </button>
-        )}
-        <button type="button" className={styles.kpi} onClick={() => setStatus('PENDING_REFUND')}>
-          <span className={styles.kpiLabel}>Requieren acción</span>
-          <span
-            className={
-              attention.length > 0 ? `${styles.kpiValue} ${styles.kpiDanger}` : styles.kpiValue
-            }
-          >
-            {formatCount(attention.length)}
-          </span>
-        </button>
-      </div>
+        }
+      />
 
-      <div className={bt.block}>
-        <div className={bt.toolbar}>
-          <Field
-            label="Buscar"
-            kind="search"
-            value={q}
-            placeholder="Folio, correo, comprador o evento"
-            onChange={(event) => {
-              setQ(event.target.value);
-              setLookup({ busy: false, message: null });
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && canLookup) void lookupFolio();
-            }}
-          />
-          <div>
-            <p className={bt.filterLabel}>Canal</p>
-            <SheetSelect
-              label="Canal"
-              value={channel}
-              placeholder="Todos los canales"
-              options={channelOptions}
-              onChange={setChannel}
-            />
-          </div>
-          <div>
-            <p className={bt.filterLabel}>Estado</p>
-            <SheetSelect
-              label="Estado"
-              value={status}
-              placeholder="Todos los estados"
-              options={statusOptions}
-              onChange={setStatus}
-            />
-          </div>
-        </div>
-        <div className={bt.actions}>
-          <p className={styles.tertiary} role="status">
-            {loading
-              ? 'Buscando…'
-              : `${formatCount(Math.min(shown, filtered.length))} de ${formatCount(total ?? filtered.length)}${total == null && hasMore ? '+' : ''}`}
-          </p>
-          {filtering ? (
-            <TicketButton
-              variant="ghost"
-              onClick={() => {
-                setFilters(() => ({ q: '', channel: 'ALL', status: 'ALL' }));
-              }}
-            >
-              Limpiar filtros
-            </TicketButton>
-          ) : null}
-          <TicketButton variant="secondary" onClick={() => router.push('/orders/refunds')}>
-            Por reembolsar
-          </TicketButton>
-        </div>
-      </div>
+      <AvisoSinBoletos cantidad={resumen.pendientes?.paidNotIssued ?? 0} onVer={verSinBoletos} />
+      <ResumenOrdenes
+        hoy={resumen.hoy}
+        ventas={resumen.ventas}
+        pendientes={resumen.pendientes}
+        cargando={resumen.cargando && activo}
+        onAccion={accionPendientes}
+      />
 
-      {filtered.length === 0 ? (
-        <div className={bt.block}>
-          {orders.length === 0 && !filtering ? (
-            <p className={styles.quiet}>
-              Sin órdenes todavía. La primera orden cobrada aparecerá aquí.
-            </p>
-          ) : (
-            <p className={styles.quiet}>
-              {canLookup
-                ? 'No hay órdenes con ese criterio. Si es un folio completo, también puedes buscarlo directo.'
-                : 'No hay órdenes con ese criterio. Prueba con el folio completo o quita algún filtro.'}
-            </p>
-          )}
-          {canLookup ? (
-            <div className={bt.actions}>
-              <TicketButton
-                variant="secondary"
-                disabled={lookup.busy}
-                onClick={() => void lookupFolio()}
-              >
-                {lookup.busy ? 'Buscando' : `Abrir el folio ${q.trim()}`}
-              </TicketButton>
-            </div>
-          ) : null}
-          {lookup.message ? (
-            <p className={styles.danger} role="alert">
-              {lookup.message}
-            </p>
-          ) : null}
-        </div>
+      {error ? (
+        <ListaError error={error} onRetry={() => setNonce((n) => n + 1)} />
       ) : (
-        <div className={`${styles.tableWrap} ${bt.block}`} data-scroll-x>
-          <table className={`${styles.table} ${styles.tableFixed}`} aria-label="Órdenes recientes">
-            <colgroup>
-              <col style={{ width: '18%' }} />
-              <col style={{ width: '42%' }} />
-              <col style={{ width: '22%' }} />
-              <col style={{ width: '18%' }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <SortTh label="Folio" sortKey="fecha" sort={sort} onSort={toggle} />
-                <SortTh label="Evento" sortKey="evento" sort={sort} onSort={toggle} />
-                <SortTh label="Comprador" sortKey="comprador" sort={sort} onSort={toggle} />
-                <SortTh
-                  label="Total (MXN) y estado"
-                  sortKey="total"
-                  sort={sort}
-                  onSort={toggle}
-                  numeric
-                />
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.slice(0, shown).map((o) => {
-                const meta = orderStatusMeta(o.status);
-                const urgent = NEEDS_ACTION.has(o.status);
-                const chip = urgent
-                  ? styles.chipDanger
-                  : o.status === 'COMPLETED'
-                    ? styles.chipOk
-                    : o.status === 'PENDING' || o.status === 'PARTIALLY_REFUNDED'
-                      ? styles.chipWarn
-                      : styles.chip;
-                return (
-                  <tr key={o.id}>
-                    <td>
-                      <Link
-                        href={`/orders/${o.id}`}
-                        className={`${styles.cellLink} ${styles.mono}`}
-                      >
-                        {o.publicId}
-                      </Link>
-                      {/* Fecha en su propio renglón y sin partirse: en una columna angosta salía «… 20» / «dic, 18:33». */}
-                      <span className={bt.folioDate}>
-                        {/* El año solo si no es el actual: «19 dic, 06:21». */}
-                        {formatWhen(o.createdAt).replace(` ${new Date().getFullYear()},`, ',')}
-                      </span>
-                    </td>
-                    <td>
-                      {/* Teléfono: la fila decía solo canal, evento y monto; ahora también la hora para
-                          distinguir siete «Taquilla · $450» seguidas (revisión r13). */}
-                      <span className={bt.phoneWhen}>
-                        {formatWhen(o.createdAt).replace(` ${new Date().getFullYear()},`, ',')}{' '}
-                        ·{' '}
-                      </span>
-                      {o.eventTitle}
-                    </td>
-                    <td title={o.buyerEmail || undefined}>
-                      <p className={styles.rowTitle}>
-                        {o.buyerName || o.buyerEmail || 'Sin nombre'}
-                      </p>
-                    </td>
-                    <td className={`${styles.num} ${styles.cardFull}`} title={meta.hint}>
-                      <div className={styles.orderEnd}>
-                        <strong
-                          style={
-                            o.status === 'REFUNDED' || o.status === 'CANCELLED'
-                              ? { color: 'var(--text-secondary)', textDecoration: 'line-through' }
-                              : undefined
-                          }
-                        >
-                          {/* Pesos sin «MXN» en cada renglón (el encabezado ya lo dice); otra moneda sí lo lleva. */}
-                          {(o.currency || 'MXN').toUpperCase() === 'MXN'
-                            ? formatMoney(o.amount, o.currency).replace(/\s*MXN$/, '')
-                            : formatMoney(o.amount, o.currency)}
-                        </strong>
-                        <span className={styles.orderState}>
-                          <span className={chip}>{meta.label}</span>
-                          <span className={styles.rowMeta}>{channelWord(o.channel)}</span>
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className={`${s.cuerpo} ${conPanel ? s.conPanel : ''}`}>
+          <div id="lista-ordenes" style={{ scrollMarginTop: 88, minWidth: 0 }}>
+            <OrdenesLista
+              filas={ordenadas}
+              visibles={visibles}
+              total={total}
+              hayMas={cursor != null}
+              cargando={cargando}
+              cargandoMas={cargandoMas}
+              errorMas={errorMas}
+              filtros={filtros}
+              onFiltros={cambiarFiltros}
+              filtrando={filtrando}
+              vacioTotal={filas.length === 0 && !filtrando}
+              opcionesCanal={OPCIONES_CANAL}
+              opcionesEstado={OPCIONES_ESTADO}
+              orden={orden}
+              onOrden={(c) => setOrden((o) => siguienteOrden(o, c))}
+              activoId={activoId}
+              onElegir={seleccionar}
+              arte={arte}
+              puedeBuscarFolio={puedeBuscarFolio}
+              buscandoFolio={folio.ocupado}
+              mensajeFolio={folio.mensaje}
+              onBuscarFolio={() => void buscarFolio()}
+              onVerMas={() => void verMas()}
+              onLimpiar={limpiar}
+            />
+          </div>
+          {conPanel && token && activoId ? (
+            <aside aria-label="Orden elegida">
+              <OrdenDetalle
+                key={activoId}
+                token={token}
+                id={activoId}
+                puedeReembolsar={puedeReembolsar}
+                hoja={false}
+                onCerrar={() => seleccionar(null)}
+                onCambio={alCambiar}
+              />
+            </aside>
+          ) : null}
         </div>
       )}
-      {filtered.length > shown || hasMore ? (
-        <div className={`${bt.actions} ${bt.moreRow}`}>
-          <TicketButton
-            variant="ghost"
-            disabled={loadingMore}
-            onClick={() => {
-              if (filtered.length > shown) setShown((n) => n + 12);
-              else {
-                setShown((n) => n + 12);
-                onLoadMore();
-              }
-            }}
-          >
-            {loadingMore ? 'Cargando…' : 'Ver más órdenes'}
-          </TicketButton>
-        </div>
+
+      {!ancho && seleccion && token ? (
+        <OrdenDetalle
+          key={seleccion}
+          token={token}
+          id={seleccion}
+          puedeReembolsar={puedeReembolsar}
+          hoja
+          onCerrar={() => seleccionar(null)}
+          onCambio={alCambiar}
+        />
       ) : null}
-    </section>
+    </>
   );
 }

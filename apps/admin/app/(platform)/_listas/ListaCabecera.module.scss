@@ -1,0 +1,122 @@
+@use './base' as *;
+
+// Escritorio: [título ............ controles  acción]. Teléfono: [título  acción] y debajo los controles.
+.cabecera {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'titulos controles accion';
+  align-items: end;
+  gap: 12px 12px;
+  margin: 0 0 24px;
+
+  @include medio {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'titulos accion'
+      'controles controles';
+  }
+
+  @include tel {
+    margin-bottom: 16px;
+  }
+}
+
+.titulos {
+  grid-area: titulos;
+  min-width: 0;
+}
+
+.titulo {
+  @include display(36px, 700, -0.035em);
+  margin: 0;
+  line-height: 1.08;
+  color: var(--v4-tx);
+
+  @include tel {
+    font-size: 28px;
+  }
+}
+
+.subtitulo {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--v4-tx-3);
+
+  @include tel {
+    font-size: 14px;
+  }
+}
+
+.controles {
+  grid-area: controles;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+
+  @include medio {
+    justify-self: start;
+  }
+
+  @include tel {
+    justify-self: stretch;
+  }
+}
+
+.accion {
+  grid-area: accion;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+// Sin controles, la acción ocupa su sitio a la derecha en todos los anchos.
+.cabecera:not(:has(.controles)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'titulos accion';
+}
+
+// Teléfono: el título y la acción comparten renglón; el subtítulo baja a todo el ancho y los controles después.
+@include tel {
+  .titulos {
+    display: contents;
+  }
+
+  .titulo {
+    grid-area: titulo;
+  }
+
+  .subtitulo {
+    grid-area: subtitulo;
+    margin: 0;
+  }
+
+  .cabecera,
+  .cabecera:not(:has(.controles)) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'titulo accion'
+      'subtitulo subtitulo'
+      'controles controles';
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .cabecera:not(:has(.subtitulo)) {
+    grid-template-areas:
+      'titulo accion'
+      'controles controles';
+  }
+
+  .cabecera:not(:has(.controles)) {
+    grid-template-areas:
+      'titulo accion'
+      'subtitulo subtitulo';
+  }
+
+  .cabecera:not(:has(.subtitulo)):not(:has(.controles)) {
+    grid-template-areas: 'titulo accion';
+  }
+}

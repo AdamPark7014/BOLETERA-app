@@ -3,7 +3,7 @@
 // Quien programe otra pantalla v5 agrega aquí su ruta, y solo cuando esa pantalla ya esté lista para main.
 
 /** Rutas exactas (sin barra final). */
-export const RUTAS_V5_EXACTAS: readonly string[] = ['/dashboard'];
+export const RUTAS_V5_EXACTAS: readonly string[] = ['/dashboard', '/events', '/orders', '/reports'];
 
 /** Rutas que cuentan con todo lo que cuelga de ellas (`/orders` cubre `/orders/abc`). */
 export const RUTAS_V5_PREFIJOS: readonly string[] = [];

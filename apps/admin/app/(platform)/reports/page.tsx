@@ -1,76 +1,101 @@
 'use client';
 
-import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
-import { TicketButton, formatTicketAmount } from '@boletera/ui';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import {
+  V4Button,
+  V4Card,
+  V4Icon,
+  V4Link,
+  V4Meter,
+  V4Segmented,
+  V4Skeleton,
+  V4State,
+  V4Status,
+} from '@boletera/ui';
 import { ApiError, adminApi, adminDownload } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { getEgressOverview, type EgressOverviewVenue } from '@/lib/platform-api';
-import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
+import { useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
-import { Segment } from '../events/_ticket/controls';
-import { buildDashboardRange, type DashboardRangeKey } from '../dashboard/range';
-import styles from '../events/_ticket/frame.module.scss';
-import rep from './reports.module.scss';
 import { channelLabel } from '../events/_ticket/holds';
-import { asRecord, formatCount, readNumber, readString } from '../events/_ticket/read';
+import { asRecord, readNumber, readString } from '../events/_ticket/read';
+import { buildDashboardRange, type DashboardRangeKey } from '../dashboard/range';
+import { centavos, cuenta, pesos, pesosDeCentavos, porcentaje } from '../_listas/dinero';
+import { claveDiaMx, diaMesAnio } from '../_listas/fechas';
+import { leerVentaPorDia, prepararBarras, type VentaPorDia } from '../_listas/serie';
+import { ListaCabecera } from '../_listas/ListaCabecera';
+import {
+  ListaError,
+  ListaSinAcceso,
+  ListaSinOrganizacion,
+  ListaSinSesion,
+} from '../_listas/ListaEstados';
+import { ListaRoot } from '../_listas/ListaRoot';
+import { BarrasDia } from './_v4/BarrasDia';
+import s from './_v4/reportes.module.scss';
 
-const PERIOD_WORD = { '7d': '7 días', '30d': '30 días', '90d': '90 días' } as const;
+const PERIODO = { '7d': '7 días', '30d': '30 días', '90d': '90 días' } as const;
+type Periodo = Exclude<DashboardRangeKey, 'today'>;
+const DIAS: Record<Periodo, 7 | 30 | 90> = { '7d': 7, '30d': 30, '90d': 90 };
 
-type SalesRow = {
-  channel: string;
-  orders: number;
-  total: number;
-};
+type FilaCanal = { channel: string; orders: number; total: number };
 
-/** «<1%» en vez de «0%» cuando un canal sí vendió pero pesa poco. */
-/** Pesos sin centavos en los totales del reporte: en millones los centavos eran ruido (revisión r15). */
-function pesos(value: number): string {
-  return formatTicketAmount(Math.round(value)).replace(/\.00(?=\s|$)/, '');
-}
-
-function shareLabel(share: number): string {
-  return share > 0 && share < 1 ? '<1%' : `${share.toFixed(0)}%`;
-}
-
-function countOf(value: unknown): number {
+function contar(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
-  const row = asRecord(value);
-  return readNumber(row._all) ?? 0;
+  return readNumber(asRecord(value)._all) ?? 0;
 }
 
-function readSales(payload: unknown): SalesRow[] {
+/** Filas del corte por canal tal como las manda `GET /admin/reports/sales` (totales en centavos enteros). */
+function leerCanales(payload: unknown): FilaCanal[] {
   if (!Array.isArray(payload)) return [];
   return payload.flatMap((item) => {
-    const row = asRecord(item);
-    const sum = asRecord(row._sum);
-    const total = readNumber(sum.totalAmount);
-    const channel = readString(row.channel) ?? '—';
-    if (total == null) return [];
-    return [{ channel, orders: countOf(row._count), total }];
+    const fila = asRecord(item);
+    const sum = asRecord(fila._sum);
+    if (sum.totalAmount == null) return [];
+    return [
+      {
+        channel: readString(fila.channel) ?? '—',
+        orders: contar(fila._count),
+        total: centavos(sum.totalAmount),
+      },
+    ];
   });
 }
 
-const EGRESS_CHIP: Record<string, string> = {
-  ok: styles.chipOk,
-  warn: styles.chipWarn,
-  critical: styles.chipDanger,
-  'no-network': styles.chip,
-  empty: styles.chip,
-};
-
-function failMessage(cause: unknown): string {
+function fallo(cause: unknown): string {
   if (cause instanceof ApiError) return cause.userMessage;
-  return 'No se guardó. Revisa la conexión.';
+  return 'No se pudo completar. Revisa la conexión.';
 }
+
+/** Minutos con decimales a «6 min 40 s». */
+function duracion(minutos: number): string {
+  const total = Math.round(minutos * 60);
+  const m = Math.floor(total / 60);
+  const seg = total % 60;
+  if (m === 0) return `${seg} s`;
+  return seg === 0 ? `${m} min` : `${m} min ${seg} s`;
+}
+
+const ESTADO_SALIDA: Record<
+  EgressOverviewVenue['status'],
+  { tono: 'ok' | 'warn' | 'bad' | 'muted'; palabra: string }
+> = {
+  ok: { tono: 'ok', palabra: 'Listo' },
+  warn: { tono: 'warn', palabra: 'Revisar' },
+  critical: { tono: 'bad', palabra: 'Atender' },
+  'no-network': { tono: 'muted', palabra: 'Sin rutas' },
+  empty: { tono: 'muted', palabra: 'Sin plano' },
+};
 
 export default function ReportsPage() {
   return (
     <Suspense fallback={null}>
       <AdminFrame>
-        <ReportesBody />
+        <ListaRoot label="Reportes">
+          <ReportesBody />
+        </ListaRoot>
       </AdminFrame>
     </Suspense>
   );
@@ -78,407 +103,503 @@ export default function ReportsPage() {
 
 function ReportesBody() {
   const session = useSession();
-  // Periodo elegible y con el mismo corte que el Tablero (días de calendario de México): antes era un «30 días» fijo
-  // que no cuadraba con nada (revisión r13).
   // `?periodo=7d|30d|90d` lo manda el tablero («Hoy» cuenta como 7 días, el menor que tiene este reporte).
-  const fromUrl = useSearchParams().get('periodo');
-  const [period, setPeriod] = useState<Exclude<DashboardRangeKey, 'today'>>(
-    fromUrl === '7d' || fromUrl === 'today' ? '7d' : fromUrl === '90d' ? '90d' : '30d'
+  const desdeUrl = useSearchParams().get('periodo');
+  const [periodo, setPeriodo] = useState<Periodo>(
+    desdeUrl === '7d' || desdeUrl === 'today' ? '7d' : desdeUrl === '90d' ? '90d' : '30d'
   );
-  const [sales, setSales] = useState<SalesRow[] | null>(null);
-  const [salesNote, setSalesNote] = useState<string | null>(null);
-  // El corte enseña los canales que más venden (5, o 4 en el teléfono); el resto, al pedirlo.
-  const [allChannels, setAllChannels] = useState(false);
-  // En el teléfono, 4: la tarjeta cabe en media pantalla y deja ver lo que sigue (capataz 19-12).
-  const [channelCap, setChannelCap] = useState(5);
+  const [canales, setCanales] = useState<FilaCanal[] | null>(null);
+  const [notaVenta, setNotaVenta] = useState<string | null>(null);
+  const [diario, setDiario] = useState<VentaPorDia | null>(null);
+  const [notaGrafica, setNotaGrafica] = useState<string | null>(null);
+  const [todosLosCanales, setTodosLosCanales] = useState(false);
+  // En el teléfono se enseñan 4 canales; en escritorio 5. El resto, un toque después.
+  const [tope, setTope] = useState(5);
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 640px)');
-    const apply = () => setChannelCap(mq.matches ? 4 : 5);
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
+    const aplicar = () => setTope(mq.matches ? 4 : 5);
+    aplicar();
+    mq.addEventListener('change', aplicar);
+    return () => mq.removeEventListener('change', aplicar);
   }, []);
-  const [venues, setVenues] = useState<EgressOverviewVenue[] | null>(null);
-  // Los recintos sin pasillos dibujados no tienen nada que calcular: van juntos en un solo aviso, no un renglón vacío cada uno.
-  const sinRutas = (venues ?? []).filter(
-    (v) => v.seatsWithPath === 0 && v.clearanceMinutes == null
-  );
-  const conRutas = (venues ?? []).filter(
-    (v) => !(v.seatsWithPath === 0 && v.clearanceMinutes == null)
-  );
-  const [egressNote, setEgressNote] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [recintos, setRecintos] = useState<EgressOverviewVenue[] | null>(null);
+  const [notaSalida, setNotaSalida] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [nonce, setNonce] = useState(0);
+  const [errorCsv, setErrorCsv] = useState<string | null>(null);
+  const [exportando, setExportando] = useState(false);
+  const [reintento, setReintento] = useState(0);
   const token = session.token;
   const orgId = session.status === 'ready' ? session.orgId : null;
-  const canSee = hasCapability(session.role, 'reports.view');
-  const canSales =
+  const puedeVer = hasCapability(session.role, 'reports.view');
+  const puedeVentas =
     session.role === 'PROMOTER' || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN';
 
   useEffect(() => {
-    if (!token || !canSee) {
-      if (session.status !== 'loading') setLoading(false);
+    if (!token || !puedeVer) {
+      if (session.status !== 'loading') setCargando(false);
       return;
     }
     const bearer = token;
-    let alive = true;
+    let vivo = true;
     setError(null);
-    async function load() {
-      let salesRows: SalesRow[] | null = null;
-      let salesMessage: string | null = null;
-      if (canSales) {
-        try {
-          const range = buildDashboardRange(period);
-          salesRows = readSales(
-            await adminApi<unknown>(
-              `/admin/reports/sales?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`,
-              bearer
-            )
-          );
-        } catch (cause) {
-          salesMessage = failMessage(cause);
+    async function cargar() {
+      let filas: FilaCanal[] | null = null;
+      let nota: string | null = null;
+      let serie: VentaPorDia | null = null;
+      let notaSerie: string | null = null;
+      if (puedeVentas) {
+        const rango = buildDashboardRange(periodo);
+        const [canalesRes, diarioRes] = await Promise.allSettled([
+          adminApi<unknown>(
+            `/admin/reports/sales?from=${encodeURIComponent(rango.from)}&to=${encodeURIComponent(rango.to)}`,
+            bearer
+          ),
+          adminApi<unknown>(`/admin/reports/sales-daily?days=${DIAS[periodo]}`, bearer),
+        ]);
+        if (canalesRes.status === 'fulfilled') filas = leerCanales(canalesRes.value);
+        else nota = fallo(canalesRes.reason);
+        if (diarioRes.status === 'fulfilled') {
+          serie = leerVentaPorDia(diarioRes.value);
+          if (!serie)
+            notaSerie = 'La gráfica por día llegó incompleta. Vuelve a intentar en un momento.';
+        } else {
+          notaSerie = fallo(diarioRes.reason);
         }
       } else {
-        salesMessage = 'El corte de venta lo ven promotores y administradores.';
+        nota = 'El corte de venta lo ven promotores y administradores.';
       }
-      if (!alive) return;
+      if (!vivo) return;
       // La venta se pinta en cuanto llega; la salida de público (cálculo pesado) entra después, sin frenar la pantalla.
-      setSales(salesRows);
-      setSalesNote(salesMessage);
-      setVenues(null);
-      setEgressNote(null);
-      setLoading(false);
+      setCanales(filas);
+      setNotaVenta(nota);
+      setDiario(serie);
+      setNotaGrafica(notaSerie);
+      setRecintos(null);
+      setNotaSalida(null);
+      setCargando(false);
       try {
-        const egressRows = (await getEgressOverview(bearer)).venues;
-        if (alive) setVenues(egressRows);
+        const salida = (await getEgressOverview(bearer)).venues;
+        if (vivo) setRecintos(salida);
       } catch (cause) {
-        if (!alive) return;
-        const egressMessage = failMessage(cause);
-        if (salesMessage && canSales) throw new Error(salesMessage);
-        setEgressNote(egressMessage);
+        if (!vivo) return;
+        if (nota && notaSerie && puedeVentas) throw cause;
+        setNotaSalida(fallo(cause));
       }
     }
-    void load()
+    void cargar()
       .catch((cause: unknown) => {
-        if (!alive) return;
-        setError(cause);
+        if (vivo) setError(cause);
       })
       .finally(() => {
-        if (alive) setLoading(false);
+        if (vivo) setCargando(false);
       });
     return () => {
-      alive = false;
+      vivo = false;
     };
-  }, [token, canSee, canSales, session.status, nonce, period]);
+  }, [token, puedeVer, puedeVentas, session.status, reintento, periodo]);
 
-  async function exportSales() {
-    if (!token || !orgId || exporting) return;
-    setExporting(true);
-    setExportError(null);
+  async function exportar() {
+    if (!token || !orgId || exportando) return;
+    setExportando(true);
+    setErrorCsv(null);
     try {
-      // El archivo trae el mismo periodo que la pantalla: sin from/to el API entregaba todo el histórico (59 filas
-      // contra «48 órdenes» en pantalla).
-      const range = buildDashboardRange(period);
+      // El archivo trae el mismo periodo que la pantalla: sin from/to el API entregaba todo el histórico.
+      const rango = buildDashboardRange(periodo);
       await adminDownload(
-        `/reports/export/sales/${orgId}?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`,
+        `/reports/export/sales/${orgId}?from=${encodeURIComponent(rango.from)}&to=${encodeURIComponent(rango.to)}`,
         token,
-        `ventas-${period}.csv`
+        `ventas-${periodo}.csv`
       );
     } catch (cause) {
-      setExportError(failMessage(cause));
+      setErrorCsv(fallo(cause));
     } finally {
-      setExporting(false);
+      setExportando(false);
     }
   }
 
-  if (session.status === 'anonymous') return <AnonymousView />;
-  if (session.status === 'no-org') return <NoOrgView />;
-  if (!canSee && session.status !== 'loading') {
-    return (
-      <section>
-        <header className={styles.sectionHead}>
-          <h1 className={styles.sectionTitle}>Reportes</h1>
-          <NoAccess />
-        </header>
-      </section>
-    );
-  }
-  if (error) {
-    return (
-      <ApiErrorView
-        error={error}
-        context="abrir reportes"
-        onRetry={() => setNonce((current) => current + 1)}
-      />
-    );
-  }
-  if (loading || !token) {
-    return (
-      <div className={styles.stack} role="status" aria-busy="true" aria-label="Cargando reportes">
-        <h1 className={styles.sectionTitle}>Reportes</h1>
-        <div className={styles.skeleton} style={{ height: 48, maxWidth: 320 }} />
-        <div className={styles.skeleton} style={{ height: 120 }} />
-        <div className={styles.skeleton} style={{ height: 320 }} />
-      </div>
-    );
-  }
+  const filas = useMemo(() => [...(canales ?? [])].sort((a, b) => b.total - a.total), [canales]);
+  const totalCanales = filas.reduce((suma, f) => suma + f.total, 0);
+  const ordenesCanales = filas.reduce((suma, f) => suma + f.orders, 0);
+  const barras = useMemo(
+    () => (diario ? prepararBarras(diario, claveDiaMx(new Date()) ?? '') : null),
+    [diario]
+  );
 
-  const rows = [...(sales ?? [])].sort((a, b) => b.total - a.total);
-  const total = rows.reduce((sum, row) => sum + row.total, 0);
-  const orders = rows.reduce((sum, row) => sum + row.orders, 0);
-  const top = rows[0];
+  if (session.status === 'anonymous') return <ListaSinSesion />;
+  if (session.status === 'no-org') return <ListaSinOrganizacion />;
+  if (!puedeVer && session.status !== 'loading') {
+    return (
+      <>
+        <ListaCabecera titulo="Reportes" />
+        <ListaSinAcceso />
+      </>
+    );
+  }
+  if (error) return <ListaError error={error} onRetry={() => setReintento((n) => n + 1)} />;
+  if (cargando || !token) return <Esqueleto />;
+
+  // La cifra de arriba sale de la venta por día cuando llega; si no, del corte por canal (mismo total).
+  const venta = barras ? barras.total : totalCanales;
+  const ordenes = barras ? barras.ordenes : ordenesCanales;
+  const principal = filas[0];
+  const hayVenta = venta > 0 || ordenes > 0;
+  const visibles = todosLosCanales ? filas : filas.slice(0, tope);
+  const resto = todosLosCanales ? [] : filas.slice(tope);
+  const restoTotal = resto.reduce((suma, f) => suma + f.total, 0);
+  const restoOrdenes = resto.reduce((suma, f) => suma + f.orders, 0);
+  const netoTexto =
+    diario && centavos(diario.totals.net) !== venta
+      ? `Neto ${pesos(diario.totals.net)} tras comisión y reembolsos`
+      : null;
+  const rango = diario ? `${diaMesAnio(diario.from)} – ${diaMesAnio(diario.to)}` : null;
+  const etiquetaGrafica = `Venta de los últimos ${PERIODO[periodo]}`;
 
   return (
-    <section className={styles.page}>
-      <header className={styles.pageHead}>
-        <div className={styles.sectionHead}>
-          <h1 className={styles.sectionTitle}>Reportes</h1>
-        </div>
-        {orgId && canSales ? (
-          <TicketButton disabled={exporting} onClick={() => void exportSales()}>
-            {exporting ? 'Preparando archivo' : 'Exportar ventas (CSV)'}
-          </TicketButton>
+    <div className={s.pagina}>
+      <ListaCabecera
+        titulo="Reportes"
+        subtitulo="Corte de venta por canal y salida de público"
+        accion={
+          orgId && puedeVentas ? (
+            <V4Button variant="primary" disabled={exportando} onClick={() => void exportar()}>
+              <V4Icon name="download-simple" size={18} />
+              <span className={s.etiquetaLarga}>
+                {exportando ? 'Preparando archivo' : 'Exportar ventas (CSV)'}
+              </span>
+              <span className={s.etiquetaCorta}>{exportando ? 'Preparando' : 'CSV'}</span>
+            </V4Button>
+          ) : null
+        }
+      >
+        {puedeVentas ? (
+          <V4Segmented
+            className={s.periodo}
+            label="Periodo"
+            value={periodo}
+            options={[
+              { value: '7d', label: '7 d', ariaLabel: '7 días' },
+              { value: '30d', label: '30 d', ariaLabel: '30 días' },
+              { value: '90d', label: '90 d', ariaLabel: '90 días' },
+            ]}
+            onChange={(next) => setPeriodo(next as Periodo)}
+          />
         ) : null}
-      </header>
-      {exportError ? (
-        <p className={styles.danger} role="alert">
-          {exportError}
+      </ListaCabecera>
+      {errorCsv ? (
+        <p className={s.errorLinea} role="alert">
+          {errorCsv}
         </p>
       ) : null}
 
-      {canSales ? (
-        <Segment
-          label="Periodo"
-          value={period}
-          options={[
-            { value: '7d', label: '7 días' },
-            { value: '30d', label: '30 días' },
-            { value: '90d', label: '90 días' },
-          ]}
-          onChange={(next) => setPeriod(next as typeof period)}
-        />
-      ) : null}
-      {sales ? (
-        <div className={styles.kpis}>
-          <Link href="/dashboard" className={styles.kpi}>
-            <p className={styles.kpiLabel}>Venta de {PERIOD_WORD[period]}</p>
-            <p className={styles.kpiValue}>{pesos(total)}</p>
-          </Link>
-          <Link href="/orders" className={styles.kpi}>
-            <p className={styles.kpiLabel}>Órdenes</p>
-            <p className={styles.kpiValue}>{formatCount(orders)}</p>
-            <p className={styles.kpiNote}>
-              {orders > 0 ? `Promedio ${pesos(total / orders)}` : 'sin órdenes'}
-            </p>
-          </Link>
-          <Link href="/channels" className={styles.kpi}>
-            <p className={styles.kpiLabel}>Canal principal</p>
-            <p className={styles.kpiValue}>{top ? channelLabel(top.channel) : '—'}</p>
-            <p className={styles.kpiNote}>
-              {top && total > 0
-                ? `${Math.round((top.total / total) * 100)}% de la venta`
-                : 'sin ventas todavía'}
-            </p>
-          </Link>
+      {puedeVentas ? (
+        <div className={s.fila}>
+          <V4Card className={s.grande} aria-labelledby="rp-venta">
+            <div className={s.encabezado}>
+              <span className={s.etiqueta} id="rp-venta">
+                Venta · {PERIODO[periodo]}
+              </span>
+              <strong className={s.cifraGrande}>
+                {filas.length || diario ? pesosDeCentavos(venta) : '—'}
+              </strong>
+              {rango ? <span className={s.rango}>{rango} · cada barra es un día</span> : null}
+              {netoTexto ? <span className={s.neto}>{netoTexto}</span> : null}
+            </div>
+            {barras && hayVenta ? (
+              <div className={s.grafica}>
+                <BarrasDia
+                  datos={barras}
+                  etiqueta={etiquetaGrafica}
+                  total={pesosDeCentavos(venta)}
+                />
+              </div>
+            ) : null}
+            {barras && !hayVenta ? (
+              <div className={s.vacio}>
+                <V4State icon="receipt" title={`Sin órdenes cobradas en ${PERIODO[periodo]}`}>
+                  Cuando haya ventas, aquí verás cuánto se vendió cada día.
+                </V4State>
+              </div>
+            ) : null}
+            {!barras && notaGrafica ? (
+              <div className={s.vacio}>
+                <V4State
+                  kind="error"
+                  icon="warning"
+                  title="No pudimos dibujar la venta por día"
+                  action={
+                    <V4Button variant="secondary" onClick={() => setReintento((n) => n + 1)}>
+                      Reintentar
+                    </V4Button>
+                  }
+                >
+                  {notaGrafica} El corte por canal de abajo sigue siendo válido.
+                </V4State>
+              </div>
+            ) : null}
+          </V4Card>
+
+          <div className={s.pila}>
+            <V4Card className={s.cifra}>
+              <span className={s.etiqueta}>Órdenes</span>
+              <strong className={s.cifraMedia}>{cuenta(ordenes)}</strong>
+              <span className={s.pie}>
+                {ordenes > 0 ? `en ${PERIODO[periodo]}` : 'Sin órdenes todavía'}
+              </span>
+              <V4Link as={Link} href="/orders" className={s.ir}>
+                Ver órdenes
+              </V4Link>
+            </V4Card>
+            <V4Card className={s.cifra}>
+              <span className={s.etiqueta}>Canal principal</span>
+              <strong className={s.cifraMedia}>
+                {principal ? channelLabel(principal.channel) : '—'}
+              </strong>
+              <span className={s.pie}>
+                {principal && totalCanales > 0
+                  ? `${porcentaje(principal.total, totalCanales)} de la venta · ${pesosDeCentavos(principal.total)}`
+                  : 'Sin ventas todavía'}
+              </span>
+              {principal && totalCanales > 0 ? (
+                <V4Meter
+                  value={(principal.total / totalCanales) * 100}
+                  label={`${channelLabel(principal.channel)}: ${porcentaje(principal.total, totalCanales)} de la venta`}
+                />
+              ) : null}
+              <V4Link as={Link} href="/channels" className={s.ir}>
+                Ver canales
+              </V4Link>
+            </V4Card>
+          </div>
         </div>
       ) : null}
 
-      <div className={styles.panel}>
-        <div className={styles.panelHead}>
-          <h2 className={styles.panelTitle}>Corte de venta por canal</h2>
-          {salesNote ? <p className={styles.tertiary}>{salesNote}</p> : null}
-        </div>
-        {sales && rows.length === 0 ? (
-          <p className={styles.quiet}>
-            No hubo órdenes cobradas en los últimos {PERIOD_WORD[period]}.
-          </p>
-        ) : null}
-        {rows.length > 0 ? (
-          <div
-            className={styles.tableWrap}
-            data-scroll-x
-            style={{ border: 0, background: 'transparent' }}
-          >
-            <table className={`${styles.table} ${rep.channelTable}`}>
-              <thead>
-                <tr>
-                  <th scope="col">Canal</th>
-                  <th scope="col">Participación</th>
-                  <th scope="col" className={styles.num}>
-                    Órdenes
-                  </th>
-                  <th scope="col" className={styles.num}>
-                    Total
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {(allChannels ? rows : rows.slice(0, channelCap)).map((row) => {
-                  const share = total > 0 ? (row.total / total) * 100 : 0;
-                  return (
-                    <tr key={row.channel}>
-                      <td>
-                        <strong>{channelLabel(row.channel)}</strong>
-                      </td>
-                      <td style={{ minWidth: 160 }}>
-                        <div className={styles.shareCell}>
-                          <div className={styles.bar} style={{ flex: 1, height: 6 }}>
-                            <div
-                              className={styles.barFill}
-                              style={{ width: `${Math.max(share, 1)}%` }}
-                            />
-                          </div>
-                          <span className={styles.shareNum}>{shareLabel(share)}</span>
-                        </div>
-                      </td>
-                      <td className={`${styles.num} ${rep.channelOrders}`}>
-                        {formatCount(row.orders)}
-                        <span className={rep.channelOrdersUnit}>
-                          {row.orders === 1 ? ' orden' : ' órdenes'}
-                        </span>
-                      </td>
-                      <td className={styles.num}>
-                        <strong>{pesos(row.total)}</strong>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {/* Los canales que no caben van juntos en un renglón con su suma: así la tabla siempre cuadra con
-                    el total de arriba (revisión r11: «faltan $15,160 y 8 órdenes»). Tocarlo los abre. */}
-                {!allChannels && rows.length > channelCap
-                  ? (() => {
-                      const rest = rows.slice(channelCap);
-                      const restTotal = rest.reduce((sum, row) => sum + row.total, 0);
-                      const restOrders = rest.reduce((sum, row) => sum + row.orders, 0);
-                      const share = total > 0 ? (restTotal / total) * 100 : 0;
-                      return (
-                        <tr>
-                          <td>
-                            <button
-                              type="button"
-                              className={rep.channelMore}
-                              onClick={() => setAllChannels(true)}
-                            >
-                              Otros {rest.length} {rest.length === 1 ? 'canal' : 'canales'} ›
-                            </button>
-                          </td>
-                          <td style={{ minWidth: 160 }}>
-                            <div className={styles.shareCell}>
-                              <div className={styles.bar} style={{ flex: 1, height: 6 }}>
-                                <div
-                                  className={styles.barFill}
-                                  style={{ width: `${Math.max(share, 1)}%` }}
-                                />
-                              </div>
-                              <span className={styles.shareNum}>{shareLabel(share)}</span>
-                            </div>
-                          </td>
-                          <td className={`${styles.num} ${rep.channelOrders}`}>
-                            {formatCount(restOrders)}
-                            <span className={rep.channelOrdersUnit}>
-                              {restOrders === 1 ? ' orden' : ' órdenes'}
-                            </span>
-                          </td>
-                          <td className={styles.num}>
-                            <strong>{pesos(restTotal)}</strong>
-                          </td>
-                        </tr>
-                      );
-                    })()
-                  : null}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
+      <div className={s.abajo}>
+        <V4Card className={s.tarjeta} aria-labelledby="rp-canales">
+          <header className={`${s.tarjetaCabeza} ${s.cabezaCompacta}`}>
+            <h2 className={s.tarjetaTitulo} id="rp-canales">
+              Corte de venta por canal
+            </h2>
+            {notaVenta ? <p className={s.nota}>{notaVenta}</p> : null}
+          </header>
+          {canales && filas.length === 0 ? (
+            <p className={s.vacioTexto}>
+              No hubo órdenes cobradas en los últimos {PERIODO[periodo]}.
+            </p>
+          ) : null}
+          {filas.length > 0 ? (
+            <div className={s.tabla} role="table" aria-label="Venta por canal">
+              <div className={`${s.fila4} ${s.encabezadoTabla}`} role="row">
+                <span role="columnheader">Canal</span>
+                <span role="columnheader">Participación</span>
+                <span role="columnheader" className={s.der}>
+                  Órdenes
+                </span>
+                <span role="columnheader" className={s.der}>
+                  Total
+                </span>
+              </div>
+              {visibles.map((f) => (
+                <FilaTabla
+                  key={f.channel}
+                  nombre={channelLabel(f.channel)}
+                  dorado={f.channel === 'TAQUILLA'}
+                  total={f.total}
+                  ordenes={f.orders}
+                  base={totalCanales}
+                />
+              ))}
+              {resto.length > 0 ? (
+                <FilaTabla
+                  nombre={
+                    <button
+                      type="button"
+                      className={s.mas}
+                      onClick={() => setTodosLosCanales(true)}
+                    >
+                      Otros {resto.length} {resto.length === 1 ? 'canal' : 'canales'}
+                      <V4Icon name="caret-right" size={14} />
+                    </button>
+                  }
+                  total={restoTotal}
+                  ordenes={restoOrdenes}
+                  base={totalCanales}
+                />
+              ) : null}
+              <FilaTabla
+                nombre="Total"
+                total={totalCanales}
+                ordenes={ordenesCanales}
+                base={totalCanales}
+                esTotal
+              />
+            </div>
+          ) : null}
+        </V4Card>
+
+        <V4Card className={s.tarjeta} aria-labelledby="rp-salida">
+          <header className={s.tarjetaCabeza}>
+            <h2 className={s.tarjetaTitulo} id="rp-salida">
+              Salida de público por recinto
+            </h2>
+            <V4Link as={Link} href="/reports/egress">
+              Ver detalle
+            </V4Link>
+          </header>
+          {notaSalida ? <p className={s.nota}>{notaSalida}</p> : null}
+          {!recintos && !notaSalida ? (
+            <div
+              className={s.cargandoSalida}
+              role="status"
+              aria-label="Calculando salida de público"
+            >
+              <V4Skeleton height={64} radius={14} />
+              <V4Skeleton height={64} radius={14} />
+            </div>
+          ) : null}
+          {recintos && recintos.length === 0 ? (
+            <p className={s.vacioTexto}>Ningún recinto tiene plano con rutas de salida todavía.</p>
+          ) : null}
+          <SalidaDePublico recintos={recintos ?? []} />
+        </V4Card>
       </div>
+    </div>
+  );
+}
 
-      <div className={styles.panel}>
-        <div className={styles.panelHead}>
-          <h2 className={styles.panelTitle}>Salida de público por recinto</h2>
-          <Link href="/reports/egress" className={styles.panelLink}>
-            Ver detalle
-          </Link>
-        </div>
-        {egressNote ? <p className={styles.tertiary}>{egressNote}</p> : null}
-        {!venues && !egressNote ? (
-          <div role="status" aria-label="Calculando salida de público">
-            <div className={styles.skeleton} style={{ height: 56, marginBottom: 8 }} />
-            <div className={styles.skeleton} style={{ height: 56, marginBottom: 8 }} />
-            <div className={styles.skeleton} style={{ height: 56 }} />
-          </div>
-        ) : null}
-        {venues && venues.length === 0 ? (
-          <p className={styles.quiet}>Ningún recinto tiene plano con rutas de salida todavía.</p>
-        ) : null}
-        {sinRutas.length > 0 ? (
-          // Black Ticket dibuja pasillos y escaleras junto con el plano: el aviso dice quién lo resuelve y no manda
-          // al organizador a una pantalla donde no puede hacerlo (revisión r15).
-          <p className={styles.quiet}>
+function FilaTabla({
+  nombre,
+  total,
+  ordenes,
+  base,
+  esTotal,
+  dorado,
+}: {
+  nombre: React.ReactNode;
+  total: number;
+  ordenes: number;
+  base: number;
+  esTotal?: boolean;
+  /** Taquilla lleva la tinta champaña, la misma de su etiqueta en Órdenes. */
+  dorado?: boolean;
+}) {
+  const parte = base > 0 ? (total / base) * 100 : 0;
+  return (
+    <div className={`${s.fila4} ${esTotal ? s.totalFila : ''}`} role="row">
+      <span role="cell" className={s.canal}>
+        {esTotal ? <b>{nombre}</b> : nombre}
+      </span>
+      <span role="cell" className={s.participacion}>
+        {esTotal ? null : (
+          <V4Meter
+            value={Math.max(parte, total > 0 ? 1 : 0)}
+            tone={dorado ? 'gold' : 'ink'}
+            label={`${porcentaje(total, base)} de la venta`}
+          />
+        )}
+        <span className={s.porcentaje}>{esTotal ? '100%' : porcentaje(total, base)}</span>
+      </span>
+      <span role="cell" className={`${s.der} ${s.ordenesCol}`}>
+        {cuenta(ordenes)}
+      </span>
+      <span role="cell" className={`${s.der} ${s.totalCol}`}>
+        {pesosDeCentavos(total)}
+      </span>
+    </div>
+  );
+}
+
+function SalidaDePublico({ recintos }: { recintos: EgressOverviewVenue[] }) {
+  // Los recintos sin pasillos dibujados no tienen nada que calcular: van juntos en un solo aviso.
+  const sinRutas = recintos.filter((v) => v.seatsWithPath === 0 && v.clearanceMinutes == null);
+  const conRutas = recintos.filter((v) => !(v.seatsWithPath === 0 && v.clearanceMinutes == null));
+  return (
+    <>
+      {sinRutas.length > 0 ? (
+        <p className={s.sinRutas}>
+          <span>
             {sinRutas.length === 1
-              ? 'Un recinto aún no tiene'
-              : `${sinRutas.length} recintos aún no tienen`}{' '}
-            pasillos y escaleras en su plano: {sinRutas.map((v) => v.venueName).join(', ')}. Black
-            Ticket los dibuja con el plano; cuando estén, aquí verás su tiempo de salida.
-          </p>
-        ) : null}
-        {conRutas.length > 0 ? (
-          <div
-            className={styles.tableWrap}
-            data-scroll-x
-            style={{ border: 0, background: 'transparent' }}
-          >
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Recinto</th>
-                  <th scope="col" className={styles.num}>
-                    Secciones
-                  </th>
-                  <th scope="col" className={styles.num}>
-                    Butacas con ruta
-                  </th>
-                  <th scope="col" className={styles.num}>
-                    Desalojo
-                  </th>
-                  <th scope="col">Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {conRutas.map((venue) => (
-                  <tr key={venue.venueId}>
-                    <td>
-                      <strong>{venue.venueName}</strong>
-                    </td>
-                    <td className={styles.num}>{formatCount(venue.sections)}</td>
-                    <td className={styles.num}>
-                      {formatCount(venue.seatsWithPath)}
-                      {venue.seatsWithoutPath > 0 ? (
-                        <span className={styles.rowMeta}>
-                          {' '}
-                          · {formatCount(venue.seatsWithoutPath)} sin ruta
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className={styles.num}>
-                      {venue.clearanceMinutes == null
-                        ? '—'
-                        : `${venue.clearanceMinutes.toLocaleString('es-MX', { maximumFractionDigits: 1 })} min`}
-                    </td>
-                    <td>
-                      <span className={EGRESS_CHIP[venue.status] ?? styles.chip}>
-                        {venue.statusReason}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ? '1 recinto aún sin pasillos y escaleras en su plano.'
+              : `${sinRutas.length} recintos aún sin pasillos y escaleras en su plano.`}
+          </span>
+          <V4Link as={Link} href="/venues">
+            Ver recintos
+          </V4Link>
+        </p>
+      ) : null}
+      {conRutas.length > 0 ? (
+        <ul className={s.salidas}>
+          {conRutas.map((v) => {
+            const estado = ESTADO_SALIDA[v.status] ?? ESTADO_SALIDA.empty;
+            const conRuta = v.seatsWithPath;
+            const total = v.seatsWithPath + v.seatsWithoutPath;
+            const cobertura = total > 0 ? (conRuta / total) * 100 : 0;
+            return (
+              <li key={v.venueId} className={s.salida}>
+                <div className={s.salidaNombre}>
+                  <b>{v.venueName}</b>
+                  <span>
+                    {cuenta(v.sections)} {v.sections === 1 ? 'sección' : 'secciones'} ·{' '}
+                    {cuenta(conRuta)} de {cuenta(total)} butacas con ruta
+                  </span>
+                  {v.status !== 'ok' && v.statusReason ? (
+                    <span className={s.razon}>{v.statusReason}</span>
+                  ) : null}
+                  <V4Meter
+                    value={cobertura}
+                    color={
+                      v.status === 'ok'
+                        ? 'var(--v4-ok)'
+                        : v.status === 'critical'
+                          ? 'var(--v4-bad)'
+                          : 'var(--v4-warn)'
+                    }
+                    label={`${v.venueName}: ${Math.round(cobertura)}% de las butacas con ruta de salida`}
+                  />
+                </div>
+                <div className={s.salidaLado}>
+                  <small>Desalojo</small>
+                  <b>{v.clearanceMinutes == null ? '—' : duracion(v.clearanceMinutes)}</b>
+                  <V4Status tone={estado.tono}>{estado.palabra}</V4Status>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+function Esqueleto() {
+  return (
+    <div className={s.pagina} role="status" aria-busy="true" aria-label="Cargando reportes">
+      <ListaCabecera titulo="Reportes" />
+      <div className={s.fila}>
+        <V4Card className={s.grande}>
+          <div className={s.encabezado}>
+            <V4Skeleton width={120} height={14} />
+            <V4Skeleton width={260} height={48} radius={10} />
+            <V4Skeleton width={200} height={14} />
           </div>
-        ) : null}
+          <div className={s.grafica}>
+            <V4Skeleton height={240} radius={14} />
+          </div>
+        </V4Card>
+        <div className={s.pila}>
+          <V4Card className={s.cifra}>
+            <V4Skeleton width={90} height={14} />
+            <V4Skeleton width={120} height={36} radius={10} />
+          </V4Card>
+          <V4Card className={s.cifra}>
+            <V4Skeleton width={110} height={14} />
+            <V4Skeleton width={140} height={36} radius={10} />
+          </V4Card>
+        </div>
       </div>
-    </section>
+      <V4Card className={s.tarjeta}>
+        <V4Skeleton height={220} radius={14} />
+      </V4Card>
+    </div>
   );
 }

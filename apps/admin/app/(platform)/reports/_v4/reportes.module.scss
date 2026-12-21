@@ -1,0 +1,494 @@
+@use '../../_listas/base' as *;
+
+.pagina {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+
+  @include tel {
+    gap: 16px;
+  }
+}
+
+// El botón de exportar dice «Exportar ventas (CSV)» y en el teléfono solo «CSV».
+.etiquetaCorta {
+  display: none;
+}
+
+@include tel {
+  .etiquetaLarga {
+    display: none;
+  }
+
+  .etiquetaCorta {
+    display: inline;
+  }
+}
+
+// En el teléfono el periodo ocupa todo el ancho, tres partes iguales.
+.periodo {
+  @include tel {
+    display: flex;
+    width: 100%;
+
+    > * {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+}
+
+.errorLinea {
+  margin: -8px 0 0;
+  color: var(--v4-bad);
+  font-size: 14px;
+}
+
+// ------------------------------------------------------------------ fila principal
+.fila {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+
+  @include medio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @include tel {
+    gap: 16px;
+  }
+}
+
+.grande {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 26px 18px;
+  min-width: 0;
+
+  @include tel {
+    padding: 18px 16px 14px;
+  }
+}
+
+.encabezado {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.etiqueta {
+  @include etiqueta;
+}
+
+.cifraGrande {
+  @include display(56px, 700, -0.045em);
+  display: block;
+  line-height: 1.02;
+  color: var(--v4-tx);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+
+  @include medio {
+    font-size: 46px;
+  }
+
+  @include tel {
+    font-size: clamp(28px, 8.6vw, 38px);
+  }
+}
+
+.rango {
+  font-size: 14px;
+  color: var(--v4-tx-3);
+}
+
+.neto {
+  font-size: 13.5px;
+  color: var(--v4-tx-3);
+}
+
+.grafica {
+  margin-top: 18px;
+  min-width: 0;
+}
+
+.vacio {
+  margin-top: 12px;
+}
+
+// Las dos cifras de apoyo: una por tarjeta, no tres iguales.
+.pila {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  min-width: 0;
+
+  @include medio {
+    grid-template-rows: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+.cifra {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 22px 24px;
+
+  @include tel {
+    padding: 18px 16px;
+  }
+}
+
+.cifraMedia {
+  @include display(44px, 700, -0.045em);
+  display: block;
+  margin-top: 2px;
+  line-height: 1.05;
+  color: var(--v4-tx);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+
+  @include tel {
+    font-size: 34px;
+  }
+}
+
+.pie {
+  font-size: 14px;
+  color: var(--v4-tx-3);
+}
+
+.ir {
+  margin-top: 10px;
+  align-self: flex-start;
+}
+
+.cifra :global([role='meter']) {
+  margin-top: 12px;
+}
+
+// ------------------------------------------------------------------ tarjetas de tabla
+// Corte por canal (7) y salida de público (5) lado a lado; en laptop chica y teléfono, una debajo de otra.
+.abajo {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px;
+  align-items: start;
+
+  @include medio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @include tel {
+    gap: 16px;
+  }
+}
+
+.tarjeta {
+  padding: 0 0 6px;
+  overflow: hidden;
+}
+
+.tarjetaCabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 22px 26px 14px;
+
+  @include tel {
+    padding: 18px 16px 10px;
+  }
+}
+
+.cabezaCompacta {
+  @include tel {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+}
+
+.tarjetaTitulo {
+  @include display(20px, 700, -0.03em);
+  margin: 0;
+  color: var(--v4-tx);
+
+  @include tel {
+    font-size: 18px;
+  }
+}
+
+.nota {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--v4-tx-3);
+}
+
+.vacioTexto {
+  margin: 0;
+  padding: 4px 26px 22px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--v4-tx-2);
+  max-width: 78ch;
+
+  @include tel {
+    padding: 4px 16px 18px;
+  }
+}
+
+// Corte por canal: cuatro columnas; en el teléfono, nombre y total arriba y la barra debajo.
+.tabla {
+  display: block;
+}
+
+.fila4 {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr) 70px 138px;
+  gap: 18px;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 26px;
+  border-top: 1px solid var(--v4-line);
+
+  @include medio {
+    grid-template-columns: 150px minmax(0, 1fr) 90px 150px;
+    gap: 14px;
+  }
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'canal total'
+      'part part';
+    gap: 8px 12px;
+    padding: 14px 16px;
+    min-height: 0;
+  }
+}
+
+.encabezadoTabla {
+  min-height: 40px;
+  border-top: 1px solid var(--v4-line);
+  @include etiqueta;
+  font-weight: 500;
+
+  @include tel {
+    display: none;
+  }
+}
+
+.der {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.canal {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--v4-tx);
+
+  @include tel {
+    grid-area: canal;
+  }
+}
+
+.participacion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  :global([role='meter']) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  @include tel {
+    grid-area: part;
+  }
+}
+
+.porcentaje {
+  width: 44px;
+  text-align: right;
+  font: 650 14px var(--v4-f-text);
+  color: var(--v4-tx);
+}
+
+.ordenesCol {
+  color: var(--v4-tx-2);
+  font-size: 14.5px;
+
+  @include tel {
+    display: none;
+  }
+}
+
+.totalCol {
+  @include display(17px, 700, -0.025em);
+  color: var(--v4-tx);
+
+  @include tel {
+    grid-area: total;
+  }
+}
+
+.totalFila {
+  background: var(--v4-card-2);
+  min-height: 64px;
+  margin-top: 0;
+  border-radius: 0 0 var(--v4-r-lg) var(--v4-r-lg);
+  margin-bottom: -6px;
+  padding-bottom: 0;
+
+  .participacion {
+    justify-content: flex-end;
+  }
+
+  @include tel {
+    .participacion {
+      display: none;
+    }
+  }
+}
+
+.mas {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  font: 650 15px var(--v4-f-text);
+  color: var(--v4-gold-text);
+  cursor: pointer;
+  @include foco;
+
+  @include tactil {
+    min-height: 44px;
+  }
+}
+
+// ------------------------------------------------------------------ salida de público
+.cargandoSalida {
+  display: grid;
+  gap: 10px;
+  padding: 0 26px 18px;
+
+  @include tel {
+    padding: 0 16px 14px;
+  }
+}
+
+.salidas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.salida {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  align-items: start;
+  gap: 8px 24px;
+  padding: 18px 26px;
+  border-top: 1px solid var(--v4-line);
+
+  @include tel {
+    padding: 14px 16px;
+  }
+}
+
+.salidaNombre {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+
+  b {
+    font-size: 15.5px;
+    font-weight: 650;
+    color: var(--v4-tx);
+  }
+
+  span {
+    font-size: 13px;
+    color: var(--v4-tx-3);
+  }
+
+  :global([role='meter']) {
+    margin-top: 10px;
+  }
+}
+
+.razon {
+  color: var(--v4-tx-2);
+}
+
+.salidaLado {
+  @include tel {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    text-align: left;
+    justify-items: stretch;
+
+    > :last-child {
+      margin: 0 0 0 auto;
+    }
+  }
+
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+
+  small {
+    font-size: 12px;
+    color: var(--v4-tx-3);
+  }
+
+  b {
+    @include display(18px, 700, -0.025em);
+    color: var(--v4-tx);
+    white-space: nowrap;
+  }
+
+  > :last-child {
+    margin-top: 8px;
+  }
+}
+
+// «N recintos aún sin pasillos…»: una línea y el enlace a Recintos.
+.sinRutas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 4px 26px 22px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--v4-tx-2);
+
+  @include tel {
+    padding: 4px 16px 18px;
+  }
+}

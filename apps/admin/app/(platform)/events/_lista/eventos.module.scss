@@ -1,0 +1,698 @@
+@use '../../_listas/base' as *;
+
+// ------------------------------------------------------------------ próximas fechas
+
+.tiraCard {
+  margin: 0 0 8px;
+  padding: 22px 24px 20px;
+
+  @include tel {
+    padding: 18px 16px 16px;
+  }
+}
+
+.tiraCabeza {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 14px;
+
+  h2 {
+    @include display(20px, 700, -0.03em);
+    margin: 0;
+    color: var(--v4-tx);
+  }
+
+  span {
+    font-size: 13.5px;
+    color: var(--v4-tx-3);
+    text-align: right;
+  }
+
+  @include tel {
+    flex-direction: column;
+    gap: 2px;
+
+    span {
+      text-align: left;
+    }
+  }
+}
+
+.tiraScroll {
+  // En pantallas angostas la tira se desliza; las fechas con evento son enlaces y entran por teclado.
+  margin: 0 -8px;
+  padding: 2px 8px 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.tira {
+  display: grid;
+  grid-template-columns: repeat(28, minmax(34px, 1fr)) minmax(84px, 1.8fr);
+  grid-template-rows: auto auto;
+  column-gap: 4px;
+  row-gap: 6px;
+  min-width: 1060px;
+
+  @include tel {
+    min-width: 1180px;
+  }
+}
+
+.mes {
+  font: 650 11px/1 var(--v4-f-text);
+  letter-spacing: 0.08em;
+  color: var(--v4-tx-3);
+  white-space: nowrap;
+  overflow: visible;
+  padding-left: 2px;
+}
+
+.dia {
+  display: flex;
+  scroll-snap-align: start;
+  min-width: 0;
+  border-radius: 12px;
+  color: var(--v4-tx-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.diaEnlace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  width: 100%;
+  min-height: 84px;
+  padding: 6px 0 8px;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+  @include foco;
+
+  b {
+    font: 600 12px/1 var(--v4-f-text);
+  }
+
+  small {
+    font: 700 9.5px/1 var(--v4-f-text);
+    letter-spacing: 0.06em;
+    color: var(--v4-gold-text);
+  }
+}
+
+.finde {
+  background: var(--v4-sunk);
+}
+
+.conEvento {
+  color: var(--v4-tx);
+
+  b {
+    font-weight: 700;
+  }
+
+  &:hover {
+    background: var(--v4-sunk);
+  }
+}
+
+.hoy {
+  background: var(--v4-gold-soft);
+  box-shadow: inset 0 0 0 2px var(--v4-gold-deep);
+  color: var(--v4-tx);
+
+  b {
+    font-weight: 700;
+  }
+}
+
+.anillo {
+  position: relative;
+  display: block;
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--v4-card);
+  box-shadow: 0 0 0 2px hsl(var(--v4-ev-h) 62% 46%);
+}
+
+.anilloArte {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.mas {
+  position: absolute;
+  right: -7px;
+  top: -6px;
+  min-width: 20px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--v4-tx);
+  color: var(--v4-card);
+  font: 700 10.5px/1.2 var(--v4-f-text);
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--v4-card);
+}
+
+.despues {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 84px;
+  padding: 6px;
+  border: 1px dashed var(--v4-line-2);
+  border-radius: 12px;
+  text-align: center;
+
+  b {
+    @include display(22px, 700, -0.03em);
+    color: var(--v4-tx);
+  }
+
+  small {
+    font-size: 12px;
+    line-height: 1.25;
+    color: var(--v4-tx-3);
+  }
+}
+
+// ------------------------------------------------------------------ pestañas, filtros, lista
+
+.pestanas {
+  margin: 20px 0 16px;
+  border-bottom: 1px solid var(--v4-line);
+
+  // Teléfono: las tres pestañas caben en una fila (en 360 se desliza y el borde derecho se desvanece).
+  @include tel {
+    gap: 0;
+    margin-top: 16px;
+
+    a {
+      gap: 6px;
+      padding: 12px 10px 14px;
+      font-size: 14.5px;
+
+      &[aria-current='page']::after {
+        left: 10px;
+        right: 10px;
+      }
+    }
+  }
+
+  @media (max-width: 380px) {
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+}
+
+.tarjeta {
+  overflow: visible;
+  padding: 0;
+}
+
+.filtros {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--v4-line);
+
+  > :global(div) {
+    min-width: 190px;
+  }
+
+  @include medio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    .buscar {
+      grid-column: 1 / -1;
+      order: -1;
+    }
+  }
+
+  @include tel {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 16px;
+
+    > :global(div) {
+      min-width: 0;
+    }
+
+    .buscar {
+      display: none;
+    }
+  }
+}
+
+.buscar {
+  position: relative;
+  display: block;
+  justify-self: end;
+  width: min(320px, 100%);
+
+  :global(svg) {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--v4-tx-3);
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px 0 42px;
+    border: 1px solid var(--v4-line-2);
+    border-radius: var(--v4-r-md);
+    background: var(--v4-card);
+    color: var(--v4-tx);
+    font: 500 16px/1 var(--v4-f-text);
+
+    &::placeholder {
+      color: var(--v4-tx-3);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold-deep);
+      outline-offset: 1px;
+      border-color: transparent;
+    }
+  }
+
+  @include medio {
+    justify-self: stretch;
+    width: 100%;
+  }
+}
+
+// En el teléfono la búsqueda va arriba, a todo el ancho (la tira de filtros se desliza).
+.buscarTel {
+  display: none;
+  padding: 14px 16px 0;
+
+  @include tel {
+    display: block;
+
+    .buscar {
+      display: block;
+      width: 100%;
+    }
+  }
+}
+
+.columnas {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 0 24px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--v4-line);
+  @include etiqueta;
+
+  @include tel {
+    display: none;
+  }
+}
+
+.cuadro {
+  --cols: 156px minmax(220px, 1.5fr) 140px minmax(220px, 1.1fr) 150px 40px;
+
+  @media (max-width: 1500px) {
+    --cols: 132px minmax(160px, 1.4fr) 120px minmax(170px, 1fr) 140px 40px;
+  }
+
+  @include medio {
+    --cols: 112px minmax(140px, 1.4fr) 110px minmax(150px, 1fr) 130px 40px;
+  }
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fila {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  gap: 0 24px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--v4-line);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background: var(--v4-sunk);
+  }
+
+  @include tel {
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'arte titulo estado'
+      'arte lugar lugar'
+      'arte fecha fecha'
+      'arte ocup ocup';
+    align-items: start;
+    gap: 3px 14px;
+    padding: 16px;
+  }
+}
+
+.arte {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--v4-sh-1);
+  background: var(--v4-sunk);
+
+  @include tel {
+    grid-area: arte;
+    width: 84px;
+    aspect-ratio: 3 / 4;
+    border-radius: 14px;
+  }
+}
+
+.nombre {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  @include tel {
+    display: contents;
+  }
+}
+
+.titulo {
+  font-size: 16.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--v4-tx);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  @include foco;
+
+  // Toda la fila abre el evento: el enlace del título se estira sobre ella (el «…» queda por encima).
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  @include tel {
+    grid-area: titulo;
+    font-size: 16px;
+  }
+}
+
+.suites {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: var(--v4-r-xs);
+  background: var(--v4-sunk);
+  font-size: 11.5px;
+  font-weight: 650;
+  vertical-align: 2px;
+  color: var(--v4-tx-2);
+}
+
+.genero {
+  font-size: 14px;
+  color: var(--v4-tx-2);
+  @include truncar;
+
+  @include tel {
+    display: none;
+  }
+}
+
+.lugar {
+  font-size: 13.5px;
+  color: var(--v4-tx-3);
+  @include truncar;
+
+  @include tel {
+    grid-area: lugar;
+  }
+}
+
+.fecha {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  b {
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--v4-tx);
+    white-space: nowrap;
+  }
+
+  span {
+    font-size: 14px;
+    color: var(--v4-tx-3);
+  }
+
+  @include tel {
+    grid-area: fecha;
+    flex-direction: row;
+    gap: 6px;
+    margin-top: 6px;
+    align-items: baseline;
+
+    b {
+      font-size: 14.5px;
+    }
+  }
+}
+
+.fechaHoy {
+  color: var(--v4-gold-text) !important;
+}
+
+.ocup {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+
+  @include tel {
+    grid-area: ocup;
+    margin-top: 8px;
+  }
+}
+
+.ocupTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--v4-tx-3);
+  font-variant-numeric: tabular-nums;
+
+  b {
+    font-weight: 700;
+    color: var(--v4-tx);
+  }
+}
+
+.pct {
+  @include display(16px, 700, -0.02em);
+  color: var(--v4-tx);
+}
+
+.ocupVacia {
+  font-size: 14px;
+  color: var(--v4-tx-4);
+}
+
+.estado {
+  white-space: nowrap;
+
+  @include tel {
+    grid-area: estado;
+    justify-self: end;
+    font-size: 13px;
+  }
+}
+
+.menuRaiz {
+  position: relative;
+  z-index: 2;
+  justify-self: end;
+
+  @include tel {
+    display: none;
+  }
+}
+
+.menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+  box-shadow: var(--v4-sh-3);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--v4-r-sm);
+  color: var(--v4-tx);
+  font: 500 15px/1.2 var(--v4-f-text);
+  text-decoration: none;
+  @include foco;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--v4-sunk);
+  }
+
+  @include tactil {
+    min-height: 48px;
+  }
+}
+
+.pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--v4-line);
+  font-size: 14.5px;
+  color: var(--v4-tx-3);
+
+  @include tel {
+    padding: 14px 16px;
+  }
+}
+
+.paginas {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  a,
+  span.puntos {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 8px;
+    border-radius: var(--v4-r-sm);
+    color: var(--v4-tx-2);
+    font: 650 15px/1 var(--v4-f-text);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+    @include foco;
+  }
+
+  a:hover {
+    background: var(--v4-sunk);
+  }
+
+  .sig {
+    padding: 0 14px;
+    border: 1px solid var(--v4-line-2);
+    color: var(--v4-tx);
+  }
+
+  a[aria-current='page'] {
+    background: var(--v4-tx);
+    color: var(--v4-card);
+  }
+
+  @include tel {
+    .numero,
+    .puntos {
+      display: none !important;
+    }
+  }
+}
+
+.vacio {
+  padding: 36px 20px 40px;
+}
+
+.esqueleto {
+  > div {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr) 120px;
+    align-items: center;
+    gap: 24px;
+    padding: 18px 24px;
+    border-top: 1px solid var(--v4-line);
+  }
+}
+
+// «Calendario» pierde su palabra en el teléfono: queda el ícono con su nombre accesible.
+.etiquetaCal {
+  @include tel {
+    display: none;
+  }
+}
+
+// «Mostrando» sobra en el teléfono: "1–12 de 22 próximos" ya lo dice todo.
+.soloEscritorio {
+  @include tel {
+    display: none;
+  }
+}
+
+// «Crear evento» se acorta a «Crear» en teléfonos muy angostos para que el título no choque con los botones.
+.etiquetaCorta {
+  display: none;
+}
+
+@media (max-width: 380px) {
+  .etiquetaLarga {
+    display: none;
+  }
+
+  .etiquetaCorta {
+    display: inline;
+  }
+}

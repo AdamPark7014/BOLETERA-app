@@ -1,0 +1,14 @@
+// El ancho máximo y el aire lateral de las listas del panel viven aquí, una sola vez.
+.host {
+  display: block;
+  width: 100%;
+}
+
+.root {
+  // El marco ya pone el fondo de la página: la lista no pinta un segundo fondo ni un segundo borde.
+  background: transparent;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  min-width: 0;
+}
