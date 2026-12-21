@@ -65,8 +65,16 @@ struct V4CompraDatos {
 
 struct V4CompraTarjeta: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let datos: V4CompraDatos
     let ancho: CGFloat
+
+    /// Letra grande: la tarjeta pasa a una sola columna y la foto o el cartel se quitan de detrás del texto (que ya ocupa todo el ancho).
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoDeLetra) }
+
+    private var modoDePortada: V4PortadaModo {
+        letraGrande && (datos.portada.modo == .foto || datos.portada.modo == .cartel) ? .sinImagen : datos.portada.modo
+    }
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -90,7 +98,7 @@ struct V4CompraTarjeta: View {
 
     @ViewBuilder
     private var fondoDeFoto: some View {
-        if datos.portada.modo == .foto {
+        if modoDePortada == .foto {
             V4Arte(datos.portada.fuente, glifo: datos.portada.glifo)
                 .frame(width: 252, height: 300)
                 .mask {
@@ -154,10 +162,10 @@ struct V4CompraTarjeta: View {
                     }
                 }
             }
-            .frame(maxWidth: datos.portada.modo == .foto ? ancho * 0.64 : .infinity, alignment: .leading)
+            .frame(maxWidth: modoDePortada == .foto ? ancho * 0.64 : .infinity, alignment: .leading)
             .padding(V4Espacio.s5)
             .frame(maxWidth: .infinity, minHeight: 214, alignment: .topLeading)
-            if datos.portada.modo == .cartel {
+            if modoDePortada == .cartel {
                 V4Arte(datos.portada.fuente, glifo: datos.portada.glifo)
                     .frame(width: 84, height: 112)
                     .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
@@ -168,7 +176,7 @@ struct V4CompraTarjeta: View {
                     .padding(V4Espacio.s5)
                     .frame(maxWidth: .infinity, alignment: .topTrailing)
             }
-            if datos.portada.modo == .foto, let credito = datos.portada.credito {
+            if modoDePortada == .foto, let credito = datos.portada.credito {
                 lineaDeCredito(credito)
                     .padding(.trailing, V4Espacio.s3)
                     .padding(.top, 168)
@@ -231,7 +239,10 @@ struct V4CompraTarjeta: View {
     }
 
     private var celdas: some View {
-        HStack(alignment: .top, spacing: V4Espacio.s5) {
+        let disposicion: AnyLayout = letraGrande
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: V4Espacio.s4))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: V4Espacio.s5))
+        return disposicion {
             celda("Zona", datos.zona)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .layoutPriority(1)
@@ -258,7 +269,10 @@ struct V4CompraTarjeta: View {
     }
 
     private var titular: some View {
-        HStack(alignment: .lastTextBaseline, spacing: V4Espacio.s3) {
+        let disposicion: AnyLayout = letraGrande
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: V4Espacio.s2))
+            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: V4Espacio.s3))
+        return disposicion {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Titular")
                     .font(V4Rol.etiqueta.font)
@@ -280,46 +294,72 @@ struct V4CompraTarjeta: View {
 
 /// «Folio · BT-0227-48213» con su botón de copiar (para hablar con soporte).
 struct V4CompraFolio: View {
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @State private var copiado = false
     let folio: String
 
     var body: some View {
-        HStack(spacing: V4Espacio.s3) {
-            Text("Folio")
-                .font(V4Rol.etiqueta.font)
-                .foregroundStyle(Color.white.opacity(0.62))
-            Spacer(minLength: V4Espacio.s2)
-            Text(folio)
-                .font(Font.custom(V4Fuente.mono, size: 16, relativeTo: .body))
-                .foregroundStyle(Color.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .textSelection(.enabled)
-            Button {
-                UIPasteboard.general.string = folio
-                copiado = true
-                Haptica.toque(.light)
-            } label: {
-                Group {
-                    if copiado {
-                        V4Glifo("check", .negrita, tam: 18)
-                    } else {
-                        V4Glifo("copy", .relleno, tam: 18)
-                    }
+        if Adaptable.esLetraGrande(tamanoDeLetra) {
+            // Letra grande: el folio ocupa su renglón y el botón de copiar se queda al lado de la etiqueta.
+            VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                HStack(spacing: V4Espacio.s3) {
+                    Text("Folio")
+                        .font(V4Rol.etiqueta.font)
+                        .foregroundStyle(Color.white.opacity(0.62))
+                    Spacer(minLength: V4Espacio.s2)
+                    botonCopiar
                 }
-                .foregroundStyle(copiado ? V4Oro.c200 : Color.white.opacity(0.72))
-                .frame(width: V4Espacio.toqueMinimo, height: V4Espacio.toqueMinimo)
-                .contentShape(Rectangle())
+                textoDelFolio
             }
-            .buttonStyle(V4EstiloPulsado(hundimiento: 0.92))
-            .accessibilityLabel(copiado ? "Folio copiado" : "Copiar el folio")
-            .accessibilityIdentifier("checkout.copiar-folio")
+            .task(id: copiado) { await apagarElAviso() }
+        } else {
+            HStack(spacing: V4Espacio.s3) {
+                Text("Folio")
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(Color.white.opacity(0.62))
+                Spacer(minLength: V4Espacio.s2)
+                textoDelFolio
+                botonCopiar
+            }
+            .task(id: copiado) { await apagarElAviso() }
         }
-        .task(id: copiado) {
-            guard copiado else { return }
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            copiado = false
+    }
+
+    private var textoDelFolio: some View {
+        Text(folio)
+            .font(Font.custom(V4Fuente.mono, size: 16, relativeTo: .body))
+            .foregroundStyle(Color.white)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .textSelection(.enabled)
+    }
+
+    private func apagarElAviso() async {
+        guard copiado else { return }
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        copiado = false
+    }
+
+    private var botonCopiar: some View {
+        Button {
+            UIPasteboard.general.string = folio
+            copiado = true
+            Haptica.toque(.light)
+        } label: {
+            Group {
+                if copiado {
+                    V4Glifo("check", .negrita, tam: 18)
+                } else {
+                    V4Glifo("copy", .relleno, tam: 18)
+                }
+            }
+            .foregroundStyle(copiado ? V4Oro.c200 : Color.white.opacity(0.72))
+            .frame(width: V4Espacio.toqueMinimo, height: V4Espacio.toqueMinimo)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.92))
+        .accessibilityLabel(copiado ? "Folio copiado" : "Copiar el folio")
+        .accessibilityIdentifier("checkout.copiar-folio")
     }
 }
 
@@ -329,12 +369,17 @@ struct V4CompraFolio: View {
 struct V4CompraEncabezado: View {
     @Environment(\.piel) private var piel
     @Environment(\.v4Tinte) private var tinte
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var visible = false
 
     var body: some View {
         let c: V4Colores = piel.v4
-        HStack(alignment: .center, spacing: V4Espacio.s4) {
+        // Letra grande: el sello va arriba y el texto debajo, a todo el ancho.
+        let disposicion: AnyLayout = Adaptable.esLetraGrande(tamanoDeLetra)
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: V4Espacio.s3))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: V4Espacio.s4))
+        disposicion {
             ZStack {
                 Circle().fill(LinearGradient(colors: [tinte.ev, tinte.evDeepAlto], startPoint: .top, endPoint: .bottom))
                 Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)

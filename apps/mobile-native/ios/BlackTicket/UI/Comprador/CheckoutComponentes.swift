@@ -696,9 +696,9 @@ struct CheckoutPagado: View {
     let modelo: CheckoutModelo
     let alTerminar: () -> Void
 
-    /// La compra terminada v4 (teléfono vertical, letra normal): el boleto como protagonista.
+    /// La compra terminada v4 (teléfono vertical): el boleto como protagonista; con letra grande la tarjeta pasa a una columna.
     private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamano)
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact
     }
 
     var body: some View {
