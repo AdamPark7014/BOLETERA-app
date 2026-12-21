@@ -278,10 +278,10 @@ class TaquillaViewModel(
 
     var consulta by mutableStateOf("")
     var ordenes by mutableStateOf<CargaPersonal<List<PosOrden>>?>(null)
+        private set
 
     /** La lista es lo que falta por entregar (consulta vacía), no el resultado de una búsqueda. */
     var verPorEntregar by mutableStateOf(false)
-        private set
         private set
     var ordenPorEntregar by mutableStateOf<PosOrden?>(null)
         private set
