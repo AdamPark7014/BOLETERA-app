@@ -1,4 +1,4 @@
-import { Archivo, Pinyon_Script, Roboto, Roboto_Mono } from 'next/font/google';
+import { Archivo, Geist, Geist_Mono, Pinyon_Script, Roboto, Roboto_Mono } from 'next/font/google';
 
 // Tipografía Black Ticket (maqueta 14-11-2026): Roboto para texto, Archivo
 // condensado para titulares y cifras, Pinyon Script para el «Black» del logo.
@@ -30,6 +30,20 @@ const mono = Roboto_Mono({
   display: 'swap',
 });
 
-export const blackTicketFontVars = [roboto, archivo, script, mono]
+// Sistema v4/v5 (21-12-2026): Geist para texto y Geist Mono para folios y teclas. Archivo (arriba, con eje de ancho)
+// sirve a los títulos y cifras a font-stretch 112 %. Solo las lee la venta rediseñada (`V4Root`).
+const geist = Geist({
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-geist',
+  display: 'swap',
+});
+
+const geistMono = Geist_Mono({
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-geist-mono',
+  display: 'swap',
+});
+
+export const blackTicketFontVars = [roboto, archivo, script, mono, geist, geistMono]
   .map((font) => font.variable)
   .join(' ');

@@ -2,6 +2,7 @@
 
 import { friendlyError } from '@/lib/errors';
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -22,25 +23,14 @@ import {
   buildEgressPathOverlays,
 } from '@boletera/venue-engine';
 import { loadSeatStatuses, subscribeInventory } from '@/lib/inventory';
-import { formatNumber } from '@boletera/ui';
+import { formatNumber, formatTicketAmount } from '@boletera/ui';
+import { ESCALONES, escalonesPorOferta, resumirSeleccion } from './v5/venta-helpers';
+import { Glifo } from './v5/Glifos';
 import styles from './PosSeatMap.module.scss';
 
 type HeatMode = 'off' | 'price' | 'view';
 
-/** Un tono por escalón de precio, del más caro al más barato (los mismos de la tienda). */
-const PRICE_TIERS = [
-  '#E58A9A',
-  '#B79BE8',
-  '#73ABE3',
-  '#5CC3AE',
-  '#A6CB78',
-  '#E0B07A',
-  '#9FB0C2',
-  '#D08FC6',
-];
-/** Lugar ocupado: gris apagado. El color queda solo para lo que se puede vender. */
-const TAKEN = '#3A3A40';
-const MIN_SCALE = 0.2;
+const MIN_SCALE = 0.1;
 const MAX_SCALE = 9;
 
 /** Sólo AVAILABLE se puede vender. Todo lo demás (SOLD, USED, TRANSFERRED,
@@ -57,10 +47,148 @@ export type PosMapData = {
     slug?: string;
     zone?: string;
     color?: string;
-    seats?: { id: string; label?: string; x: number; y: number; rotation?: number }[];
+    seats?: {
+      id: string;
+      label?: string;
+      row?: string;
+      x: number;
+      y: number;
+      rotation?: number;
+    }[];
   }[];
   viewport?: { minX?: number; minY?: number; width?: number; height?: number };
 };
+
+type OfferRef = { id: string; zone: string; name?: string; basePrice: string | number };
+
+type SeatView = {
+  id: string;
+  index: number;
+  x: number;
+  y: number;
+  rotation: number;
+  label: string;
+  row?: string;
+  levelId?: string;
+  blocked: boolean;
+  sectionId: string;
+  sectionName: string;
+  price?: number;
+  offerId?: string;
+  tier: number;
+  transform: string;
+};
+
+/** Clase de la butaca según su estado; precalculadas para no armar cadenas 5 000 veces por render. */
+const CLS = {
+  free: Array.from({ length: ESCALONES }, (_, i) => `${styles.seat} ${styles[`t${i}`]}`),
+  dim: Array.from(
+    { length: ESCALONES },
+    (_, i) => `${styles.seat} ${styles[`t${i}`]} ${styles.dim}`
+  ),
+  off: `${styles.seat} ${styles.off}`,
+  held: `${styles.seat} ${styles.held}`,
+  sel: `${styles.seat} ${styles.sel}`,
+  heat: `${styles.seat} ${styles.heat}`,
+  blocked: `${styles.seat} ${styles.blocked}`,
+} as const;
+
+/**
+ * Capa de butacas. Es lo único caro del plano (hasta 6 000 rectángulos) y NO depende del zoom ni del arrastre:
+ * va en `memo`, así mover o acercar el plano no vuelve a pintar ninguna butaca (solo cambia el `transform` del grupo).
+ */
+const SeatsLayer = memo(function SeatsLayer({
+  seats,
+  statusBySeat,
+  selectedSet,
+  statusReady,
+  focusSet,
+  heatMode,
+  priceRange,
+  priceCap,
+  sightlineBySeat,
+  levelFilter,
+}: {
+  seats: SeatView[];
+  statusBySeat: Record<string, string>;
+  selectedSet: Set<string>;
+  statusReady: boolean;
+  focusSet: Set<string> | null;
+  heatMode: HeatMode;
+  priceRange: { min: number; max: number };
+  priceCap: number | null;
+  sightlineBySeat: Map<string, number> | null;
+  levelFilter: string;
+}) {
+  return (
+    <g>
+      {seats.map((s) => {
+        if (levelFilter !== 'ALL' && (s.levelId ?? '') !== levelFilter) return null;
+        const st = statusBySeat[s.id];
+        const picked = selectedSet.has(s.id);
+        const price = typeof s.price === 'number' ? s.price : 0;
+        const overBudget = priceCap != null && price > priceCap;
+        const sellable = isSellable(st);
+        const disabled = !statusReady || !sellable || st === 'held' || s.blocked || overBudget;
+        let cls: string;
+        let fill: string | undefined;
+        if (picked) cls = CLS.sel;
+        else if (s.blocked) cls = CLS.blocked;
+        else if (st === 'held') cls = CLS.held;
+        else if (!sellable) cls = CLS.off;
+        else if (heatMode === 'price' && price > 0 && priceRange.max > 0) {
+          cls = CLS.heat;
+          fill = priceHeatColor(price, priceRange.min, priceRange.max);
+        } else if (heatMode === 'view' && sightlineBySeat?.get(s.id) != null) {
+          cls = CLS.heat;
+          fill = sightlineHeatColor(sightlineBySeat.get(s.id)!);
+        } else {
+          const dimmed = focusSet != null && !(s.offerId && focusSet.has(s.offerId));
+          cls = dimmed ? CLS.dim[s.tier]! : CLS.free[s.tier]!;
+        }
+        return (
+          <rect
+            key={s.id}
+            data-i={s.index}
+            className={overBudget ? `${cls} ${styles.dim}` : cls}
+            style={fill ? { fill } : undefined}
+            transform={s.transform}
+            x={-7}
+            y={-6}
+            width={14}
+            height={12}
+            rx={2.4}
+            tabIndex={disabled ? -1 : 0}
+            role="button"
+            aria-label={s.label}
+            aria-pressed={picked}
+            aria-disabled={disabled}
+          />
+        );
+      })}
+    </g>
+  );
+});
+
+/** Globo champaña sobre lo elegido («F · 11–12»). Se contra-escala para leerse igual con cualquier zoom. */
+function Globo({ x, y, texto, scale }: { x: number; y: number; texto: string; scale: number }) {
+  const w = Math.max(54, texto.length * 6.4 + 22);
+  return (
+    <g
+      className={styles.call}
+      transform={`translate(${x} ${y}) scale(${1 / Math.max(scale, 0.35)})`}
+      pointerEvents="none"
+    >
+      <path
+        d={`M${-w / 2 + 6},-30 h${w - 12} a6,6 0 0 1 6,6 v13 a6,6 0 0 1 -6,6 h${-(w / 2 - 12)} l-6,6 l-6,-6 h${-(w / 2 - 12)} a6,6 0 0 1 -6,-6 v-13 a6,6 0 0 1 6,-6 z`}
+        className={styles.callBg}
+      />
+      <text x={0} y={-15.5} textAnchor="middle" className={styles.callTx}>
+        {texto}
+      </text>
+    </g>
+  );
+}
 
 export function PosSeatMap({
   eventId,
@@ -68,16 +196,24 @@ export function PosSeatMap({
   selected,
   onToggle,
   offers = [],
+  focusOfferIds = null,
+  focusKey = '',
 }: {
   eventId: string;
   mapData: PosMapData | null;
   selected: string[];
   /** `offerId` es la oferta de la sección del asiento (si se pudo resolver). */
   onToggle: (seatId: string, offerId?: string) => void;
-  offers?: { id: string; zone: string; name?: string; basePrice: string | number }[];
+  offers?: OfferRef[];
+  /**
+   * Secciones de la zona elegida en los chips de la sala: el plano se acerca a ellas y atenúa el resto. `null` = todo.
+   * `focusKey` cambia cada vez que se elige (o se suelta) una zona, para volver a encuadrar aunque sea la misma.
+   */
+  focusOfferIds?: string[] | null;
+  focusKey?: string;
 }) {
   const [statusBySeat, setStatusBySeat] = useState<Record<string, string>>({});
-  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
   const [live, setLive] = useState(false);
   const [connError, setConnError] = useState<string | null>(null);
   /** Hasta que llega el primer barrido no se sabe qué lugares están vendidos: no se deja elegir ninguno. */
@@ -90,6 +226,7 @@ export function PosSeatMap({
   const [scale, setScale] = useState(1);
   const [tx, setTx] = useState(0);
   const [ty, setTy] = useState(0);
+  const [animar, setAnimar] = useState(false);
   const [big, setBig] = useState(false);
   const [view3d, setView3d] = useState(false);
   const [Viewer3D, setViewer3D] = useState<ComponentType<Venue3DViewerProps> | null>(null);
@@ -98,40 +235,51 @@ export function PosSeatMap({
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(
     null
   );
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<number | null>(null);
   const justDragged = useRef(false);
+  const lastFocusKey = useRef<string | null>(null);
 
   const map = useMemo(() => normalizeSeatMap(mapData ?? { sections: [] }), [mapData]);
   const scene = useMemo(() => resolveGeometry(map), [map]);
   const projected = useMemo(() => projectTo2D(scene), [scene]);
   const bounds = useMemo(() => projected.bounds, [projected.bounds]);
-  const tones = useMemo(() => {
-    const prices = [...new Set(offers.map((o) => Number(o.basePrice) || 0))].sort((a, b) => b - a);
-    const byOffer = new Map<string, string>();
-    offers.forEach((o, i) => {
-      const tier = prices.length > 1 ? prices.indexOf(Number(o.basePrice) || 0) : i;
-      byOffer.set(o.id, PRICE_TIERS[tier % PRICE_TIERS.length]);
-    });
-    return byOffer;
-  }, [offers]);
+  const tiers = useMemo(() => escalonesPorOferta(offers), [offers]);
 
-  const seats = useMemo(() => {
-    return projected.seats.map((s) => {
-      const section = map.sections.find((sec) => sec.id === s.sectionId);
-      const offer =
-        offers.find(
-          (o) =>
-            o.zone.toLowerCase() === (section?.slug ?? '').toLowerCase() ||
-            o.zone.toLowerCase() === (section?.name ?? '').toLowerCase()
-        ) ?? null;
+  const seats = useMemo<SeatView[]>(() => {
+    const bySection = new Map(map.sections.map((sec) => [sec.id, sec]));
+    const offerBySection = new Map<string, OfferRef | null>();
+    return projected.seats.map((s, index) => {
+      const section = bySection.get(s.sectionId);
+      let offer = offerBySection.get(s.sectionId);
+      if (offer === undefined) {
+        offer =
+          offers.find(
+            (o) =>
+              o.zone.toLowerCase() === (section?.slug ?? '').toLowerCase() ||
+              o.zone.toLowerCase() === (section?.name ?? '').toLowerCase()
+          ) ?? null;
+        offerBySection.set(s.sectionId, offer);
+      }
       return {
-        ...s,
+        id: s.id,
+        index,
+        x: s.x,
+        y: s.y,
+        rotation: s.rotation ?? 0,
+        label: s.label,
+        row: s.row,
+        levelId: s.levelId,
+        blocked: Boolean(s.visibility?.blocked),
+        sectionId: s.sectionId,
         sectionName: section?.name ?? s.sectionId,
-        sectionColor: (offer && tones.get(offer.id)) || s.color || section?.color || '#73ABE3',
         price: offer ? Number(offer.basePrice) : undefined,
         offerId: offer?.id,
+        tier: offer ? (tiers.get(offer.id) ?? 3) : 4,
+        transform: `translate(${s.x} ${s.y}) rotate(${s.rotation ?? 0})`,
       };
     });
-  }, [projected.seats, map.sections, offers, tones]);
+  }, [projected.seats, map.sections, offers, tiers]);
 
   const levels = useMemo(() => {
     const list = [...(map.venue?.levels ?? [])];
@@ -145,11 +293,15 @@ export function PosSeatMap({
   }, [seats, levelFilter]);
 
   const priceRange = useMemo(() => {
-    const prices = visibleSeats
-      .map((s) => s.price)
-      .filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0);
-    if (!prices.length) return { min: 0, max: 0 };
-    return { min: Math.min(...prices), max: Math.max(...prices) };
+    let min = Infinity;
+    let max = 0;
+    for (const s of visibleSeats) {
+      if (typeof s.price === 'number' && Number.isFinite(s.price) && s.price > 0) {
+        if (s.price < min) min = s.price;
+        if (s.price > max) max = s.price;
+      }
+    }
+    return max > 0 ? { min, max } : { min: 0, max: 0 };
   }, [visibleSeats]);
 
   useEffect(() => {
@@ -175,14 +327,17 @@ export function PosSeatMap({
     });
   }, [showEgress, scene, levelFilter]);
 
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const seatById = useMemo(() => new Map(seats.map((s) => [s.id, s])), [seats]);
+
   const highlightEgressSectionId = useMemo(() => {
     if (!egressOverlay?.paths.length) return null;
     if (selected.length) {
-      const seat = seats.find((s) => s.id === selected[0]);
+      const seat = seatById.get(selected[0]!);
       if (seat?.sectionId) return seat.sectionId;
     }
     return egressOverlay.paths[0]?.sectionId ?? null;
-  }, [egressOverlay, selected, seats]);
+  }, [egressOverlay, selected, seatById]);
 
   const counts = useMemo(() => {
     let available = 0;
@@ -197,46 +352,81 @@ export function PosSeatMap({
     return { available, held, sold, total: visibleSeats.length };
   }, [visibleSeats, statusBySeat]);
 
-  /** Encuadra lo que se ve (el nivel elegido o todo) al tamaño del recuadro. */
-  const fit = useCallback(() => {
-    const el = viewportRef.current;
-    if (!el || !visibleSeats.length) return;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const s of visibleSeats) {
-      if (s.x < minX) minX = s.x;
-      if (s.x > maxX) maxX = s.x;
-      if (s.y < minY) minY = s.y;
-      if (s.y > maxY) maxY = s.y;
-    }
-    const w = Math.max(maxX - minX + 28, 40);
-    const h = Math.max(maxY - minY + 60, 40);
-    const vw = el.clientWidth - 24;
-    const vh = el.clientHeight - 56;
-    if (vw <= 0 || vh <= 0) return;
-    const next = Math.min(vw / w, vh / h, 4);
-    setScale(next);
-    setTx(el.clientWidth / 2 - ((minX + maxX) / 2) * next);
-    setTy(36 + vh / 2 - ((minY + maxY) / 2 - 8) * next);
-  }, [visibleSeats]);
+  const focusSet = useMemo(
+    () => (focusOfferIds && focusOfferIds.length ? new Set(focusOfferIds) : null),
+    [focusOfferIds]
+  );
 
+  /** Encuadra butacas (las de la zona elegida, o todo el recinto con su escenario) al recuadro. */
+  const fit = useCallback(
+    (only?: Set<string> | null, animate = false) => {
+      const el = viewportRef.current;
+      if (!el || !visibleSeats.length) return;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      const use = only
+        ? visibleSeats.filter((s) => s.offerId && only.has(s.offerId))
+        : visibleSeats;
+      const list = use.length ? use : visibleSeats;
+      for (const s of list) {
+        if (s.x < minX) minX = s.x;
+        if (s.x > maxX) maxX = s.x;
+        if (s.y < minY) minY = s.y;
+        if (s.y > maxY) maxY = s.y;
+      }
+      if (!only && projected.stage) {
+        const st = projected.stage;
+        minX = Math.min(minX, st.x);
+        maxX = Math.max(maxX, st.x + (st.width ?? 0));
+        minY = Math.min(minY, st.y + (st.depth ?? 0) - 90);
+      }
+      const pad = only ? 26 : 22;
+      const w = Math.max(maxX - minX + pad * 2, 40);
+      const h = Math.max(maxY - minY + pad * 2, 40);
+      const vw = el.clientWidth;
+      const vh = el.clientHeight;
+      if (vw <= 0 || vh <= 0) return;
+      const next = Math.min(vw / w, vh / h, only ? 5 : 4);
+      setAnimar(animate);
+      setScale(next);
+      setTx(vw / 2 - ((minX + maxX) / 2) * next);
+      setTy(vh / 2 - ((minY + maxY) / 2) * next);
+    },
+    [visibleSeats, projected.stage]
+  );
+
+  // Encuadre inicial y al cambiar de tamaño; con una zona elegida se queda en ella.
+  const focusRef = useRef(focusSet);
+  focusRef.current = focusSet;
   useEffect(() => {
     if (view3d) return undefined;
-    fit();
+    fit(focusRef.current, false);
     const el = viewportRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(() => fit());
+    const ro = new ResizeObserver(() => fit(focusRef.current, false));
     ro.observe(el);
     return () => ro.disconnect();
   }, [fit, big, view3d]);
+
+  // Al elegir (o soltar) una zona en los chips, el plano se acerca con calma a esa zona.
+  useEffect(() => {
+    if (lastFocusKey.current === null) {
+      lastFocusKey.current = focusKey;
+      return;
+    }
+    if (lastFocusKey.current === focusKey) return;
+    lastFocusKey.current = focusKey;
+    if (!view3d) fit(focusSet, true);
+  }, [focusKey, focusSet, fit, view3d]);
 
   function zoomBy(factor: number, cx?: number, cy?: number) {
     const el = viewportRef.current;
     if (!el) return;
     const px = cx ?? el.clientWidth / 2;
     const py = cy ?? el.clientHeight / 2;
+    setAnimar(false);
     setScale((cur) => {
       const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, cur * factor));
       const k = next / cur;
@@ -261,23 +451,71 @@ export function PosSeatMap({
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      pinch.current = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      drag.current = null;
+      return;
+    }
     drag.current = { x: e.clientX, y: e.clientY, tx, ty, moved: false };
   }
   function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    if (pointers.current.has(e.pointerId)) {
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    // Dos dedos: acercar y alejar (teléfono y tableta).
+    if (pointers.current.size === 2 && pinch.current) {
+      const [a, b] = [...pointers.current.values()];
+      const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      const el = viewportRef.current;
+      if (el && dist > 0) {
+        const r = el.getBoundingClientRect();
+        zoomBy(dist / pinch.current, (a!.x + b!.x) / 2 - r.left, (a!.y + b!.y) / 2 - r.top);
+        pinch.current = dist;
+        justDragged.current = true;
+      }
+      return;
+    }
     const d = drag.current;
-    if (!d) return;
+    if (!d) {
+      // Sin arrastre: la etiqueta de la butaca bajo el cursor.
+      const target = (e.target as Element | null)?.closest?.('[data-i]');
+      const seat = target ? seats[Number(target.getAttribute('data-i'))] : undefined;
+      const el = viewportRef.current;
+      if (seat && el) {
+        const r = el.getBoundingClientRect();
+        setTip({
+          text: seatTip(seat, statusBySeat[seat.id]),
+          x: e.clientX - r.left,
+          y: e.clientY - r.top,
+        });
+      } else setTip((t) => (t ? null : t));
+      return;
+    }
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!d.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
     d.moved = true;
+    setAnimar(false);
+    setTip(null);
     setTx(d.tx + dx);
     setTy(d.ty + dy);
   }
-  function onPointerUp() {
+  function onPointerUp(e: ReactPointerEvent<HTMLDivElement>) {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size < 2) pinch.current = null;
     // Si hubo arrastre, el clic que sigue no debe elegir el asiento que quedó debajo.
-    justDragged.current = Boolean(drag.current?.moved);
+    justDragged.current = justDragged.current || Boolean(drag.current?.moved);
     drag.current = null;
     if (justDragged.current) setTimeout(() => (justDragged.current = false), 0);
+  }
+
+  function seatTip(seat: SeatView, st: string | undefined): string {
+    const estado = st === 'held' ? 'Apartado' : isSellable(st) ? 'Libre' : 'Ocupado';
+    const precio =
+      seat.price != null && isSellable(st) ? ` · ${formatTicketAmount(seat.price)}` : '';
+    return `${seat.sectionName} · ${seat.label} · ${estado}${precio}`;
   }
 
   useEffect(() => {
@@ -317,15 +555,13 @@ export function PosSeatMap({
     window.addEventListener('resize', read);
     return () => window.removeEventListener('resize', read);
   }, []);
-  // La vista 3D trae sus propias dos filas de botones encima del lienzo: se descuentan para que quepa entera.
-  const viewerHeight = big ? Math.max(420, winH - 270) : Math.max(320, Math.min(900, winH - 430));
+  const viewerHeight = big ? Math.max(420, winH - 150) : Math.max(320, Math.min(900, winH - 430));
 
   const seats3d = useMemo(() => {
     if (!view3d) return [];
     const flat = map.sections.flatMap((sec) => sec.seats.map((seat) => ({ seat, sec })));
-    const byId = new Map(seats.map((s) => [s.id, s]));
     return flat.map(({ seat, sec }) => {
-      const mine = byId.get(seat.id);
+      const mine = seatById.get(seat.id);
       const st = statusBySeat[seat.id];
       return {
         id: seat.id,
@@ -342,7 +578,7 @@ export function PosSeatMap({
         visibility: seat.visibility,
         metadata: seat.metadata,
         section: sec.name,
-        color: mine?.sectionColor ?? sec.color ?? '#73ABE3',
+        color: sec.color ?? '#73ABE3',
         price: mine?.price,
         levelId: seat.levelId ?? sec.levelId,
         status: seat.visibility?.blocked
@@ -354,7 +590,7 @@ export function PosSeatMap({
               : ('sold' as const),
       };
     });
-  }, [view3d, map.sections, seats, statusBySeat]);
+  }, [view3d, map.sections, seatById, statusBySeat]);
 
   /**
    * Estado por butaca contra el contrato nuevo.
@@ -416,42 +652,186 @@ export function PosSeatMap({
     };
   }, [eventId, sweepTry]);
 
-  function seatFill(seatId: string, color: string) {
-    const st = statusBySeat[seatId];
-    if (selected.includes(seatId)) return '#FFFFFF';
-    if (st === 'held') return '#1B1B1E';
-    if (!isSellable(st)) return TAKEN;
-    return color;
+  function toggleSeat(i: number) {
+    const s = seats[i];
+    if (!s) return;
+    const st = statusBySeat[s.id];
+    const price = typeof s.price === 'number' ? s.price : 0;
+    const overBudget = priceCap != null && price > priceCap;
+    if (!statusReady || !isSellable(st) || st === 'held' || s.blocked || overBudget) return;
+    onToggle(s.id, s.offerId);
   }
 
-  function onKeyDown(
-    e: KeyboardEvent,
-    seatId: string,
-    disabled: boolean,
-    offerId: string | undefined
-  ) {
-    if (disabled) return;
+  function onSeatClick(e: React.MouseEvent<SVGGElement>) {
+    if (justDragged.current) return;
+    const el = (e.target as Element).closest('[data-i]');
+    if (el) toggleSeat(Number(el.getAttribute('data-i')));
+  }
+
+  function onSeatKeyDown(e: KeyboardEvent<SVGGElement>) {
+    const el = (e.target as Element).closest('[data-i]');
+    if (!el) return;
+    const i = Number(el.getAttribute('data-i'));
+    const s = seats[i];
+    if (!s) return;
     // Enter sobre un asiento YA elegido no lo suelta: sigue hasta el atajo
     // global «Enter → Cobrar». Antes, clic en el asiento (queda con el foco) y
     // Enter para cobrar lo deseleccionaba y dejaba el cobro en $0.00.
     // Espacio alterna siempre; Enter sólo elige.
-    if (e.key === 'Enter' && selected.includes(seatId)) return;
+    if (e.key === 'Enter' && selectedSet.has(s.id)) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       // Que el atajo global no procese la misma tecla además del asiento.
       e.stopPropagation();
-      onToggle(seatId, offerId);
+      toggleSeat(i);
     }
   }
 
-  if (!seats.length) {
-    return <p className={styles.empty}>Sin mapa — usa venta por zona.</p>;
+  function onSeatFocus(e: React.FocusEvent<SVGGElement>) {
+    // Solo con teclado: el foco que deja un clic no debe dejar la etiqueta pegada abajo.
+    if (!(e.target as Element).matches?.(':focus-visible')) return;
+    const el = (e.target as Element).closest?.('[data-i]');
+    const seat = el ? seats[Number(el.getAttribute('data-i'))] : undefined;
+    if (seat) setTip({ text: seatTip(seat, statusBySeat[seat.id]), x: -1, y: -1 });
   }
 
-  const focused = seats.find((s) => s.id === focusedId);
+  // Letras de fila: la primera butaca de cada fila de cada sección, apenas hacia afuera.
+  const rowLabels = useMemo(() => {
+    const first = new Map<string, { seat: SeatView; n: number }>();
+    for (const s of seats) {
+      if (!s.row) continue;
+      const m = /(\d+)\D*$/.exec(s.label);
+      const n = m ? parseInt(m[1]!, 10) : Number.MAX_SAFE_INTEGER;
+      const key = `${s.sectionId}|${s.row}`;
+      const cur = first.get(key);
+      if (!cur || n < cur.n) first.set(key, { seat: s, n });
+    }
+    return [...first.values()].map(({ seat }) => {
+      const r = (seat.rotation * Math.PI) / 180;
+      return {
+        key: `${seat.sectionId}|${seat.row}`,
+        row: seat.row!,
+        levelId: seat.levelId,
+        x: seat.x - 13 * Math.cos(r),
+        y: seat.y - 13 * Math.sin(r),
+      };
+    });
+  }, [seats]);
+  // «sección|fila» de lo elegido: solo esas letras se destacan (una «B» suelta de otra sección sería ruido).
+  const selectedRows = useMemo(() => {
+    const out = new Set<string>();
+    for (const id of selected) {
+      const s = seatById.get(id);
+      if (s?.row) out.add(`${s.sectionId}|${s.row}`);
+    }
+    return out;
+  }, [selected, seatById]);
+
+  // Halo champaña: un contorno por fila de lo elegido (como la maqueta) y un globo con «F · 11–12».
+  const halos = useMemo(() => {
+    const groups = new Map<string, SeatView[]>();
+    for (const id of selected) {
+      const s = seatById.get(id);
+      if (!s) continue;
+      const key = `${s.sectionId}|${s.row ?? ''}`;
+      groups.set(key, [...(groups.get(key) ?? []), s]);
+    }
+    const rects = [...groups.entries()].map(([key, list]) => {
+      const a = list.reduce((m, s) => (s.x < m.x ? s : m), list[0]!);
+      const b = list.reduce((m, s) => (s.x > m.x ? s : m), list[0]!);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.hypot(dx, dy);
+      const ang = d > 0 ? (Math.atan2(dy, dx) * 180) / Math.PI : a.rotation;
+      return { key, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d, ang };
+    });
+    const picked = selected.map((id) => seatById.get(id)).filter(Boolean) as SeatView[];
+    const resumen = resumirSeleccion(picked.map((s) => ({ id: s.id, label: s.label, row: s.row })));
+    const mx = picked.reduce((m, s) => m + s.x, 0) / (picked.length || 1);
+    const my = picked.reduce((m, s) => m + s.y, 0) / (picked.length || 1);
+    return { rects, globo: resumen.globo, mx, my, n: picked.length };
+  }, [selected, seatById]);
+
+  if (!seats.length) {
+    return <p className={styles.empty}>Sin plano: esta función se vende por sección.</p>;
+  }
+
+  const stage = projected.stage;
 
   return (
     <div className={big ? `${styles.wrap} ${styles.wrapBig}` : styles.wrap}>
+      <div className={styles.bar}>
+        {!view3d && levels.length > 0 ? (
+          <div className={styles.group} role="toolbar" aria-label="Niveles">
+            <button
+              type="button"
+              aria-pressed={levelFilter === 'ALL'}
+              onClick={() => setLevelFilter('ALL')}
+            >
+              Todos
+            </button>
+            {levels.map((lv) => (
+              <button
+                key={lv.id}
+                type="button"
+                aria-pressed={levelFilter === lv.id}
+                onClick={() => setLevelFilter(lv.id)}
+              >
+                {lv.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <span className={styles.grow} />
+        {!view3d ? (
+          <div className={styles.group} role="toolbar" aria-label="Capas del plano">
+            {priceRange.max > 0 ? (
+              <button
+                type="button"
+                aria-pressed={heatMode === 'price'}
+                onClick={() => toggleHeat('price')}
+                title="Colorea asientos por precio de oferta"
+              >
+                Precio
+              </button>
+            ) : null}
+            <button
+              type="button"
+              aria-pressed={heatMode === 'view'}
+              onClick={() => toggleHeat('view')}
+              title="Colorea asientos por calidad de vista"
+            >
+              Vista
+            </button>
+            {projected.aisles.length || projected.exits.length || projected.stairs.length ? (
+              <button
+                type="button"
+                aria-pressed={showEgress}
+                aria-controls="pos-egress-legend pos-egress-status"
+                onClick={() => setShowEgress((v) => !v)}
+                title="Rutas de salida por sección"
+              >
+                Salidas
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        <div className={styles.group}>
+          <button
+            type="button"
+            aria-pressed={view3d}
+            disabled={viewer3dError}
+            onClick={() => setView3d((v) => !v)}
+            title={view3d ? 'Volver al plano' : 'Ver el recinto en 3D'}
+          >
+            {view3d ? 'Plano' : '3D'}
+          </button>
+          <button type="button" aria-pressed={big} onClick={() => setBig((v) => !v)}>
+            {big ? 'Cerrar' : 'Ampliar'}
+          </button>
+        </div>
+      </div>
+
       {connError && (
         <p className={styles.connError} role="alert">
           <span>
@@ -468,87 +848,12 @@ export function PosSeatMap({
           Cargando lugares disponibles…
         </p>
       )}
-      <div className={styles.toolbar}>
-        <div className={styles.viewSwitch} role="group" aria-label="Vista del recinto">
-          <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
-            Plano
-          </button>
-          <button
-            type="button"
-            aria-pressed={view3d}
-            disabled={viewer3dError}
-            onClick={() => setView3d(true)}
-          >
-            Vista 3D
-          </button>
-          <button type="button" aria-pressed={big} onClick={() => setBig((v) => !v)}>
-            {big ? 'Cerrar' : 'Ampliar'}
-          </button>
-        </div>
-        {!view3d && levels.length > 0 && (
-          <div className={styles.levelBar} role="toolbar" aria-label="Niveles">
-            <button
-              type="button"
-              className={levelFilter === 'ALL' ? styles.levelActive : styles.levelBtn}
-              onClick={() => setLevelFilter('ALL')}
-            >
-              Todos
-            </button>
-            {levels.map((lv) => (
-              <button
-                key={lv.id}
-                type="button"
-                className={levelFilter === lv.id ? styles.levelActive : styles.levelBtn}
-                onClick={() => setLevelFilter(lv.id)}
-              >
-                {lv.name}
-              </button>
-            ))}
-          </div>
-        )}
-        {!view3d && (
-          <>
-            {priceRange.max > 0 ? (
-              <button
-                type="button"
-                className={heatMode === 'price' ? styles.levelActive : styles.levelBtn}
-                onClick={() => toggleHeat('price')}
-                aria-pressed={heatMode === 'price'}
-                title="Colorea asientos por precio de oferta"
-              >
-                Precio
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className={heatMode === 'view' ? styles.levelActive : styles.levelBtn}
-              onClick={() => toggleHeat('view')}
-              aria-pressed={heatMode === 'view'}
-              title="Colorea asientos por calidad de vista"
-            >
-              Vista
-            </button>
-            {projected.aisles.length || projected.exits.length || projected.stairs.length ? (
-              <button
-                type="button"
-                className={showEgress ? styles.levelActive : styles.levelBtn}
-                onClick={() => setShowEgress((v) => !v)}
-                aria-pressed={showEgress}
-                aria-controls="pos-egress-legend pos-egress-status"
-                title="Rutas de salida por sección"
-              >
-                Salidas
-              </button>
-            ) : null}
-          </>
-        )}
-      </div>
 
       {heatMode === 'price' && priceRange.max > 0 && (
-        <div className={styles.priceHeatPanel}>
-          <div className={styles.viewHeatBar} aria-hidden>
+        <div className={styles.heatPanel}>
+          <div className={styles.heatBar} aria-hidden>
             <span>${formatNumber(priceRange.min, 0)}</span>
-            <div className={styles.priceHeatScale} />
+            <div className={styles.priceScale} />
             <span>${formatNumber(priceRange.max, 0)}</span>
           </div>
           {priceRange.max > priceRange.min && (
@@ -568,9 +873,9 @@ export function PosSeatMap({
         </div>
       )}
       {heatMode === 'view' && (
-        <div className={styles.viewHeatBar} aria-hidden>
+        <div className={styles.heatBar} aria-hidden>
           <span>Restringida</span>
-          <div className={styles.viewHeatScale} />
+          <div className={styles.viewScale} />
           <span>Premium</span>
         </div>
       )}
@@ -616,7 +921,7 @@ export function PosSeatMap({
               seats={seats3d}
               selectedIds={selected}
               onToggleSeat={(id) => {
-                const seat = seats.find((x) => x.id === id);
+                const seat = seatById.get(id);
                 const st = statusBySeat[id];
                 if (!seat || !statusReady || !isSellable(st) || st === 'held') return;
                 onToggle(id, seat.offerId);
@@ -644,45 +949,107 @@ export function PosSeatMap({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerLeave={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onPointerLeave={(e) => {
+            onPointerUp(e);
+            setTip((t) => (t && t.x >= 0 ? null : t));
+          }}
         >
-          <p className={styles.stage}>Escenario</p>
           <div className={styles.zoom}>
             <button type="button" onClick={() => zoomBy(1.4)} aria-label="Acercar">
-              +
+              <Glifo nombre="mas" size={18} />
             </button>
             <button type="button" onClick={() => zoomBy(1 / 1.4)} aria-label="Alejar">
-              −
+              <Glifo nombre="menos" size={18} />
             </button>
-            <button type="button" onClick={fit} aria-label="Ver todo el plano">
+            <button
+              type="button"
+              onClick={() => fit(focusSet, true)}
+              aria-label="Ver todo el plano"
+            >
               Todo
             </button>
           </div>
           <svg
             className={styles.map}
-            role="img"
-            aria-label={showEgress ? 'Mapa POS con rutas de salida' : 'Mapa POS'}
+            role="group"
+            aria-label={showEgress ? 'Plano con rutas de salida' : 'Plano de butacas'}
             aria-describedby={showEgress ? 'pos-egress-legend pos-egress-status' : undefined}
           >
-            <g transform={`translate(${tx} ${ty}) scale(${scale})`}>
-              {projected.stage ? (
-                <rect
-                  x={projected.stage.x}
-                  y={projected.stage.y}
-                  width={projected.stage.width}
-                  height={18}
-                  rx={2}
-                  className={styles.stageRect}
-                />
+            <defs>
+              {Array.from({ length: ESCALONES }, (_, i) => (
+                <linearGradient key={i} id={`pos-seat-t${i}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" className={styles[`gtop${i}`]} />
+                  <stop offset="1" className={styles[`gbot${i}`]} />
+                </linearGradient>
+              ))}
+              <linearGradient id="pos-seat-sel" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#fff3d6" />
+                <stop offset="1" stopColor="#f0d49a" />
+              </linearGradient>
+              <linearGradient id="pos-stage" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" className={styles.stageTop} />
+                <stop offset="1" className={styles.stageBot} />
+              </linearGradient>
+            </defs>
+            <g
+              className={animar ? `${styles.cam} ${styles.camAnim}` : styles.cam}
+              style={{ transform: `translate(${tx}px, ${ty}px) scale(${scale})` }}
+            >
+              {stage ? (
+                <g pointerEvents="none">
+                  {(() => {
+                    // Un escenario con la proporción de uno de verdad: la altura sale del ancho, no de un número fijo.
+                    const base = stage.y + (stage.depth ?? 60);
+                    const alto = Math.min(stage.depth ?? 60, Math.max(60, stage.width * 0.2));
+                    const curva = Math.max(24, stage.width * 0.045);
+                    const px = Math.min(34, 11 / scale);
+                    return (
+                      <>
+                        <path
+                          d={`M${stage.x + stage.width * 0.08},${base - alto} h${stage.width * 0.84} l${stage.width * 0.08},${alto} q${-stage.width * 0.5},${curva} ${-stage.width},0 z`}
+                          fill="url(#pos-stage)"
+                        />
+                        <path
+                          d={`M${stage.x},${base} q${stage.width * 0.5},${curva} ${stage.width},0`}
+                          className={styles.stageEdge}
+                          fill="none"
+                        />
+                        <text
+                          x={stage.x + stage.width / 2}
+                          y={base - alto * 0.42}
+                          textAnchor="middle"
+                          className={styles.stageTx}
+                          fontSize={px}
+                          letterSpacing={px * 0.4}
+                        >
+                          ESCENARIO
+                        </text>
+                      </>
+                    );
+                  })()}
+                </g>
               ) : (
-                <rect
-                  x={bounds.minX + (bounds.width - bounds.width * 0.42) / 2}
-                  y={bounds.minY - 32}
-                  width={bounds.width * 0.42}
-                  height={18}
-                  rx={2}
-                  className={styles.stageRect}
-                />
+                <g pointerEvents="none">
+                  <rect
+                    x={bounds.minX + (bounds.width - bounds.width * 0.42) / 2}
+                    y={bounds.minY - 40}
+                    width={bounds.width * 0.42}
+                    height={26}
+                    rx={6}
+                    fill="url(#pos-stage)"
+                  />
+                  <text
+                    x={bounds.minX + bounds.width / 2}
+                    y={bounds.minY - 22}
+                    textAnchor="middle"
+                    className={styles.stageTx}
+                    fontSize={Math.min(34, 11 / scale)}
+                    letterSpacing={Math.min(34, 11 / scale) * 0.4}
+                  >
+                    ESCENARIO
+                  </text>
+                </g>
               )}
               {projected.aisles.map((aisle) => {
                 if (levelFilter !== 'ALL' && aisle.levelId && aisle.levelId !== levelFilter) {
@@ -692,11 +1059,7 @@ export function PosSeatMap({
                   <polyline
                     key={aisle.id}
                     points={aisle.points.map(([x, y]) => `${x},${y}`).join(' ')}
-                    fill="none"
-                    stroke="rgba(148,163,184,0.4)"
-                    strokeWidth={10}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                    className={styles.aisle}
                   />
                 );
               })}
@@ -708,9 +1071,7 @@ export function PosSeatMap({
                   <polygon
                     key={obs.id}
                     points={obs.points.map(([x, y]) => `${x},${y}`).join(' ')}
-                    fill="rgba(63,63,70,0.5)"
-                    stroke="rgba(161,161,170,0.45)"
-                    strokeWidth={1}
+                    className={styles.obstacle}
                   />
                 );
               })}
@@ -728,47 +1089,28 @@ export function PosSeatMap({
                   <polyline
                     key={stair.id}
                     points={stair.points.map(([x, y]) => `${x},${y}`).join(' ')}
-                    fill="none"
-                    stroke="rgba(251,146,60,0.75)"
-                    strokeWidth={12}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeDasharray="8 5"
+                    className={styles.stair}
                   />
                 );
               })}
               {projected.exits.map((ex) => {
                 if (levelFilter !== 'ALL' && ex.levelId && ex.levelId !== levelFilter) return null;
                 if (!ex.points.length) return null;
-                const [x, y] = ex.points[0];
+                const [x, y] = ex.points[0]!;
                 const r = Math.max((ex.width ?? 32) * 0.28, 7);
                 return (
-                  <g key={ex.id} style={{ pointerEvents: 'none' }}>
+                  <g key={ex.id} pointerEvents="none">
                     {ex.points.length >= 2 ? (
                       <polyline
                         points={ex.points.map(([px, py]) => `${px},${py}`).join(' ')}
                         fill="none"
-                        stroke="rgba(34,197,94,0.5)"
+                        stroke="rgba(76,195,138,0.5)"
                         strokeWidth={ex.width ?? 28}
                         strokeLinecap="round"
                       />
                     ) : null}
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={r}
-                      fill="rgba(34,197,94,0.9)"
-                      stroke="#14532d"
-                      strokeWidth={1.5}
-                    />
-                    <text
-                      x={x}
-                      y={y - r - 3}
-                      textAnchor="middle"
-                      fontSize={8}
-                      fontWeight={700}
-                      fill="#bbf7d0"
-                    >
+                    <circle cx={x} cy={y} r={r} fill="rgba(76,195,138,0.9)" />
+                    <text x={x} y={y - r - 3} textAnchor="middle" className={styles.exitTx}>
                       {ex.label ?? 'Salida'}
                     </text>
                   </g>
@@ -788,7 +1130,7 @@ export function PosSeatMap({
                       strokeLinejoin="round"
                       strokeDasharray={active ? '10 6' : '6 5'}
                       opacity={active ? 0.95 : 0.55}
-                      style={{ pointerEvents: 'none' }}
+                      pointerEvents="none"
                     />
                   );
                 })}
@@ -802,7 +1144,7 @@ export function PosSeatMap({
                     strokeWidth={6}
                     strokeLinecap="round"
                     opacity={0.85}
-                    style={{ pointerEvents: 'none' }}
+                    pointerEvents="none"
                   />
                 ))}
 
@@ -815,34 +1157,10 @@ export function PosSeatMap({
                     <g
                       key={item.id}
                       transform={`translate(${item.x} ${item.y})`}
-                      style={{ pointerEvents: 'none' }}
+                      pointerEvents="none"
                     >
-                      <rect
-                        x={-26}
-                        y={-8}
-                        width={52}
-                        height={16}
-                        rx={2}
-                        fill="#1a0510"
-                        stroke="var(--bl-accent-text)"
-                        strokeWidth={1}
-                      />
-                      <rect
-                        x={-22}
-                        y={-5}
-                        width={44}
-                        height={10}
-                        rx={1}
-                        fill="var(--bl-accent-text)"
-                        opacity={0.55}
-                      />
-                      <text
-                        y={-12}
-                        textAnchor="middle"
-                        fontSize={7}
-                        fontWeight={700}
-                        fill="#fda4af"
-                      >
+                      <rect x={-26} y={-8} width={52} height={16} rx={2} className={styles.led} />
+                      <text y={-12} textAnchor="middle" className={styles.furnTx}>
                         LED
                       </text>
                     </g>
@@ -853,7 +1171,7 @@ export function PosSeatMap({
                     <g
                       key={item.id}
                       transform={`translate(${item.x} ${item.y})`}
-                      style={{ pointerEvents: 'none' }}
+                      pointerEvents="none"
                     >
                       <rect
                         x={-7}
@@ -861,12 +1179,8 @@ export function PosSeatMap({
                         width={14}
                         height={20}
                         rx={2}
-                        fill="#0f0f12"
-                        stroke="var(--bl-gray-700)"
-                        strokeWidth={1}
+                        className={styles.speaker}
                       />
-                      <circle cx={0} cy={-4} r={3.4} fill="var(--bl-gray-800)" />
-                      <circle cx={0} cy={5} r={2.4} fill="var(--bl-gray-800)" />
                     </g>
                   );
                 }
@@ -875,19 +1189,10 @@ export function PosSeatMap({
                     <g
                       key={item.id}
                       transform={`translate(${item.x} ${item.y})`}
-                      style={{ pointerEvents: 'none' }}
+                      pointerEvents="none"
                     >
-                      <rect
-                        x={-10}
-                        y={-4}
-                        width={20}
-                        height={8}
-                        rx={1}
-                        fill="rgba(34,197,94,0.35)"
-                        stroke="var(--bl-success)"
-                        strokeWidth={1.2}
-                      />
-                      <text y={-8} textAnchor="middle" fontSize={7} fill="#86efac" fontWeight={700}>
+                      <rect x={-10} y={-4} width={20} height={8} rx={1} className={styles.door} />
+                      <text y={-8} textAnchor="middle" className={styles.furnTx}>
                         Puerta
                       </text>
                     </g>
@@ -899,134 +1204,143 @@ export function PosSeatMap({
               {(map.venue?.focusPoints ?? []).map((f) => {
                 if (levelFilter !== 'ALL' && f.levelId && f.levelId !== levelFilter) return null;
                 return (
-                  <g key={f.id} style={{ pointerEvents: 'none' }}>
-                    <circle
-                      cx={f.x}
-                      cy={f.y}
-                      r={6}
-                      fill="rgba(250,250,250,0.92)"
-                      stroke="var(--bl-accent)"
-                      strokeWidth={2}
-                    />
-                    <text
-                      x={f.x}
-                      y={f.y - 10}
-                      textAnchor="middle"
-                      fontSize={8}
-                      fontWeight={700}
-                      fill="#fecdd3"
-                    >
+                  <g key={f.id} pointerEvents="none">
+                    <circle cx={f.x} cy={f.y} r={6} className={styles.focusDot} />
+                    <text x={f.x} y={f.y - 10} textAnchor="middle" className={styles.furnTx}>
                       {f.label ?? 'Foco'}
                     </text>
                   </g>
                 );
               })}
 
+              <g
+                onClick={onSeatClick}
+                onKeyDown={onSeatKeyDown}
+                onFocus={onSeatFocus}
+                onBlur={() => setTip((t) => (t && t.x < 0 ? null : t))}
+              >
+                <SeatsLayer
+                  seats={seats}
+                  statusBySeat={statusBySeat}
+                  selectedSet={selectedSet}
+                  statusReady={statusReady}
+                  focusSet={focusSet}
+                  heatMode={heatMode}
+                  priceRange={priceRange}
+                  priceCap={priceCap}
+                  sightlineBySeat={sightlineBySeat}
+                  levelFilter={levelFilter}
+                />
+              </g>
+
+              {halos.rects.map((h) => (
+                <rect
+                  key={h.key}
+                  className={styles.halo}
+                  x={-(h.d + 14) / 2 - 4.5}
+                  y={-10.5}
+                  width={h.d + 14 + 9}
+                  height={21}
+                  rx={7}
+                  transform={`translate(${h.cx} ${h.cy}) rotate(${h.ang})`}
+                  pointerEvents="none"
+                />
+              ))}
+
+              {/* Nombres de sección: con el recinto entero se ven los de cada bloque; al acercar, las filas. */}
               {map.sections.map((sec) => {
                 if (!sec.seats.length) return null;
-                // Con todo el recinto a la vista los nombres se enciman: salen al acercar o al elegir un nivel.
-                if (scale < 0.9 && map.sections.length > 6) return null;
                 if (levelFilter !== 'ALL' && (sec.levelId ?? '') !== levelFilter) return null;
-                const xs = sec.seats.map((s) => s.x);
-                const ys = sec.seats.map((s) => s.y);
-                const lx = (Math.min(...xs) + Math.max(...xs)) / 2;
-                const ly = Math.min(...ys) - 12 - 4 / scale;
+                let minX = Infinity;
+                let maxX = -Infinity;
+                let minY = Infinity;
+                for (const s of sec.seats) {
+                  if (s.x < minX) minX = s.x;
+                  if (s.x > maxX) maxX = s.x;
+                  if (s.y < minY) minY = s.y;
+                }
+                const ancho = (maxX - minX) * scale;
+                if (ancho < 64 || scale > 2.6) return null;
                 return (
                   <text
                     key={sec.id}
-                    x={lx}
-                    y={ly}
+                    x={(minX + maxX) / 2}
+                    y={minY - 16 / scale}
                     textAnchor="middle"
                     className={styles.sectionLabel}
-                    fontSize={Math.max(12 / scale, 5)}
+                    fontSize={Math.min(12 / scale, 46)}
                   >
                     {sec.name}
                   </text>
                 );
               })}
-              {seats.map((s) => {
-                if (levelFilter !== 'ALL' && (s.levelId ?? '') !== levelFilter) return null;
-                const st = statusBySeat[s.id];
-                const blocked = Boolean(s.visibility?.blocked);
-                const price = typeof s.price === 'number' ? s.price : 0;
-                const overBudget = priceCap != null && price > priceCap;
-                const disabled =
-                  !statusReady || !isSellable(st) || st === 'held' || blocked || overBudget;
-                const viewScore = sightlineBySeat?.get(s.id);
-                const fill = blocked
-                  ? '#1B1B1E'
-                  : heatMode === 'price' &&
-                      price > 0 &&
-                      priceRange.max > 0 &&
-                      !selected.includes(s.id)
-                    ? priceHeatColor(price, priceRange.min, priceRange.max)
-                    : heatMode === 'view' && viewScore != null && !selected.includes(s.id)
-                      ? sightlineHeatColor(viewScore)
-                      : seatFill(s.id, s.sectionColor);
+              {/* Letras de fila: todas cuando cada fila ocupa lo bastante en pantalla; si no, solo las de lo elegido. */}
+              {rowLabels.map((r) => {
+                if (levelFilter !== 'ALL' && (r.levelId ?? '') !== levelFilter) return null;
+                const on = selectedRows.has(r.key);
+                if (!on && scale < 0.7) return null;
                 return (
-                  <g
-                    key={s.id}
-                    transform={`translate(${s.x} ${s.y}) rotate(${s.rotation ?? 0})`}
-                    opacity={blocked || overBudget ? 0.4 : 1}
+                  <text
+                    key={r.key}
+                    x={r.x}
+                    y={r.y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    className={on ? `${styles.rowTx} ${styles.rowOn}` : styles.rowTx}
+                    fontSize={Math.min(24, (on ? 11.5 : 9.5) / scale)}
+                    pointerEvents="none"
                   >
-                    <rect
-                      x={-7}
-                      y={-6}
-                      width={14}
-                      height={12}
-                      rx={2}
-                      fill={fill}
-                      stroke={selected.includes(s.id) || st === 'held' ? '#C6A56D' : 'transparent'}
-                      strokeWidth={selected.includes(s.id) ? 2.5 : 1}
-                      strokeDasharray={
-                        st === 'held' && !selected.includes(s.id) ? '2 1.5' : undefined
-                      }
-                      className={disabled ? styles.seatDisabled : styles.seat}
-                      tabIndex={disabled ? -1 : 0}
-                      role="button"
-                      aria-label={s.label}
-                      aria-pressed={selected.includes(s.id)}
-                      aria-disabled={disabled}
-                      onFocus={() => setFocusedId(s.id)}
-                      onClick={() => !disabled && !justDragged.current && onToggle(s.id, s.offerId)}
-                      onKeyDown={(e) => onKeyDown(e, s.id, disabled, s.offerId)}
-                    />
-                  </g>
+                    {r.row}
+                  </text>
                 );
               })}
+
+              {halos.n > 0 && halos.globo ? (
+                <Globo x={halos.mx} y={halos.my - 12} texto={halos.globo} scale={scale} />
+              ) : null}
             </g>
           </svg>
+          {tip ? (
+            <div
+              className={tip.x < 0 ? `${styles.tip} ${styles.tipFixed}` : styles.tip}
+              style={tip.x < 0 ? undefined : { left: tip.x + 14, top: tip.y + 14 }}
+              role="status"
+            >
+              {tip.text}
+            </div>
+          ) : null}
         </div>
       )}
 
-      {/* La leyenda va debajo: arriba solo quedan los botones y el plano gana alto. */}
-      <div className={styles.mapFoot}>
-        <ul className={styles.legend}>
-          <li>
-            <span className={`${styles.dot} ${styles.dotAvailable}`} /> Libre{' '}
-            <em>{counts.available}</em>
-          </li>
-          <li>
-            <span className={`${styles.dot} ${styles.dotHeld}`} /> Apartado <em>{counts.held}</em>
-          </li>
-          <li>
-            <span className={`${styles.dot} ${styles.dotSold}`} /> Vendido <em>{counts.sold}</em>
-          </li>
-          <li>
-            <span className={`${styles.dot} ${styles.dotSelected}`} /> Seleccionado{' '}
-            <em>{selected.length}</em>
-          </li>
-        </ul>
+      <div className={styles.foot}>
+        <span className={styles.legend} aria-hidden="true">
+          <span>
+            <i className={styles.lgLibre} />
+            Libre
+          </span>
+          <span>
+            <i className={styles.lgOcupado} />
+            Ocupado
+          </span>
+          <span>
+            <i className={styles.lgElegido} />
+            Elegido
+          </span>
+        </span>
+        <span>
+          <b>{formatNumber(counts.available, 0)}</b> libres
+          {counts.held ? (
+            <>
+              {' '}
+              · <b>{formatNumber(counts.held, 0)}</b> apartados
+            </>
+          ) : null}
+        </span>
         <span className={live ? styles.liveOn : styles.liveOff}>
+          <i aria-hidden="true" />
           {live ? 'En vivo' : 'Actualiza cada 30 s'}
         </span>
       </div>
-
-      <p className={styles.focusHint}>
-        {focused
-          ? `${focused.label}${focused.sectionName ? ` · ${focused.sectionName}` : ''}${focused.price != null ? ` · $${focused.price}` : ''}`
-          : 'Toca los asientos para elegirlos'}
-      </p>
     </div>
   );
 }

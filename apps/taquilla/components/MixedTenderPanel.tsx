@@ -31,55 +31,57 @@ export function MixedTenderPanel({
 
   return (
     <>
-      <div className={styles.cashRow}>
-        <label className={styles.cashBox}>
-          <span>En efectivo</span>
+      <div className={styles.rc}>
+        <label>
+          <small>En efectivo</small>
           <input
             inputMode="decimal"
             autoComplete="off"
             placeholder="$0"
+            aria-label="Parte pagada en efectivo"
             value={cashPart}
             onChange={(e) => onCashPartChange(e.target.value.replace(/[^\d.]/g, ''))}
           />
         </label>
-        <div className={styles.changeBox}>
-          <span>Con tarjeta</span>
-          <strong>{formatTicketAmount(split.valid ? split.cardPart : 0)}</strong>
+        <div>
+          <small>Con tarjeta</small>
+          <b>{formatTicketAmount(split.valid ? split.cardPart : 0)}</b>
         </div>
       </div>
 
       {!split.valid && split.error ? (
-        <div className={styles.statusBox} role="alert">
+        <div className={`${styles.estado} ${styles.estadoMal}`} role="alert">
           <strong>{split.error}</strong>
         </div>
       ) : null}
 
       {split.valid && split.cashPart > 0 ? (
-        <div className={styles.cashRow}>
-          <label className={styles.cashBox}>
-            <span>Recibido</span>
+        <div className={styles.rc}>
+          <label>
+            <small>Recibido</small>
             <input
               inputMode="decimal"
               autoComplete="off"
               placeholder="$0"
+              aria-label="Efectivo recibido"
               value={cashReceived}
               onChange={(e) => onCashReceivedChange(e.target.value.replace(/[^\d.]/g, ''))}
             />
           </label>
           <div
-            className={cash.sufficient ? styles.changeBox : styles.missingBox}
+            className={cash.sufficient ? styles.chg : styles.falta}
             title={
               cash.sufficient && cash.change > 0 ? changeBreakdownLabel(cash.change) : undefined
             }
           >
-            <span>{cash.sufficient ? 'Cambio' : 'Faltan'}</span>
-            <strong>{formatTicketAmount(cash.sufficient ? cash.change : cash.missing)}</strong>
+            <small>{cash.sufficient ? 'Cambio' : 'Faltan'}</small>
+            <b>{formatTicketAmount(cash.sufficient ? cash.change : cash.missing)}</b>
           </div>
         </div>
       ) : null}
 
       {split.valid && split.cashPart > 0 && split.cardPart > 0 ? (
-        <div className={styles.statusBox} role="status">
+        <div className={styles.estado} role="status">
           <strong>Pago mixto</strong>
           <span>
             Efectivo {formatTicketAmount(split.cashPart)} · Tarjeta{' '}

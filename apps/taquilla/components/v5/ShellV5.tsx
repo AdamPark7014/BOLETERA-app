@@ -1,0 +1,286 @@
+'use client';
+
+import '@boletera/ui/src/styles/v4.scss';
+import Link from 'next/link';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ModuleIcon, V4Avatar, V4Logo, V4Root, V4Segmented, type V4Theme } from '@boletera/ui';
+import { TOKEN_WARN_MINUTES } from '@/lib/auth';
+import { HotkeyBar } from '../HotkeyBar';
+import type { OpsStatus } from '../NetStatus';
+import type { Hotkey } from '@/lib/hotkeys';
+import { Glifo } from './Glifos';
+import { ICONO_CORTE, ICONO_MENU } from './iconos';
+import type { ShiftInfo } from './shift-context';
+import s from './ShellV5.module.scss';
+
+const TEMA_KEY = 'bt.taquilla.v5.theme';
+
+/** Tema de la venta: Marfil por omisión (Adam, 20-12); el elegido se guarda en esta caja. */
+function useTema() {
+  const [tema, setTema] = useState<V4Theme>('light');
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(TEMA_KEY) === 'dark') setTema('dark');
+    } catch {
+      /* sin almacenamiento: vale solo en esta pestaña */
+    }
+  }, []);
+  const elegir = (next: V4Theme) => {
+    setTema(next);
+    try {
+      window.localStorage.setItem(TEMA_KEY, next);
+    } catch {
+      /* idem */
+    }
+  };
+  return { tema, elegir };
+}
+
+export type MenuItemV5 = {
+  href: string;
+  label: string;
+  keys: string;
+  icon: keyof typeof ICONO_MENU;
+};
+
+export type HintV5 = { keys: string[]; label: string; range?: boolean };
+
+export type ShellV5Props = {
+  /** Matiz del arte del evento en pantalla (0–359); null = el respaldo de la pantalla. */
+  eventHue: number | null;
+  title: string;
+  terminalLabel: string;
+  orgName: string;
+  cashierName: string;
+  roleLabel: string;
+  shift: ShiftInfo;
+  hasSession: boolean;
+  status: OpsStatus;
+  isDoorRole: boolean;
+  pathname: string;
+  menu: MenuItemV5[];
+  menuOpen: boolean;
+  setMenuOpen: (open: boolean) => void;
+  hotkeys: Hotkey[];
+  hotkeysEnabled: boolean;
+  hints: HintV5[];
+  footNote?: string;
+  children: ReactNode;
+  overlay?: ReactNode;
+};
+
+function initials(name: string): string {
+  const parts = name
+    .replace(/@.*$/, '')
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  const letters =
+    (parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '');
+  return (letters || '·').toUpperCase();
+}
+
+/**
+ * Marco de la taquilla v5 (maqueta `taquilla-venta-1536.png`): barra superior con logo, caja, búsqueda, turno,
+ * corte y usuario; el contenido; y la barra de atajos. Solo cambia la presentación: los atajos, el guardia de
+ * rol, la paleta y el resumen del turno siguen siendo los de `PosShell`.
+ */
+export function ShellV5({
+  eventHue,
+  title,
+  terminalLabel,
+  orgName,
+  cashierName,
+  roleLabel,
+  shift,
+  hasSession,
+  status,
+  isDoorRole,
+  pathname,
+  menu,
+  menuOpen,
+  setMenuOpen,
+  hotkeys,
+  hotkeysEnabled,
+  hints,
+  footNote,
+  children,
+  overlay,
+}: ShellV5Props) {
+  const { tema, elegir } = useTema();
+  const pending = status.pendingSales + status.pendingScans;
+  const warnToken =
+    status.tokenMinutesLeft != null && status.tokenMinutesLeft <= TOKEN_WARN_MINUTES;
+  const offlineNote = !status.online || pending > 0 || status.conflicts > 0;
+
+  let turno: { tone: 'ok' | 'warn' | 'bad'; text: string; sub: string | null };
+  if (!hasSession) turno = { tone: 'bad', text: 'Sin turno', sub: null };
+  else if (shift.stale) turno = { tone: 'warn', text: 'Turno de otro día', sub: shift.openedLabel };
+  else turno = { tone: 'ok', text: 'Turno abierto', sub: shift.openedLabel };
+
+  return (
+    <V4Root theme={tema} eventHue={eventHue} className={s.app}>
+      <header className={s.top}>
+        <Link
+          href={isDoorRole ? '/acceso' : '/venta'}
+          className={s.brand}
+          aria-label={isDoorRole ? 'Black Ticket, puerta' : 'Black Ticket, venta'}
+        >
+          <V4Logo size={30} />
+        </Link>
+        <span className={s.sep} aria-hidden="true" />
+        <div className={s.where}>
+          <b title={`Taquilla · ${orgName || 'Black Ticket'}`}>
+            Taquilla · {orgName || 'Black Ticket'}
+          </b>
+          <span title={terminalLabel}>{terminalLabel}</span>
+        </div>
+        {isDoorRole ? null : (
+          <Link href="/buscar" className={s.find} aria-label="Buscar boleto, orden o folio (F3)">
+            <ModuleIcon id="buscar" size={22} />
+            <span>Buscar boleto, orden o folio</span>
+            <kbd>F3</kbd>
+          </Link>
+        )}
+        <div className={s.right}>
+          {offlineNote || warnToken ? (
+            <span
+              className={status.online && !warnToken ? s.chipWarn : s.chipBad}
+              role="status"
+              title="Estado de la red y de lo pendiente por subir"
+            >
+              {!status.online
+                ? `Sin red${pending > 0 ? ` · ${pending} por subir` : ''}`
+                : pending > 0
+                  ? `${pending} por subir`
+                  : status.conflicts > 0
+                    ? `${status.conflicts} conflictos`
+                    : `Sesión ${status.tokenMinutesLeft} min`}
+            </span>
+          ) : null}
+          {isDoorRole ? null : (
+            <>
+              {turno.tone === 'ok' ? (
+                <span className={s.shift} role="status">
+                  <span className={s.shiftDot} aria-hidden="true" />
+                  {turno.text}
+                  {turno.sub ? <span className={s.shiftAt}> · {turno.sub}</span> : null}
+                </span>
+              ) : (
+                <Link
+                  href="/corte"
+                  className={turno.tone === 'warn' ? s.shiftWarn : s.shiftBad}
+                  role="status"
+                >
+                  <span className={s.shiftDot} aria-hidden="true" />
+                  {turno.text}
+                  {turno.sub ? <span className={s.shiftAt}> · {turno.sub}</span> : null}
+                </Link>
+              )}
+              <Link href="/corte" className={s.cut}>
+                <ModuleIcon id={ICONO_CORTE} size={22} />
+                Corte de caja
+              </Link>
+            </>
+          )}
+          {isDoorRole ? null : (
+            <div className={s.menuWrap}>
+              <button
+                type="button"
+                className={s.seller}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen(!menuOpen)}
+                title={cashierName}
+              >
+                <V4Avatar initials={initials(cashierName)} size={38} />
+                <span className={s.sellerText}>
+                  <b>{cashierName}</b>
+                  <span>{roleLabel}</span>
+                </span>
+              </button>
+              {menuOpen ? (
+                <>
+                  <button
+                    type="button"
+                    className={s.scrim}
+                    aria-label="Cerrar menú"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                  <nav className={s.menu} aria-label="Pantallas de la taquilla">
+                    <ul>
+                      {menu.map((item) => (
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            className={pathname === item.href ? s.itemOn : s.item}
+                            aria-current={pathname === item.href ? 'page' : undefined}
+                          >
+                            <ModuleIcon id={ICONO_MENU[item.icon]} size={30} />
+                            <span>{item.label}</span>
+                            {item.keys ? <kbd>{item.keys}</kbd> : null}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className={s.menuFoot}>
+                      <span>Apariencia</span>
+                      <V4Segmented<V4Theme>
+                        label="Apariencia"
+                        value={tema}
+                        onChange={elegir}
+                        options={[
+                          {
+                            value: 'light',
+                            ariaLabel: 'Clara',
+                            label: (
+                              <span className={s.seg}>
+                                <Glifo nombre="sol" size={16} /> Clara
+                              </span>
+                            ),
+                          },
+                          {
+                            value: 'dark',
+                            ariaLabel: 'Oscura',
+                            label: (
+                              <span className={s.seg}>
+                                <Glifo nombre="luna" size={16} /> Oscura
+                              </span>
+                            ),
+                          },
+                        ]}
+                      />
+                    </div>
+                  </nav>
+                </>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className={s.body}>
+        <h1 className={s.srOnly}>{title}</h1>
+        {children}
+      </div>
+
+      <footer className={s.foot}>
+        {hints.map((hint) => (
+          <span key={hint.label} className={s.hint}>
+            {hint.keys.map((k, i) => (
+              <span key={k} className={s.hintKeys}>
+                {i > 0 && hint.range ? <i aria-hidden="true">–</i> : null}
+                <kbd>{k}</kbd>
+              </span>
+            ))}
+            {hint.label}
+          </span>
+        ))}
+        <span className={s.footR}>
+          {footNote ? <span className={s.footNote}>{footNote}</span> : null}
+          <HotkeyBar hotkeys={hotkeys} enabled={hotkeysEnabled && !menuOpen} />
+        </span>
+      </footer>
+      {overlay}
+    </V4Root>
+  );
+}

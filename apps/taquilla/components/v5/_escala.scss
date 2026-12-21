@@ -1,0 +1,18 @@
+// Escala de tonos por precio (de más caro y claro a más barato y hondo). La usan el plano (`PosSeatMap`) y los chips
+// de zona de la venta, así el color de una zona en el chip es EL MISMO que el de sus butacas.
+@use 'sass:math';
+
+$escalones: 8;
+
+@function sat($i) {
+  @return math.round(90 - 40 * math.div($i, $escalones - 1)) * 1%;
+}
+
+@function lum($i) {
+  @return math.round(80 - 44 * math.div($i, $escalones - 1)) * 1%;
+}
+
+/// Color del escalón con el matiz del evento (`--v4-ev-h`). `$dl`: puntos de luz de más o de menos.
+@function tono($i, $dl: 0) {
+  @return unquote('hsl(var(--v4-ev-h) #{sat($i)} #{lum($i) + $dl})');
+}

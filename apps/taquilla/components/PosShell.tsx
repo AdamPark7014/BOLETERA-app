@@ -19,6 +19,8 @@ import { HotkeyBar } from './HotkeyBar';
 import { NetStatus, useOpsStatus } from './NetStatus';
 import styles from './PosShell.module.scss';
 import { IconTile } from './Glyph';
+import { ShellV5, type HintV5, type MenuItemV5 } from './v5/ShellV5';
+import { ShiftContext, type ShiftInfo } from './v5/shift-context';
 
 // Cada pantalla con su icono y su color (16-12: el menú era una lista gris de textos).
 const NAV_ITEMS = [
@@ -30,6 +32,24 @@ const NAV_ITEMS = [
   { href: '/soporte', label: 'Soporte', keys: '', glyph: 'sparkle', tone: 'amber' },
   { href: '/ajustes', label: 'Ajustes', keys: '', glyph: 'settings', tone: 'slate' },
 ] as const;
+
+/** Mismas pantallas del menú, con la llave de su icono v5 (los iconos viven en `v5/iconos.ts`). */
+const MENU_V5: MenuItemV5[] = [
+  { href: '/venta', label: 'Venta', keys: 'F1', icon: 'venta' },
+  { href: '/willcall', label: 'Entregar boletos', keys: 'F4', icon: 'willcall' },
+  { href: '/buscar', label: 'Buscar boleto', keys: 'F3', icon: 'buscar' },
+  { href: '/acceso', label: 'Puerta', keys: 'F6', icon: 'acceso' },
+  { href: '/corte', label: 'Corte de caja', keys: 'F12', icon: 'corte' },
+  { href: '/soporte', label: 'Soporte', keys: '', icon: 'soporte' },
+  { href: '/ajustes', label: 'Ajustes', keys: '', icon: 'ajustes' },
+];
+
+const ROLE_LABEL: Record<string, string> = {
+  ADMIN: 'Administrador',
+  SUPER_ADMIN: 'Administrador',
+  VENUE_MANAGER: 'Gerente',
+  SCANNER: 'Puerta',
+};
 
 /** «11:22» si el turno abrió hoy; «ayer 11:22» o «11 dic · 11:22» si abrió otro día (zona de México). */
 function openedLabel(startTime: string): string {
@@ -70,6 +90,10 @@ export function PosShell({
   door = false,
   whoMain,
   whoSub,
+  variant,
+  eventHue = null,
+  hints = [],
+  footNote,
 }: {
   title: string;
   eyebrow?: string;
@@ -89,11 +113,19 @@ export function PosShell({
   door?: boolean;
   whoMain?: string;
   whoSub?: string;
+  /** `v5`: marco nuevo de la venta (maqueta 21-12). Sin ella, el marco de siempre de las pantallas en pausa. */
+  variant?: 'v5';
+  /** Solo v5: matiz del arte del evento (0–359). */
+  eventHue?: number | null;
+  /** Solo v5: atajos de la barra inferior. */
+  hints?: HintV5[];
+  footNote?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const status = useOpsStatus();
   const [isDoorRole, setIsDoorRole] = useState(false);
+  const [roleKey, setRoleKey] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Guardia por rol en el cliente: el personal de puerta solo usa /acceso.
@@ -101,6 +133,7 @@ export function PosShell({
   useEffect(() => {
     const role = getTaquillaUser()?.role ?? '';
     const doorOnly = role === 'SCANNER';
+    setRoleKey(role);
     setIsDoorRole(doorOnly);
     if (doorOnly && pathname !== '/acceso') router.replace('/acceso');
   }, [pathname, router]);
@@ -135,9 +168,11 @@ export function PosShell({
   const [shift, setShift] = useState<SessionSummary | null>(null);
   const [cashierShort, setCashierShort] = useState('');
   const [orgName, setOrgName] = useState('');
+  const [hasSession, setHasSession] = useState(false);
 
   useEffect(() => {
     setTerminalLabel(getTerminalLabel());
+    setHasSession(Boolean(getSessionId()));
     const org = getOrgName();
     setOrgName(org === 'TAQUILLA' ? '' : org);
     const user = getTaquillaUser();
@@ -159,6 +194,7 @@ export function PosShell({
     let alive = true;
     const load = () => {
       const sessionId = getSessionId();
+      if (alive) setHasSession(Boolean(sessionId));
       if (!sessionId || !getTaquillaToken() || !navigator.onLine) return;
       fetchSessionSummary(sessionId)
         .then((data) => {
@@ -348,6 +384,67 @@ export function PosShell({
     .filter(Boolean)
     .join(' · ');
 
+  const paletteNode = paletteOpen ? (
+    <div className={styles.paletteScrim} role="presentation" onClick={() => setPaletteOpen(false)}>
+      <div
+        className={styles.palette}
+        role="dialog"
+        aria-label="Paleta"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <ul className={styles.paletteList}>
+          {palette.map((item, i) => (
+            <li key={item.label}>
+              <button
+                type="button"
+                className={i === paletteIndex ? styles.paletteOn : styles.paletteRow}
+                onMouseEnter={() => setPaletteIndex(i)}
+                onClick={() => {
+                  item.run();
+                  setPaletteOpen(false);
+                }}
+              >
+                <span>{item.label}</span>
+                {item.keys ? <kbd>{item.keys}</kbd> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  ) : null;
+
+  if (variant === 'v5') {
+    const shiftInfo: ShiftInfo = { summary: shift, openedLabel: openedAt, stale: shiftStale };
+    return (
+      <ShiftContext.Provider value={shiftInfo}>
+        <ShellV5
+          eventHue={eventHue}
+          title={title}
+          terminalLabel={whoMain ?? terminalLabel}
+          orgName={orgName}
+          cashierName={cashierName}
+          roleLabel={ROLE_LABEL[roleKey] ?? 'Taquilla'}
+          shift={shiftInfo}
+          hasSession={hasSession}
+          status={status}
+          isDoorRole={isDoorRole}
+          pathname={pathname}
+          menu={MENU_V5}
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
+          hotkeys={merged}
+          hotkeysEnabled={hotkeysEnabled}
+          hints={hints}
+          footNote={footNote}
+          overlay={paletteNode}
+        >
+          {isDoorRole && pathname !== '/acceso' ? null : children}
+        </ShellV5>
+      </ShiftContext.Provider>
+    );
+  }
+
   return (
     <div className={fill ? styles.shellFill : styles.shell}>
       <header className={styles.topbar}>
@@ -461,39 +558,7 @@ export function PosShell({
         </div>
       </div>
 
-      {paletteOpen ? (
-        <div
-          className={styles.paletteScrim}
-          role="presentation"
-          onClick={() => setPaletteOpen(false)}
-        >
-          <div
-            className={styles.palette}
-            role="dialog"
-            aria-label="Paleta"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ul className={styles.paletteList}>
-              {palette.map((item, i) => (
-                <li key={item.label}>
-                  <button
-                    type="button"
-                    className={i === paletteIndex ? styles.paletteOn : styles.paletteRow}
-                    onMouseEnter={() => setPaletteIndex(i)}
-                    onClick={() => {
-                      item.run();
-                      setPaletteOpen(false);
-                    }}
-                  >
-                    <span>{item.label}</span>
-                    {item.keys ? <kbd>{item.keys}</kbd> : null}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      ) : null}
+      {paletteNode}
     </div>
   );
 }
