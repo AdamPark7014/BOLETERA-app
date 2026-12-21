@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import mx.boletera.mobile.ui.Bt
+import mx.boletera.mobile.ui.LocalAutomaticoPorOmision
 import mx.boletera.mobile.ui.comun.Apariencia
 
 /*
@@ -189,7 +190,11 @@ object V4 {
 
     /** ¿Se ve oscuro ahora? Mismo criterio que el resto de la app, pero con Marfil por omisión. */
     @Composable
-    fun oscuro(): Boolean = Apariencia.resolverOscuro(isSystemInDarkTheme(), claroPorOmision = CLARO_POR_OMISION)
+    fun oscuro(): Boolean {
+        val automatico = LocalAutomaticoPorOmision.current
+        // El Comprador sin elección sigue al teléfono (Automática); los demás perfiles v4, Marfil.
+        return Apariencia.resolverOscuro(isSystemInDarkTheme(), claroPorOmision = CLARO_POR_OMISION && !automatico, automaticoPorOmision = automatico)
+    }
 }
 
 /**

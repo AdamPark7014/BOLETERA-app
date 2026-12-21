@@ -86,8 +86,13 @@ class ComunTest {
         assertEquals(Pieles.Noche, Pieles.de(Perfil.ADMIN))
         assertEquals(Pieles.Noche, Pieles.de(Perfil.COMPRADOR))
         assertEquals(Pieles.Marfil, Pieles.de(Perfil.TAQUILLA))
-        // Taquilla, Admin, Promotor y Comprador (diseño v4, 21-12-2026) también arrancan en Marfil: una sola piel en toda la ruta.
-        assertEquals(setOf(Perfil.TAQUILLA, Perfil.ADMIN, Perfil.PROMOTOR, Perfil.COMPRADOR), Perfil.entries.filter { Pieles.claroPorOmision(it) }.toSet())
+        // Taquilla y Promotor (diseño v4, 21-12-2026) también arrancan en Marfil.
+        assertEquals(setOf(Perfil.TAQUILLA, Perfil.ADMIN, Perfil.PROMOTOR), Perfil.entries.filter { Pieles.claroPorOmision(it) }.toSet())
+        // El Comprador, sin elección, sigue la apariencia del teléfono (la maqueta del Perfil dice «Automática»).
+        assertEquals(setOf(Perfil.COMPRADOR), Perfil.entries.filter { Pieles.automaticoPorOmision(it) }.toSet())
+        assertTrue(Apariencia.resolverOscuro(sistemaOscuro = true, claroPorOmision = false, automaticoPorOmision = true))
+        assertFalse(Apariencia.resolverOscuro(sistemaOscuro = false, claroPorOmision = false, automaticoPorOmision = true))
+        assertEquals(ModoApariencia.AUTOMATICO, Apariencia.modoVisible(claroPorOmision = false, automaticoPorOmision = true))
         // Sin apariencia elegida a mano la Taquilla se ve clara aunque el teléfono esté en oscuro; los demás perfiles, no.
         assertFalse(Apariencia.eligioAMano)
         assertFalse(Apariencia.resolverOscuro(sistemaOscuro = true, claroPorOmision = true))

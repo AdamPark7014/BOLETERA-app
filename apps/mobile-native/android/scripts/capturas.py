@@ -149,7 +149,9 @@ def cuadro_3d(p: Pantalla, t: float = 120, region=(0.0, 0.25, 1.0, 0.65)) -> byt
     """Espera el primer cuadro REAL del visor 3D: repite el pantallazo hasta que el lienzo deje de ser negro (o se acabe el plazo).
 
     En el emulador (SwiftShader) el WebView tarda decenas de segundos en presentar su primer cuadro aunque el visor ya avisó «listo»;
-    capturar antes da un rectángulo negro que no es del producto. Devuelve el último pantallazo (negro o no) para que quien llama decida.
+    capturar antes da un rectángulo negro que no es del producto. Quien llama debe haber esperado antes un marcador que solo existe con
+    el visor LISTO (los controles de la app: «Reiniciar», «Desde tu asiento», «Explorar en 3D»): la tarjeta de carga y el plano de
+    relleno no cuentan como cuadro del 3D. Devuelve el último pantallazo (negro o no) para que quien llama decida.
     """
     fin = time.time() + t
     png = p.pantallazo()
@@ -161,6 +163,13 @@ def cuadro_3d(p: Pantalla, t: float = 120, region=(0.0, 0.25, 1.0, 0.65)) -> byt
         time.sleep(3)
         png = p.pantallazo()
     return png
+
+
+def cayo_a_plano(p: Pantalla) -> str | None:
+    """Si la app dejó el plano y lo dijo con su frase (el 3D tardó, no abrió o el teléfono lo cerró), devuelve esa frase."""
+    p.volcar()
+    n = p.buscar(["El 3D tardó demasiado", "No pudimos abrir el 3D", "Este teléfono no abre el 3D", "El teléfono cerró el 3D"], campo="ambos")
+    return n[0].etiqueta if n else None
 
 
 def salir_de_pagina_completa(p: Pantalla) -> None:
@@ -182,6 +191,27 @@ def pestana(p: Pantalla, nombre: str, marcadores=None, t: float = 25) -> bool:
     return True
 
 
+def elegir_tema(p: Pantalla, nombre: str) -> bool:
+    """Perfil → Ajustes → la tarjeta «Clara», «Oscura» o «Automática». Sin elección el comprador sigue al teléfono (el emulador va en Noche)."""
+    volver_al_inicio(p, "comprador")
+    pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
+    p.volcar()
+    n = p.buscar("Ajustes", ymin=0.3)
+    if not n:
+        p.bajar(0.5)
+        p.volcar()
+        n = p.buscar("Ajustes", ymin=0.3)
+    if not n:
+        return False
+    p.tocar_nodo(n[0])
+    time.sleep(1.5)
+    ok = p.tocar(nombre, t=10, exacto=True) is not None
+    time.sleep(2)
+    p.atras()
+    time.sleep(1)
+    return ok
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Comprador
 # ---------------------------------------------------------------------------------------------------------------------
@@ -191,6 +221,12 @@ def comprador(p: Pantalla) -> None:
     pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
     p.esperar(["desde $", "Ver boletos", "Abrir QR", "Tu próximo evento"], t=60)
     time.sleep(3)  # carteles
+    # El emulador va en Noche y el comprador sin elección sigue al teléfono: la ronda en Marfil pide «Clara» y la de Noche, «Oscura».
+    with Paso(p, "tema-clara", rec):
+        elegir_tema(p, "Clara")
+        pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
+        p.esperar(["desde $", "Ver boletos", "Abrir QR", "Tu próximo evento"], t=40)
+        time.sleep(2)
 
     with Paso(p, "inicio", rec):
         p.captura("inicio-arriba", ["Buscar eventos", "Todas las ciudades"], t=30)
@@ -326,8 +362,9 @@ def comprador(p: Pantalla) -> None:
                 sonda_3d(p, "plano-3d")
             png = cuadro_3d(p, t=120)
             negro = p.negro(png)
-            if p.hay("No pudimos abrir el 3D"):
-                p.omitir("plano-3d", "la app dice «No pudimos abrir el 3D»", png)
+            frase = cayo_a_plano(p)
+            if frase:
+                p.omitir("plano-3d", f"la app dejó el plano: «{frase}»", png)
             elif not ok3d:
                 p.omitir("plano-3d", "nunca apareció ningún control del 3D (el 3D no terminó de dibujar)", png)
             elif negro is not None and negro > 0.93:
@@ -340,7 +377,9 @@ def comprador(p: Pantalla) -> None:
                 p.esperar(["Vista general", "Mirar atrás"], t=20)
                 png = cuadro_3d(p, t=90)
                 negro = p.negro(png)
-                if negro is not None and negro > 0.93:
+                if cayo_a_plano(p):
+                    p.omitir("desde-tu-asiento", f"la app dejó el plano: «{cayo_a_plano(p)}»", png)
+                elif negro is not None and negro > 0.93:
                     p.omitir("desde-tu-asiento", f"el lienzo salió NEGRO ({negro:.0%})", png)
                 elif p.hay(["Vista general", "Mirar atrás"]):
                     p.guardar("desde-tu-asiento", png)
@@ -458,7 +497,9 @@ def comprador(p: Pantalla) -> None:
             sonda_3d(p, "ficha-3d-inline")
             png = cuadro_3d(p, t=90, region=(0.1, 0.3, 0.9, 0.7))
             negro = p.negro(png)
-            if not ok3d:
+            if cayo_a_plano(p):
+                p.omitir("ficha-3d-inline", f"la app dejó el plano: «{cayo_a_plano(p)}»", png)
+            elif not ok3d:
                 p.omitir("ficha-3d-inline", "nunca apareció «Explorar en 3D» ni «Recentrar el recinto»", png)
             elif negro is not None and negro > 0.93:
                 p.omitir("ficha-3d-inline", f"el lienzo 3D salió NEGRO ({negro:.0%})", png)
@@ -468,27 +509,9 @@ def comprador(p: Pantalla) -> None:
             p.omitir("ficha-3d-inline", "no vi el segmento «3D» de la tarjeta (¿el evento no trae recinto en 3D?)", p.pantallazo())
         p.atras()
 
-    # Lo mismo en Noche (Perfil → Ajustes → «Oscura»): el diseño v4 arranca en Marfil y la apariencia oscura se elige a mano.
+    # Lo mismo en Noche (Perfil → Ajustes → «Oscura»).
     with Paso(p, "noche", rec):
-        def ir_a_ajustes() -> bool:
-            volver_al_inicio(p, "comprador")
-            pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
-            p.volcar()
-            n = p.buscar("Ajustes", ymin=0.3)
-            if not n:
-                p.bajar(0.5)
-                p.volcar()
-                n = p.buscar("Ajustes", ymin=0.3)
-            if not n:
-                return False
-            p.tocar_nodo(n[0])
-            time.sleep(1.5)
-            return True
-
-        if ir_a_ajustes() and p.tocar("Oscura", t=10, exacto=True):
-            time.sleep(2)
-            p.atras()
-            time.sleep(1)
+        elegir_tema(p, "Oscura")
         volver_al_inicio(p, "comprador")
         pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
         time.sleep(2)
@@ -515,11 +538,6 @@ def comprador(p: Pantalla) -> None:
                 time.sleep(1.5)
                 p.captura("noche-plano", ["Acercar el mapa", "Mapa del recinto"], t=60, extra_espera=2)
                 p.atras()
-            p.atras()
-        # De vuelta a Marfil, que es como lo ve quien no ha elegido nada.
-        if ir_a_ajustes():
-            p.tocar_si_hay("Clara", exacto=True)
-            time.sleep(1.5)
             p.atras()
 
 

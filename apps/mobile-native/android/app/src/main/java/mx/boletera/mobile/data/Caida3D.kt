@@ -5,8 +5,11 @@ package mx.boletera.mobile.data
  * sola al plano y lo dice en una frase. Nunca queda un rectángulo negro esperando. Aquí vive la decisión, sin pantalla, para probarla.
  */
 
-/** Segundos que el 3D puede tardar en dibujar su primer cuadro antes de dejarle el plano a la persona (el visor aguanta 30 y es mucho). */
-const val SEGUNDOS_MAXIMOS_DE_CARGA_3D = 12
+/**
+ * Segundos que el 3D puede tardar en dibujar su primer cuadro antes de dejarle el plano a la persona (el visor aguanta 30 y es mucho).
+ * Seis, por orden del 21-12-2026: contados solo con la pantalla a la vista; mientras tanto se ve el plano, nunca un hueco negro.
+ */
+const val SEGUNDOS_MAXIMOS_DE_CARGA_3D = 6
 
 data class AvisoDeCaida3D(
     val titulo: String,

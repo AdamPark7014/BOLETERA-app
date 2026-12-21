@@ -40,6 +40,6 @@ class Caida3DTest {
         assertFalse(cargaDel3DSeAlargo(60, cargando = false, pausado = false))
         // Pausado (fuera de pantalla): el WebView no avanza, no es culpa del 3D.
         assertFalse(cargaDel3DSeAlargo(60, cargando = true, pausado = true))
-        assertEquals(12, SEGUNDOS_MAXIMOS_DE_CARGA_3D)
+        assertEquals(6, SEGUNDOS_MAXIMOS_DE_CARGA_3D)
     }
 }

@@ -46,6 +46,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import mx.boletera.mobile.data.AvisoDeCaida3D
 import mx.boletera.mobile.data.CatalogEvent
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.SEGUNDOS_MAXIMOS_DE_CARGA_3D
 import mx.boletera.mobile.data.avisoDeCaida3D
 import mx.boletera.mobile.ui.comun.Alto
@@ -292,7 +296,7 @@ private fun Mapa3D(
     var listos by remember(ui.eventId) { mutableStateOf(false) }
     val pedirEstados = rememberUpdatedState(onEstados3D)
     LaunchedEffect(ui.eventId) {
-        estados = withTimeoutOrNull(6_000) {
+        estados = withTimeoutOrNull(4_000) {
             try {
                 pedirEstados.value()
             } catch (e: CancellationException) {
@@ -319,16 +323,22 @@ private fun Mapa3D(
     }
 
     // Nunca un rectángulo negro: si el visor falla (sin WebGL, memoria, página que no contesta) o no dibuja en pocos segundos,
-    // se pasa solo al plano con una frase clara. El visor tiene su propio tope de 30 s; a la persona le bastan 12.
+    // se pasa solo al plano con una frase clara. El visor tiene su propio tope de 30 s; a la persona le bastan 6, contados solo
+    // mientras la pantalla se ve (en segundo plano el reloj no corre y al volver empieza de nuevo).
     val alCaer = rememberUpdatedState(onCaida)
     val faseVisor = control.fase
     LaunchedEffect(faseVisor) {
         if (faseVisor is FaseVisor3D.Fallo) alCaer.value(avisoDeCaida3D(faseVisor.codigo), faseVisor.codigo == "sin-webgl")
     }
+    val ciclo = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(datos != null, control.generacion, pausado) {
         if (datos == null || pausado) return@LaunchedEffect
-        delay(SEGUNDOS_MAXIMOS_DE_CARGA_3D * 1000L)
-        if (control.fase is FaseVisor3D.Cargando) alCaer.value(avisoDeCaida3D("carga-lenta"), false)
+        ciclo.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // En la versión de pruebas (debug) el emulador de las capturas dibuja el 3D por software y tarda decenas de segundos: ahí
+            // se espera más para poder fotografiarlo; mientras tanto se ve el plano. La de tienda (release) usa los 6 s.
+            delay((if (BuildConfig.DEBUG) 90 else SEGUNDOS_MAXIMOS_DE_CARGA_3D) * 1000L)
+            if (control.fase is FaseVisor3D.Cargando) alCaer.value(avisoDeCaida3D("carga-lenta"), false)
+        }
     }
 
     // Los asientos libres de al lado del que se mira: los manda el visor (evento «vecinos»); fuera de «Desde tu asiento» no hay.

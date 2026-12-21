@@ -221,7 +221,7 @@ fun PerfilCompradorScreen(
                             ),
                         )
                         add(DatosFila("Recordatorios y avisos", Ph.Bell, subtitulo = "Un día y dos horas antes del evento", chevron = true, colorIcono = Acentos.Dorado, onClick = onAjustes))
-                        add(DatosFila("Apariencia", Ph.Gear, valor = Apariencia.modoVisible(claroPorOmision = true).etiqueta, chevron = true, colorIcono = Acentos.Violeta, onClick = onAjustes))
+                        add(DatosFila("Apariencia", Ph.Gear, valor = Apariencia.modoVisible(claroPorOmision = false, automaticoPorOmision = true).etiqueta, chevron = true, colorIcono = Acentos.Violeta, onClick = onAjustes))
                     }
                     GrupoBT(titulo = "Cuenta", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))
                 }

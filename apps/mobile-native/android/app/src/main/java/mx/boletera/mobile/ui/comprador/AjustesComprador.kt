@@ -153,13 +153,13 @@ fun AjustesScreen(onVolver: () -> Unit) {
                 Text("TEMA", style = Tipo.Etiqueta, color = piel.tintaSuave, modifier = Modifier.padding(start = Esp.M, bottom = Esp.S))
                 Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
                     ModoApariencia.entries.forEach { modo ->
-                        TarjetaDeTema(modo, elegido = modo == Apariencia.modoVisible(claroPorOmision = true), modifier = Modifier.weight(1f)) {
+                        TarjetaDeTema(modo, elegido = modo == Apariencia.modoVisible(claroPorOmision = false, automaticoPorOmision = true), modifier = Modifier.weight(1f)) {
                             Apariencia.elegir(contexto, modo)
                         }
                     }
                 }
                 Text(
-                    when (Apariencia.modoVisible(claroPorOmision = true)) {
+                    when (Apariencia.modoVisible(claroPorOmision = false, automaticoPorOmision = true)) {
                         ModoApariencia.AUTOMATICO -> "Sigue el modo claro u oscuro de tu teléfono."
                         ModoApariencia.CLARO -> "Fondo claro, como de día."
                         ModoApariencia.OSCURO -> "Fondo oscuro, para el evento de noche."

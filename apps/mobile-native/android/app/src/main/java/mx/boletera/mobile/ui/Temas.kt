@@ -94,15 +94,21 @@ object Pieles {
     /**
      * Perfiles que arrancan en Marfil si la persona no eligió apariencia: la Taquilla (rediseño del 20-12-2026), el Admin
      * (diseño v4 del 21-12-2026: sus pantallas v4 ya son Marfil por omisión y el resto no debe verse en otro tema) y el Promotor
-     * (diseño v4 del 21-12-2026; su fila «Apariencia» del Perfil dice «Clara» mientras no se elija otra cosa) y el Comprador
-     * (diseño v4 del 21-12-2026: la ficha, Elegir lugares y el resto ya son Marfil por omisión; con el teléfono en Noche la ficha
-     * salía clara y las demás pantallas oscuras, y el texto blanco del botón «Seguir» quedaba sobre una tarjeta blanca: una sola piel).
+     * (diseño v4 del 21-12-2026; su fila «Apariencia» del Perfil dice «Clara» mientras no se elija otra cosa).
      */
-    fun claroPorOmision(perfil: Perfil): Boolean =
-        perfil == Perfil.TAQUILLA || perfil == Perfil.ADMIN || perfil == Perfil.PROMOTOR || perfil == Perfil.COMPRADOR
+    fun claroPorOmision(perfil: Perfil): Boolean = perfil == Perfil.TAQUILLA || perfil == Perfil.ADMIN || perfil == Perfil.PROMOTOR
+
+    /**
+     * Perfiles que, sin apariencia elegida a mano, siguen la del teléfono («Automática»): el Comprador, como dice la fila «Apariencia»
+     * de la maqueta del Perfil (21-12-2026). Toda su ruta (ficha, Elegir lugares, Boletos…) lee esta misma regla: una sola piel.
+     */
+    fun automaticoPorOmision(perfil: Perfil): Boolean = perfil == Perfil.COMPRADOR
 }
 
 val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }
+
+/** ¿El perfil en pantalla sigue la apariencia del teléfono mientras la persona no elija otra? (el Comprador). Lo lee `V4.oscuro()`. */
+val LocalAutomaticoPorOmision = staticCompositionLocalOf { false }
 
 /**
  * Envuelve una interfaz de perfil con su piel, un esquema Material coherente y la letra de la marca.
@@ -111,8 +117,9 @@ val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }
  */
 @Composable
 fun TemaDePerfil(perfil: Perfil, content: @Composable () -> Unit) {
+    val automatico = Pieles.automaticoPorOmision(perfil)
     val oscuro = !Pieles.tieneVariantes(perfil) ||
-        Apariencia.resolverOscuro(isSystemInDarkTheme(), claroPorOmision = Pieles.claroPorOmision(perfil))
+        Apariencia.resolverOscuro(isSystemInDarkTheme(), claroPorOmision = Pieles.claroPorOmision(perfil), automaticoPorOmision = automatico)
     val colores = BtTemas.de(oscuro)
     val p = Pieles.de(perfil, oscuro)
     // El tema vivo para `Marca.*` (estado de Compose: al cambiar, las pantallas se recomponen).
@@ -128,7 +135,7 @@ fun TemaDePerfil(perfil: Perfil, content: @Composable () -> Unit) {
             if (Build.VERSION.SDK_INT >= 29) ventana.isNavigationBarContrastEnforced = false
         }
     }
-    CompositionLocalProvider(LocalPiel provides p, LocalBt provides colores) {
+    CompositionLocalProvider(LocalPiel provides p, LocalBt provides colores, LocalAutomaticoPorOmision provides automatico) {
         MaterialTheme(colorScheme = esquemaMaterial(colores), typography = TipografiaMarca) {
             // Regla única de tamaño de ventana: en tableta agranda letra y objetivos (ver `comun/Ventana.kt`).
             ConVentana {

@@ -58,8 +58,10 @@ object Apariencia {
      * Igual, pero con `claroPorOmision` (Taquilla): si la persona no ha elegido apariencia, claro. Quien ya eligió a mano la conserva,
      * sea Oscura, Clara o Automática.
      */
-    fun resolverOscuro(sistemaOscuro: Boolean, claroPorOmision: Boolean): Boolean = when {
+    fun resolverOscuro(sistemaOscuro: Boolean, claroPorOmision: Boolean, automaticoPorOmision: Boolean = false): Boolean = when {
         claroPorOmision && !eligioAMano -> false
+        // Comprador: sin elección, la del teléfono (maqueta del Perfil: «Apariencia · Automática»).
+        automaticoPorOmision && !eligioAMano -> sistemaOscuro
         else -> when (modo) {
             ModoApariencia.AUTOMATICO -> sistemaOscuro
             ModoApariencia.CLARO -> false
@@ -68,6 +70,9 @@ object Apariencia {
     }
 
     /** El modo que la persona VE (el de la fila «Apariencia»): para la Taquilla sin elección, «Clara». */
-    fun modoVisible(claroPorOmision: Boolean): ModoApariencia =
-        if (claroPorOmision && !eligioAMano) ModoApariencia.CLARO else modo
+    fun modoVisible(claroPorOmision: Boolean, automaticoPorOmision: Boolean = false): ModoApariencia = when {
+        claroPorOmision && !eligioAMano -> ModoApariencia.CLARO
+        automaticoPorOmision && !eligioAMano -> ModoApariencia.AUTOMATICO
+        else -> modo
+    }
 }
