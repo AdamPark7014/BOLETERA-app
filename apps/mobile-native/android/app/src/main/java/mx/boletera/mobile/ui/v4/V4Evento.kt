@@ -860,14 +860,22 @@ private fun V4ContenidoDeCompra(compra: V4Compra) {
     }
     AnimatedVisibility(verDesglose && conResumen) {
         Column(
-            Modifier.padding(bottom = 8.dp).heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+            Modifier.padding(bottom = 8.dp).heightIn(max = if (letraGrande()) 280.dp else 160.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             compra.lineas.forEachIndexed { i, (rotulo, valor) ->
                 val ultima = i == compra.lineas.lastIndex && compra.lineas.size > 1
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(rotulo, color = if (ultima) c.tx else c.tx2, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label, modifier = Modifier.weight(1f))
-                    Text(valor, color = c.tx, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label)
+                if (letraGrande()) {
+                    // Con letra grande «1 boleto × $800.00» ya ocupa toda la fila y el importe quedaba pegado: rótulo arriba, importe a la derecha.
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(rotulo, color = if (ultima) c.tx else c.tx2, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label)
+                        Text(valor, color = c.tx, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label, modifier = Modifier.align(Alignment.End))
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(rotulo, color = if (ultima) c.tx else c.tx2, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label, modifier = Modifier.weight(1f))
+                        Text(valor, color = c.tx, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label)
+                    }
                 }
             }
         }
