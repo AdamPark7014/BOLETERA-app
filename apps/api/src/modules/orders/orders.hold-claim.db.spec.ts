@@ -645,7 +645,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       expect(again.paymentAction).toMatchObject({ gateway: 'CENTUMPAY' });
     });
 
-    it('una orden cerrada no se retoma ni con prueba: CANCELLED responde mínima; FAILED, 409 ORDER_FAILED', async () => {
+    it('una orden cerrada no se retoma ni con prueba: CANCELLED y FAILED responden mínima, con su estado', async () => {
       const s = await seed(1, { guestSession: SESSION });
       const { service } = makeService();
       const first = await create(service, online(s, key('k-rep-5'), owner(s)));
@@ -658,8 +658,11 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       });
       expect(again.accessToken).toBeUndefined();
       await prisma.order.update({ where: { id: first.id }, data: { status: 'FAILED' } });
-      const failed = await create(service, online(s, key('k-rep-5'), owner(s))).catch((e) => e);
-      expect(failed.getResponse()).toMatchObject({ code: 'ORDER_FAILED' });
+      // El comprador público conserva su respuesta de siempre (la web y las apps leen el estado y sueltan la llave): un 409
+      // nuevo dejaba la compra atorada, porque no lo conocen. El 409 ORDER_FAILED es solo para la taquilla (prueba abajo).
+      const failed = await create(service, online(s, key('k-rep-5'), owner(s)));
+      expect(failed).toMatchObject({ publicId: first.publicId, status: 'FAILED', replayed: true });
+      expect(failed.accessToken).toBeUndefined();
     });
 
     it('un llamador interno (taquilla) recibe la orden de siempre, sin las huellas del enlace', async () => {
@@ -1619,6 +1622,76 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       }
     });
 
+    it('si el cobro LANZA un error (el cargo pudo hacerse): la orden queda PENDING pero con rastro para conciliar', async () => {
+      const s = await seed(1);
+      const { service } = makeService();
+      const cash = getProvider('cash', 'TAQUILLA' as never);
+      const capture = jest
+        .spyOn(cash, 'capture')
+        .mockRejectedValueOnce(new Error('la terminal no contestó'));
+      try {
+        const err = await create(service, counter(s, key('k-capture-throws'))).catch((e) => e);
+        expect(err).toBeInstanceOf(Error);
+        expect((err as Error).message).toBe('la terminal no contestó');
+        const order = await prisma.order.findFirstOrThrow({ where: { eventId: s.event.id } });
+        expect(order.status).toBe('PENDING'); // incierto: no se marca devolver ni cancelar a ciegas
+        const trace = await prisma.auditEvent.findFirstOrThrow({
+          where: { entityId: order.id, action: 'order.capture_uncertain' },
+        });
+        expect(trace.metadata).toMatchObject({
+          publicId: order.publicId,
+          reason: 'la terminal no contestó',
+        });
+      } finally {
+        capture.mockRestore();
+      }
+    });
+
+    it('un fallo pasajero de la base al MARCAR «por devolver» se reintenta: la orden no queda PENDING con el dinero cobrado', async () => {
+      const s = await seed(1);
+      const { service } = makeService();
+      const cash = getProvider('cash', 'TAQUILLA' as never);
+      const deadlock = () =>
+        new Prisma.PrismaClientKnownRequestError('deadlock', {
+          code: 'P2034',
+          clientVersion: 'test',
+        });
+      const claim = jest
+        .spyOn(
+          service as unknown as { claimGeneralAdmissionTicket: () => Promise<void> },
+          'claimGeneralAdmissionTicket'
+        )
+        .mockImplementation(async () => {
+          throw deadlock();
+        });
+      // Tras el cobro: 3 transacciones de liquidación (abortadas) y la 4.ª es la que marca «por devolver»: esa cae una vez.
+      let afterCapture = false;
+      let txCalls = 0;
+      const realCapture = cash.capture.bind(cash);
+      const capture = jest.spyOn(cash, 'capture').mockImplementationOnce(async (...args) => {
+        const out = await realCapture(...args);
+        afterCapture = true;
+        return out;
+      });
+      const realTx = prisma.$transaction.bind(prisma);
+      const tx = jest.spyOn(prisma, '$transaction').mockImplementation(((...args: unknown[]) => {
+        if (afterCapture && ++txCalls === 4) return Promise.reject(deadlock());
+        return (realTx as (...a: unknown[]) => unknown)(...args);
+      }) as never);
+      try {
+        const err = await create(service, counter(s, key('k-mark-retry'))).catch((e) => e);
+        expect(err.getResponse()).toMatchObject({ code: 'SETTLEMENT_REFUND_REQUIRED' });
+        expect(txCalls).toBeGreaterThanOrEqual(5); // 3 liquidaciones + 1 marca caída + 1 marca reintentada
+        const order = await prisma.order.findFirstOrThrow({ where: { eventId: s.event.id } });
+        expect(order.status).toBe('PENDING_REFUND');
+        expect(capture).toHaveBeenCalledTimes(1);
+      } finally {
+        tx.mockRestore();
+        claim.mockRestore();
+        capture.mockRestore();
+      }
+    });
+
     it('un apartado que venció y se soltó mientras cobraba el proveedor NO le quita el boleto a otra orden', async () => {
       const s = await seed(2); // holds h0 (esta venta) y h1 (otra orden, aún apartado)
       const { service } = makeService();
@@ -1785,17 +1858,21 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       );
     });
 
-    it('la misma llave sobre una orden FALLIDA no la «vende»: 409 ORDER_FAILED y se pide empezar de nuevo', async () => {
+    it('la misma llave sobre una orden FALLIDA no la «vende» en taquilla: 409 ORDER_FAILED; el comprador recibe su estado', async () => {
       const s = await seed(1);
       const { service } = makeService();
       const first = await create(service, online(s, key('k-failed-replay'), {}));
       await prisma.order.update({ where: { id: first.id }, data: { status: 'FAILED' } });
-      const err = await create(service, online(s, key('k-failed-replay'), {})).catch((e) => e);
-      expect(err).toMatchObject({ status: 409 });
-      expect(err.getResponse()).toMatchObject({ code: 'ORDER_FAILED', publicId: first.publicId });
-      // Tampoco por la vía interna (taquilla / cola sin señal): el cajero no ve «vendido» una venta que no salió.
+      // Taquilla / cola sin señal: el cajero no ve «vendido» una venta que no salió; se le pide empezar de nuevo.
       const internal = await create(service, counter(s, key('k-failed-replay'))).catch((e) => e);
-      expect(internal.getResponse()).toMatchObject({ code: 'ORDER_FAILED' });
+      expect(internal).toMatchObject({ status: 409 });
+      expect(internal.getResponse()).toMatchObject({
+        code: 'ORDER_FAILED',
+        publicId: first.publicId,
+      });
+      // El comprador público (web y apps, que no conocen ese código) recibe la orden con su estado FAILED y suelta la llave.
+      const buyer = await create(service, online(s, key('k-failed-replay'), {}));
+      expect(buyer).toMatchObject({ publicId: first.publicId, status: 'FAILED', replayed: true });
     });
   });
 });

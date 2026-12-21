@@ -74,6 +74,7 @@ import { DEVICE_REQUIRED_CODE, issueDeviceToken, verifyDeviceToken } from './ord
 import { maskClabe } from './clabe';
 import { HoldsClaimedError, claimHolds, holdsInAnotherOrder } from './hold-claim';
 import { orderTotalChanged, totalExceedsExpected } from './order-total';
+import { orderFailedConflict, refundRequiredConflict } from './settlement-conflicts';
 import {
   holdIdsOfIntents,
   normalizeEmail,
@@ -252,35 +253,6 @@ type ResumeRequest = {
   holdIds?: string[];
   items?: { holdIds: string[] }[];
 };
-
-/**
- * 409 «por devolver»: el cobro entró y los boletos no se pudieron emitir. El texto es lo que debe ver quien cobró (en
- * efectivo, que devuelva el dinero); `code` y `refundAmount` son para que la pantalla lo destaque.
- */
-function refundRequiredConflict(p: {
-  publicId: string;
-  totalAmount: number;
-  currency: string;
-  paymentMethod: string;
-  reason: string;
-}) {
-  const money = new Intl.NumberFormat('es-MX', { style: 'currency', currency: p.currency }).format(
-    p.totalAmount
-  );
-  const cash = p.paymentMethod.toUpperCase() === 'CASH';
-  return new ConflictException({
-    statusCode: 409,
-    code: 'SETTLEMENT_REFUND_REQUIRED',
-    message: cash
-      ? `No se pudieron emitir los boletos. Devuelve ${money} en efectivo al cliente: la venta ${p.publicId} quedó marcada «por devolver».`
-      : `No se pudieron emitir los boletos. El cobro de ${money} quedó marcado «por devolver» (${p.publicId}).`,
-    publicId: p.publicId,
-    refundAmount: p.totalAmount,
-    currency: p.currency,
-    paymentMethod: p.paymentMethod,
-    reason: p.reason,
-  });
-}
 
 /**
  * La liquidación de una venta YA cobrada no pudo emitir los boletos (el lugar se perdió, la orden dejó de estar pendiente…).
@@ -1200,9 +1172,39 @@ export class OrdersService {
       throw e;
     }
 
-    const capture = await provider.capture(intent.intentId, intent.externalId);
+    let capture: Awaited<ReturnType<typeof provider.capture>>;
+    try {
+      capture = await provider.capture(intent.intentId, intent.externalId);
+    } catch (e) {
+      // Una excepción al CAPTURAR es incierta (el cargo pudo hacerse): la orden se queda PENDING y el reclamo protege los
+      // lugares, pero que nadie tenga que adivinarlo: queda rastro para la conciliación.
+      await this.prisma.auditEvent
+        .create({
+          data: {
+            action: 'order.capture_uncertain',
+            entityType: 'Order',
+            entityId: order.id,
+            organizationId: event.organizationId,
+            userId: userId ?? null,
+            metadata: {
+              publicId,
+              channel: String(channel),
+              totalAmount,
+              gateway: String(providerGateway),
+              intentId: intent.intentId,
+              reason: e instanceof Error ? e.message : String(e),
+            },
+          },
+        })
+        .catch((auditError: unknown) =>
+          this.logger.error(
+            `Captura incierta en ${publicId} sin poder dejar rastro: ${auditError instanceof Error ? auditError.message : auditError}`
+          )
+        );
+      throw e;
+    }
     if (!capture.success) {
-      // No hubo cobro: orden e intent quedan FAILED para que ni el
+      // El proveedor dijo que NO cobró (o que aún no confirma): orden e intent quedan FAILED para que ni el
       // reconciliador ni un reintento los reactiven.
       await this.prisma.$transaction([
         this.prisma.order.update({
@@ -1498,48 +1500,50 @@ export class OrdersService {
     const detail = p.error instanceof Error ? p.error.message : String(p.error);
     let outcome: 'completed' | 'refund';
     try {
-      outcome = await this.prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${p.order.id} FOR UPDATE`;
-        const current = await tx.order.findUnique({
-          where: { id: p.order.id },
-          select: { status: true },
-        });
-        if (current?.status === OrderStatus.COMPLETED) return 'completed' as const;
-        await tx.order.updateMany({
-          where: {
-            id: p.order.id,
-            status: { in: [OrderStatus.PENDING, OrderStatus.FAILED, OrderStatus.CANCELLED] },
-          },
-          data: { status: OrderStatus.PENDING_REFUND },
-        });
-        // El dinero SÍ se capturó: el intent lo dice (nadie lo reintenta ni lo da por fallido).
-        await tx.paymentIntent.update({
-          where: { id: p.intentId },
-          data: { status: PaymentStatus.COMPLETED, externalId: p.externalId },
-        });
-        await tx.auditEvent.create({
-          data: {
-            action: 'order.settlement_failed',
-            entityType: 'Order',
-            entityId: p.order.id,
-            organizationId: p.organizationId,
-            userId: p.userId ?? null,
-            ipAddress: p.ipAddress ?? null,
-            metadata: {
-              publicId: p.order.publicId,
-              channel: String(p.channel),
-              totalAmount: p.totalAmount,
-              gateway: p.gateway,
-              externalId: p.externalId,
-              reason: detail,
-              reasonCode: reason,
-              refundRequired: true,
-              ...(unavailable?.detail ?? {}),
+      outcome = await withDbRetry(() =>
+        this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${p.order.id} FOR UPDATE`;
+          const current = await tx.order.findUnique({
+            where: { id: p.order.id },
+            select: { status: true },
+          });
+          if (current?.status === OrderStatus.COMPLETED) return 'completed' as const;
+          await tx.order.updateMany({
+            where: {
+              id: p.order.id,
+              status: { in: [OrderStatus.PENDING, OrderStatus.FAILED, OrderStatus.CANCELLED] },
             },
-          },
-        });
-        return 'refund' as const;
-      });
+            data: { status: OrderStatus.PENDING_REFUND },
+          });
+          // El dinero SÍ se capturó: el intent lo dice (nadie lo reintenta ni lo da por fallido).
+          await tx.paymentIntent.update({
+            where: { id: p.intentId },
+            data: { status: PaymentStatus.COMPLETED, externalId: p.externalId },
+          });
+          await tx.auditEvent.create({
+            data: {
+              action: 'order.settlement_failed',
+              entityType: 'Order',
+              entityId: p.order.id,
+              organizationId: p.organizationId,
+              userId: p.userId ?? null,
+              ipAddress: p.ipAddress ?? null,
+              metadata: {
+                publicId: p.order.publicId,
+                channel: String(p.channel),
+                totalAmount: p.totalAmount,
+                gateway: p.gateway,
+                externalId: p.externalId,
+                reason: detail,
+                reasonCode: reason,
+                refundRequired: true,
+                ...(unavailable?.detail ?? {}),
+              },
+            },
+          });
+          return 'refund' as const;
+        })
+      );
     } catch (cleanup) {
       // Ni siquiera se pudo dejar la marca: queda el error original y, al menos, el registro en bitácora/auditoría.
       this.logger.error(
@@ -1610,25 +1614,20 @@ export class OrdersService {
    * - Petición pública sin prueba (p. ej. solo conoce la llave): lo mínimo para saber en qué quedó, sin credencial.
    */
   private async replayResponse<T extends ReplayableOrder>(order: T, dto: ResumeRequest) {
-    // Una venta cobrada que no se pudo emitir NO se «repite» como si hubiera salido: quien reintenta con la misma llave
-    // (la cola sin señal de la taquilla, otra pestaña) vuelve a recibir el aviso de devolver el dinero.
-    if (order.status === OrderStatus.FAILED) {
-      // Esa compra no salió: repetir la llave NO la «vende». Se pide empezar de nuevo (llave nueva).
-      throw new ConflictException({
-        statusCode: 409,
-        code: 'ORDER_FAILED',
-        message: 'Esa compra no se completó y no hubo cobro. Vuelve a intentarlo desde el inicio.',
-        publicId: order.publicId,
-      });
-    }
-    if (order.status === OrderStatus.PENDING_REFUND) {
-      throw refundRequiredConflict({
-        publicId: order.publicId,
-        totalAmount: roundMoney(Number(order.totalAmount)),
-        currency: String(order.currency),
-        paymentMethod: String((order as { paymentMethod?: unknown }).paymentMethod ?? ''),
-        reason: 'replay',
-      });
+    // Una venta de TAQUILLA que no salió (fallida, o cobrada y por devolver) NO se «repite» como si hubiera salido: la
+    // cola sin señal o un reintento del cajero con la misma llave vuelve a recibir el aviso. El comprador público
+    // (`untrustedRequest`) conserva su respuesta de siempre: la web y las apps siguen o sueltan la llave con el estado.
+    if (!dto.untrustedRequest) {
+      if (order.status === OrderStatus.FAILED) throw orderFailedConflict(order.publicId);
+      if (order.status === OrderStatus.PENDING_REFUND) {
+        throw refundRequiredConflict({
+          publicId: order.publicId,
+          totalAmount: roundMoney(Number(order.totalAmount)),
+          currency: String(order.currency),
+          paymentMethod: String((order as { paymentMethod?: unknown }).paymentMethod ?? ''),
+          reason: 'replay',
+        });
+      }
     }
     // La llave repetida devuelve la orden de entonces: si el comprador acaba de aprobar un total menor, no se le
     // deja seguir con ella sin que lo confirme (ver order-total.ts). Para cambiarla, llave nueva (reemplaza la vieja).

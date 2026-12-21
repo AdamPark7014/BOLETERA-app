@@ -5,6 +5,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  HttpException,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -12,6 +13,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService, orderShareUrl } from '../orders/orders.service';
+import { orderFailedConflict, refundRequiredConflict } from '../orders/settlement-conflicts';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isDevRuntime } from '../../common/runtime';
 import { eventTimeZone } from '@boletera/shared';
@@ -22,6 +24,20 @@ import { zonesOfSale } from './sale-zones';
 /** Tope de fallos del PIN de gerente por organización y tiempo de bloqueo. */
 const PIN_MAX_FAILS = 5;
 const PIN_LOCK_MS = 15 * 60 * 1000;
+
+/** Una venta sin señal que NO se pudo sincronizar (respuesta aditiva de POST /taquilla/offline/sync/:terminalId). */
+export type OfflineSyncFailure = {
+  clientSaleId?: string;
+  /** Código del 409 si lo hubo: SETTLEMENT_REFUND_REQUIRED, ORDER_FAILED, ORDER_PENDING, ORDER_TOTAL_CHANGED… */
+  code?: string;
+  message: string;
+  publicId?: string;
+  refundAmount?: number;
+  currency?: string;
+  paymentMethod?: string;
+  expectedTotal?: number;
+  total?: number;
+};
 
 @Injectable()
 export class TaquillaPosService {
@@ -1008,6 +1024,8 @@ export class TaquillaPosService {
 
     let synced = 0;
     const failed: string[] = [];
+    // Un registro por venta que NO quedó sincronizada, con el código del 409 si lo hubo (aditivo: `errors` no cambia).
+    const failures: OfflineSyncFailure[] = [];
     for (const txn of transactions) {
       try {
         const data = txn.checkoutData as {
@@ -1027,6 +1045,7 @@ export class TaquillaPosService {
         const clientSaleId = (txn.clientSaleId || data.clientSaleId)?.trim() || undefined;
         if (!clientSaleId) {
           failed.push('offline sale missing clientSaleId');
+          failures.push({ message: 'offline sale missing clientSaleId' });
           continue;
         }
         // Durable unique (organizationId, clientSaleId) — not a last-N JSON scan.
@@ -1037,10 +1056,25 @@ export class TaquillaPosService {
               clientSaleId,
             },
           },
-          select: { id: true },
+          select: {
+            id: true,
+            status: true,
+            publicId: true,
+            totalAmount: true,
+            currency: true,
+            paymentMethod: true,
+          },
         });
         if (existing) {
-          synced++;
+          // Que exista una orden con esa llave NO es que la venta salió: una fallida o «por devolver» sigue siendo una venta
+          // cobrada al cliente que alguien debe resolver; contarla como sincronizada la sacaba de la cola sin avisar.
+          const problem = this.offlineExistingProblem(existing);
+          if (problem) {
+            failures.push(this.offlineFailure(clientSaleId, problem));
+            failed.push(problem.message);
+          } else {
+            synced++;
+          }
           continue;
         }
         await this.quickCheckout(
@@ -1070,14 +1104,28 @@ export class TaquillaPosService {
                 clientSaleId,
               },
             },
-            select: { id: true },
+            select: {
+              id: true,
+              status: true,
+              publicId: true,
+              totalAmount: true,
+              currency: true,
+              paymentMethod: true,
+            },
           });
           if (dup) {
-            synced++;
+            const problem = this.offlineExistingProblem(dup);
+            if (problem) {
+              failures.push(this.offlineFailure(clientSaleId, problem));
+              failed.push(problem.message);
+            } else {
+              synced++;
+            }
             continue;
           }
         }
         failed.push(msg);
+        failures.push(this.offlineFailure(clientSaleId, e));
         this.logger.error(`Offline sync failed: ${msg}`);
       }
     }
@@ -1085,7 +1133,7 @@ export class TaquillaPosService {
       where: { id: terminalId },
       data: { offlineMode: false, lastSyncAt: new Date() },
     });
-    return { synced, failed: failed.length, errors: failed, mode: 'ONLINE' as const };
+    return { synced, failed: failed.length, errors: failed, failures, mode: 'ONLINE' as const };
   }
 
   async getSessionSummary(
@@ -1666,6 +1714,64 @@ export class TaquillaPosService {
 
   private hashPin(pin: string) {
     return createHash('sha256').update(`boletera-mgr:${pin}`).digest('hex');
+  }
+
+  /**
+   * Una orden que ya existe con esa clientSaleId: ¿la venta salió o sigue sin resolverse? Devuelve el 409 que la describe, o
+   * `null` si está resuelta (completada, o ya devuelta/anulada por el cajero). PENDING = sigue en proceso: se deja en la
+   * cola y se vuelve a intentar, no se da por sincronizada.
+   */
+  private offlineExistingProblem(order: {
+    status: string;
+    publicId: string;
+    totalAmount: unknown;
+    currency: unknown;
+    paymentMethod: unknown;
+  }): HttpException | null {
+    switch (order.status) {
+      case 'PENDING_REFUND':
+        return refundRequiredConflict({
+          publicId: order.publicId,
+          totalAmount: roundMoney2(Number(order.totalAmount)),
+          currency: String(order.currency),
+          paymentMethod: String(order.paymentMethod ?? ''),
+          reason: 'offline_sync',
+        });
+      case 'FAILED':
+        return orderFailedConflict(order.publicId);
+      case 'PENDING':
+        return new ConflictException({
+          statusCode: 409,
+          code: 'ORDER_PENDING',
+          message: `La venta ${order.publicId} sigue en proceso. Se volverá a intentar.`,
+          publicId: order.publicId,
+        });
+      default:
+        return null;
+    }
+  }
+
+  /** Un fallo de sincronización para la app: el `code` y los datos del 409, si los trae; si no, solo el texto. */
+  private offlineFailure(clientSaleId: string | undefined, error: unknown): OfflineSyncFailure {
+    const body = error instanceof HttpException ? error.getResponse() : undefined;
+    const obj = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+    const raw = obj.message ?? (typeof body === 'string' ? body : undefined);
+    const message = Array.isArray(raw)
+      ? raw.map(String).join('; ')
+      : typeof raw === 'string'
+        ? raw
+        : error instanceof Error
+          ? error.message
+          : String(error);
+    const out: OfflineSyncFailure = { clientSaleId, message };
+    if (typeof obj.code === 'string') out.code = obj.code;
+    if (typeof obj.publicId === 'string') out.publicId = obj.publicId;
+    if (typeof obj.currency === 'string') out.currency = obj.currency;
+    if (typeof obj.paymentMethod === 'string') out.paymentMethod = obj.paymentMethod;
+    for (const k of ['refundAmount', 'expectedTotal', 'total'] as const) {
+      if (typeof obj[k] === 'number') out[k] = obj[k] as number;
+    }
+    return out;
   }
 
   private isClientSaleConflict(e: unknown) {
