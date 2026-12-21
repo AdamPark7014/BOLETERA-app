@@ -1269,18 +1269,25 @@ def admin(p: Pantalla) -> None:
                 # Una zona elegida (maqueta 131): las demás se apagan y salen «Cambiar nombre», «Color» y «Nivel y protección».
                 zona_kw = {"xmin": 0.62} if (dos or ph) else {"ymin": 0.55}
                 if p.tocar("Platea", t=6, **zona_kw):
+                    # Con cinco zonas la tarjeta de la elegida queda bajo la lista: el panel de la derecha se baja para verla entera.
+                    p.x_scroll = 0.8 if (dos or ph) else None
+                    if dos or ph:
+                        p.bajar(0.5)
                     p.captura("recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
+                    if dos or ph:
+                        p.subir(0.5)
                     p.tocar_si_hay("Platea", **zona_kw)
                     time.sleep(1)
                 # Una zona de pie (Pista general): dice «40 de pie», no un cero (en teléfono de pie sus fichas se desplazan: solo si se alcanza).
                 p.volcar()
                 if (dos or ph) and p.tocar_si_hay("Pista general", **zona_kw):
                     time.sleep(1)
-                    if dos:
-                        p.bajar(0.4)  # con cinco zonas la tarjeta de la elegida queda bajo la lista: se baja para verla entera
+                    p.x_scroll = 0.8 if (dos or ph) else None
+                    if dos or ph:
+                        p.bajar(0.5)  # la tarjeta de la elegida queda bajo la lista: se baja para verla entera
                     p.captura("recinto-zona-pie", ["De pie", "Cambiar nombre", "Color"], t=10, extra_espera=1)
-                    if dos:
-                        p.subir(0.4)
+                    if dos or ph:
+                        p.subir(0.5)
                     p.tocar_si_hay("Pista general", **zona_kw)
                     time.sleep(1)
                 if p.tocar("Más acciones", t=8, campo="desc"):
@@ -1390,6 +1397,9 @@ def admin(p: Pantalla) -> None:
                 p.captura("noche-recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
                 zona_kw = {"xmin": 0.62} if (dos or ph) else {"ymin": 0.55}
                 if p.tocar("Platea", t=6, **zona_kw):
+                    p.x_scroll = 0.8 if (dos or ph) else None
+                    if dos or ph:
+                        p.bajar(0.5)
                     p.captura("noche-recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
         al_centro()
 
