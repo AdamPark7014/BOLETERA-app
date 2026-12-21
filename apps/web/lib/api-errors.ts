@@ -9,6 +9,11 @@
  */
 
 import { mensajeEnEspanol } from './api-message';
+import {
+  HOLDS_IN_ANOTHER_ORDER,
+  interpretarConflictoOrden,
+  type ConflictoOrden,
+} from './tienda/conflicto-orden.ts';
 
 export type ApiErrorKind =
   | 'validation' // 400 — el cuerpo o los datos del formulario
@@ -30,6 +35,9 @@ export type ApiErrorInfo = {
   retryAfterSeconds?: number;
   /** El intento requiere volver a reservar: los holds ya no valen. */
   needsNewHold?: boolean;
+  /** Código estable del 409 (`HOLDS_IN_ANOTHER_ORDER`, `ORDER_TOTAL_CHANGED`) y lo que trae. Se decide por él, no por el texto. */
+  code?: string;
+  conflicto?: ConflictoOrden;
 };
 
 /** Señales de que el hold murió; el API las devuelve como 400, no como 409. */
@@ -73,11 +81,39 @@ export async function readApiError(
   fallback = 'No se pudo completar la operación'
 ): Promise<ApiErrorInfo> {
   let raw = '';
+  let conflicto: ConflictoOrden | null = null;
   try {
     const body = (await res.json()) as { message?: unknown; error?: unknown };
     raw = joinMessage(body.message) || joinMessage(body.error);
+    if (res.status === 409) conflicto = interpretarConflictoOrden(body);
   } catch {
     raw = '';
+  }
+
+  if (conflicto) {
+    // Estos 409 NO son «se venció tu apartado»: los lugares siguen siendo del comprador, así que no se tiran a la basura.
+    if (conflicto.codigo === HOLDS_IN_ANOTHER_ORDER) {
+      return {
+        status: 409,
+        kind: 'conflict',
+        code: conflicto.codigo,
+        conflicto,
+        needsNewHold: false,
+        raw,
+        message: conflicto.retomar
+          ? 'Ya tienes una compra en proceso. Continúa con ella para no perder tus lugares.'
+          : 'Alguien más está comprando estos lugares. Elige otros para continuar.',
+      };
+    }
+    return {
+      status: 409,
+      kind: 'conflict',
+      code: conflicto.codigo,
+      conflicto,
+      needsNewHold: false,
+      raw,
+      message: 'El total cambió. Revisa el importe y toca pagar otra vez para confirmar.',
+    };
   }
 
   const staleHold = STALE_HOLD_PATTERNS.some((re) => re.test(raw));

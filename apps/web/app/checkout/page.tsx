@@ -17,6 +17,7 @@ import {
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
 import { decidirOrdenRepetida } from '@/lib/tienda/orden-repetida';
+import { destinoDeCompra } from '@/lib/tienda/conflicto-orden';
 import {
   orderPath,
   readStoredOrderAccessToken,
@@ -78,9 +79,9 @@ type CreatedOrder = {
   currency?: string;
   expiresAt?: string;
   paymentAction?: PaymentAction;
-  /** Solo al repetir una llave: el API devuelve la orden tal como está en la base. */
+  /** Solo al repetir una llave: el API devuelve la orden (sin prueba de dueño, solo lo mínimo) y `replayed: true`. */
   status?: string;
-  payment?: { status?: string | null } | null;
+  replayed?: boolean;
 };
 
 type GatewayInfo = {
@@ -265,8 +266,12 @@ function CheckoutForm() {
   const [quotedTotal, setQuotedTotal] = useState<number | null>(null);
   const [priceChange, setPriceChange] = useState<{ from: number; to: number } | null>(null);
   const [failure, setFailure] = useState<ApiErrorInfo | null>(null);
-  /** Ruta de una compra pendiente que el API devolvió por repetición de llave: «Continuar mi compra». */
-  const [compraEnProceso, setCompraEnProceso] = useState<string | null>(null);
+  /** Una compra propia sigue en curso (el API la devolvió por llave repetida o en el 409 de lugares): «Continuar mi compra». */
+  const [compraEnProceso, setCompraEnProceso] = useState<{ href: string; externo: boolean } | null>(
+    null
+  );
+  /** Los lugares los tiene otra compra que no es de este comprador: lo único que se puede hacer es elegir otros. */
+  const [eligeOtros, setEligeOtros] = useState(false);
   const failureRef = useRef<HTMLDivElement>(null);
   // En el teléfono el aviso queda al final de la página y el botón de pagar va fijo abajo: sin esto, un error
   // del servidor no se ve (el botón solo vuelve a decir «Pagar»).
@@ -584,6 +589,7 @@ function CheckoutForm() {
     setLoading(true);
     setFailure(null);
     setCompraEnProceso(null);
+    setEligeOtros(false);
     try {
       // Reconsulta del precio pegada al cobro: entre que se pintó el resumen y
       // este clic pudo cambiar el precio dinámico o caducar la promoción.
@@ -670,6 +676,33 @@ function CheckoutForm() {
 
       if (!res.ok) {
         const info = await readApiError(res, 'No se pudo crear la orden');
+        const conflicto = info.conflicto;
+        if (conflicto?.codigo === 'ORDER_TOTAL_CHANGED') {
+          // El total real es mayor que el aprobado: no se creó nada. Se enseña antes y ahora y se pide confirmar.
+          setPriceChange({ from: conflicto.esperado, to: conflicto.total });
+          setQuotedTotal(conflicto.total);
+          return false;
+        }
+        if (conflicto?.codigo === 'HOLDS_IN_ANOTHER_ORDER') {
+          const retomar = conflicto.retomar;
+          if (retomar) {
+            // Es su propia compra: el API entrega un token nuevo y se guarda ANTES de llevarlo a ella.
+            saveOrderAccessToken(retomar.publicId, retomar.accessToken);
+            saveOrderDeviceToken(retomar.publicId, retomar.deviceToken);
+            setCompraEnProceso(
+              destinoDeCompra(
+                retomar,
+                method,
+                (url) => embeddablePaymentUrl(url) != null,
+                orderPath
+              )
+            );
+          } else {
+            setEligeOtros(true);
+          }
+          setFailure(info);
+          return false;
+        }
         setFailure(info);
         if (info.needsNewHold) handleHoldExpired();
         return false;
@@ -689,7 +722,7 @@ function CheckoutForm() {
         order.accessToken ?? readStoredOrderAccessToken(order.publicId) ?? undefined;
       // Una orden repetida con un total que ya no es el aprobado: qué hacer depende de su estado, y nunca se le
       // dice «toca pagar otra vez» sobre una compra pagada o con un cobro en marcha (`decidirOrdenRepetida`).
-      if (!order.accessToken) {
+      if (!order.accessToken || order.replayed) {
         const decision = decidirOrdenRepetida(order, totalAprobado);
         const de = Number(order.totalAmount);
         if (decision.tipo === 'ir-a-su-compra') {
@@ -699,7 +732,18 @@ function CheckoutForm() {
         }
         if (decision.tipo === 'sin-cobro') {
           // Pendiente y sin cobro: la llave se queda y no se invita a pagar; primero la API la cancela o la retoma.
-          setCompraEnProceso(orderPath(order.publicId, tokenOrden));
+          setCompraEnProceso(
+            destinoDeCompra(
+              {
+                publicId: order.publicId,
+                accessToken: tokenOrden,
+                paymentAction: order.paymentAction,
+              },
+              method,
+              (url) => embeddablePaymentUrl(url) != null,
+              orderPath
+            )
+          );
           setFailure({
             status: 409,
             kind: 'conflict',
@@ -802,6 +846,15 @@ function CheckoutForm() {
   // El aro del reloj se vacía desde el tiempo que había al abrir esta pantalla.
   const aro = tiempoInicial ? Math.max(0, Math.min(100, (remain / tiempoInicial) * 100)) : 100;
 
+  /**
+   * Los lugares los tiene otra compra: no se sueltan (no son de este intento) y se vuelve al evento a elegir otros.
+   * El apartado de este comprador se queda hasta que venza solo.
+   */
+  function elegirOtros() {
+    clearCheckoutAttempt();
+    if (cartIndex >= 0) removeFromCart(cartIndex);
+    router.push(cartItem?.slug ? `/events/${cartItem.slug}` : '/');
+  }
   function dropHold() {
     releaseHolds(holdIds);
     clearCheckoutAttempt();
@@ -1245,9 +1298,19 @@ function CheckoutForm() {
                       Reintentar
                     </button>
                   ) : compraEnProceso ? (
-                    <Link href={compraEnProceso} className={p.alertaLink}>
-                      Continuar mi compra
-                    </Link>
+                    compraEnProceso.externo ? (
+                      <a href={compraEnProceso.href} className={p.alertaLink}>
+                        Continuar mi compra
+                      </a>
+                    ) : (
+                      <Link href={compraEnProceso.href} className={p.alertaLink}>
+                        Continuar mi compra
+                      </Link>
+                    )
+                  ) : eligeOtros ? (
+                    <button type="button" className={p.alertaLink} onClick={elegirOtros}>
+                      Elegir otros
+                    </button>
                   ) : null}
                 </div>
               ) : null}
