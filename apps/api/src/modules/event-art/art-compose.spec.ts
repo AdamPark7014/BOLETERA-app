@@ -1,5 +1,5 @@
 import { COMPOSE_UPSCALE, MAX_UPSCALE, VARIANTS, intersects } from './art-crops';
-import { renderVariant, buildTextBlock, edgeSmear } from './art-compose';
+import { renderVariant, buildTextBlock, edgeSmear, featherAlpha } from './art-compose';
 import { posterTexts, type PosterInfo } from './art-copy';
 import { computePalette, normalizeSource } from './image-io';
 import type { ArtAnalysis, ArtFocal } from './art-types';
@@ -463,5 +463,24 @@ describe('art-compose: fondo que continúa bajo el texto', () => {
     // Sin saltos bruscos de una columna a la siguiente.
     for (let x = 1; x < 400; x++)
       expect(Math.abs(luma(px(x, 60)) - luma(px(x - 1, 60)))).toBeLessThan(0.03);
+  });
+});
+
+describe('art-compose: degradado por fila', () => {
+  it('el borde izquierdo puede ser corto en una fila (la cara) y largo en otra (el cuerpo)', () => {
+    const w = 200;
+    const h = 4;
+    const alpha = featherAlpha(w, h, { top: 0, bottom: 0, left: 100, right: 0 }, [8, 8, 100, 100]);
+    const at = (x: number, y: number) => alpha[y * w + x];
+    // Fila corta: a 20 px ya es opaca; fila larga: sigue translúcida.
+    expect(at(20, 0)).toBe(255);
+    expect(at(20, 3)).toBeLessThan(80);
+    // Las dos terminan opacas y arrancan transparentes.
+    expect(at(0, 0)).toBe(0);
+    expect(at(0, 3)).toBe(0);
+    expect(at(150, 3)).toBe(255);
+    // Sin lista por fila se comporta como antes.
+    const plain = featherAlpha(w, h, { top: 0, bottom: 0, left: 100, right: 0 });
+    expect(plain[50]).toBe(plain[3 * w + 50]);
   });
 });

@@ -311,19 +311,23 @@ function gradientSvg(
 type Feather = { top: number; bottom: number; left: number; right: number };
 
 /** Alfa de 0 a 255 por píxel: 1 al centro y baja suave en los bordes que quedan dentro del cuadro. */
-function featherAlpha(w: number, h: number, size: Feather): Buffer {
+export function featherAlpha(w: number, h: number, size: Feather, leftRows?: number[]): Buffer {
   const ramp = (d: number, n: number) => {
     if (n <= 0) return 1;
     const t = clamp(d / n, 0, 1);
     return t * t * (3 - 2 * t);
   };
-  const ax = new Float32Array(w);
   const ay = new Float32Array(h);
-  for (let x = 0; x < w; x++) ax[x] = Math.min(ramp(x, size.left), ramp(w - 1 - x, size.right));
   for (let y = 0; y < h; y++) ay[y] = Math.min(ramp(y, size.top), ramp(h - 1 - y, size.bottom));
   const out = Buffer.alloc(w * h);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) out[y * w + x] = Math.round(255 * ax[x] * ay[y]);
+  const right = new Float32Array(w);
+  for (let x = 0; x < w; x++) right[x] = ramp(w - 1 - x, size.right);
+  for (let y = 0; y < h; y++) {
+    // El borde izquierdo puede ser más largo en unas filas (el cuerpo, las flores) que en otras (la cara).
+    const left = leftRows ? leftRows[y] : size.left;
+    for (let x = 0; x < w; x++)
+      out[y * w + x] = Math.round(255 * Math.min(ramp(x, left), right[x]) * ay[y]);
+  }
   return out;
 }
 
@@ -869,6 +873,7 @@ export async function renderVariant(
   const photo = await photoLayer(ctx, placement);
   const { region } = placement;
   const feather = featherSizes(region, placement.crop, W, H, src, printed);
+  let leftRows: number[] | undefined;
   let base: Buffer;
   if (placement.needsBackground) {
     base = await backgroundLayer(ctx, W, H, placement, shade);
@@ -884,10 +889,32 @@ export async function renderVariant(
       .filter((r): r is Rect => Boolean(r))
       .filter((r) => intersects(r, { left: 0, top: 0, width: W, height: H }));
     const firstHead = visible.length ? Math.min(...visible.map((r) => r.left)) : Infinity;
+    const longest = Math.round(region.width * 0.42);
     const room = firstHead - region.left - Math.round(W * 0.03);
-    feather.left = Math.round(
-      clamp(Math.min(region.width * 0.42, room), feather.left, region.width)
-    );
+    feather.left = Math.round(clamp(Math.min(longest, room), feather.left, region.width));
+    // Por fila: donde hay una cabeza el degradado no la pasa; en el cuerpo y el fondo llega hasta su largo completo.
+    const rowRoom = new Array<number>(region.height).fill(longest);
+    const margin = Math.round(H * 0.05);
+    for (const r of visible) {
+      const space = clamp(r.left - region.left - Math.round(W * 0.03), feather.left, longest);
+      const y0 = clamp(r.top - region.top - margin, 0, region.height);
+      const y1 = clamp(r.top + r.height - region.top + margin, 0, region.height);
+      for (let y = y0; y < y1; y++) rowRoom[y] = Math.min(rowRoom[y], space);
+    }
+    // Sin escalones: promedio móvil vertical.
+    const span = Math.max(1, Math.round(H * 0.04));
+    leftRows = rowRoom.map((_, y) => {
+      let sum = 0;
+      let n = 0;
+      for (let k = Math.max(0, y - span); k <= Math.min(region.height - 1, y + span); k++) {
+        sum += rowRoom[k];
+        n++;
+      }
+      return sum / n;
+    });
+    // Donde la cabeza lo permite, la cola larga; nunca menos que el degradado base.
+    leftRows = leftRows.map((v) => Math.max(feather.left, v));
+    feather.left = Math.round(Math.max(...leftRows));
     const smearWidth = Math.min(W, region.left + feather.left);
     const smear = await edgeSmear(photo.input, region, W, H, shade, Math.max(8, smearWidth));
     base = await sharp(base)
@@ -897,7 +924,7 @@ export async function renderVariant(
   }
   const anyEdge = feather.top > 0 || feather.bottom > 0 || feather.left > 0 || feather.right > 0;
   if (anyEdge) {
-    const alpha = featherAlpha(region.width, region.height, feather);
+    const alpha = featherAlpha(region.width, region.height, feather, leftRows);
     const rgba = await sharp(photo.input, {
       raw: { width: region.width, height: region.height, channels: 3 },
     })

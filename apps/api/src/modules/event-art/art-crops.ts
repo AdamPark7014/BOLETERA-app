@@ -171,14 +171,18 @@ export function headsOf(focal: ArtFocal): Box[] {
 }
 
 /**
- * ¿Es foto de grupo? Dos o más cabezas de tamaño parecido (una persona al fondo, mucho más chica que el
- * protagonista, no vuelve «de grupo» un retrato).
+ * ¿Es foto de grupo? Dos o más cabezas de tamaño parecido y a la misma altura (una persona al fondo, más chica
+ * o mucho más abajo que el protagonista, no vuelve «de grupo» un retrato).
  */
 export function isGroupShot(focal: ArtFocal): boolean {
   const heads = headsOf(focal);
   if (heads.length < 2) return false;
-  const widest = Math.max(...heads.map((h) => h.w));
-  return heads.filter((h) => h.w >= widest * 0.6).length >= 2;
+  const widest = heads.reduce((a, b) => (b.w > a.w ? b : a));
+  // Gente en la misma fila: alguien mucho más abajo (el público, un músico de fondo) no vuelve «de grupo» un retrato.
+  const rowY = widest.y + widest.h / 2;
+  return (
+    heads.filter((h) => h.w >= widest.w * 0.6 && Math.abs(h.y + h.h / 2 - rowY) <= 0.16).length >= 2
+  );
 }
 
 /** El protagonista es la cabeza de la lista más cercana a su caja (la IA no repite las cajas al número). */
@@ -314,15 +318,15 @@ export function planGroupCover(
   // Se empieza con la holgura grande y, si la geometría no deja (ventana angosta y gente pegada, como en el
   // celular), se baja la holgura hasta que sí o hasta usar la caja tal cual. Siempre debe quedar adentro el
   // protagonista.
-  const scan = (pad: number) => {
-    let best = base;
+  const scan = (pad: number, frame: Rect) => {
+    let best = frame;
     let bestScore = -Infinity;
     let bestCut = Infinity;
     let hasMain = false;
     const steps = 60;
     for (let i = 0; i <= steps; i++) {
-      const left = Math.round(((src.width - base.width) * i) / steps);
-      const win: Rect = { ...base, left };
+      const left = Math.round(((src.width - frame.width) * i) / steps);
+      const win: Rect = { ...frame, left };
       let score = 0;
       let cut = 0;
       let main = false;
@@ -337,7 +341,7 @@ export function planGroupCover(
         const dist = mainRect
           ? Math.abs(r.left + r.width / 2 - (mainRect.left + mainRect.width / 2))
           : 0;
-        const weight = isMain ? 6 : 1.5 / (1 + dist / (base.width * 0.5));
+        const weight = isMain ? 6 : 1.5 / (1 + dist / (frame.width * 0.5));
         if (inside && insideY) {
           score += weight;
           if (isMain) main = true;
@@ -364,15 +368,50 @@ export function planGroupCover(
     return { win: best, cut: bestCut, main: hasMain };
   };
   const pads = [0.07, 0.045, 0.02, 0].map((f) => Math.round(src.width * f));
-  let chosen = scan(pads[pads.length - 1]);
-  for (const pad of pads) {
-    const attempt = scan(pad);
-    if (attempt.cut === 0 && (attempt.main || !mainRect)) {
-      chosen = attempt;
-      break;
+  /** Distancia del borde de la ventana a la cabeza de afuera más cercana (la caja de la IA puede quedarse corta). */
+  const clearance = (win: Rect) => {
+    let gap = Infinity;
+    for (const r of rects) {
+      if (r.top + r.height <= win.top || r.top >= win.top + win.height) continue;
+      const g = Math.max(win.left - (r.left + r.width), r.left - (win.left + win.width));
+      if (g >= 0) gap = Math.min(gap, g);
+    }
+    return gap;
+  };
+  const plan = (frame: Rect) => {
+    let chosen = scan(pads[pads.length - 1], frame);
+    for (const pad of pads) {
+      const attempt = scan(pad, frame);
+      if (attempt.cut === 0 && (attempt.main || !mainRect)) {
+        chosen = attempt;
+        break;
+      }
+    }
+    return chosen;
+  };
+  // Si la ventana a toda su medida deja a alguien de afuera casi pegado al borde (puede asomar media cara si la IA
+  // lo ubicó un poco corrido), se acerca un poco: ventana más chica, mismo arriba, y se queda la primera que da aire.
+  const wanted = src.width * 0.03;
+  let result = plan(base);
+  let resultGap = result.cut === 0 ? clearance(result.win) : -1;
+  if (resultGap < wanted && mainRect) {
+    for (const zoom of [0.93, 0.86, 0.8]) {
+      const frame: Rect = {
+        ...base,
+        width: Math.round(base.width * zoom),
+        height: Math.round(base.height * zoom),
+      };
+      const attempt = plan(frame);
+      if (attempt.cut !== 0 || !attempt.main) continue;
+      const gap = clearance(attempt.win);
+      if (gap > resultGap) {
+        result = attempt;
+        resultGap = gap;
+      }
+      if (gap >= wanted) break;
     }
   }
-  return chosen.win;
+  return result.win;
 }
 
 /**

@@ -144,6 +144,15 @@ describe('art-crops', () => {
         ],
       };
       expect(isGroupShot(portrait)).toBe(false);
+      // Alguien de tamaño parecido pero mucho más abajo (un músico de fondo) tampoco: es un retrato.
+      const withBackground: ArtFocal = {
+        ...portrait,
+        faces: [
+          { x: 0.56, y: 0.05, w: 0.1, h: 0.13 },
+          { x: 0.74, y: 0.35, w: 0.1, h: 0.07 },
+        ],
+      };
+      expect(isGroupShot(withBackground)).toBe(false);
       expect(isGroupShot(focal)).toBe(true);
     });
 
@@ -220,6 +229,25 @@ describe('art-crops', () => {
       expect(right.left + right.width / 2).toBeGreaterThan(left.left + left.width / 2);
       // Un retrato (una sola persona) no es de grupo.
       expect(planPairCrop(src, { ...focal, faces: undefined }, 1)).toBeNull();
+    });
+
+    it('en el celular la ventana deja aire entre su borde y la cabeza de afuera más cercana (no asoma media cara)', () => {
+      const phone = VARIANTS.find((v) => v.name === 'phone')!;
+      // Caso real de Mamma Mia: cinco cabezas en fila, el protagonista es el tercero.
+      const row = [0.295, 0.4, 0.565, 0.71, 0.85].map((cx) => ({
+        x: cx - 0.035,
+        y: 0.14,
+        w: 0.07,
+        h: 0.12,
+      }));
+      const real: ArtFocal = { ...focal, face: row[2], faces: row, x: 0.565, y: 0.2 };
+      const win = planGroupCover(src, real, phone.ratio, phone.focus);
+      const gaps = row
+        .map((h) => boxToRect(h, src))
+        .filter((r) => r.left + r.width <= win.left || r.left >= win.left + win.width)
+        .map((r) => Math.max(win.left - (r.left + r.width), r.left - (win.left + win.width)));
+      expect(gaps.length).toBeGreaterThan(0);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(src.width * 0.03);
     });
 
     it('en el celular la ventana es a toda la altura y deja a las personas principales grandes', () => {
