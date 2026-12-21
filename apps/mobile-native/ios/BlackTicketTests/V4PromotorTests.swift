@@ -111,7 +111,7 @@ final class V4PromotorTextoTests: XCTestCase {
         let ahora: Date = Date()
         XCTAssertEqual(
             V4PromotorTexto.cuandoDelEvento(activo, ahora: ahora),
-            PromotorTextoLinea.pegarSeparadores(PromotorSelectorTexto.cuando(activo, ahora: ahora)))
+            PromotorTextoLinea.pegarSeparadores(V4Hora.a24(PromotorSelectorTexto.cuando(activo, ahora: ahora))))
     }
 }
 

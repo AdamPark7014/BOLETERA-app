@@ -104,7 +104,7 @@ struct PromotorHojaEventos: View {
 
     private func detalleDe(_ evento: PromotorEvento) -> String {
         let partes: [String] = [
-            PromotorSelectorTexto.cuando(evento, ahora: Date()),
+            V4Hora.a24(PromotorSelectorTexto.cuando(evento, ahora: Date())),
             "\(Formato.pctTexto(evento.porcentajeVendido)) vendido",
         ]
         return PromotorTextoLinea.pegarSeparadores(partes.joined(separator: " · "))

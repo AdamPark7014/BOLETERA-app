@@ -134,7 +134,7 @@ struct PuertaEscanerView: View {
 
     private var elegirFuncion: some View {
         VStack(spacing: 0) {
-            TopBarBT(titulo: "Puerta")
+            V4PuertaTitulo(titulo: "Puerta")
                 .padding(.top, esApaisado ? Esp.l : Esp.s)
             ScrollView {
                 ListaFuncionesPuertaView(modelo: modelo)

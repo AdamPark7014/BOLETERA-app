@@ -70,7 +70,7 @@ enum V4PromotorTexto {
         default:
             break
         }
-        return PromotorTextoLinea.pegarSeparadores(texto)
+        return PromotorTextoLinea.pegarSeparadores(V4Hora.a24(texto))
     }
 
     /// El botón del archivo de ventas: «Ventas en CSV» y, con el archivo ya preparado, «Descargar de nuevo».

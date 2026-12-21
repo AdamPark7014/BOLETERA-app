@@ -112,7 +112,7 @@ struct V4PuertaAnillo: View {
                     .rotationEffect(.degrees(-90))
                     .padding(grosor / 2)
             }
-            V4Glifo(glifo, peso, tam: lado * (lleno ? 0.42 : 0.36))
+            V4Glifo(glifo, peso, tam: lado * (lleno ? 0.42 : 0.54))
                 .foregroundStyle(color)
         }
         .frame(width: lado, height: lado)
@@ -224,4 +224,23 @@ enum V4PuertaTextos {
 private extension String {
     /// `nil` si el texto está vacío.
     var nilSiVacio: String? { isEmpty ? nil : self }
+}
+
+/// El título de pantalla de la Puerta (En vivo, Buscar, Escanear, Puerta): la letra ancha del sistema v4, la misma de los veredictos, no la
+/// condensada de antes. Alineado a la izquierda con el margen de siempre.
+struct V4PuertaTitulo: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+
+    var body: some View {
+        Text(titulo)
+            .font(V4Taq.titulo(32))
+            .foregroundStyle(piel.v4.tx)
+            .lineLimit(2)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Esp.margen)
+            .padding(.top, Esp.s)
+            .accessibilityAddTraits(.isHeader)
+    }
 }

@@ -121,8 +121,10 @@ final class V4PuertaRechazoConBoletoTests: XCTestCase {
         XCTAssertEqual(r?.boleto?.seccion, "Platea baja")
         let aspecto: AspectoVeredicto = ConstructorDeAspecto.de(VeredictoPuerta(id: 1, resultado: resultado))
         XCTAssertEqual(aspecto.nombre, "Mariana Soto")
-        XCTAssertEqual(aspecto.seccion, "Sección Platea baja")
-        XCTAssertEqual(aspecto.filaYAsiento, "Fila F · Asiento 11")
+        // El lugar trae espacios que no se parten (nada queda colgado en el renglón): se compara con espacios normales.
+        let normal: (String?) -> String? = { (t: String?) -> String? in t?.replacingOccurrences(of: "\u{00A0}", with: " ") }
+        XCTAssertEqual(normal(aspecto.seccion), "Sección Platea baja")
+        XCTAssertEqual(normal(aspecto.filaYAsiento), "Fila F · Asiento 11")
         XCTAssertEqual(aspecto.tipoDeBoleto, "General")
     }
 
@@ -144,5 +146,34 @@ final class V4PuertaRechazoConBoletoTests: XCTestCase {
         XCTAssertNil(aspecto.nombre)
         XCTAssertNil(aspecto.seccion)
         XCTAssertNil(aspecto.tipoDeBoleto)
+    }
+}
+
+// MARK: Hora de 24 horas
+
+final class V4HoraTests: XCTestCase {
+
+    func testLasHorasDeDoceHorasPasanAVeinticuatro() {
+        XCTAssertEqual(V4Hora.a24("9:41 p. m."), "21:41")
+        XCTAssertEqual(V4Hora.a24("9:05 a. m."), "09:05")
+        XCTAssertEqual(V4Hora.a24("12:05 a. m."), "00:05")
+        XCTAssertEqual(V4Hora.a24("12:30 p. m."), "12:30")
+        XCTAssertEqual(V4Hora.a24("9:41\u{00A0}p.\u{00A0}m."), "21:41")
+        XCTAssertEqual(V4Hora.a24("9:41 PM"), "21:41")
+        XCTAssertEqual(V4Hora.a24("11:59pm"), "23:59")
+    }
+
+    func testSoloSeReescribeLaHoraYElRestoQuedaIgual() {
+        XCTAssertEqual(V4Hora.a24("sáb 27 feb · 9:00 p. m. · Arena Ciudad"), "sáb 27 feb · 21:00 · Arena Ciudad")
+        XCTAssertEqual(V4Hora.a24("a las 9:41 p. m. (hace 2 h)."), "a las 21:41 (hace 2 h).")
+        XCTAssertEqual(V4Hora.a24("Entró a las 9:41 p. m. y a las 10:02 p. m."), "Entró a las 21:41 y a las 22:02")
+    }
+
+    func testLoQueYaEstaEnVeinticuatroOnoEsHoraNoCambia() {
+        XCTAssertEqual(V4Hora.a24("21:00"), "21:00")
+        XCTAssertEqual(V4Hora.a24("Puerta Norte · 148 dentro"), "Puerta Norte · 148 dentro")
+        XCTAssertEqual(V4Hora.a24("3:15 pmx"), "3:15 pmx")
+        XCTAssertEqual(V4Hora.a24("13:00 p. m."), "13:00 p. m.")
+        XCTAssertEqual(V4Hora.a24(""), "")
     }
 }

@@ -269,62 +269,62 @@ struct FilaBoletoPuerta: View {
     }
 
     var body: some View {
-        Button(action: alTocar) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(boleto.titular ?? "Sin nombre en el boleto")
-                        .font(Tipografia.texto(19, .bold))
-                        .foregroundStyle(piel.tinta)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                    // PU8-01: el código crece con la letra (hasta el tope de las barras); antes se quedaba en 16 pt fijos junto a
-                    // un nombre enorme. Un código largo baja de renglón en vez de salirse de la fila.
-                    Text(boleto.codigo)
-                        .font(Tipografia.codigo(CodigoDeBoletoPuerta.puntos(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))))
-                        .foregroundStyle(piel.tintaSuave)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+        let c: V4Colores = piel.v4
+        return Button(action: alTocar) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    // Primero quién es y cómo está (el estado queda al lado del nombre; con letra grande, debajo), luego dónde se sienta
+                    // en UN renglón, lo que ya hizo en la puerta, el correo y, al final y chico, el código.
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(boleto.titular ?? "Sin nombre en el boleto")
+                            .font(V4Taq.nombre(20))
+                            .foregroundStyle(c.tx)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if !letraGrande {
+                            EstadoBoletoPuerta(boleto: boleto)
+                        }
+                    }
+                    if letraGrande {
+                        EstadoBoletoPuerta(boleto: boleto)
+                    }
                     Text(boleto.lugar)
-                        .font(Tipografia.texto(16))
-                        .foregroundStyle(piel.tintaSuave)
+                        .font(V4Taq.texto(16))
+                        .foregroundStyle(c.tx2)
                         .multilineTextAlignment(.leading)
-                    // Lo que ya hizo en la puerta («Entró a las 8:42 p. m. por Puerta 2»): también separa a dos personas con el
+                        .lineLimit(letraGrande ? 3 : 1)
+                        .minimumScaleFactor(letraGrande ? 1 : 0.72)
+                    // Lo que ya hizo en la puerta («Entró a las 20:42 por Puerta 2»): también separa a dos personas con el
                     // mismo nombre cuando el correo llega enmascarado.
                     ForEach(movimientos, id: \.self) { (renglon: String) in
-                        Text(renglon)
-                            .font(Tipografia.texto(16, .semibold))
-                            .foregroundStyle(piel.tinta)
+                        Text(V4Hora.a24(renglon))
+                            .font(V4Taq.texto(16, .semibold))
+                            .foregroundStyle(c.tx)
                             .multilineTextAlignment(.leading)
                     }
                     if let correo = boleto.correo {
                         CorreoSinCortarPuerta(correo: correo)
                     }
-                    // Con letra grande el estado baja debajo del texto: ninguna palabra se parte.
-                    if letraGrande {
-                        EstadoBoletoPuerta(boleto: boleto)
-                            .padding(.top, 2)
-                    }
+                    Text(boleto.codigo)
+                        .font(Tipografia.codigo(CodigoDeBoletoPuerta.puntos(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) * 0.8))
+                        .foregroundStyle(c.tx3)
+                        .lineLimit(letraGrande ? 3 : 1)
+                        .minimumScaleFactor(letraGrande ? 1 : 0.6)
+                        .multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if letraGrande {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(piel.tintaSuave)
-                } else {
-                    VStack(alignment: .trailing, spacing: 8) {
-                        EstadoBoletoPuerta(boleto: boleto)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(piel.tintaSuave)
-                    }
-                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(c.tx3)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            .frame(minHeight: 84)
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
+            .background(piel.superficie, in: RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(piel.borde, lineWidth: 1)
+                RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous).stroke(piel.borde, lineWidth: 1)
             )
         }
         .buttonStyle(EstiloPresionado())
@@ -655,7 +655,7 @@ struct HojaAdmisionPuertaView: View {
         if !renglones.isEmpty {
             VStack(alignment: .leading, spacing: Esp.mini) {
                 ForEach(renglones, id: \.self) { (renglon: String) in
-                    Text(renglon)
+                    Text(V4Hora.a24(renglon))
                         .font(Tipografia.texto(16, .semibold))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)

@@ -160,6 +160,7 @@ struct PuertaContenedorView: View {
                     gruposExtra: gruposDePerfil,
                     antesDeCerrarSesion: { await modelo.salirDeLaPuerta() },
                     avisoCierre: avisoDeCierre,
+                    estiloV4: true,
                     extra: { AjustesEquipoView(detalleDeSonido: "Un tono al escanear: pasa, rechazo o aviso") }
                 )
                 .toolbar(.hidden, for: .navigationBar)

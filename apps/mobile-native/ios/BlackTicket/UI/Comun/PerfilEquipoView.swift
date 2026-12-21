@@ -44,6 +44,9 @@ struct PerfilEquipoView<Extra: View>: View {
     /// Una advertencia propia del perfil que se agrega al texto de «¿Cerrar sesión?» (la taquilla: «Hay una caja abierta con
     /// $X»; la puerta: «Hay N escaneos sin enviar»). `nil` = ninguna.
     let avisoCierre: String?
+    /// Sistema v4 en el encabezado y en «Cambiar de modo» (Puerta, Taquilla y Promotor): título en la letra ancha, avatar a la izquierda con
+    /// los datos a su derecha y los modos con su ícono 3D de color. Con `false` (Admin y Comprador) todo queda como siempre.
+    let estiloV4: Bool
     let extra: () -> Extra
 
     @Environment(\.dynamicTypeSize) private var tamanoLetra
@@ -61,6 +64,7 @@ struct PerfilEquipoView<Extra: View>: View {
         columnaUnica: CGFloat = MedidasEquipo.perfilMax,
         antesDeCerrarSesion: (() async -> Void)? = nil,
         avisoCierre: String? = nil,
+        estiloV4: Bool = false,
         @ViewBuilder extra: @escaping () -> Extra
     ) {
         self.escala = escala
@@ -70,6 +74,7 @@ struct PerfilEquipoView<Extra: View>: View {
         self.columnaUnica = columnaUnica
         self.antesDeCerrarSesion = antesDeCerrarSesion
         self.avisoCierre = avisoCierre
+        self.estiloV4 = estiloV4
         self.extra = extra
     }
 
@@ -118,7 +123,14 @@ struct PerfilEquipoView<Extra: View>: View {
 
     private func contenido(dosColumnas: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if conTitulo {
+            if conTitulo && estiloV4 {
+                Text("Perfil")
+                    .font(V4Taq.titulo(32))
+                    .foregroundStyle(piel.v4.tx)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, Esp.s)
+                    .accessibilityAddTraits(.isHeader)
+            } else if conTitulo {
                 TopBarBT(titulo: "Perfil", margen: 0)
             } else {
                 Spacer().frame(height: Esp.m)
@@ -153,24 +165,28 @@ struct PerfilEquipoView<Extra: View>: View {
 
         // Encabezado, alineado a la izquierda.
         Spacer().frame(height: Esp.m)
-        AvatarBT(iniciales: inicialesDe(nombre: usuario?.nombreCompleto, correo: usuario?.email), color: activo.colorAvatar)
-        Spacer().frame(height: Esp.m)
-        Text(usuario?.nombreCompleto ?? "Tu cuenta")
-            .font(Tipo.grande).foregroundStyle(piel.tinta).lineLimit(2)
-        if let correo = usuario?.email {
-            // Con letra grande el correo pasa a dos renglones, con el corte en la arroba (antes: «scanner@ci.exa…»).
-            Text(CorreoPerfilR8.paraMostrar(correo))
-                .font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
-                .lineLimit(CorreoPerfilR8.renglones(letraGrande: Adaptable.esLetraGrande(tamanoLetra)))
-                .accessibilityLabel(correo)
-        }
-        // El comprador no ve su rol ni la organización (eso es del equipo).
-        if !esComprador {
-            let linea = [nombreDeRol(usuario?.role), usuario?.organizationName ?? ""]
-                .filter { !$0.isEmpty }.joined(separator: " · ")
-            if !linea.isEmpty {
-                Text(linea).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
-                    .padding(.top, Esp.mini)
+        if estiloV4 {
+            encabezadoV4(usuario: usuario, activo: activo, esComprador: esComprador)
+        } else {
+            AvatarBT(iniciales: inicialesDe(nombre: usuario?.nombreCompleto, correo: usuario?.email), color: activo.colorAvatar)
+            Spacer().frame(height: Esp.m)
+            Text(usuario?.nombreCompleto ?? "Tu cuenta")
+                .font(Tipo.grande).foregroundStyle(piel.tinta).lineLimit(2)
+            if let correo = usuario?.email {
+                // Con letra grande el correo pasa a dos renglones, con el corte en la arroba (antes: «scanner@ci.exa…»).
+                Text(CorreoPerfilR8.paraMostrar(correo))
+                    .font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
+                    .lineLimit(CorreoPerfilR8.renglones(letraGrande: Adaptable.esLetraGrande(tamanoLetra)))
+                    .accessibilityLabel(correo)
+            }
+            // El comprador no ve su rol ni la organización (eso es del equipo).
+            if !esComprador {
+                let linea = [nombreDeRol(usuario?.role), usuario?.organizationName ?? ""]
+                    .filter { !$0.isEmpty }.joined(separator: " · ")
+                if !linea.isEmpty {
+                    Text(linea).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                        .padding(.top, Esp.mini)
+                }
             }
         }
 
@@ -178,7 +194,22 @@ struct PerfilEquipoView<Extra: View>: View {
             bloque { cifrasDelPerfil }
         }
 
-        if sesion.perfilesAlcanzables.count > 1 {
+        if sesion.perfilesAlcanzables.count > 1 && estiloV4 {
+            bloque {
+                V4PerfilGrupo(titulo: "Cambiar de modo", filas: sesion.perfilesAlcanzables.map { (p: Perfil) -> V4PerfilFila in
+                    let esActivo: Bool = p == activo
+                    return V4PerfilFila(
+                        titulo: p.etiqueta, subtitulo: p.descripcion,
+                        icono: V4PerfilIcono.modulo(clave: Self.claveDeIcono(p), glifo: "user-circle", color: p.color(oscuro: piel.oscura)),
+                        chevron: !esActivo, marcada: esActivo,
+                        accion: esActivo ? nil : {
+                            Haptica.toque(.medium)
+                            sesion.elegirPerfil(p)
+                        }
+                    )
+                })
+            }
+        } else if sesion.perfilesAlcanzables.count > 1 {
             bloque {
                 GrupoBT(titulo: "Cambiar de modo", filas: sesion.perfilesAlcanzables.map { p in
                     let esActivo = p == activo
@@ -196,6 +227,50 @@ struct PerfilEquipoView<Extra: View>: View {
 
         ForEach(Array(gruposExtra.enumerated()), id: \.offset) { _, grupo in
             bloque { GrupoBT(titulo: grupo.titulo, filas: grupo.filas) }
+        }
+    }
+
+    /// El ícono 3D de color de cada modo (`v4_mod_<clave>`): el comprador lleva el de los boletos, el admin el del equipo.
+    private static func claveDeIcono(_ perfil: Perfil) -> String {
+        switch perfil {
+        case .comprador: return "boletos"
+        case .admin: return "equipo"
+        case .promotor: return "promotor"
+        case .taquilla: return "taquilla"
+        case .puerta: return "puerta"
+        }
+    }
+
+    /// Sistema v4: el avatar a la izquierda y, a su derecha, el nombre en la letra ancha, el correo y el rol. Con letra grande los datos
+    /// bajan debajo del avatar para que nada se corte.
+    @ViewBuilder private func encabezadoV4(usuario: Usuario?, activo: Perfil, esComprador: Bool) -> some View {
+        let iniciales: String = inicialesDe(nombre: usuario?.nombreCompleto, correo: usuario?.email)
+        let linea: String = [nombreDeRol(usuario?.role), usuario?.organizationName ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+        let datos: some View = VStack(alignment: .leading, spacing: 2) {
+            Text(usuario?.nombreCompleto ?? "Tu cuenta")
+                .font(V4Taq.nombre(22)).foregroundStyle(piel.tinta).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let correo = usuario?.email {
+                Text(CorreoPerfilR8.paraMostrar(correo))
+                    .font(V4Taq.texto(16)).foregroundStyle(piel.tintaSuave)
+                    .lineLimit(CorreoPerfilR8.renglones(letraGrande: Adaptable.esLetraGrande(tamanoLetra)))
+                    .accessibilityLabel(correo)
+            }
+            if !esComprador && !linea.isEmpty {
+                Text(linea).font(V4Taq.texto(16)).foregroundStyle(piel.tintaSuave).lineLimit(2)
+            }
+        }
+        if Adaptable.esLetraGrande(tamanoLetra) {
+            VStack(alignment: .leading, spacing: Esp.s) {
+                AvatarBT(iniciales: iniciales, color: activo.colorAvatar, tamano: 72)
+                datos
+            }
+        } else {
+            HStack(alignment: .center, spacing: Esp.m) {
+                AvatarBT(iniciales: iniciales, color: activo.colorAvatar, tamano: 72)
+                datos.frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 

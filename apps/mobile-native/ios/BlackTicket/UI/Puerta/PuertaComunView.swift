@@ -121,10 +121,21 @@ struct BarraFuncionPuerta: View {
                     if !detalle.isEmpty {
                         // Hasta tres renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21). En la columna
                         // angosta del iPad el detalle ocupa tres y con dos salía «Arena Ci…».
-                        TextoPorDatosPuerta(texto: PuertaFormatos.unificarHoras(detalle), lineasPorDato: 2)
-                            .font(V4Rol.etiqueta.font)
-                            .foregroundStyle(c.tx2)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if sobreCamara && !Adaptable.esLetraGrande(tamanoDeLetra) {
+                            // Sobre la cámara la píldora son DOS renglones, como en la maqueta: el nombre y la fecha, la hora y la sede en uno
+                            // (la sede se acorta con «…» si no cabe; el nombre completo de la función sí se lee entero).
+                            Text(V4Hora.a24(PuertaFormatos.unificarHoras(detalle)))
+                                .font(V4Rol.etiqueta.font)
+                                .foregroundStyle(c.tx2)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                                .truncationMode(.tail)
+                        } else {
+                            TextoPorDatosPuerta(texto: V4Hora.a24(PuertaFormatos.unificarHoras(detalle)), lineasPorDato: 2)
+                                .font(V4Rol.etiqueta.font)
+                                .foregroundStyle(c.tx2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -407,7 +418,7 @@ struct CabeceraPuerta: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.s) {
-            TopBarBT(titulo: titulo)
+            V4PuertaTitulo(titulo: titulo)
             if modelo.eventoId != nil {
                 BarraFuncionPuerta(modelo: modelo)
                     .padding(.horizontal, Esp.margen)
@@ -510,7 +521,7 @@ struct ListaFuncionesPuertaView: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                     if !funcion.detalle.isEmpty {
-                        TextoPorDatosPuerta(texto: PuertaFormatos.unificarHoras(funcion.detalle), lineasPorDato: 2)
+                        TextoPorDatosPuerta(texto: V4Hora.a24(PuertaFormatos.unificarHoras(funcion.detalle)), lineasPorDato: 2)
                             .font(Tipo.cuerpo)
                             .foregroundStyle(piel.tintaSuave)
                             .multilineTextAlignment(.leading)
@@ -677,7 +688,7 @@ private struct FilaHistorialPuertaView: View {
     private var color: Color { ColoresPuerta.color(renglon.tono) }
 
     /// La hora del teléfono; con fecha si fue otro día.
-    private var hora: String { ReglasPuerta.horaDeHistorial(registro.ms, ahoraMs: ahoraMs) }
+    private var hora: String { V4Hora.a24(ReglasPuerta.horaDeHistorial(registro.ms, ahoraMs: ahoraMs)) }
 
     /// Con letra normal: el punto de color, los datos a la izquierda y «Entrada/Salida» con la hora a la derecha.
     private var filaEnColumnas: some View {
@@ -692,7 +703,7 @@ private struct FilaHistorialPuertaView: View {
                     .font(Tipo.cuerpoNegrita)
                     .foregroundStyle(color)
                 // Hasta tres renglones: lo importante («Este boleto ya se escaneó a…») no se corta con puntos suspensivos.
-                Text(PuertaFormatos.unificarHoras(renglon.principal))
+                Text(V4Hora.a24(PuertaFormatos.unificarHoras(renglon.principal)))
                     .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tinta)
                     .lineLimit(3)

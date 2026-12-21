@@ -140,6 +140,7 @@ struct TaquillaContenedorView: View {
                     ),
                     gruposExtra: gruposDelPerfil,
                     avisoCierre: avisoDeCierre,
+                    estiloV4: true,
                     extra: { AjustesEquipoView() }
                 )
                 .frame(maxWidth: TaquillaMostrador.anchoDeColumna(dosPaneles: dosPaneles))

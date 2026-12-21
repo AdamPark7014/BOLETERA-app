@@ -60,18 +60,18 @@ struct PuertaEnVivoView: View {
                 if let aviso = modelo.avisoEnVivo {
                     BannerAviso(texto: "Sin actualizar: \(aviso) Se muestran las últimas cifras.", tipo: .aviso, tamano: 16)
                 }
-                alcanceDelConteo
+                EnvioEnVivoPuerta(modelo: modelo)
                 AnilloEnVivoPuerta(cifras: cifras)
                 CifrasEnVivoPuerta(cifras: cifras)
-                EnvioEnVivoPuerta(modelo: modelo)
-                // PU3-13: sin entradas en 10 minutos no hay gráfica vacía, y sin desglose no hay tarjeta de relleno.
+                // PU3-13: sin entradas en 10 minutos no hay gráfica vacía (un solo mensaje), y sin desglose no hay tarjeta de relleno.
                 if datos.hayMovimientoReciente {
                     GraficaEnVivoPuerta(datos: datos)
                 } else {
                     Text("Sin entradas en los últimos 10 minutos.")
-                        .font(Tipo.cuerpo)
-                        .foregroundStyle(piel.tintaSuave)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .font(V4Taq.texto(17))
+                        .foregroundStyle(piel.v4.tx2)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .multilineTextAlignment(.center)
                 }
                 if !cifras.filas.isEmpty {
                     PuertasEnVivoPuerta(
@@ -88,21 +88,19 @@ struct PuertaEnVivoView: View {
         .refreshable { await modelo.refrescarEnVivo() }
     }
 
-    /// Aclara de dónde salen las cifras: son las de TODO el evento. Lo de este teléfono vive en «Esta sesión» y en el
-    /// Perfil, y por eso allí los números son distintos (PU3-14).
-    private var alcanceDelConteo: some View {
-        Text("Conteo de todo el evento · todas las puertas")
-            .font(Tipo.cuerpo)
-            .foregroundStyle(piel.tintaSuave)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
+    /// Aclara de dónde salen las cifras (las de TODO el evento; lo de este teléfono vive en «Esta sesión» y en el Perfil, y por eso allí los
+    /// números son distintos, PU3-14) y cuándo se actualizaron. Un solo pie, en dos renglones cortos.
     @ViewBuilder private func pieActualizado(_ datos: PuertaEnVivo) -> some View {
-        if Formato.fecha(datos.actualizado) != nil {
-            Text("Actualizado a las \(PuertaFormatos.unificarHoras(Formato.hora(iso: datos.actualizado)))")
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tintaSuave)
+        VStack(spacing: 2) {
+            Text("Conteo de todo el evento · todas las puertas")
+            if Formato.fecha(datos.actualizado) != nil {
+                Text("Actualizado a las \(V4Hora.a24(PuertaFormatos.unificarHoras(Formato.hora(iso: datos.actualizado))))")
+            }
         }
+        .font(V4Taq.texto(16))
+        .foregroundStyle(piel.v4.tx2)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: Ciclo de actualización
@@ -118,6 +116,8 @@ struct PuertaEnVivoView: View {
 
 // MARK: Anillo de avance
 
+/// La tarjeta grande: el anillo de cuántos han entrado (de los esperados) con «Dentro ahora» en el centro y, debajo, «Han entrado 4 de 12».
+/// Mismo orden que en Android; la letra es la ancha del sistema v4.
 @MainActor
 private struct AnilloEnVivoPuerta: View {
     let cifras: CifrasEnVivo
@@ -128,14 +128,14 @@ private struct AnilloEnVivoPuerta: View {
         Formato.porcentaje(cifras.avance * 100)
     }
 
-    /// PU7-07: el anillo crece con la letra (hasta el tope de las barras) y el porcentaje se mide contra el hueco de adentro: con
-    /// letra máxima «33 %» pisaba el trazo verde. La letra del porcentaje también se acota al tope de las barras.
+    /// El anillo crece con la letra (hasta el tope de las barras) y la cifra del centro se mide contra el hueco de adentro.
     private var diametroDelAnillo: CGFloat {
-        AnilloEnVivoR9.diametro(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))
+        AnilloEnVivoR9.diametro(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) * 1.55
     }
 
     private var anillo: some View {
-        ZStack {
+        let c: V4Colores = piel.v4
+        return ZStack {
             Circle()
                 .stroke(piel.borde, lineWidth: AnilloEnVivoR9.grosor)
             Circle()
@@ -145,91 +145,70 @@ private struct AnilloEnVivoPuerta: View {
                     style: StrokeStyle(lineWidth: AnilloEnVivoR9.grosor, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-            Text(porcentaje)
-                .font(Tipografia.cifra(30))
-                .letraAcotada()
-                .foregroundStyle(piel.tinta)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(width: AnilloEnVivoR9.anchoInterior(diametro: diametroDelAnillo))
+            VStack(spacing: 0) {
+                Text("Dentro ahora")
+                    .font(V4Taq.texto(17))
+                    .foregroundStyle(c.tx2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(Formato.entero(cifras.dentro))
+                    .font(V4Taq.cifra(64))
+                    .foregroundStyle(c.tx)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+            .letraAcotada()
+            .frame(width: AnilloEnVivoR9.anchoInterior(diametro: diametroDelAnillo))
         }
         .frame(width: diametroDelAnillo, height: diametroDelAnillo)
         .accessibilityHidden(true)
     }
 
-    private func textos(centrado: Bool) -> some View {
-        VStack(alignment: centrado ? HorizontalAlignment.center : HorizontalAlignment.leading, spacing: 4) {
-            Text(Formato.entero(cifras.entraron))
-                .font(Tipografia.cifra(54))
-                .foregroundStyle(ColoresPuerta.escanear)
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-            Text("han entrado")
-                .font(Tipografia.texto(18, .semibold))
-                .foregroundStyle(piel.tinta)
-            Text("de \(Formato.entero(cifras.esperados)) esperados")
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tintaSuave)
-            // PU6-02: si lo de este aparato que el servidor aún no cuenta está sumado, se dice.
-            if cifras.sinConfirmar.entradas > 0, let rotulo = EnVivoPuerta.rotulo(cifras.sinConfirmar.entradas) {
-                Text(rotulo)
-                    .font(Tipo.cuerpoSemi)
-                    .foregroundStyle(piel.tintaSuave)
-            }
-        }
-        .multilineTextAlignment(centrado ? TextAlignment.center : TextAlignment.leading)
-    }
-
     private var etiquetaAccesible: String {
-        var texto = "Han entrado \(cifras.entraron) de \(cifras.esperados) esperados, \(porcentaje)"
+        var texto = "Dentro ahora \(cifras.dentro). Han entrado \(cifras.entraron) de \(cifras.esperados) esperados, \(porcentaje)"
         if cifras.sinConfirmar.entradas > 0, let rotulo = EnVivoPuerta.rotulo(cifras.sinConfirmar.entradas) {
             texto += ". \(rotulo)"
         }
         return texto
     }
 
-    /// El anillo y las cifras van juntos y centrados en la tarjeta (en iPad la mitad derecha quedaba vacía, PU3-13); con
-    /// letra grande, uno sobre otro.
     var body: some View {
-        Group {
-            if Adaptable.esLetraGrande(tamanoDeLetra) {
-                VStack(spacing: 16) {
-                    anillo
-                    textos(centrado: true)
-                }
-                .frame(maxWidth: .infinity)
-            } else {
-                HStack(spacing: 20) {
-                    Spacer(minLength: 0)
-                    anillo
-                    textos(centrado: false)
-                    Spacer(minLength: 0)
-                }
+        let c: V4Colores = piel.v4
+        return VStack(spacing: V4Espacio.s4) {
+            anillo
+            Text("Han entrado \(Formato.entero(cifras.entraron)) de \(Formato.entero(cifras.esperados))")
+                .font(V4Taq.nombre(20))
+                .foregroundStyle(c.tx)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            // PU6-02: si lo de este aparato que el servidor aún no cuenta está sumado, se dice.
+            if let rotulo = cifras.rotulo {
+                Text(rotulo)
+                    .font(V4Taq.texto(16))
+                    .foregroundStyle(c.tx2)
+                    .multilineTextAlignment(.center)
             }
         }
-        .tarjeta(piel)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, V4Espacio.s2)
+        .tarjeta(piel, relleno: Esp.l, radio: V4Radio.xl)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(etiquetaAccesible)
+        .accessibilityIdentifier("puerta.enVivo.Adentro ahora")
     }
 }
 
-// MARK: Cifras grandes
+// MARK: Cifras
 
+/// Una cifra de las dos tarjetas iguales de abajo: el número grande, de color, y su etiqueta centrada.
 @MainActor
 private struct CifraPuerta: View {
     let valor: Int
     let titulo: String
-    let icono: String
-    /// La cifra que manda («Adentro ahora») lleva el color de la marca; las demás van en tinta neutra: un solo acento
-    /// por pantalla, no uno por cifra (PU3-13).
-    var destacada = false
-    /// Una aclaración corta debajo del número («Incluye 2 sin confirmar»).
+    let color: Color
+    /// Una aclaración corta debajo de la etiqueta («Incluye 2 sin confirmar»).
     var nota: String? = nil
     @Environment(\.piel) var piel
-
-    private var color: Color { destacada ? ColoresPuerta.escanear : piel.tinta }
-
-    private var colorDeIcono: Color { destacada ? ColoresPuerta.escanear : piel.tintaSuave }
 
     private var etiquetaAccesible: String {
         if let aclaracion = nota { return "\(titulo): \(valor). \(aclaracion)" }
@@ -237,74 +216,61 @@ private struct CifraPuerta: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: icono)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(colorDeIcono)
-                // La etiqueta baja a un segundo renglón en vez de cortarse con «…» (PU-08).
-                Text(titulo)
-                    .font(Tipografia.texto(16, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        let c: V4Colores = piel.v4
+        return VStack(spacing: V4Espacio.s1) {
             Text(Formato.entero(valor))
-                .font(Tipografia.cifra(40))
+                .font(V4Taq.cifra(44))
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
+            Text(titulo)
+                .font(V4Taq.nombre(17))
+                .foregroundStyle(c.tx)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
             if let aclaracion = nota {
                 Text(aclaracion)
-                    .font(Tipo.cuerpo)
-                    .foregroundStyle(piel.tintaSuave)
+                    .font(V4Taq.texto(15))
+                    .foregroundStyle(c.tx2)
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        // Rediseño 20-12-2026: cada cifra es un renglón plano con filete arriba (antes tres cajas de alturas distintas).
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) {
-            Rectangle().fill(piel.borde).frame(height: 1)
-        }
+        .frame(maxWidth: .infinity, minHeight: 112)
+        .padding(.vertical, V4Espacio.s3)
+        .padding(.horizontal, V4Espacio.s2)
+        .background(piel.superficie, in: RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(etiquetaAccesible)
         .accessibilityIdentifier("puerta.enVivo.\(titulo)")
     }
 }
 
+/// «Faltan por entrar» y «Han salido», dos tarjetas iguales una junto a la otra (una sobre otra con letra grande). Salen de la misma base
+/// que el anillo: «Dentro» = entraron − salieron y entraron + faltan = esperados; cada una dice cuánto de lo que suma el servidor aún no
+/// cuenta (PU6-02).
 @MainActor
 private struct CifrasEnVivoPuerta: View {
     let cifras: CifrasEnVivo
 
+    @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoDeLetra
 
-    /// Con letra grande, una tarjeta por renglón: ninguna cifra ni etiqueta se aprieta (PU-08).
-    private var columnas: [GridItem] {
-        Adaptable.esLetraGrande(tamanoDeLetra)
-            ? [GridItem(.flexible(), spacing: 12)]
-            : [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-    }
-
-    /// «Adentro ahora» manda: tarjeta a todo lo ancho y con el color de la marca. «Faltan» y «Salieron» van debajo, en tinta
-    /// neutra. Las tres salen de la misma base que el anillo: «Adentro» = entraron − salieron y entraron + faltan = esperados;
-    /// cada una dice cuánto de lo que suma el servidor aún no cuenta (PU6-02).
     var body: some View {
-        VStack(spacing: 12) {
-            CifraPuerta(
-                valor: cifras.dentro, titulo: "Adentro ahora", icono: "person.3.fill", destacada: true,
-                nota: cifras.rotulo
-            )
-            LazyVGrid(columns: columnas, spacing: 12) {
-                CifraPuerta(
-                    valor: cifras.faltan, titulo: "Faltan", icono: "person.badge.clock.fill",
-                    nota: EnVivoPuerta.rotulo(cifras.sinConfirmar.entradas)
-                )
-                CifraPuerta(
-                    valor: cifras.salieron, titulo: "Salieron", icono: "rectangle.portrait.and.arrow.right.fill",
-                    nota: EnVivoPuerta.rotulo(cifras.sinConfirmar.salidas)
-                )
-            }
+        let c: V4Colores = piel.v4
+        let faltan: CifraPuerta = CifraPuerta(
+            valor: cifras.faltan, titulo: "Faltan por entrar", color: c.info,
+            nota: EnVivoPuerta.rotulo(cifras.sinConfirmar.entradas)
+        )
+        let salieron: CifraPuerta = CifraPuerta(
+            valor: cifras.salieron, titulo: "Han salido", color: c.warn,
+            nota: EnVivoPuerta.rotulo(cifras.sinConfirmar.salidas)
+        )
+        // Letra grande: una tarjeta por renglón; ninguna cifra ni etiqueta se aprieta (PU-08).
+        if Adaptable.esLetraGrande(tamanoDeLetra) {
+            VStack(spacing: V4Espacio.s3) { faltan; salieron }
+        } else {
+            HStack(spacing: V4Espacio.s3) { faltan; salieron }
         }
     }
 }
@@ -324,27 +290,24 @@ private struct EnvioEnVivoPuerta: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: modelo.hayRed ? "arrow.triangle.2.circlepath.icloud" : "icloud.slash")
+        let c: V4Colores = piel.v4
+        return HStack(spacing: V4Espacio.s3) {
+            Image(systemName: modelo.hayRed ? "checkmark.icloud" : "icloud.slash")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(color)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Envío")
-                    .font(Tipografia.texto(16, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-                Text(modelo.estadoDeEnvio)
-                    .font(Tipo.cuerpoNegrita)
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(3)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(modelo.estadoDeEnvio)
+                .font(V4Taq.nombre(18))
+                .foregroundStyle(c.tx)
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 12)
-        .overlay(alignment: .top) {
-            Rectangle().fill(piel.borde).frame(height: 1)
-        }
+        .padding(.horizontal, V4Espacio.s4)
+        .padding(.vertical, V4Espacio.s3)
+        .frame(minHeight: 56)
+        .background(piel.superficie, in: RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("Envío: " + modelo.estadoDeEnvio)
         .accessibilityIdentifier("puerta.enVivo.envio")
     }
 }
