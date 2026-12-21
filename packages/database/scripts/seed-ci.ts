@@ -410,7 +410,24 @@ async function crearEventoConMapa(organizationId: string) {
         slug: z.slug,
         color: z.color,
         sortOrder: orden,
-        metadata: { levelId: z.nivel, seatPitch: PASO_MAPA } as object,
+        // La pista de pie guarda su aforo y su contorno en la fila, como al guardar el mapa desde la app o el panel.
+        metadata: {
+          levelId: z.nivel,
+          seatPitch: PASO_MAPA,
+          ...(z.pista
+            ? {
+                capacity: z.pista.aforo,
+                shape: {
+                  points: [
+                    [z.pista.caja[0], z.pista.caja[1]],
+                    [z.pista.caja[2], z.pista.caja[1]],
+                    [z.pista.caja[2], z.pista.caja[3]],
+                    [z.pista.caja[0], z.pista.caja[3]],
+                  ],
+                },
+              }
+            : {}),
+        } as object,
       },
     });
     const asientos = asientosDeZona(z);

@@ -35,6 +35,22 @@ import { egressOverviewCsv, egressReportCsv } from './egress-csv';
 import { VenueAiInterpreter, type PlanImage, type VenueBrief } from './venue-ai';
 import { planMapEdit, sanitizeTurns, sanitizeZones } from './map-edit.claude';
 
+/**
+ * Aforo de una zona de pie (sin butacas dibujadas): entero mayor que 0, o `undefined`. Una zona con butacas no lleva este dato:
+ * manda el número de butacas. Aceptar solo lo que se puede vender evita que un 0 o un texto raro se cuele al plano.
+ */
+export function standingCapacity(value: unknown): number | undefined {
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : NaN;
+  if (!Number.isFinite(n)) return undefined;
+  const whole = Math.floor(n);
+  return whole > 0 ? whole : undefined;
+}
+
 @Injectable()
 export class VenueLayoutService {
   private logger = new Logger(VenueLayoutService.name);
@@ -428,32 +444,44 @@ export class VenueLayoutService {
     return this.getWorkflow(venueId, organizationId);
   }
 
-  private layoutToMapData(layout: {
-    metadata?: unknown;
-    sections: Array<{
-      id: string;
-      name: string;
-      slug: string;
-      color: string;
+  private layoutToMapData(
+    layout: {
       metadata?: unknown;
-      seats: Array<{
+      sections: Array<{
         id: string;
-        label: string;
-        x: number;
-        y: number;
-        rotation?: number | null;
-        tier: string | null;
-        coord3d: unknown;
-        viewQuality?: number | null;
-        row?: { label: string } | null;
+        name: string;
+        slug: string;
+        color: string;
+        metadata?: unknown;
+        seats: Array<{
+          id: string;
+          label: string;
+          x: number;
+          y: number;
+          rotation?: number | null;
+          tier: string | null;
+          coord3d: unknown;
+          viewQuality?: number | null;
+          row?: { label: string } | null;
+        }>;
       }>;
-    }>;
-    mapData: unknown;
-  }): SeatMapData {
+      mapData: unknown;
+    },
+    opts?: { capacityFrom?: SeatMapData | null }
+  ): SeatMapData {
     if (layout.sections.length > 0) {
       const stored = (layout.mapData as SeatMapData | null) ?? null;
+      // Planos guardados antes de que la fila de la zona guardara su aforo: se recupera del `mapData` guardado (por id o slug).
+      const respaldo = opts && 'capacityFrom' in opts ? opts.capacityFrom : stored;
       const sections = layout.sections.map((sec) => {
         const meta = (sec.metadata as Record<string, unknown> | null) ?? {};
+        const delRespaldo = respaldo?.sections?.find(
+          (x) => x.id === sec.id || (!!x.slug && x.slug === sec.slug)
+        );
+        const capacity =
+          sec.seats.length === 0
+            ? (standingCapacity(meta.capacity) ?? standingCapacity(delRespaldo?.capacity))
+            : undefined;
         return {
           id: sec.id,
           name: sec.name,
@@ -466,6 +494,7 @@ export class VenueLayoutService {
           rowPitch: typeof meta.rowPitch === 'number' ? meta.rowPitch : undefined,
           curvature: typeof meta.curvature === 'number' ? meta.curvature : undefined,
           levelId: typeof meta.levelId === 'string' ? meta.levelId : undefined,
+          capacity,
           seats: sec.seats.map((s) => {
             const c3 = s.coord3d as
               | {
@@ -652,7 +681,11 @@ export class VenueLayoutService {
           });
         }
 
+        // Zona de pie: su aforo vive en la fila (la lectura lo devuelve). Con butacas manda el número de butacas y no se guarda.
+        const standing =
+          (sec.seats?.length ?? 0) === 0 ? standingCapacity(sec.capacity) : undefined;
         const sectionMetadata = {
+          ...(standing != null ? { capacity: standing } : {}),
           ...(sec.shape ? { shape: sec.shape } : {}),
           ...(sec.blocks ? { blocks: sec.blocks } : {}),
           ...(sec.rake != null ? { rake: sec.rake } : {}),
@@ -785,7 +818,10 @@ export class VenueLayoutService {
           },
         },
       });
-      const nextMap = refreshed ? this.layoutToMapData(refreshed) : mapData;
+      // El respaldo del aforo es lo que llegó ahora, no el mapa viejo: una zona que cambió no arrastra su cupo anterior.
+      const nextMap = refreshed
+        ? this.layoutToMapData(refreshed, { capacityFrom: mapData })
+        : mapData;
       if (mapData.venue) nextMap.venue = mapData.venue;
       // Preserve section geometry params that may only exist on inbound payload
       for (const sec of mapData.sections) {
