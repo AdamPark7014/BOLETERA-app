@@ -320,7 +320,7 @@ private fun V4BoletoTarjeta(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val ancho = maxWidth
             // La placa del QR: grande para leerse de una pasada en la puerta, sin pasarse del ancho del teléfono.
-            val lado = ((ancho - 2 * V4Dim.Pad) / 1.1f).coerceIn(140.dp, 184.dp)
+            val lado = ((ancho - V4Dim.Pad * 2) / 1.1f).coerceIn(140.dp, 184.dp)
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -375,8 +375,8 @@ private fun V4BoletoCabeza(evento: WalletEvent, imagen: String?, arte: mx.bolete
     val recinto = remember(evento.venue) { recintoCorto(evento.venue) }
     val columna = when (modo) {
         V4ModoDeImagen.RETRATO -> ancho * 0.64f
-        V4ModoDeImagen.CARTEL -> ancho - 2 * V4Dim.Pad - 84.dp - 12.dp
-        else -> ancho - 2 * V4Dim.Pad
+        V4ModoDeImagen.CARTEL -> ancho - V4Dim.Pad * 2 - 84.dp - 12.dp
+        else -> ancho - V4Dim.Pad * 2
     }
     val estiloTitulo = rememberTituloQueCabe(partes.first, columna)
     Box(Modifier.fillMaxWidth()) {
