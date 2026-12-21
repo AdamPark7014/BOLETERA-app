@@ -92,6 +92,7 @@ import mx.boletera.mobile.ui.v4.V4Fuentes
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Paleta
+import mx.boletera.mobile.ui.v4.nombreEsElFolio
 import mx.boletera.mobile.ui.v4.partirEntradaPrevia
 import mx.boletera.mobile.ui.v4.rotuloDePuerta
 
@@ -395,9 +396,16 @@ private fun Detalles(datos: DatosVeredicto, c: BtVeredictoColor) {
         if (puerta != null) Linea(puerta, c, estiloTexto(22.sp, FontWeight.Bold, 28.sp))
     }
     datos.puertaCorrecta?.let { puerta -> CartelDePuerta(puerta, c) }
-    datos.nombre?.let {
+    // Sin nombre y sin señal el «nombre» es el folio: «Boleto» chico y el folio solo, grande (antes salía dos veces).
+    val folioEsElNombre = nombreEsElFolio(datos.nombre, datos.codigo)
+    datos.nombre?.let { nombre ->
         Spacer(Modifier.height(18.dp))
-        Linea(it, c, estiloAncho(36.sp, 40.sp), maxLineas = 3)
+        if (folioEsElNombre) {
+            Linea("Boleto", c, estiloTexto(22.sp, FontWeight.SemiBold, 28.sp), alfa = 0.78f)
+            Linea(datos.codigo.orEmpty(), c, estiloAncho(40.sp, 46.sp), maxLineas = 2)
+        } else {
+            Linea(nombre, c, estiloAncho(36.sp, 40.sp), maxLineas = 3)
+        }
     }
     datos.seccion?.let {
         Spacer(Modifier.height(6.dp))
@@ -417,7 +425,7 @@ private fun Detalles(datos: DatosVeredicto, c: BtVeredictoColor) {
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         )
     }
-    datos.codigo?.let {
+    datos.codigo?.takeUnless { folioEsElNombre }?.let {
         Spacer(Modifier.height(12.dp))
         Linea("Boleto $it", c, TextStyle(fontFamily = V4Fuentes.Mono, fontSize = 20.sp, lineHeight = 26.sp), alfa = 0.62f)
     }

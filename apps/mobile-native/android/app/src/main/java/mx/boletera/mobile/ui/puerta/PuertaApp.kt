@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +71,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.partirFuncionesParaElegir
+import mx.boletera.mobile.ui.v4.fechaCorta24
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.admin.PosterDeEvento
 import mx.boletera.mobile.ui.v4.V4BarraInferior
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
@@ -441,7 +447,7 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
             )
             if (ReglasFuncion.conDetalle(escala) && !acostado) {
                 val detalle = listOfNotNull(
-                    fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() },
+                    fechaCorta24(funcion?.inicio).takeIf { it.isNotBlank() },
                     funcion?.recinto?.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
                 if (detalle.isNotEmpty()) Text(detalle, color = c.tx2, style = V4Letra.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -757,6 +763,7 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                     }
                 } else {
                     val ordenadas = remember(f.datos) { ordenarFuncionesParaElegir(f.datos) }
+                    val (destacada, resto) = remember(ordenadas) { partirFuncionesParaElegir(ordenadas) }
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         LazyColumn(
                             Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp).fillMaxHeight(),
@@ -770,35 +777,82 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                                 Text("Elígela una vez; la app la recuerda.", color = c.tx2, style = V4Letra.Body)
                                 Spacer(Modifier.height(4.dp))
                             }
-                            items(ordenadas, key = { it.id }) { funcion ->
-                                val momento = momentoDeFuncion(funcion.inicio)
-                                V4Tarjeta(
-                                    Modifier.fillMaxWidth(),
-                                    onClick = { vm.elegirFuncion(funcion.id) },
-                                    relleno = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-                                ) {
-                                    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                            if (momento.etiqueta != null) {
-                                                V4Insignia(momento.etiqueta, if (momento == MomentoFuncion.EN_CURSO) V4Tono.Ok else V4Tono.Atencion)
-                                                Spacer(Modifier.height(6.dp))
-                                            }
-                                            Text(funcion.titulo, color = c.tx, style = V4Letra.Section, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            val detalle = listOfNotNull(
-                                                fechaCorta(funcion.inicio).takeIf { it.isNotBlank() },
-                                                funcion.recinto,
-                                            ).joinToString(" · ")
-                                            if (detalle.isNotBlank()) Text(detalle, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                        V4Icono(V4Gl.CaretRight, c.tx3, tam = 22.dp, descripcion = "Elegir esta función")
+                            // La de hoy (en curso u hoy) va destacada arriba, con el arte del evento; las demás, compactas debajo.
+                            destacada?.let { d ->
+                                item(key = d.id) { TarjetaFuncionDestacada(d) { vm.elegirFuncion(d.id) } }
+                            }
+                            if (resto.isNotEmpty()) {
+                                if (destacada != null) {
+                                    item(key = "otras") {
+                                        Text("Otras funciones", color = c.tx2, style = V4Letra.LabelStrong, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
                                     }
                                 }
+                                items(resto, key = { it.id }) { funcion -> FilaFuncionCompacta(funcion) { vm.elegirFuncion(funcion.id) } }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** La función de hoy, grande: el arte del evento (o su inicial y su fecha si el servidor no manda arte), el momento y cómo se llama. */
+@Composable
+private fun TarjetaFuncionDestacada(funcion: PosFuncion, onClick: () -> Unit) {
+    val c = LocalV4.current
+    val momento = momentoDeFuncion(funcion.inicio)
+    val detalle = listOfNotNull(fechaCorta24(funcion.inicio).takeIf { it.isNotBlank() }, funcion.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onClick, relleno = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 96.dp, color = V4Oro.C400, conFecha = true)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                momento.etiqueta?.let {
+                    V4Insignia(it, if (momento == MomentoFuncion.EN_CURSO) V4Tono.Ok else V4Tono.Atencion)
+                    Spacer(Modifier.height(8.dp))
+                }
+                Text(
+                    funcion.titulo,
+                    color = c.tx,
+                    style = V4Letra.Title.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (detalle.isNotBlank()) {
+                    Text(detalle, color = c.tx2, style = V4Letra.Meta, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        // El toque es de toda la tarjeta; esto solo dice qué pasa al tocarla.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).background(c.ink, RoundedCornerShape(50)).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text("Escanear esta función", color = c.onInk, style = V4Letra.Strong, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(8.dp))
+            V4Icono(V4Gl.CaretRight, c.onInk, tam = 20.dp, descripcion = "Elegir esta función")
+        }
+    }
+}
+
+/** Una función que no es la de hoy: miniatura, nombre y fecha en una fila baja. */
+@Composable
+private fun FilaFuncionCompacta(funcion: PosFuncion, onClick: () -> Unit) {
+    val c = LocalV4.current
+    val detalle = listOfNotNull(fechaCorta24(funcion.inicio).takeIf { it.isNotBlank() }, funcion.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RLg, onClick = onClick, relleno = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(Modifier.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 44.dp, color = V4Oro.C400, conFecha = false)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(funcion.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (detalle.isNotBlank()) Text(detalle, color = c.tx2, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            V4Icono(V4Gl.CaretRight, c.tx3, tam = 20.dp, descripcion = "Elegir esta función")
         }
     }
 }

@@ -33,3 +33,45 @@ fun rotuloDePuerta(puerta: String): String {
 /** Las iniciales del avatar: dos letras como mucho, en mayúsculas («Luis Martínez» → «LM»). */
 fun inicialesDeAvatar(nombre: String?): String =
     (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+
+/**
+ * ¿El nombre del veredicto ya ES el folio? Sin nombre en el boleto y sin señal, el veredicto pone «Boleto BT-X9K2P7» como nombre; el
+ * folio chiquito de abajo diría lo mismo otra vez. Con esto la pantalla enseña un solo folio, grande.
+ */
+fun nombreEsElFolio(nombre: String?, codigo: String?): Boolean {
+    val n = nombre?.trim().orEmpty()
+    val c = codigo?.trim().orEmpty()
+    return c.isNotEmpty() && n.equals("Boleto $c", ignoreCase = true)
+}
+
+/** La hora en 24 h («04:25», «21:30») para los renglones de la función: más corta que «4:25 a. m.» y como el resto de v4. */
+fun hora24(ms: Long, zona: java.util.TimeZone): String {
+    val c = java.util.Calendar.getInstance(zona, java.util.Locale.US)
+    c.timeInMillis = ms
+    return String.format(java.util.Locale.US, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
+}
+
+/** «lun 21 dic · 04:25» en hora de México (24 h); vacío si el texto no es una fecha. */
+fun fechaCorta24(iso: String?): String {
+    val ms = mx.boletera.mobile.data.milisDeIso(iso) ?: return ""
+    val zona = mx.boletera.mobile.data.FormatoEquipo.zonaMx()
+    val dia = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale("es", "MX"))
+        .apply { timeZone = zona }
+        .format(java.util.Date(ms))
+        .replace(".", "")
+    return "$dia · ${hora24(ms, zona)}"
+}
+
+/**
+ * «Elegir función»: la de hoy (en curso u hoy) va destacada arriba y las demás, más compactas. Sin función de hoy no hay destacada y
+ * todas van compactas. `ordenadas` ya viene en el orden de [mx.boletera.mobile.data.ordenarFuncionesParaElegir].
+ */
+fun partirFuncionesParaElegir(
+    ordenadas: List<mx.boletera.mobile.data.PosFuncion>,
+    ahoraMs: Long = System.currentTimeMillis(),
+): Pair<mx.boletera.mobile.data.PosFuncion?, List<mx.boletera.mobile.data.PosFuncion>> {
+    val primera = ordenadas.firstOrNull() ?: return null to emptyList()
+    val momento = mx.boletera.mobile.data.momentoDeFuncion(primera.inicio, ahoraMs)
+    val esDeHoy = momento == mx.boletera.mobile.data.MomentoFuncion.EN_CURSO || momento == mx.boletera.mobile.data.MomentoFuncion.HOY
+    return if (esDeHoy) primera to ordenadas.drop(1) else null to ordenadas
+}

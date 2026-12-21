@@ -61,6 +61,17 @@ import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.admin.Anillo
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Insignia
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.V4Tono
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.AlturaBotonPrincipal
 import mx.boletera.mobile.ui.taquilla.BotonContorno
@@ -193,25 +204,23 @@ internal fun EnVivoScreen(vm: PuertaViewModel, enLinea: Boolean) {
 }
 
 /**
- * Conteo en vivo. Colores con significado y siempre los mismos: verde = dentro y entradas, azul = lo que falta por
- * entrar, ámbar = salidas. Las cifras llevan coma de millar (12,345).
+ * Conteo en vivo (diseño v4). Colores con significado y siempre los mismos: verde = dentro y entradas, azul = lo que falta por
+ * entrar, ámbar = salidas. Las cifras llevan coma de millar (12,345) y van en la letra de título del sistema (Archivo ancha).
+ * «Dentro ahora» es el protagonista: un anillo ancho con el aforo al centro y, debajo, cuántos han entrado de los esperados.
  */
 @Composable
 private fun ConteoEnVivo(v: PuertaEnVivo, cifras: CifrasEnVivo, estadoDeEnvio: String, chip: ChipSenal?) {
-    val piel = LocalPiel.current
-    val verde = piel.acento
-    val azul = BtTemas.Noche.info
-    val ambar = piel.aviso
-    val avance = cifras.avance
+    val c = LocalV4.current
     ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
     Column(
-        Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // El mismo estado de envío que el encabezado y el Perfil: «Sin señal · 3 por enviar» / «Todo enviado». Va en su propia
         // pastilla con ícono, no suelto arriba como si fuera el título de la pantalla (PU-A4-09).
-        val colorEnvio = if (chip == null) piel.acento else piel.aviso
+        val colorEnvio = if (chip == null) c.ok else c.warn
         Row(
-            Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().background(c.card, RoundedCornerShape(V4Dim.RMd)).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -222,138 +231,207 @@ private fun ConteoEnVivo(v: PuertaEnVivo, cifras: CifrasEnVivo, estadoDeEnvio: S
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Texto(chip?.texto ?: estadoDeEnvio, color = piel.tinta, peso = FontWeight.SemiBold, maxLineas = 3)
-                if (chip != null) Texto(estadoDeEnvio, color = piel.tintaSuave, maxLineas = 3)
+                Text(chip?.texto ?: estadoDeEnvio, color = c.tx, style = V4Letra.Strong, maxLines = 3)
+                if (chip != null) Text(estadoDeEnvio, color = c.tx2, style = V4Letra.Meta, maxLines = 3)
             }
         }
         // «Tu puerta»: lo de la puerta que eligió esta persona, primero y sola (P1).
-        cifras.miPuerta?.let { mia ->
-            Spacer(Modifier.height(12.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(piel.superficie, RoundedCornerShape(20.dp))
-                    .border(2.dp, verde, RoundedCornerShape(20.dp))
-                    .padding(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Ph.DoorOpen, contentDescription = null, tint = verde, modifier = Modifier.size(28.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Texto("Tu puerta · ${mia.nombre}", tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2, modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(10.dp))
-                ConLetraAcotada {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Dato("Entraron", miles(mia.entraron), verde, Modifier.weight(1f))
-                        Dato("Dentro", miles(mia.dentro), azul, Modifier.weight(1f))
-                    }
-                }
-                if (mia.rebotes > 0) {
-                    Texto(
-                        "Puerta equivocada: ${miles(mia.rebotes)} ${if (mia.rebotes == 1) "boleto llegó aquí y es" else "boletos llegaron aquí y son"} de otra puerta.",
-                        color = ambar,
-                        peso = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Column(
-            Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Texto("Dentro ahora", color = piel.tintaSuave, tamano = 18.sp)
-            // 80 sp con letra al 200 % eran 160 sp: «12,345» se cortaba. La cifra grande se acota como las de abajo.
-            ConLetraAcotada { Monto(miles(cifras.dentro), tamano = 80.sp, color = verde) }
-            Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().height(14.dp).background(piel.borde, RoundedCornerShape(7.dp))) {
-                Box(Modifier.fillMaxWidth(avance).fillMaxHeight().background(verde, RoundedCornerShape(7.dp)))
-            }
-            Spacer(Modifier.height(8.dp))
-            Texto("Han entrado ${miles(cifras.entraron)} de ${miles(cifras.esperados)}", color = piel.tinta, tamano = 18.sp, alineacion = TextAlign.Center)
-            // Lo de este teléfono que el servidor aún no cuenta ya va sumado arriba, y se dice (PU6-02 de iOS).
-            cifras.rotulo?.let { Texto(it, color = piel.tintaSuave, tamano = 16.sp, alineacion = TextAlign.Center) }
-        }
-
-        Spacer(Modifier.height(12.dp))
+        cifras.miPuerta?.let { mia -> TarjetaMiPuerta(mia) }
+        TarjetaDentroAhora(cifras)
         // Con letra grande las cifras se acotan: «12,345» no cabe en media pantalla a 200 %.
         ConLetraAcotada {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Dato("Faltan por entrar", miles(cifras.faltan), azul, Modifier.weight(1f))
-                Dato("Han salido", miles(cifras.salieron), ambar, Modifier.weight(1f))
+                DatoEnVivo("Faltan por entrar", miles(cifras.faltan), c.info, Modifier.weight(1f))
+                DatoEnVivo("Han salido", miles(cifras.salieron), c.warn, Modifier.weight(1f))
             }
         }
-        Spacer(Modifier.height(12.dp))
+        TarjetaPorMinuto(v)
+        if (cifras.filas.isNotEmpty()) TarjetaPorPuerta(cifras)
+        Spacer(Modifier.height(8.dp))
+    }
+    }
+}
 
-        Column(Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp)) {
-            Texto("Entradas por minuto · últimos 10 min", color = piel.tintaSuave)
-            Spacer(Modifier.height(10.dp))
-            // Diez rayas idénticas sin datos parecían un error (PU-A4-09): sin entradas se dice con palabras, sin gráfica.
-            if (hayActividadPorMinuto(v.porMinuto, v.ultimosDiezMin)) {
-                BarrasPorMinuto(v.porMinuto, verde)
-                Spacer(Modifier.height(6.dp))
-                Texto("${miles(v.ultimosDiezMin)} entradas en 10 minutos", color = piel.tinta)
-            } else {
-                Texto("Todavía no hay entradas en los últimos 10 minutos.", color = piel.tinta)
+@Composable
+private fun TarjetaMiPuerta(mia: FilaDePuertaEnVivo) {
+    val c = LocalV4.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(c.card, RoundedCornerShape(V4Dim.RLg))
+            .border(2.dp, c.ok, RoundedCornerShape(V4Dim.RLg))
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            V4Icono(V4GlEquipo.DoorBold, c.ok, tam = 26.dp)
+            Spacer(Modifier.width(10.dp))
+            Text("Tu puerta · ${mia.nombre}", color = c.tx, style = V4Letra.Section, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        ConLetraAcotada {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DatoEnVivo("Entraron", miles(mia.entraron), c.ok, Modifier.weight(1f), sobreFondo = c.bg2)
+                DatoEnVivo("Dentro", miles(mia.dentro), c.info, Modifier.weight(1f), sobreFondo = c.bg2)
             }
         }
+        if (mia.rebotes > 0) {
+            Text(
+                "Puerta equivocada: ${miles(mia.rebotes)} ${if (mia.rebotes == 1) "boleto llegó aquí y es" else "boletos llegaron aquí y son"} de otra puerta.",
+                color = c.warn,
+                style = V4Letra.Strong,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+    }
+}
 
-        if (cifras.filas.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp)) {
-                Texto("Por puerta", tamano = 20.sp, peso = FontWeight.Bold)
-                if (cifras.rebotesTotal > 0) {
-                    Texto(
-                        "Puerta equivocada en toda la función: ${miles(cifras.rebotesTotal)}",
-                        color = ambar,
-                        peso = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                // Cada fila dice TODO con rótulo («Entraron 5 · Salieron 1 · Dentro 4»): antes un «4 dentro» suelto.
-                cifras.filas.forEach { f ->
-                    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Texto(f.nombre, peso = FontWeight.SemiBold, maxLineas = 2, modifier = Modifier.weight(1f, fill = false))
-                            if (f.esMia) {
-                                Spacer(Modifier.width(8.dp))
-                                Pastilla("Tu puerta", verde)
-                            }
-                        }
-                        Texto(renglonDePuerta(f), color = piel.tintaSuave, maxLineas = 3)
+/** El aforo ahora, grande, dentro de un anillo que se llena con lo que ya entró de lo esperado. */
+@Composable
+private fun TarjetaDentroAhora(cifras: CifrasEnVivo) {
+    val c = LocalV4.current
+    val letraGrande = LocalDensity.current.fontScale >= 1.3f
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(horizontal = 20.dp, vertical = 22.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Anillo(
+                cifras.avance,
+                c.ok,
+                c.bg2,
+                Modifier.size(if (letraGrande) 220.dp else 208.dp),
+                grosor = 18.dp,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 30.dp)) {
+                    Text("Dentro ahora", color = c.tx2, style = V4Letra.Label.copy(fontSize = 16.sp), maxLines = 1)
+                    // La cifra grande se acota como las de abajo: «12,345» no debe cortarse con letra al 200 %.
+                    ConLetraAcotada {
+                        TextoQueSeEncoge(miles(cifras.dentro), V4Letra.FigXl.copy(fontSize = 64.sp, lineHeight = 68.sp), c.tx)
                     }
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Han entrado ${miles(cifras.entraron)} de ${miles(cifras.esperados)}",
+                color = c.tx,
+                style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp),
+                textAlign = TextAlign.Center,
+            )
+            // Lo de este teléfono que el servidor aún no cuenta ya va sumado arriba, y se dice (PU6-02 de iOS).
+            cifras.rotulo?.let { Text(it, color = c.tx2, style = V4Letra.Meta, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp)) }
         }
-        Spacer(Modifier.height(16.dp))
-    }
     }
 }
 
 @Composable
-private fun Dato(etiqueta: String, valor: String, color: Color, modifier: Modifier) {
-    val piel = LocalPiel.current
+private fun DatoEnVivo(etiqueta: String, valor: String, color: Color, modifier: Modifier, sobreFondo: Color? = null) {
+    val c = LocalV4.current
     Column(
-        modifier.background(piel.superficie, RoundedCornerShape(20.dp)).padding(16.dp),
+        modifier.background(sobreFondo ?: c.card, RoundedCornerShape(V4Dim.RLg)).padding(horizontal = 12.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Monto(valor, tamano = 36.sp, color = color)
-        Texto(etiqueta, color = piel.tintaSuave, alineacion = TextAlign.Center)
+        TextoQueSeEncoge(valor, V4Letra.FigL, color)
+        Text(etiqueta, color = c.tx2, style = V4Letra.Label, textAlign = TextAlign.Center, maxLines = 2)
+    }
+}
+
+/** Entradas de los últimos diez minutos, una barra por minuto; siempre hay gráfica, con o sin entradas. */
+@Composable
+private fun TarjetaPorMinuto(v: PuertaEnVivo) {
+    val c = LocalV4.current
+    val hayActividad = hayActividadPorMinuto(v.porMinuto, v.ultimosDiezMin)
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text("Entradas por minuto", color = c.tx, style = V4Letra.Section, maxLines = 2)
+                Text("Últimos 10 min", color = c.tx2, style = V4Letra.Meta)
+            }
+            if (hayActividad) {
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(miles(v.ultimosDiezMin), color = c.ok, style = V4Letra.FigM.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                    Text(if (v.ultimosDiezMin == 1) "entrada" else "entradas", color = c.tx2, style = V4Letra.Meta)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        BarrasPorMinuto(v.porMinuto, c.ok, c.line2, c.bg2)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Text("hace 10 min", color = c.tx3, style = V4Letra.Meta, modifier = Modifier.weight(1f))
+            Text("ahora", color = c.tx3, style = V4Letra.Meta)
+        }
+        // Diez rayas idénticas sin datos parecían un error (PU-A4-09): sin entradas la gráfica queda en su base y se dice con palabras.
+        if (!hayActividad) {
+            Text(
+                "Todavía no hay entradas en los últimos 10 minutos.",
+                color = c.tx2,
+                style = V4Letra.Body,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
     }
 }
 
 @Composable
-private fun BarrasPorMinuto(valores: List<Int>, color: Color) {
+private fun TarjetaPorPuerta(cifras: CifrasEnVivo) {
+    val c = LocalV4.current
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
+        Text("Por puerta", color = c.tx, style = V4Letra.Section)
+        if (cifras.rebotesTotal > 0) {
+            Text(
+                "Puerta equivocada en toda la función: ${miles(cifras.rebotesTotal)}",
+                color = c.warn,
+                style = V4Letra.Strong,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        // Cada fila dice TODO con rótulo («Entraron 5 · Salieron 1 · Dentro 4»): antes un «4 dentro» suelto.
+        cifras.filas.forEachIndexed { i, f ->
+            if (i > 0) V4Linea(Modifier.padding(top = 12.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(f.nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (f.esMia) {
+                        Spacer(Modifier.width(8.dp))
+                        V4Insignia("Tu puerta", V4Tono.Ok)
+                    }
+                }
+                Text(renglonDePuerta(f), color = c.tx2, style = V4Letra.Meta, maxLines = 3, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+    }
+}
+
+/** Una barra por minuto sobre una base con tres guías; el minuto más reciente (derecha) va entero y los anteriores un poco más suaves. */
+@Composable
+private fun BarrasPorMinuto(valores: List<Int>, color: Color, guia: Color, vacia: Color) {
     val maximo = (valores.maxOrNull() ?: 0).coerceAtLeast(1)
-    Row(
-        Modifier.fillMaxWidth().height(72.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        valores.forEach { n ->
-            val alto = (n.toFloat() / maximo).coerceIn(0.06f, 1f)
-            Box(Modifier.weight(1f).fillMaxHeight(alto).background(if (n == 0) color.copy(alpha = 0.25f) else color, RoundedCornerShape(4.dp)))
+    Box(Modifier.fillMaxWidth().height(96.dp)) {
+        Column(Modifier.matchParentSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            repeat(3) { Box(Modifier.fillMaxWidth().height(1.dp).background(guia.copy(alpha = 0.55f))) }
+        }
+        Row(
+            Modifier.matchParentSize(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            valores.forEachIndexed { i, n ->
+                val reciente = i == valores.lastIndex
+                val alto = (n.toFloat() / maximo).coerceIn(0f, 1f)
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .then(if (n == 0) Modifier.height(5.dp) else Modifier.fillMaxHeight(alto.coerceAtLeast(0.08f)))
+                            .background(
+                                when {
+                                    n == 0 -> vacia
+                                    reciente -> color
+                                    else -> color.copy(alpha = 0.7f)
+                                },
+                                RoundedCornerShape(5.dp),
+                            ),
+                    )
+                }
+            }
         }
     }
 }

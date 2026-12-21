@@ -50,6 +50,7 @@ import mx.boletera.mobile.ui.v4.V4Insignia
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Pestana
 import mx.boletera.mobile.ui.v4.V4Tono
+import mx.boletera.mobile.ui.v4.hora24
 
 /**
  * Las cuatro pestañas (rediseño 20-12-2026: Perfil dejó de ser un avatar suelto en la cabecera y pasó a la barra). Sistema v2: ya no
@@ -314,10 +315,10 @@ internal fun nombreLegibleDeCaja(terminal: String?): String {
 internal fun iniciales(nombre: String?): String =
     (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
 
-/** «Caja abierta · 6:00 p. m.»; sin la hora del servidor no se inventa una: «Caja abierta». */
+/** «Caja abierta · 18:00» (24 h, como el diseño v4); sin la hora del servidor no se inventa una: «Caja abierta». */
 internal fun chipDeTurno(inicioIso: String?): String {
-    val hora = horaCorta(inicioIso)
-    return if (hora.isBlank()) "Caja abierta" else "Caja abierta · $hora"
+    val ms = milisDeIso(inicioIso)
+    return if (ms == null) "Caja abierta" else "Caja abierta · ${hora24(ms, FormatoEquipo.zonaMx())}"
 }
 
 /**

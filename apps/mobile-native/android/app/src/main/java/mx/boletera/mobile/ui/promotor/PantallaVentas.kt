@@ -68,8 +68,7 @@ import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import mx.boletera.mobile.ui.admin.Anillo
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.v4.LocalV4
-import mx.boletera.mobile.ui.v4.V4Boton
-import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4BotonDeFila
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
@@ -383,11 +382,11 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
     val apilados = LocalDensity.current.fontScale >= MedidasEquipo.LETRA_TOPE
 
     val botonExcel: @Composable (Modifier) -> Unit = { modificador ->
-        V4Boton(
+        V4BotonDeFila(
             // «CSV» y no «Excel»: es lo que se descarga (Excel lo abre igual); el nombre sale del título del evento (A6-PROMOTOR-11).
             "Ventas en CSV",
             {
-                if (bajando) return@V4Boton
+                if (bajando) return@V4BotonDeFila
                 bajando = true
                 scope.launch {
                     try {
@@ -418,14 +417,12 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
                 }
             },
             modificador,
-            estilo = V4EstiloBoton.Suave,
             icono = V4GlEquipo.DownloadSimpleBold,
             cargando = bajando,
-            anchoCompleto = false,
         )
     }
     val botonCompartir: @Composable (Modifier) -> Unit = { modificador ->
-        V4Boton(
+        V4BotonDeFila(
             // Comparte la ficha del evento (título, fecha, lugar y enlace), no el reporte de ventas: se dice (A6-PROMOTOR-12).
             "Compartir evento",
             {
@@ -436,9 +433,8 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
                 compartirTexto(contexto, r.titulo, texto)
             },
             modificador,
-            estilo = V4EstiloBoton.Primario,
+            principal = true,
             icono = V4GlEquipo.ShareNetworkBold,
-            anchoCompleto = false,
         )
     }
     if (apilados) {

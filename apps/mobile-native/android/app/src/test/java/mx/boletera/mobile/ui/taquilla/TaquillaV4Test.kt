@@ -45,7 +45,7 @@ class TaquillaV4Test {
     @Test
     fun elChipDiceLaHoraDeMexicoDelTurno() {
         // 00:00 UTC del 21 de diciembre = 18:00 del día 20 en Ciudad de México (sin horario de verano).
-        assertEquals("Caja abierta · 6:00 p. m.", chipDeTurno("2026-12-21T00:00:00.000Z"))
+        assertEquals("Caja abierta · 18:00", chipDeTurno("2026-12-21T00:00:00.000Z"))
     }
 
     @Test

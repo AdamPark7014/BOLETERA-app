@@ -249,6 +249,8 @@ data class PosFuncion(
     val recinto: String?,
     val ofertas: List<PosOferta>,
     val tipos: List<BuyerType>,
+    /** El arte del evento (`image`), si `taquilla/events` lo manda: la miniatura de «Elegir función». Hoy el servidor no lo manda. */
+    val imagen: String? = null,
 )
 
 data class PosTerminal(val id: String, val nombre: String)
@@ -401,6 +403,7 @@ internal fun parsePosFunciones(raw: String): List<PosFuncion> {
                 )
             }.sortedWith(compareBy<PosOferta> { it.precio }.thenBy { it.nombre.lowercase() }),
             tipos = parseBuyerTypes(e.optJSONArray("buyerTypes")),
+            imagen = e.optStringOrNull("image") ?: e.optStringOrNull("bannerImage"),
         )
     }.sortedBy { milisDeIso(it.inicio) ?: Long.MAX_VALUE }
 }
