@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { shortWhen } from '@/lib/event-display';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -19,6 +20,8 @@ type ArtistHit = {
   genre?: string | null;
   upcomingCount: number;
   nextDate?: string | null;
+  /** Zona IANA del evento de `nextDate`, si la API la manda; sin ella, la hora de México. */
+  nextDateTimezone?: string | null;
   cities: string[];
 };
 
@@ -103,7 +106,12 @@ export default async function ArtistsPage() {
                       {a.cities.length ? `\u00a0· ${a.cities.join(', ')}` : ''}
                     </span>
                     {a.nextDate ? (
-                      <span style={{ whiteSpace: 'nowrap' }}>Próxima: {shortWhen(a.nextDate)}</span>
+                      <span style={{ whiteSpace: 'nowrap' }}>
+                        Próxima: {shortWhen(a.nextDate, a.nextDateTimezone)}
+                        {notaDeHora({ timezone: a.nextDateTimezone })
+                          ? ` · ${notaDeHora({ timezone: a.nextDateTimezone })}`
+                          : ''}
+                      </span>
                     ) : null}
                     {a.upcomingCount > 0 ? <em className={hub.tileCta}>Ver boletos</em> : null}
                   </div>

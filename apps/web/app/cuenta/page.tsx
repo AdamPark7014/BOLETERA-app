@@ -18,6 +18,8 @@ import tienda from '@/components/tienda/tienda.module.scss';
 import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import { authHeaders, clearSession, getStoredUser, getToken } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import {
   type OrderRefund,
   formatPolicyDate,
@@ -65,7 +67,9 @@ type OrderRow = {
     title: string;
     slug: string;
     startsAt: string;
-    venue?: { name: string; city: string } | null;
+    /** Zona IANA del evento, si la API la manda; sin ella, la hora de México. */
+    timezone?: string | null;
+    venue?: { name: string; city: string; timezone?: string | null } | null;
     /** Un evento caído no puede seguir anunciándose como «próximo». */
     status?: string | null;
     cancelledAt?: string | null;
@@ -939,7 +943,8 @@ export default function CuentaPage() {
             <p className={v.proximoDatos}>
               <span>
                 <Icono nombre="calendario" tam={18} />
-                {formatEventDateTime(proximo.event.startsAt)}
+                {formatEventDateTime(proximo.event.startsAt, zonaDelEvento(proximo.event))}
+                {notaDeHora(proximo.event) ? ` · ${notaDeHora(proximo.event)}` : ''}
               </span>
               {proximo.event.venue?.name ? (
                 <span>
@@ -997,8 +1002,8 @@ export default function CuentaPage() {
               return (
                 <li key={group.key} className={v.fila}>
                   <div className={v.dia} aria-hidden="true">
-                    <strong>{formatDayMonth(when).split(' ')[0]}</strong>
-                    <span>{formatDayMonth(when).split(' ')[1]}</span>
+                    <strong>{formatDayMonth(when, zonaDelEvento(o.event)).split(' ')[0]}</strong>
+                    <span>{formatDayMonth(when, zonaDelEvento(o.event)).split(' ')[1]}</span>
                   </div>
                   {foto ? (
                     // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada por el API
@@ -1007,7 +1012,10 @@ export default function CuentaPage() {
                     <span className={v.mini} aria-hidden="true" />
                   )}
                   <div className={v.filaCuerpo}>
-                    <p className={v.filaFecha}>{formatEventDateTime(when)}</p>
+                    <p className={v.filaFecha}>
+                      {formatEventDateTime(when, zonaDelEvento(o.event))}
+                      {notaDeHora(o.event) ? ` · ${notaDeHora(o.event)}` : ''}
+                    </p>
                     <strong>{o.event.title}</strong>
                     <p>
                       {o.event.venue?.name}

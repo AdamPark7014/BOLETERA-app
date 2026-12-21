@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { longWhen } from '@/lib/event-display';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { TicketState } from '@boletera/ui';
@@ -22,7 +24,7 @@ type Point = {
   phone?: string | null;
   boxOfficeHours: string;
   upcomingCount: number;
-  nextEvents: { slug: string; title: string; startsAt: string }[];
+  nextEvents: { slug: string; title: string; startsAt: string; timezone?: string | null }[];
 };
 
 type PointsOfSale = { cities: { city: string; points: Point[] }[] };
@@ -122,7 +124,10 @@ export default async function PointsOfSalePage() {
                               <li key={e.slug}>
                                 <Link href={`/events/${e.slug}`}>
                                   <span className={styles.eventTitle}>{e.title}</span>
-                                  <span className={styles.when}>{longWhen(e.startsAt)}</span>
+                                  <span className={styles.when}>
+                                    {longWhen(e.startsAt, zonaDelEvento(e))}
+                                    {notaDeHora(e) ? ` · ${notaDeHora(e)}` : ''}
+                                  </span>
                                 </Link>
                               </li>
                             ))}
