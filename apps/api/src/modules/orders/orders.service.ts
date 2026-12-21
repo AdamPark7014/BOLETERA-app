@@ -157,6 +157,8 @@ const WALLET_EVENT_SELECT = {
   cancelledAt: true,
   cancellationReason: true,
   rescheduledFrom: true,
+  // Zona horaria del evento: la cartera pinta la hora del evento en SU zona, no en la del teléfono.
+  timezone: true,
   // El boleto de la cartera lleva el arte del evento (recortes por pantalla); ver docs/ARTE-DEL-EVENTO.md.
   image: true,
   artwork: true,
@@ -172,6 +174,7 @@ type WalletEventRow = {
   cancelledAt: Date | null;
   cancellationReason: string | null;
   rescheduledFrom: Date | null;
+  timezone?: string | null;
   image?: string | null;
   artwork?: unknown;
   venue: { id: string; name: string } | null;
@@ -194,6 +197,7 @@ export function walletEventView(e: WalletEventRow) {
     cancelledAt: e.cancelledAt,
     cancellationReason: e.cancellationReason,
     rescheduledFrom: e.rescheduledFrom,
+    timezone: e.timezone ?? null,
     image: e.image ?? null,
     /** Arte por pantalla del evento; `null` = usar el respaldo. */
     artwork: liteArtworkOf(e.artwork),
@@ -2282,6 +2286,8 @@ export class OrdersService {
             title: true,
             slug: true,
             startsAt: true,
+            // Zona horaria del evento: «Mis boletos» muestra la hora del evento en su zona.
+            timezone: true,
             // «Mis boletos» tiene que poder avisar de un evento cancelado sin
             // que el comprador entre orden por orden.
             status: true,
@@ -2503,6 +2509,7 @@ export class OrdersService {
             id: order.eventId,
             title: order.event.title,
             startsAt: order.event.startsAt,
+            timezone: (order.event as { timezone?: string | null }).timezone ?? null,
             venue: order.event.venue?.name ?? null,
           },
       /** Segundos que dura cada ventana; el telefono usa el mismo valor. */
