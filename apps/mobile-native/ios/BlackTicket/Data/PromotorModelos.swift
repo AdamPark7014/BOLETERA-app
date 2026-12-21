@@ -19,15 +19,18 @@ import Foundation
 struct PromotorSede: Decodable, Equatable, Hashable {
     let nombre: String?
     let ciudad: String?
+    /// La zona horaria del recinto (`venue.timezone`); `nil` si el servidor no la manda.
+    let zona: String?
 
     private enum CodingKeys: String, CodingKey {
-        case name, city
+        case name, city, timezone
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.nombre = c.texto(.name)
         self.ciudad = c.texto(.city)
+        self.zona = c.texto(.timezone)
     }
 }
 
@@ -48,9 +51,11 @@ struct PromotorEvento: Decodable, Identifiable, Equatable, Hashable {
     let vendidos: Int
     /// `empieza` ya convertida a fecha (se calcula una sola vez para no repetirlo al ordenar).
     let inicio: Date?
+    /// La zona horaria del evento (`timezone` o la de su recinto); `nil` = Ciudad de México.
+    let zona: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, image, status, startsAt, venue, capacity, sold
+        case id, title, image, status, startsAt, venue, capacity, sold, timezone
     }
 
     init(
@@ -62,7 +67,8 @@ struct PromotorEvento: Decodable, Identifiable, Equatable, Hashable {
         sede: String? = nil,
         ciudad: String? = nil,
         capacidad: Int = 0,
-        vendidos: Int = 0
+        vendidos: Int = 0,
+        zona: String? = nil
     ) {
         self.id = id
         self.titulo = titulo
@@ -74,6 +80,8 @@ struct PromotorEvento: Decodable, Identifiable, Equatable, Hashable {
         self.capacidad = max(0, capacidad)
         self.vendidos = max(0, vendidos)
         self.inicio = Formato.fecha(empieza)
+        let limpia: String = (zona ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        self.zona = limpia.isEmpty ? nil : limpia
     }
 
     /// Un evento sin `id` no se puede abrir: lanza para que la lista lo salte.
@@ -97,7 +105,8 @@ struct PromotorEvento: Decodable, Identifiable, Equatable, Hashable {
             sede: venue?.nombre,
             ciudad: venue?.ciudad,
             capacidad: capacidad,
-            vendidos: vendidos
+            vendidos: vendidos,
+            zona: c.texto(.timezone) ?? venue?.zona
         )
     }
 

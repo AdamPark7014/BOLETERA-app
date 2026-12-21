@@ -173,18 +173,22 @@ struct PuertaFuncion: Identifiable, Hashable, Decodable {
     let titulo: String
     let inicio: String?
     let recinto: String?
+    /// La zona horaria del evento (`timezone` o la de su recinto); `nil` = Ciudad de México.
+    let zona: String?
 
-    enum CodingKeys: String, CodingKey { case id, title, startsAt, venue }
+    enum CodingKeys: String, CodingKey { case id, title, startsAt, venue, timezone }
 
     private struct Recinto: Decodable {
         let name: String?
+        let timezone: String?
     }
 
-    init(id: String, titulo: String, inicio: String? = nil, recinto: String? = nil) {
+    init(id: String, titulo: String, inicio: String? = nil, recinto: String? = nil, zona: String? = nil) {
         self.id = id
         self.titulo = titulo
         self.inicio = inicio
         self.recinto = recinto
+        self.zona = zona
     }
 
     init(from decoder: Decoder) throws {
@@ -195,7 +199,17 @@ struct PuertaFuncion: Identifiable, Hashable, Decodable {
         self.id = id
         self.titulo = c.texto(.title) ?? "Función"
         self.inicio = c.texto(.startsAt)
-        self.recinto = c.objeto(.venue, de: Recinto.self)?.name
+        let sede: Recinto? = c.objeto(.venue, de: Recinto.self)
+        self.recinto = sede?.name
+        let propia: String? = c.texto(.timezone)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let delRecinto: String? = sede?.timezone?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let propia, !propia.isEmpty {
+            self.zona = propia
+        } else if let delRecinto, !delRecinto.isEmpty {
+            self.zona = delRecinto
+        } else {
+            self.zona = nil
+        }
     }
 
     var fechaInicio: Date { Formato.fecha(inicio) ?? Date.distantFuture }
@@ -203,7 +217,7 @@ struct PuertaFuncion: Identifiable, Hashable, Decodable {
     /// «sáb 12 dic · 9:00 p. m. · Arena Norte».
     var detalle: String {
         var partes: [String] = []
-        if Formato.fecha(inicio) != nil { partes.append(Formato.fechaHora(inicio)) }
+        if Formato.fecha(inicio) != nil { partes.append(Formato.fechaHoraDelEvento(inicio, zonaId: zona)) }
         if let r = recinto, !r.isEmpty { partes.append(r) }
         return partes.joined(separator: " · ")
     }

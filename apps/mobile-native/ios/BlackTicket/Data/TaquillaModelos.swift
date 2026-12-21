@@ -143,11 +143,13 @@ struct TaquillaFuncion: Equatable, Identifiable {
     /// El cartel y el banner del evento (rutas del API); opcionales: la miniatura solo sale si llegan.
     var imagen: String? = nil
     var banner: String? = nil
+    /// La zona horaria del evento (`timezone` o, si falta, la de su recinto); `nil` = Ciudad de México.
+    var zona: String? = nil
 
-    /// «sáb 12 dic · 9:00 p. m. · Auditorio».
+    /// «sáb 12 dic · 9:00 p. m. · Auditorio»; con un recinto fuera de la Ciudad de México, «· hora de Cancún» tras la hora.
     var detalle: String {
         var partes: [String] = []
-        if inicio != nil { partes.append(Formato.fechaHora(inicio)) }
+        if inicio != nil { partes.append(Formato.fechaHoraDelEvento(inicio, zonaId: zona)) }
         if let recinto { partes.append(recinto) }
         return partes.joined(separator: " · ")
     }
@@ -164,11 +166,12 @@ struct TaquillaFuncion: Equatable, Identifiable {
 
 extension TaquillaFuncion: Decodable {
     private enum Llaves: String, CodingKey {
-        case id, title, startsAt, venue, offers, buyerTypes, image, bannerImage
+        case id, title, startsAt, venue, offers, buyerTypes, image, bannerImage, timezone
     }
 
     private struct Recinto: Decodable {
         let name: String?
+        let timezone: String?
     }
 
     init(from decoder: Decoder) throws {
@@ -189,6 +192,16 @@ extension TaquillaFuncion: Decodable {
         self.tipos = c.lista(.buyerTypes, de: TaquillaTipoComprador.self)
         self.imagen = c.texto(.image)
         self.banner = c.texto(.bannerImage)
+        // La zona del evento manda; si falta, la de su recinto; sin ninguna, la hora de la Ciudad de México.
+        let propia: String? = c.texto(.timezone)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let delRecinto: String? = recinto?.timezone?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let propia, !propia.isEmpty {
+            self.zona = propia
+        } else if let delRecinto, !delRecinto.isEmpty {
+            self.zona = delRecinto
+        } else {
+            self.zona = nil
+        }
     }
 }
 
@@ -371,12 +384,14 @@ struct TaquillaVentaReciente: Equatable, Identifiable {
     /// Esta caja la cobró como mixta (lo anotó al cobrar): mientras el API no mande `paymentParts`, evita rotularla «Efectivo».
     var mixtoLocal: Bool = false
 
-    /// Parte en efectivo y parte con tarjeta (por `paymentParts` o por lo que anotó esta caja al cobrar).
+    /// Parte en efectivo y parte con tarjeta. Manda lo que dice el servidor (`paymentParts`: una venta mixta trae dos partes con
+    /// monto); la marca de esta caja solo vale cuando la respuesta no trae partes (API anterior o venta guardada sin señal).
     var esMixto: Bool {
         if cortesia { return false }
+        if partes.isEmpty { return mixtoLocal }
         let efectivo: Double = partes.filter { (p: TaquillaVentaParte) -> Bool in p.metodo == "CASH" }.reduce(0) { $0 + $1.monto }
         let tarjeta: Double = partes.filter { (p: TaquillaVentaParte) -> Bool in p.metodo == "CARD" }.reduce(0) { $0 + $1.monto }
-        return (efectivo > 0.004 && tarjeta > 0.004) || mixtoLocal
+        return efectivo > 0.004 && tarjeta > 0.004
     }
 
     /// «Efectivo», «Tarjeta», «Mixto» o «Cortesía»; `nil` si el método no se conoce.

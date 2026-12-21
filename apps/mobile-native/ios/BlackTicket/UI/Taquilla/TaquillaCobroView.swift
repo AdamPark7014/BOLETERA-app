@@ -281,7 +281,7 @@ struct TaquillaCobroHoja: View {
     /// «sáb 27 feb · 21:00», la zona y los lugares elegidos (hasta tres; con más, cuántos son).
     private func lineaDelEvento(_ funcion: TaquillaFuncion) -> [String] {
         var partes: [String] = []
-        if funcion.inicio != nil { partes.append(V4TaqFormato.fechaHora(funcion.inicio)) }
+        if funcion.inicio != nil { partes.append(V4TaqFormato.fechaHoraDelEvento(funcion.inicio, zonaId: funcion.zona)) }
         if let zona = modelo.oferta?.nombre, !zona.isEmpty { partes.append(zona) }
         let lugares: [AsientoElegido] = modelo.asientos
         if !lugares.isEmpty {

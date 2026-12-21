@@ -245,6 +245,25 @@ enum V4TaqFormato {
 }
 
 extension V4TaqFormato {
+    /// «sáb 27 feb · 21:00» en la hora del recinto del evento, con «· hora de Cancún» detrás si no es la de la Ciudad de México.
+    static func fechaHoraDelEvento(_ iso: String?, zonaId: String?) -> String {
+        guard let d = Formato.fecha(iso) else { return "Fecha por confirmar" }
+        let z: TimeZone = Formato.zonaDelEvento(zonaId)
+        let dia = DateFormatter()
+        dia.locale = Formato.idioma
+        dia.timeZone = z
+        dia.setLocalizedDateFormatFromTemplate("EEE d MMM")
+        let hora = DateFormatter()
+        hora.locale = Locale(identifier: "en_US_POSIX")
+        hora.timeZone = z
+        hora.dateFormat = "HH:mm"
+        var texto: String = dia.string(from: d).replacingOccurrences(of: ".", with: "") + " · " + hora.string(from: d)
+        if let nota = Formato.notaDeZona(z) { texto += " · " + nota }
+        return texto
+    }
+}
+
+extension V4TaqFormato {
     /// «Turno desde las 18:00 · lleva 3 h 41 min». Si el turno empezó otro día (turno retomado) dice el día y suma días.
     static func turnoDesde(inicio: String?, ahora: Date = Date()) -> String? {
         guard let d = Formato.fecha(inicio) else { return nil }

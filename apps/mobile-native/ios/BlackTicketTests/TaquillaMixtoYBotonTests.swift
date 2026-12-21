@@ -31,6 +31,18 @@ final class TaquillaVentaMixtaTests: XCTestCase {
         XCTAssertEqual(v.etiquetaMetodo, "Efectivo")
     }
 
+    func testSiElServidorMandaPartesMandaElServidor() throws {
+        // Una sola parte con todo el total: no es mixta aunque esta caja la haya marcado antes.
+        var una = try venta(#","paymentParts":[{"method":"CASH","amount":500}]"#)
+        una.mixtoLocal = true
+        XCTAssertFalse(una.esMixto)
+        XCTAssertEqual(una.etiquetaMetodo, "Efectivo")
+        // Una venta con tarjeta y efectivo es mixta sin necesitar la marca local.
+        let dos = try venta(#","paymentParts":[{"method":"CASH","amount":50},{"method":"CARD","amount":450}]"#)
+        XCTAssertFalse(dos.mixtoLocal)
+        XCTAssertTrue(dos.esMixto)
+    }
+
     func testLaCortesiaNuncaEsMixta() throws {
         var v = try venta(#","isComp":true"#)
         v.mixtoLocal = true
@@ -132,5 +144,85 @@ final class TaquillaFaltaEnElBotonTests: XCTestCase {
         XCTAssertNil(TaquillaFaltaEnElBoton.titulo(
             metodo: .cortesia, total: 0, recibidoTexto: "", otroMonto: true, efectivoMixtoTexto: ""
         ))
+    }
+}
+
+// MARK: La hora del evento en la zona de su recinto (Taquilla, Puerta y Promotor)
+
+@MainActor
+final class HoraDelEventoEnEquiposTests: XCTestCase {
+
+    private let inicio = "2026-12-12T03:00:00.000Z"
+
+    private func decodificar<T: Decodable>(_ tipo: T.Type, _ texto: String) throws -> T {
+        return try JSONDecoder().decode(tipo, from: Data(texto.utf8))
+    }
+
+    func testLaFuncionDeTaquillaSinZonaDiceLaHoraDeMexicoSinNota() throws {
+        let f = try decodificar(TaquillaFuncion.self, "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\",\"venue\":{\"name\":\"Arena\"}}")
+        XCTAssertNil(f.zona)
+        XCTAssertFalse(f.detalle.contains("hora de"))
+        XCTAssertTrue(f.detalle.contains("Arena"))
+    }
+
+    func testLaFuncionDeTaquillaConZonaDeCancunDiceSuHoraYLaNota() throws {
+        let f = try decodificar(
+            TaquillaFuncion.self,
+            "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\",\"timezone\":\"America/Cancun\",\"venue\":{\"name\":\"Arena\"}}"
+        )
+        XCTAssertEqual(f.zona, "America/Cancun")
+        XCTAssertTrue(f.detalle.contains("hora de Cancún"))
+        let mexico = try decodificar(TaquillaFuncion.self, "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\"}")
+        XCTAssertNotEqual(f.detalle, mexico.detalle)
+    }
+
+    func testLaZonaDelRecintoValeSiElEventoNoTraeLaSuya() throws {
+        let f = try decodificar(
+            TaquillaFuncion.self,
+            "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\",\"venue\":{\"name\":\"Arena\",\"timezone\":\"America/Tijuana\"}}"
+        )
+        XCTAssertEqual(f.zona, "America/Tijuana")
+        XCTAssertTrue(f.detalle.contains("hora de Tijuana"))
+    }
+
+    func testUnaZonaQueNoExisteCaeEnMexico() throws {
+        let f = try decodificar(
+            TaquillaFuncion.self, "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\",\"timezone\":\"No/Existe\"}"
+        )
+        XCTAssertFalse(f.detalle.contains("hora de"))
+    }
+
+    func testLaFuncionDePuertaTambienLeeLaZona() throws {
+        let f = try decodificar(
+            PuertaFuncion.self,
+            "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\",\"venue\":{\"name\":\"Arena\",\"timezone\":\"America/Cancun\"}}"
+        )
+        XCTAssertEqual(f.zona, "America/Cancun")
+        XCTAssertTrue(f.detalle.contains("hora de Cancún"))
+        let sin = try decodificar(PuertaFuncion.self, "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\"}")
+        XCTAssertNil(sin.zona)
+        XCTAssertFalse(sin.detalle.contains("hora de"))
+    }
+
+    func testElEventoDelPromotorLeeLaZonaDelEventoOLaDeSuSede() throws {
+        let propia = try decodificar(
+            PromotorEvento.self, "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\",\"timezone\":\"America/Cancun\"}"
+        )
+        XCTAssertEqual(propia.zona, "America/Cancun")
+        let deSede = try decodificar(
+            PromotorEvento.self,
+            "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\",\"venue\":{\"name\":\"Arena\",\"city\":\"Tijuana\",\"timezone\":\"America/Tijuana\"}}"
+        )
+        XCTAssertEqual(deSede.zona, "America/Tijuana")
+        let sin = try decodificar(PromotorEvento.self, "{\"id\":\"e1\",\"title\":\"Final\",\"startsAt\":\"\(inicio)\"}")
+        XCTAssertNil(sin.zona)
+    }
+
+    func testLaLineaDelEventoDelCobroDiceLaNotaSoloFueraDeMexico() {
+        let cancun = V4TaqFormato.fechaHoraDelEvento(inicio, zonaId: "America/Cancun")
+        XCTAssertTrue(cancun.hasSuffix("hora de Cancún"))
+        let mexico = V4TaqFormato.fechaHoraDelEvento(inicio, zonaId: nil)
+        XCTAssertFalse(mexico.contains("hora de"))
+        XCTAssertEqual(V4TaqFormato.fechaHoraDelEvento(nil, zonaId: "America/Cancun"), "Fecha por confirmar")
     }
 }
