@@ -94,6 +94,47 @@ final class Visor3DPuenteTests: XCTestCase {
         XCTAssertEqual((o["seleccion"] as? [String])?.first, "a1")
     }
 
+    // La categoría del evento viaja tal cual la manda la API (`EventCategory`) y solo si viene: sin ella no se manda el campo.
+    func testLaCategoriaDelEventoViajaTalCualEnElJson() throws {
+        var datos = DatosVisor3D(seatMapJson: seatMap)
+        datos.categoria = "COMEDY"
+        let o = try objeto(try XCTUnwrap(datos.aJson()))
+        XCTAssertEqual(o["categoria"] as? String, "COMEDY")
+        XCTAssertEqual(o["tema"] as? String, "noche", "agregar la categoría no mueve nada de lo demás")
+    }
+
+    func testSinCategoriaElJsonNoLlevaElCampo() throws {
+        let texto = try XCTUnwrap(DatosVisor3D(seatMapJson: seatMap).aJson())
+        XCTAssertFalse(texto.contains("categoria"))
+        XCTAssertNil(try objeto(texto)["categoria"])
+    }
+
+    func testDesdeEventoLeeLaCategoriaDeLaRespuestaDelApi() throws {
+        let conCategoria = #"{"id":"ev1","category":"MUSIC","seatMap":{"snapshotData":{"sections":[{"id":"s1","name":"Luneta"}]}},"offers":[]}"#
+        let datos = try XCTUnwrap(DatosVisor3D.desdeEvento(conCategoria))
+        XCTAssertEqual(datos.categoria, "MUSIC")
+        XCTAssertEqual(try objeto(try XCTUnwrap(datos.aJson()))["categoria"] as? String, "MUSIC")
+        // Sin `category`, vacía o que no es texto: nada que mandar.
+        let sinCategoria: [String] = [
+            #"{"id":"ev1","category":"","seatMap":{"snapshotData":{"sections":[]}},"offers":[]}"#,
+            #"{"id":"ev1","category":null,"seatMap":{"snapshotData":{"sections":[]}},"offers":[]}"#,
+            #"{"id":"ev1","category":7,"seatMap":{"snapshotData":{"sections":[]}},"offers":[]}"#,
+            #"{"id":"ev1","seatMap":{"snapshotData":{"sections":[]}},"offers":[]}"#,
+        ]
+        for json in sinCategoria {
+            let sin = try XCTUnwrap(DatosVisor3D.desdeEvento(json))
+            XCTAssertNil(sin.categoria, json)
+            XCTAssertNil(try objeto(try XCTUnwrap(sin.aJson()))["categoria"], json)
+        }
+    }
+
+    func testCambiarLaCategoriaRearmaLaEscena() {
+        let base = DatosVisor3D(seatMapJson: seatMap)
+        var otra = base
+        otra.categoria = "SPORTS"
+        XCTAssertNotEqual(base.claveCarga, otra.claveCarga)
+    }
+
     func testDesdeEventoSinMapaDeAsientosOConTextoRotoDaNil() {
         XCTAssertNil(DatosVisor3D.desdeEvento(#"{"id":"ev1","offers":[]}"#))
         XCTAssertNil(DatosVisor3D.desdeEvento(#"{"seatMap":{"snapshotData":null}}"#))

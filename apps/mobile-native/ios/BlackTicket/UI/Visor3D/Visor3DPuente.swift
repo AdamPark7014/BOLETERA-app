@@ -94,6 +94,9 @@ struct DatosVisor3D {
     /// La respuesta COMPLETA de `GET 3d/events/{id}/interactive` (sirve cualquiera de sus dos formas). Si va, manda sobre
     /// `estadoAsientosJson`.
     var interactiveJson: String? = nil
+    /// La categoría del evento tal cual la manda la API (`EventCategory`: `MUSIC`, `COMEDY`, `SPORTS`…). Solo la lee el estilo realista
+    /// del visor (quién sale en el escenario); con el estilo apagado no cambia nada de lo que se ve. Sin categoría no se manda el campo.
+    var categoria: String? = nil
 
     /// Arma los datos del visor con lo que la app ya tiene de la compra: la respuesta de `GET discovery/events/{slug}`
     /// (de ahí salen el mapa `seatMap.snapshotData`, las ofertas y la moneda) y, si hay, la de
@@ -123,9 +126,13 @@ struct DatosVisor3D {
         }
         let moneda = (evento["currency"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "MXN"
         let interactivo = interactiveJson.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        let categoria: String? = (evento["category"] as? String)
+            .map { (texto: String) -> String in texto.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .flatMap { (texto: String) -> String? in texto.isEmpty ? nil : texto }
         return DatosVisor3D(
             seatMapJson: mapaJson, zonasPrecio: zonas, tema: tema, moneda: moneda, calidad: calidad, seleccion: seleccion,
-            modo: modo, asientoId: asientoId, capa: capa, zonaResaltada: zonaResaltada, interactiveJson: interactivo
+            modo: modo, asientoId: asientoId, capa: capa, zonaResaltada: zonaResaltada, interactiveJson: interactivo,
+            categoria: categoria
         )
     }
 
@@ -154,6 +161,7 @@ struct DatosVisor3D {
         h.combine(capa.rawValue)
         h.combine(paleta.rawValue)
         h.combine(zonaResaltada)
+        h.combine(categoria)
         return h.finalize()
     }
 
@@ -175,6 +183,7 @@ struct DatosVisor3D {
         s += ",\"paleta\":" + PuenteVisor3D.literal(paleta.rawValue)
         if let asientoId { s += ",\"asientoId\":" + PuenteVisor3D.literal(asientoId) }
         if let zonaResaltada { s += ",\"zonaResaltada\":" + PuenteVisor3D.literal(zonaResaltada) }
+        if let categoria { s += ",\"categoria\":" + PuenteVisor3D.literal(categoria) }
         s += ",\"seleccion\":" + PuenteVisor3D.lista(seleccion)
         let zonas: [String] = zonasPrecio.map { z in
             var o = "{\"id\":" + PuenteVisor3D.literal(z.id) + ",\"zona\":" + PuenteVisor3D.literal(z.zona)
