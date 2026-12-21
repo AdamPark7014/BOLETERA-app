@@ -1,11 +1,10 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   eventTimeZone,
-  fieldIssue,
   fieldToInstant,
   fieldToIso,
   fieldToIsoKeeping,
@@ -14,12 +13,10 @@ import {
   resolveVenueZone,
   zoneCity,
   zoneMismatch,
-  zoneNote,
 } from '@boletera/shared';
-import { Field, ParameterCard, TicketButton, TicketState } from '@boletera/ui';
+import { V4Button, V4Icon, V4Skeleton, V4State } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
-import { WEB_URL } from '@/lib/web-url';
 import {
   getEventHub,
   listVenues,
@@ -28,36 +25,36 @@ import {
   type EventHub,
   type VenueOption,
 } from '@/lib/platform-api';
-import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../_shared/api-state';
+import { CampoArea, CampoFechaHora, CampoSeleccion, CampoTexto } from '../../../_v5/campos';
+import { AnonymousView, NoOrgView, useSession } from '../../_shared/api-state';
 import { AdminFrame } from '../../_ticket/AdminFrame';
-import { NotFound } from '../../_ticket/NotFound';
-import { statusLabel } from '../../_ticket/read';
-import { SheetSelect, Switch } from '../../_ticket/controls';
-import styles from '../../_ticket/frame.module.scss';
+import { asRecord, readString } from '../../_ticket/read';
+import {
+  formularioTrasGuardar,
+  seccionDeParametro,
+  seccionesModificadas,
+  validarSeccion,
+  type FormState,
+  type SeccionEdicion,
+  type SeccionGuardable,
+} from '../../_editar/editar-logica';
+import { EventoArte } from '../../../_listas/EventoArte';
 import { ArtistsSection } from './ArtistsSection';
 import { BuyerTypesSection } from './BuyerTypesSection';
+import { CabezaEdicion } from './CabezaEdicion';
+import {
+  BarraAccion,
+  Dialogo,
+  FilaInterruptor,
+  Tarjeta,
+  useBordesDeTira,
+  type EstadoBarra,
+} from './componentes';
+import { PublicarPanel, type PublishValidation } from './PublicarPanel';
+import { useAvisoSalida } from './useAvisoSalida';
 import own from './edit-sections.module.scss';
 
-type PublishCheck = {
-  id: string;
-  label: string;
-  status: 'ok' | 'warning' | 'blocker';
-  message: string;
-  detail?: string;
-  action?: { id: string; label: string; detail?: string };
-};
-
-type PublishValidation = {
-  eventId: string;
-  ready: boolean;
-  progress: { total: number; passed: number; warnings: number; blockers: number };
-  checks: PublishCheck[];
-};
-
-type SectionKey = 'basics' | 'schedule' | 'policies' | 'artists' | 'buyers' | 'publish';
-
-/** Secciones que se guardan con el botón de la página (las de artistas y tipos se guardan solas). */
-type SaveTarget = Exclude<SectionKey, 'artists' | 'buyers'>;
+type SectionKey = SeccionEdicion;
 
 /**
  * Pestañas de la edición. Quien puede editar el evento ve todas; quien solo puede mirar (gestor
@@ -76,52 +73,6 @@ function sectionTabs(canManage: boolean): { id: SectionKey; label: string }[] {
     ...cast,
     { id: 'publish', label: 'Publicar' },
   ];
-}
-
-const SECTION_PARAMS: Record<string, SectionKey> = {
-  datos: 'basics',
-  horarios: 'schedule',
-  politicas: 'policies',
-  artistas: 'artists',
-  tipos: 'buyers',
-  publicar: 'publish',
-};
-
-function sectionFromParam(value: string | null): SectionKey {
-  return (value && SECTION_PARAMS[value]) || 'basics';
-}
-
-type FormState = {
-  title: string;
-  description: string;
-  imageUrl: string;
-  category: string;
-  rating: string;
-  venueId: string;
-  startDate: string;
-  doorsAt: string;
-  salesStartAt: string;
-  salesEndAt: string;
-  totalCapacity: string;
-  allowResale: boolean;
-  transferAllowed: boolean;
-  refundable: boolean;
-  resaleMaxPercent: string;
-  resaleDeadline: string;
-  refundDeadline: string;
-  transferDeadline: string;
-  /** Edad mínima para entrar; vacío = todas las edades. */
-  minAge: string;
-  /** Edad desde la que se paga boleto; vacío = no se publica. */
-  ticketFromAge: string;
-  capacityExplanation: string;
-};
-
-/** Entero de 0 a 99 o vacío; igual que valida el API. */
-function ageError(value: string): string | undefined {
-  if (value.trim() === '') return undefined;
-  const n = Number(value);
-  return Number.isInteger(n) && n >= 0 && n <= 99 ? undefined : 'Escribe una edad de 0 a 99.';
 }
 
 const CATEGORIES = [
@@ -146,22 +97,6 @@ const CATEGORIES = [
 function zonaDeEvento(event: Record<string, unknown>): string {
   const venue = event.venue as { timezone?: string | null } | null | undefined;
   return eventTimeZone({ timezone: event.timezone as string | null | undefined, venue });
-}
-
-/** Pista de un campo de fecha: la que ya tenía y, si el recinto no es de Ciudad de México, «Hora de Cancún». */
-function pistaDeHora(zona: string, pista?: string, valor?: string): string | undefined {
-  const dicha = zoneNote(zona);
-  const problema = valor ? fieldIssue(valor, zona) : null;
-  const partes = [
-    pista,
-    dicha ? `${dicha.charAt(0).toUpperCase()}${dicha.slice(1)}` : null,
-    problema === 'gap'
-      ? 'Esa hora no existe ese día por el cambio de horario; se guarda a la siguiente.'
-      : problema === 'ambiguous'
-        ? 'Esa hora ocurre dos veces por el cambio de horario; se guarda la primera.'
-        : null,
-  ].filter(Boolean);
-  return partes.length ? partes.join(' · ') : undefined;
 }
 
 function readPolicies(meta: unknown): Record<string, unknown> {
@@ -209,6 +144,16 @@ function hubToForm(hub: EventHub): FormState {
   };
 }
 
+type Aviso = { tono: 'ok' | 'error'; texto: string };
+
+function mensajeDe(cause: unknown, porOmision: string): string {
+  return cause instanceof ApiError
+    ? cause.userMessage
+    : cause instanceof Error
+      ? cause.message
+      : porOmision;
+}
+
 export default function EditEventPage() {
   return (
     <Suspense fallback={null}>
@@ -235,7 +180,7 @@ function EditBody() {
   const searchParams = useSearchParams();
   // Desde el resumen y tras crear el evento se llega directo a la lista de lo que falta: ?seccion=publicar.
   const [section, setSection] = useState<SectionKey>(() =>
-    sectionFromParam(searchParams.get('seccion'))
+    seccionDeParametro(searchParams.get('seccion'))
   );
   const tabs = sectionTabs(canManage);
   // Quien no edita el evento solo tiene las pestañas de artistas y tipos; empieza en la primera.
@@ -245,7 +190,7 @@ function EditBody() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
-  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [validation, setValidation] = useState<PublishValidation | null>(null);
   const [validationState, setValidationState] = useState<'idle' | 'loading' | 'error' | 'ready'>(
@@ -254,34 +199,70 @@ function EditBody() {
   const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [duplicateDate, setDuplicateDate] = useState('');
   const [duplicateTitle, setDuplicateTitle] = useState('');
+  const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [duplicating, setDuplicating] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState<{ totalSeats: number; sections: number } | null>(null);
   // Una vez abiertas, las secciones de artistas y tipos siguen montadas (ocultas) para no perder lo
   // que se estaba escribiendo al cambiar de pestaña.
   const [opened, setOpened] = useState({ artists: false, buyers: false });
+  // Cambios sin guardar de las dos pestañas que se guardan solas con su botón.
+  const [artistasSinGuardar, setArtistasSinGuardar] = useState(false);
+  const [tiposSinGuardar, setTiposSinGuardar] = useState(false);
+  // Un segundo toque rápido no manda otra petición: el candado se cierra en el mismo instante del toque
+  // (el estado `saving` tarda un cuadro en reflejarse).
+  const candado = useRef(false);
+  // Lo último que se pintó y lo último que dijo el servidor, para no perder lo tecleado en otras pestañas al guardar.
+  const formRef = useRef<FormState | null>(null);
+  formRef.current = form;
+  const baseRef = useRef<FormState | null>(null);
+  const zonaRef = useRef<string | null>(null);
 
-  const reload = useCallback(async () => {
-    if (!token || !id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const [hubData, venueList] = await Promise.all([
-        getEventHub(token, id),
-        listVenues(token).catch(() => [] as VenueOption[]),
-      ]);
-      setHub(hubData);
-      setVenues(venueList);
-      setForm(hubToForm(hubData));
-      setDuplicateTitle(`${String((hubData.event as { title?: string }).title ?? '')} (copia)`);
-    } catch (cause) {
-      setError(cause);
-      setHub(null);
-      setForm(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [token, id]);
+  const reload = useCallback(
+    async (opciones?: { guardada?: SeccionGuardable | null }) => {
+      if (!token || !id) return;
+      const silencioso = Boolean(opciones);
+      if (!silencioso) setLoading(true);
+      setError(null);
+      try {
+        const [hubData, venueList] = await Promise.all([
+          getEventHub(token, id),
+          listVenues(token).catch(() => [] as VenueOption[]),
+        ]);
+        const nueva = hubToForm(hubData);
+        const zona = zonaDeEvento(hubData.event as Record<string, unknown>);
+        const actual = formRef.current;
+        const anterior = baseRef.current;
+        // Al guardar una pestaña, lo que está sin guardar en las otras se conserva (si la zona no cambió).
+        const conservar = Boolean(actual && anterior && zonaRef.current === zona);
+        setHub(hubData);
+        setVenues(venueList);
+        setForm(
+          silencioso && actual && anterior
+            ? formularioTrasGuardar(nueva, actual, anterior, opciones?.guardada ?? null, conservar)
+            : nueva
+        );
+        baseRef.current = nueva;
+        zonaRef.current = zona;
+        setDuplicateTitle(`${String((hubData.event as { title?: string }).title ?? '')} (copia)`);
+      } catch (cause) {
+        if (silencioso) {
+          setAviso({
+            tono: 'error',
+            texto:
+              'Se guardó, pero no pudimos actualizar la pantalla. Recárgala para ver lo último.',
+          });
+        } else {
+          setError(cause);
+          setHub(null);
+          setForm(null);
+        }
+      } finally {
+        if (!silencioso) setLoading(false);
+      }
+    },
+    [token, id]
+  );
 
   useEffect(() => {
     void reload();
@@ -328,6 +309,32 @@ function EditBody() {
       })
     : null;
 
+  // Qué pestañas tienen cambios sin guardar (se marcan con un punto) y si hay algo que avisar al salir.
+  const base = useMemo(() => (hub ? hubToForm(hub) : null), [hub]);
+  const modificadas = useMemo(
+    () => (form && base ? seccionesModificadas(form, base) : []),
+    [form, base]
+  );
+  const hayCambios = modificadas.length > 0 || artistasSinGuardar || tiposSinGuardar;
+  const { dialogo: dialogoSalida } = useAvisoSalida(hayCambios);
+
+  const tira = useRef<HTMLDivElement>(null);
+  const bordes = useBordesDeTira(tira, `${tabs.length}-${hub ? 'listo' : 'espera'}`);
+  // En el teléfono la pestaña activa queda a la vista dentro de la tira que se desliza.
+  useEffect(() => {
+    const tiraEl = tira.current;
+    const activa = tiraEl?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!tiraEl || !activa || tiraEl.scrollWidth <= tiraEl.clientWidth) return;
+    const a = activa.getBoundingClientRect();
+    const t = tiraEl.getBoundingClientRect();
+    tiraEl.scrollLeft += a.left - t.left - (t.width - a.width) / 2;
+  }, [activeTab, hub]);
+
+  function elegirSeccion(siguiente: SectionKey) {
+    setSection(siguiente);
+    setAviso(null);
+  }
+
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => (current ? { ...current, [key]: value } : current));
     setFieldErrors((current) => {
@@ -336,73 +343,21 @@ function EditBody() {
       delete next[key];
       return next;
     });
-    setSaveMsg(null);
+    setAviso(null);
   }
 
-  function validateSection(target: SectionKey): Record<string, string> {
-    if (!form) return {};
-    const errors: Record<string, string> = {};
-    if (target === 'basics') {
-      if (form.title.trim().length < 3) errors.title = 'El título necesita al menos 3 caracteres.';
-      if (!form.venueId) errors.venueId = 'Elige un recinto.';
-      // La imagen no estorba para guardar el título o el cupo; la lista de «Publicar» sí la pide antes de salir a la venta.
-      if (form.imageUrl.trim() && !/^(https?:\/\/|\/)/i.test(form.imageUrl.trim())) {
-        errors.imageUrl = 'La dirección de la imagen empieza con https:// o con /.';
-      }
-      const capacity = Number(form.totalCapacity);
-      if (!Number.isInteger(capacity) || capacity <= 0) {
-        errors.totalCapacity = 'Indica un cupo mayor que cero.';
-      }
-    }
-    if (target === 'schedule') {
-      if (!form.startDate) errors.startDate = 'Indica fecha y hora de inicio.';
-      else if (!fieldToInstant(form.startDate, zonaForm)) {
-        errors.startDate = 'Fecha de inicio inválida.';
-      }
-      if (form.salesStartAt && form.salesEndAt) {
-        const start = fieldToInstant(form.salesStartAt, zonaForm);
-        const end = fieldToInstant(form.salesEndAt, zonaForm);
-        if (start && end && end <= start) {
-          errors.salesEndAt = 'La venta no puede cerrar antes de abrir.';
-        }
-      }
-      if (form.salesEndAt && form.startDate) {
-        const end = fieldToInstant(form.salesEndAt, zonaForm);
-        const start = fieldToInstant(form.startDate, zonaForm);
-        if (start && end && end > start) {
-          errors.salesEndAt = 'La venta no puede cerrar después del inicio.';
-        }
-      }
-    }
-    if (target === 'policies') {
-      if (form.resaleMaxPercent !== '') {
-        const pct = Number(form.resaleMaxPercent);
-        if (!Number.isFinite(pct) || pct <= 0 || pct > 5) {
-          errors.resaleMaxPercent = 'El tope de reventa va de 0.01 a 5 (p. ej. 1.2 = 120%).';
-        }
-      }
-      const minAgeError = ageError(form.minAge);
-      if (minAgeError) errors.minAge = minAgeError;
-      const fromAgeError = ageError(form.ticketFromAge);
-      if (fromAgeError) errors.ticketFromAge = fromAgeError;
-      if (form.capacityExplanation.trim() && form.capacityExplanation.trim().length < 20) {
-        errors.capacityExplanation = 'La explicación necesita al menos 20 caracteres.';
-      }
-    }
-    return errors;
-  }
-
-  async function saveSection(target: SaveTarget) {
-    if (!token || !id || !form || !canManage || saving) return;
-    const errors = validateSection(target);
+  async function saveSection(target: SeccionGuardable) {
+    if (!token || !id || !form || !canManage || saving || candado.current) return;
+    const errors = validarSeccion(target, form, (campo) => fieldToInstant(campo, zonaForm));
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
       const first = Object.keys(errors)[0];
       window.setTimeout(() => document.getElementById(`edit-${first}`)?.focus(), 0);
       return;
     }
+    candado.current = true;
     setSaving(true);
-    setSaveMsg(null);
+    setAviso(null);
     try {
       let body: Record<string, unknown> = {};
       if (target === 'basics') {
@@ -488,18 +443,13 @@ function EditBody() {
         method: 'PATCH',
         body: JSON.stringify(body),
       });
-      setSaveMsg('Guardado.');
-      await reload();
-      if (target === 'publish' || section === 'publish') await loadValidation();
+      await reload({ guardada: target });
+      setAviso((actual) => actual ?? { tono: 'ok', texto: 'Guardado.' });
+      if (section === 'publish') await loadValidation();
     } catch (cause) {
-      setSaveMsg(
-        cause instanceof ApiError
-          ? cause.userMessage
-          : cause instanceof Error
-            ? cause.message
-            : 'No se pudo guardar.'
-      );
+      setAviso({ tono: 'error', texto: mensajeDe(cause, 'No se pudo guardar.') });
     } finally {
+      candado.current = false;
       setSaving(false);
     }
   }
@@ -509,7 +459,7 @@ function EditBody() {
    * (el instante cambia). Si ya hay compras, la API lo rechaza (la hora está impresa en los boletos) y se muestra su aviso.
    */
   async function pasarAZonaDelRecinto() {
-    if (!token || !id || !canManage || saving || !desajusteZona) return;
+    if (!token || !id || !canManage || saving || candado.current || !desajusteZona) return;
     const destino = desajusteZona.venueZone;
     const mover = (valor: unknown): string | undefined =>
       (valor ? moveInstantKeepingClock(valor as string, zonaOriginal, destino) : null) ?? undefined;
@@ -527,8 +477,9 @@ function EditBody() {
     };
     const sinVacios = (o: Record<string, string | undefined>) =>
       Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+    candado.current = true;
     setSaving(true);
-    setSaveMsg(null);
+    setAviso(null);
     try {
       await adminApi(`/events/manage/${id}`, token, {
         method: 'PATCH',
@@ -538,55 +489,54 @@ function EditBody() {
           ...(Object.values(plazos).some(Boolean) ? { policies: sinVacios(plazos) } : {}),
         }),
       });
-      setSaveMsg(`Listo: el evento ahora usa la hora de ${zoneCity(destino)}.`);
-      await reload();
+      // La zona cambió: lo que estaba tecleado se leía en la zona vieja, así que todo toma lo del servidor.
+      await reload({ guardada: null });
+      setAviso({
+        tono: 'ok',
+        texto: `Listo: el evento ahora usa la hora de ${zoneCity(destino)}.`,
+      });
     } catch (cause) {
-      setSaveMsg(
-        cause instanceof ApiError
-          ? cause.userMessage
-          : cause instanceof Error
-            ? cause.message
-            : 'No se pudo cambiar la zona.'
-      );
+      setAviso({ tono: 'error', texto: mensajeDe(cause, 'No se pudo cambiar la zona.') });
     } finally {
+      candado.current = false;
       setSaving(false);
     }
   }
 
   async function syncCapacity() {
-    if (!token || !id || !canManage || saving) return;
+    if (!token || !id || !canManage || saving || candado.current) return;
+    candado.current = true;
     setSaving(true);
-    setSaveMsg(null);
+    setAviso(null);
     try {
       const result = await adminApi<{ totalCapacity: number; mapSeats: number }>(
         `/events/manage/${id}/sync-capacity`,
         token,
         { method: 'POST', body: '{}' }
       );
-      setSaveMsg(`Cupo igualado al mapa: ${result.totalCapacity.toLocaleString('es-MX')} butacas.`);
-      await reload();
+      await reload({ guardada: 'basics' });
       await loadValidation();
+      setAviso({
+        tono: 'ok',
+        texto: `Cupo igualado al mapa: ${result.totalCapacity.toLocaleString('es-MX')} butacas.`,
+      });
     } catch (cause) {
-      setSaveMsg(
-        cause instanceof ApiError
-          ? cause.userMessage
-          : cause instanceof Error
-            ? cause.message
-            : 'No se pudo igualar el cupo.'
-      );
+      setAviso({ tono: 'error', texto: mensajeDe(cause, 'No se pudo igualar el cupo.') });
     } finally {
+      candado.current = false;
       setSaving(false);
     }
   }
 
   async function runPublish() {
-    if (!token || !id || !canManage || publishing) return;
+    if (!token || !id || !canManage || publishing || candado.current) return;
+    candado.current = true;
     setPublishing(true);
-    setSaveMsg(null);
+    setAviso(null);
     try {
       const result = await publishEvent(token, id);
       setPublished(result);
-      await reload();
+      await reload({ guardada: null });
       await loadValidation();
     } catch (cause) {
       const body = cause instanceof ApiError ? cause.body : null;
@@ -598,25 +548,26 @@ function EditBody() {
               )
               .filter(Boolean)
           : [];
-      const base =
-        cause instanceof ApiError
-          ? cause.userMessage
-          : cause instanceof Error
-            ? cause.message
-            : 'No se pudo publicar. Revisa la conexión.';
-      setSaveMsg(blockers.length > 0 ? `${base} ${blockers.join(' ')}` : base);
+      const texto = mensajeDe(cause, 'No se pudo publicar. Revisa la conexión.');
+      setAviso({
+        tono: 'error',
+        texto: blockers.length > 0 ? `${texto} ${blockers.join(' ')}` : texto,
+      });
     } finally {
+      candado.current = false;
       setPublishing(false);
     }
   }
 
   async function runDuplicate() {
-    if (!token || !id || !canManage || duplicating) return;
+    if (!token || !id || !canManage || duplicating || candado.current) return;
     if (!duplicateDate) {
       setFieldErrors({ duplicateDate: 'Indica la nueva fecha.' });
       return;
     }
+    candado.current = true;
     setDuplicating(true);
+    setDuplicateError(null);
     try {
       const created = await adminApi<{ id: string }>(`/events/manage/${id}/duplicate`, token, {
         method: 'POST',
@@ -627,14 +578,9 @@ function EditBody() {
       });
       router.push(`/events/${created.id}/edit`);
     } catch (cause) {
-      setSaveMsg(
-        cause instanceof ApiError
-          ? cause.userMessage
-          : cause instanceof Error
-            ? cause.message
-            : 'No se pudo duplicar.'
-      );
+      setDuplicateError(mensajeDe(cause, 'No se pudo duplicar.'));
     } finally {
+      candado.current = false;
       setDuplicating(false);
     }
   }
@@ -644,390 +590,496 @@ function EditBody() {
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
   if (missing) {
-    return <NotFound title="No encontramos este evento" href="/events" linkLabel="Ver eventos" />;
+    return (
+      <V4State
+        title="No encontramos este evento"
+        icon="calendar-blank"
+        action={
+          <V4Button as={Link} href="/events" variant="primary">
+            Ver eventos
+          </V4Button>
+        }
+      >
+        Puede que se haya eliminado o que el enlace esté mal.
+      </V4State>
+    );
   }
   if (error) {
-    return <ApiErrorView error={error} context="abrir la edición" onRetry={() => void reload()} />;
+    const sinPermiso = error instanceof ApiError && error.isForbidden && !error.isOrgDenied;
+    return (
+      <V4State
+        kind="error"
+        title={sinPermiso ? 'Tu rol no puede abrir este evento' : 'No se pudo abrir la edición'}
+        icon={sinPermiso ? 'lock-simple' : 'warning'}
+        action={
+          sinPermiso ? (
+            <V4Button as={Link} href="/events" variant="secondary">
+              Ver eventos
+            </V4Button>
+          ) : (
+            <V4Button variant="primary" onClick={() => void reload()}>
+              Reintentar
+            </V4Button>
+          )
+        }
+      >
+        {sinPermiso
+          ? 'Pide a un administrador el permiso para editar eventos.'
+          : 'Revisa tu conexión e inténtalo de nuevo.'}
+      </V4State>
+    );
   }
   if (loading || !form || !hub || !token || !id) {
     return (
-      <div className={styles.stack} aria-busy="true" aria-label="Cargando edición">
-        <div className={styles.skeleton} style={{ height: 72 }} />
-        <div className={styles.skeleton} style={{ height: 240 }} />
+      <div className={own.pagina} aria-busy="true" aria-label="Cargando edición">
+        <V4Skeleton height={20} width={260} radius={8} />
+        <V4Skeleton height={168} radius={24} />
+        <V4Skeleton height={48} radius={12} />
+        <V4Skeleton height={320} radius={22} />
       </div>
     );
   }
 
   if (!canManage && !canSeeCast) {
     return (
-      <TicketState
+      <V4State
         title="Sin permiso"
-        body="Tu rol no puede editar eventos."
-        action={<Link href={`/events/${id}`}>Volver al evento</Link>}
-      />
+        icon="lock-simple"
+        action={
+          <V4Button as={Link} href={`/events/${id}`} variant="secondary">
+            Volver al evento
+          </V4Button>
+        }
+      >
+        Tu rol no puede editar eventos.
+      </V4State>
     );
   }
 
+  const eventRow = asRecord(hub.event);
+  const venueChoices = venueOptions(venues);
+
+  /** Estado de la barra de acción de una pestaña que se guarda con el botón de la página. */
+  function estadoDe(target: SeccionGuardable): EstadoBarra {
+    if (saving) return { tono: 'guardando', texto: 'Guardando…' };
+    if (aviso?.tono === 'error') return { tono: 'error', texto: aviso.texto };
+    if (Object.keys(fieldErrors).length > 0) {
+      return { tono: 'error', texto: 'Revisa los campos marcados.' };
+    }
+    if (modificadas.includes(target)) return { tono: 'cambios', texto: 'Cambios sin guardar' };
+    if (aviso) return { tono: 'ok', texto: aviso.texto };
+    return { tono: 'limpio', texto: 'Sin cambios por guardar' };
+  }
+
+  function barraDe(target: SeccionGuardable, etiqueta: string) {
+    return (
+      <BarraAccion estado={estadoDe(target)}>
+        <V4Button
+          variant="primary"
+          onClick={() => void saveSection(target)}
+          disabled={saving || !modificadas.includes(target)}
+        >
+          {saving ? 'Guardando…' : etiqueta}
+        </V4Button>
+      </BarraAccion>
+    );
+  }
+
+  const imagenActual = readString(eventRow.bannerImage) ?? readString(eventRow.image);
+
   return (
-    <section>
-      <header className={styles.sectionHead}>
-        <div>
-          <p className={styles.quiet}>
-            <Link href={`/events/${id}`}>← Evento</Link>
-          </p>
-          <h1 className={styles.sectionTitle}>Editar evento</h1>
-          <p className={styles.quiet}>
-            {String((hub.event as { title?: string }).title ?? '')}
-            {' · '}
-            {statusLabel((hub.event as { status?: string }).status)}
-          </p>
-        </div>
-        {canManage ? (
-          <TicketButton
-            variant="secondary"
-            style={{ alignSelf: 'flex-start' }}
-            aria-expanded={duplicateOpen}
-            onClick={() => setDuplicateOpen((v) => !v)}
-          >
-            Duplicar evento
-          </TicketButton>
-        ) : null}
-      </header>
+    <div className={own.pagina}>
+      <CabezaEdicion
+        event={hub.event}
+        eventId={id}
+        puedeDuplicar={canManage}
+        duplicarAbierto={duplicateOpen}
+        onDuplicar={() => {
+          setDuplicateError(null);
+          setDuplicateOpen(true);
+        }}
+      />
 
-      {canManage && duplicateOpen ? (
-        <div className={styles.stack} style={{ marginBottom: 24 }}>
-          <ParameterCard name="Nueva fecha de inicio" value="" effect="">
-            <Field
-              id="edit-duplicateDate"
-              label="Nueva fecha"
-              hint={pistaDeHora(
-                zonaOriginal,
-                'La copia nace como borrador: no se vende hasta que la publiques.',
-                duplicateDate
-              )}
-              type="datetime-local"
-              value={duplicateDate}
-              onChange={(e) => setDuplicateDate(e.target.value)}
-              error={fieldErrors.duplicateDate}
-            />
-          </ParameterCard>
-          <ParameterCard name="Título de la copia" value="" effect="">
-            <Field
-              id="edit-duplicateTitle"
-              label="Título copia"
-              value={duplicateTitle}
-              onChange={(e) => setDuplicateTitle(e.target.value)}
-            />
-          </ParameterCard>
-          <TicketButton
-            style={{ alignSelf: 'flex-start' }}
-            onClick={() => void runDuplicate()}
-            disabled={duplicating}
-          >
-            {duplicating ? 'Duplicando…' : 'Crear borrador'}
-          </TicketButton>
+      <nav
+        className={own.pestanas}
+        aria-label="Secciones de edición"
+        data-izq={bordes.izq ? '' : undefined}
+        data-der={bordes.der ? '' : undefined}
+      >
+        <div ref={tira} className={own.pestanasLista}>
+          {tabs.map((tab) => {
+            const sinGuardar =
+              (tab.id === 'basics' || tab.id === 'schedule' || tab.id === 'policies') &&
+              modificadas.includes(tab.id)
+                ? true
+                : (tab.id === 'artists' && artistasSinGuardar) ||
+                  (tab.id === 'buyers' && tiposSinGuardar);
+            const activa = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={activa ? own.pestanaOn : own.pestana}
+                aria-current={activa ? 'true' : undefined}
+                onClick={() => elegirSeccion(tab.id)}
+              >
+                {tab.label}
+                {sinGuardar ? (
+                  <>
+                    <span className={own.pestanaPunto} aria-hidden="true" />
+                    <span className={own.soloLector}> (cambios sin guardar)</span>
+                  </>
+                ) : null}
+              </button>
+            );
+          })}
         </div>
-      ) : null}
-
-      <nav className={own.tabs} aria-label="Secciones de edición">
-        {tabs.map((tab) => (
-          <TicketButton
-            key={tab.id}
-            variant={activeTab === tab.id ? 'primary' : 'ghost'}
-            aria-current={activeTab === tab.id ? 'true' : undefined}
-            onClick={() => setSection(tab.id)}
-          >
-            {tab.label}
-          </TicketButton>
-        ))}
       </nav>
-
-      {saveMsg ? <p className={styles.quiet}>{saveMsg}</p> : null}
 
       {desajusteZona && (activeTab === 'basics' || activeTab === 'schedule') ? (
         <div className={own.avisoZona} role="note">
-          <p className={own.avisoZonaTexto}>{desajusteZona.message}</p>
-          <p className={styles.quiet}>
-            Las horas de este evento se leen y se guardan en la zona del evento. Cámbiala solo si la
-            zona está mal; si ya hay compras, la hora impresa en los boletos no se mueve.
-          </p>
+          <V4Icon name="warning" size={20} />
+          <div className={own.avisoZonaCuerpo}>
+            <p className={own.avisoZonaTexto}>{desajusteZona.message}</p>
+            <p className={own.avisoZonaNota}>
+              Las horas de este evento se leen y se guardan en la zona del evento. Cámbiala solo si
+              la zona está mal; si ya hay compras, la hora impresa en los boletos no se mueve.
+            </p>
+          </div>
           {canManage ? (
-            <TicketButton
-              variant="ghost"
+            <V4Button
+              variant="secondary"
               onClick={() => void pasarAZonaDelRecinto()}
               disabled={saving}
             >
               {`Pasar a la zona de ${zoneCity(desajusteZona.venueZone)}`}
-            </TicketButton>
+            </V4Button>
           ) : null}
         </div>
       ) : null}
 
       {activeTab === 'basics' ? (
-        <div className={styles.stack}>
-          <ParameterCard name="Título" value="" effect="">
-            <Field
-              id="edit-title"
-              label="Título"
-              value={form.title}
-              onChange={(e) => setField('title', e.target.value)}
-              error={fieldErrors.title}
-            />
-          </ParameterCard>
-          <ParameterCard name="Descripción" value="" effect="">
-            <textarea
-              id="edit-description"
-              rows={4}
-              value={form.description}
-              onChange={(e) => setField('description', e.target.value)}
-              style={{
-                width: '100%',
-                minHeight: 96,
-                background: 'transparent',
-                color: 'inherit',
-                border: '1px solid rgba(255,255,255,0.2)',
-                borderRadius: 8,
-                padding: 12,
-                font: 'inherit',
-              }}
-            />
-          </ParameterCard>
-          <ParameterCard name="Imagen (URL)" value="" effect="">
-            <Field
-              id="edit-imageUrl"
-              label="Imagen"
-              value={form.imageUrl}
-              onChange={(e) => setField('imageUrl', e.target.value)}
-              error={fieldErrors.imageUrl}
-            />
-          </ParameterCard>
-          <ParameterCard name="Recinto" value="" effect="">
-            <SheetSelect
-              label="Recinto"
-              value={form.venueId}
-              placeholder="Elegir recinto"
-              onChange={(value) => setField('venueId', value)}
-              options={venueOptions(venues)}
-            />
-            {fieldErrors.venueId ? <p className={styles.quiet}>{fieldErrors.venueId}</p> : null}
-          </ParameterCard>
-          <ParameterCard name="Categoría" value="" effect="">
-            <SheetSelect
-              label="Categoría"
-              value={form.category}
-              placeholder="Elegir categoría"
-              onChange={(value) => setField('category', value)}
-              options={CATEGORIES}
-            />
-          </ParameterCard>
-          <ParameterCard name="Clasificación" value="" effect="">
-            <Field
-              id="edit-rating"
-              label="Clasificación"
-              value={form.rating}
-              placeholder="PG, AA, B15…"
-              onChange={(e) => setField('rating', e.target.value)}
-            />
-          </ParameterCard>
-          <ParameterCard name="Cupo" value="" effect="">
-            <Field
-              id="edit-totalCapacity"
-              label="Cupo"
-              type="number"
-              min={1}
-              value={form.totalCapacity}
-              onChange={(e) => setField('totalCapacity', e.target.value)}
-              error={fieldErrors.totalCapacity}
-            />
-          </ParameterCard>
-          <ParameterCard name="Explicación si el cupo no coincide con el mapa" value="" effect="">
-            <textarea
-              id="edit-capacityExplanation"
-              rows={3}
-              value={form.capacityExplanation}
-              onChange={(e) => setField('capacityExplanation', e.target.value)}
-              placeholder="Opcional. Mínimo 20 caracteres si el desfase es intencional."
-              style={{
-                width: '100%',
-                minHeight: 72,
-                background: 'transparent',
-                color: 'inherit',
-                border: '1px solid rgba(255,255,255,0.2)',
-                borderRadius: 8,
-                padding: 12,
-                font: 'inherit',
-              }}
-            />
-            {fieldErrors.capacityExplanation ? (
-              <p className={styles.danger}>{fieldErrors.capacityExplanation}</p>
-            ) : null}
-          </ParameterCard>
-          <TicketButton onClick={() => void saveSection('basics')} disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar datos'}
-          </TicketButton>
-        </div>
+        <>
+          <div className={own.dosColumnas}>
+            <div className={own.columna}>
+              <Tarjeta
+                titulo="Lo esencial"
+                descripcion="Cómo se presenta el evento en la tienda y en los boletos."
+              >
+                <div className={own.rejilla}>
+                  <div className={own.completo}>
+                    <CampoTexto
+                      id="edit-title"
+                      etiqueta="Título"
+                      obligatorio
+                      value={form.title}
+                      onChange={(e) => setField('title', e.target.value)}
+                      error={fieldErrors.title}
+                    />
+                  </div>
+                  <div className={own.completo}>
+                    <CampoArea
+                      id="edit-description"
+                      etiqueta="Descripción"
+                      rows={5}
+                      value={form.description}
+                      onChange={(e) => setField('description', e.target.value)}
+                    />
+                  </div>
+                  <CampoSeleccion
+                    id="edit-category"
+                    etiqueta="Categoría"
+                    value={form.category}
+                    onChange={(e) => setField('category', e.target.value)}
+                  >
+                    {CATEGORIES.map((categoria) => (
+                      <option key={categoria.value} value={categoria.value}>
+                        {categoria.label}
+                      </option>
+                    ))}
+                  </CampoSeleccion>
+                  <CampoTexto
+                    id="edit-rating"
+                    etiqueta="Clasificación"
+                    nota="(opcional)"
+                    placeholder="PG, AA, B15…"
+                    value={form.rating}
+                    onChange={(e) => setField('rating', e.target.value)}
+                  />
+                </div>
+              </Tarjeta>
+              <Tarjeta
+                titulo="Imagen"
+                descripcion="La que ve el comprador. El arte con recortes para cada pantalla se arma en su propio editor."
+                accion={
+                  <V4Button as={Link} href={`/events/${id}/arte`} variant="secondary" size="sm">
+                    Editar el arte
+                    <V4Icon name="arrow-right" size={14} />
+                  </V4Button>
+                }
+              >
+                <div className={own.imagen}>
+                  <div className={own.imagenVista} aria-hidden="true">
+                    <EventoArte
+                      artwork={eventRow.artwork}
+                      imagen={imagenActual}
+                      variante="web"
+                      sizes="(max-width: 720px) 90vw, 280px"
+                      ancho={280}
+                    />
+                  </div>
+                  <CampoTexto
+                    id="edit-imageUrl"
+                    etiqueta="Dirección de la imagen"
+                    nota="(opcional)"
+                    placeholder="https://…"
+                    pista="Empieza con https:// o con /. Si hay arte propio, tiene prioridad."
+                    value={form.imageUrl}
+                    onChange={(e) => setField('imageUrl', e.target.value)}
+                    error={fieldErrors.imageUrl}
+                  />
+                </div>
+              </Tarjeta>
+            </div>
+            <div className={own.columna}>
+              <Tarjeta titulo="Recinto y cupo" descripcion="Dónde es y cuántos boletos caben.">
+                <div className={own.rejilla}>
+                  <div className={own.completo}>
+                    <CampoSeleccion
+                      id="edit-venueId"
+                      etiqueta="Recinto"
+                      obligatorio
+                      value={form.venueId}
+                      error={fieldErrors.venueId}
+                      onChange={(e) => setField('venueId', e.target.value)}
+                    >
+                      <option value="">Elegir recinto</option>
+                      {venueChoices.map((venue) => (
+                        <option key={venue.value} value={venue.value}>
+                          {venue.hint ? `${venue.label} · ${venue.hint}` : venue.label}
+                        </option>
+                      ))}
+                    </CampoSeleccion>
+                  </div>
+                  <div className={own.completo}>
+                    <CampoTexto
+                      id="edit-totalCapacity"
+                      etiqueta="Cupo"
+                      obligatorio
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      value={form.totalCapacity}
+                      onChange={(e) => setField('totalCapacity', e.target.value)}
+                      error={fieldErrors.totalCapacity}
+                    />
+                  </div>
+                  <div className={own.completo}>
+                    <CampoArea
+                      id="edit-capacityExplanation"
+                      etiqueta="Explicación si el cupo no coincide con el mapa"
+                      nota="(opcional)"
+                      rows={3}
+                      placeholder="Mínimo 20 caracteres si el desfase es intencional."
+                      value={form.capacityExplanation}
+                      onChange={(e) => setField('capacityExplanation', e.target.value)}
+                      error={fieldErrors.capacityExplanation}
+                    />
+                  </div>
+                </div>
+              </Tarjeta>
+            </div>
+          </div>
+          {barraDe('basics', 'Guardar datos')}
+        </>
       ) : null}
 
       {activeTab === 'schedule' ? (
-        <div className={styles.stack}>
-          <ParameterCard name="Inicio del evento" value="" effect="">
-            <Field
-              id="edit-startDate"
-              label="Inicio"
-              type="datetime-local"
-              hint={pistaDeHora(zonaForm, undefined, form.startDate)}
-              value={form.startDate}
-              onChange={(e) => setField('startDate', e.target.value)}
-              error={fieldErrors.startDate}
-            />
-          </ParameterCard>
-          <ParameterCard name="Apertura de puertas" value="" effect="">
-            <Field
-              id="edit-doorsAt"
-              label="Puertas"
-              type="datetime-local"
-              hint={pistaDeHora(zonaForm, undefined, form.doorsAt)}
-              value={form.doorsAt}
-              onChange={(e) => setField('doorsAt', e.target.value)}
-            />
-          </ParameterCard>
-          <ParameterCard name="Venta abre" value="" effect="">
-            <Field
-              id="edit-salesStartAt"
-              label="Venta abre"
-              type="datetime-local"
-              hint={pistaDeHora(zonaForm, undefined, form.salesStartAt)}
-              value={form.salesStartAt}
-              onChange={(e) => setField('salesStartAt', e.target.value)}
-            />
-          </ParameterCard>
-          <ParameterCard name="Venta cierra" value="" effect="">
-            <Field
-              id="edit-salesEndAt"
-              label="Venta cierra"
-              type="datetime-local"
-              hint={pistaDeHora(zonaForm, undefined, form.salesEndAt)}
-              value={form.salesEndAt}
-              onChange={(e) => setField('salesEndAt', e.target.value)}
-              error={fieldErrors.salesEndAt}
-            />
-          </ParameterCard>
-          <TicketButton onClick={() => void saveSection('schedule')} disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar horarios'}
-          </TicketButton>
-        </div>
+        <>
+          <div className={own.dosColumnas} data-iguales="">
+            <Tarjeta
+              titulo="El evento"
+              descripcion={`Cuándo empieza y cuándo abren las puertas. Las horas se leen en la zona de ${zoneCity(zonaForm)}.`}
+            >
+              <div className={own.rejilla}>
+                <div className={own.completo}>
+                  <CampoFechaHora
+                    id="edit-startDate"
+                    etiqueta="Inicio"
+                    obligatorio
+                    zona={zonaForm}
+                    value={form.startDate}
+                    onChange={(e) => setField('startDate', e.target.value)}
+                    error={fieldErrors.startDate}
+                  />
+                </div>
+                <div className={own.completo}>
+                  <CampoFechaHora
+                    id="edit-doorsAt"
+                    etiqueta="Apertura de puertas"
+                    nota="(opcional)"
+                    zona={zonaForm}
+                    value={form.doorsAt}
+                    onChange={(e) => setField('doorsAt', e.target.value)}
+                  />
+                </div>
+              </div>
+            </Tarjeta>
+            <Tarjeta
+              titulo="La venta"
+              descripcion="Cuándo se abre y cuándo se cierra la venta. Debe cerrar antes del inicio."
+            >
+              <div className={own.rejilla}>
+                <div className={own.completo}>
+                  <CampoFechaHora
+                    id="edit-salesStartAt"
+                    etiqueta="Venta abre"
+                    nota="(opcional)"
+                    zona={zonaForm}
+                    value={form.salesStartAt}
+                    onChange={(e) => setField('salesStartAt', e.target.value)}
+                  />
+                </div>
+                <div className={own.completo}>
+                  <CampoFechaHora
+                    id="edit-salesEndAt"
+                    etiqueta="Venta cierra"
+                    nota="(opcional)"
+                    zona={zonaForm}
+                    value={form.salesEndAt}
+                    onChange={(e) => setField('salesEndAt', e.target.value)}
+                    error={fieldErrors.salesEndAt}
+                  />
+                </div>
+              </div>
+            </Tarjeta>
+          </div>
+          {barraDe('schedule', 'Guardar horarios')}
+        </>
       ) : null}
 
       {activeTab === 'policies' ? (
-        <div className={styles.stack}>
-          <ParameterCard name="Permitir reembolso" value="" effect="">
-            <Switch
-              on={form.refundable}
-              label="Permitir reembolso"
-              onChange={(next) => setField('refundable', next)}
-            />
-          </ParameterCard>
-          <ParameterCard name="Permitir transferencia" value="" effect="">
-            <Switch
-              on={form.transferAllowed}
-              label="Permitir transferencia"
-              onChange={(next) => setField('transferAllowed', next)}
-            />
-          </ParameterCard>
-          <ParameterCard name="Permitir reventa" value="" effect="">
-            <Switch
-              on={form.allowResale}
-              label="Permitir reventa"
-              onChange={(next) => setField('allowResale', next)}
-            />
-          </ParameterCard>
-          <ParameterCard name="Tope de reventa (multiplicador, p. ej. 1.2)" value="" effect="">
-            <Field
-              id="edit-resaleMaxPercent"
-              label="Tope reventa"
-              type="number"
-              step="0.01"
-              min={0}
-              value={form.resaleMaxPercent}
-              onChange={(e) => setField('resaleMaxPercent', e.target.value)}
-              error={fieldErrors.resaleMaxPercent}
-            />
-          </ParameterCard>
-          <ParameterCard name="Fecha límite de reventa" value="" effect="">
-            <Field
-              id="edit-resaleDeadline"
-              label="Límite reventa"
-              type="datetime-local"
-              hint={pistaDeHora(zonaForm, undefined, form.resaleDeadline)}
-              value={form.resaleDeadline}
-              onChange={(e) => setField('resaleDeadline', e.target.value)}
-            />
-          </ParameterCard>
-          <ParameterCard name="Fecha límite de reembolso" value="" effect="">
-            <Field
-              id="edit-refundDeadline"
-              label="Límite reembolso"
-              type="datetime-local"
-              hint={pistaDeHora(zonaForm, undefined, form.refundDeadline)}
-              value={form.refundDeadline}
-              onChange={(e) => setField('refundDeadline', e.target.value)}
-            />
-          </ParameterCard>
-          <ParameterCard name="Fecha límite de transferencia" value="" effect="">
-            <Field
-              id="edit-transferDeadline"
-              label="Límite transferencia"
-              type="datetime-local"
-              hint={pistaDeHora(zonaForm, undefined, form.transferDeadline)}
-              value={form.transferDeadline}
-              onChange={(e) => setField('transferDeadline', e.target.value)}
-            />
-          </ParameterCard>
-          <ParameterCard
-            name="Edad mínima para entrar (vacío = todas las edades)"
-            value=""
-            effect=""
-          >
-            <Field
-              id="edit-minAge"
-              label="Edad mínima"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={99}
-              step={1}
-              value={form.minAge}
-              onChange={(e) => setField('minAge', e.target.value)}
-              error={fieldErrors.minAge}
-            />
-          </ParameterCard>
-          <ParameterCard
-            name="Desde qué edad pagan boleto (0 = todos; vacío = no publicar)"
-            value=""
-            effect=""
-          >
-            <Field
-              id="edit-ticketFromAge"
-              label="Pagan boleto desde"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={99}
-              step={1}
-              value={form.ticketFromAge}
-              onChange={(e) => setField('ticketFromAge', e.target.value)}
-              error={fieldErrors.ticketFromAge}
-            />
-          </ParameterCard>
-          <TicketButton onClick={() => void saveSection('policies')} disabled={saving}>
-            {saving ? 'Guardando…' : 'Guardar políticas'}
-          </TicketButton>
-        </div>
+        <>
+          <div className={own.dosColumnas} data-iguales="">
+            <Tarjeta
+              titulo="Reembolsos"
+              descripcion="Si el comprador puede pedir su dinero de vuelta."
+            >
+              <FilaInterruptor
+                etiqueta="Permitir reembolso"
+                pista="Puede pedirlo hasta el plazo de abajo."
+                encendido={form.refundable}
+                onChange={(next) => setField('refundable', next)}
+              />
+              <CampoFechaHora
+                id="edit-refundDeadline"
+                etiqueta="Fecha límite de reembolso"
+                nota="(opcional)"
+                zona={zonaForm}
+                value={form.refundDeadline}
+                onChange={(e) => setField('refundDeadline', e.target.value)}
+              />
+            </Tarjeta>
+            <Tarjeta
+              titulo="Transferencias"
+              descripcion="Si el comprador puede pasar su boleto a otra persona."
+            >
+              <FilaInterruptor
+                etiqueta="Permitir transferencia"
+                pista="La otra persona recibe el boleto con su propio código."
+                encendido={form.transferAllowed}
+                onChange={(next) => setField('transferAllowed', next)}
+              />
+              <CampoFechaHora
+                id="edit-transferDeadline"
+                etiqueta="Fecha límite de transferencia"
+                nota="(opcional)"
+                zona={zonaForm}
+                value={form.transferDeadline}
+                onChange={(e) => setField('transferDeadline', e.target.value)}
+              />
+            </Tarjeta>
+            <Tarjeta
+              titulo="Reventa"
+              descripcion="Si el comprador puede revender su boleto en la plataforma."
+            >
+              <FilaInterruptor
+                etiqueta="Permitir reventa"
+                pista="El precio de reventa no pasa del tope de abajo."
+                encendido={form.allowResale}
+                onChange={(next) => setField('allowResale', next)}
+              />
+              <div className={own.rejilla}>
+                <CampoTexto
+                  id="edit-resaleMaxPercent"
+                  etiqueta="Tope de reventa"
+                  nota="(opcional)"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  pista="Multiplicador del precio original, p. ej. 1.2 = 120 %."
+                  value={form.resaleMaxPercent}
+                  onChange={(e) => setField('resaleMaxPercent', e.target.value)}
+                  error={fieldErrors.resaleMaxPercent}
+                />
+                <CampoFechaHora
+                  id="edit-resaleDeadline"
+                  etiqueta="Fecha límite de reventa"
+                  nota="(opcional)"
+                  zona={zonaForm}
+                  value={form.resaleDeadline}
+                  onChange={(e) => setField('resaleDeadline', e.target.value)}
+                />
+              </div>
+            </Tarjeta>
+            <Tarjeta
+              titulo="Edades"
+              descripcion="Quién puede entrar y desde qué edad se paga boleto."
+            >
+              <div className={own.rejilla}>
+                <CampoTexto
+                  id="edit-minAge"
+                  etiqueta="Edad mínima para entrar"
+                  nota="(opcional)"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={99}
+                  step={1}
+                  pista="Vacío = todas las edades."
+                  value={form.minAge}
+                  onChange={(e) => setField('minAge', e.target.value)}
+                  error={fieldErrors.minAge}
+                />
+                <CampoTexto
+                  id="edit-ticketFromAge"
+                  etiqueta="Pagan boleto desde"
+                  nota="(opcional)"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={99}
+                  step={1}
+                  pista="0 = todos; vacío = no se publica."
+                  value={form.ticketFromAge}
+                  onChange={(e) => setField('ticketFromAge', e.target.value)}
+                  error={fieldErrors.ticketFromAge}
+                />
+              </div>
+            </Tarjeta>
+          </div>
+          {barraDe('policies', 'Guardar políticas')}
+        </>
       ) : null}
 
       {token && (opened.artists || activeTab === 'artists') ? (
         <div hidden={activeTab !== 'artists'}>
-          <ArtistsSection eventId={id} token={token} canWrite={canEditCast} />
+          <ArtistsSection
+            eventId={id}
+            token={token}
+            canWrite={canEditCast}
+            onDirtyChange={setArtistasSinGuardar}
+          />
         </div>
       ) : null}
 
@@ -1038,243 +1090,103 @@ function EditBody() {
             token={token}
             zones={hub.event.offers ?? []}
             canWrite={canEditCast}
+            onDirtyChange={setTiposSinGuardar}
           />
         </div>
       ) : null}
 
       {activeTab === 'publish' ? (
-        <PublishPanel
-          validation={validation}
-          state={validationState}
-          onRetry={() => void loadValidation()}
-          onSyncCapacity={() => void syncCapacity()}
-          onGoTab={(tab) => setSection(tab)}
-          onPublish={() => void runPublish()}
-          publishing={publishing}
-          published={published}
-          status={String((hub.event as { status?: string }).status ?? '')}
-          slug={String((hub.event as { slug?: string }).slug ?? '')}
-          venueId={String((hub.event as { venueId?: string }).venueId ?? '')}
-          saving={saving}
-          eventId={id}
-        />
+        <>
+          {aviso?.tono === 'error' ? (
+            <p className={own.errorBanda} role="alert">
+              <V4Icon name="warning" size={16} />
+              {aviso.texto}
+            </p>
+          ) : aviso ? (
+            <p className={own.okBanda} role="status">
+              <V4Icon name="check-circle" size={16} />
+              {aviso.texto}
+            </p>
+          ) : null}
+          <PublicarPanel
+            validation={validation}
+            state={validationState}
+            onRetry={() => void loadValidation()}
+            onSyncCapacity={() => void syncCapacity()}
+            onGoTab={(tab) => elegirSeccion(tab)}
+            onPublish={() => void runPublish()}
+            publishing={publishing}
+            published={published}
+            status={String((hub.event as { status?: string }).status ?? '')}
+            slug={String((hub.event as { slug?: string }).slug ?? '')}
+            venueId={String((hub.event as { venueId?: string }).venueId ?? '')}
+            saving={saving}
+            eventId={id}
+            puedePublicar={canManage}
+          />
+        </>
       ) : null}
-    </section>
-  );
-}
 
-/** Adónde lleva cada punto de la lista: la pestaña que lo corrige o la pantalla del evento que lo configura. */
-function checkTarget(
-  check: PublishCheck,
-  eventId: string,
-  venueId: string
-): { tab?: SectionKey; href?: string; label: string } | null {
-  if (check.status === 'ok') return null;
-  if (check.action?.id === 'edit_image' || check.id === 'images') {
-    return { tab: 'basics', label: 'Agregar imagen' };
-  }
-  if (check.action?.id === 'edit_sales' || check.id === 'sales_window') {
-    return { tab: 'schedule', label: 'Poner horarios de venta' };
-  }
-  if (check.id === 'channels') {
-    return { href: `/events/${eventId}?seccion=canales`, label: 'Repartir canales' };
-  }
-  if (check.id === 'map' && venueId) {
-    return { href: `/venues/${venueId}/map`, label: 'Ver el plano' };
-  }
-  return null;
-}
-
-/** Los avisos del servidor traen nombres de variables y de campos internos; quien crea el evento no los usa. */
-function plainDetail(check: PublishCheck): string | undefined {
-  if (!check.detail) return undefined;
-  if (/[A-Z]{3,}_[A-Z_]{3,}|metadata\./.test(check.detail)) return undefined;
-  return check.detail;
-}
-
-function plainMessage(check: PublishCheck): string {
-  if (check.id === 'payment' && /demo/i.test(check.message)) {
-    return 'Los cobros están en modo de prueba: no se cobra dinero real.';
-  }
-  if (check.id === 'refund' && /metadata/i.test(check.message + (check.detail ?? ''))) {
-    return 'Se puede reembolsar, pero no hay reglas de reembolso por escrito.';
-  }
-  return check.message;
-}
-
-function PublishPanel({
-  validation,
-  state,
-  onRetry,
-  onSyncCapacity,
-  onGoTab,
-  onPublish,
-  publishing,
-  published,
-  status,
-  slug,
-  venueId,
-  saving,
-  eventId,
-}: {
-  validation: PublishValidation | null;
-  state: 'idle' | 'loading' | 'error' | 'ready';
-  onRetry: () => void;
-  onSyncCapacity: () => void;
-  onGoTab: (tab: SectionKey) => void;
-  onPublish: () => void;
-  publishing: boolean;
-  published: { totalSeats: number; sections: number } | null;
-  status: string;
-  slug: string;
-  venueId: string;
-  saving: boolean;
-  eventId: string;
-}) {
-  const [confirming, setConfirming] = useState(false);
-  if (state === 'loading' && !validation) {
-    return <p className={styles.quiet}>Revisando qué falta para publicar…</p>;
-  }
-  if (state === 'error' && !validation) {
-    return (
-      <div className={styles.stack}>
-        <p className={styles.quiet}>No se pudo cargar la lista de comprobación.</p>
-        <TicketButton variant="secondary" onClick={onRetry}>
-          Reintentar
-        </TicketButton>
-      </div>
-    );
-  }
-  if (!validation) return null;
-
-  const { progress, ready, checks } = validation;
-  const live = status === 'SCHEDULED' || status === 'LIVE' || status === 'ON_SALE';
-  // Primero lo que falta, luego los avisos y al final lo que ya está bien.
-  const rank = { blocker: 0, warning: 1, ok: 2 } as const;
-  const sorted = [...checks].sort((a, b) => rank[a.status] - rank[b.status]);
-  const percent = progress.total > 0 ? Math.round((progress.passed / progress.total) * 100) : 0;
-  return (
-    <div className={own.publish}>
-      <header className={own.publishHead}>
-        <div>
-          <h2 className={own.title}>
-            {live
-              ? 'El evento ya está publicado'
-              : ready
-                ? progress.warnings > 0
-                  ? 'Listo para publicar, con avisos'
-                  : 'Todo listo para publicar'
-                : progress.blockers === 1
-                  ? 'Falta 1 punto para publicar'
-                  : `Faltan ${progress.blockers} puntos para publicar`}
-          </h2>
-          <p className={styles.quiet}>
-            {progress.passed} de {progress.total} puntos en orden
-          </p>
-        </div>
-        <div
-          className={own.progress}
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          aria-label="Avance de la lista de publicación"
-        >
-          <span style={{ width: `${percent}%` }} />
-        </div>
-      </header>
-      <ul className={own.checks}>
-        {sorted.map((check) => {
-          const target = checkTarget(check, eventId, venueId);
-          const detail = plainDetail(check);
-          return (
-            <li key={check.id} className={own.check} data-status={check.status}>
-              <span className={own.checkMark} aria-hidden="true">
-                {check.status === 'ok' ? '✓' : check.status === 'warning' ? '!' : '×'}
-              </span>
-              <div className={own.checkBody}>
-                <p className={own.checkLabel}>
-                  {check.label}
-                  <span className={own.checkState}>
-                    {check.status === 'ok'
-                      ? 'Listo'
-                      : check.status === 'warning'
-                        ? 'Aviso'
-                        : 'Falta'}
-                  </span>
-                </p>
-                <p className={styles.quiet}>{plainMessage(check)}</p>
-                {detail ? <p className={styles.quiet}>{detail}</p> : null}
-              </div>
-              {check.action?.id === 'sync_capacity' ? (
-                <TicketButton variant="secondary" onClick={onSyncCapacity} disabled={saving}>
-                  {check.action.label}
-                </TicketButton>
-              ) : target?.tab ? (
-                <TicketButton variant="secondary" onClick={() => onGoTab(target.tab as SectionKey)}>
-                  {target.label}
-                </TicketButton>
-              ) : target?.href ? (
-                <Link href={target.href} className={styles.ghostLink}>
-                  {target.label}
-                </Link>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-      {published ? (
-        <p className={own.published} role="status">
-          Publicado: {published.totalSeats.toLocaleString('es-MX')} boletos en {published.sections}{' '}
-          {published.sections === 1 ? 'zona' : 'zonas'}.
-        </p>
-      ) : null}
-      <div className={own.publishBar}>
-        <TicketButton variant="secondary" onClick={onRetry} disabled={saving || publishing}>
-          Actualizar lista
-        </TicketButton>
-        <Link href={`/events/${eventId}`} className={styles.ghostLink}>
-          Volver al evento
-        </Link>
-        {live && slug ? (
-          <a
-            href={`${WEB_URL}/events/${encodeURIComponent(slug)}`}
-            target="_blank"
-            rel="noreferrer"
-            className={styles.ghostLink}
-          >
-            Ver en la tienda
-          </a>
-        ) : null}
-        {!live ? (
-          confirming ? (
-            <span className={own.confirm}>
-              <span className={styles.quiet}>
-                Se crean los boletos y el evento sale a la venta en la tienda.
-              </span>
-              <TicketButton
-                disabled={!ready || publishing}
-                onClick={() => {
-                  setConfirming(false);
-                  onPublish();
-                }}
-              >
-                Sí, publicar
-              </TicketButton>
-              <TicketButton variant="ghost" onClick={() => setConfirming(false)}>
+      {duplicateOpen && canManage ? (
+        <Dialogo
+          titulo="Duplicar evento"
+          descripcion="La copia nace como borrador: no se vende hasta que la publiques."
+          onCerrar={() => setDuplicateOpen(false)}
+          pie={
+            <>
+              <V4Button variant="ghost" onClick={() => setDuplicateOpen(false)}>
                 Cancelar
-              </TicketButton>
-            </span>
-          ) : (
-            <TicketButton disabled={!ready || publishing} onClick={() => setConfirming(true)}>
-              {publishing ? 'Publicando…' : 'Publicar evento'}
-            </TicketButton>
-          )
-        ) : null}
-      </div>
-      {!live && !ready ? (
-        <p className={styles.quiet}>El botón se activa cuando no quede ningún punto en «Falta».</p>
+              </V4Button>
+              <V4Button
+                variant="primary"
+                onClick={() => void runDuplicate()}
+                disabled={duplicating}
+              >
+                {duplicating ? 'Duplicando…' : 'Crear borrador'}
+              </V4Button>
+            </>
+          }
+        >
+          <div className={own.rejilla}>
+            <div className={own.completo}>
+              <CampoFechaHora
+                id="edit-duplicateDate"
+                etiqueta="Nueva fecha de inicio"
+                obligatorio
+                zona={zonaOriginal}
+                value={duplicateDate}
+                data-foco=""
+                onChange={(e) => {
+                  setDuplicateDate(e.target.value);
+                  setFieldErrors((actual) => {
+                    if (!actual.duplicateDate) return actual;
+                    const siguiente = { ...actual };
+                    delete siguiente.duplicateDate;
+                    return siguiente;
+                  });
+                }}
+                error={fieldErrors.duplicateDate}
+              />
+            </div>
+            <div className={own.completo}>
+              <CampoTexto
+                id="edit-duplicateTitle"
+                etiqueta="Título de la copia"
+                value={duplicateTitle}
+                onChange={(e) => setDuplicateTitle(e.target.value)}
+              />
+            </div>
+          </div>
+          {duplicateError ? (
+            <p className={own.errorTexto} role="alert">
+              <V4Icon name="warning" size={14} />
+              {duplicateError}
+            </p>
+          ) : null}
+        </Dialogo>
       ) : null}
+
+      {dialogoSalida}
     </div>
   );
 }

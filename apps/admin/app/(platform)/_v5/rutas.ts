@@ -44,6 +44,14 @@ export function esArteEvento(pathname: string): boolean {
   );
 }
 
+/** `/events/[id]/edit`: «Editar evento» (datos, horarios, políticas, artistas, tipos de comprador y publicar). */
+export function esEdicionEvento(pathname: string): boolean {
+  const partes = sinBarra(pathname).split('/').filter(Boolean);
+  return (
+    partes.length === 3 && partes[0] === 'events' && partes[2] === 'edit' && partes[1] !== 'new'
+  );
+}
+
 /** `/venues/[id]` (ficha del recinto) y `/venues/[id]/map` (plano de butacas); el 3D conserva su marco. */
 export function esRecintoV5(pathname: string): boolean {
   const partes = sinBarra(pathname).split('/').filter(Boolean);
@@ -58,6 +66,7 @@ export function usaMarcoV5(pathname: string, seccionParam: string | null): boole
   if (esRutaListaDinamica(ruta)) return true;
   if (esRecintoV5(ruta)) return true;
   if (esArteEvento(ruta)) return true;
+  if (esEdicionEvento(ruta)) return true;
   if (RUTAS_V5_PREFIJOS.some((p) => ruta === p || ruta.startsWith(`${p}/`))) return true;
   if (esEventoPorDentro(ruta)) return SECCIONES_EVENTO_V5.includes(seccionParam ?? 'evento');
   return false;

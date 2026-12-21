@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { TicketButton, TicketState } from '@boletera/ui';
+import { useEffect, useRef, useState } from 'react';
+import { V4Button, V4Icon, V4Segmented, V4Skeleton, V4State } from '@boletera/ui';
 import { ArtistThumb } from '@/components/ArtistThumb';
 import { adminApi } from '@/lib/api';
 import { listArtists, type Artist } from '@/lib/artists';
 import { actionMessage } from '@/lib/user-message';
-import { Segment, SheetSelect } from '../../_ticket/controls';
-import styles from '../../_ticket/frame.module.scss';
+import { CampoSeleccion } from '../../../_v5/campos';
+import { BarraAccion, Tarjeta, type EstadoBarra } from './componentes';
 import own from './edit-sections.module.scss';
 
 type CastRole = 'HEADLINER' | 'SUPPORT';
@@ -58,10 +58,13 @@ export function ArtistsSection({
   eventId,
   token,
   canWrite,
+  onDirtyChange,
 }: {
   eventId: string;
   token: string;
   canWrite: boolean;
+  /** Avisa a la pantalla si hay cambios sin guardar (para advertir antes de salir). */
+  onDirtyChange?: (sinGuardar: boolean) => void;
 }) {
   const [status, setStatus] = useState<Status>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -72,6 +75,8 @@ export function ArtistsSection({
   const [baseline, setBaseline] = useState<Slot[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // Un segundo toque rápido en «Guardar» no manda otra petición: el candado se cierra en el mismo instante del toque.
+  const candado = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -105,6 +110,12 @@ export function ArtistsSection({
   const dirty = JSON.stringify(slots) !== JSON.stringify(baseline);
   const taken = new Set(slots.map((slot) => slot.artistId));
   const available = catalog.filter((artist) => !taken.has(artist.id));
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  // Al desmontarse la sección ya no hay nada pendiente que avisar.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   function change(recipe: (current: Slot[]) => Slot[]) {
     setSlots(recipe);
@@ -140,7 +151,8 @@ export function ArtistsSection({
   }
 
   async function save() {
-    if (!canWrite || saving || !dirty) return;
+    if (!canWrite || saving || candado.current || !dirty) return;
+    candado.current = true;
     setSaving(true);
     setMessage(null);
     try {
@@ -165,177 +177,199 @@ export function ArtistsSection({
         text: actionMessage(cause, 'No se guardó. Revisa tu conexión e intenta de nuevo.'),
       });
     } finally {
+      candado.current = false;
       setSaving(false);
     }
   }
 
-  return (
-    <section className={own.section} aria-labelledby="edit-artists-title">
-      <header className={own.head}>
-        <h2 id="edit-artists-title" className={own.title}>
-          Artistas
-        </h2>
-        <p className={styles.quiet}>
-          Quién se presenta en este evento. El orden de la lista es el orden en el cartel.
-        </p>
-      </header>
+  const estado: EstadoBarra = saving
+    ? { tono: 'guardando', texto: 'Guardando…' }
+    : message?.tone === 'error'
+      ? { tono: 'error', texto: message.text }
+      : dirty
+        ? { tono: 'cambios', texto: 'Cambios sin guardar' }
+        : message
+          ? { tono: 'ok', texto: message.text }
+          : { tono: 'limpio', texto: 'Sin cambios por guardar' };
 
+  return (
+    <div className={own.pila}>
       {status === 'loading' ? (
-        <div className={styles.stack} aria-busy="true" aria-label="Cargando artistas">
-          <div className={styles.skeleton} style={{ height: 72 }} />
-          <div className={styles.skeleton} style={{ height: 72 }} />
+        <div className={own.pila} aria-busy="true" aria-label="Cargando artistas">
+          <V4Skeleton height={88} radius={16} />
+          <V4Skeleton height={88} radius={16} />
         </div>
       ) : null}
 
       {status === 'error' ? (
-        <TicketState
+        <V4State
           kind="error"
-          align="start"
           title="No pudimos cargar los artistas"
-          body={loadError ?? undefined}
           action={
-            <TicketButton variant="secondary" onClick={() => setNonce((current) => current + 1)}>
+            <V4Button variant="secondary" onClick={() => setNonce((current) => current + 1)}>
               Reintentar
-            </TicketButton>
+            </V4Button>
           }
-        />
+        >
+          {loadError ?? undefined}
+        </V4State>
       ) : null}
 
       {status === 'ready' && slots.length === 0 && catalog.length === 0 ? (
-        <TicketState
-          kind="empty"
-          align="start"
+        <V4State
           title="Tu organización todavía no tiene artistas"
-          body={
-            canWrite
-              ? 'Da de alta a quien se presenta y vuelve aquí para ponerlo en el cartel.'
-              : 'Quien administra tu organización puede dar de alta a los artistas.'
-          }
+          icon="users"
           action={
             canWrite ? (
-              <Link href="/artistas" className={styles.ghostLink}>
+              <V4Button as={Link} href="/artistas" variant="secondary">
                 Ir a Artistas
-              </Link>
+              </V4Button>
             ) : null
           }
-        />
+        >
+          {canWrite
+            ? 'Da de alta a quien se presenta y vuelve aquí para ponerlo en el cartel.'
+            : 'Quien administra tu organización puede dar de alta a los artistas.'}
+        </V4State>
       ) : null}
 
       {status === 'ready' && (slots.length > 0 || catalog.length > 0) ? (
         <>
-          {slots.length === 0 ? (
-            <p className={styles.quiet}>
-              {canWrite
-                ? 'Este evento todavía no tiene artistas. Agrega a quien se presenta.'
-                : 'Este evento todavía no tiene artistas.'}
-            </p>
-          ) : (
-            <ol className={own.slots} aria-label="Artistas del evento, en orden de cartel">
-              {slots.map((slot, index) => {
-                const artist = info.get(slot.artistId) ?? {
-                  id: slot.artistId,
-                  name: 'Artista',
-                  image: null,
-                };
-                return (
-                  <li key={slot.artistId} className={own.slot}>
-                    <span className={own.position} aria-hidden="true">
-                      {index + 1}
-                    </span>
-                    <ArtistThumb id={artist.id} name={artist.name} image={artist.image} size={48} />
-                    <div className={own.slotMain}>
-                      <p className={own.slotName}>{artist.name}</p>
-                      {canWrite ? (
-                        <Segment
-                          label={`Papel de ${artist.name}`}
-                          value={slot.role}
-                          options={ROLE_OPTIONS}
-                          onChange={(role) => setRole(index, role)}
-                        />
-                      ) : (
-                        <span className={styles.chip}>{ROLE_LABEL[slot.role]}</span>
-                      )}
-                    </div>
-                    {canWrite ? (
-                      <div className={own.slotActions}>
-                        <TicketButton
-                          variant="ghost"
-                          aria-label={`Subir a ${artist.name}`}
-                          disabled={index === 0}
-                          onClick={() => move(index, -1)}
-                        >
-                          ↑ Subir
-                        </TicketButton>
-                        <TicketButton
-                          variant="ghost"
-                          aria-label={`Bajar a ${artist.name}`}
-                          disabled={index === slots.length - 1}
-                          onClick={() => move(index, 1)}
-                        >
-                          ↓ Bajar
-                        </TicketButton>
-                        <TicketButton
-                          variant="ghost"
-                          aria-label={`Quitar a ${artist.name} del evento`}
-                          onClick={() => remove(index)}
-                        >
-                          Quitar
-                        </TicketButton>
+          <Tarjeta
+            titulo="Cartel del evento"
+            descripcion="Quién se presenta en este evento. El orden de la lista es el orden en el cartel."
+            ancho
+          >
+            {slots.length === 0 ? (
+              <p className={own.vacio}>
+                {canWrite
+                  ? 'Este evento todavía no tiene artistas. Agrega a quien se presenta.'
+                  : 'Este evento todavía no tiene artistas.'}
+              </p>
+            ) : (
+              <ol className={own.cartel} aria-label="Artistas del evento, en orden de cartel">
+                {slots.map((slot, index) => {
+                  const artist = info.get(slot.artistId) ?? {
+                    id: slot.artistId,
+                    name: 'Artista',
+                    image: null,
+                  };
+                  return (
+                    <li key={slot.artistId} className={own.artista}>
+                      <span className={own.posicion} aria-hidden="true">
+                        {index + 1}
+                      </span>
+                      <ArtistThumb
+                        id={artist.id}
+                        name={artist.name}
+                        image={artist.image}
+                        size={52}
+                      />
+                      <div className={own.artistaCuerpo}>
+                        <p className={own.artistaNombre}>{artist.name}</p>
+                        {canWrite ? (
+                          <V4Segmented
+                            label={`Papel de ${artist.name}`}
+                            value={slot.role}
+                            options={ROLE_OPTIONS}
+                            onChange={(role) => setRole(index, role)}
+                          />
+                        ) : (
+                          <span className={own.insignia}>{ROLE_LABEL[slot.role]}</span>
+                        )}
                       </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+                      {canWrite ? (
+                        <div className={own.artistaAcciones}>
+                          <V4Button
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            aria-label={`Subir a ${artist.name}`}
+                            disabled={index === 0}
+                            onClick={() => move(index, -1)}
+                          >
+                            <V4Icon name="caret-down" size={18} className={own.subir} />
+                          </V4Button>
+                          <V4Button
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            aria-label={`Bajar a ${artist.name}`}
+                            disabled={index === slots.length - 1}
+                            onClick={() => move(index, 1)}
+                          >
+                            <V4Icon name="caret-down" size={18} />
+                          </V4Button>
+                          <V4Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Quitar a ${artist.name} del evento`}
+                            onClick={() => remove(index)}
+                          >
+                            <V4Icon name="x" size={16} />
+                            Quitar
+                          </V4Button>
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </Tarjeta>
 
           {canWrite ? (
-            <>
+            <Tarjeta
+              titulo="Agregar a la lista"
+              descripcion={
+                slots.length >= MAX_CAST
+                  ? `Un evento puede tener hasta ${MAX_CAST} artistas.`
+                  : available.length === 0
+                    ? 'Ya agregaste a todos tus artistas.'
+                    : 'Elige a quien falta; entra al final del cartel y lo puedes subir o bajar.'
+              }
+            >
               {available.length > 0 && slots.length < MAX_CAST ? (
-                <div className={own.add}>
-                  <SheetSelect
-                    label="Artistas de tu organización"
+                <div className={own.agregar}>
+                  <CampoSeleccion
+                    etiqueta="Artistas de tu organización"
                     value=""
-                    placeholder={slots.length === 0 ? 'Agregar un artista' : 'Agregar otro artista'}
-                    options={available.map((artist) => ({ value: artist.id, label: artist.name }))}
-                    onChange={add}
-                  />
+                    onChange={(event) => add(event.target.value)}
+                  >
+                    <option value="">
+                      {slots.length === 0 ? 'Agregar un artista' : 'Agregar otro artista'}
+                    </option>
+                    {available.map((artist) => (
+                      <option key={artist.id} value={artist.id}>
+                        {artist.name}
+                      </option>
+                    ))}
+                  </CampoSeleccion>
                 </div>
               ) : null}
-              {slots.length >= MAX_CAST ? (
-                <p className={styles.quiet}>Un evento puede tener hasta {MAX_CAST} artistas.</p>
-              ) : (
-                <p className={styles.tertiary}>
-                  {available.length === 0
-                    ? 'Ya agregaste a todos tus artistas. '
-                    : '¿No encuentras a alguien? '}
-                  <Link href="/artistas" className={styles.panelLink}>
-                    Dalo de alta en Artistas
-                  </Link>
-                  .
-                </p>
-              )}
-
-              <div className={own.saveRow}>
-                <TicketButton onClick={() => void save()} disabled={saving || !dirty}>
-                  {saving ? 'Guardando…' : 'Guardar artistas'}
-                </TicketButton>
-                <p
-                  className={message?.tone === 'error' ? styles.danger : styles.quiet}
-                  role={message?.tone === 'error' ? 'alert' : 'status'}
-                  aria-live="polite"
-                >
-                  {message ? message.text : dirty ? 'Cambios sin guardar.' : ''}
-                </p>
-              </div>
-            </>
+              <p className={own.pie}>
+                {available.length === 0 ? '' : '¿No encuentras a alguien? '}
+                <Link href="/artistas" className={own.enlace}>
+                  Dalo de alta en Artistas
+                </Link>
+              </p>
+            </Tarjeta>
           ) : (
-            <p className={styles.tertiary}>
+            <p className={own.soloLectura}>
+              <V4Icon name="lock-simple" size={16} />
               Solo lectura: tu rol puede ver quién se presenta, pero no cambiarlo.
             </p>
           )}
+
+          {canWrite ? (
+            <BarraAccion estado={estado}>
+              <V4Button variant="primary" onClick={() => void save()} disabled={saving || !dirty}>
+                {saving ? 'Guardando…' : 'Guardar artistas'}
+              </V4Button>
+            </BarraAccion>
+          ) : null}
         </>
       ) : null}
-    </section>
+    </div>
   );
 }

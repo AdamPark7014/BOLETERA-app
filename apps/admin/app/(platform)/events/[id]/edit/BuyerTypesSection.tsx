@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Field, TicketButton, TicketState, formatCurrency } from '@boletera/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { V4Button, V4Icon, V4Skeleton, V4State, formatCurrency } from '@boletera/ui';
 import { adminApi } from '@/lib/api';
 import { actionMessage } from '@/lib/user-message';
-import { CheckField, ToggleRow } from '../../_ticket/fields';
-import styles from '../../_ticket/frame.module.scss';
+import { CampoTexto } from '../../../_v5/campos';
+import { BarraAccion, Casilla, FilaInterruptor, type EstadoBarra } from './componentes';
 import own from './edit-sections.module.scss';
 
 /** Zona del evento (lo que el API llama `offer`): solo se usa su nombre y su precio base. */
@@ -200,11 +200,14 @@ export function BuyerTypesSection({
   token,
   zones,
   canWrite,
+  onDirtyChange,
 }: {
   eventId: string;
   token: string;
   zones: BuyerTypeZone[];
   canWrite: boolean;
+  /** Avisa a la pantalla si hay un tipo a medias (para advertir antes de salir). */
+  onDirtyChange?: (sinGuardar: boolean) => void;
 }) {
   const base = `/events/manage/${eventId}/buyer-types`;
   const [types, setTypes] = useState<BuyerType[] | null>(null);
@@ -213,6 +216,8 @@ export function BuyerTypesSection({
 
   const [form, setForm] = useState<FormState | null>(null);
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(0));
+  // Cómo estaba el borrador al abrir el formulario: lo que cambió desde ahí es lo «sin guardar».
+  const [draftInicial, setDraftInicial] = useState<Draft>(() => emptyDraft(0));
   const [errors, setErrors] = useState<DraftErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -221,6 +226,8 @@ export function BuyerTypesSection({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Un segundo toque rápido no manda otra petición: el candado se cierra en el mismo instante del toque.
+  const candado = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -239,6 +246,15 @@ export function BuyerTypesSection({
     };
   }, [base, token, nonce]);
 
+  const sinGuardar = useMemo(
+    () => form !== null && JSON.stringify(draft) !== JSON.stringify(draftInicial),
+    [form, draft, draftInicial]
+  );
+  useEffect(() => {
+    onDirtyChange?.(sinGuardar);
+  }, [sinGuardar, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
   function reload() {
     setNonce((current) => current + 1);
   }
@@ -256,8 +272,10 @@ export function BuyerTypesSection({
 
   function openNew() {
     const next = (types ?? []).reduce((top, type) => Math.max(top, type.sortOrder), -1) + 1;
+    const nuevo = emptyDraft(next);
     setForm({ mode: 'new' });
-    setDraft(emptyDraft(next));
+    setDraft(nuevo);
+    setDraftInicial(nuevo);
     setErrors({});
     setFormError(null);
     setConfirmId(null);
@@ -270,6 +288,7 @@ export function BuyerTypesSection({
     const { draft: next, staleZones } = draftOf(type, zones);
     setForm({ mode: 'edit', id: type.id, staleZones });
     setDraft(next);
+    setDraftInicial(next);
     setErrors({});
     setFormError(null);
     setConfirmId(null);
@@ -305,7 +324,7 @@ export function BuyerTypesSection({
   }
 
   async function submit() {
-    if (!canWrite || !form || saving) return;
+    if (!canWrite || !form || saving || candado.current) return;
     const found = validate(draft);
     setErrors(found);
     const first = FIELD_ORDER.find((key) => found[key]);
@@ -313,6 +332,7 @@ export function BuyerTypesSection({
       focusField(first);
       return;
     }
+    candado.current = true;
     setSaving(true);
     setFormError(null);
     try {
@@ -341,12 +361,14 @@ export function BuyerTypesSection({
         setFormError(text);
       }
     } finally {
+      candado.current = false;
       setSaving(false);
     }
   }
 
   async function setActive(type: BuyerType, active: boolean) {
-    if (!canWrite || busyId) return;
+    if (!canWrite || busyId || candado.current) return;
+    candado.current = true;
     setBusyId(type.id);
     setRowError(null);
     setNotice(null);
@@ -365,12 +387,14 @@ export function BuyerTypesSection({
     } catch (cause) {
       setRowError({ id: type.id, text: actionMessage(cause, SAVE_FAILED) });
     } finally {
+      candado.current = false;
       setBusyId(null);
     }
   }
 
   async function remove(type: BuyerType) {
-    if (!canWrite || busyId) return;
+    if (!canWrite || busyId || candado.current) return;
+    candado.current = true;
     setBusyId(type.id);
     setRowError(null);
     try {
@@ -384,6 +408,7 @@ export function BuyerTypesSection({
         text: actionMessage(cause, 'No se pudo borrar. Revisa tu conexión e intenta de nuevo.'),
       });
     } finally {
+      candado.current = false;
       setBusyId(null);
     }
   }
@@ -398,7 +423,8 @@ export function BuyerTypesSection({
 
   const formView = (staleZones: number) => (
     <form
-      className={own.form}
+      id="tipo-form"
+      className={own.tarjeta}
       noValidate
       aria-label={form?.mode === 'new' ? 'Nuevo tipo de comprador' : 'Editar tipo de comprador'}
       onSubmit={(event) => {
@@ -406,51 +432,65 @@ export function BuyerTypesSection({
         void submit();
       }}
     >
-      <h3 className={styles.panelTitle}>
-        {form?.mode === 'new' ? 'Nuevo tipo de comprador' : `Editar «${draft.name || 'tipo'}»`}
-      </h3>
-      <div className={own.formGrid}>
-        <Field
+      <header className={own.tarjetaCabeza}>
+        <div>
+          <h3 className={own.tarjetaTitulo}>
+            {form?.mode === 'new' ? 'Nuevo tipo de comprador' : `Editar «${draft.name || 'tipo'}»`}
+          </h3>
+          <p className={own.tarjetaNota}>
+            El descuento se calcula sobre el precio de cada zona donde aplica.
+          </p>
+        </div>
+      </header>
+      <div className={own.rejilla}>
+        <CampoTexto
           id="tipo-name"
-          label="Nombre"
-          hint="Como lo verá el comprador. Por ejemplo: Niño, INAPAM, Estudiante."
+          etiqueta="Nombre"
+          pista="Como lo verá el comprador. Por ejemplo: Niño, INAPAM, Estudiante."
           value={draft.name}
           maxLength={NAME_MAX}
           autoComplete="off"
           error={errors.name}
           onChange={(event) => setField('name', event.target.value)}
         />
-        <Field
+        <CampoTexto
           id="tipo-discountPercent"
-          label="Descuento"
+          etiqueta="Descuento"
           type="number"
           inputMode="numeric"
           min={1}
           max={100}
           step={1}
-          trailing="%"
-          hint="Cuánto se baja del precio de la zona. 100 % es gratis."
+          final={<span className={own.sufijo}>%</span>}
+          pista="Cuánto se baja del precio de la zona. 100 % es gratis."
           value={draft.discountPercent}
           error={errors.discountPercent}
           onChange={(event) => setField('discountPercent', event.target.value)}
         />
-        <div className={own.full}>
-          <p className={own.zonesLabel}>Zonas donde aplica</p>
+        <div className={own.completo}>
+          <p className={own.grupoEtiqueta} id="tipo-zonas-etiqueta">
+            Zonas donde aplica
+          </p>
           {zones.length === 0 ? (
-            <p className={styles.quiet}>
+            <p className={own.vacio}>
               Este evento todavía no tiene zonas. El tipo aplicará en todas las que agregues.
             </p>
           ) : (
-            <div className={own.zones} role="group" aria-label="Zonas donde aplica">
+            <div
+              className={own.casillas}
+              role="group"
+              aria-labelledby="tipo-zonas-etiqueta"
+              aria-describedby="tipo-offerIds"
+            >
               {zones.map((zone) => {
                 const price = Number(zone.basePrice);
                 return (
-                  <CheckField
+                  <Casilla
                     key={zone.id}
                     id={`tipo-zona-${zone.id}`}
-                    label={zone.name}
-                    hint={Number.isFinite(price) && price > 0 ? peso(price) : undefined}
-                    checked={draft.offerIds.includes(zone.id)}
+                    etiqueta={zone.name}
+                    pista={Number.isFinite(price) && price > 0 ? peso(price) : undefined}
+                    marcada={draft.offerIds.includes(zone.id)}
                     onChange={(on) => toggleZone(zone.id, on)}
                   />
                 );
@@ -458,50 +498,51 @@ export function BuyerTypesSection({
             </div>
           )}
           {errors.offerIds ? (
-            <p className={styles.danger} role="alert" id="tipo-offerIds">
+            <p className={own.errorTexto} role="alert" id="tipo-offerIds">
+              <V4Icon name="warning" size={14} />
               {errors.offerIds}
             </p>
           ) : (
-            <p className={own.zoneHint} id="tipo-offerIds">
+            <p className={own.pista} id="tipo-offerIds">
               {staleZones > 0
                 ? 'Las zonas que tenía este tipo ya no existen. Si no marcas ninguna, aplicará en todas.'
                 : 'Si no marcas ninguna, aplica en todas las zonas.'}
             </p>
           )}
         </div>
-        <Field
+        <CampoTexto
           id="tipo-maxPerOrder"
-          label="Máximo por compra"
+          etiqueta="Máximo por compra"
           type="number"
           inputMode="numeric"
           min={1}
           max={MAX_PER_ORDER_TOP}
           step={1}
           placeholder="Sin límite"
-          hint="Déjalo vacío si no hay límite."
+          pista="Déjalo vacío si no hay límite."
           value={draft.maxPerOrder}
           error={errors.maxPerOrder}
           onChange={(event) => setField('maxPerOrder', event.target.value)}
         />
-        <Field
+        <CampoTexto
           id="tipo-sortOrder"
-          label="Orden en la lista"
+          etiqueta="Orden en la lista"
           type="number"
           inputMode="numeric"
           min={0}
           max={SORT_TOP}
           step={1}
-          hint="El 0 sale primero."
+          pista="El 0 sale primero."
           value={draft.sortOrder}
           error={errors.sortOrder}
           onChange={(event) => setField('sortOrder', event.target.value)}
         />
-        <div className={own.full}>
-          <Field
+        <div className={own.completo}>
+          <CampoTexto
             id="tipo-doorNote"
-            label="Nota para la puerta"
+            etiqueta="Nota para la puerta"
             placeholder="Credencial INAPAM vigente"
-            hint={`Lo que debe revisar quien escanea el boleto. ${draft.doorNote.length} de ${NOTE_MAX}.`}
+            pista={`Lo que debe revisar quien escanea el boleto. ${draft.doorNote.length} de ${NOTE_MAX}.`}
             value={draft.doorNote}
             maxLength={NOTE_MAX}
             autoComplete="off"
@@ -509,67 +550,67 @@ export function BuyerTypesSection({
             onChange={(event) => setField('doorNote', event.target.value)}
           />
         </div>
-        <div className={own.full}>
-          <ToggleRow
-            label="Solo con un boleto general en la misma compra"
-            hint="El comprador debe llevar al menos un boleto de precio normal, sin descuento."
-            on={draft.requiresGeneral}
+        <div className={own.completo}>
+          <FilaInterruptor
+            etiqueta="Solo con un boleto general en la misma compra"
+            pista="El comprador debe llevar al menos un boleto de precio normal, sin descuento."
+            encendido={draft.requiresGeneral}
             onChange={(next) => setField('requiresGeneral', next)}
           />
-        </div>
-        <div className={own.full}>
-          <ToggleRow
-            label="Activo"
-            hint="Si lo desactivas, ya no se puede elegir al comprar. Lo ya vendido no cambia."
-            on={draft.isActive}
+          <FilaInterruptor
+            etiqueta="Activo"
+            pista="Si lo desactivas, ya no se puede elegir al comprar. Lo ya vendido no cambia."
+            encendido={draft.isActive}
             onChange={(next) => setField('isActive', next)}
           />
         </div>
       </div>
-      {liveExample ? <p className={own.example}>Ejemplo: {liveExample}</p> : null}
+      {liveExample ? (
+        <p className={own.ejemplo}>
+          <V4Icon name="ticket" size={16} />
+          Ejemplo: {liveExample}
+        </p>
+      ) : null}
       {formError ? (
-        <p className={styles.danger} role="alert">
+        <p className={own.errorTexto} role="alert">
+          <V4Icon name="warning" size={14} />
           {formError}
         </p>
       ) : null}
-      <div className={own.formActions}>
-        <TicketButton type="submit" disabled={saving}>
-          {saving ? 'Guardando…' : form?.mode === 'new' ? 'Guardar tipo' : 'Guardar cambios'}
-        </TicketButton>
-        <TicketButton variant="ghost" disabled={saving} onClick={closeForm}>
-          Cancelar
-        </TicketButton>
-      </div>
     </form>
   );
 
-  return (
-    <section className={own.section} aria-labelledby="edit-buyers-title">
-      <header className={own.head}>
-        <h2 id="edit-buyers-title" className={own.title}>
-          Tipos de comprador
-        </h2>
-        <p className={styles.quiet}>
-          Descuentos sobre el precio de cada zona, como Niño, INAPAM o Estudiante. El comprador los
-          elige al pagar y en la puerta se avisa qué revisar.
-        </p>
-      </header>
+  const estado: EstadoBarra = saving
+    ? { tono: 'guardando', texto: 'Guardando…' }
+    : formError
+      ? { tono: 'error', texto: formError }
+      : form
+        ? sinGuardar
+          ? { tono: 'cambios', texto: 'Cambios sin guardar' }
+          : {
+              tono: 'limpio',
+              texto:
+                form.mode === 'new' ? 'Llena el nombre y el descuento' : 'Sin cambios por guardar',
+            }
+        : notice
+          ? { tono: 'ok', texto: notice }
+          : { tono: 'limpio', texto: 'Los descuentos se guardan al terminar cada tipo' };
 
+  return (
+    <div className={own.pila}>
       {types === null && !loadError ? (
-        <div className={styles.stack} aria-busy="true" aria-label="Cargando tipos de comprador">
-          <div className={styles.skeleton} style={{ height: 96 }} />
-          <div className={styles.skeleton} style={{ height: 96 }} />
+        <div className={own.pila} aria-busy="true" aria-label="Cargando tipos de comprador">
+          <V4Skeleton height={140} radius={22} />
+          <V4Skeleton height={140} radius={22} />
         </div>
       ) : null}
 
       {types === null && loadError ? (
-        <TicketState
+        <V4State
           kind="error"
-          align="start"
           title="No pudimos cargar los tipos de comprador"
-          body={loadError}
           action={
-            <TicketButton
+            <V4Button
               variant="secondary"
               onClick={() => {
                 setLoadError(null);
@@ -577,58 +618,42 @@ export function BuyerTypesSection({
               }}
             >
               Reintentar
-            </TicketButton>
+            </V4Button>
           }
-        />
+        >
+          {loadError}
+        </V4State>
       ) : null}
 
       {types !== null ? (
         <>
-          <p className={`${styles.quiet} ${own.note}`} role="status" aria-live="polite">
-            {notice ?? ''}
+          <p className={own.intro}>
+            Descuentos sobre el precio de cada zona, como Niño, INAPAM o Estudiante. El comprador
+            los elige al pagar y en la puerta se avisa qué revisar.
           </p>
 
           {loadError ? (
-            <p className={styles.danger} role="alert">
+            <p className={own.errorBanda} role="alert">
+              <V4Icon name="warning" size={16} />
               No pudimos actualizar la lista: {loadError}
             </p>
           ) : null}
 
-          {canWrite && !newOpen && types.length > 0 ? (
-            <div>
-              <TicketButton onClick={openNew}>Agregar tipo</TicketButton>
-            </div>
-          ) : null}
-
-          {newOpen ? <div className={styles.panel}>{formView(0)}</div> : null}
+          {newOpen ? formView(0) : null}
 
           {types.length === 0 && !newOpen ? (
-            <TicketState
-              kind="empty"
-              align="start"
-              title="Todavía no hay tipos de comprador"
-              body={
-                canWrite
-                  ? 'Agrega descuentos como Niño, INAPAM o Estudiante. Sin ellos, todos pagan el precio de la zona.'
-                  : 'Este evento no tiene descuentos por tipo de comprador.'
-              }
-              action={
-                canWrite ? (
-                  <TicketButton onClick={openNew}>Agregar el primer tipo</TicketButton>
-                ) : null
-              }
-            />
+            <V4State title="Todavía no hay tipos de comprador" icon="ticket">
+              {canWrite
+                ? 'Agrega descuentos como Niño, INAPAM o Estudiante. Sin ellos, todos pagan el precio de la zona.'
+                : 'Este evento no tiene descuentos por tipo de comprador.'}
+            </V4State>
           ) : null}
 
           {types.length > 0 ? (
-            <ul className={own.types} aria-label="Tipos de comprador">
+            <ul className={own.tipos} aria-label="Tipos de comprador">
               {types.map((type) => {
                 if (form?.mode === 'edit' && form.id === type.id) {
-                  return (
-                    <li key={type.id} className={styles.panel}>
-                      {formView(form.staleZones)}
-                    </li>
-                  );
+                  return <li key={type.id}>{formView(form.staleZones)}</li>;
                 }
                 const example = priceExamples(
                   zones,
@@ -638,17 +663,17 @@ export function BuyerTypesSection({
                 );
                 const busy = busyId === type.id;
                 return (
-                  <li key={type.id} className={own.type}>
-                    <div className={own.typeHead}>
-                      <div className={own.typeTitle}>
-                        <p className={own.typeName}>{type.name}</p>
-                        <span className={own.percent}>−{type.discountPercent} %</span>
+                  <li key={type.id} className={own.tipo} data-activo={type.isActive}>
+                    <div className={own.tipoCabeza}>
+                      <div className={own.tipoTitulo}>
+                        <p className={own.tipoNombre}>{type.name}</p>
+                        <span className={own.porcentaje}>−{type.discountPercent} %</span>
                       </div>
-                      <span className={type.isActive ? styles.chipOk : styles.chipWarn}>
+                      <span className={own.insignia} data-tono={type.isActive ? 'ok' : 'aviso'}>
                         {type.isActive ? 'Activo' : 'Desactivado'}
                       </span>
                     </div>
-                    <ul className={own.facts}>
+                    <ul className={own.datos}>
                       <li>{zonesText(type, zones)}</li>
                       {type.maxPerOrder != null ? (
                         <li>
@@ -662,28 +687,32 @@ export function BuyerTypesSection({
                       {type.doorNote ? <li>En la puerta: {type.doorNote}</li> : null}
                       <li>{soldText(type)}</li>
                     </ul>
-                    {example ? <p className={own.example}>Ejemplo: {example}</p> : null}
+                    {example ? <p className={own.ejemplo}>Ejemplo: {example}</p> : null}
 
                     {canWrite ? (
-                      <div className={own.typeActions}>
-                        <TicketButton
+                      <div className={own.tipoAcciones}>
+                        <V4Button
                           variant="secondary"
+                          size="sm"
                           aria-label={`Editar «${type.name}»`}
                           disabled={busy}
                           onClick={() => openEdit(type)}
                         >
+                          <V4Icon name="pencil-simple" size={16} />
                           Editar
-                        </TicketButton>
-                        <TicketButton
+                        </V4Button>
+                        <V4Button
                           variant="ghost"
+                          size="sm"
                           aria-label={`${type.isActive ? 'Desactivar' : 'Activar'} «${type.name}»`}
                           disabled={busy}
                           onClick={() => void setActive(type, !type.isActive)}
                         >
                           {type.isActive ? 'Desactivar' : 'Activar'}
-                        </TicketButton>
-                        <TicketButton
+                        </V4Button>
+                        <V4Button
                           variant="ghost"
+                          size="sm"
                           aria-label={`Borrar «${type.name}»`}
                           disabled={busy}
                           onClick={() => {
@@ -693,25 +722,26 @@ export function BuyerTypesSection({
                           }}
                         >
                           Borrar
-                        </TicketButton>
+                        </V4Button>
                       </div>
                     ) : null}
 
                     {rowError?.id === type.id && confirmId !== type.id ? (
-                      <p className={styles.danger} role="alert">
+                      <p className={own.errorTexto} role="alert">
+                        <V4Icon name="warning" size={14} />
                         {rowError.text}
                       </p>
                     ) : null}
 
                     {canWrite && confirmId === type.id ? (
                       <div
-                        className={own.confirm}
+                        className={own.confirmar}
                         role="group"
                         aria-label={`Borrar «${type.name}»`}
                       >
-                        <p className={styles.rowTitle}>¿Borrar «{type.name}»?</p>
+                        <p className={own.confirmarTitulo}>¿Borrar «{type.name}»?</p>
                         {type.hasOrders ? (
-                          <p className={styles.quiet}>
+                          <p className={own.confirmarTexto}>
                             Ya hay compras con este tipo
                             {type.soldTickets > 0
                               ? ` (${type.soldTickets.toLocaleString('es-MX')} ${type.soldTickets === 1 ? 'boleto vendido' : 'boletos vendidos'})`
@@ -721,27 +751,31 @@ export function BuyerTypesSection({
                             borrarlo: deja de ofrecerse y todo queda igual.
                           </p>
                         ) : (
-                          <p className={styles.quiet}>
+                          <p className={own.confirmarTexto}>
                             Todavía no se vende ningún boleto con este tipo. Si lo borras, deja de
                             ofrecerse.
                           </p>
                         )}
                         {rowError?.id === type.id ? (
-                          <p className={styles.danger} role="alert">
+                          <p className={own.errorTexto} role="alert">
+                            <V4Icon name="warning" size={14} />
                             {rowError.text}
                           </p>
                         ) : null}
-                        <div className={own.confirmActions}>
+                        <div className={own.confirmarAcciones}>
                           {type.hasOrders && type.isActive ? (
-                            <TicketButton
+                            <V4Button
+                              variant="secondary"
+                              size="sm"
                               disabled={busy}
                               onClick={() => void setActive(type, false)}
                             >
                               {busy ? 'Un momento…' : 'Desactivar en vez de borrar'}
-                            </TicketButton>
+                            </V4Button>
                           ) : null}
-                          <TicketButton
+                          <V4Button
                             variant="danger"
+                            size="sm"
                             disabled={busy}
                             onClick={() => void remove(type)}
                           >
@@ -750,9 +784,10 @@ export function BuyerTypesSection({
                               : type.hasOrders
                                 ? 'Borrar de todos modos'
                                 : 'Sí, borrar'}
-                          </TicketButton>
-                          <TicketButton
+                          </V4Button>
+                          <V4Button
                             variant="ghost"
+                            size="sm"
                             disabled={busy}
                             onClick={() => {
                               setConfirmId(null);
@@ -760,7 +795,7 @@ export function BuyerTypesSection({
                             }}
                           >
                             Cancelar
-                          </TicketButton>
+                          </V4Button>
                         </div>
                       </div>
                     ) : null}
@@ -771,12 +806,35 @@ export function BuyerTypesSection({
           ) : null}
 
           {!canWrite ? (
-            <p className={styles.tertiary}>
+            <p className={own.soloLectura}>
+              <V4Icon name="lock-simple" size={16} />
               Solo lectura: tu rol puede ver los tipos de comprador, pero no cambiarlos.
             </p>
-          ) : null}
+          ) : (
+            <BarraAccion estado={estado}>
+              {form ? (
+                <>
+                  <V4Button variant="ghost" disabled={saving} onClick={closeForm}>
+                    Cancelar
+                  </V4Button>
+                  <V4Button type="submit" form="tipo-form" variant="primary" disabled={saving}>
+                    {saving
+                      ? 'Guardando…'
+                      : form.mode === 'new'
+                        ? 'Guardar tipo'
+                        : 'Guardar cambios'}
+                  </V4Button>
+                </>
+              ) : (
+                <V4Button variant="primary" onClick={openNew}>
+                  <V4Icon name="plus" size={16} />
+                  Agregar tipo
+                </V4Button>
+              )}
+            </BarraAccion>
+          )}
         </>
       ) : null}
-    </section>
+    </div>
   );
 }
