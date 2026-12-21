@@ -178,8 +178,10 @@ fun EventDetailScreen(
     var enfoque by remember(event.id) { mutableStateOf<EnfoqueMapa?>(null) }
     var pedidosDeEnfoque by remember(event.id) { mutableIntStateOf(0) }
     // Plano o recinto en 3D: la misma vista en la ficha, en el mapa a pantalla completa y en el panel de tableta.
-    var vista3D by rememberSaveable(event.id) { mutableStateOf(false) }
+    // Sin elegir todavía (null), el recinto abre en 3D si lo tiene: es lo que enseña la maqueta. Quien toca «Plano» o «3D» lo decide.
+    var elegida3D by rememberSaveable(event.id) { mutableStateOf<Boolean?>(null) }
     val zonasMapa = remember(mapaUi?.mapa, event.offers) { mapaUi?.mapa?.let { construirZonas(it, event.offers) } }
+    val vista3D: Boolean = elegida3D ?: hayVista3D(mapaUi ?: MapaUi.SinMapa, zonasMapa)
 
     val offer = selected
     val agotado = event.offers.isEmpty() || event.offers.all { it.agotada }
@@ -273,7 +275,7 @@ fun EventDetailScreen(
             onNecesitaAsientos = onNecesitaAsientos,
             onReintentarAsientos = onReintentarAsientos,
             en3D = vista3D,
-            onEn3D = { vista3D = it },
+            onEn3D = { elegida3D = it },
             onEstados3D = onEstados3D,
             alto = alto,
             // Dentro de la página con scroll: el 3D no estorba al desplazarte hasta que tocas «Explorar en 3D».
@@ -429,7 +431,7 @@ fun EventDetailScreen(
                 onNecesitaAsientos = onNecesitaAsientos,
                 onReintentarAsientos = onReintentarAsientos,
                 en3D = vista3D,
-                onEn3D = { vista3D = it },
+                onEn3D = { elegida3D = it },
                 onEstados3D = onEstados3D,
                 onCantidad = { qty = it.coerceIn(1, tope) },
                 onQuitarAsientos = { asientos = emptyList() },
@@ -483,7 +485,7 @@ fun EventDetailScreen(
                 onNecesitaAsientos = onNecesitaAsientos,
                 onReintentarAsientos = onReintentarAsientos,
                 en3D = vista3D,
-                onEn3D = { vista3D = it },
+                onEn3D = { elegida3D = it },
                 onEstados3D = onEstados3D,
                 onCantidad = { qty = it.coerceIn(1, tope) },
                 onQuitarAsientos = { asientos = emptyList() },
@@ -565,7 +567,7 @@ fun EventDetailScreen(
                 },
                 hay3D = hay3D,
                 en3D = vista3D,
-                onEn3D = { vista3D = it },
+                onEn3D = { elegida3D = it },
                 vista3D = if (hay3D) {
                     { alto ->
                         MapaConVista3D(
@@ -581,7 +583,7 @@ fun EventDetailScreen(
                             onNecesitaAsientos = onNecesitaAsientos,
                             onReintentarAsientos = onReintentarAsientos,
                             en3D = vista3D,
-                            onEn3D = { vista3D = it },
+                            onEn3D = { elegida3D = it },
                             onEstados3D = onEstados3D,
                             alto = alto,
                             // Dentro de la página con scroll: el 3D no estorba al desplazarte hasta que tocas «Explorar en 3D».
@@ -616,7 +618,7 @@ fun EventDetailScreen(
                             onNecesitaAsientos = onNecesitaAsientos,
                             onReintentarAsientos = onReintentarAsientos,
                             en3D = vista3D,
-                            onEn3D = { vista3D = it },
+                            onEn3D = { elegida3D = it },
                             onEstados3D = onEstados3D,
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -650,8 +652,8 @@ fun EventDetailScreen(
                                 resumen = resumenDeZonas(event.offers),
                                 zonaElegida = offer?.let { resumenZona(niveles, it) },
                                 con3D = hayVista3D(mapaUi ?: MapaUi.SinMapa, zonasMapa),
-                                onAbrir3D = { vista3D = true; verMapa = true },
-                                onAbrirPlano = { vista3D = false; verMapa = true },
+                                onAbrir3D = { elegida3D = true; verMapa = true },
+                                onAbrirPlano = { elegida3D = false; verMapa = true },
                             )
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S), content = informacionSinFecha)
                             if (event.allowResale) {
@@ -694,8 +696,8 @@ fun EventDetailScreen(
                                 resumen = resumenDeZonas(event.offers),
                                 zonaElegida = offer?.let { resumenZona(niveles, it) },
                                 con3D = hayVista3D(mapaUi ?: MapaUi.SinMapa, zonasMapa),
-                                onAbrir3D = { vista3D = true; verMapa = true },
-                                onAbrirPlano = { vista3D = false; verMapa = true },
+                                onAbrir3D = { elegida3D = true; verMapa = true },
+                                onAbrirPlano = { elegida3D = false; verMapa = true },
                             )
                             Column(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S), content = informacionSinFecha)
                             if (event.allowResale) {
