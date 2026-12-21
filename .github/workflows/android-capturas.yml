@@ -43,6 +43,11 @@ on:
         required: false
         default: ''
         type: string
+      letra:
+        description: 'Tamaño de letra del sistema (font_scale), por ejemplo 1.3 (Letra grande) o 2.0 (el tope de Android); vacío = 1.0. Las capturas llevan el sufijo -letra<N>'
+        required: false
+        default: ''
+        type: string
       animaciones:
         description: 'Dejar las animaciones del sistema encendidas (por omisión van apagadas: la jerarquía de UI se lee mejor y el arranque con placa se salta)'
         required: false
@@ -137,6 +142,7 @@ jobs:
       APK: ${{ github.workspace }}/build/apk/app-debug.apk
       ESCALA_ANIM: ${{ inputs.animaciones && '1' || '0' }}
       PANTALLA: ${{ inputs.pantalla }}
+      LETRA: ${{ inputs.letra }}
       API_LINUX: apps/mobile-native/android/scripts/api-ci-linux.sh
     steps:
       - uses: actions/checkout@v4
@@ -267,7 +273,7 @@ jobs:
       # pero lo que sí salió ya quedó guardado.
       - name: Exigir la lista esperada
         # Con otra forma de pantalla (tableta, teléfono acostado) solo se revisan unas cuantas pantallas: la lista completa no aplica.
-        if: ${{ always() && inputs.pantalla == '' }}
+        if: ${{ always() && inputs.pantalla == '' && inputs.letra == '' }}
         run: python3 apps/mobile-native/android/scripts/verificar_capturas.py "$PERFIL" "$OUT_DIR"
 
   # Junta las capturas de todos los perfiles en un solo artefacto, el que se baja con `gh run download`.

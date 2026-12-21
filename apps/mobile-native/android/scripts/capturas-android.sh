@@ -34,6 +34,11 @@ case "${PANTALLA:-}" in
 esac
 adb shell wm size
 adb shell getprop ro.build.version.sdk
+# Letra grande del sistema (LETRA=1.3 o 2.0): el mismo ajuste que «Tamaño de fuente» en Ajustes del teléfono.
+if [ -n "${LETRA:-}" ]; then
+  adb shell settings put system font_scale "$LETRA" || echo "::warning::No se pudo poner font_scale=$LETRA"
+  adb shell settings get system font_scale
+fi
 # Tema Noche del sistema (la app abre en «Oscura» por omisión) y teclado de pantalla aunque haya teclado físico.
 adb shell cmd uimode night yes || true
 adb shell settings put secure show_ime_with_hard_keyboard 1 || true

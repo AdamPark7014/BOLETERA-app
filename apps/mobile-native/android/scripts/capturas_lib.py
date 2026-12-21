@@ -748,6 +748,9 @@ class Pantalla:
             return False
         # Con otra forma de pantalla (PANTALLA=tablet-v, tablet-h, telefono-h) el nombre lleva su sufijo y no pisa las del teléfono vertical.
         sufijo = f"-{os.environ['PANTALLA']}" if os.environ.get("PANTALLA") else ""
+        # Con letra grande del sistema (LETRA=1.3 o 2.0) el nombre suma «-letra1.3»: tampoco pisa las de letra normal.
+        if os.environ.get("LETRA"):
+            sufijo += f"-letra{os.environ['LETRA']}"
         archivo = f"{self.perfil}-{nombre}{sufijo}.png"
         with open(os.path.join(self.salida, archivo), "wb") as f:
             f.write(png)
