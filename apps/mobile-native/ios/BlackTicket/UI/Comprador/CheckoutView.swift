@@ -31,9 +31,11 @@ struct CheckoutView: View {
         self.alVencer = alVencer
     }
 
-    /// El pago v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue el de siempre.
+    /// El pago v4 (teléfono vertical); en iPad o iPhone acostado sigue el de siempre. Con letra grande el pago se queda en v4 y solo
+    /// se reacomoda (maqueta 9b); la compra terminada, que aún no se reacomoda, vuelve a la de siempre.
     private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamano)
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact
+            && !(modelo.fase == .pagado && Adaptable.esLetraGrande(tamano))
     }
 
     var body: some View {

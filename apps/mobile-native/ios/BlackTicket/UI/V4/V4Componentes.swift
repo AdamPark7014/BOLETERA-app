@@ -61,6 +61,7 @@ enum V4EstiloBoton {
 private struct V4CuerpoDeBoton: View {
     @Environment(\.piel) private var piel
     @Environment(\.isEnabled) private var habilitado
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let configuracion: ButtonStyleConfiguration
     let estilo: V4EstiloBoton
     let alto: CGFloat
@@ -75,9 +76,12 @@ private struct V4CuerpoDeBoton: View {
         configuracion.label
             .font(V4Rol.fuerte.font)
             .foregroundStyle(letra)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            // Con letra grande el texto puede pasar a dos renglones y el botón crece: nada se corta.
+            .lineLimit(Adaptable.esLetraGrande(tamanoDeLetra) ? 3 : 1)
+            .minimumScaleFactor(Adaptable.esLetraGrande(tamanoDeLetra) ? 1 : 0.8)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, V4Espacio.s6)
+            .padding(.vertical, Adaptable.esLetraGrande(tamanoDeLetra) ? V4Espacio.s2 : 0)
             .frame(maxWidth: maxAncho, minHeight: alto)
             .background(Capsule(style: .continuous).fill(fondo))
             .overlay(Capsule(style: .continuous).strokeBorder(filo, lineWidth: 1))

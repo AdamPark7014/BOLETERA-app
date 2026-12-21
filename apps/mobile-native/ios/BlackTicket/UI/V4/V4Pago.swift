@@ -111,6 +111,7 @@ enum V4PagoLogica {
 /// Volver, «Pago» al centro y la cuenta atrás del apartado a la derecha.
 struct V4PagoBarra: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let titulo: String
     let reloj: V4PagoRelojEstado
     /// `nil`: ya no se puede volver (pago confirmado).
@@ -118,26 +119,49 @@ struct V4PagoBarra: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        ZStack {
-            Text(titulo)
-                .font(Font.custom(V4Fuente.anchoSemibold, size: 22, relativeTo: .title3))
-                .foregroundStyle(c.tx)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: V4Espacio.s2) {
-                if let alVolver {
-                    V4BotonRedondo(glifo: "caret-left", etiqueta: "Volver", peso: .negrita, lado: 44, accion: alVolver)
-                } else {
-                    Color.clear.frame(width: 44, height: 44)
+        let rotulo: Text = Text(titulo)
+            .font(Font.custom(V4Fuente.anchoSemibold, size: 22, relativeTo: .title3))
+        Group {
+            if Adaptable.esLetraGrande(tamanoDeLetra) {
+                // Letra grande (maqueta 9b): volver, el título en lo que sobra y la cuenta atrás, sin encimarse.
+                HStack(spacing: V4Espacio.s2) {
+                    atras
+                    rotulo
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityAddTraits(.isHeader)
+                    relojVisible
                 }
-                Spacer(minLength: V4Espacio.s2)
-                relojVisible
+            } else {
+                ZStack {
+                    rotulo
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: V4Espacio.s2) {
+                        atras
+                        Spacer(minLength: V4Espacio.s2)
+                        relojVisible
+                    }
+                }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(.horizontal, V4Espacio.margen - 4)
         .padding(.vertical, V4Espacio.s2)
         .frame(maxWidth: .infinity)
         .background(c.bg)
+    }
+
+    @ViewBuilder
+    private var atras: some View {
+        if let alVolver {
+            V4BotonRedondo(glifo: "caret-left", etiqueta: "Volver", peso: .negrita, lado: 44, accion: alVolver)
+        } else {
+            Color.clear.frame(width: 44, height: 44)
+        }
     }
 
     @ViewBuilder
@@ -241,6 +265,7 @@ struct V4PagoAviso: View {
 struct V4PagoEvento: View {
     @Environment(\.piel) private var piel
     @Environment(\.displayScale) private var escala
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let modelo: CheckoutModelo
 
     var body: some View {
@@ -260,20 +285,20 @@ struct V4PagoEvento: View {
                     Text(evento.title)
                         .v4(.seccion)
                         .foregroundStyle(c.tx)
-                        .lineLimit(2)
+                        .lineLimit(letraGrande ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(linea)
                         .font(V4Rol.meta.font)
                         .foregroundStyle(c.tx2)
-                        .lineLimit(2)
+                        .lineLimit(letraGrande ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                     V4PagoEtiquetaDeZona(nombre: modelo.apartado.oferta.name)
                     if let lugares = modelo.apartado.detalleLugares {
                         Text(lugares)
                             .font(V4Rol.meta.font)
                             .foregroundStyle(c.tx2)
-                            .lineLimit(2)
+                            .lineLimit(letraGrande ? nil : 2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -282,6 +307,8 @@ struct V4PagoEvento: View {
         }
         .environment(\.v4Tinte, V4Tinte(evento: evento, oscuro: c.oscuro))
     }
+
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoDeLetra) }
 
 }
 
@@ -312,6 +339,7 @@ struct V4PagoEtiquetaDeZona: View {
 @MainActor
 struct V4PagoComprador: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Bindable var modelo: CheckoutModelo
     @State private var editando = false
 
@@ -328,8 +356,9 @@ struct V4PagoComprador: View {
     private var resumen: some View {
         let c: V4Colores = piel.v4
         let iniciales: String = V4PagoLogica.iniciales(nombre: modelo.nombre, correo: modelo.correo)
+        let grande: Bool = Adaptable.esLetraGrande(tamanoDeLetra)
         return V4Tarjeta(relleno: V4Espacio.s3) {
-            HStack(spacing: V4Espacio.s4) {
+            HStack(alignment: grande ? .top : .center, spacing: V4Espacio.s4) {
                 ZStack {
                     Circle().fill(c.ink)
                     if iniciales.isEmpty {
@@ -346,26 +375,45 @@ struct V4PagoComprador: View {
                     Text(modelo.nombre)
                         .font(V4Rol.fuerte.font)
                         .foregroundStyle(c.tx)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .lineLimit(grande ? nil : 1)
+                        .minimumScaleFactor(grande ? 1 : 0.8)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(modelo.correo)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .lineLimit(grande ? nil : 1)
+                        .minimumScaleFactor(grande ? 1 : 0.8)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if grande {
+                        // Letra grande (maqueta 9b): «Cambiar» en letras, debajo de los datos, en lugar del lápiz.
+                        Button {
+                            editando = true
+                        } label: {
+                            Text("Cambiar")
+                                .font(V4Rol.fuerte.font)
+                                .foregroundStyle(c.info)
+                                .frame(minHeight: V4Espacio.toque, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(V4EstiloPulsado())
+                        .accessibilityLabel("Cambiar mis datos")
+                        .accessibilityIdentifier("checkout.cambiar-datos")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
-                    editando = true
-                } label: {
-                    V4Glifo("pencil-simple", .regular, tam: 24)
-                        .foregroundStyle(c.tx2)
-                        .frame(width: V4Espacio.toqueMinimo, height: V4Espacio.toqueMinimo)
-                        .contentShape(Rectangle())
+                if !grande {
+                    Button {
+                        editando = true
+                    } label: {
+                        V4Glifo("pencil-simple", .regular, tam: 24)
+                            .foregroundStyle(c.tx2)
+                            .frame(width: V4Espacio.toqueMinimo, height: V4Espacio.toqueMinimo)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(V4EstiloPulsado())
+                    .accessibilityLabel("Cambiar mis datos")
+                    .accessibilityIdentifier("checkout.cambiar-datos")
                 }
-                .buttonStyle(V4EstiloPulsado())
-                .accessibilityLabel("Cambiar mis datos")
-                .accessibilityIdentifier("checkout.cambiar-datos")
             }
         }
         .disabled(modelo.vencido)
@@ -485,6 +533,7 @@ struct V4PagoTipos: View {
 @MainActor
 struct V4PagoTipoFila: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let modelo: CheckoutModelo
     let opcion: OpcionTipo
 
@@ -493,7 +542,22 @@ struct V4PagoTipoFila: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        HStack(spacing: V4Espacio.s3) {
+        // Con letra grande el − y el + bajan debajo del nombre y del precio: nada se corta ni se encima.
+        if Adaptable.esLetraGrande(tamanoDeLetra) {
+            VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                datos(c)
+                pasos(c)
+            }
+        } else {
+            HStack(spacing: V4Espacio.s3) {
+                datos(c)
+                pasos(c)
+            }
+        }
+    }
+
+    private func datos(_ c: V4Colores) -> some View {
+        Group {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: V4Espacio.s2) {
                     Text(opcion.tipo.name)
@@ -518,17 +582,20 @@ struct V4PagoTipoFila: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: V4Espacio.s2) {
-                paso(glifo: "minus", etiqueta: "Quitar un boleto \(opcion.tipo.name)", apagado: cantidad <= 0) {
-                    modelo.cambiarTipo(opcion.tipo, delta: -1)
-                }
-                Text("\(cantidad)")
-                    .font(V4Rol.cifraS.font)
-                    .foregroundStyle(c.tx)
-                    .frame(minWidth: 24)
-                paso(glifo: "plus", etiqueta: "Agregar un boleto \(opcion.tipo.name)", apagado: cantidad >= tope) {
-                    modelo.cambiarTipo(opcion.tipo, delta: 1)
-                }
+        }
+    }
+
+    private func pasos(_ c: V4Colores) -> some View {
+        HStack(spacing: V4Espacio.s2) {
+            paso(glifo: "minus", etiqueta: "Quitar un boleto \(opcion.tipo.name)", apagado: cantidad <= 0) {
+                modelo.cambiarTipo(opcion.tipo, delta: -1)
+            }
+            Text("\(cantidad)")
+                .font(V4Rol.cifraS.font)
+                .foregroundStyle(c.tx)
+                .frame(minWidth: 24)
+            paso(glifo: "plus", etiqueta: "Agregar un boleto \(opcion.tipo.name)", apagado: cantidad >= tope) {
+                modelo.cambiarTipo(opcion.tipo, delta: 1)
             }
         }
     }
@@ -557,6 +624,7 @@ struct V4PagoTipoFila: View {
 @MainActor
 struct V4PagoMetodos: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Bindable var modelo: CheckoutModelo
 
     var body: some View {
@@ -586,6 +654,17 @@ struct V4PagoMetodos: View {
         }
     }
 
+    private func plano(_ plan: Int, total: Double?) -> some View {
+        V4PagoPlan(
+            meses: plan,
+            cuota: total.map { (t: Double) -> Double in V4PagoLogica.cuota(total: t, meses: plan) },
+            activo: modelo.mensualidades == plan
+        ) {
+            Haptica.toque(.light)
+            modelo.mensualidades = plan
+        }
+    }
+
     private var meses: some View {
         let c: V4Colores = piel.v4
         let planes: [Int] = V4PagoLogica.planes(modelo.apartado.config.plans)
@@ -596,21 +675,28 @@ struct V4PagoMetodos: View {
                 .foregroundStyle(c.tx2)
                 .padding(.horizontal, V4Espacio.s4)
                 .padding(.top, V4Espacio.s3)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: V4Espacio.s2) {
+            if Adaptable.esLetraGrande(tamanoDeLetra) {
+                // Letra grande (maqueta 9b): los planes en dos columnas, sin deslizar de lado.
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: V4Espacio.s2), GridItem(.flexible(), spacing: V4Espacio.s2)],
+                    spacing: V4Espacio.s2
+                ) {
                     ForEach(planes, id: \.self) { (plan: Int) in
-                        V4PagoPlan(
-                            meses: plan,
-                            cuota: total.map { (t: Double) -> Double in V4PagoLogica.cuota(total: t, meses: plan) },
-                            activo: modelo.mensualidades == plan
-                        ) {
-                            Haptica.toque(.light)
-                            modelo.mensualidades = plan
-                        }
+                        plano(plan, total: total)
                     }
                 }
                 .padding(.horizontal, V4Espacio.s4)
                 .padding(.vertical, 2)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: V4Espacio.s2) {
+                        ForEach(planes, id: \.self) { (plan: Int) in
+                            plano(plan, total: total)
+                        }
+                    }
+                    .padding(.horizontal, V4Espacio.s4)
+                    .padding(.vertical, 2)
+                }
             }
             Text("Si el banco no los ofrece en este comercio, se cobra de contado.")
                 .font(V4Rol.meta.font)
@@ -687,6 +773,7 @@ struct V4PagoMetodoFila: View {
 /// Un plan de meses sin intereses: «3 meses» y lo que se paga cada mes. El elegido lleva el filo de la tinta.
 struct V4PagoPlan: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let meses: Int
     let cuota: Double?
     let activo: Bool
@@ -708,7 +795,8 @@ struct V4PagoPlan: View {
                 }
             }
             .padding(.horizontal, V4Espacio.s4)
-            .frame(minWidth: 96, minHeight: 58)
+            .padding(.vertical, V4Espacio.s2)
+            .frame(minWidth: 96, maxWidth: Adaptable.esLetraGrande(tamanoDeLetra) ? .infinity : nil, minHeight: 58, alignment: .leading)
             .background(forma.fill(activo ? c.card : c.bg2))
             .overlay(forma.strokeBorder(activo ? c.ink : Color.clear, lineWidth: 2))
             .contentShape(forma)
@@ -727,16 +815,22 @@ struct V4PagoPlan: View {
 @MainActor
 struct V4PagoTotales: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Environment(SessionStore.self) private var sesion
     let modelo: CheckoutModelo
 
     var body: some View {
         let c: V4Colores = piel.v4
+        // Letra grande (maqueta 9b): «Total a pagar» arriba y la cifra debajo, sin comprimirla.
+        let grande: Bool = Adaptable.esLetraGrande(tamanoDeLetra)
+        let disposicion: AnyLayout = grande
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: V4Espacio.s1))
+            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: V4Espacio.s3))
         V4Tarjeta {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
                 desglose
                 Rectangle().fill(c.line).frame(height: 1)
-                HStack(alignment: .lastTextBaseline, spacing: V4Espacio.s3) {
+                disposicion {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Total a pagar")
                             .font(V4Rol.fuerte.font)
@@ -745,7 +839,7 @@ struct V4PagoTotales: View {
                             .font(V4Rol.meta.font)
                             .foregroundStyle(c.tx2)
                     }
-                    Spacer(minLength: V4Espacio.s2)
+                    if !grande { Spacer(minLength: V4Espacio.s2) }
                     cifra
                 }
                 .accessibilityElement(children: .combine)
@@ -774,6 +868,8 @@ struct V4PagoTotales: View {
                         Text(linea.valor)
                             .font(Font.custom(V4Fuente.medium, size: 16, relativeTo: .body).monospacedDigit())
                             .foregroundStyle(linea.tono == .descuento ? c.ok : c.tx)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .accessibilityElement(children: .combine)
                 }

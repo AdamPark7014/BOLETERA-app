@@ -16,6 +16,7 @@ struct V4CreditoDeArte: Equatable {
 struct V4InicioBoleto: View {
     @Environment(\.piel) private var piel
     @Environment(\.displayScale) private var escala
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Environment(\.medidasComprador) private var medidas
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @Environment(\.openURL) private var abrirURL
@@ -90,10 +91,11 @@ struct V4InicioBoleto: View {
         switch modo {
         case .foto:
             let variante: String = ficha.artwork.flatMap { (a: EventoArte) -> String? in V4InicioBoletoLogica.varianteDeFoto(a) } ?? "poster"
-            return V4Imagen.fuente(ficha, variante: variante, ancho: 252, escala: escala)
+            // Con letra grande la foto pasa a banda de lado a lado (maqueta 9a): se pide al ancho de la tarjeta.
+            return V4Imagen.fuente(ficha, variante: variante, ancho: Adaptable.esLetraGrande(tamanoDeLetra) ? ancho : 252, escala: escala)
         case .cartel:
             let variante: String = ficha.artwork.flatMap { (a: EventoArte) -> String? in V4InicioBoletoLogica.varianteDeCartel(a) } ?? "poster"
-            return V4Imagen.fuente(ficha, variante: variante, ancho: 92, escala: escala)
+            return V4Imagen.fuente(ficha, variante: variante, ancho: Adaptable.esLetraGrande(tamanoDeLetra) ? ancho : 92, escala: escala)
         case .banda:
             let variante: String = ["web", "banner", "tablet"].first(where: { (v: String) -> Bool in ficha.artwork?.archivo(v) != nil }) ?? "web"
             return V4Imagen.fuente(ficha, variante: variante, ancho: ancho, escala: escala)
@@ -164,8 +166,20 @@ struct V4TarjetaConBoleto: View {
     let slug: String?
     let alAbrirQR: () -> Void
 
-    /// Con letra de accesibilidad la foto sobraría (el texto ya ocupa casi todo el ancho): la portada pasa a texto con el tile y listo.
-    private var modoEfectivo: V4PortadaModo { tamanoDeLetra.isAccessibilitySize ? .sinImagen : modo }
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoDeLetra) }
+
+    /// Con letra grande (maqueta 9a) el texto ya no cabe junto a la foto: la foto o el cartel pasan a una banda de lado a lado arriba y
+    /// el título baja debajo. Sin imagen sigue el tile de la categoría.
+    private var modoEfectivo: V4PortadaModo {
+        guard letraGrande else { return modo }
+        switch modo {
+        case .foto, .cartel: return .banda
+        case .banda, .sinImagen: return modo
+        }
+    }
+
+    /// La banda lleva una foto o cartel vertical recortado por su punto focal (y no la foto horizontal que ya es banda).
+    private var bandaDeFotoVertical: Bool { modo == .foto || modo == .cartel }
 
     private var enCurso: Bool {
         if case .enCurso = cuenta { return true }
@@ -174,6 +188,9 @@ struct V4TarjetaConBoleto: View {
 
     /// Hoy y en curso: «Abrir QR» ocupa todo el ancho, así que el pie baja a dos renglones y la cabeza cede un poco de alto.
     private var pieAnchoCompleto: Bool { esHoy || enCurso }
+
+    /// El pie en columna: el resumen arriba y «Abrir QR» a todo el ancho (hoy, en curso o con letra grande).
+    private var pieEnColumna: Bool { pieAnchoCompleto || letraGrande }
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -288,22 +305,35 @@ struct V4TarjetaConBoleto: View {
             .padding(.top, V4Espacio.s5)
             .padding(.bottom, V4Espacio.s3)
         case .banda:
-            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            VStack(alignment: .leading, spacing: bandaDeFotoVertical ? 0 : V4Espacio.s3) {
                 V4Arte(fuente, glifo: glifo)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 128)
+                    .frame(height: bandaDeFotoVertical ? alturaDeLaBandaVertical : 128)
                     .clipped()
                     .overlay(alignment: .bottom) {
-                        LinearGradient(colors: [tinte.evDeepAlto.opacity(0), tinte.evDeepAlto.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: 48)
+                        // La foto vertical se funde con el azul de la tarjeta: el título cae sobre el color y nunca sobre la cara.
+                        LinearGradient(
+                            colors: [tinte.evDeepAlto.opacity(0), tinte.evDeepAlto.opacity(bandaDeFotoVertical ? 1 : 0.55)],
+                            startPoint: .top, endPoint: .bottom)
+                            .frame(height: bandaDeFotoVertical ? 110 : 48)
                     }
                     .overlay(alignment: .topLeading) {
-                        encabezadoDeEtiqueta
-                            .padding(.horizontal, V4Espacio.s5)
-                            .padding(.top, V4Espacio.s4)
+                        if !bandaDeFotoVertical {
+                            encabezadoDeEtiqueta
+                                .padding(.horizontal, V4Espacio.s5)
+                                .padding(.top, V4Espacio.s4)
+                        }
                     }
-                bloqueDeTexto(columna: ancho - 2 * V4Espacio.s5, conSobretitulo: false)
+                    .overlay(alignment: .bottomTrailing) {
+                        if let credito {
+                            lineaDeCredito(credito)
+                                .padding(.trailing, V4Espacio.s3)
+                                .padding(.bottom, V4Espacio.s1)
+                        }
+                    }
+                bloqueDeTexto(columna: ancho - 2 * V4Espacio.s5, conSobretitulo: bandaDeFotoVertical)
                     .padding(.horizontal, V4Espacio.s5)
+                    .padding(.top, bandaDeFotoVertical ? -V4Espacio.s4 : 0)
             }
             .padding(.bottom, V4Espacio.s3)
         case .sinImagen:
@@ -321,6 +351,9 @@ struct V4TarjetaConBoleto: View {
         }
     }
 
+    /// Alto de la banda cuando lleva una foto vertical (letra grande): el rostro cabe y el recorte sigue el punto focal.
+    private var alturaDeLaBandaVertical: CGFloat { min(300, max(200, (ancho * 0.78).rounded())) }
+
     /// El texto ocupa el 55 % de la izquierda (menos el margen); la foto, el resto.
     private var columnaDeFoto: CGFloat { (ancho * 0.55 - V4Espacio.s5).rounded() }
 
@@ -332,7 +365,7 @@ struct V4TarjetaConBoleto: View {
             Text(sobretitulo)
                 .font(V4Rol.etiqueta.font)
                 .foregroundStyle(V4Oro.c300)
-                .lineLimit(1)
+                .lineLimit(letraGrande ? 2 : 1)
         }
     }
 
@@ -343,8 +376,9 @@ struct V4TarjetaConBoleto: View {
         let tam: CGFloat = V4InicioBoletoLogica.tamanoDelTitulo(partes.principal, columna: columna - 8)
         let lineas: Int = min(3, V4InicioBoletoLogica.renglones(partes.principal, tam: tam, columna: columna))
         let lineasDelRecinto: Int = (funcion.recinto ?? "").count > 22 ? 2 : 1
-        let sinSubtitulo: Bool = pieAnchoCompleto
-            || V4InicioBoletoLogica.ocultarSubtitulo(renglonesDelTitulo: lineas, renglonesDelRecinto: lineasDelRecinto)
+        // Con letra grande la tarjeta crece hacia abajo: el subtítulo se queda.
+        let sinSubtitulo: Bool = !letraGrande && (pieAnchoCompleto
+            || V4InicioBoletoLogica.ocultarSubtitulo(renglonesDelTitulo: lineas, renglonesDelRecinto: lineasDelRecinto))
         return VStack(alignment: .leading, spacing: 0) {
             if conSobretitulo {
                 encabezadoDeEtiqueta
@@ -363,7 +397,7 @@ struct V4TarjetaConBoleto: View {
                 Text(sub)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(Color.white.opacity(0.72))
-                    .lineLimit(1)
+                    .lineLimit(letraGrande ? 2 : 1)
                     .padding(.top, V4Espacio.s2)
             }
             fila(glifo: "calendar-dots", texto: fecha, fuerte: true)
@@ -382,8 +416,8 @@ struct V4TarjetaConBoleto: View {
             Text(texto)
                 .font(fuerte ? V4Rol.fuerte.font : V4Rol.cuerpo.font)
                 .foregroundStyle(Color.white.opacity(fuerte ? 1 : 0.85))
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
+                .lineLimit(letraGrande ? 3 : 2)
+                .minimumScaleFactor(letraGrande ? 1 : 0.85)
         }
     }
 
@@ -454,9 +488,10 @@ struct V4TarjetaConBoleto: View {
 
     @ViewBuilder
     private var pie: some View {
-        if pieAnchoCompleto {
+        if pieEnColumna {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                resumenDelPie(unRenglon: true)
+                // Letra grande: «2 boletos» y el lugar en dos renglones; hoy o en curso, en uno solo.
+                resumenDelPie(unRenglon: !letraGrande)
                 botonQR(ancho: true)
             }
         } else {
@@ -480,13 +515,14 @@ struct V4TarjetaConBoleto: View {
                 Text(Formato.boletos(funcion.boletos))
                     .font(Font.custom(V4Fuente.anchoSemibold, size: 18, relativeTo: .headline))
                     .foregroundStyle(Color.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(letraGrande ? nil : 1)
+                    .minimumScaleFactor(letraGrande ? 1 : 0.8)
                 if !funcion.detalleDelPie.isEmpty {
                     Text(funcion.detalleDelPie)
                         .font(V4Rol.etiqueta.font)
                         .foregroundStyle(Color.white.opacity(0.72))
-                        .lineLimit(2)
+                        .lineLimit(letraGrande ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -573,6 +609,7 @@ struct V4OtroEventoDelDia: View {
 /// «Transferir»; sin lugar al que llevar, no sale «Cómo llegar».
 struct V4AccesosDelBoleto: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let accesos: [V4Acceso]
     let urlDelMapa: URL?
     let alMisBoletos: () -> Void
@@ -580,32 +617,66 @@ struct V4AccesosDelBoleto: View {
     let alCalendario: () -> Void
     let alTransferir: () -> Void
 
+    /// Letra grande (maqueta 9a): 2 × 2 con el ícono a la izquierda y, con letra enorme (2×), una sola columna.
+    private var columnas: Int {
+        let escala: CGFloat = Adaptable.escalaDeLetra(tamanoDeLetra)
+        if escala >= 1.8 { return 1 }
+        return Adaptable.esLetraGrande(tamanoDeLetra) ? 2 : accesos.count
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: V4Espacio.s2) {
-            ForEach(accesos, id: \.self) { (acceso: V4Acceso) in
-                boton(acceso)
+        Group {
+            if Adaptable.esLetraGrande(tamanoDeLetra) {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: V4Espacio.s2, alignment: .leading), count: columnas),
+                    alignment: .leading, spacing: V4Espacio.s3
+                ) {
+                    ForEach(accesos, id: \.self) { (acceso: V4Acceso) in
+                        boton(acceso, enFila: true)
+                    }
+                }
+            } else {
+                HStack(alignment: .top, spacing: V4Espacio.s2) {
+                    ForEach(accesos, id: \.self) { (acceso: V4Acceso) in
+                        boton(acceso, enFila: false)
+                    }
+                }
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
-    private func boton(_ acceso: V4Acceso) -> some View {
+    private func boton(_ acceso: V4Acceso, enFila: Bool) -> some View {
         let c: V4Colores = piel.v4
         let datos: (titulo: String, glifo: String, id: String, accion: () -> Void) = datosDe(acceso)
         return Button {
             Haptica.toque(.light)
             datos.accion()
         } label: {
-            VStack(spacing: V4Espacio.s2) {
-                tile(acceso, glifo: datos.glifo)
-                Text(datos.titulo)
-                    .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(c.tx)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+            Group {
+                if enFila {
+                    HStack(spacing: V4Espacio.s3) {
+                        tile(acceso, glifo: datos.glifo)
+                        Text(datos.titulo)
+                            .font(V4Rol.fuerte.font)
+                            .foregroundStyle(c.tx)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } else {
+                    VStack(spacing: V4Espacio.s2) {
+                        tile(acceso, glifo: datos.glifo)
+                        Text(datos.titulo)
+                            .font(V4Rol.etiqueta.font)
+                            .foregroundStyle(c.tx)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: V4Espacio.toque)
+            .frame(maxWidth: .infinity, minHeight: V4Espacio.toque, alignment: enFila ? .leading : .center)
             .contentShape(Rectangle())
         }
         .buttonStyle(V4EstiloPulsado(hundimiento: 0.95))
