@@ -2,7 +2,7 @@
   {
     "id": "a_atorados",
     "nombre": "Pagos atorados",
-    "uso": "",
+    "uso": "Alerta: pagos atorados",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_a_atorados.imageset",
       "android": "v5_mod_a_atorados",
@@ -12,7 +12,7 @@
   {
     "id": "a_contracargos",
     "nombre": "Contracargos abiertos",
-    "uso": "",
+    "uso": "Alerta: contracargos abiertos",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_a_contracargos.imageset",
       "android": "v5_mod_a_contracargos",
@@ -22,7 +22,7 @@
   {
     "id": "a_reembolsos",
     "nombre": "Reembolsos por revisar",
-    "uso": "",
+    "uso": "Alerta: reembolsos por atender",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_a_reembolsos.imageset",
       "android": "v5_mod_a_reembolsos",
@@ -32,7 +32,7 @@
   {
     "id": "a_sinboletos",
     "nombre": "Pagadas sin boletos",
-    "uso": "",
+    "uso": "Alerta: pedidos pagados sin boletos",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_a_sinboletos.imageset",
       "android": "v5_mod_a_sinboletos",
@@ -52,7 +52,7 @@
   {
     "id": "buscar",
     "nombre": "Buscar",
-    "uso": "",
+    "uso": "Buscar en taquilla y panel",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_buscar.imageset",
       "android": "v5_mod_buscar",
@@ -62,7 +62,7 @@
   {
     "id": "calendario",
     "nombre": "Calendario",
-    "uso": "",
+    "uso": "Calendario y fechas del panel",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_calendario.imageset",
       "android": "v5_mod_calendario",
@@ -72,7 +72,7 @@
   {
     "id": "compradores",
     "nombre": "Compradores",
-    "uso": "",
+    "uso": "Compradores y clientes",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_compradores.imageset",
       "android": "v5_mod_compradores",
@@ -82,7 +82,7 @@
   {
     "id": "cortesia",
     "nombre": "Cortesía",
-    "uso": "",
+    "uso": "Cortesías en taquilla",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_cortesia.imageset",
       "android": "v5_mod_cortesia",
@@ -92,7 +92,7 @@
   {
     "id": "crear",
     "nombre": "Crear evento",
-    "uso": "",
+    "uso": "Crear evento y acción principal de crear; firma de la marca",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_crear.imageset",
       "android": "v5_mod_crear",
@@ -102,7 +102,7 @@
   {
     "id": "cupones",
     "nombre": "Cupones",
-    "uso": "",
+    "uso": "Cupones, descuentos y promoción",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_cupones.imageset",
       "android": "v5_mod_cupones",
@@ -122,7 +122,7 @@
   {
     "id": "equipo",
     "nombre": "Equipo",
-    "uso": "",
+    "uso": "Equipo, usuarios y roles",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_equipo.imageset",
       "android": "v5_mod_equipo",
@@ -142,7 +142,7 @@
   {
     "id": "eventos",
     "nombre": "Eventos",
-    "uso": "",
+    "uso": "Eventos del panel (menú, inventario, atrasados)",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_eventos.imageset",
       "android": "v5_mod_eventos",
@@ -152,7 +152,7 @@
   {
     "id": "inicio",
     "nombre": "Inicio",
-    "uso": "",
+    "uso": "Inicio del panel, de la taquilla y de las apps de gestión; firma de la marca (negro con filo dorado)",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_inicio.imageset",
       "android": "v5_mod_inicio",
@@ -162,7 +162,7 @@
   {
     "id": "liquidaciones",
     "nombre": "Liquidaciones",
-    "uso": "",
+    "uso": "Liquidaciones y contabilidad del panel",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_liquidaciones.imageset",
       "android": "v5_mod_liquidaciones",
@@ -172,7 +172,7 @@
   {
     "id": "mas",
     "nombre": "Más",
-    "uso": "",
+    "uso": "Más opciones, ajustes y soporte de la taquilla",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_mas.imageset",
       "android": "v5_mod_mas",
@@ -222,7 +222,7 @@
   {
     "id": "recintos",
     "nombre": "Recintos y planos",
-    "uso": "",
+    "uso": "Recintos y planos del panel",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_recintos.imageset",
       "android": "v5_mod_recintos",
@@ -232,7 +232,7 @@
   {
     "id": "reembolsos",
     "nombre": "Reembolsos",
-    "uso": "",
+    "uso": "Reembolsos (menú del panel y de la taquilla)",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_reembolsos.imageset",
       "android": "v5_mod_reembolsos",
@@ -272,7 +272,7 @@
   {
     "id": "vender",
     "nombre": "Vender",
-    "uso": "",
+    "uso": "Vender en taquilla y punto de venta; firma de la marca",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_vender.imageset",
       "android": "v5_mod_vender",

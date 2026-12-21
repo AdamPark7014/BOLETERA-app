@@ -1,5 +1,15 @@
 [
   {
+    "id": "abonos",
+    "nombre": "Abonos",
+    "uso": "Abonos y paquetes",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_abonos.imageset",
+      "android": "v5_mod_abonos",
+      "web": "iconos-v5/abonos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "agregar_calendario",
     "nombre": "Agregar al calendario",
     "uso": "Acceso «Agregar al calendario» de Inicio con boleto",
@@ -10,6 +20,16 @@
     }
   },
   {
+    "id": "apariencia",
+    "nombre": "Apariencia",
+    "uso": "Apariencia: claro y oscuro",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_apariencia.imageset",
+      "android": "v5_mod_apariencia",
+      "web": "iconos-v5/apariencia-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "arte",
     "nombre": "Arte",
     "uso": "Categoría Arte",
@@ -17,6 +37,16 @@
       "ios": "IconosV4Modulos/v4_mod_arte.imageset",
       "android": "v5_mod_arte",
       "web": "iconos-v5/arte-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "ayuda",
+    "nombre": "Ayuda",
+    "uso": "Ayuda y preguntas frecuentes",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_ayuda.imageset",
+      "android": "v5_mod_ayuda",
+      "web": "iconos-v5/ayuda-{claro|oscuro}-{64|128|192}.webp"
     }
   },
   {
@@ -32,7 +62,7 @@
   {
     "id": "calendario",
     "nombre": "Calendario",
-    "uso": "",
+    "uso": "Calendario y fechas del panel",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_calendario.imageset",
       "android": "v5_mod_calendario",
@@ -57,6 +87,16 @@
       "ios": "IconosV4Modulos/v4_mod_como_llegar.imageset",
       "android": "v5_mod_como_llegar",
       "web": "iconos-v5/como_llegar-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "compras",
+    "nombre": "Mis compras",
+    "uso": "Mis compras (perfil del comprador)",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_compras.imageset",
+      "android": "v5_mod_compras",
+      "web": "iconos-v5/compras-{claro|oscuro}-{64|128|192}.webp"
     }
   },
   {
@@ -100,9 +140,19 @@
     }
   },
   {
+    "id": "guardados",
+    "nombre": "Guardados",
+    "uso": "Guardados y favoritos",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_guardados.imageset",
+      "android": "v5_mod_guardados",
+      "web": "iconos-v5/guardados-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "mas",
     "nombre": "Más",
-    "uso": "",
+    "uso": "Más opciones, ajustes y soporte de la taquilla",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_mas.imageset",
       "android": "v5_mod_mas",
@@ -140,6 +190,56 @@
     }
   },
   {
+    "id": "recordatorios",
+    "nombre": "Recordatorios",
+    "uso": "Recordatorios y notificaciones",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_recordatorios.imageset",
+      "android": "v5_mod_recordatorios",
+      "web": "iconos-v5/recordatorios-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "reventa",
+    "nombre": "Reventa",
+    "uso": "Reventa de boletos",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_reventa.imageset",
+      "android": "v5_mod_reventa",
+      "web": "iconos-v5/reventa-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "seguridad",
+    "nombre": "Datos y seguridad",
+    "uso": "Seguridad y acceso de la cuenta",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_seguridad.imageset",
+      "android": "v5_mod_seguridad",
+      "web": "iconos-v5/seguridad-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "siguiendo",
+    "nombre": "Siguiendo",
+    "uso": "Siguiendo: artistas y recintos",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_siguiendo.imageset",
+      "android": "v5_mod_siguiendo",
+      "web": "iconos-v5/siguiendo-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "soporte",
+    "nombre": "Soporte",
+    "uso": "Soporte y contacto",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_soporte.imageset",
+      "android": "v5_mod_soporte",
+      "web": "iconos-v5/soporte-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "spei",
     "nombre": "SPEI",
     "uso": "Método de pago: transferencia SPEI",
@@ -172,7 +272,7 @@
   {
     "id": "transferencias",
     "nombre": "Transferir",
-    "uso": "Acceso «Transferir» de Inicio con boleto y Transferencias del perfil",
+    "uso": "Método de pago «Transferencia» y flujo de transferir boletos",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_transferencias.imageset",
       "android": "v5_mod_transferencias",

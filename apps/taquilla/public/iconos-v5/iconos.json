@@ -12,7 +12,7 @@
   {
     "id": "buscar",
     "nombre": "Buscar",
-    "uso": "",
+    "uso": "Buscar en taquilla y panel",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_buscar.imageset",
       "android": "v5_mod_buscar",
@@ -32,7 +32,7 @@
   {
     "id": "cortesia",
     "nombre": "Cortesía",
-    "uso": "",
+    "uso": "Cortesías en taquilla",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_cortesia.imageset",
       "android": "v5_mod_cortesia",
@@ -72,7 +72,7 @@
   {
     "id": "inicio",
     "nombre": "Inicio",
-    "uso": "",
+    "uso": "Inicio del panel, de la taquilla y de las apps de gestión; firma de la marca (negro con filo dorado)",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_inicio.imageset",
       "android": "v5_mod_inicio",
@@ -82,7 +82,7 @@
   {
     "id": "mas",
     "nombre": "Más",
-    "uso": "",
+    "uso": "Más opciones, ajustes y soporte de la taquilla",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_mas.imageset",
       "android": "v5_mod_mas",
@@ -112,7 +112,7 @@
   {
     "id": "reembolsos",
     "nombre": "Reembolsos",
-    "uso": "",
+    "uso": "Reembolsos (menú del panel y de la taquilla)",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_reembolsos.imageset",
       "android": "v5_mod_reembolsos",
@@ -132,7 +132,7 @@
   {
     "id": "vender",
     "nombre": "Vender",
-    "uso": "",
+    "uso": "Vender en taquilla y punto de venta; firma de la marca",
     "archivos": {
       "ios": "IconosV4Modulos/v4_mod_vender.imageset",
       "android": "v5_mod_vender",
