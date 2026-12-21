@@ -74,10 +74,11 @@ import mx.boletera.mobile.ui.comun.HojaBT
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.ventana
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 /** Las pantallas del editor de un recinto. La navegación vive aquí: cada una vuelve a «Mapa» con el botón atrás del sistema. */
 internal enum class Sub { Mapa, Chat, Crear, Plantilla, Describir, Plano, Flujo, Bloquear }
@@ -129,11 +130,11 @@ fun EditorMapa(
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         when (val c = vm.carga) {
             is Carga.Cargando -> {
-                TopBarBT(vm.nombre, onAtras = onAtras)
+                V4BarraAdmin(vm.nombre, onAtras = onAtras)
                 CargandoRec("Descargando el mapa del recinto…", c.leidos, c.total, Modifier.padding(top = Esp.XL))
             }
             is Carga.Fallo -> {
-                TopBarBT(vm.nombre, onAtras = onAtras)
+                V4BarraAdmin(vm.nombre, onAtras = onAtras)
                 ErrorRec(c.falla, alReintentar = vm::cargar, alSalirDeSesion = onSesionVencida)
             }
             is Carga.Listo -> when {
@@ -210,7 +211,7 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
         append(lugares(mapa.capacidad))
     }
     val barra: @Composable () -> Unit = {
-        TopBarBT(
+        V4BarraAdmin(
             titulo = vm.nombre, subtitulo = resumen, onAtras = onAtras,
             acciones = {
                 // El 3D estaba en Más › «Ver en 3D» (cinco toques desde la lista): un botón a la vista, con el mapa tal como se ve.
@@ -270,7 +271,7 @@ private fun PanelInferior(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit) {
     val piel = LocalPiel.current
     val v = ventana()
     val ocupado = vm.ocupado != null
-    Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
         vm.falla?.let { f ->
             AvisoLinea(f.mensaje, peligro = true)
         }
@@ -382,7 +383,7 @@ private fun HojaAjustesZona(vm: EditorVM, zonaId: String, onCerrar: () -> Unit) 
     val alcance = rememberCoroutineScope()
     val z = vm.mapaVisible.zonas.firstOrNull { it.id == zonaId }
     HojaBT(onCerrar = onCerrar, estado = estado) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
             if (z == null) {
                 Text("Esa zona ya no existe", style = Tipo.Subtitulo, color = piel.tinta)
                 Text("Se quitó o se cambió. Cierra esta hoja y elige otra.", style = Tipo.Secundario, color = piel.tintaSuave)
@@ -439,7 +440,7 @@ private fun HojaNombreZona(actual: String, onGuardar: (String) -> Unit, onCerrar
     var nombre by remember { mutableStateOf(actual) }
     var error by remember { mutableStateOf<String?>(null) }
     HojaBT(onCerrar = onCerrar, estado = estado) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
             Text("Nombre de la zona", style = Tipo.Subtitulo, color = LocalPiel.current.tinta)
             CampoBT(
                 nombre, { nombre = it.take(60); error = null }, "Nombre", error = error,
@@ -460,7 +461,7 @@ private fun HojaColorZona(actual: String, onElegir: (String) -> Unit, onCerrar: 
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val alcance = rememberCoroutineScope()
     HojaBT(onCerrar = onCerrar, estado = estado) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
             Text("Color de la zona", style = Tipo.Subtitulo, color = piel.tinta)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                 COLORES_ZONA.forEachIndexed { i, hex ->
@@ -546,7 +547,7 @@ internal fun LineaConIcono(icono: androidx.compose.ui.graphics.vector.ImageVecto
 private fun HojaMas(vm: EditorVM, resumenFlujo: String?, onVer3D: (() -> Unit)?, irA: (Sub) -> Unit, onCerrar: () -> Unit) {
     val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     HojaBT(onCerrar = onCerrar, estado = estado) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
             val filas = buildList {
                 add(DatosFila("Publicación", Ph.CloudCheck, "Borrador, revisión, publicado y archivo", valor = resumenFlujo, onClick = { irA(Sub.Flujo) }))
                 add(DatosFila("Bloquear lugares", Ph.Prohibit, "Aparta butacas de un evento", onClick = { irA(Sub.Bloquear) }))

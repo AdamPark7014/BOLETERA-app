@@ -48,12 +48,13 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
-import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
 import kotlin.math.max
 import kotlin.math.min
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 /** La miniatura del mapa de un recinto: su silueta con los colores de sus zonas. Sin silueta, un ícono tranquilo (no un hueco). */
 @Composable
@@ -137,7 +138,7 @@ fun ListaRecintos(
     val filtrados = remember(todos, vm.consulta) { filtrarRecintos(todos, vm.consulta) }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT(
+        V4BarraAdmin(
             titulo = "Recintos y mapas",
             subtitulo = if (estado is Carga.Listo) "${todos.size} ${if (todos.size == 1) "recinto" else "recintos"}" else null,
             onAtras = onCerrar,
@@ -148,11 +149,11 @@ fun ListaRecintos(
             },
         )
         vm.aviso?.let {
-            AvisoLinea(it, Modifier.padding(horizontal = Esp.Margen).padding(bottom = Esp.S), peligro = true)
+            AvisoLinea(it, Modifier.padding(horizontal = V4Dim.Pad).padding(bottom = Esp.S), peligro = true)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (estado) {
-                is Carga.Cargando -> Column(Modifier.padding(horizontal = Esp.Margen), verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
+                is Carga.Cargando -> Column(Modifier.padding(horizontal = V4Dim.Pad), verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
                     repeat(3) { EsqueletoRec(Modifier.fillMaxWidth().height(104.dp)) }
                     Text("Cargando tus recintos…", style = Tipo.Secundario, color = piel.tintaSuave, modifier = Modifier.padding(top = Esp.S))
                 }
@@ -162,7 +163,7 @@ fun ListaRecintos(
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Esp.Margen, vertical = Esp.S),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = V4Dim.Pad, vertical = Esp.S),
                         verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
                     ) {
                         if (todos.size > 4) item("buscar") {
@@ -182,7 +183,7 @@ fun ListaRecintos(
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.M)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M)) {
             BotonBT("Nuevo recinto", onCrear, icono = Ph.Plus, habilitado = true)
         }
     }

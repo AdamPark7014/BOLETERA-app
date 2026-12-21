@@ -31,7 +31,8 @@ import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.TopBarBT
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 /** «Nuevo recinto»: los mismos datos que iOS y el API (`POST admin/venues`): nombre, dirección, ciudad y estado, y el aforo si se sabe. El mapa se arma después. */
 @Composable
@@ -56,9 +57,9 @@ fun CrearRecinto(vm: RecintosVM, onAtras: () -> Unit, onCreado: (id: String, nom
 
     val palabras = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT("Nuevo recinto", subtitulo = "Después armas su mapa", onAtras = onAtras)
+        V4BarraAdmin("Nuevo recinto", subtitulo = "Después armas su mapa", onAtras = onAtras)
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             CampoBT(nombre, { nombre = it; errores = null }, "Nombre del recinto", error = errores?.nombre, teclado = palabras)
@@ -73,7 +74,7 @@ fun CrearRecinto(vm: RecintosVM, onAtras: () -> Unit, onCreado: (id: String, nom
             )
             vm.falloAlCrear?.let { AvisoLinea(it, peligro = true) }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.M)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M)) {
             BotonBT("Crear recinto", ::enviar, cargando = vm.creando)
         }
     }

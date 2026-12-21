@@ -126,7 +126,7 @@ internal fun V4CurvaDeHoy(t: TableroHoy, modifier: Modifier = Modifier) {
 internal fun V4EjeDeHoras(modifier: Modifier = Modifier) {
     val c = LocalV4.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        listOf("0:00", "6:00", "12:00", "18:00", "24:00").forEach {
+        listOf("00:00", "06:00", "12:00", "18:00", "24:00").forEach {
             Text(it, color = c.tx3, style = V4Letra.Meta.copy(fontFeatureSettings = "tnum"), maxLines = 1)
         }
     }

@@ -138,7 +138,7 @@ class RecintosModeloTest {
     @Test fun `la fecha de una version sale en hora de Mexico`() {
         val f = fechaDeVersion("2026-12-18T20:30:00.000Z")
         assertNotNull(f)
-        assertTrue(f!!.contains("2:30 p. m."))
+        assertTrue(f!!.contains("14:30"))
         assertNull(fechaDeVersion(null))
     }
 

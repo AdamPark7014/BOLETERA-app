@@ -228,12 +228,12 @@ object ReglasFlujo {
     private fun eventosTexto(n: Int): String = if (n == 1) "1 evento" else "$n eventos"
 }
 
-/** «20 dic 2026 · 3:40 p. m.» en hora de México; null si no hay fecha. */
+/** «20 dic 2026 · 15:40» (24 h) en hora de México; null si no hay fecha. */
 fun fechaDeVersion(iso: String?): String? {
     val ms = FormatoEquipo.parseInstante(iso) ?: return null
     val zona = TimeZone.getTimeZone("America/Mexico_City")
     val f = SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("es-MX")).also { it.timeZone = zona }
-    return f.format(ms).replace(".", "") + " · " + Hora12.formato(ms, zona)
+    return f.format(ms).replace(".", "") + " · " + FormatoEquipo.horaMx24(ms)
 }
 
 /* ── Plantillas del motor (from-template) ── */

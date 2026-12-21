@@ -56,9 +56,10 @@ import mx.boletera.mobile.ui.comun.HojaBT
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 private fun lugares(n: Int): String = if (n == 1) "1 lugar" else "${FormatoEquipo.entero(n)} lugares"
 
@@ -75,7 +76,7 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         if (hayCambios) {
-            TopBarBT("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
+            V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
             VacioRec(
                 Ph.Lock, "Primero deja el mapa al día",
                 if (vm.propuesta != null) "Hay una propuesta sin aplicar. Los bloqueos usan los lugares del mapa guardado."
@@ -89,18 +90,18 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
         }
         when (val e = vm.eventos) {
             is Carga.Cargando -> {
-                TopBarBT("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
+                V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
                 CargandoRec("Buscando los eventos de este recinto…", modifier = Modifier.padding(top = Esp.XL))
             }
             is Carga.Fallo -> {
-                TopBarBT("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
+                V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
                 ErrorRec(e.falla, alReintentar = vm::abrirBloqueos, alSalirDeSesion = onSesionVencida)
             }
             is Carga.Listo -> {
                 val elegido = vm.eventoElegido
                 when {
                     e.dato.isEmpty() -> {
-                        TopBarBT("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
+                        V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
                         VacioRec(
                             Ph.Clock, "Sin eventos vigentes",
                             "Los bloqueos se hacen por evento. Cuando este recinto tenga un evento a la venta podrás apartar lugares aquí.",
@@ -117,9 +118,9 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
 @Composable
 private fun ColumnScope.ElegirEvento(eventos: List<EventoDelRecinto>, vm: EditorVM, onAtras: () -> Unit) {
     val piel = LocalPiel.current
-    TopBarBT("¿De qué evento?", subtitulo = vm.nombre, onAtras = onAtras)
+    V4BarraAdmin("¿De qué evento?", subtitulo = vm.nombre, onAtras = onAtras)
     Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen),
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
         verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
     ) {
         Text("Los lugares se bloquean para un solo evento; los demás no se tocan.", style = Tipo.Cuerpo, color = piel.tintaSuave)
@@ -138,7 +139,7 @@ private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar
 
     DisposicionMapa(
         barra = {
-            TopBarBT(
+            V4BarraAdmin(
                 "Bloquear lugares", subtitulo = evento.titulo, onAtras = onAtras,
                 acciones = { if (puedeCambiar) BotonIcono(Ph.Table, "Cambiar de evento", habilitado = !ocupado) { vm.cambiarEvento() } },
             )
@@ -163,7 +164,7 @@ private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar
             }
         },
         panel = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                     ChipOpcion("Bloquear", modo == 0, { modo = 0 }, Modifier.weight(1f))
                     ChipOpcion("Bloqueados (${vm.bloqueos.size})", modo == 1, { modo = 1 }, Modifier.weight(1f))
@@ -279,7 +280,7 @@ private fun HojaMotivo(
     var error by remember { mutableStateOf<String?>(null) }
     HojaBT(onCerrar = onCerrar, estado = estado) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen).padding(bottom = Esp.M),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             Text(titulo, style = Tipo.Subtitulo, color = piel.tinta)

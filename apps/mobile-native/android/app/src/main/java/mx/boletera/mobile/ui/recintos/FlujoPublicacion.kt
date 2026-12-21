@@ -39,9 +39,10 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.tnum
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 private val ORDEN = listOf(EstadoMapa.BORRADOR, EstadoMapa.REVISION, EstadoMapa.PUBLICADO, EstadoMapa.ARCHIVO)
 
@@ -56,7 +57,7 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
     LaunchedEffect(Unit) { if (vm.flujo == null && vm.flujoFalla == null) vm.recargarFlujo() }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT("Publicación", subtitulo = f?.let { ReglasFlujo.resumen(it) } ?: vm.nombre, onAtras = onAtras)
+        V4BarraAdmin("Publicación", subtitulo = f?.let { ReglasFlujo.resumen(it) } ?: vm.nombre, onAtras = onAtras)
         if (f == null) {
             val falla = vm.flujoFalla
             if (falla != null) ErrorRec(falla, alReintentar = vm::recargarFlujo, alSalirDeSesion = onSesionVencida)
@@ -66,7 +67,7 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
         val pasos = ReglasFlujo.pasos(f)
         val ocupado = vm.ocupado != null
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             LineaDeEstados(f.estado)
@@ -79,7 +80,7 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
             Versiones(f, habilitado = !ocupado, onRestaurar = { vm.pendiente = Pendiente.Restaurar(it) })
         }
         if (pasos.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                 pasos.forEachIndexed { i, paso ->
                     BotonBT(
                         ReglasFlujo.textoDelBoton(paso), { vm.pendiente = Pendiente.Paso(paso) },

@@ -63,8 +63,9 @@ import mx.boletera.mobile.ui.comun.GrupoBT
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 /* Las tres maneras de crear el mapa de un recinto: plantilla, descripción (escrita o dictada) y foto o PDF de un plano. */
 
@@ -80,9 +81,9 @@ fun CrearMapaMenu(
 ) {
     val piel = LocalPiel.current
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT(if (reemplaza) "Otro mapa" else "Crear el mapa", subtitulo = nombre, onAtras = onAtras)
+        V4BarraAdmin(if (reemplaza) "Otro mapa" else "Crear el mapa", subtitulo = nombre, onAtras = onAtras)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             Text(
@@ -116,13 +117,13 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
     val plantilla = PlantillaMapa.entries.first { it.clave == elegida }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT("Plantilla", subtitulo = "Un punto de partida real", onAtras = onAtras.takeIf { vm.ocupado == null })
+        V4BarraAdmin("Plantilla", subtitulo = "Un punto de partida real", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
             Ocupado(vm)
             return@Column
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             PlantillaMapa.entries.forEach { p ->
@@ -140,7 +141,7 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
             AvisoLinea(if (reemplaza) AVISO_VISTA_PREVIA_REEMPLAZA else AVISO_VISTA_PREVIA)
             vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.M)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M)) {
             BotonBT("Ver cómo queda", {
                 val n = LimitesAforo.leer(aforo)
                 if (n == null) error = LimitesAforo.mensaje() else vm.aplicarPlantilla(plantilla, n)
@@ -178,7 +179,7 @@ fun OpcionTarjeta(titulo: String, detalle: String?, elegida: Boolean, onClick: (
 @Composable
 private fun Ocupado(vm: EditorVM) {
     val p = vm.pensando
-    Column(Modifier.fillMaxSize().padding(Esp.Margen), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().padding(V4Dim.Pad), verticalArrangement = Arrangement.Center) {
         if (p != null) PensandoRec(p.texto, p.desdeMs, alCancelar = vm::cancelarTrabajo)
         val prog = vm.progresoDescarga
         if (prog != null && prog.first > 0) {
@@ -208,13 +209,13 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
     )
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT("Descríbela", subtitulo = "La IA entiende la sala y el motor la dibuja", onAtras = onAtras.takeIf { vm.ocupado == null })
+        V4BarraAdmin("Descríbela", subtitulo = "La IA entiende la sala y el motor la dibuja", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
             Ocupado(vm)
             return@Column
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             CampoLargo(
@@ -228,7 +229,7 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
             AvisoLinea(if (reemplaza) AVISO_VISTA_PREVIA_REEMPLAZA else AVISO_VISTA_PREVIA)
             vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
         }
-        Box(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.M)) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M)) {
             BotonBT("Crear con IA", {
                 if (texto.trim().length < 8) error = "Cuéntanos un poco más: tipo de sala y cuántos lugares."
                 else vm.describirSala(texto.trim())
@@ -320,13 +321,13 @@ fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit) {
     )
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT("Desde un plano", subtitulo = "Foto, captura o PDF del recinto", onAtras = onAtras.takeIf { vm.ocupado == null })
+        V4BarraAdmin("Desde un plano", subtitulo = "Foto, captura o PDF del recinto", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
             Ocupado(vm)
             return@Column
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             val p = plano
@@ -353,7 +354,7 @@ fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit) {
             vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
         }
         if (plano != null) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.M)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M)) {
                 BotonBT("Leer el plano", {
                     val n = LimitesAforo.leer(aforo)
                     if (n == null) errorAforo = LimitesAforo.mensaje()

@@ -49,9 +49,10 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.tecladoVisible
 import mx.boletera.mobile.ui.comun.ventana
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 /** Ejemplos de lo que se le puede pedir a la IA: coinciden con lo que sabe hacer el motor (nombres, filas, lugares, colores, zonas). */
 private val SUGERENCIAS = listOf(
@@ -97,7 +98,7 @@ internal fun EditorIA(vm: EditorVM, onAtras: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(LocalPiel.current.fondo)) {
-        TopBarBT("Editar con IA", subtitulo = vm.nombre, onAtras = onAtras)
+        V4BarraAdmin("Editar con IA", subtitulo = vm.nombre, onAtras = onAtras)
         if (v.dosPaneles || v.altoBajo) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 lienzo(Modifier.weight(1f).fillMaxSize())
@@ -133,7 +134,7 @@ private fun Conversacion(
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             state = lista,
-            contentPadding = PaddingValues(horizontal = Esp.Margen, vertical = Esp.S),
+            contentPadding = PaddingValues(horizontal = V4Dim.Pad, vertical = Esp.S),
             verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
         ) {
             if (vm.chat.isEmpty() && pensando == null) {
@@ -157,8 +158,8 @@ private fun Conversacion(
             if (pensando != null) item("pensando") { PensandoRec(pensando.texto, pensando.desdeMs, alCancelar = vm::cancelarTrabajo) }
             if (propuesta != null) item("propuesta") { TarjetaPropuesta(vm, propuesta) }
         }
-        vm.aviso?.let { AvisoLinea(it, Modifier.padding(horizontal = Esp.Margen).padding(bottom = Esp.S)) }
-        if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe con el teclado.", Modifier.padding(horizontal = Esp.Margen).padding(bottom = Esp.S))
+        vm.aviso?.let { AvisoLinea(it, Modifier.padding(horizontal = V4Dim.Pad).padding(bottom = Esp.S)) }
+        if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe con el teclado.", Modifier.padding(horizontal = V4Dim.Pad).padding(bottom = Esp.S))
         Redactor(texto, onTexto, onEnviar, onDictar, ocupado)
     }
 }
@@ -214,7 +215,7 @@ private fun Redactor(valor: String, onCambio: (String) -> Unit, onEnviar: () -> 
     val bt = LocalBt.current
     val puedeEnviar = valor.isNotBlank() && !ocupado
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(top = Esp.S, bottom = Esp.M),
+        Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(top = Esp.S, bottom = Esp.M),
         horizontalArrangement = Arrangement.spacedBy(Esp.S),
         verticalAlignment = Alignment.Bottom,
     ) {
