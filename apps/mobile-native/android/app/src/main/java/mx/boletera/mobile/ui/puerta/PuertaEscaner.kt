@@ -119,6 +119,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.R
 import mx.boletera.mobile.data.LecturaDeFotograma
 import mx.boletera.mobile.data.ModoPuerta
 import mx.boletera.mobile.data.ReglasZoom
@@ -137,6 +138,17 @@ import mx.boletera.mobile.ui.taquilla.BotonGrande
 import mx.boletera.mobile.ui.taquilla.Disposicion
 import mx.boletera.mobile.ui.taquilla.Pastilla
 import mx.boletera.mobile.ui.taquilla.Texto
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.Shadow
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.v4Cristal
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -224,7 +236,8 @@ internal fun EscanerScreen(
     }
 
     // El marco usa el mismo tono que el veredicto: un pase sin señal que no se pudo comprobar se ve ámbar, no verde.
-    val color = vm.veredicto?.resultado?.let { colorDelTono(tonoDeResultado(it)) } ?: Color.White
+    // Sin veredicto el marco y la línea son champaña (diseño v4); con veredicto toman el color del tono.
+    val color = vm.veredicto?.resultado?.let { colorDelTono(tonoDeResultado(it)) } ?: V4Oro.C300
     // Con riel (tableta, teléfono acostado) no hay barra de abajo que reparta los insets: la pila de controles y el aviso
     // los respetan ellos mismos, o la barra de tareas de una tableta los tapa (PU-B1) y la de gestos choca con el aviso.
     val conRiel = usaRielEquipo(disp.anchoDp, disp.altoDp) || disp.apaisado
@@ -306,18 +319,20 @@ internal fun EscanerScreen(
                 vm.avisoDeCamara?.let { Pastilla(it, BtVeredicto.PideId.fondo, conPunto = true, maxLineas = 3) }
                 if (zoom > 1.05f) Pastilla("Zoom ${ReglasZoom.rotulo(zoom)}", Color.White)
             }
-            Texto(
+            // Diseño v4: el aviso va suelto bajo el marco, sin caja. La sombra suave lo deja legible sobre una cámara clara.
+            Text(
                 if (vm.modo == ModoPuerta.ENTRADA) "Apunta al QR del boleto" else "Apunta al QR para registrar la salida",
                 color = Color.White,
-                tamano = 18.sp,
-                alineacion = TextAlign.Center,
+                style = V4Letra.Strong.copy(
+                    fontSize = 18.sp,
+                    shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 2f), 8f),
+                ),
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { altoDelAviso = it.height }
                     // Aire bajo el aviso: acostado quedaba a ~12 px de la barra de gestos (PU-A4-15).
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
-                    // Con fondo oscuro: sobre una cámara clara el texto blanco no se perdía.
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                     .then(
                         if (BuildConfig.DEBUG) {
                             Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { demo = !demo }) }
@@ -425,7 +440,7 @@ private fun ControlesDeEscaner(
         ) {
             if (tieneLinterna) {
                 BotonCircular(
-                    icono = Ph.Flashlight,
+                    icono = V4GlEquipo.Flashlight,
                     descripcion = if (linterna) "Apagar linterna" else "Encender linterna",
                     activo = linterna,
                     onClick = onLinterna,
@@ -440,10 +455,11 @@ private fun ControlesDeEscaner(
                     onClick = onZoom,
                 )
             }
-            BotonCircular(Ph.Key, "Escribir el código del boleto", activo = false, onClick = onEscribirCodigo)
-            BotonCircular(Ph.ClockCounterClockwise, "Ver los últimos escaneos", activo = false, onClick = onHistorial)
+            BotonCircular(V4GlEquipo.Keyboard, "Escribir el código del boleto", activo = false, onClick = onEscribirCodigo)
+            BotonCircular(V4GlEquipo.Historial, "Ver los últimos escaneos", activo = false, onClick = onHistorial)
             BotonCircular(
-                icono = if (sonido) Ph.SpeakerHigh else Ph.SpeakerSlash,
+                // Phosphor no trae «altavoz tachado»: el apagado sigue siendo el glifo de siempre.
+                icono = if (sonido) V4GlEquipo.SpeakerHigh else R.drawable.ph_speaker_slash,
                 descripcion = if (sonido) "Silenciar los sonidos" else "Activar los sonidos",
                 activo = false,
                 onClick = { AjustesDeEquipo.cambiarSonido(ctx, !sonido) },
@@ -453,23 +469,25 @@ private fun ControlesDeEscaner(
     }
 }
 
-/** Botón redondo de 56 dp (el mínimo táctil de la puerta). Con `rotulo` lleva texto («2×») en lugar de ícono. */
+/**
+ * Botón redondo de cristal de 56 dp (el mínimo táctil de la puerta), solo con el glifo (diseño v4). Con `rotulo` lleva texto («2×»)
+ * en lugar de ícono. Encendido (linterna, zoom) se rellena de champaña, como la pestaña activa de la barra.
+ */
 @Composable
-private fun BotonCircular(icono: ImageVector?, descripcion: String, activo: Boolean, onClick: () -> Unit, rotulo: String? = null) {
-    val piel = LocalPiel.current
-    val tinta = if (activo) Color.Black else Color.White
+private fun BotonCircular(@DrawableRes icono: Int?, descripcion: String, activo: Boolean, onClick: () -> Unit, rotulo: String? = null) {
+    val c = LocalV4.current
+    val tinta = if (activo) c.onInk else Color.White
     Box(
         Modifier
             .size(56.dp)
-            .background(if (activo) piel.aviso else Color.Black.copy(alpha = 0.6f), CircleShape)
-            .border(2.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+            .v4Cristal(CircleShape, if (activo) c.ink else Color.Black.copy(alpha = 0.55f))
             .clickable(role = Role.Button, onClickLabel = descripcion, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (icono != null) {
-            Icon(icono, contentDescription = descripcion, tint = tinta, modifier = Modifier.size(28.dp))
+            V4Icono(icono, tinta, tam = 26.dp, descripcion = descripcion)
         } else if (rotulo != null) {
-            Text(rotulo, color = tinta, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(rotulo, color = tinta, style = V4Letra.FigS.copy(fontSize = 17.sp), maxLines = 1, softWrap = false)
         }
     }
 }
@@ -518,36 +536,43 @@ private fun CampoDeDemostracion(vm: PuertaViewModel) {
 
 @Composable
 private fun SinPermisoDeCamara(onPermitir: () -> Unit, onAjustes: () -> Unit, onEscribirCodigo: () -> Unit, cabecera: @Composable () -> Unit) {
-    val piel = LocalPiel.current
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    val c = LocalV4.current
+    Column(Modifier.fillMaxSize().background(c.bg)) {
         cabecera()
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Ph.VideoCameraSlash, contentDescription = null, tint = piel.acento, modifier = Modifier.size(72.dp))
-            Spacer(Modifier.height(16.dp))
-            Texto("Necesitamos la cámara", tamano = 24.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
+            GlifoDeEstado(R.drawable.ph_video_camera_slash, c.ink)
+            Spacer(Modifier.height(20.dp))
+            Text("Necesitamos la cámara", color = c.tx, style = V4Letra.Title.copy(fontSize = 26.sp, lineHeight = 30.sp), textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            Texto(
+            Text(
                 "Sin la cámara no se pueden leer los boletos. Solo se usa para escanear el QR: no se guarda ninguna foto.",
-                color = piel.tintaSuave,
-                tamano = 18.sp,
-                alineacion = TextAlign.Center,
+                color = c.tx2,
+                style = V4Letra.Body.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
-            BotonGrande("Permitir la cámara", onPermitir)
+            V4Boton("Permitir la cámara", onPermitir, Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp), V4EstiloBoton.Primario)
             Spacer(Modifier.height(12.dp))
-            BotonContorno("Abrir ajustes", onAjustes)
+            V4Boton("Abrir ajustes", onAjustes, Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp), V4EstiloBoton.Secundario)
             Spacer(Modifier.height(12.dp))
             // Sin cámara la puerta no se detiene: el código del boleto se escribe (o llega de un lector externo).
-            BotonContorno("Escribir el código del boleto", onEscribirCodigo, icono = Ph.Key)
-            Spacer(Modifier.height(8.dp))
-            Texto(
+            V4Boton(
+                "Escribir el código del boleto",
+                onEscribirCodigo,
+                Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp),
+                V4EstiloBoton.Secundario,
+                icono = V4GlEquipo.Keyboard,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
                 "Si el permiso ya no se puede pedir, actívalo en Ajustes › Permisos › Cámara.",
-                color = piel.tintaSuave,
-                alineacion = TextAlign.Center,
+                color = c.tx3,
+                style = V4Letra.Meta,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -556,29 +581,48 @@ private fun SinPermisoDeCamara(onPermitir: () -> Unit, onAjustes: () -> Unit, on
 /** La cámara no arrancó: se dice, se puede reintentar y, mientras, la puerta sigue con el código escrito. */
 @Composable
 private fun CamaraNoArranco(onReintentar: () -> Unit, onEscribirCodigo: () -> Unit, cabecera: @Composable () -> Unit) {
-    val piel = LocalPiel.current
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    val c = LocalV4.current
+    Column(Modifier.fillMaxSize().background(c.bg)) {
         cabecera()
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(Ph.VideoCameraSlash, contentDescription = null, tint = piel.aviso, modifier = Modifier.size(72.dp))
-            Spacer(Modifier.height(16.dp))
-            Texto("La cámara no arrancó", tamano = 24.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
+            GlifoDeEstado(R.drawable.ph_video_camera_slash, c.warn)
+            Spacer(Modifier.height(20.dp))
+            Text("La cámara no arrancó", color = c.tx, style = V4Letra.Title.copy(fontSize = 26.sp, lineHeight = 30.sp), textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            Texto(
+            Text(
                 "Puede que otra app la esté usando. Ciérrala y vuelve a intentar. Mientras tanto puedes escribir el código del boleto.",
-                color = piel.tintaSuave,
-                tamano = 18.sp,
-                alineacion = TextAlign.Center,
+                color = c.tx2,
+                style = V4Letra.Body.copy(fontSize = 18.sp, lineHeight = 26.sp),
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(24.dp))
-            BotonGrande("Reintentar la cámara", onReintentar, alto = AlturaBotonPrincipal)
+            V4Boton("Reintentar la cámara", onReintentar, Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp), V4EstiloBoton.Primario, alto = 64.dp)
             Spacer(Modifier.height(12.dp))
-            BotonContorno("Escribir el código del boleto", onEscribirCodigo, icono = Ph.Key)
+            V4Boton(
+                "Escribir el código del boleto",
+                onEscribirCodigo,
+                Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp),
+                V4EstiloBoton.Secundario,
+                icono = V4GlEquipo.Keyboard,
+            )
         }
+    }
+}
+
+/** El glifo grande de un estado de la cámara, en un círculo de cristal con filo del color del aviso. */
+@Composable
+private fun GlifoDeEstado(@DrawableRes glifo: Int, tinte: Color) {
+    Box(
+        Modifier
+            .size(96.dp)
+            .v4Cristal(CircleShape, tinte.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        V4Icono(glifo, tinte, tam = 44.dp)
     }
 }
 

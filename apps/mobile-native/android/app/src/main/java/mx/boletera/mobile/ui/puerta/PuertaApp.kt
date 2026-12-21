@@ -65,26 +65,41 @@ import mx.boletera.mobile.ui.taquilla.Pastilla
 import mx.boletera.mobile.ui.taquilla.Texto
 import mx.boletera.mobile.ui.taquilla.rememberDisposicion
 import mx.boletera.mobile.ui.taquilla.rememberEnLinea
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4BarraInferior
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Insignia
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Tono
+import mx.boletera.mobile.ui.v4.V4NocheSiempre
+import mx.boletera.mobile.ui.v4.V4Pestana
+import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.inicialesDeAvatar
+import mx.boletera.mobile.ui.v4.v4Cristal
 
-/** Colores de cada pestaña de la puerta: a color siempre, nunca grises. */
+/** El verde de «pasa» (el mismo del veredicto): «148 dentro» y el color de lo que va bien. */
 private val ColorEscanear = BtTemas.Noche.success
-private val ColorEnVivo = BtTemas.Noche.info
-private val ColorBuscar = BtTemas.Noche.warn
 private val AmbarSinSenal = BtTemas.Noche.warn
 
-private enum class PestanaPuerta(val etiqueta: String, val color: Color) {
-    ESCANEAR("Escanear", ColorEscanear),
-    EN_VIVO("En vivo", ColorEnVivo),
-    BUSCAR("Buscar", ColorBuscar),
+/** Pestañas de la puerta (diseño v4: Escanear · En vivo · Buscar). El color ya no distingue una de otra: manda el champaña de la barra. */
+private enum class PestanaPuerta(val etiqueta: String) {
+    ESCANEAR("Escanear"),
+    EN_VIVO("En vivo"),
+    BUSCAR("Buscar"),
 }
 
-/** El ícono de cada pestaña (los `Ph.*` se leen dentro de una función @Composable). */
-@Composable
-private fun PestanaPuerta.icono(): ImageVector = when (this) {
-    PestanaPuerta.ESCANEAR -> Ph.Scan
-    PestanaPuerta.EN_VIVO -> Ph.Broadcast
-    PestanaPuerta.BUSCAR -> Ph.UserFocus
-}
+/** La misma barra del diseño en la barra inferior flotante y en el riel: glifo en línea inactivo y relleno activo. */
+private val PestanasDeLaPuerta: List<V4Pestana> = listOf(
+    V4Pestana(PestanaPuerta.ESCANEAR.name, "Escanear", V4GlEquipo.QrCodeRegular, V4GlEquipo.QrCodeFill),
+    V4Pestana(PestanaPuerta.EN_VIVO.name, "En vivo", V4GlEquipo.PulseRegular, V4GlEquipo.PulseBold),
+    V4Pestana(PestanaPuerta.BUSCAR.name, "Buscar", V4Gl.LupaRegular, V4Gl.LupaFill),
+)
 
 /**
  * Interfaz de la puerta: elige la función, elige tu puerta y escanea con la cámara (o con un lector externo, o escribiendo
@@ -160,6 +175,8 @@ fun PuertaApp(
         if (telefono != null) marcarNumero(contexto, telefono) else verSupervision = true
     }
 
+    // La Puerta es un quiosco: siempre Noche (diseño v4), sin importar la apariencia del teléfono.
+    V4NocheSiempre {
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = piel.fondo,
@@ -255,6 +272,7 @@ fun PuertaApp(
             onSeguir = { confirmarCambio = false },
         )
     }
+    }
 }
 
 internal fun iniciales(nombre: String?): String =
@@ -290,20 +308,20 @@ private fun colorDeTono(tono: TonoVeredicto): Color = when (tono) {
 // ───────────────────────── Cabeceras ─────────────────────────
 
 /**
- * Avatar de 48 dp: el mismo `AvatarBT` de toda la app (letra oscura sobre el verde claro, y la letra no crece con la
- * del teléfono: «MA» cabe aun al 200 %).
+ * Avatar de 56 dp (diseño v4): círculo de cristal con filo y las iniciales en Archivo. La letra no crece con la del teléfono
+ * (se dibuja en `sp` fijo dentro de `ConLetraAcotada`): «MA» cabe aun al 200 %.
  */
 @Composable
 private fun BotonAvatar(iniciales: String, onClick: () -> Unit) {
+    val c = LocalV4.current
     Box(
         Modifier
-            .size(48.dp)
-            .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-            .clip(CircleShape)
+            .size(56.dp)
+            .v4Cristal(CircleShape)
             .clickable(role = Role.Button, onClickLabel = "Abrir perfil", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        AvatarBT(iniciales, ColorEscanear, tamano = 48.dp, tamanoLetra = 18.sp)
+        Text(iniciales, color = c.tx, style = V4Letra.FigS, maxLines = 1, softWrap = false)
     }
 }
 
@@ -317,27 +335,23 @@ private fun BarraSuperior(
     onPerfil: () -> Unit,
 ) {
     val piel = LocalPiel.current
+    val c = LocalV4.current
     ConLetraAcotada {
     Row(
-        Modifier.fillMaxWidth().background(piel.superficie).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().background(piel.fondo).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (atras) {
             Box(
                 Modifier.size(56.dp).clickable(role = Role.Button, onClickLabel = "Volver", onClick = onPerfil),
                 contentAlignment = Alignment.Center,
-            ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = piel.tinta, modifier = Modifier.size(28.dp)) }
+            ) { V4Icono(V4Gl.CaretLeft, c.tx, tam = 26.dp, descripcion = "Volver") }
             Spacer(Modifier.width(8.dp))
-        } else {
-            MarcaBT()
-            Spacer(Modifier.width(12.dp))
         }
         Text(
             titulo,
-            color = piel.tinta,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = Fuentes.Texto,
+            color = c.tx,
+            style = V4Letra.Title.copy(fontSize = 28.sp, lineHeight = 32.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -372,7 +386,7 @@ private fun BarraSuperior(
 private fun CabeceraDeFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: String, onPerfil: () -> Unit, onCambiarFuncion: () -> Unit) {
     val piel = LocalPiel.current
     ConLetraAcotada {
-        Column(Modifier.fillMaxWidth().background(piel.superficie).statusBarsPadding()) {
+        Column(Modifier.fillMaxWidth().background(piel.fondo).statusBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -394,36 +408,39 @@ private fun CabeceraDeFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: 
 /** Función de esta puerta; tocarla pide confirmar antes de salir a elegir otra. */
 @Composable
 private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, sobreCamara: Boolean = false, onClick: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val funcion = vm.funcionActual()
     // Con letra grande el nombre baja a dos renglones y se quitan fecha y sede: el nombre completo se lee (G15).
     val escala = LocalDensity.current.fontScale
     // Acostado la píldora va en una línea (nombre · fecha): el alto es del resultado, no del encabezado (PU-G3).
     val acostado = LocalConfiguration.current.screenHeightDp < 480
+    // Diseño v4: una píldora de cristal con el nombre, «sáb 27 feb · Auditorio…» en un solo renglón y el chevrón.
     Row(
         modifier
             .heightIn(min = 56.dp)
-            .background(if (sobreCamara) Color.Black.copy(alpha = 0.6f) else piel.fondo, RoundedCornerShape(16.dp))
+            .v4Cristal(RoundedCornerShape(28.dp), if (sobreCamara) Color.Black.copy(alpha = 0.55f) else c.card)
             .clickable(role = Role.Button, onClickLabel = "Cambiar de función", onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(start = 18.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Texto(
+            Text(
                 funcion?.titulo ?: "Elige una función",
-                peso = FontWeight.Bold,
-                tamano = 17.sp,
-                maxLineas = ReglasFuncion.lineasDeNombreEnPildora(escala, acostado),
-                color = Color.White,
+                color = c.tx,
+                style = V4Letra.Section.copy(fontSize = 18.sp, lineHeight = 22.sp),
+                maxLines = ReglasFuncion.lineasDeNombreEnPildora(escala, acostado),
+                overflow = TextOverflow.Ellipsis,
             )
-            // Fecha y sede en renglones propios: unidos con «·» el punto quedaba solo al empezar el segundo renglón (PU-A4-04).
             if (ReglasFuncion.conDetalle(escala) && !acostado) {
-                fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() }?.let { Texto(it, color = Color.White.copy(alpha = 0.85f), maxLineas = 1) }
-                funcion?.recinto?.takeIf { it.isNotBlank() }?.let { Texto(it, color = Color.White.copy(alpha = 0.85f), maxLineas = 1) }
+                val detalle = listOfNotNull(
+                    fechaCorta(funcion?.inicio).takeIf { it.isNotBlank() },
+                    funcion?.recinto?.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+                if (detalle.isNotEmpty()) Text(detalle, color = c.tx2, style = V4Letra.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.width(6.dp))
-        Icon(Ph.CaretDown, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+        V4Icono(V4Gl.CaretDown, c.tx2, tam = 20.dp)
     }
 }
 
@@ -470,10 +487,14 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
             return
         }
     }
+    val formaBanda = RoundedCornerShape(22.dp)
     Row(
         Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(formaBanda)
             .background(color.copy(alpha = 0.18f))
+            .border(1.dp, color.copy(alpha = 0.40f), formaBanda)
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -483,9 +504,7 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
         Text(
             texto,
             color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = Fuentes.Texto,
+            style = V4Letra.Strong,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -547,6 +566,28 @@ private fun AvisoDeClaves(texto: String, onDescartar: () -> Unit) {
     }
 }
 
+/** «148 dentro»: la cifra grande en Archivo sobre el verde de «pasa», con su resplandor (diseño v4). */
+@Composable
+private fun PildoraDentro(valor: String) {
+    val forma = RoundedCornerShape(28.dp)
+    val verde = BtVeredicto.Pase.fondo
+    Column(
+        Modifier
+            .heightIn(min = 56.dp)
+            .widthIn(min = 72.dp)
+            .shadow(10.dp, forma, clip = false, ambientColor = verde, spotColor = verde)
+            .clip(forma)
+            .background(verde)
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$valor dentro" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(valor, color = Color.Black, style = V4Letra.FigM.copy(fontSize = 24.sp, lineHeight = 26.sp), maxLines = 1, softWrap = false)
+        Text("dentro", color = Color.Black, style = V4Letra.LabelStrong, maxLines = 1, softWrap = false)
+    }
+}
+
 /** Encima de la cámara, UNA fila: función, aforo dentro y avatar. Entrada/Salida bajó junto al pulgar. */
 @Composable
 private fun CabeceraDeCamara(
@@ -565,17 +606,7 @@ private fun CabeceraDeCamara(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FuncionElegida(vm, Modifier.weight(1f), sobreCamara = true, onClick = onCambiarFuncion)
-            Row(
-                Modifier
-                    .heightIn(min = 56.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Monto(vm.dentro?.let { miles(it) } ?: "—", tamano = 28.sp, color = ColorEscanear)
-                Spacer(Modifier.width(6.dp))
-                Texto("dentro", color = Color.White, tamano = 16.sp, maxLineas = 1)
-            }
+            PildoraDentro(vm.dentro?.let { miles(it) } ?: "—")
             BotonAvatar(iniciales, onPerfil)
         }
         // Tu puerta, siempre a la vista: con teléfono acostado pasa a la columna de controles (no le quita sitio al marco).
@@ -592,12 +623,16 @@ private fun CabeceraDeCamara(
 /** Entrada / Salida. Se queda como la dejaste hasta que la cambies. */
 @Composable
 internal fun InterruptorDeModo(vm: PuertaViewModel, modifier: Modifier = Modifier, sobreCamara: Boolean = true) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(50)
+    // Diseño v4: cápsula de cristal; la opción activa se levanta con un relleno claro y filo. Ya no hay azul petróleo.
     Row(
         modifier
             .heightIn(min = 56.dp)
-            .background(if (sobreCamara) Color.Black.copy(alpha = 0.7f) else piel.superficie, RoundedCornerShape(16.dp))
-            .padding(4.dp),
+            .v4Cristal(forma, if (sobreCamara) Color.Black.copy(alpha = 0.55f) else c.card2)
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ModoPuerta.entries.forEach { m ->
             val activo = vm.modo == m
@@ -605,19 +640,16 @@ internal fun InterruptorDeModo(vm: PuertaViewModel, modifier: Modifier = Modifie
                 Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .background(
-                        if (activo) fondoDelModo(m) else Color.Transparent,
-                        RoundedCornerShape(12.dp),
-                    )
+                    .clip(forma)
+                    .background(if (activo) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                    .then(if (activo) Modifier.border(1.dp, c.line2, forma) else Modifier)
                     .clickable(role = Role.RadioButton, onClickLabel = m.etiqueta) { vm.cambiarModo(m) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     m.etiqueta,
-                    color = Color.White.copy(alpha = if (activo) 1f else 0.8f),
-                    fontSize = 18.sp,
-                    fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
-                    fontFamily = Fuentes.Texto,
+                    color = if (activo) c.tx else c.tx2,
+                    style = if (activo) V4Letra.Strong.copy(fontSize = 18.sp) else V4Letra.Body.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -628,71 +660,45 @@ internal fun InterruptorDeModo(vm: PuertaViewModel, modifier: Modifier = Modifie
 
 @Composable
 private fun BarraPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit) {
-    val piel = LocalPiel.current
-    ConLetraAcotada {
-    NavigationBar(containerColor = piel.superficie, contentColor = piel.tinta) {
-        PestanaPuerta.entries.forEach { p ->
-            val activa = p == actual
-            NavigationBarItem(
-                selected = activa,
-                onClick = { onElegir(p) },
-                icon = { Icon(p.icono(), contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(30.dp)) },
-                label = {
-                    Text(
-                        p.etiqueta,
-                        fontSize = 16.sp,
-                        fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
-                        fontFamily = Fuentes.Texto,
-                        color = if (activa) p.color else piel.tintaSuave,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = p.color,
-                    unselectedIconColor = p.color,
-                    selectedTextColor = p.color,
-                    unselectedTextColor = piel.tintaSuave,
-                    indicatorColor = p.color.copy(alpha = 0.18f),
-                ),
-                modifier = Modifier.heightIn(min = 72.dp),
-            )
-        }
-    }
-    }
+    // Barra flotante del diseño v4 (la misma del comprador): la pestaña activa es la cápsula champaña con letra negra en Noche.
+    V4BarraInferior(
+        pestanas = PestanasDeLaPuerta,
+        actual = actual.name,
+        onIr = { ruta -> PestanaPuerta.entries.firstOrNull { it.name == ruta }?.let(onElegir) },
+    )
 }
 
 /** Riel lateral: teléfono acostado y tablets. */
 @Composable
 private fun RielPuerta(actual: PestanaPuerta, onElegir: (PestanaPuerta) -> Unit) {
     val piel = LocalPiel.current
+    val c = LocalV4.current
     ConLetraAcotada {
-    NavigationRail(containerColor = piel.superficie, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
+    NavigationRail(containerColor = piel.fondo, contentColor = piel.tinta, modifier = Modifier.fillMaxHeight()) {
         // Los destinos abajo, junto al pulgar, y no flotando a media altura (PU-M11).
         Spacer(Modifier.weight(1f))
-        PestanaPuerta.entries.forEach { p ->
+        PestanaPuerta.entries.forEachIndexed { i, p ->
             val activa = p == actual
+            val glifos = PestanasDeLaPuerta[i]
             NavigationRailItem(
                 selected = activa,
                 onClick = { onElegir(p) },
-                icon = { Icon(p.icono(), contentDescription = p.etiqueta, tint = p.color, modifier = Modifier.size(28.dp)) },
+                icon = { V4Icono(if (activa) glifos.glifoActivo else glifos.glifo, if (activa) c.onInk else c.tx3, tam = 26.dp, descripcion = p.etiqueta) },
                 label = {
                     Text(
                         p.etiqueta,
-                        fontSize = 16.sp,
-                        fontWeight = if (activa) FontWeight.Bold else FontWeight.Medium,
-                        fontFamily = Fuentes.Texto,
-                        color = if (activa) p.color else piel.tintaSuave,
+                        color = if (activa) c.tx else c.tx3,
+                        style = V4Letra.Tab.copy(fontSize = 13.sp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = p.color,
-                    unselectedIconColor = p.color,
-                    selectedTextColor = p.color,
-                    unselectedTextColor = piel.tintaSuave,
-                    indicatorColor = p.color.copy(alpha = 0.18f),
+                    selectedIconColor = c.onInk,
+                    unselectedIconColor = c.tx3,
+                    selectedTextColor = c.tx,
+                    unselectedTextColor = c.tx3,
+                    indicatorColor = c.ink,
                 ),
                 modifier = Modifier.heightIn(min = 64.dp),
             )
@@ -724,6 +730,7 @@ private fun HojaConfirmarCambio(titulo: String?, onCambiar: () -> Unit, onSeguir
 @Composable
 private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: String, onPerfil: () -> Unit) {
     val piel = LocalPiel.current
+    val c = LocalV4.current
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         BarraSuperior("Puerta", chipDe(vm, enLinea), iniciales, onPerfil = onPerfil)
         when (val f = vm.funciones) {
@@ -750,44 +757,34 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                         ) {
                             item {
                                 // Puede ocupar dos renglones con letra grande: no se corta con «…».
-                                Texto("¿QUÉ FUNCIÓN ESCANEAS?", tamano = 28.sp, peso = FontWeight.Bold, color = piel.acento)
-                                Texto("Elígela una vez; la app la recuerda.", color = piel.tintaSuave)
+                                Text("¿Qué función escaneas?", color = c.tx, style = V4Letra.Title.copy(fontSize = 28.sp, lineHeight = 32.sp))
+                                Spacer(Modifier.height(6.dp))
+                                Text("Elígela una vez; la app la recuerda.", color = c.tx2, style = V4Letra.Body)
                                 Spacer(Modifier.height(4.dp))
                             }
                             items(ordenadas, key = { it.id }) { funcion ->
                                 val momento = momentoDeFuncion(funcion.inicio)
-                                Row(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .background(piel.superficie, RoundedCornerShape(18.dp))
-                                        .clickable(role = Role.Button) { vm.elegirFuncion(funcion.id) }
-                                        .heightIn(min = 76.dp)
-                                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                V4Tarjeta(
+                                    Modifier.fillMaxWidth(),
+                                    onClick = { vm.elegirFuncion(funcion.id) },
+                                    relleno = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
                                 ) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                        if (momento.etiqueta != null) {
-                                            Pastilla(
-                                                momento.etiqueta,
-                                                if (momento == MomentoFuncion.EN_CURSO) piel.acento else piel.aviso,
-                                                conPunto = momento == MomentoFuncion.EN_CURSO,
-                                            )
-                                            Spacer(Modifier.height(6.dp))
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                            if (momento.etiqueta != null) {
+                                                V4Insignia(momento.etiqueta, if (momento == MomentoFuncion.EN_CURSO) V4Tono.Ok else V4Tono.Atencion)
+                                                Spacer(Modifier.height(6.dp))
+                                            }
+                                            Text(funcion.titulo, color = c.tx, style = V4Letra.Section, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            val detalle = listOfNotNull(
+                                                fechaCorta(funcion.inicio).takeIf { it.isNotBlank() },
+                                                funcion.recinto,
+                                            ).joinToString(" · ")
+                                            if (detalle.isNotBlank()) Text(detalle, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         }
-                                        Texto(funcion.titulo, tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2)
-                                        val detalle = listOfNotNull(
-                                            fechaCorta(funcion.inicio).takeIf { it.isNotBlank() },
-                                            funcion.recinto,
-                                        ).joinToString(" · ")
-                                        if (detalle.isNotBlank()) Texto(detalle, color = piel.tintaSuave, maxLineas = 2)
+                                        Spacer(Modifier.width(8.dp))
+                                        V4Icono(V4Gl.CaretRight, c.tx3, tam = 22.dp, descripcion = "Elegir esta función")
                                     }
-                                    Spacer(Modifier.width(8.dp))
-                                    Icon(
-                                        Ph.CaretDown,
-                                        contentDescription = "Elegir esta función",
-                                        tint = piel.tintaSuave,
-                                        modifier = Modifier.size(28.dp).then(Modifier),
-                                    )
                                 }
                             }
                         }

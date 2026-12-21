@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -59,6 +61,12 @@ import mx.boletera.mobile.ui.taquilla.BotonContorno
 import mx.boletera.mobile.ui.taquilla.BotonGrande
 import mx.boletera.mobile.ui.taquilla.HojaInferior
 import mx.boletera.mobile.ui.taquilla.Texto
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4GlEquipo
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.v4Cristal
 
 /** Las hojas de la puerta: elegir mi puerta (P1), escribir el código (P3), confirmar un «deshacer» (P4) y llamar a supervisión. */
 
@@ -71,26 +79,34 @@ private const val LETRA_TOPE_HOJA = 1.5f
 @Composable
 internal fun ChipDePuerta(vm: PuertaViewModel, sobreCamara: Boolean, modifier: Modifier = Modifier) {
     if (!vm.hayQueElegirPuerta) return
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val elegida = vm.puertaElegida
     val texto = when {
         elegida == null -> "Elige tu puerta"
         elegida.id == null -> "Sin puerta"
         else -> elegida.nombre
     }
+    // Diseño v4: cápsula de cristal con la puerta, su glifo y el chevrón. Verde cuando ya hay puerta, ámbar cuando falta.
     Row(
         modifier
             .heightIn(min = 56.dp)
-            .background(if (sobreCamara) Color.Black.copy(alpha = 0.6f) else piel.superficie, RoundedCornerShape(16.dp))
+            .v4Cristal(RoundedCornerShape(28.dp), if (sobreCamara) Color.Black.copy(alpha = 0.55f) else c.card)
             .clickable(role = Role.Button, onClickLabel = "Cambiar de puerta") { vm.abrirHojaDePuerta() }
-            .padding(horizontal = 14.dp, vertical = 6.dp),
+            .padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Ph.DoorOpen, contentDescription = null, tint = if (elegida?.id != null) piel.exito else piel.aviso, modifier = Modifier.size(26.dp))
+        V4Icono(V4GlEquipo.DoorRegular, if (elegida?.id != null) c.ok else c.warn, tam = 24.dp)
         Spacer(Modifier.width(8.dp))
-        Texto(texto, color = if (sobreCamara) Color.White else piel.tinta, peso = FontWeight.Bold, tamano = 17.sp, maxLineas = 2, modifier = Modifier.weight(1f, fill = false))
+        Text(
+            texto,
+            color = c.tx,
+            style = V4Letra.Strong.copy(fontSize = 17.sp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         Spacer(Modifier.width(6.dp))
-        Icon(Ph.CaretDown, contentDescription = null, tint = if (sobreCamara) Color.White else piel.tintaSuave, modifier = Modifier.size(20.dp))
+        V4Icono(V4Gl.CaretDown, c.tx2, tam = 18.dp)
     }
 }
 
