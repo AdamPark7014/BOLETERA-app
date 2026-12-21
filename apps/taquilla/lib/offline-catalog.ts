@@ -13,7 +13,9 @@ export type OfflineCatalogEvent = {
   title: string;
   startsAt: string;
   category?: string | null;
-  venue?: { name: string };
+  /** Zona de la función: sin red se sigue diciendo la hora del recinto. */
+  timezone?: string | null;
+  venue?: { name: string; timezone?: string | null };
   offers?: Array<Record<string, unknown>>;
 };
 

@@ -14,6 +14,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService, orderShareUrl } from '../orders/orders.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isDevRuntime } from '../../common/runtime';
+import { eventTimeZone } from '@boletera/shared';
 import { paymentMethodOfOrder, paymentSplit } from '../../common/payment-parts';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
 import { zonesOfSale } from './sale-zones';
@@ -143,7 +144,8 @@ export class TaquillaPosService {
         image: true,
         bannerImage: true,
         startsAt: true,
-        venue: { select: { name: true } },
+        timezone: true,
+        venue: { select: { name: true, timezone: true } },
         offers: {
           where: { isAvailable: true },
           orderBy: [{ basePrice: 'desc' }, { name: 'asc' }],
@@ -173,7 +175,9 @@ export class TaquillaPosService {
         },
       },
     });
-    return events;
+    // `timezone`: la zona en que se dice la hora de la función (Event.timezone; si falta, la del recinto y al final la de
+    // la plataforma). La taquilla, la puerta y el promotor escriben «20:00» y «hora de Cancún» con ella (21-12-2026).
+    return events.map((e) => ({ ...e, timezone: eventTimeZone(e) }));
   }
 
   /**
@@ -733,6 +737,8 @@ export class TaquillaPosService {
       // Hora de la VENTA, no de la consulta: una reimpresión decía la hora en
       // que se reimprimió como si fuera la de la compra.
       timestamp: (order.completedAt ?? order.createdAt).toISOString(),
+      // Zona en que se imprime esa hora: la del evento (taquilla en Cancún = hora de Cancún).
+      timezone: eventTimeZone({ timezone: order.event.timezone }),
       terminalId,
       eventName: order.event.title,
       quantity: order.items.reduce((s, i) => s + i.quantity, 0),

@@ -17,7 +17,9 @@ export type FuncionV5 = {
   title: string;
   startsAt: string;
   category?: string | null;
-  venue?: { name: string };
+  /** Zona de la función (`timezone` de `/taquilla/events`): la hora se dice en la del recinto. */
+  timezone?: string | null;
+  venue?: { name: string; timezone?: string | null };
   offers?: OrderableOffer[];
   /** Contrato `artwork` v1 (docs/ARTE-DEL-EVENTO.md). La taquilla local aún no lo trae: entonces hay respaldo. */
   artwork?: {
@@ -57,7 +59,7 @@ function Tarjeta({
   e: FuncionV5;
   on: boolean;
   numero?: number;
-  whenLabel: (iso: string) => string;
+  whenLabel: (e: FuncionV5) => string;
   total: number | null;
   onSelect: () => void;
 }) {
@@ -77,7 +79,7 @@ function Tarjeta({
       <span className={s.fnTxt}>
         <b>{e.title}</b>
         <span>
-          {whenLabel(e.startsAt)}
+          {whenLabel(e)}
           {e.venue?.name ? ` · ${e.venue.name}` : ''}
         </span>
         {libres != null ? (
@@ -122,7 +124,7 @@ export function FuncionesV5({
   selectedId: string;
   onSelect: (e: FuncionV5) => void;
   onCambiar: () => void;
-  whenLabel: (iso: string) => string;
+  whenLabel: (e: FuncionV5) => string;
   /** Butacas del plano de la función elegida (para «N libres de M»). */
   totalButacas: number | null;
 }) {

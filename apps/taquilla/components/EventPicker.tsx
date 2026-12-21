@@ -2,14 +2,8 @@
 
 import type { Ref } from 'react';
 import { stockImageForCategory } from '@boletera/shared';
-import {
-  Field,
-  StageArt,
-  dayKey,
-  formatEventDate,
-  formatTicketAmount,
-  formatTime,
-} from '@boletera/ui';
+import { Field, StageArt, formatTicketAmount } from '@boletera/ui';
+import { eventWhenText } from '@/lib/event-zone';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import styles from './EventPicker.module.scss';
 
@@ -20,17 +14,11 @@ export type EventPickerRow = {
   title: string;
   startsAt: string;
   category?: string | null;
-  venue?: { name: string };
+  /** Zona de la función (`timezone` de `/taquilla/events`): la hora se dice en la del recinto. */
+  timezone?: string | null;
+  venue?: { name: string; timezone?: string | null };
   offers?: EventPickerOffer[];
 };
-
-/** «Hoy» se decide con el día de México (America/Mexico_City), no con el del equipo. */
-function eventWhen(startsAt: string): { label: string; today: boolean } {
-  const d = new Date(startsAt);
-  const time = formatTime(d);
-  if (dayKey(d) === dayKey(new Date())) return { label: `Hoy · ${time}`, today: true };
-  return { label: `${formatEventDate(d)} · ${time}`, today: false };
-}
 
 /** «Desde $380» sin centavos cuando el precio es entero; con centavos si no lo es («Desde $380.50»). */
 function fromPrice(price: number): string {
@@ -112,7 +100,8 @@ export function EventPicker({
               .map((o) => Number(o.basePrice))
               .filter((n) => Number.isFinite(n) && n > 0);
             const price = prices.length ? Math.min(...prices) : 0;
-            const when = eventWhen(row.startsAt);
+            // «Hoy» y la hora son los del recinto de la función («· hora de Cancún» solo fuera de la hora de CDMX).
+            const when = eventWhenText(row.startsAt, row);
             return (
               <li key={row.id}>
                 <button

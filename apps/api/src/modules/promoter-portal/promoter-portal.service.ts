@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, RefundStatus, SalesChannel, TicketStatus } from '@prisma/client';
+import { eventTimeZone } from '@boletera/shared';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -81,8 +82,9 @@ export class PromoterPortalService {
         image: true,
         status: true,
         startsAt: true,
+        timezone: true,
         organizationId: true,
-        venue: { select: { name: true, city: true } },
+        venue: { select: { name: true, city: true, timezone: true } },
       },
     });
     if (!event) throw new NotFoundException('Evento no encontrado');
@@ -136,12 +138,15 @@ export class PromoterPortalService {
         image: true,
         status: true,
         startsAt: true,
-        venue: { select: { name: true, city: true } },
+        timezone: true,
+        venue: { select: { name: true, city: true, timezone: true } },
         offers: { select: { totalQuantity: true, soldQuantity: true } },
       },
     });
     return events.map(({ offers, ...e }) => ({
       ...e,
+      // Zona en que se dice la hora del evento (Event.timezone, luego la del recinto): «20:00 · hora de Cancún».
+      timezone: eventTimeZone(e),
       capacity: offers.reduce((n, o) => n + o.totalQuantity, 0),
       sold: offers.reduce((n, o) => n + o.soldQuantity, 0),
     }));
@@ -301,6 +306,7 @@ export class PromoterPortalService {
         image: event.image,
         status: event.status,
         startsAt: event.startsAt,
+        timezone: eventTimeZone(event),
         venue: event.venue,
       },
       totals: {

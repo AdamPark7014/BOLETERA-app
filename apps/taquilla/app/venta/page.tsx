@@ -1,8 +1,7 @@
 'use client';
 
 import { friendlyError } from '@/lib/errors';
-import { dayKey, formatEventDate } from '@boletera/ui';
-import { formatTime as uiTime } from '@boletera/ui';
+import { eventWhenText } from '@/lib/event-zone';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { apiJson, getTaquillaToken } from '@/lib/auth';
@@ -1266,14 +1265,8 @@ function VentaFlow() {
                 : method === 'COMP' && !managerPin
                   ? 'Falta el PIN de gerente'
                   : null;
-  const whenLabel = (iso: string) => {
-    const d = new Date(iso);
-    // «Hoy» con el día de México, no el del equipo.
-    const sameDay = dayKey(d) === dayKey(new Date());
-    const time = uiTime(d);
-    if (sameDay) return `Hoy · ${time}`;
-    return `${formatEventDate(d)} · ${time}`;
-  };
+  // «Hoy» y la hora son los del recinto de la función (`timezone` del evento); «· hora de Cancún» solo fuera de la hora de CDMX.
+  const whenLabel = (e: FuncionV5) => eventWhenText(e.startsAt, e).label;
   const offerName = (o: Offer | null) => (o ? o.name || o.zone || 'General' : 'Sin sección');
   const subtotal = inSale ? (quote?.subtotal ?? (method === 'COMP' ? 0 : estimate)) : 0;
   const extras =
@@ -1365,7 +1358,7 @@ function VentaFlow() {
   const detalleSala = event
     ? [
         event.title,
-        whenLabel(event.startsAt),
+        whenLabel(event),
         libresEvento != null
           ? `${cuenta(libresEvento)} libres${seatInfo.size ? ` de ${cuenta(seatInfo.size)}` : ''}`
           : null,

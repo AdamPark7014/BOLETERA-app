@@ -8,6 +8,7 @@ import {
   getTaquillaUser,
 } from './auth';
 import { formatDateTime } from '@boletera/ui';
+import { eventZoneNote } from '@boletera/shared';
 import type { PaymentPart } from './cash';
 import { labelPaymentParts } from './cash';
 import { availableByOffer, fetchAvailability } from './inventory';
@@ -29,6 +30,8 @@ export type PosReceipt = {
   orderId?: string;
   publicId?: string;
   timestamp: string;
+  /** Zona en que se imprime `timestamp` (la del evento); un API anterior no la manda y vale Ciudad de México. */
+  timezone?: string;
   terminalId: string;
   eventName: string;
   quantity: number;
@@ -479,10 +482,17 @@ function receiptPaymentLines(receipt: PosReceipt): string[] {
   ];
 }
 
+/** Fecha y hora de la venta en la hora del recinto del evento; «· hora de Cancún» solo fuera de la hora de Ciudad de México. */
+export function receiptWhen(receipt: Pick<PosReceipt, 'timestamp' | 'timezone'>): string {
+  const when = formatDateTime(receipt.timestamp, receipt.timezone);
+  const note = eventZoneNote(receipt.timezone, receipt.timestamp);
+  return note ? `${when} · ${note}` : when;
+}
+
 export async function printReceipt(receipt: PosReceipt) {
   const lines = [
     receipt.receiptNumber,
-    formatDateTime(receipt.timestamp),
+    receiptWhen(receipt),
     '',
     receipt.eventName,
     `Boletos: ${receipt.quantity}`,
@@ -522,7 +532,7 @@ export function printBrowserReceipt(receipt: PosReceipt) {
   root.innerHTML = `
     <div class="r-org">${escapeHtml(getOrgName() || 'Black Ticket')}</div>
     <div class="r-folio">${escapeHtml(receipt.receiptNumber)}</div>
-    <div class="r-meta">${escapeHtml(formatDateTime(receipt.timestamp))}</div>
+    <div class="r-meta">${escapeHtml(receiptWhen(receipt))}</div>
     <div class="r-event">${escapeHtml(receipt.eventName)}</div>
     <div class="r-line">Boletos: ${receipt.quantity}</div>
     <div class="r-line">Subtotal: $${receipt.subtotal.toFixed(2)}</div>

@@ -1,9 +1,9 @@
 'use client';
 
 import type { PosReceipt } from '@/lib/pos';
-import { printBrowserReceipt } from '@/lib/pos';
+import { printBrowserReceipt, receiptWhen } from '@/lib/pos';
 import { labelPaymentParts } from '@/lib/cash';
-import { formatTicketAmount, formatDateTime } from '@boletera/ui';
+import { formatTicketAmount } from '@boletera/ui';
 import { changeBreakdownLabel } from '@/lib/cash';
 import { seatTextOr } from '@/lib/seat-label';
 import { SendTickets } from './SendTickets';
@@ -47,7 +47,7 @@ export function PrintableReceipt({ receipt, onClose, buyer, hideActions }: Props
           </div>
         ) : null}
         <div className={styles.folio}>{receipt.receiptNumber}</div>
-        <div className={styles.meta}>{formatDateTime(receipt.timestamp)}</div>
+        <div className={styles.meta}>{receiptWhen(receipt)}</div>
         <div className={styles.event}>{receipt.eventName}</div>
 
         <div className={styles.line}>

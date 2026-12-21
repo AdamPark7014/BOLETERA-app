@@ -2,6 +2,7 @@
 
 import { friendlyError } from '@/lib/errors';
 import { formatDateTime as uiDateTime, formatTime as uiTime } from '@boletera/ui';
+import { eventTimeZone, eventWhen } from '@boletera/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@boletera/ui';
@@ -28,7 +29,14 @@ import {
 } from '@/lib/scan-queue';
 import styles from './acceso.module.scss';
 
-type EventRow = { id: string; title: string; startsAt: string; venue?: { name: string } };
+type EventRow = {
+  id: string;
+  title: string;
+  startsAt: string;
+  /** Zona de la función (`timezone` de `/taquilla/events`): las horas de lectura se dicen en la del recinto. */
+  timezone?: string | null;
+  venue?: { name: string; timezone?: string | null };
+};
 
 type Verdict = 'OK' | 'DUPLICATE' | 'INVALID' | 'UNKNOWN' | 'OFFLINE_OK' | 'OFFLINE_UNVERIFIABLE';
 
@@ -89,8 +97,8 @@ function toneOf(o: ScanOutcomeView): 'ok' | 'bad' | 'warn' {
   return 'bad';
 }
 
-function clock(ms: number) {
-  return uiTime(new Date(ms));
+function clock(ms: number, zone?: string) {
+  return uiTime(new Date(ms), zone);
 }
 
 function seatShort(o: ScanOutcomeView) {
@@ -98,11 +106,11 @@ function seatShort(o: ScanOutcomeView) {
   return [o.section, o.row ? `Fila ${o.row}` : null, o.seat].filter(Boolean).join(' · ');
 }
 
-function agoLabel(iso: string) {
+function agoLabel(iso: string, zone?: string) {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return 'hace menos de un minuto';
   if (mins < 120) return `hace ${mins} min`;
-  return `el ${uiDateTime(new Date(iso))}`;
+  return `el ${uiDateTime(new Date(iso), zone)}`;
 }
 
 export default function AccesoPage() {
@@ -111,6 +119,8 @@ export default function AccesoPage() {
   /** Ya contestó la lista de funciones (bien o mal): hasta entonces no se sabe si falta elegir una. */
   const [eventsReady, setEventsReady] = useState(false);
   const [eventId, setEventId] = useState('');
+  // Las horas de lectura (entradas, primer paso, lista) se dicen en la hora del recinto de la función elegida.
+  const eventZone = eventTimeZone(events.find((row) => row.id === eventId));
   /** Totales de toda la función (todas las puertas), no solo de este equipo. */
   const [live, setLive] = useState<LiveStats | null>(null);
   const [zoneId, setZoneId] = useState('');
@@ -277,7 +287,7 @@ export default function AccesoPage() {
         pushOutcome({
           verdict: 'DUPLICATE',
           title: 'YA ENTRÓ',
-          detail: `Este boleto pasó por esta puerta ${agoLabel(previous.scannedAt)}.`,
+          detail: `Este boleto pasó por esta puerta ${agoLabel(previous.scannedAt, eventZone)}.`,
           extra: 'Repetido detectado en este equipo. Llama a supervisión.',
           at: Date.now(),
         });
@@ -507,9 +517,9 @@ export default function AccesoPage() {
               verdict: 'DUPLICATE',
               title: 'YA ENTRÓ',
               detail: payload.firstScanAt
-                ? `Este boleto se usó ${agoLabel(payload.firstScanAt)}${
+                ? `Este boleto se usó ${agoLabel(payload.firstScanAt, eventZone)}${
                     payload.firstScanZoneId ? ` en la puerta ${payload.firstScanZoneId}` : ''
-                  } (${uiTime(new Date(payload.firstScanAt))}).`
+                  } (${uiTime(new Date(payload.firstScanAt), eventZone)}).`
                 : 'Este boleto ya entró.',
               extra: 'Posible reventa o reingreso. Habla con la persona o llama a supervisión.',
               code: payload.ticketCode,
@@ -1070,7 +1080,7 @@ export default function AccesoPage() {
                         {t === 'ok' ? item.code || 'Adelante' : item.title.toLowerCase()}
                       </span>
                       <span className={styles.recentMeta}>{seatShort(item) || '—'}</span>
-                      <span className={styles.recentMeta}>{clock(item.at)}</span>
+                      <span className={styles.recentMeta}>{clock(item.at, eventZone)}</span>
                     </li>
                   );
                 })}
@@ -1187,7 +1197,7 @@ export default function AccesoPage() {
                   </strong>
                   <span>
                     {manifest
-                      ? `${String(manifest.count)} boletos · ${uiDateTime(new Date(manifest.issuedAt))}`
+                      ? `${String(manifest.count)} boletos · ${uiDateTime(new Date(manifest.issuedAt), eventZone)}`
                       : 'Descárgala antes de abrir puertas para validar sin red.'}
                   </span>
                 </div>
@@ -1220,14 +1230,14 @@ export default function AccesoPage() {
                           ? `Rechazado: ${conflict.reason ?? 'sin motivo'}`
                           : `Ya usado · primer paso ${
                               conflict.firstScanAt
-                                ? uiDateTime(new Date(conflict.firstScanAt))
+                                ? uiDateTime(new Date(conflict.firstScanAt), eventZone)
                                 : 'desconocido'
                             }${conflict.firstScanZoneId ? ` · puerta ${conflict.firstScanZoneId}` : ''}${
                               conflict.firstScanBy ? ` · operador ${conflict.firstScanBy}` : ''
                             }`}
                       </span>
                       <span className={styles.recentMeta}>
-                        {uiTime(new Date(conflict.attemptedAt))}
+                        {uiTime(new Date(conflict.attemptedAt), eventZone)}
                       </span>
                     </li>
                   ))}
@@ -1274,6 +1284,8 @@ function EventPick({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const current = events.find((event) => event.id === eventId);
+  // «hora de Cancún» solo si el recinto no lleva la hora de Ciudad de México: las horas de lectura son las suyas.
+  const zoneNote = current ? eventWhen(current.startsAt, current)?.note : null;
   const many = events.length > 12;
   const needle = query.trim().toLowerCase();
   const shown =
@@ -1290,6 +1302,7 @@ function EventPick({
         onClick={() => setOpen((next) => !next)}
       >
         {current?.title ?? 'Sin función'}
+        {zoneNote ? ` · ${zoneNote}` : ''}
       </button>
       {open ? (
         <div className={styles.sheet} role="listbox" aria-label="Función">
