@@ -138,6 +138,9 @@ importers:
       dotenv:
         specifier: ^16.4.5
         version: 16.6.1
+      fontkit:
+        specifier: 2.0.4
+        version: 2.0.4
       helmet:
         specifier: ^7.1.0
         version: 7.2.0

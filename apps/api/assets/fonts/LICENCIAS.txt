@@ -1,0 +1,9 @@
+Tipos de letra de los carteles de arte (event-art). Son instancias estáticas, solo alfabeto latino, hechas de las
+mismas fuentes variables que ya usa la web (next/font):
+
+- BT-Archivo-Display.ttf (peso 800, ancho 78) y BT-Archivo-Titulo.ttf (peso 700): Archivo, de Omnibus-Type.
+  Licencia SIL Open Font License 1.1 (https://openfontlicense.org).
+- BT-Roboto-Medium.ttf (500) y BT-Roboto-Bold.ttf (700): Roboto, de Google.
+  Licencia Apache 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+El texto del cartel se convierte en trazos (fontkit) y no depende de fuentes del servidor.

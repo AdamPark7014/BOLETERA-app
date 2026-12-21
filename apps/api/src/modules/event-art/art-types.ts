@@ -98,6 +98,8 @@ export type ArtAnalysis = {
   people: number;
   /** La imagen ya trae letras (portada de disco, cartel): no se le pone el título encima. */
   hasText: boolean;
+  /** Caja que abarca las letras que ya trae la imagen (para no cortarlas al recortar); null si no hay. */
+  textBox: Box | null;
   /** Dónde cabe texto sin tapar al sujeto. */
   freeZone: 'top' | 'bottom' | 'left' | 'right' | 'none';
   icon: ArtIcon;
@@ -175,5 +177,6 @@ export type Artwork = {
 
 /** Anchos que el servidor acepta en `?w=` (lista cerrada: nadie puede pedir 7000 variantes). */
 export const ART_WIDTHS = [
-  96, 128, 192, 256, 320, 384, 480, 640, 720, 768, 960, 1080, 1170, 1280, 1620, 1920, 2400, 2880,
+  128, 192, 256, 320, 360, 384, 390, 480, 512, 640, 720, 768, 780, 960, 1024, 1080, 1170, 1200,
+  1280, 1600, 1920, 2400,
 ] as const;

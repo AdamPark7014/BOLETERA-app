@@ -1,0 +1,694 @@
+/**
+ * Dibuja cada formato del juego de arte (icono, tarjeta, cartel, pantalla de teléfono, tablet, web,
+ * portada) en su versión limpia y, donde aplica, con título, fecha y recinto.
+ *
+ * Reglas que esta pieza garantiza (y las pruebas comprueban):
+ * - El recorte se hace por el punto focal: nunca se corta la cabeza.
+ * - El texto nunca queda sobre la cara: si el recorte a pantalla completa no deja espacio, la foto se
+ *   acomoda en la parte de arriba (o a la derecha) y el texto va sobre su propio fondo.
+ * - Una foto chica no se agranda a pantalla completa: se compone nítida sobre su propio fondo.
+ * - El texto va medido con la fuente real (art-text.ts), con el dorado champaña de la marca como acento.
+ */
+import type { ArtAnalysis, ArtFocal, ArtPalette, Box } from './art-types';
+import {
+  COMPOSE_UPSCALE,
+  MAX_UPSCALE,
+  boxToRect,
+  cutsText,
+  intersects,
+  keepBox,
+  planCover,
+  planMode,
+  type Rect,
+  type VariantSpec,
+} from './art-crops';
+import { posterTexts, type PosterInfo, type PosterTexts } from './art-copy';
+import { capHeight, fitBlock, measureText, textPath } from './art-text';
+import { BRAND_CHAMPAGNE, luminance, shadeColor, textAccent, type SourceImage } from './image-io';
+
+export type RenderContext = {
+  src: SourceImage;
+  focal: ArtFocal;
+  palette: ArtPalette;
+  analysis: ArtAnalysis;
+};
+
+export type RenderedVariant = {
+  jpeg: Buffer;
+  width: number;
+  height: number;
+  mode: 'recorte' | 'compuesto';
+  /** Cómo quedó acomodada la foto; sirve a las pruebas y a la hoja de revisión. */
+  layout: 'completa' | 'arriba' | 'derecha' | 'ajustada';
+  /** Zona de la cara y zona del texto, en píxeles del archivo (para comprobar que no se tocan). */
+  face?: Rect;
+  text?: Rect;
+  /** Dónde quedó la foto dentro del cuadro. */
+  photo: Rect;
+};
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const WHITE = '#ffffff';
+
+// ---------------------------------------------------------------------------------------------------------
+// Texto
+
+type TextBlock = { svg: string; rect: Rect; mast?: Rect };
+
+/** El bloque de texto del cartel (abajo en los verticales, a la izquierda en los anchos), ya medido. */
+export function buildTextBlock(
+  texts: PosterTexts,
+  spec: VariantSpec,
+  W: number,
+  H: number,
+  accent: string,
+  compact: boolean
+): TextBlock {
+  const wide = spec.textSide === 'left';
+  const u = wide ? H / 960 : W / (spec.name === 'phone' ? 1080 : 1200);
+  const padX = Math.round(W * (wide ? 0.06 : 0.075));
+  const contentW = Math.round(wide ? W * 0.44 : W - padX * 2);
+  const parts: string[] = [];
+
+  type Row = { h: number; gap: number; draw: (top: number) => string };
+  const rows: Row[] = [];
+  const lineRows = (
+    lines: string[],
+    style: { face: 'display' | 'titulo' | 'medium' | 'bold'; size: number; tracking?: number },
+    lineHeight: number,
+    fill: string,
+    opacity = 1,
+    descender = 0
+  ): Row => ({
+    h: capHeight(style.face, style.size) + (lines.length - 1) * lineHeight + descender,
+    gap: 0,
+    draw: (top) =>
+      lines
+        .map(
+          (l, i) =>
+            textPath(l, style, padX, top + capHeight(style.face, style.size) + i * lineHeight, {
+              fill,
+              opacity,
+            }).svg
+        )
+        .join(''),
+  });
+
+  // Barra de la marca.
+  const barH = Math.max(4, Math.round(6 * u));
+  rows.push({
+    h: barH,
+    gap: Math.round(26 * u),
+    draw: (top) =>
+      `<rect x="${padX}" y="${top}" width="${Math.round(96 * u)}" height="${barH}" rx="${barH / 2}" fill="${accent}"/>`,
+  });
+
+  // Rótulo del tipo de evento.
+  const kickerStyle = { face: 'bold' as const, size: Math.round(30 * u), tracking: 5 * u };
+  const kicker = lineRows([texts.kicker], kickerStyle, 0, accent);
+  kicker.gap = Math.round(22 * u);
+  rows.push(kicker);
+
+  // Nombre: el elemento más grande; nunca se corta ni se achica de más.
+  if (!compact && texts.headline) {
+    const fit = fitBlock(texts.headline, 'display', contentW, {
+      maxSize: Math.round((wide ? 150 : 158) * u),
+      minSize: Math.round(78 * u),
+      maxLines: 3,
+      tracking: -1 * u,
+      leading: 0.99,
+    });
+    const r = lineRows(
+      fit.lines,
+      { face: 'display', size: fit.size, tracking: -1 * u },
+      fit.lineHeight,
+      WHITE
+    );
+    r.gap = Math.round(26 * u);
+    rows.push(r);
+  }
+
+  // Gira o subtítulo.
+  if (texts.subtitle) {
+    const fit = fitBlock(texts.subtitle, 'titulo', contentW, {
+      maxSize: Math.round((compact ? 96 : 50) * u),
+      minSize: Math.round(28 * u),
+      maxLines: 2,
+      tracking: 2.5 * u,
+      leading: 1.18,
+    });
+    const r = lineRows(
+      fit.lines,
+      { face: 'titulo', size: fit.size, tracking: 2.5 * u },
+      fit.lineHeight,
+      WHITE,
+      0.92
+    );
+    r.gap = Math.round((texts.guests ? 14 : 30) * u);
+    rows.push(r);
+  }
+
+  if (texts.guests) {
+    const fit = fitBlock(texts.guests, 'medium', contentW, {
+      maxSize: Math.round(32 * u),
+      minSize: Math.round(24 * u),
+      maxLines: 2,
+      leading: 1.3,
+    });
+    const r = lineRows(
+      fit.lines,
+      { face: 'medium', size: fit.size },
+      fit.lineHeight,
+      WHITE,
+      0.8,
+      Math.round(fit.size * 0.26)
+    );
+    r.gap = Math.round(30 * u);
+    rows.push(r);
+  }
+
+  // Línea fina que separa el nombre de los datos.
+  rows.push({
+    h: Math.max(2, Math.round(2 * u)),
+    gap: Math.round(28 * u),
+    draw: (top) =>
+      `<rect x="${padX}" y="${top}" width="${contentW}" height="${Math.max(2, Math.round(2 * u))}" fill="#ffffff" fill-opacity="0.28"/>`,
+  });
+
+  // Fecha y hora.
+  const dateText = `${texts.date}`;
+  const dateFit = fitBlock(dateText, 'bold', contentW, {
+    maxSize: Math.round(48 * u),
+    minSize: Math.round(28 * u),
+    maxLines: 1,
+    tracking: 0.6 * u,
+  });
+  const dateRow = lineRows(
+    dateFit.lines,
+    { face: 'bold', size: dateFit.size, tracking: 0.6 * u },
+    dateFit.lineHeight,
+    WHITE
+  );
+  dateRow.gap = Math.round(14 * u);
+  rows.push(dateRow);
+
+  // Hora y recinto: en un renglón si caben; si no, la hora sola y el recinto debajo (sin cortar «·» a media línea).
+  const placeStyle = { face: 'medium' as const, tracking: 1.6 * u };
+  const joined = `${texts.time}  ·  ${texts.place}`;
+  const minPlace = Math.round(23 * u);
+  if (measureText(joined, { ...placeStyle, size: minPlace }) <= contentW) {
+    const fit = fitBlock(joined, 'medium', contentW, {
+      maxSize: Math.round(33 * u),
+      minSize: minPlace,
+      maxLines: 1,
+      tracking: placeStyle.tracking,
+      leading: 1.4,
+    });
+    const r = lineRows(fit.lines, { ...placeStyle, size: fit.size }, fit.lineHeight, WHITE, 0.82);
+    r.gap = 0;
+    rows.push(r);
+  } else {
+    const size = Math.round(30 * u);
+    const timeRow = lineRows([texts.time], { ...placeStyle, size }, 0, WHITE, 0.82);
+    timeRow.gap = Math.round(10 * u);
+    rows.push(timeRow);
+    const fit = fitBlock(texts.place, 'medium', contentW, {
+      maxSize: size,
+      minSize: minPlace,
+      maxLines: 2,
+      tracking: placeStyle.tracking,
+      leading: 1.4,
+    });
+    const r = lineRows(fit.lines, { ...placeStyle, size: fit.size }, fit.lineHeight, WHITE, 0.82);
+    r.gap = 0;
+    rows.push(r);
+  }
+
+  const total = rows.reduce((sum, r, i) => sum + r.h + (i < rows.length - 1 ? r.gap : 0), 0);
+  const padBottom = Math.round(H * (spec.name === 'phone' ? 0.075 : 0.058));
+  let top = wide ? Math.round((H - total) / 2) : H - padBottom - total;
+  const blockTop = top;
+  for (const r of rows) {
+    parts.push(r.draw(top));
+    top += r.h + r.gap;
+  }
+
+  const rect: Rect = {
+    left: padX,
+    top: blockTop,
+    width: contentW,
+    height: total,
+  };
+
+  // Marca arriba a la izquierda (solo en los verticales).
+  let mast: Rect | undefined;
+  if (!wide && !compact) {
+    const style = { face: 'titulo' as const, size: Math.round(25 * u), tracking: 7 * u };
+    const y =
+      Math.round(H * (spec.name === 'phone' ? 0.07 : 0.05)) + capHeight('titulo', style.size);
+    const placed = textPath(texts.brand, style, padX, y, { fill: WHITE, opacity: 0.9 });
+    parts.push(placed.svg);
+    mast = {
+      left: padX,
+      top: y - capHeight('titulo', style.size),
+      width: placed.width,
+      height: capHeight('titulo', style.size),
+    };
+  }
+  return { svg: parts.join(''), rect, mast };
+}
+
+function gradientSvg(
+  W: number,
+  H: number,
+  shade: string,
+  spec: VariantSpec,
+  text: Rect,
+  withText: string
+): string {
+  const wide = spec.textSide === 'left';
+  const defs = wide
+    ? `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${Math.round(W * 0.72)}" y2="0">
+         <stop offset="0" stop-color="${shade}" stop-opacity="0.97"/>
+         <stop offset="0.45" stop-color="${shade}" stop-opacity="0.90"/>
+         <stop offset="0.75" stop-color="${shade}" stop-opacity="0.45"/>
+         <stop offset="1" stop-color="${shade}" stop-opacity="0"/></linearGradient>`
+    : `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="${Math.max(0, text.top - Math.round(H * 0.24))}" x2="0" y2="${H}">
+         <stop offset="0" stop-color="${shade}" stop-opacity="0"/>
+         <stop offset="0.38" stop-color="${shade}" stop-opacity="0.62"/>
+         <stop offset="0.7" stop-color="${shade}" stop-opacity="0.9"/>
+         <stop offset="1" stop-color="${shade}" stop-opacity="0.97"/></linearGradient>
+       <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${Math.round(H * 0.16)}">
+         <stop offset="0" stop-color="#000" stop-opacity="0.5"/>
+         <stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>`;
+  const top = wide
+    ? ''
+    : `<rect x="0" y="0" width="${W}" height="${Math.round(H * 0.16)}" fill="url(#t)"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${defs}</defs>${top}<rect x="0" y="0" width="${W}" height="${H}" fill="url(#g)"/>${withText}</svg>`;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Foto
+
+type Feather = { top: number; bottom: number; left: number; right: number };
+
+/** Alfa de 0 a 255 por píxel: 1 al centro y baja suave en los bordes que quedan dentro del cuadro. */
+function featherAlpha(w: number, h: number, size: Feather): Buffer {
+  const ramp = (d: number, n: number) => {
+    if (n <= 0) return 1;
+    const t = clamp(d / n, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const ax = new Float32Array(w);
+  const ay = new Float32Array(h);
+  for (let x = 0; x < w; x++) ax[x] = Math.min(ramp(x, size.left), ramp(w - 1 - x, size.right));
+  for (let y = 0; y < h; y++) ay[y] = Math.min(ramp(y, size.top), ramp(h - 1 - y, size.bottom));
+  const out = Buffer.alloc(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) out[y * w + x] = Math.round(255 * ax[x] * ay[y]);
+  return out;
+}
+
+/**
+ * Cuánto se difumina cada borde de la foto que queda dentro del cuadro. Los bordes pegados al cuadro no se
+ * tocan, y las letras que trae la propia imagen nunca se desvanecen.
+ */
+function featherSizes(
+  region: Rect,
+  crop: Rect,
+  W: number,
+  H: number,
+  src: { width: number; height: number },
+  printed: Box | null
+): Feather {
+  const inner = {
+    top: region.top > 2,
+    bottom: region.top + region.height < H - 2,
+    left: region.left > 2,
+    right: region.left + region.width < W - 2,
+  };
+  const size: Feather = {
+    top: inner.top ? Math.round(region.height * 0.14) : 0,
+    bottom: inner.bottom ? Math.round(region.height * 0.2) : 0,
+    left: inner.left ? Math.round(region.width * 0.14) : 0,
+    right: inner.right ? Math.round(region.width * 0.14) : 0,
+  };
+  if (printed) {
+    const t = boxToRect(printed, src);
+    const sx = region.width / crop.width;
+    const sy = region.height / crop.height;
+    const tl = (t.left - crop.left) * sx;
+    const tt = (t.top - crop.top) * sy;
+    const tr = region.width - (t.left + t.width - crop.left) * sx;
+    const tb = region.height - (t.top + t.height - crop.top) * sy;
+    size.left = Math.min(size.left, Math.max(0, tl * 0.8));
+    size.top = Math.min(size.top, Math.max(0, tt * 0.8));
+    size.right = Math.min(size.right, Math.max(0, tr * 0.8));
+    size.bottom = Math.min(size.bottom, Math.max(0, tb * 0.8));
+  }
+  return size;
+}
+
+type Placement = {
+  /** Dónde va la foto en el cuadro. */
+  region: Rect;
+  /** Qué parte de la foto original (en sus píxeles). */
+  crop: Rect;
+  layout: RenderedVariant['layout'];
+  /** La foto no llena el cuadro y el fondo se completa con su propio desenfoque. */
+  needsBackground: boolean;
+};
+
+/** La foto completa, sin pasar de `COMPOSE_UPSCALE`, dentro de `box`, anclada según el formato. */
+function fitPlacement(
+  src: SourceImage,
+  focal: ArtFocal,
+  box: Rect,
+  anchor: { x: number; y: number; vertical: 'top' | 'upper' | 'focus' }
+): Placement {
+  const s = Math.min(box.width / src.width, box.height / src.height, COMPOSE_UPSCALE);
+  const pw = Math.round(src.width * s);
+  const ph = Math.round(src.height * s);
+  const left = Math.round(
+    clamp(box.left + anchor.x * box.width - focal.x * pw, box.left, box.left + box.width - pw)
+  );
+  const top =
+    anchor.vertical === 'top'
+      ? box.top
+      : anchor.vertical === 'upper'
+        ? Math.round(box.top + Math.max(0, box.height - ph) * 0.4)
+        : Math.round(
+            clamp(
+              box.top + anchor.y * box.height - focal.y * ph,
+              box.top,
+              box.top + box.height - ph
+            )
+          );
+  return {
+    region: { left, top, width: pw, height: ph },
+    crop: { left: 0, top: 0, width: src.width, height: src.height },
+    layout: 'ajustada',
+    needsBackground: true,
+  };
+}
+
+/**
+ * El fondo de una composición: el color oscuro del propio arte con un resplandor suave del color dominante
+ * detrás de la foto. Liso y limpio; la foto se funde con él por los bordes.
+ */
+async function backgroundLayer(
+  ctx: RenderContext,
+  W: number,
+  H: number,
+  placement: Placement,
+  shade: string
+): Promise<Buffer> {
+  const sharp = (await import('sharp')).default;
+  const { region } = placement;
+  const glow = ctx.palette.dominant;
+  const cx = Math.round(region.left + region.width / 2);
+  const cy = Math.round(region.top + region.height * 0.45);
+  const r = Math.round(Math.max(region.width, region.height) * 0.85);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>
+    <radialGradient id="r" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${r}">
+      <stop offset="0" stop-color="${glow}" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient></defs>
+    <rect width="${W}" height="${H}" fill="${shade}"/><rect width="${W}" height="${H}" fill="url(#r)"/></svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 94, chromaSubsampling: '4:4:4' }).toBuffer();
+}
+
+async function photoLayer(
+  ctx: RenderContext,
+  placement: Placement
+): Promise<{ input: Buffer; left: number; top: number; raw?: boolean }> {
+  const sharp = (await import('sharp')).default;
+  const { region, crop } = placement;
+  const rgb = await sharp(ctx.src.buffer)
+    .flatten({ background: '#000000' })
+    .extract({ left: crop.left, top: crop.top, width: crop.width, height: crop.height })
+    .resize(region.width, region.height, { fit: 'fill', kernel: 'lanczos3' })
+    .removeAlpha()
+    .raw()
+    .toBuffer();
+  return { input: rgb, left: region.left, top: region.top, raw: true };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Logos (PNG con transparencia): sobre un fondo liso, nunca recortados.
+
+async function renderLogo(
+  ctx: RenderContext,
+  spec: VariantSpec,
+  W: number,
+  H: number,
+  info: PosterInfo | undefined,
+  kind: 'clean' | 'titled'
+): Promise<RenderedVariant> {
+  const sharp = (await import('sharp')).default;
+  const { data } = await sharp(ctx.src.buffer)
+    .resize(48, 48, { fit: 'inside' })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] > 128) {
+      sum += luminance([data[i], data[i + 1], data[i + 2]]);
+      n++;
+    }
+  }
+  const darkLogo = n > 0 && sum / n < 0.25;
+  const shade = shadeColor(ctx.palette);
+  const bg = darkLogo ? '#EFEBE4' : shade;
+  const text =
+    info && kind === 'titled'
+      ? buildTextBlock(posterTexts(info), spec, W, H, BRAND_CHAMPAGNE, true)
+      : null;
+  const wide = spec.textSide === 'left';
+  const area: Rect = text
+    ? wide
+      ? { left: Math.round(W * 0.5), top: 0, width: Math.round(W * 0.5), height: H }
+      : { left: 0, top: 0, width: W, height: Math.max(120, text.rect.top - Math.round(H * 0.04)) }
+    : { left: 0, top: 0, width: W, height: H };
+  const maxW = Math.round(area.width * 0.62);
+  const maxH = Math.round(area.height * 0.6);
+  const logo = await sharp(ctx.src.buffer)
+    .resize(maxW, maxH, { fit: 'inside', withoutEnlargement: false })
+    .toBuffer({ resolveWithObject: true });
+  const left = Math.round(area.left + (area.width - logo.info.width) / 2);
+  const top = Math.round(area.top + (area.height - logo.info.height) / 2);
+  const layers: Array<{ input: Buffer; left: number; top: number }> = [
+    { input: logo.data, left, top },
+  ];
+  if (text) {
+    const accent = darkLogo ? '#7A6247' : BRAND_CHAMPAGNE;
+    const block = buildTextBlock(posterTexts(info!), spec, W, H, accent, true);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${block.svg.replaceAll(WHITE, darkLogo ? '#1a1612' : WHITE)}</svg>`;
+    layers.push({ input: Buffer.from(svg), left: 0, top: 0 });
+  }
+  const jpeg = await sharp({ create: { width: W, height: H, channels: 3, background: bg } })
+    .composite(layers)
+    .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+    .toBuffer();
+  return {
+    jpeg,
+    width: W,
+    height: H,
+    mode: 'compuesto',
+    layout: 'ajustada',
+    photo: { left, top, width: logo.info.width, height: logo.info.height },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Variante completa
+
+export async function renderVariant(
+  ctx: RenderContext,
+  spec: VariantSpec,
+  kind: 'clean' | 'titled',
+  info?: PosterInfo
+): Promise<RenderedVariant> {
+  const sharp = (await import('sharp')).default;
+  const { src, focal } = ctx;
+  const titled = kind === 'titled' && Boolean(info);
+  const focus = titled ? spec.titledFocus : spec.focus;
+  const faceFraction = titled ? undefined : spec.faceFraction;
+
+  const printed = ctx.analysis.hasText ? ctx.analysis.textBox : null;
+  const fullCover = planCover(src, focal, spec.ratio, focus, { faceFraction, text: printed });
+  const plan = planMode(src, fullCover, spec, { cutsText: cutsText(src, fullCover, printed) });
+  const W = plan.width;
+  const H = plan.height;
+
+  if (ctx.src.hasAlpha) return renderLogo(ctx, spec, W, H, info, kind);
+
+  const shade = shadeColor(ctx.palette);
+  const accent = textAccent(ctx.palette, shade);
+  const keep = keepBox(focal);
+
+  const texts = titled ? posterTexts(info!) : null;
+  const block = titled ? buildTextBlock(texts!, spec, W, H, accent, ctx.analysis.hasText) : null;
+  const textRect: Rect | undefined = block
+    ? {
+        left: block.rect.left - Math.round(W * 0.01),
+        top: block.rect.top - Math.round(H * 0.015),
+        width: block.rect.width + Math.round(W * 0.02),
+        height: block.rect.height + Math.round(H * 0.03),
+      }
+    : undefined;
+
+  /** Zona de la cara en el archivo final, para una colocación dada. */
+  const faceIn = (p: Placement, box: Box | null = keep): Rect | undefined => {
+    if (!box) return undefined;
+    const k = boxToRect(box, src);
+    const sx = p.region.width / p.crop.width;
+    const sy = p.region.height / p.crop.height;
+    return {
+      left: p.region.left + (k.left - p.crop.left) * sx,
+      top: p.region.top + (k.top - p.crop.top) * sy,
+      width: k.width * sx,
+      height: k.height * sy,
+    };
+  };
+  const blocked = (p: Placement): boolean => {
+    const f = faceIn(p);
+    if (!f || !textRect) return false;
+    return (
+      intersects(f, textRect) ||
+      Boolean(block?.mast && intersects(f, block.mast)) ||
+      // La cara tampoco puede quedar cortada por el borde del cuadro.
+      f.left < -1 ||
+      f.top < -1 ||
+      f.left + f.width > W + 1
+    );
+  };
+
+  const full: Placement = {
+    region: { left: 0, top: 0, width: W, height: H },
+    crop: fullCover,
+    layout: 'completa',
+    needsBackground: false,
+  };
+
+  let placement: Placement;
+  if (plan.mode === 'recorte') {
+    placement = full;
+    if (titled && blocked(full)) {
+      // Primero se sube la cara dentro del mismo recorte; si no alcanza, se acomoda arriba o a la derecha.
+      const lifted = [0.24, 0.19, 0.15]
+        .map(
+          (y): Placement => ({
+            ...full,
+            crop: planCover(src, focal, spec.ratio, { x: focus.x, y }, { text: printed }),
+          })
+        )
+        .filter((p) => !cutsText(src, p.crop, printed))
+        .find((p) => !blocked(p));
+      placement = lifted ?? splitPlacement();
+    }
+  } else {
+    placement = splitPlacement();
+  }
+
+  function splitPlacement(): Placement {
+    if (spec.textSide === 'left') {
+      const region: Rect = titled
+        ? { left: Math.round(W * 0.4), top: 0, width: W - Math.round(W * 0.4), height: H }
+        : { left: 0, top: 0, width: W, height: H };
+      const cover = planCover(
+        src,
+        focal,
+        region.width / region.height,
+        { x: 0.5, y: focus.y },
+        { text: printed }
+      );
+      const fill = cover.width * MAX_UPSCALE >= region.width && !cutsText(src, cover, printed);
+      return fill && plan.mode === 'recorte'
+        ? { region, crop: cover, layout: 'derecha', needsBackground: titled }
+        : fitPlacement(src, focal, region, { x: titled ? 0.5 : focus.x, y: 0, vertical: 'top' });
+    }
+    const regionH = titled
+      ? clamp(Math.round((textRect?.top ?? H * 0.62) + H * 0.1), Math.round(H * 0.4), H)
+      : H;
+    const region: Rect = { left: 0, top: 0, width: W, height: regionH };
+    const cover = planCover(
+      src,
+      focal,
+      W / regionH,
+      { x: 0.5, y: Math.max(0.3, focus.y) },
+      { text: printed }
+    );
+    const fill = cover.width * MAX_UPSCALE >= W && !cutsText(src, cover, printed);
+    return fill && plan.mode === 'recorte'
+      ? { region, crop: cover, layout: 'arriba', needsBackground: regionH < H }
+      : fitPlacement(
+          src,
+          focal,
+          // Foto compuesta: se acomoda arriba del texto, ni pegada al borde ni perdida en el fondo.
+          { ...region, height: titled ? regionH : Math.round(H * 0.8) },
+          { x: 0.5, y: 0, vertical: 'upper' }
+        );
+  }
+
+  // --- dibujar
+  const layers: Array<{
+    input: Buffer;
+    left: number;
+    top: number;
+    raw?: { width: number; height: number; channels: 3 | 4 };
+  }> = [];
+  let base: Buffer;
+  if (placement.needsBackground) {
+    base = await backgroundLayer(ctx, W, H, placement, shade);
+  } else {
+    base = await sharp({ create: { width: W, height: H, channels: 3, background: shade } })
+      .jpeg()
+      .toBuffer();
+  }
+  const photo = await photoLayer(ctx, placement);
+  const { region } = placement;
+  const feather = featherSizes(region, placement.crop, W, H, src, printed);
+  const anyEdge = feather.top > 0 || feather.bottom > 0 || feather.left > 0 || feather.right > 0;
+  if (anyEdge) {
+    const alpha = featherAlpha(region.width, region.height, feather);
+    const rgba = await sharp(photo.input, {
+      raw: { width: region.width, height: region.height, channels: 3 },
+    })
+      .joinChannel(alpha, { raw: { width: region.width, height: region.height, channels: 1 } })
+      .png({ compressionLevel: 1 })
+      .toBuffer();
+    layers.push({ input: rgba, left: region.left, top: region.top });
+  } else {
+    const rgb = await sharp(photo.input, {
+      raw: { width: region.width, height: region.height, channels: 3 },
+    })
+      .jpeg({ quality: 94 })
+      .toBuffer();
+    layers.push({ input: rgb, left: region.left, top: region.top });
+  }
+  if (block) {
+    layers.push({
+      input: Buffer.from(gradientSvg(W, H, shade, spec, block.rect, block.svg)),
+      left: 0,
+      top: 0,
+    });
+  }
+  const out = await sharp(base)
+    .composite(layers)
+    .jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: block ? '4:4:4' : '4:2:0' })
+    .toBuffer();
+
+  return {
+    jpeg: out,
+    width: W,
+    height: H,
+    mode: plan.mode,
+    layout: placement.layout,
+    // La cara en sí (la zona de cuidado, con aire alrededor, es la que decide el acomodo).
+    face: faceIn(placement, focal.face),
+    text: textRect,
+    photo: placement.region,
+  };
+}

@@ -1,0 +1,116 @@
+/**
+ * Los textos del cartel, ya limpios: el nombre una sola vez, sin «(función de prueba)», la fecha y la hora
+ * en la zona del recinto. Es lo que `art-compose.ts` dibuja.
+ */
+import { cleanSubjectName, normalizeName } from './name-match';
+
+export type PosterInfo = {
+  title: string;
+  /** Artista principal; si falta se usa el título. */
+  headliner?: string;
+  /** Abridores o invitados. */
+  support?: string[];
+  startsAt: Date;
+  timeZone: string;
+  venueName: string;
+  city?: string;
+  category?: string;
+  brand?: string;
+};
+
+export type PosterTexts = {
+  kicker: string;
+  headline: string;
+  subtitle: string;
+  guests: string;
+  /** «SÁBADO 27 DE FEBRERO 2027». */
+  date: string;
+  time: string;
+  place: string;
+  brand: string;
+};
+
+const KICKER: Record<string, string> = {
+  MUSIC: 'EN CONCIERTO',
+  FESTIVAL: 'FESTIVAL',
+  COMEDY: 'STAND-UP',
+  STANDUP: 'STAND-UP',
+  THEATER: 'TEATRO',
+  SPORTS: 'DEPORTES',
+  FAMILY: 'PARA TODA LA FAMILIA',
+  CONFERENCE: 'CONFERENCIA',
+  WORKSHOP: 'TALLER',
+  CINEMA: 'CINE',
+};
+
+export function safeZone(timeZone: string): string {
+  try {
+    new Intl.DateTimeFormat('es-MX', { timeZone });
+    return timeZone;
+  } catch {
+    return 'America/Mexico_City';
+  }
+}
+
+/** «SÁBADO 27 DE FEBRERO 2027» y «21:00» en la hora del recinto. */
+export function posterDate(startsAt: Date, timeZone: string): { day: string; time: string } {
+  const tz = safeZone(timeZone);
+  const day = new Intl.DateTimeFormat('es-MX', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: tz,
+  })
+    .format(startsAt)
+    .replace(',', '')
+    .replace(/ de (\d{4})$/, ' $1');
+  const time = new Intl.DateTimeFormat('es-MX', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: tz,
+  }).format(startsAt);
+  return { day: day.toUpperCase(), time };
+}
+
+/**
+ * El título sin el artista y sin marcas de prueba, para el renglón de abajo del nombre:
+ * «Daniel Boaventura · En Casa Tour (función de prueba)» → «En Casa Tour».
+ */
+export function subtitleOf(info: Pick<PosterInfo, 'title' | 'headliner'>): string {
+  const head = (info.headliner || '').trim();
+  const title = cleanSubjectName(info.title);
+  const strip = (v: string) =>
+    v
+      .replace(/^[\s·:\-–—|]+/, '')
+      .replace(/[\s·:\-–—|]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  if (!head) return strip(title);
+  const nh = normalizeName(head);
+  if (normalizeName(title) === nh) return '';
+  // El artista al principio del título, aunque cambien acentos o mayúsculas.
+  for (let k = Math.max(1, head.length - 3); k <= Math.min(title.length, head.length + 3); k++) {
+    if (normalizeName(title.slice(0, k)) === nh) return strip(title.slice(k));
+  }
+  return strip(title);
+}
+
+export function posterTexts(info: PosterInfo): PosterTexts {
+  const headline = cleanSubjectName(info.headliner || info.title.split(/\s[·|–—-]\s|:\s/)[0]);
+  const subtitle = subtitleOf({ title: info.title, headliner: headline });
+  const { day, time } = posterDate(info.startsAt, info.timeZone);
+  const support = (info.support ?? []).filter(Boolean).slice(0, 3);
+  const place = [info.venueName, info.city].filter(Boolean).join(' · ').toUpperCase();
+  return {
+    kicker: KICKER[info.category ?? ''] ?? 'EN VIVO',
+    headline: headline.toUpperCase(),
+    subtitle: normalizeName(subtitle) === normalizeName(headline) ? '' : subtitle.toUpperCase(),
+    guests: support.length ? `con ${support.join(', ')}` : '',
+    date: day,
+    time: `${time} H`,
+    place,
+    brand: (info.brand || 'Black Ticket').toUpperCase(),
+  };
+}
