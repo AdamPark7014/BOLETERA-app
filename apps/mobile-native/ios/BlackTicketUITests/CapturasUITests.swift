@@ -560,9 +560,16 @@ final class CapturasUITests: XCTestCase {
             omitir("boletos: no se encontró la pestaña Boletos")
         }
 
+        // Ronda 1: Reventa desde Boletos.
+        cerrarHojasAbiertas()
+        reventaDesdeBoletos()
+
         // Abonos de temporada (se llega por Perfil → Compras) y, al volver, el propio Perfil.
         cerrarHojasAbiertas()
         flujoDeAbonos()
+        // Ronda 1: Mis compras, Transferencias, Guardados, Datos y seguridad, Recordatorios y Mis ventas en reventa.
+        cerrarHojasAbiertas()
+        flujoDeCuentaDelComprador()
 
         perfilYCierreDeSesion()
     }
@@ -633,6 +640,10 @@ final class CapturasUITests: XCTestCase {
         } else {
             omitir("ordenes: no se encontró la pestaña Órdenes")
         }
+
+        // Ronda 1: Reembolsos y Compradores (secciones de Órdenes) y la pestaña Reportes.
+        capturarSeccionesDeOrdenesDelAdmin()
+        capturarReportesDelAdmin()
 
         // M-EVENTOS: crear (IA de prueba y paso a paso), editar por secciones, publicar, duplicar y cancelar (solo se miran).
         capturarEventosDelAdmin()
@@ -1414,6 +1425,8 @@ final class CapturasUITests: XCTestCase {
         }
         // M-3D: el mismo evento en 3D («Plano · 3D», «Desde tu asiento»), con los asientos que se acaban de elegir.
         flujoDelMapa3D()
+        // Ronda 1: la ficha entera, de arriba a abajo.
+        fichaDeArribaAAbajo()
     }
 
     /// Borde de arriba del pie fijo de compra de la ficha (el total con «Ver desglose» y «Comprar») y de la barra de

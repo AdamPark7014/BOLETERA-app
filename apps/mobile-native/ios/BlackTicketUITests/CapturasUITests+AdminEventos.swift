@@ -487,6 +487,8 @@ extension CapturasUITests {
             capturar("recinto-detalle")
             capturarAlFinal("recinto-detalle-abajo", maximo: 6, avisar: false)
             subirAlInicio(4)
+            // Ronda 1: «Ver en 3D» del recinto, ya dibujado.
+            capturarRecinto3D()
             volverDePantallaCompleta()
             pausa(1)
         } else {

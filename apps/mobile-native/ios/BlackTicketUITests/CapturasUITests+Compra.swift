@@ -69,6 +69,8 @@ extension CapturasUITests {
             return
         }
         pausa(1.5)
+        // Ronda 1: la ficha con la zona elegida (cantidad y total en el pie).
+        capturar("compra-zona-elegida", nota: "zona general elegida: cantidad y total en el pie de la ficha")
 
         // 3. «Comprar» (el botón principal del pie de la ficha; apagado mientras no hay zona).
         let comprar = botonComprarDelPie

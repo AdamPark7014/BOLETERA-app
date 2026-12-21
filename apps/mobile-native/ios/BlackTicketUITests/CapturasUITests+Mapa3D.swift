@@ -43,7 +43,9 @@ extension CapturasUITests {
         while esqueleto.exists && Date() < limite { pausa(1) }
         pausa(6)   // deja que la escena dibuje el recinto
         _ = desplazarHasta(visor, maximo: 4)
-        capturar("mapa-3d", nota: "vista general del recinto en 3D dentro de la ficha")
+        // Ronda 1: un lienzo negro no es una captura del 3D; se espera a que dibuje y la nota dice lo medido.
+        let notaDelLienzo = esperarLienzoDibujado(visor, nombre: "mapa-3d")
+        capturar("mapa-3d", nota: "vista general del recinto en 3D dentro de la ficha; \(notaDelLienzo)")
 
         // Dentro del scroll el visor no pelea con la página hasta que se toca «Explorar en 3D».
         let explorar = porEtiqueta("Explorar el recinto en 3D")
@@ -65,7 +67,8 @@ extension CapturasUITests {
         }
         if desde.exists || desdeVisor.exists {
             pausa(5)
-            capturar("mapa-3d-desde-asiento", nota: "la vista desde la butaca elegida")
+            let notaDesdeAsiento = esperarLienzoDibujado(visor, nombre: "mapa-3d-desde-asiento", maximo: 25)
+            capturar("mapa-3d-desde-asiento", nota: "la vista desde la butaca elegida; \(notaDesdeAsiento)")
         }
 
         // 3D → Plano: el selector de arriba regresa al plano de siempre, con sus asientos elegidos.

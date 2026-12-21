@@ -1,0 +1,323 @@
+import UIKit
+import XCTest
+
+// Ronda 1 (21-12-2026): lo que faltaba para ver TODAS las pantallas principales de cada cuenta.
+//   · Comprador: la ficha de arriba a abajo, la cuenta (Mis compras, Transferencias, Guardados, Mis ventas en reventa, Datos y
+//     seguridad, Recordatorios) y Reventa desde Boletos.
+//   · Admin: Reportes (periodos, Liquidaciones, Conciliación y la hoja de un evento), Reembolsos y Compradores dentro de Órdenes.
+//   · Un lienzo 3D que sale negro no cuenta como captura: se mide el brillo y la variación de su región y se espera a que dibuje.
+// Todo se mira y se cierra. Nada compra, vende, reembolsa, exporta ni borra (`tocar` sigue negando esas etiquetas; los chips que
+// solo cambian de sección y que su etiqueta haría negar —«Comprar», «Reembolsos»— se pulsan con `tocarVisible`).
+
+extension CapturasUITests {
+
+    // MARK: - Lienzo 3D: ¿se dibujó o está negro?
+
+    /// Brillo medio (0 = negro, 1 = blanco) y variación de una región de la pantalla, sobre una cuadrícula de 32×32. Un lienzo 3D que
+    /// no dibujó da media ≈ 0 y variación ≈ 0; con la escena dibujada la variación sube (asientos, escenario, zonas).
+    func brilloDeLaRegion(_ marco: CGRect) -> (media: Double, variacion: Double)? {
+        guard !marco.isNull, !marco.isInfinite, !marco.isEmpty else { return nil }
+        let pantalla = XCUIScreen.main.screenshot().image
+        guard let completa = pantalla.cgImage else { return nil }
+        let ventana = app.windows.firstMatch.frame
+        guard ventana.width > 0 else { return nil }
+        let escala = CGFloat(completa.width) / ventana.width
+        let limites = CGRect(x: 0, y: 0, width: completa.width, height: completa.height)
+        let region = CGRect(
+            x: marco.minX * escala, y: marco.minY * escala, width: marco.width * escala, height: marco.height * escala
+        ).intersection(limites)
+        guard !region.isNull, !region.isEmpty, let recorte = completa.cropping(to: region) else { return nil }
+        let lado = 32
+        var datos = [UInt8](repeating: 0, count: lado * lado * 4)
+        let espacio = CGColorSpaceCreateDeviceRGB()
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue
+        let dibujado: Bool = datos.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let contexto = CGContext(
+                data: bytes.baseAddress, width: lado, height: lado, bitsPerComponent: 8, bytesPerRow: lado * 4,
+                space: espacio, bitmapInfo: info
+            ) else { return false }
+            contexto.interpolationQuality = .low
+            contexto.draw(recorte, in: CGRect(x: 0, y: 0, width: lado, height: lado))
+            return true
+        }
+        guard dibujado else { return nil }
+        var suma = 0.0
+        var sumaCuadrados = 0.0
+        for i in 0..<(lado * lado) {
+            let rojo = Double(datos[i * 4])
+            let verde = Double(datos[i * 4 + 1])
+            let azul = Double(datos[i * 4 + 2])
+            let luz = (0.2126 * rojo + 0.7152 * verde + 0.0722 * azul) / 255.0
+            suma += luz
+            sumaCuadrados += luz * luz
+        }
+        let total = Double(lado * lado)
+        let media = suma / total
+        let varianza = max(sumaCuadrados / total - media * media, 0)
+        return (media, varianza.squareRoot())
+    }
+
+    /// Espera hasta `maximo` segundos a que el lienzo de `elemento` deje de verse negro o liso. Devuelve una nota con lo medido (para la
+    /// captura) y anota en el resumen si nunca dibujó: ESA captura no sirve y hay que decirlo.
+    @discardableResult
+    func esperarLienzoDibujado(_ elemento: XCUIElement, nombre: String, maximo: TimeInterval = 40) -> String {
+        let limite = Date().addingTimeInterval(maximo)
+        var ultima = "sin medida"
+        while Date() < limite {
+            guard elemento.exists else { break }
+            if let medida = brilloDeLaRegion(elemento.frame) {
+                ultima = String(format: "brillo %.2f, variación %.3f", medida.media, medida.variacion)
+                if medida.variacion > 0.015 { return "lienzo dibujado (\(ultima))" }
+            }
+            Thread.sleep(forTimeInterval: 2)
+        }
+        omitir("\(nombre): el lienzo 3D sigue negro o liso tras \(Int(maximo)) s (\(ultima)); la captura NO muestra el 3D dibujado")
+        return "LIENZO NEGRO O LISO (\(ultima))"
+    }
+
+    // MARK: - Comprador: la ficha de arriba a abajo
+
+    /// La ficha del evento con mapa (Gala en el Foro) ya abierta: arriba, a media altura y al final.
+    func fichaDeArribaAAbajo() {
+        subirAlInicio(5)
+        pausa(0.8)
+        capturar("ficha-arriba")
+        desplazar(2)
+        capturarSiCambio("ficha-medio", motivo: "la ficha cabe casi entera: bajar dos veces no cambió nada")
+        capturarAlFinal("ficha-abajo", maximo: 12, avisar: false)
+        subirAlInicio(5)
+    }
+
+    // MARK: - Comprador: la cuenta
+
+    /// Una fila del Perfil: se abre, se captura (arriba y abajo) y se vuelve. Solo se guarda si la pantalla nueva tapó el Perfil.
+    func capturarFilaDelPerfil(_ fila: String, nombre: String) {
+        guard irAPestana("Perfil") else {
+            omitir("\(nombre): no se encontró la pestaña Perfil")
+            return
+        }
+        pausa(1)
+        subirAlInicio(3)
+        guard tocarTextoConDesplazamiento(fila, intentos: 10) else {
+            omitir("\(nombre): no se encontró la fila «\(fila)» en el Perfil")
+            volcar("sin-fila-\(nombre)")
+            return
+        }
+        pausa(2.5)
+        let sigueElPerfil = app.buttons.matching(predicadoDeTexto(fila)).firstMatch
+        if sigueElPerfil.exists && sigueElPerfil.tocable {
+            omitir("\(nombre): al tocar «\(fila)» la pantalla no cambió (sigue el Perfil); no se guardó")
+            volcar("sin-abrir-\(nombre)")
+            return
+        }
+        capturar(nombre)
+        capturarAlFinal("\(nombre)-abajo", maximo: 6, avisar: false)
+        subirAlInicio(3)
+        volver()
+        pausa(1)
+    }
+
+    /// Mis compras, Transferencias, Guardados, Mis ventas en reventa, Datos y seguridad y Recordatorios (Abonos ya los hace `flujoDeAbonos`).
+    func flujoDeCuentaDelComprador() {
+        capturarFilaDelPerfil("Mis compras", nombre: "cuenta-mis-compras")
+        capturarFilaDelPerfil("Transferencias", nombre: "cuenta-transferencias")
+        capturarFilaDelPerfil("Guardados", nombre: "cuenta-guardados")
+        capturarFilaDelPerfil("Datos y seguridad", nombre: "cuenta-datos-y-seguridad")
+        capturarFilaDelPerfil("Recordatorios", nombre: "cuenta-recordatorios")
+        reventaDesdeElPerfil()
+    }
+
+    /// «Mis ventas en reventa» abre Reventa en la pestaña «Mis ventas»; de ahí se miran «Vender» y «Comprar» (solo cambian de pestaña).
+    func reventaDesdeElPerfil() {
+        guard irAPestana("Perfil") else { return }
+        pausa(1)
+        subirAlInicio(3)
+        guard tocarTextoConDesplazamiento("Mis ventas en reventa", intentos: 10) else {
+            omitir("reventa-mis-ventas: no se encontró la fila «Mis ventas en reventa» en el Perfil")
+            volcar("sin-fila-reventa")
+            return
+        }
+        guard buscar([porEtiqueta("Boletos de otras personas"), botonPorEtiqueta("Mis ventas")], timeout: 15) != nil else {
+            omitir("reventa-mis-ventas: la fila no abrió Reventa")
+            volcar("sin-reventa-perfil")
+            volver()
+            return
+        }
+        pausa(2.5)
+        capturar("reventa-mis-ventas")
+        mirarPestanasDeReventa()
+        volver()
+        pausa(1)
+    }
+
+    /// Reventa desde la pestaña Boletos: el botón «Reventa de boletos».
+    func reventaDesdeBoletos() {
+        guard irAPestana("Boletos") else { return }
+        pausa(1.5)
+        let entrada = botonPorEtiqueta("Reventa de boletos")
+        guard entrada.waitForExistence(timeout: 6), entrada.tocable, tocar(entrada) else {
+            omitir("reventa-comprar: la pestaña Boletos no trae «Reventa de boletos»")
+            volcar("sin-boton-reventa")
+            return
+        }
+        guard buscar([porEtiqueta("Boletos de otras personas"), botonPorEtiqueta("Mis ventas")], timeout: 15) != nil else {
+            omitir("reventa-comprar: el botón no abrió Reventa")
+            volcar("sin-reventa-boletos")
+            volver()
+            return
+        }
+        pausa(2.5)
+        capturar("reventa-comprar")
+        capturarAlFinal("reventa-comprar-abajo", maximo: 5, avisar: false)
+        subirAlInicio(3)
+        mirarPestanasDeReventa()
+        volver()
+        pausa(1)
+    }
+
+    /// «Comprar», «Vender» y «Mis ventas» de Reventa: solo cambian de pestaña (por eso van con `tocarVisible`, que no pasa por la
+    /// lista de etiquetas negadas; no se toca ningún anuncio ni «Poner en venta»).
+    func mirarPestanasDeReventa() {
+        for (chip, nombre) in [("Vender", "reventa-vender"), ("Mis ventas", "reventa-mis-ventas-lista"), ("Comprar", "reventa-comprar-lista")] {
+            subirAlInicio(3)
+            let boton = botonPorEtiqueta(chip)
+            guard boton.waitForExistence(timeout: 4), boton.tocable else {
+                omitir("\(nombre): no se encontró el selector «\(chip)» de Reventa")
+                continue
+            }
+            tocarVisible(boton)
+            pausa(2.5)
+            capturarSiCambio(nombre, motivo: "elegir «\(chip)» no cambió la pantalla (ya estaba elegida)")
+        }
+    }
+
+    // MARK: - Admin: Reportes, Reembolsos y Compradores
+
+    /// La pestaña Reportes (ventas, periodos, liquidaciones, conciliación y la hoja de un evento).
+    func capturarReportesDelAdmin() {
+        cerrarHojasAbiertas()
+        cerrarTeclado()
+        guard irAPestana("Reportes") else {
+            omitir("reportes: no se encontró la pestaña Reportes (¿el rol no la trae?)")
+            volcar("sin-reportes")
+            return
+        }
+        let marcas: [XCUIElement] = [
+            porEtiqueta("Ventas brutas"), porEtiqueta("Boleto promedio"), porEtiqueta("Todavía no hay ventas"), botonPorEtiqueta("7 días")
+        ]
+        guard buscar(marcas, timeout: 30) != nil else {
+            omitir("reportes: la pantalla no mostró ni cifras ni el aviso de vacío")
+            volcar("sin-contenido-reportes")
+            return
+        }
+        pausa(3)
+        capturar("reportes")
+        capturarAlFinal("reportes-abajo", maximo: 8, avisar: false)
+        subirAlInicio(5)
+
+        let chips: [(String, String)] = [
+            ("7 días", "reportes-7-dias"), ("30 días", "reportes-30-dias"), ("Hoy", "reportes-hoy"),
+            ("Liquidaciones", "reportes-liquidaciones"), ("Conciliación", "reportes-conciliacion"), ("Ventas", "reportes-ventas")
+        ]
+        for (chip, nombre) in chips {
+            subirAlInicio(2)
+            let candidatos = app.buttons.matching(NSPredicate(format: "label == %@", chip)).allElementsBoundByIndex
+            guard let boton = candidatos.first(where: { (c: XCUIElement) -> Bool in c.exists && c.tocable && c.frame.minY < 380 }) else {
+                omitir("\(nombre): no se encontró el chip «\(chip)» de Reportes a la vista")
+                continue
+            }
+            tocarVisible(boton)
+            pausa(3)
+            capturarSiCambio(nombre, motivo: "elegir «\(chip)» no cambió la pantalla (ya estaba elegido)")
+        }
+
+        // La hoja de un evento (ventas por día, zona y canal). «Exportar a CSV» NO se toca.
+        subirAlInicio(2)
+        let evento = porEtiqueta("Gala en el Foro")
+        if desplazarHasta(evento, maximo: 8), evento.exists, tocar(evento) {
+            if buscar([botonPorEtiqueta("Exportar a CSV", exacto: false), porEtiqueta("Ventas · ")], timeout: 12) != nil {
+                pausa(2)
+                capturar("reportes-evento", nota: "hoja de ventas de «Gala en el Foro»")
+                capturarAlFinal("reportes-evento-abajo", maximo: 5, avisar: false)
+            } else {
+                omitir("reportes-evento: al tocar el evento no se abrió su hoja")
+                volcar("sin-hoja-reportes-evento")
+            }
+            cerrarHojasAbiertas()
+        } else {
+            omitir("reportes-evento: no se encontró «Gala en el Foro» en la lista de ocupación")
+        }
+    }
+
+    /// Dentro de Órdenes: las secciones «Reembolsos» y «Compradores» (si el rol las trae). Termina en la sección «Órdenes».
+    func capturarSeccionesDeOrdenesDelAdmin() {
+        cerrarHojasAbiertas()
+        cerrarTeclado()
+        guard irAPestana("Órdenes") || irAPestana("Ordenes") else {
+            omitir("ordenes-secciones: no se encontró la pestaña Órdenes")
+            return
+        }
+        pausa(1.5)
+        subirAlInicio(3)
+        for (chip, nombre, marca) in [
+            ("Reembolsos", "reembolsos", "Reembolsos"), ("Compradores", "compradores", "Compradores")
+        ] {
+            let candidatos = app.buttons.matching(NSPredicate(format: "label == %@", chip)).allElementsBoundByIndex
+            guard let boton = candidatos.first(where: { (c: XCUIElement) -> Bool in c.exists && c.tocable }) else {
+                omitir("\(nombre): no se encontró la sección «\(chip)» en Órdenes (¿el rol no la trae?)")
+                continue
+            }
+            tocarVisible(boton)
+            guard buscar([porEtiqueta(marca), botonPorEtiqueta("Por cerrar"), botonPorEtiqueta("Todos")], timeout: 20) != nil else {
+                omitir("\(nombre): la sección no mostró su contenido")
+                volcar("sin-\(nombre)")
+                continue
+            }
+            pausa(3)
+            capturar(nombre)
+            capturarAlFinal("\(nombre)-abajo", maximo: 5, avisar: false)
+            subirAlInicio(3)
+        }
+        // De vuelta a la lista de órdenes.
+        let candidatas = app.buttons.matching(NSPredicate(format: "label == %@", "Órdenes")).allElementsBoundByIndex
+        if let ordenes = candidatas.first(where: { (c: XCUIElement) -> Bool in c.exists && c.tocable && c.frame.minY < 380 }) {
+            tocarVisible(ordenes)
+            pausa(1.5)
+        }
+    }
+
+    // MARK: - Admin: el 3D de un recinto
+
+    /// Con el detalle de un recinto abierto: «Ver en 3D», se espera a que el lienzo dibuje y se captura; se vuelve al detalle.
+    func capturarRecinto3D() {
+        let boton = botonPorEtiqueta("Ver el recinto en 3D")
+        guard boton.waitForExistence(timeout: 6), boton.tocable else {
+            omitir("recinto-3d: el detalle del recinto no trae «Ver en 3D» a la vista")
+            volcar("sin-ver-en-3d")
+            return
+        }
+        tocarVisible(boton)
+        let visor = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Recinto en 3D")).firstMatch
+        guard buscar([visor], timeout: 50) != nil else {
+            omitir("recinto-3d: el visor no apareció en 50 s (¿sin WebGL en el simulador o falló «Armando el 3D»?)")
+            volcar("sin-visor-recinto-3d")
+            volver()
+            return
+        }
+        let esqueleto = porEtiqueta("Cargando el recinto en 3D")
+        let limite = Date().addingTimeInterval(30)
+        while esqueleto.exists && Date() < limite { pausa(1) }
+        pausa(5)
+        let nota = esperarLienzoDibujado(visor, nombre: "recinto-3d")
+        capturar("recinto-3d", nota: nota)
+        let explorar = porEtiqueta("Explorar el recinto en 3D")
+        if explorar.exists && explorar.tocable {
+            explorar.tap()
+            pausa(2.5)
+            capturar("recinto-3d-explorando", nota: "controles del visor")
+        }
+        volver()
+        pausa(1.5)
+    }
+}
