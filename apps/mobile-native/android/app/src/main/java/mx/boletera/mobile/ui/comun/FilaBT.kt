@@ -40,6 +40,8 @@ data class DatosFila(
     val icono: ImageVector? = null,
     val subtitulo: String? = null,
     val valor: String? = null,
+    /** El valor va debajo del subtítulo, completo, en vez de a la derecha (donde se corta con puntos suspensivos). */
+    val valorDebajo: Boolean = false,
     val chevron: Boolean = true,
     val peligro: Boolean = false,
     /** Color del círculo del ícono. `null` = círculo de tinta de la piel. */
@@ -69,6 +71,7 @@ fun FilaBT(
     icono: ImageVector? = null,
     subtitulo: String? = null,
     valor: String? = null,
+    valorDebajo: Boolean = false,
     chevron: Boolean = true,
     peligro: Boolean = false,
     divisor: Boolean = true,
@@ -86,7 +89,7 @@ fun FilaBT(
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (subtitulo != null) 72.dp else Alto.Fila)
+                .heightIn(min = if (subtitulo != null || (valor != null && valorDebajo)) 72.dp else Alto.Fila)
                 .then(
                     if (onClick != null) Modifier.clickable(role = if (interruptor != null) Role.Switch else Role.Button, onClick = onClick) else Modifier,
                 )
@@ -120,8 +123,11 @@ fun FilaBT(
                 if (subtitulo != null) {
                     Text(subtitulo, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = if (LocalDensity.current.fontScale > 1.15f) 5 else 3, overflow = TextOverflow.Ellipsis)
                 }
+                if (valor != null && valorDebajo) {
+                    Text(valor, style = Tipo.Secundario, color = piel.tinta, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
             }
-            if (valor != null) {
+            if (valor != null && !valorDebajo) {
                 Spacer(Modifier.width(Esp.S))
                 Text(
                     valor,
@@ -211,6 +217,7 @@ fun GrupoBT(
                     icono = f.icono,
                     subtitulo = f.subtitulo,
                     valor = f.valor,
+                    valorDebajo = f.valorDebajo,
                     chevron = f.chevron,
                     peligro = f.peligro,
                     colorIcono = f.colorIcono,

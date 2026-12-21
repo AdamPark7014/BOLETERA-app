@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,10 +106,7 @@ internal fun EventosV4(
                                 V4CampoBusqueda(texto, { texto = it }, "Buscar evento o sede", margen)
                             }
                             item(key = "filtros") {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = V4Dim.Pad),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
+                                V4FilaDeFiltros {
                                     items(V4VistaDeEventos.entries.toList(), key = { it.name }) { v ->
                                         V4ChipFiltro(v.etiqueta, activo = v == vista, onClick = { vistaIdx = v.ordinal })
                                     }

@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.v4
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
@@ -123,6 +124,8 @@ internal fun OrdenesV4(
         val estadoLista = rememberLazyListState()
         var hoja by rememberSaveable { mutableStateOf<HojaDeFiltro?>(null) }
         var abierta by remember { mutableStateOf<OrdenAdmin?>(null) }
+        // En dos paneles el de la derecha nunca queda vacío: sin elegir, enseña la primera orden de la lista (como Eventos).
+        val enPantalla = abierta ?: if (enPanel) lista.ordenes.firstOrNull() else null
         val ahora = System.currentTimeMillis()
         val f = lista.filtro
         val margen = Modifier.padding(horizontal = V4Dim.Pad)
@@ -187,10 +190,7 @@ internal fun OrdenesV4(
                                     onBuscar = { foco.clearFocus() },
                                 )
                                 Spacer(Modifier.height(4.dp))
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = V4Dim.Pad),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
+                                V4FilaDeFiltros {
                                     item {
                                         V4ChipFiltro(
                                             f.estado?.let { etiquetaEstadoOrden(it) } ?: "Estado",
@@ -274,7 +274,7 @@ internal fun OrdenesV4(
                                     }
                                 } else {
                                     items(lista.ordenes, key = { it.id }) { o ->
-                                        V4TarjetaDeOrden(o, ahora, f.estado, margen) { abierta = o }
+                                        V4TarjetaDeOrden(o, ahora, f.estado, margen, resaltada = enPanel && o.id == enPantalla?.id) { abierta = o }
                                     }
                                     if (lista.cargandoMas) {
                                         item(key = "cargando-mas") { V4Esqueleto(margen.fillMaxWidth().height(104.dp), V4Dim.RLg) }
@@ -307,7 +307,7 @@ internal fun OrdenesV4(
             if (enPanel) {
                 Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
                 Box(Modifier.weight(0.5f).fillMaxHeight()) {
-                    val o = abierta
+                    val o = enPantalla
                     if (o != null) {
                         key(o.id) {
                             DetalleOrden(
@@ -322,11 +322,14 @@ internal fun OrdenesV4(
                         }
                     } else {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            V4Estado(
-                                glifo = V4AdminGl.OrdenesLinea,
-                                titulo = "Elige una orden",
-                                detalle = "Toca una de la lista para ver a quién se vendió, qué boletos lleva y qué puedes hacer con ella.",
-                            )
+                            // Mientras carga no se dice «sin órdenes»: el panel espera a la primera.
+                            if (lista.estado != EstadoOrdenes.Cargando) {
+                                V4Estado(
+                                    glifo = V4AdminGl.OrdenesLinea,
+                                    titulo = "Sin órdenes que mostrar",
+                                    detalle = "Cuando haya una orden en la lista, la primera se abre aquí con sus boletos y lo que puedes hacer con ella.",
+                                )
+                            }
                         }
                     }
                 }
@@ -388,12 +391,23 @@ internal fun OrdenesV4(
  * el folio con su estado. Con letra enorme se quita el avatar para que el texto tenga todo el ancho.
  */
 @Composable
-private fun V4TarjetaDeOrden(o: OrdenAdmin, ahora: Long, estadoYaFiltrado: String?, modifier: Modifier, onClick: () -> Unit) {
+private fun V4TarjetaDeOrden(
+    o: OrdenAdmin,
+    ahora: Long,
+    estadoYaFiltrado: String?,
+    modifier: Modifier,
+    resaltada: Boolean = false,
+    onClick: () -> Unit,
+) {
     val c = LocalV4.current
     val letraGrande = LocalDensity.current.fontScale > 1.15f
     val letraEnorme = LocalDensity.current.fontScale > 1.3f
     val linea = v4LineaDeOrden(etiquetaCanal(o.canal), v4CuandoDeOrden(o.creada, ahora), textoBoletosDeOrden(o.boletos))
-    V4Tarjeta(modifier, onClick = onClick, etiquetaDeToque = "Abrir la orden ${o.folio}", relleno = PaddingValues(horizontal = 14.dp, vertical = 14.dp)) {
+    V4Tarjeta(
+        modifier.then(if (resaltada) Modifier.border(2.dp, c.ink, RoundedCornerShape(V4Dim.RLg)) else Modifier),
+        onClick = onClick,
+        etiquetaDeToque = "Abrir la orden ${o.folio}",
+        relleno = PaddingValues(horizontal = 14.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             if (!letraEnorme) {
                 V4AvatarIniciales(inicialesDe(o.comprador, o.correo.takeIf { !o.sinCorreoReal }), v4MatizDe(o.eventoId ?: o.evento), tam = 44.dp)

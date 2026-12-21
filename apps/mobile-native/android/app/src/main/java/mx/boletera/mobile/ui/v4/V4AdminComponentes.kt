@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -218,6 +222,43 @@ internal fun V4AdminCabecera(
             }
         }
         Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = acciones)
+    }
+}
+
+/**
+ * La fila de fichas de filtro que corre de lado. Si hay más fichas de las que caben (una columna de lista a la mitad de una tableta),
+ * la orilla deja ver media ficha y se desvanece: así se nota que se desliza y ninguna queda cortada a secas.
+ */
+@Composable
+internal fun V4FilaDeFiltros(modifier: Modifier = Modifier, contenido: LazyListScope.() -> Unit) {
+    val c = LocalV4.current
+    val estado = rememberLazyListState()
+    Box(modifier.fillMaxWidth()) {
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            state = estado,
+            contentPadding = PaddingValues(horizontal = V4Dim.Pad),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            content = contenido,
+        )
+        if (estado.canScrollForward) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(48.dp)
+                    .height(48.dp)
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, c.bg))),
+            )
+        }
+        if (estado.canScrollBackward) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .width(24.dp)
+                    .height(48.dp)
+                    .background(Brush.horizontalGradient(listOf(c.bg, Color.Transparent))),
+            )
+        }
     }
 }
 

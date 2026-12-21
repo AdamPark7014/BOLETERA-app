@@ -549,7 +549,7 @@ private fun HojaMas(vm: EditorVM, resumenFlujo: String?, onVer3D: (() -> Unit)?,
     HojaBT(onCerrar = onCerrar, estado = estado) {
         Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
             val filas = buildList {
-                add(DatosFila("Publicación", Ph.CloudCheck, "Borrador, revisión, publicado y archivo", valor = resumenFlujo, onClick = { irA(Sub.Flujo) }))
+                add(DatosFila("Publicación", Ph.CloudCheck, "Borrador, revisión, publicado y archivo", valor = resumenFlujo, valorDebajo = true, onClick = { irA(Sub.Flujo) }))
                 add(DatosFila("Bloquear lugares", Ph.Prohibit, "Aparta butacas de un evento", onClick = { irA(Sub.Bloquear) }))
                 if (onVer3D != null) add(DatosFila("Ver en 3D", Ph.Package, "Recorre la sala en tres dimensiones", onClick = { onCerrar(); onVer3D() }))
                 add(DatosFila("Armar otro mapa", Ph.MapTrifold, "Plantilla, descripción o plano", onClick = { irA(Sub.Crear) }))

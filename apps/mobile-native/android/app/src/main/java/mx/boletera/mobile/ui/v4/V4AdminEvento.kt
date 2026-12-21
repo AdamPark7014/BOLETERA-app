@@ -376,7 +376,7 @@ internal fun V4CabeceraDeEvento(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
                     )
-                    val detalle = listOf(cuando, lugar).filter { it.isNotBlank() }.joinToString(" · ")
+                    val detalle = v4SinPartirTramos(listOf(cuando, lugar).filter { it.isNotBlank() }.joinToString(" · "))
                     if (detalle.isNotBlank()) Text(detalle, color = Color.White.copy(alpha = 0.88f), style = V4Letra.Label, maxLines = 2)
                 }
             }
@@ -393,7 +393,8 @@ internal fun V4CabeceraDeEvento(
             } else {
                 Spacer(Modifier.height(1.dp))
             }
-            Column(Modifier.widthIn(max = 230.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // En la tarjeta de una tableta (sin sangrar) la columna del texto es más ancha: fecha y recinto caben cada uno en su renglón.
+            Column(Modifier.widthIn(max = if (sangrado) 230.dp else 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (estado != null) V4PildoraSobreOscuro(etiquetaEstadoEvento(estado), tonoDeEstadoEvento(estado), solida = true)
                 Text(
                     titulo,
@@ -403,8 +404,8 @@ internal fun V4CabeceraDeEvento(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
                 )
-                if (cuando.isNotBlank()) Text(cuando, color = Color.White.copy(alpha = 0.92f), style = V4Letra.LabelStrong, maxLines = 3)
-                if (lugar.isNotBlank()) Text(lugar, color = Color.White.copy(alpha = 0.78f), style = V4Letra.Label, maxLines = 3)
+                if (cuando.isNotBlank()) Text(v4SinPartirTramos(cuando), color = Color.White.copy(alpha = 0.92f), style = V4Letra.LabelStrong, maxLines = 3)
+                if (lugar.isNotBlank()) Text(v4SinPartirTramos(lugar), color = Color.White.copy(alpha = 0.78f), style = V4Letra.Label, maxLines = 3)
             }
         }
     }

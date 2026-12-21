@@ -39,9 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -121,37 +124,66 @@ internal fun ReportesV4(
                 Modifier.padding(horizontal = V4Dim.Pad).padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                V4AdminCabecera("Reportes") {
-                    if (!puedeOrg && !orgNombre.isNullOrBlank()) {
+                // Teléfono acostado (menos de 480 dp de alto): título y organización en un renglón, periodo y pestañas en otro; apilados
+                // se comían la pantalla y la cifra principal quedaba bajo el pliegue.
+                if (LocalConfiguration.current.screenHeightDp < 480) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            orgNombre,
-                            color = c.tx2,
-                            style = V4Letra.Label,
-                            textAlign = TextAlign.End,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 150.dp),
+                            "Reportes",
+                            color = c.tx,
+                            style = V4Letra.Title,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f).semantics { heading() },
                         )
+                        if (puedeOrg) {
+                            V4ChipFiltro(orgNombre ?: "Mi organización", activo = orgApi != null, onClick = { hojaOrg = true }, desplegable = true)
+                        } else if (!orgNombre.isNullOrBlank()) {
+                            Text(orgNombre, color = c.tx2, style = V4Letra.Label, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 240.dp))
+                        }
                     }
-                }
-                if (puedeOrg) {
-                    Row {
-                        V4ChipFiltro(
-                            orgNombre ?: "Mi organización",
-                            activo = orgApi != null,
-                            onClick = { hojaOrg = true },
-                            desplegable = true,
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        V4Segmentado(
+                            opciones = PeriodoReporte.entries.map { it.etiqueta },
+                            indice = periodo.ordinal,
+                            onElegir = { periodo = PeriodoReporte.entries[it] },
+                            modifier = Modifier.weight(1f),
+                            alto = V4Dim.Tap,
                         )
+                        if (secciones.size > 1) V4PestanasSubrayadas(secciones, actual, onElegir = { seccion = it }, modifier = Modifier.weight(1f))
                     }
+                } else {
+                    V4AdminCabecera("Reportes") {
+                        if (!puedeOrg && !orgNombre.isNullOrBlank()) {
+                            Text(
+                                orgNombre,
+                                color = c.tx2,
+                                style = V4Letra.Label,
+                                textAlign = TextAlign.End,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 150.dp),
+                            )
+                        }
+                    }
+                    if (puedeOrg) {
+                        Row {
+                            V4ChipFiltro(
+                                orgNombre ?: "Mi organización",
+                                activo = orgApi != null,
+                                onClick = { hojaOrg = true },
+                                desplegable = true,
+                            )
+                        }
+                    }
+                    V4Segmentado(
+                        opciones = PeriodoReporte.entries.map { it.etiqueta },
+                        indice = periodo.ordinal,
+                        onElegir = { periodo = PeriodoReporte.entries[it] },
+                        modifier = Modifier.fillMaxWidth(),
+                        alto = V4Dim.Tap,
+                    )
+                    if (secciones.size > 1) V4PestanasSubrayadas(secciones, actual, onElegir = { seccion = it })
                 }
-                V4Segmentado(
-                    opciones = PeriodoReporte.entries.map { it.etiqueta },
-                    indice = periodo.ordinal,
-                    onElegir = { periodo = PeriodoReporte.entries[it] },
-                    modifier = Modifier.fillMaxWidth(),
-                    alto = V4Dim.Tap,
-                )
-                if (secciones.size > 1) V4PestanasSubrayadas(secciones, actual, onElegir = { seccion = it })
             }
             Spacer(Modifier.height(8.dp))
             when (secciones[actual]) {
@@ -179,9 +211,9 @@ internal fun ReportesV4(
 
 /** Pestañas de texto con una raya champaña bajo la elegida: Ventas · Liquidaciones · Conciliación. Corren de lado si no caben. */
 @Composable
-private fun V4PestanasSubrayadas(etiquetas: List<String>, activa: Int, onElegir: (Int) -> Unit) {
+private fun V4PestanasSubrayadas(etiquetas: List<String>, activa: Int, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = LocalV4.current
-    Box(Modifier.fillMaxWidth()) {
+    Box(modifier.fillMaxWidth()) {
         V4Linea(Modifier.align(Alignment.BottomCenter))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             etiquetas.forEachIndexed { i, e ->
