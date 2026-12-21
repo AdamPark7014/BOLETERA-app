@@ -1770,6 +1770,15 @@ final class CapturasUITests: XCTestCase {
         }
         cobrar.tap()
         let abierta = hojaDeCobroVisible()
+        // Rediseño 09/10 (taquilla): la forma de pago `[Efectivo | Tarjeta | Mixto]` ya no está en la barra de Vender, se elige ARRIBA en
+        // la hoja de cobro. Con la venta de antes el método ya venía elegido y tocarlo otra vez no cambia nada.
+        if abierta, let metodo, metodo != "Efectivo" {
+            if tocarTexto(metodo, exacto: true, espera: 3) {
+                pausa(1)
+            } else {
+                omitir("hoja de cobro (\(metodo)): no se encontró «\(metodo)» dentro de la hoja para elegir la forma de pago")
+            }
+        }
         // TQ5-01: con tarjeta o mixto la hoja confirma el total con el servidor antes de enseñar la cifra de la terminal; la
         // captura se toma ya confirmada (si no llega, se anota y se deja el árbol para ver qué dijo la hoja).
         if abierta, metodo == "Tarjeta" || metodo == "Mixto" {
