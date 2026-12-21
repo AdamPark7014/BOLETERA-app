@@ -16,6 +16,7 @@ import {
   allowedNumbers,
   composeCopy,
   groundCopy,
+  sinNombreRepetido,
   smartCase,
   type CopyFacts,
 } from './event-draft-copy';
@@ -25,6 +26,43 @@ const VENUES = [
   { id: 'v1', name: 'Auditorio Metropolitano', city: 'Puebla' },
   { id: 'v2', name: 'Teatro Principal', city: 'Puebla' },
 ];
+
+describe('nombre repetido en el texto generado', () => {
+  const artista = 'Daniel Boaventura';
+
+  it('«X se presenta en el X Gira» queda «X presenta Gira»', () => {
+    expect(
+      sinNombreRepetido('Daniel Boaventura se presenta en el Daniel Boaventura En Casa Tour.', [
+        artista,
+      ])
+    ).toBe('Daniel Boaventura presenta En Casa Tour.');
+  });
+
+  it('el nombre pegado dos veces se dice una sola', () => {
+    expect(sinNombreRepetido('Daniel Boaventura Daniel Boaventura En Casa Tour', [artista])).toBe(
+      'Daniel Boaventura En Casa Tour'
+    );
+    expect(sinNombreRepetido('daniel boaventura · Daniel Boaventura', [artista])).toBe(
+      'daniel boaventura'
+    );
+  });
+
+  it('no toca un texto sin repeticiones ni nombres de otra persona', () => {
+    const texto = 'Daniel Boaventura presenta su gira En Casa Tour.\n\nLa cita es el viernes.';
+    expect(sinNombreRepetido(texto, [artista])).toBe(texto);
+    expect(sinNombreRepetido('Ana se presenta en el Ana Foro', ['Jo'])).toBe(
+      'Ana se presenta en el Ana Foro'
+    );
+  });
+
+  it('con varios artistas arregla el que se repite', () => {
+    expect(
+      sinNombreRepetido('Los Ángeles Azules se presentan en los Los Ángeles Azules Tour.', [
+        'Los Ángeles Azules',
+      ])
+    ).toBe('Los Ángeles Azules presenta Tour.');
+  });
+});
 
 describe('reglas del borrador de evento', () => {
   it('lee dinero mexicano', () => {

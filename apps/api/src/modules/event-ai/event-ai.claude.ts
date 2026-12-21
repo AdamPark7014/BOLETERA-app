@@ -208,6 +208,7 @@ Qué escribir:
   · Primero: quién se presenta y qué es, en una o dos frases naturales (con el género si lo hay). Si hay pocos datos, una sola frase basta: «Siddhartha se presenta en concierto».
   · Segundo: cuándo y dónde (día de la semana, fecha y hora; recinto y ciudad), la apertura de puertas y la edad mínima si las hay. Con varias funciones, nómbralas todas en orden.
   · Nunca hables de la información en sí («no se especifica», «según los datos», «el artista del evento», «categoría de música»). No repitas precios.
+  · No repitas el nombre del artista: si el título ya lo trae, escribe «Daniel Boaventura presenta En Casa Tour», nunca «Daniel Boaventura se presenta en el Daniel Boaventura En Casa Tour».
 - summary: máximo 120 caracteres: evento · ciudad · fecha corta («Sonora Dinamita · Guadalajara · 6 de marzo»).
 - metaDescription: máximo 155 caracteres para Google: «Boletos para <evento> en <recinto>, <ciudad>. <día> <fecha>, <hora>.» Sin frases de venta.
 - tags: 3 a 6 palabras o frases cortas en minúsculas para buscar (género, artistas, ciudad), sin el recinto ni la fecha.

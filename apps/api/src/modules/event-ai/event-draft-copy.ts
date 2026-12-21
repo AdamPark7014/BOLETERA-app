@@ -124,6 +124,27 @@ export function groundCopy(text: string, allowed: Set<string>): { text: string; 
   return { text: paragraphs.join('\n\n'), removed };
 }
 
+const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Quita el nombre dicho dos veces (el modelo a veces escribe «X se presenta en el X En Casa Tour» cuando el título
+ * ya trae al artista): «X se presenta en el X Gira» pasa a «X presenta Gira» y «X X Gira» a «X Gira».
+ */
+export function sinNombreRepetido(text: string, nombres: string[]): string {
+  let out = text;
+  for (const crudo of nombres) {
+    const nombre = crudo.trim();
+    if (nombre.length < 3) continue;
+    const n = escapar(nombre);
+    out = out.replace(
+      new RegExp(`${n}\\s+se presentan? en (?:el |la |los |las )?${n}\\s+`, 'gi'),
+      `${nombre} presenta `
+    );
+    out = out.replace(new RegExp(`(${n})(?:[\\s·:,–—-]+)\\1(?![\\p{L}\\d])`, 'giu'), '$1');
+  }
+  return out;
+}
+
 function list(items: string[]): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;

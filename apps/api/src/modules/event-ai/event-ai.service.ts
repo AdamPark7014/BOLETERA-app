@@ -19,6 +19,7 @@ import {
   composeCopy,
   groundCopy,
   longDate,
+  sinNombreRepetido,
   smartCase,
   type CopyFacts,
 } from './event-draft-copy';
@@ -525,8 +526,9 @@ export class EventAiService implements OnModuleInit {
     };
     const ai = draft.title ? await this.claude.write(human) : null;
     const allowed = allowedNumbers(facts);
+    const nombres = [...facts.artists, draft.title];
     const ground = (value: unknown, max: number) =>
-      groundCopy(cleanText(value, max), allowed).text.slice(0, max);
+      sinNombreRepetido(groundCopy(cleanText(value, max), allowed).text, nombres).slice(0, max);
     const description = ai ? ground(ai.description, 2000) : '';
     draft.description = description.length >= 80 ? description : fallback.description;
     draft.summary = (ai && ground(ai.summary, 140)) || fallback.summary;
