@@ -157,6 +157,47 @@ export function gazeFrom(
   return derived === declared ? declared : undefined;
 }
 
+/**
+ * Una cabeza es más alta que ancha (en píxeles, 1.3 veces con el cabello). La IA suele cortar la caja arriba de la
+ * barbilla cuando la cara está medio tapada (micrófono, mano) y deja un rectángulo más ancho que alto: así el
+ * recorte del ícono dejaba la barbilla fuera. Una caja que en píxeles mide menos de 1.15 veces su ancho se alarga
+ * hacia abajo hasta 1.3 veces (sin salirse de la imagen). Las que ya tienen forma de cabeza no se tocan.
+ */
+export function headShaped(box: Box, srcWidth: number, srcHeight: number): Box {
+  if (!(srcWidth > 0 && srcHeight > 0)) return box;
+  const pxW = box.w * srcWidth;
+  const pxH = box.h * srcHeight;
+  if (pxH >= 1.15 * pxW) return box;
+  const h = Math.min(1 - box.y, (1.3 * pxW) / srcHeight);
+  return h > box.h ? { ...box, h } : box;
+}
+
+/** Aplica `headShaped` al protagonista y a las cabezas, y mantiene el punto focal y el sujeto de acuerdo. */
+export function withHeadShapes(
+  result: ArtVisionResult,
+  srcWidth: number,
+  srcHeight: number
+): ArtVisionResult {
+  const { focal } = result;
+  if (!focal.face) return result;
+  const face = headShaped(focal.face, srcWidth, srcHeight);
+  const faces = focal.faces?.map((f) => headShaped(f, srcWidth, srcHeight));
+  let subject = focal.subject;
+  if (subject && face.y + face.h > subject.y + subject.h) {
+    subject = { ...subject, h: face.y + face.h - subject.y };
+  }
+  return {
+    analysis: result.analysis,
+    focal: {
+      ...focal,
+      y: face.y + face.h / 2,
+      face,
+      subject,
+      ...(faces ? { faces } : {}),
+    },
+  };
+}
+
 /** Convierte la respuesta de la IA en análisis y punto focal, desconfiando de cada número. */
 export function interpretVision(raw: RawVision): ArtVisionResult {
   const face = raw.hasFace ? sanitizeBox(raw.face, { maxArea: 0.6 }) : null;
@@ -454,8 +495,10 @@ export class ArtVision {
     const dims = await sharp(base).metadata();
     const small = await withRuler(base, dims.width ?? 768, dims.height ?? 768).catch(() => base);
 
-    const first = await this.ask(small, context, timeoutMs);
-    if (!first) return fallback();
+    const shape = (r: ArtVisionResult) => withHeadShapes(r, image.width, image.height);
+    const asked = await this.ask(small, context, timeoutMs);
+    if (!asked) return fallback();
+    const first = shape(asked);
     // En una foto de grupo la IA ubica las cabezas con error y cambia de una corrida a otra: una segunda lectura
     // se junta con la primera (las que coinciden se promedian, las que no se conservan) para que el recorte no
     // deje una cabeza a medias en el borde. Si la segunda falla, vale la primera.
@@ -463,7 +506,9 @@ export class ArtVision {
       const second = await this.ask(small, context, timeoutMs);
       if (second?.focal.faces && first.focal.faces) {
         const faces = mergeFaces(first.focal.faces, second.focal.faces);
-        if (faces.length >= 2) return { ...first, focal: { ...first.focal, faces } };
+        if (faces.length >= 2) {
+          return shape({ ...first, focal: { ...first.focal, faces } });
+        }
       }
     }
     return first;

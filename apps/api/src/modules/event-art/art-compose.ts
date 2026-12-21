@@ -500,6 +500,9 @@ async function backgroundLayer(
   const sharp = (await import('sharp')).default;
   const { region } = placement;
   const bd = await portraitBackdrop(ctx.src.buffer);
+  // Fondo que no es liso (ventana, escenario, calle): no hay un color que prolongar, y un gris plano a los lados de
+  // una foto angosta deja un cuadro vacío. Se usa la misma foto, ampliada, muy desenfocada y oscurecida.
+  if (!bd) return blurredBackdrop(ctx.src.buffer, W, H, shade);
   const cx = Math.round(region.left + region.width / 2);
   const cy = Math.round(region.top + region.height * 0.4);
   const r = Math.round(Math.max(W, H) * 0.9);
@@ -512,6 +515,35 @@ async function backgroundLayer(
       <stop offset="1" stop-color="${color}" stop-opacity="${edge}"/></radialGradient></defs>
     <rect width="${W}" height="${H}" fill="${shade}"/><rect width="${W}" height="${H}" fill="url(#r)"/></svg>`;
   return sharp(Buffer.from(svg)).jpeg({ quality: 94, chromaSubsampling: '4:4:4' }).toBuffer();
+}
+
+/** La propia foto como fondo: cubre todo el cuadro, desenfocada y oscurecida, con las orillas hacia el color base. */
+export async function blurredBackdrop(
+  source: Buffer,
+  W: number,
+  H: number,
+  shade: string
+): Promise<Buffer> {
+  const sharp = (await import('sharp')).default;
+  // Se reduce primero (rápido y sin bordes duros) y se amplía después: dos pasadas, una operación de tamaño cada una.
+  const small = await sharp(source)
+    .flatten({ background: shade })
+    .resize(Math.max(8, Math.round(W / 10)), Math.max(8, Math.round(H / 10)), { fit: 'cover' })
+    .blur(7)
+    .linear(0.45, 0)
+    .modulate({ saturation: 0.85 })
+    .jpeg({ quality: 92 })
+    .toBuffer();
+  const vignette = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>
+    <radialGradient id="v" gradientUnits="userSpaceOnUse" cx="${W / 2}" cy="${H * 0.45}" r="${Math.round(Math.max(W, H) * 0.75)}">
+      <stop offset="0.35" stop-color="${shade}" stop-opacity="0"/>
+      <stop offset="1" stop-color="${shade}" stop-opacity="0.72"/></radialGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#v)"/></svg>`;
+  return sharp(small)
+    .resize(W, H, { fit: 'fill' })
+    .composite([{ input: Buffer.from(vignette), left: 0, top: 0 }])
+    .jpeg({ quality: 94, chromaSubsampling: '4:4:4' })
+    .toBuffer();
 }
 
 /**
@@ -846,7 +878,8 @@ export async function renderVariant(
         return fill && plan.mode === 'recorte'
           ? { region, crop: cover, layout: 'derecha', needsBackground: titled }
           : fitPlacement(src, focal, region, {
-              x: titled ? 0.5 : focus.x,
+              // Sin título la foto va al centro del cuadro: ahí no hay texto a un lado que le quite el lugar.
+              x: 0.5,
               y: 0,
               vertical: 'top',
             });

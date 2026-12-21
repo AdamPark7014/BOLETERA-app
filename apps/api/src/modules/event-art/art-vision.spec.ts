@@ -2,10 +2,12 @@ import {
   attentionFocal,
   focalFrom,
   gazeFrom,
+  headShaped,
   headsFrom,
   interpretVision,
   mergeFaces,
   sanitizeBox,
+  withHeadShapes,
   withRuler,
 } from './art-vision';
 
@@ -175,6 +177,49 @@ describe('art-vision', () => {
       head(0.2).x,
       head(0.7).x,
     ]);
+  });
+
+  describe('forma de la cabeza', () => {
+    it('alarga hacia abajo una caja más ancha que alta (barbilla tapada por el micrófono)', () => {
+      // El caso real de una banda: cara en 3000×2000, caja 0.12 × 0.14 (360 × 280 px, más ancha que alta).
+      const box = headShaped({ x: 0.5, y: 0.2, w: 0.12, h: 0.14 }, 3000, 2000);
+      expect(box.x).toBe(0.5);
+      expect(box.y).toBe(0.2);
+      expect(box.h * 2000).toBeCloseTo(1.3 * 360, 0);
+    });
+
+    it('no toca una caja que ya tiene forma de cabeza, ni sale de la imagen', () => {
+      const fine = { x: 0.52, y: 0.03, w: 0.1, h: 0.1 }; // 200 × 300 px en 2000×3000
+      expect(headShaped(fine, 2000, 3000)).toEqual(fine);
+      const low = headShaped({ x: 0.4, y: 0.9, w: 0.2, h: 0.05 }, 2000, 2000);
+      expect(low.y + low.h).toBeLessThanOrEqual(1);
+    });
+
+    it('el punto focal y el sujeto siguen a la cara alargada, y las cabezas del grupo también', () => {
+      const face = { x: 0.5, y: 0.2, w: 0.12, h: 0.14 };
+      const result = withHeadShapes(
+        {
+          analysis: {} as never,
+          focal: {
+            x: 0.56,
+            y: 0.27,
+            face,
+            subject: { x: 0.47, y: 0.2, w: 0.4, h: 0.2 },
+            faces: [face, { x: 0.1, y: 0.3, w: 0.05, h: 0.06 }],
+            by: 'ia',
+          },
+        },
+        3000,
+        2000
+      );
+      expect(result.focal.face!.h).toBeGreaterThan(0.14);
+      expect(result.focal.y).toBeCloseTo(result.focal.face!.y + result.focal.face!.h / 2, 5);
+      expect(result.focal.subject!.y + result.focal.subject!.h).toBeGreaterThanOrEqual(
+        result.focal.face!.y + result.focal.face!.h
+      );
+      expect(result.focal.faces).toHaveLength(2);
+      expect(result.focal.faces![1].h).toBeGreaterThan(0.06);
+    });
   });
 
   describe('mirada', () => {

@@ -1,5 +1,12 @@
 import { COMPOSE_UPSCALE, MAX_UPSCALE, VARIANTS, intersects } from './art-crops';
-import { renderVariant, buildTextBlock, edgeSmear, featherAlpha, gradientSvg } from './art-compose';
+import {
+  renderVariant,
+  buildTextBlock,
+  blurredBackdrop,
+  edgeSmear,
+  featherAlpha,
+  gradientSvg,
+} from './art-compose';
 import { posterTexts, type PosterInfo } from './art-copy';
 import { computePalette, normalizeSource } from './image-io';
 import type { ArtAnalysis, ArtFocal } from './art-types';
@@ -500,6 +507,47 @@ describe('art-compose: nada oscurece una cabeza', () => {
     // Sin cabeza cerca, el velo de siempre.
     const free = gradientSvg(540, 1170, '#101018', phone, text, '');
     expect(free).toContain(`height="${Math.round(1170 * 0.16)}" fill="url(#t)"`);
+  });
+
+  it('el fondo de una foto angosta es la propia foto desenfocada y oscura, no un gris plano', async () => {
+    // Mitad izquierda roja, mitad derecha azul, ambas brillantes.
+    const left = await sharp({
+      create: { width: 200, height: 200, channels: 3, background: '#ff2010' },
+    })
+      .png()
+      .toBuffer();
+    const right = await sharp({
+      create: { width: 200, height: 200, channels: 3, background: '#1020ff' },
+    })
+      .png()
+      .toBuffer();
+    const src = await sharp({
+      create: { width: 400, height: 200, channels: 3, background: '#000' },
+    })
+      .composite([
+        { input: left, left: 0, top: 0 },
+        { input: right, left: 200, top: 0 },
+      ])
+      .jpeg()
+      .toBuffer();
+    const out = await blurredBackdrop(src, 1200, 500, '#101018');
+    const meta = await sharp(out).metadata();
+    expect([meta.width, meta.height]).toEqual([1200, 500]);
+    const px = async (x: number, y: number) => {
+      const { data } = await sharp(out)
+        .extract({ left: x, top: y, width: 1, height: 1 })
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      return [data[0], data[1], data[2]];
+    };
+    const l = await px(330, 250);
+    const r = await px(870, 250);
+    expect(l[0]).toBeGreaterThan(l[2] + 20); // sigue siendo rojizo a la izquierda
+    expect(r[2]).toBeGreaterThan(r[0] + 20); // y azulado a la derecha
+    expect(Math.max(...l, ...r)).toBeLessThan(150); // oscuro: nunca compite con la foto
+    const corner = await px(5, 5);
+    expect(corner[0] + corner[1] + corner[2]).toBeLessThan(l[0] + l[1] + l[2]); // las orillas se oscurecen
   });
 
   it('el degradado de abajo arranca antes para cubrir lo que asoma junto al título, sin subir hasta una cabeza', () => {
