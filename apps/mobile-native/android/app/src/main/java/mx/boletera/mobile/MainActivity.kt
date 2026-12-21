@@ -19,7 +19,7 @@ import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.v4.V4GuardadosScreen
 import mx.boletera.mobile.ui.v4.V4DatosYSeguridadScreen
-import mx.boletera.mobile.ui.comprador.MisComprasScreen
+import mx.boletera.mobile.ui.v4.V4MisComprasScreen
 import mx.boletera.mobile.ui.comprador.BloqueoDeBoletoScreen
 import mx.boletera.mobile.avisos.BloqueoDeBoletos
 import mx.boletera.mobile.avisos.Recordatorios
@@ -914,7 +914,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 )
             }
             composable("compras") {
-                MisComprasScreen(
+                V4MisComprasScreen(
                     cuenta = cuentaApi,
                     onVolver = { nav.popBackStack() },
                     onVerBoletos = { irATab(Tab.Boletos.route) },
