@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { formatEventDateTime } from '@boletera/ui';
 import { API_BASE as API } from '@/lib/api';
 import { authHeaders } from '@/lib/auth';
-import styles from './cuenta.module.scss';
+import styles from './cuenta-v5.module.scss';
 
 type Item = {
   id: string;

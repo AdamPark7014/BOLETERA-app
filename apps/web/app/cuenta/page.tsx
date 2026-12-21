@@ -1,10 +1,9 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Field,
   NamedStatus,
   TicketButton,
   TicketState,
@@ -12,6 +11,11 @@ import {
   formatEventDateTime,
 } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
+import { ArteEvento } from '@/components/tienda/ArteEvento';
+import { Icono, type NombreIcono } from '@/components/tienda/Icono';
+import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
+import tienda from '@/components/tienda/tienda.module.scss';
+import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import { authHeaders, clearSession, getStoredUser, getToken } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
 import {
@@ -27,7 +31,7 @@ import {
   summarizeRefunds,
 } from '@/lib/refund-policy';
 import styles from './cuenta.module.scss';
-import tabStyles from './cuenta-tabs.module.scss';
+import v from './cuenta-v5.module.scss';
 import { ResendTicketButton } from '@/app/orders/[publicId]/ResendTicketButton';
 import { MySalesSection } from './MySalesSection';
 import { MyDataSection } from './MyDataSection';
@@ -179,7 +183,7 @@ function billingLabel(period: string) {
 
 type LoadState = 'loading' | 'ready' | 'expired' | 'error';
 
-type CuentaTab = 'proximos' | 'pasados' | 'ventas' | 'membresia' | 'datos';
+type CuentaTab = 'proximos' | 'pasados' | 'ventas' | 'membresia' | 'datos' | 'transferir';
 
 /** El título dice dónde estás (antes todas las pestañas decían «Mis boletos»). */
 const TAB_TITLE: Record<CuentaTab, string> = {
@@ -188,15 +192,19 @@ const TAB_TITLE: Record<CuentaTab, string> = {
   ventas: 'Mis ventas',
   membresia: 'Mi membresía',
   datos: 'Mi cuenta',
+  transferir: 'Transferir y facturar',
 };
 
-const CUENTA_TABS: { id: CuentaTab; label: string }[] = [
-  { id: 'proximos', label: 'Próximos' },
-  { id: 'pasados', label: 'Pasados' },
-  { id: 'ventas', label: 'Ventas' },
-  { id: 'membresia', label: 'Membresía' },
-  { id: 'datos', label: 'Datos' },
+const CUENTA_TABS: { id: CuentaTab; label: string; icono: NombreIcono }[] = [
+  { id: 'proximos', label: 'Próximos', icono: 'boleto' },
+  { id: 'pasados', label: 'Pasados', icono: 'reloj' },
+  { id: 'ventas', label: 'Ventas', icono: 'etiqueta' },
+  { id: 'membresia', label: 'Membresía', icono: 'sello' },
+  { id: 'datos', label: 'Datos', icono: 'persona' },
 ];
+
+/** «Transferir y facturar» no es una pestaña: se abre desde Próximos o por `?tab=transferir` (lo dicen el correo y los boletos). */
+const VALID_TABS: readonly string[] = [...CUENTA_TABS.map((t) => t.id), 'transferir'];
 
 /**
  * PDF de boletos con la sesión. Un `<a href>` no manda la cabecera
@@ -240,7 +248,6 @@ export default function CuentaPage() {
   const [cfdiOrderId, setCfdiOrderId] = useState('');
   const [cfdiForm, setCfdiForm] = useState({ rfc: '', nombre: '' });
   const [cfdiBusy, setCfdiBusy] = useState(false);
-  const [showTools, setShowTools] = useState(false);
   const [tab, setTab] = useState<CuentaTab>('proximos');
   const [membership, setMembership] = useState<MembershipState>({ kind: 'loading' });
 
@@ -253,7 +260,7 @@ export default function CuentaPage() {
 
   // La barra inferior abre «Boletos» o «Cuenta» (?tab=datos) en esta misma página.
   useEffect(() => {
-    const valid = (v: string | null): v is CuentaTab => CUENTA_TABS.some((t) => t.id === v);
+    const valid = (v: string | null): v is CuentaTab => VALID_TABS.includes(v ?? '');
     const initial = new URLSearchParams(window.location.search).get('tab');
     if (valid(initial)) setTab(initial);
     const on = (e: Event) => {
@@ -349,8 +356,7 @@ export default function CuentaPage() {
     const code = p.get('transfer');
     if (code) {
       setTransferCode(code);
-      setTab('proximos');
-      setShowTools(true);
+      setTab('transferir');
     }
     if (p.get('membresia') === 'activa') {
       showToast('ok', 'Pago confirmado: tu membresía ya está activa.');
@@ -375,6 +381,7 @@ export default function CuentaPage() {
           .map((t) => ({
             ...t,
             eventTitle: o.event.title,
+            eventSlug: o.event.slug,
           }))
       ) ?? []
   );
@@ -408,6 +415,44 @@ export default function CuentaPage() {
     }
     return Array.from(groups.values());
   }, [upcoming]);
+
+  /** Imagen y arte de cada evento próximo (la lista de órdenes no los trae): se piden a la ficha pública. */
+  const [imagenes, setImagenes] = useState<
+    Record<string, { image: string | null; arte: ArteDelEvento | null }>
+  >({});
+  const pedidas = useRef(new Set<string>());
+  const slugsVisibles = useMemo(
+    () =>
+      [...new Set(upcomingGroups.map((g) => g.orders[0].event.slug).filter(Boolean))].slice(0, 8),
+    [upcomingGroups]
+  );
+  useEffect(() => {
+    const faltan = slugsVisibles.filter((slug) => !pedidas.current.has(slug));
+    if (!faltan.length) return;
+    const controller = new AbortController();
+    for (const slug of faltan) {
+      pedidas.current.add(slug);
+      fetch(`${API}/discovery/events/${encodeURIComponent(slug)}`, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            d: {
+              image?: string | null;
+              bannerImage?: string | null;
+              artwork?: ArteDelEvento | null;
+            } | null
+          ) => {
+            if (!d) return;
+            setImagenes((prev) => ({
+              ...prev,
+              [slug]: { image: d.image || d.bannerImage || null, arte: d.artwork ?? null },
+            }));
+          }
+        )
+        .catch(() => pedidas.current.delete(slug));
+    }
+    return () => controller.abort();
+  }, [slugsVisibles]);
 
   const past = useMemo(() => {
     const upcomingIds = new Set(upcoming.map((o) => o.publicId));
@@ -612,620 +657,719 @@ export default function CuentaPage() {
     router.replace(LOGIN_BACK);
   }, [state, router]);
 
-  return (
-    <div className={styles.shell}>
-      <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={styles.page}>
-        {toast && (
-          // Flotante: el aviso salía arriba de todo y quien pedía factura o transfería, 1,700 px más abajo, no lo veía.
-          <p
-            className={`${toast.type === 'ok' ? styles.toastOk : styles.toastErr} ${styles.toastFloat}`}
-            role={toast.type === 'ok' ? 'status' : 'alert'}
-          >
-            {toast.text}
-          </p>
-        )}
-
-        <header className={styles.hero}>
-          <h1>{TAB_TITLE[tab]}</h1>
-        </header>
-
-        {(state === 'ready' || state === 'loading') && (
-          <nav className={tabStyles.cuentaTabs} aria-label="Secciones de tu cuenta" role="tablist">
-            {CUENTA_TABS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                className={tabStyles.cuentaTab}
-                aria-selected={tab === item.id}
-                onClick={() => setTab(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        )}
-
-        {state === 'ready' && tab === 'proximos' && upcomingGroups[0] ? (
-          <section className={tabStyles.featuredNext} aria-labelledby="next-title">
-            <p className={styles.eyebrow}>Próximo evento</p>
-            <h2 id="next-title" className={styles.walletTitle}>
-              {upcomingGroups[0].orders[0].event.title}
-            </h2>
-            <p className={styles.hint}>
-              {formatEventDateTime(upcomingGroups[0].orders[0].event.startsAt)}
-              {upcomingGroups[0].orders[0].event.venue?.name
-                ? ` · ${upcomingGroups[0].orders[0].event.venue.name}`
-                : ''}
-            </p>
-            <TicketButton
-              type="button"
-              onClick={() => router.push(`/orders/${upcomingGroups[0].orders[0].publicId}`)}
-            >
-              Ver QR
-            </TicketButton>
-          </section>
-        ) : null}
-
-        {state === 'expired' ? (
-          <section className={styles.sessionExpired} role="alert" aria-labelledby="expired-title">
-            <h2 id="expired-title">Tu sesión terminó</h2>
-            <Link href={LOGIN_BACK} className={styles.browse}>
-              Volver a entrar
-            </Link>
-          </section>
-        ) : state === 'error' ? (
-          <section className={styles.loadError} role="alert" aria-labelledby="error-title">
-            <h2 id="error-title">No pudimos cargar tus boletos</h2>
-            <p>
-              Puede ser tu conexión o algo temporal de nuestro lado. Tus compras no se pierden:
-              vuelve a intentarlo.
-            </p>
-            <button
-              type="button"
-              className={styles.retry}
-              onClick={() => {
-                setState('loading');
-                void reload();
-              }}
-            >
-              Reintentar
-            </button>
-          </section>
-        ) : (
-          <>
-            {refunds.length > 0 && (tab === 'proximos' || tab === 'pasados') && (
-              <section className={styles.refunds} aria-labelledby="refunds-title">
-                <h2 id="refunds-title">
-                  Tu dinero de vuelta ({refunds.length}
-                  {refunds.length === 1 ? ' orden' : ' órdenes'})
-                </h2>
-                <ul className={styles.refundList}>
-                  {refunds.map(({ order, headline, tone, amount, compensation, when }) => (
-                    <li key={order.publicId}>
-                      <div className={styles.refundMain}>
-                        <p className={styles.refundEvent}>{order.event.title}</p>
-                        {/*
+  const refundsBloque = refunds.length > 0 && (tab === 'proximos' || tab === 'pasados') && (
+    <section className={v.refunds} aria-labelledby="refunds-title">
+      <h2 id="refunds-title">
+        Tu dinero de vuelta ({refunds.length}
+        {refunds.length === 1 ? ' orden' : ' órdenes'})
+      </h2>
+      <ul className={v.refundList}>
+        {refunds.map(({ order, headline, tone, amount, compensation, when }) => (
+          <li key={order.publicId}>
+            <div className={v.refundMain}>
+              <p className={v.refundEvent}>{order.event.title}</p>
+              {/*
                           El estado va en palabras, no solo en color: el tono es
                           apoyo visual y nunca el único portador del significado
                           (WCAG 1.4.1).
                         */}
-                        <p
-                          className={
-                            tone === 'alert'
-                              ? `${styles.refundState} ${styles.refundStateAlert}`
-                              : styles.refundState
-                          }
-                        >
-                          {headline}
-                        </p>
-                        <p className={styles.refundWhen}>{when}</p>
-                      </div>
-                      <div className={styles.refundSide}>
-                        {/* Sin importe conocido no se escribe una cifra falsa. */}
-                        {amount ? <strong>{amount}</strong> : <strong aria-hidden="true">—</strong>}
-                        {compensation && (
-                          <span className={styles.refundBonus}>
-                            + {compensation} de bonificación
-                          </span>
-                        )}
-                        <Link href={`/orders/${order.publicId}`} className={styles.refundLink}>
-                          Ver detalle
-                          <span className={styles.srOnly}>
-                            {' '}
-                            del reembolso de {order.event.title}
-                          </span>
-                        </Link>
-                      </div>
-                    </li>
+              <p
+                className={
+                  tone === 'alert' ? `${v.refundState} ${v.refundStateAlert}` : v.refundState
+                }
+              >
+                {headline}
+              </p>
+              <p className={v.refundWhen}>{when}</p>
+            </div>
+            <div className={v.refundSide}>
+              {/* Sin importe conocido no se escribe una cifra falsa. */}
+              {amount ? <strong>{amount}</strong> : <strong aria-hidden="true">—</strong>}
+              {compensation && (
+                <span className={v.refundBonus}>+ {compensation} de bonificación</span>
+              )}
+              <Link href={`/orders/${order.publicId}`} className={v.refundLink}>
+                Ver detalle
+                <span className={v.srOnly}> del reembolso de {order.event.title}</span>
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
+  const proximo = upcomingGroups[0]?.orders[0];
+  const proximoImg = proximo ? imagenes[proximo.event.slug] : undefined;
+  const tono = tonoDe(proximoImg?.arte ?? null);
+  const diasPara = (cuando: Date) => {
+    const n = Math.ceil((cuando.getTime() - Date.now()) / 86_400_000);
+    return n <= 0 ? 'Hoy' : n === 1 ? 'Mañana' : `En ${n} días`;
+  };
+  const botonLinea = ({
+    label,
+    onClick,
+    busy,
+  }: {
+    label: string;
+    onClick: () => void;
+    busy: boolean;
+  }) => (
+    <button type="button" className={v.btnLinea} onClick={onClick} disabled={busy}>
+      {label}
+    </button>
+  );
+
+  /** «Transferir y facturar»: tres tarjetas, cada una con una sola acción. */
+  const herramientas = (
+    <div className={v.formas}>
+      <section className={v.forma} aria-labelledby="transfer-title">
+        <div className={v.formaCab}>
+          <i className={v.ib}>
+            <Icono nombre="avion" tam={24} />
+          </i>
+          <h2 id="transfer-title">Transferir boleto</h2>
+          <p>Se lo mandas por correo; al aceptar, el boleto pasa a su cuenta.</p>
+        </div>
+        {myTickets.length === 0 ? (
+          <p className={v.hint}>Todavía no tienes boletos que puedas transferir.</p>
+        ) : (
+          <form onSubmit={sendTransfer} className={v.formaStack}>
+            <fieldset className={v.elige}>
+              <legend>Boleto</legend>
+              {myTickets.map((t) => {
+                const foto = imagenes[t.eventSlug]?.image;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={v.opcion}
+                    aria-pressed={transferForm.ticketId === t.id}
+                    onClick={() => setTransferForm({ ...transferForm, ticketId: t.id })}
+                  >
+                    <i className={v.opcionMini}>
+                      {foto ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada por el API
+                        <img src={foto} alt="" loading="lazy" />
+                      ) : (
+                        <Icono nombre="boleto" tam={22} />
+                      )}
+                    </i>
+                    <span className={v.opcionTxt}>
+                      <strong>{t.eventTitle}</strong>
+                      <small>{seatLabel(t)}</small>
+                    </span>
+                    <i className={v.marca}>
+                      <Icono nombre="check" tam={16} />
+                    </i>
+                  </button>
+                );
+              })}
+            </fieldset>
+            <label className={v.campo}>
+              <span>Correo de destino</span>
+              <input
+                type="email"
+                value={transferForm.toEmail}
+                onChange={(e) => setTransferForm({ ...transferForm, toEmail: e.target.value })}
+                autoComplete="off"
+                required
+              />
+            </label>
+            <label className={v.campo}>
+              <span>Mensaje</span>
+              <textarea
+                value={transferForm.message}
+                onChange={(e) => setTransferForm({ ...transferForm, message: e.target.value })}
+                maxLength={280}
+              />
+            </label>
+            <p className={v.nota}>Al aceptar, el QR de este teléfono deja de servir.</p>
+            <button
+              type="submit"
+              className={`${v.btnInk} ${v.btnAncho}`}
+              disabled={!transferForm.ticketId}
+            >
+              Enviar transferencia
+            </button>
+          </form>
+        )}
+      </section>
+
+      <div className={v.der}>
+        <section className={`${v.forma} ${v.formaChamp}`} aria-labelledby="accept-title">
+          <div className={v.formaCab}>
+            <i className={v.ib}>
+              <Icono nombre="boleto" tam={24} />
+            </i>
+            <h2 id="accept-title">Aceptar boleto</h2>
+            <p>Escribe el código que llegó a tu correo.</p>
+          </div>
+          <form onSubmit={acceptTransfer} className={v.formaStack}>
+            <label className={v.campo}>
+              <span>Código</span>
+              <input
+                value={transferCode}
+                onChange={(e) => setTransferCode(e.target.value)}
+                autoComplete="off"
+                autoCapitalize="characters"
+                required
+              />
+            </label>
+            <button type="submit" className={v.btnChampAncho} disabled={!transferCode.trim()}>
+              Aceptar boleto
+            </button>
+          </form>
+        </section>
+
+        <section className={v.forma} aria-labelledby="cfdi-title">
+          <div className={v.formaCab}>
+            <i className={v.ib}>
+              <Icono nombre="recibo" tam={24} />
+            </i>
+            <h2 id="cfdi-title">Pedir factura</h2>
+            <p>Elige una compra pagada y escribe los datos fiscales de quien factura.</p>
+          </div>
+          {completedOrders.length === 0 ? (
+            <p className={v.hint}>
+              Cuando tengas una orden pagada podrás pedir su factura desde aquí.
+            </p>
+          ) : (
+            <form onSubmit={requestCfdi} className={v.formaStack}>
+              <label className={v.campo} htmlFor="cfdi-order">
+                <span>Orden a facturar</span>
+                <select
+                  id="cfdi-order"
+                  value={cfdiOrderId}
+                  onChange={(e) => setCfdiOrderId(e.target.value)}
+                  required
+                >
+                  <option value="">Selecciona una orden pagada</option>
+                  {completedOrders.map((o) => (
+                    <option key={o.publicId} value={o.publicId}>
+                      {o.event.title} · {formatMoney(o.totalAmount, o.currency ?? 'MXN')} ·{' '}
+                      {new Date(o.createdAt).toLocaleDateString('es-MX', {
+                        day: 'numeric',
+                        month: 'short',
+                      })}
+                    </option>
                   ))}
-                </ul>
-              </section>
+                </select>
+              </label>
+              <label className={v.campo}>
+                <span>RFC</span>
+                <input
+                  value={cfdiForm.rfc}
+                  onChange={(e) => setCfdiForm({ ...cfdiForm, rfc: e.target.value.toUpperCase() })}
+                  placeholder="12 o 13 caracteres"
+                  autoCapitalize="characters"
+                  required
+                  minLength={12}
+                  maxLength={13}
+                />
+              </label>
+              <label className={v.campo}>
+                <span>Nombre o razón social</span>
+                <input
+                  value={cfdiForm.nombre}
+                  onChange={(e) => setCfdiForm({ ...cfdiForm, nombre: e.target.value })}
+                  required
+                />
+              </label>
+              <button type="submit" className={`${v.btnInk} ${v.btnAncho}`} disabled={cfdiBusy}>
+                {cfdiBusy ? 'Pidiendo factura…' : 'Pedir factura'}
+              </button>
+            </form>
+          )}
+        </section>
+
+        {transfers.length > 0 && (
+          <section className={v.tarjeta} aria-labelledby="mine-title">
+            <h2 id="mine-title">Mis transferencias</h2>
+            <ul className={v.lista}>
+              {transfers.map((t) => (
+                <li key={`${t.direction ?? 'x'}-${t.id}`}>
+                  <strong>{t.ticket.event.title}</strong>
+                  <p>
+                    {t.direction === 'received' ? 'Te la enviaron' : `Enviada a ${t.toEmail}`} ·{' '}
+                    {TRANSFER_STATUS_LABEL[t.status] ?? 'En proceso'}
+                    {t.direction !== 'received' && t.status === 'PENDING'
+                      ? ` · Código ${t.transferCode}`
+                      : ''}
+                  </p>
+                  {t.direction !== 'received' && t.status === 'PENDING' ? (
+                    <div className={v.enlaces}>
+                      <button type="button" onClick={() => void cancelTransfer(t.id)}>
+                        Cancelar transferencia
+                      </button>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+
+  /** «Próximos»: el evento que sigue y la cartera; lo que llegó o se sigue va aparte, a la derecha. */
+  const proximosIzq = (
+    <>
+      {state === 'ready' && proximo ? (
+        <section className={v.proximo} aria-labelledby="next-title">
+          <div className={v.proximoArte}>
+            <ArteEvento
+              arte={proximoImg?.arte ?? null}
+              variante="banner"
+              varianteTelefono="card"
+              respaldo={proximoImg?.image ?? null}
+              alt=""
+              sizes="(max-width: 720px) 100vw, 620px"
+            />
+          </div>
+          <div className={v.proximoTxt}>
+            <div className={v.pildoras}>
+              <span className={v.pildora}>Próximo evento</span>
+              <span className={v.pildora}>{diasPara(new Date(proximo.event.startsAt))}</span>
+            </div>
+            <h2 id="next-title" className={v.proximoTit}>
+              {proximo.event.title}
+            </h2>
+            <p className={v.proximoDatos}>
+              <span>
+                <Icono nombre="calendario" tam={18} />
+                {formatEventDateTime(proximo.event.startsAt)}
+              </span>
+              {proximo.event.venue?.name ? (
+                <span>
+                  <Icono nombre="lugar" tam={18} />
+                  {proximo.event.venue.name}
+                </span>
+              ) : null}
+            </p>
+            <Link href={`/orders/${proximo.publicId}`} className={v.btnChamp}>
+              <Icono nombre="qr" tam={22} />
+              Ver QR
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Sin compras propias y con boletos recibidos, esta sección iría vacía y solo sumaría un hueco. */}
+      {state !== 'ready' || upcomingGroups.length > 0 || receivedCount === 0 ? (
+        <section className={v.cartera} aria-labelledby="wallet-title">
+          <h2 id="wallet-title">Tu cartera</h2>
+
+          {state === 'loading' && (
+            <p className={v.cargando} role="status">
+              Cargando tus boletos…
+            </p>
+          )}
+
+          {state === 'ready' && upcomingGroups.length === 0 && receivedCount === 0 && (
+            <div className={v.vacio}>
+              <h3>Aún no tienes boletos próximos</h3>
+              <p>Cuando compres, tus boletos aparecen aquí, listos para la puerta.</p>
+              <Link href="/" className={v.btnInk}>
+                Ver cartelera
+              </Link>
+            </div>
+          )}
+
+          <ul className={v.carteraLista}>
+            {upcomingGroups.map((group, index) => {
+              const o = group.orders[0];
+              const when = new Date(o.event.startsAt);
+              const tickets = group.orders.flatMap(
+                (order) => order.items?.flatMap((i) => i.tickets ?? []) ?? []
+              );
+              const count =
+                tickets.length ||
+                group.orders.reduce(
+                  (sum, order) =>
+                    sum + (order.items?.reduce((s, i) => s + (i.quantity ?? 0), 0) ?? 0),
+                  0
+                );
+              const cancelled = o.event.status === 'CANCELLED';
+              const actionLabel = cancelled ? 'Ver reembolso' : 'Ver boletos';
+              const foto = imagenes[o.event.slug]?.image;
+              return (
+                <li key={group.key} className={v.fila}>
+                  <div className={v.dia} aria-hidden="true">
+                    <strong>{formatDayMonth(when).split(' ')[0]}</strong>
+                    <span>{formatDayMonth(when).split(' ')[1]}</span>
+                  </div>
+                  {foto ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada por el API
+                    <img className={v.mini} src={foto} alt="" loading="lazy" />
+                  ) : (
+                    <span className={v.mini} aria-hidden="true" />
+                  )}
+                  <div className={v.filaCuerpo}>
+                    <p className={v.filaFecha}>{formatEventDateTime(when)}</p>
+                    <strong>{o.event.title}</strong>
+                    <p>
+                      {o.event.venue?.name}
+                      {count ? ` · ${count} boleto${count === 1 ? '' : 's'}` : ''}
+                    </p>
+                    {/*
+                      Si el evento se cayó, esa es la noticia. Sin este aviso la tarjeta seguía anunciándolo como
+                      próximo y el comprador solo se enteraba entrando orden por orden —o el día del evento, en la
+                      puerta.
+                    */}
+                    {cancelled && (
+                      <p className={v.avisoCancelado}>
+                        Evento cancelado
+                        {o.event.cancelledAt ? ` el ${formatShortDate(o.event.cancelledAt)}` : ''}.
+                        Te devolvemos tu dinero sin que hagas ningún trámite.
+                      </p>
+                    )}
+                  </div>
+                  {/*
+                    De un evento cancelado no se ofrece «Ver QR» ni el PDF: invitar a preparar la entrada de algo
+                    que no se va a celebrar contradice el aviso de arriba y manda al comprador a la puerta con un
+                    código muerto.
+                  */}
+                  <div className={v.filaAcc}>
+                    {group.orders.length === 1 ? (
+                      <>
+                        <Link
+                          href={`/orders/${o.publicId}`}
+                          className={index === 0 ? v.btnInk : v.btnLinea}
+                        >
+                          {actionLabel}
+                        </Link>
+                        {o.status === 'COMPLETED' && !cancelled ? (
+                          <ResendTicketButton
+                            apiBase={API}
+                            publicId={o.publicId}
+                            render={botonLinea}
+                            msgClassName={v.msgReenvio}
+                          />
+                        ) : null}
+                      </>
+                    ) : (
+                      <details className={v.multi}>
+                        <summary>
+                          {actionLabel} · {group.orders.length} compras
+                        </summary>
+                        <ul>
+                          {group.orders.map((order) => {
+                            const n =
+                              order.items?.flatMap((i) => i.tickets ?? []).length ||
+                              order.items?.reduce((s, i) => s + (i.quantity ?? 0), 0) ||
+                              0;
+                            return (
+                              <li key={order.publicId}>
+                                <Link href={`/orders/${order.publicId}`}>
+                                  {n} boleto{n === 1 ? '' : 's'}
+                                  <span>{order.publicId}</span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </details>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+
+  return (
+    <>
+      <SiteHeader />
+      <TiendaRaiz tono={tono}>
+        <main id="contenido" tabIndex={-1} className={v.pagina}>
+          {toast && (
+            // Flotante: el aviso salía arriba de todo y quien pedía factura o transfería, 1,700 px más abajo, no lo veía.
+            <p
+              className={`${toast.type === 'ok' ? v.toastOk : v.toastErr} ${v.toastFloat}`}
+              role={toast.type === 'ok' ? 'status' : 'alert'}
+            >
+              {toast.text}
+            </p>
+          )}
+
+          <div className={tienda.envoltura}>
+            <h1 className={v.titulo}>{TAB_TITLE[tab]}</h1>
+
+            {(state === 'ready' || state === 'loading') && (
+              <nav className={v.tabs} aria-label="Secciones de tu cuenta" role="tablist">
+                {CUENTA_TABS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    className={v.tab}
+                    aria-selected={tab === item.id}
+                    onClick={() => setTab(item.id)}
+                  >
+                    <Icono nombre={item.icono} tam={20} />
+                    {item.label}
+                  </button>
+                ))}
+              </nav>
             )}
 
-            {tab === 'ventas' ? <MySalesSection /> : null}
-
-            {tab === 'membresia' ? (
-              <section className={styles.section} aria-labelledby="membership-title">
-                <h2 id="membership-title" className={styles.srOnly}>
-                  Mi membresía
-                </h2>
-                {membership.kind === 'loading' && (
-                  <p className={styles.loading} role="status">
-                    Cargando tu membresía…
-                  </p>
-                )}
-                {membership.kind === 'error' && (
-                  <p className={styles.hint} role="alert">
-                    No pudimos cargar tu membresía. Tus boletos no se ven afectados; recarga para
-                    intentarlo de nuevo.
-                  </p>
-                )}
-                {membership.kind === 'ready' &&
-                  membership.memberships.length === 0 &&
-                  membership.pending.length === 0 && (
-                    <div className={styles.membershipEmpty}>
-                      <p className={styles.hint}>
-                        No tienes membresía. Con un plan tienes preventa y beneficios en cada
-                        evento.
-                      </p>
-                      <Link href="/membresias" className={styles.browse}>
-                        Ver planes
-                      </Link>
-                    </div>
-                  )}
-                {membership.kind === 'ready' && membership.pending.length > 0 && (
-                  <ul className={styles.list}>
-                    {membership.pending.map((p) => (
-                      <li key={p.publicId}>
-                        <div>
-                          <strong>{p.planName}</strong>
-                          <span className={styles.status}>Pendiente de pago</span>
-                        </div>
-                        <p>
-                          {formatMoney(p.amount, p.currency)} · paga antes del{' '}
-                          {formatShortDate(p.expiresAt)}
-                        </p>
-                        <div className={styles.orderLinks}>
-                          <Link href={`/membresias/pago/${p.publicId}`}>Continuar pago</Link>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {membership.kind === 'ready' &&
-                  membership.memberships.map((m) => (
-                    <article key={m.id} className={styles.membershipCard}>
-                      <div className={styles.membershipHead}>
-                        <div>
-                          <p className={styles.eyebrow}>
-                            {m.organizationName} · {m.plan.tier} ·{' '}
-                            {billingLabel(m.plan.billingPeriod)}
-                          </p>
-                          <strong className={styles.walletTitle}>{m.plan.name}</strong>
-                        </div>
-                        {m.status === 'ACTIVE' ? (
-                          <NamedStatus status="pagado" />
-                        ) : (
-                          <span className={styles.status}>
-                            {MEMBERSHIP_STATUS_LABEL[m.status] ?? m.status}
-                          </span>
-                        )}
-                      </div>
-                      <p className={styles.membershipFacts}>
-                        <span>
-                          {m.status === 'ACTIVE' ? 'Vigente hasta' : 'Venció el'}{' '}
-                          {formatShortDate(m.expiresAt)}
-                        </span>
-                        <span>{formatMoney(m.plan.price, m.plan.currency)}</span>
-                      </p>
-                      {m.benefits.length > 0 ? (
-                        <ul className={styles.membershipBenefits} aria-label="Beneficios">
-                          {m.benefits.map((b) => (
-                            <li key={b.id}>
-                              <span>{b.name}</span>
-                              {b.redemptionLimit != null && (
-                                <small>
-                                  {b.redemptionLimit} {b.redemptionLimit === 1 ? 'uso' : 'usos'}
-                                </small>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className={styles.hint}>Este plan aún no tiene beneficios publicados.</p>
-                      )}
-                      {m.canRenew && (
-                        <Link href="/membresias" className={styles.browse}>
-                          {m.status === 'ACTIVE' ? 'Renovar membresía' : 'Volver a contratar'}
-                        </Link>
-                      )}
-                    </article>
-                  ))}
+            {state === 'expired' ? (
+              <section
+                className={`${v.aviso} ${v.sola}`}
+                role="alert"
+                aria-labelledby="expired-title"
+              >
+                <h2 id="expired-title">Tu sesión terminó</h2>
+                <Link href={LOGIN_BACK} className={v.btnInk}>
+                  Volver a entrar
+                </Link>
               </section>
-            ) : null}
+            ) : state === 'error' ? (
+              <section
+                className={`${v.aviso} ${v.avisoError} ${v.sola}`}
+                role="alert"
+                aria-labelledby="error-title"
+              >
+                <h2 id="error-title">No pudimos cargar tus boletos</h2>
+                <p>
+                  Puede ser tu conexión o algo temporal de nuestro lado. Tus compras no se pierden:
+                  vuelve a intentarlo.
+                </p>
+                <button
+                  type="button"
+                  className={v.btnInk}
+                  onClick={() => {
+                    setState('loading');
+                    void reload();
+                  }}
+                >
+                  Reintentar
+                </button>
+              </section>
+            ) : tab === 'proximos' ? (
+              <div className={v.cols}>
+                <div className={v.izq}>
+                  {refundsBloque}
+                  {proximosIzq}
+                </div>
+                <aside className={v.der} aria-label="Avisos y boletos recibidos">
+                  {state === 'ready' ? (
+                    <ReceivedTickets
+                      ownCodes={ownCodes}
+                      refreshKey={walletKey}
+                      onLoaded={setReceivedCount}
+                    />
+                  ) : null}
+                  {state === 'ready' ? <SaleAlertsSection /> : null}
+                  {state === 'ready' ? <FollowingSection /> : null}
+                  {state === 'ready' ? (
+                    <button
+                      type="button"
+                      className={v.herramientas}
+                      onClick={() => setTab('transferir')}
+                    >
+                      <Icono nombre="transferir" tam={20} />
+                      Transferir boleto o pedir factura
+                    </button>
+                  ) : null}
+                </aside>
+              </div>
+            ) : (
+              <div className={v.sola}>
+                {refundsBloque}
+                {tab === 'ventas' ? <MySalesSection /> : null}
 
-            {/* Sin compras propias y con boletos recibidos, esta sección iría vacía y solo sumaría un hueco. */}
-            {tab === 'proximos' &&
-            (state !== 'ready' || upcomingGroups.length > 0 || receivedCount === 0) ? (
-              <section className={styles.wallet} aria-labelledby="wallet-title">
-                {/* Ya lo dice la pestaña «Próximos»: el título queda para lectores de pantalla. */}
-                <h2 id="wallet-title" className={styles.srOnly}>
-                  Próximos boletos
-                </h2>
+                {tab === 'membresia' ? (
+                  <section className={styles.section} aria-labelledby="membership-title">
+                    <h2 id="membership-title" className="sr-only">
+                      Mi membresía
+                    </h2>
+                    {membership.kind === 'loading' && (
+                      <p className={v.cargando} role="status">
+                        Cargando tu membresía…
+                      </p>
+                    )}
+                    {membership.kind === 'error' && (
+                      <p className={styles.hint} role="alert">
+                        No pudimos cargar tu membresía. Tus boletos no se ven afectados; recarga
+                        para intentarlo de nuevo.
+                      </p>
+                    )}
+                    {membership.kind === 'ready' &&
+                      membership.memberships.length === 0 &&
+                      membership.pending.length === 0 && (
+                        <div className={styles.membershipEmpty}>
+                          <p className={styles.hint}>
+                            No tienes membresía. Con un plan tienes preventa y beneficios en cada
+                            evento.
+                          </p>
+                          <Link href="/membresias" className={v.btnInk}>
+                            Ver planes
+                          </Link>
+                        </div>
+                      )}
+                    {membership.kind === 'ready' && membership.pending.length > 0 && (
+                      <ul className={styles.list}>
+                        {membership.pending.map((p) => (
+                          <li key={p.publicId}>
+                            <div>
+                              <strong>{p.planName}</strong>
+                              <span className={styles.status}>Pendiente de pago</span>
+                            </div>
+                            <p>
+                              {formatMoney(p.amount, p.currency)} · paga antes del{' '}
+                              {formatShortDate(p.expiresAt)}
+                            </p>
+                            <div className={styles.orderLinks}>
+                              <Link href={`/membresias/pago/${p.publicId}`}>Continuar pago</Link>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {membership.kind === 'ready' &&
+                      membership.memberships.map((m) => (
+                        <article key={m.id} className={styles.membershipCard}>
+                          <div className={styles.membershipHead}>
+                            <div>
+                              <p className={styles.eyebrow}>
+                                {m.organizationName} · {m.plan.tier} ·{' '}
+                                {billingLabel(m.plan.billingPeriod)}
+                              </p>
+                              <strong className={styles.walletTitle}>{m.plan.name}</strong>
+                            </div>
+                            {m.status === 'ACTIVE' ? (
+                              <NamedStatus status="pagado" />
+                            ) : (
+                              <span className={styles.status}>
+                                {MEMBERSHIP_STATUS_LABEL[m.status] ?? m.status}
+                              </span>
+                            )}
+                          </div>
+                          <p className={styles.membershipFacts}>
+                            <span>
+                              {m.status === 'ACTIVE' ? 'Vigente hasta' : 'Venció el'}{' '}
+                              {formatShortDate(m.expiresAt)}
+                            </span>
+                            <span>{formatMoney(m.plan.price, m.plan.currency)}</span>
+                          </p>
+                          {m.benefits.length > 0 ? (
+                            <ul className={styles.membershipBenefits} aria-label="Beneficios">
+                              {m.benefits.map((b) => (
+                                <li key={b.id}>
+                                  <span>{b.name}</span>
+                                  {b.redemptionLimit != null && (
+                                    <small>
+                                      {b.redemptionLimit} {b.redemptionLimit === 1 ? 'uso' : 'usos'}
+                                    </small>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className={styles.hint}>
+                              Este plan aún no tiene beneficios publicados.
+                            </p>
+                          )}
+                          {m.canRenew && (
+                            <Link href="/membresias" className={v.btnInk}>
+                              {m.status === 'ACTIVE' ? 'Renovar membresía' : 'Volver a contratar'}
+                            </Link>
+                          )}
+                        </article>
+                      ))}
+                  </section>
+                ) : null}
 
-                {state === 'loading' && (
-                  <p className={styles.loading} role="status">
-                    Cargando tus boletos…
+                {state === 'loading' && tab === 'pasados' ? (
+                  <p className={v.cargando} role="status">
+                    Cargando tus compras…
                   </p>
-                )}
-
-                {state === 'ready' && upcomingGroups.length === 0 && receivedCount === 0 && (
+                ) : null}
+                {state === 'ready' && tab === 'pasados' && past.length === 0 ? (
                   <TicketState
-                    title="Aún no tienes boletos próximos"
+                    kind="empty"
+                    title="Aún no tienes compras anteriores"
+                    body="Aquí verás tus compras pasadas, canceladas o por pagar."
                     action={
-                      <Link href="/" className="bt-action">
+                      <Link href="/" className={v.btnInk}>
                         Ver cartelera
                       </Link>
                     }
                   />
-                )}
-
-                <ul className={styles.walletList}>
-                  {upcomingGroups.map((group, index) => {
-                    const o = group.orders[0];
-                    const when = new Date(o.event.startsAt);
-                    const tickets = group.orders.flatMap(
-                      (order) => order.items?.flatMap((i) => i.tickets ?? []) ?? []
-                    );
-                    const count =
-                      tickets.length ||
-                      group.orders.reduce(
-                        (sum, order) =>
-                          sum + (order.items?.reduce((s, i) => s + (i.quantity ?? 0), 0) ?? 0),
-                        0
-                      );
-                    const cancelled = o.event.status === 'CANCELLED';
-                    const actionLabel = cancelled ? 'Ver reembolso' : 'Ver boletos';
-                    return (
-                      <li key={group.key} className={styles.walletCard}>
-                        <div className={styles.walletDateBlock} aria-hidden="true">
-                          <strong>{formatDayMonth(when).split(' ')[0]}</strong>
-                          <span>{formatDayMonth(when).split(' ')[1]}</span>
-                        </div>
-                        <div className={styles.walletBody}>
-                          <p className={styles.walletDate}>{formatEventDateTime(when)}</p>
-                          <strong className={styles.walletTitle}>{o.event.title}</strong>
-                          <p className={styles.walletMeta}>
-                            {o.event.venue?.name}
-                            {count ? ` · ${count} boleto${count === 1 ? '' : 's'}` : ''}
-                          </p>
-                          {/*
-                          Si el evento se cayó, esa es la noticia. Sin este
-                          aviso la tarjeta seguía anunciándolo como próximo y el
-                          comprador solo se enteraba entrando orden por orden
-                          —o el día del evento, en la puerta.
-                        */}
-                          {cancelled && (
-                            <p className={styles.walletCancelled}>
-                              Evento cancelado
-                              {o.event.cancelledAt
-                                ? ` el ${formatShortDate(o.event.cancelledAt)}`
-                                : ''}
-                              . Te devolvemos tu dinero sin que hagas ningún trámite.
-                            </p>
-                          )}
-                        </div>
-                        {/*
-                        De un evento cancelado no se ofrece «Ver QR» ni el PDF:
-                        invitar a preparar la entrada de algo que no se va a
-                        celebrar contradice el aviso de arriba y manda al
-                        comprador a la puerta con un código muerto.
-                      */}
-                        <div className={styles.walletActions}>
-                          {group.orders.length === 1 ? (
-                            <>
-                              {index === 0 ? (
-                                <TicketButton
-                                  type="button"
-                                  onClick={() => router.push(`/orders/${o.publicId}`)}
-                                >
-                                  {actionLabel}
-                                </TicketButton>
-                              ) : (
-                                <TicketButton
-                                  type="button"
-                                  variant="secondary"
-                                  onClick={() => router.push(`/orders/${o.publicId}`)}
-                                >
-                                  {actionLabel}
-                                </TicketButton>
-                              )}
-                              {o.status === 'COMPLETED' ? (
-                                <ResendTicketButton apiBase={API} publicId={o.publicId} />
-                              ) : null}
-                            </>
-                          ) : (
-                            <details className={styles.walletOrders}>
-                              <summary>
-                                {actionLabel} · {group.orders.length} compras
-                              </summary>
-                              <ul>
-                                {group.orders.map((order) => {
-                                  const n =
-                                    order.items?.flatMap((i) => i.tickets ?? []).length ||
-                                    order.items?.reduce((s, i) => s + (i.quantity ?? 0), 0) ||
-                                    0;
-                                  return (
-                                    <li key={order.publicId}>
-                                      <Link href={`/orders/${order.publicId}`}>
-                                        {n} boleto{n === 1 ? '' : 's'}
-                                        <span>{order.publicId}</span>
-                                      </Link>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            </details>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ) : null}
-
-            {state === 'ready' && tab === 'proximos' ? (
-              <ReceivedTickets
-                ownCodes={ownCodes}
-                refreshKey={walletKey}
-                onLoaded={setReceivedCount}
-              />
-            ) : null}
-
-            {state === 'ready' && tab === 'proximos' ? <SaleAlertsSection /> : null}
-
-            {state === 'ready' && tab === 'proximos' ? <FollowingSection /> : null}
-
-            {tab === 'datos' ? (
-              <MyDataSection user={user} onUserChange={(next) => setUser(next)} />
-            ) : null}
-
-            {state === 'loading' && tab === 'pasados' ? (
-              <p className={styles.loading} role="status">
-                Cargando tus compras…
-              </p>
-            ) : null}
-            {state === 'ready' && tab === 'pasados' && past.length === 0 ? (
-              <TicketState
-                kind="empty"
-                title="Aún no tienes compras anteriores"
-                body="Aquí verás tus compras pasadas, canceladas o por pagar."
-                action={
-                  <Link href="/" className="bt-action">
-                    Ver cartelera
-                  </Link>
-                }
-              />
-            ) : null}
-            {state === 'ready' && tab === 'pasados' && past.length > 0 && (
-              <section className={styles.section}>
-                <h2>Historial</h2>
-                <ul className={styles.list}>
-                  {past.map((o) => (
-                    <li key={o.publicId}>
-                      <div>
-                        <strong>{o.event.title}</strong>
-                        <span className={styles.status}>
-                          {ORDER_STATUS_LABEL[o.status] ?? o.status}
-                        </span>
-                      </div>
-                      <p>{formatMoney(o.totalAmount, o.currency ?? 'MXN')}</p>
-                      <div className={styles.orderLinks}>
-                        {o.status === 'PENDING' ? (
-                          <Link href={`/orders/${o.publicId}`} className="bt-action">
-                            Completar pago
-                          </Link>
-                        ) : (
-                          <Link href={`/orders/${o.publicId}`}>Ver detalle</Link>
-                        )}
-                        {o.status === 'COMPLETED' && (
-                          <>
-                            <a
-                              href={`${API}/orders/${o.publicId}/tickets.pdf`}
-                              onClick={(event) => {
-                                event.preventDefault();
-                                void downloadTicketsPdf(o.publicId);
-                              }}
-                            >
-                              PDF de boletos
-                            </a>
-                            <ResendTicketButton apiBase={API} publicId={o.publicId} />
-                          </>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {state === 'ready' && (tab === 'proximos' || tab === 'pasados') ? (
-              <button
-                type="button"
-                className={styles.toolsToggle}
-                onClick={() => setShowTools((v) => !v)}
-                aria-expanded={showTools}
-                aria-controls="cuenta-tools"
-              >
-                {showTools ? 'Ocultar transferir y factura' : 'Transferir boleto o pedir factura'}
-              </button>
-            ) : null}
-            <div
-              id="cuenta-tools"
-              className={styles.tools}
-              hidden={!showTools || (tab !== 'proximos' && tab !== 'pasados')}
-            >
-              {transferCode && (
-                <section className={styles.section}>
-                  <h2>Aceptar boleto</h2>
-                  <form onSubmit={acceptTransfer} className={styles.formRow}>
-                    <Field
-                      label="Código"
-                      value={transferCode}
-                      onChange={(e) => setTransferCode(e.target.value)}
-                      required
-                    />
-                    <TicketButton type="submit" variant="secondary">
-                      Aceptar boleto
-                    </TicketButton>
-                  </form>
-                </section>
-              )}
-
-              <section className={styles.section}>
-                <h2>Transferir boleto</h2>
-                {myTickets.length === 0 ? (
-                  <p className={styles.hint}>Todavía no tienes boletos que puedas transferir.</p>
-                ) : (
-                  <form onSubmit={sendTransfer} className={styles.formStack}>
-                    <div className={styles.formStack} role="group" aria-label="Boleto">
-                      {myTickets.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          aria-pressed={transferForm.ticketId === t.id}
-                          onClick={() => setTransferForm({ ...transferForm, ticketId: t.id })}
-                        >
-                          {t.eventTitle} · {seatLabel(t)}
-                        </button>
-                      ))}
-                    </div>
-                    <Field
-                      label="Correo de destino"
-                      type="email"
-                      value={transferForm.toEmail}
-                      onChange={(e) =>
-                        setTransferForm({ ...transferForm, toEmail: e.target.value })
-                      }
-                      required
-                    />
-                    <Field
-                      label="Mensaje"
-                      value={transferForm.message}
-                      onChange={(e) =>
-                        setTransferForm({ ...transferForm, message: e.target.value })
-                      }
-                    />
-                    <p>Al aceptar, el QR de este teléfono deja de servir.</p>
-                    <TicketButton type="submit" variant="secondary">
-                      Enviar transferencia
-                    </TicketButton>
-                  </form>
-                )}
-              </section>
-
-              <section className={styles.section}>
-                <h2>Pedir factura</h2>
-                {completedOrders.length === 0 ? (
-                  <p className={styles.hint}>
-                    Cuando tengas una orden pagada podrás pedir su factura desde aquí.
-                  </p>
-                ) : (
-                  <>
-                    <p className={styles.hint}>
-                      Elige una compra pagada y escribe los datos fiscales de quien factura.
-                    </p>
-                    <form onSubmit={requestCfdi} className={styles.formStack}>
-                      <label htmlFor="cfdi-order" className={styles.fieldLabel}>
-                        Orden a facturar
-                      </label>
-                      <select
-                        id="cfdi-order"
-                        value={cfdiOrderId}
-                        onChange={(e) => setCfdiOrderId(e.target.value)}
-                        required
-                      >
-                        <option value="">Selecciona una orden pagada</option>
-                        {completedOrders.map((o) => (
-                          <option key={o.publicId} value={o.publicId}>
-                            {o.event.title} · {formatMoney(o.totalAmount, o.currency ?? 'MXN')} ·{' '}
-                            {new Date(o.createdAt).toLocaleDateString('es-MX', {
-                              day: 'numeric',
-                              month: 'short',
-                            })}
-                          </option>
-                        ))}
-                      </select>
-                      <Field
-                        label="RFC"
-                        value={cfdiForm.rfc}
-                        onChange={(e) => setCfdiForm({ ...cfdiForm, rfc: e.target.value })}
-                        required
-                        minLength={12}
-                        maxLength={13}
-                      />
-                      <Field
-                        label="Nombre o razón social"
-                        value={cfdiForm.nombre}
-                        onChange={(e) => setCfdiForm({ ...cfdiForm, nombre: e.target.value })}
-                        required
-                      />
-                      <TicketButton type="submit" variant="secondary" disabled={cfdiBusy}>
-                        {cfdiBusy ? 'Pidiendo factura…' : 'Pedir factura'}
-                      </TicketButton>
-                    </form>
-                  </>
-                )}
-              </section>
-
-              {transfers.length > 0 && (
-                <section className={styles.section}>
-                  <h2>Mis transferencias</h2>
-                  <ul className={styles.list}>
-                    {transfers.map((t) => (
-                      <li key={`${t.direction ?? 'x'}-${t.id}`}>
-                        <strong>{t.ticket.event.title}</strong>
-                        <br />
-                        <small>
-                          {t.direction === 'received' ? 'Te la enviaron' : `Enviada a ${t.toEmail}`}{' '}
-                          · {TRANSFER_STATUS_LABEL[t.status] ?? 'En proceso'}
-                          {t.direction !== 'received' && t.status === 'PENDING'
-                            ? ` · Código ${t.transferCode}`
-                            : ''}
-                        </small>
-                        {t.direction !== 'received' && t.status === 'PENDING' ? (
-                          <div className={styles.orderLinks}>
-                            <button
-                              type="button"
-                              className={styles.retry}
-                              onClick={() => void cancelTransfer(t.id)}
-                            >
-                              Cancelar transferencia
-                            </button>
+                ) : null}
+                {state === 'ready' && tab === 'pasados' && past.length > 0 && (
+                  <section className={v.section}>
+                    <h2>Historial</h2>
+                    <ul className={v.lista}>
+                      {past.map((o) => (
+                        <li key={o.publicId}>
+                          <div>
+                            <strong>{o.event.title}</strong>
+                            <span className={v.estado}>
+                              {ORDER_STATUS_LABEL[o.status] ?? o.status}
+                            </span>
                           </div>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
+                          <p>{formatMoney(o.totalAmount, o.currency ?? 'MXN')}</p>
+                          <div className={v.enlaces}>
+                            {o.status === 'PENDING' ? (
+                              <Link href={`/orders/${o.publicId}`} className={v.btnInk}>
+                                Completar pago
+                              </Link>
+                            ) : (
+                              <Link href={`/orders/${o.publicId}`}>Ver detalle</Link>
+                            )}
+                            {o.status === 'COMPLETED' && (
+                              <>
+                                <a
+                                  href={`${API}/orders/${o.publicId}/tickets.pdf`}
+                                  onClick={(event) => {
+                                    event.preventDefault();
+                                    void downloadTicketsPdf(o.publicId);
+                                  }}
+                                >
+                                  PDF de boletos
+                                </a>
+                                <ResendTicketButton
+                                  apiBase={API}
+                                  publicId={o.publicId}
+                                  render={botonLinea}
+                                  msgClassName={v.msgReenvio}
+                                />
+                              </>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
 
-            {state === 'ready' && tab === 'datos' ? (
-              <>
-                <section className={styles.section} aria-label="Sesión">
-                  <TicketButton type="button" variant="secondary" onClick={logout}>
-                    Cerrar sesión
-                  </TicketButton>
-                </section>
-                <DeleteAccountSection />
-              </>
-            ) : null}
-          </>
-        )}
-      </main>
-    </div>
+                {tab === 'transferir' ? herramientas : null}
+
+                {tab === 'datos' ? (
+                  <MyDataSection user={user} onUserChange={(next) => setUser(next)} />
+                ) : null}
+                {state === 'ready' && tab === 'datos' ? (
+                  <>
+                    <section className={v.section} aria-label="Sesión">
+                      <TicketButton type="button" variant="secondary" onClick={logout}>
+                        Cerrar sesión
+                      </TicketButton>
+                    </section>
+                    <DeleteAccountSection />
+                  </>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </main>
+      </TiendaRaiz>
+    </>
   );
 }

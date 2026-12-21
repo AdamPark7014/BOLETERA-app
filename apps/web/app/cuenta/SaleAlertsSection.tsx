@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { TicketButton, formatEventDateTime } from '@boletera/ui';
+import { formatEventDateTime } from '@boletera/ui';
 import { API_BASE as API } from '@/lib/api';
 import { authHeaders } from '@/lib/auth';
 import { formatShortDate } from '@/lib/refund-policy';
-import styles from './cuenta.module.scss';
+import styles from './cuenta-v5.module.scss';
 
 type Alert = {
   eventId: string;
@@ -104,15 +104,15 @@ export function SaleAlertsSection() {
               <Link href={`/events/${a.event.slug}`} className={styles.cardLink}>
                 Ver evento
               </Link>
-              <TicketButton
+              <button
                 type="button"
-                variant="secondary"
+                className={styles.cardLink}
                 onClick={() => void remove(a)}
                 disabled={busyId === a.eventId}
                 aria-label={`Quitar el aviso de ${a.event.title}`}
               >
                 {busyId === a.eventId ? 'Quitando…' : 'Quitar'}
-              </TicketButton>
+              </button>
             </div>
           </li>
         ))}

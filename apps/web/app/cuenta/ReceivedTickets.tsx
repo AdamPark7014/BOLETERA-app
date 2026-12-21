@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { TicketButton, formatEventDateTime } from '@boletera/ui';
+import { formatEventDateTime } from '@boletera/ui';
 import { fetchWallet, ticketSeatText, type WalletEvent } from '@/lib/wallet';
-import styles from './cuenta.module.scss';
+import styles from './cuenta-v5.module.scss';
 
 /** Igual que «Próximos» de las compras propias: sigue visible hasta 6 h después de empezar. */
 const GRACE_MS = 6 * 60 * 60 * 1000;
@@ -73,9 +73,13 @@ export function ReceivedTickets({
               </p>
               <p className={styles.cardBecause}>{ticketSeatText(t)}</p>
               <div className={styles.saleActions}>
-                <TicketButton type="button" onClick={() => router.push(`/boletos/${t.id}`)}>
+                <button
+                  type="button"
+                  className={styles.btnInk}
+                  onClick={() => router.push(`/boletos/${t.id}`)}
+                >
                   Ver boleto
-                </TicketButton>
+                </button>
               </div>
             </li>
           ))
