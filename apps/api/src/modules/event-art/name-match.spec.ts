@@ -1,0 +1,49 @@
+import { cleanSubjectName, isConfident, matchName, searchNamesFor } from './name-match';
+
+describe('coincidencia de nombres (un homónimo no entra solo)', () => {
+  it('el mismo nombre, sin acentos ni mayúsculas, es exacta', () => {
+    expect(matchName('Daniel Boaventura', 'daniel boaventura')).toBe('exacta');
+    expect(matchName('Julión Álvarez', 'Julion Alvarez')).toBe('exacta');
+    expect(matchName('Mijares', 'MIJARES!')).toBe('exacta');
+  });
+
+  it('otro orden, artículo o espacios movidos es alta', () => {
+    expect(matchName('Ángeles Azules', 'Los Ángeles Azules')).toBe('alta');
+    expect(matchName('Boaventura Daniel', 'Daniel Boaventura')).toBe('alta');
+    expect(matchName('Boa Ventura', 'Boaventura')).toBe('alta');
+    expect(matchName('Caifanes & Café Tacvba', 'Caifanes y Café Tacvba')).toBe('exacta');
+  });
+
+  it('un nombre dentro de otro es duda y no se aplica solo', () => {
+    expect(matchName('Mijares', 'Manuel Mijares')).toBe('duda');
+    expect(matchName('Carlos Rivera', 'Carlos Rivera Guerra')).toBe('duda');
+    expect(isConfident('duda')).toBe(false);
+  });
+
+  it('otra persona, otra cosa', () => {
+    expect(matchName('Daniel Boaventura', 'Gloria Estefan')).toBe('no');
+    expect(matchName('Daniel Boaventura', 'Daniel Santos')).toBe('no');
+    expect(matchName('Pumas', 'Pumas Tabasco Futbol Club')).toBe('duda');
+    expect(matchName('', 'x')).toBe('no');
+  });
+
+  it('quita «(función de prueba)» del nombre que se busca', () => {
+    expect(cleanSubjectName('Daniel Boaventura · En Casa Tour (función de prueba)')).toBe(
+      'Daniel Boaventura · En Casa Tour'
+    );
+    expect(cleanSubjectName('Hamlet (Edición 2027)')).toBe('Hamlet (Edición 2027)');
+  });
+
+  it('prueba primero el artista, luego el título hasta el separador, luego el título', () => {
+    expect(
+      searchNamesFor({
+        headliner: 'Daniel Boaventura',
+        title: 'Daniel Boaventura · En Casa Tour (función de prueba)',
+      })
+    ).toEqual(['Daniel Boaventura', 'Daniel Boaventura · En Casa Tour']);
+    expect(searchNamesFor({ title: 'Pumas vs América: Clásico Capitalino' })).toEqual([
+      'Pumas vs América',
+      'Pumas vs América: Clásico Capitalino',
+    ]);
+  });
+});
