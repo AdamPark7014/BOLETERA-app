@@ -1,0 +1,594 @@
+package mx.boletera.mobile.ui.v4
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.cos
+import kotlin.math.sin
+import mx.boletera.mobile.R
+import mx.boletera.mobile.data.ErrorEquipo
+import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.PestanaAdmin
+import mx.boletera.mobile.ui.admin.EventoVista
+import mx.boletera.mobile.ui.admin.etiquetaDeEvento
+import mx.boletera.mobile.ui.admin.textoLugar
+
+/*
+ * Piezas del admin v4 (Black Ticket · sistema v4, 21-12-2026): cabecera de pantalla, buscador y filtros en pastilla, anillo de
+ * avance con la marca del ritmo esperado, dona, avatar de iniciales, cartel con fecha (sin texto sobre la cara), barra
+ * inferior del admin y estados. Los colores salen de `LocalV4`/`LocalV4Tinte`; nada de cifras ni reglas propias.
+ */
+
+/** Glifos de línea que el admin necesita y la base v4 todavía no trae (Phosphor 2.1.1, MIT; `res/drawable/v4a_gl_*`). */
+internal object V4AdminGl {
+    val EventosLinea: Int get() = R.drawable.v4a_gl_calendar_star_regular
+    val EventosRelleno: Int get() = R.drawable.v4a_gl_calendar_star_fill
+    val OrdenesLinea: Int get() = R.drawable.v4a_gl_receipt_regular
+    val OrdenesRelleno: Int get() = R.drawable.v4a_gl_receipt_fill
+    val ReportesLinea: Int get() = R.drawable.v4a_gl_chart_bar_regular
+    val ReportesRelleno: Int get() = R.drawable.v4a_gl_chart_bar_fill
+    val Calendario: Int get() = R.drawable.v4a_gl_calendar_dots_regular
+    val Web: Int get() = R.drawable.v4a_gl_globe_regular
+    val App: Int get() = R.drawable.v4a_gl_device_mobile_regular
+    val Taquilla: Int get() = R.drawable.v4a_gl_storefront_regular
+    val Promotor: Int get() = R.drawable.v4a_gl_megaphone_regular
+    val Cortesia: Int get() = R.drawable.v4a_gl_gift_regular
+    val TendenciaBaja: Int get() = R.drawable.v4a_gl_trend_down_bold
+    val Candado: Int get() = R.drawable.v4a_gl_lock_regular
+    val Embudo: Int get() = R.drawable.v4a_gl_funnel_regular
+}
+
+// ───────────────────────── Navegación ─────────────────────────
+
+internal fun v4RutaDePestana(pestana: Int): String = when (pestana) {
+    PestanaAdmin.HOY -> "hoy"
+    PestanaAdmin.EVENTOS -> "eventos"
+    PestanaAdmin.ORDENES -> "ordenes"
+    PestanaAdmin.REPORTES -> "reportes"
+    else -> "perfil"
+}
+
+internal fun v4PestanaDeRuta(ruta: String): Int = when (ruta) {
+    "hoy" -> PestanaAdmin.HOY
+    "eventos" -> PestanaAdmin.EVENTOS
+    "ordenes" -> PestanaAdmin.ORDENES
+    "reportes" -> PestanaAdmin.REPORTES
+    else -> PestanaAdmin.PERFIL
+}
+
+/** Las pestañas del admin con sus glifos v4, en el orden que el rol puede abrir: Hoy · Eventos · Órdenes · Reportes · Perfil. */
+internal fun v4PestanasDeAdmin(pestanas: List<Int>): List<V4Pestana> = pestanas.map { p ->
+    when (p) {
+        PestanaAdmin.HOY -> V4Pestana("hoy", "Hoy", V4Gl.House, V4Gl.HouseFill)
+        PestanaAdmin.EVENTOS -> V4Pestana("eventos", "Eventos", V4AdminGl.EventosLinea, V4AdminGl.EventosRelleno)
+        PestanaAdmin.ORDENES -> V4Pestana("ordenes", "Órdenes", V4AdminGl.OrdenesLinea, V4AdminGl.OrdenesRelleno)
+        PestanaAdmin.REPORTES -> V4Pestana("reportes", "Reportes", V4AdminGl.ReportesLinea, V4AdminGl.ReportesRelleno)
+        else -> V4Pestana("perfil", "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill)
+    }
+}
+
+/** La barra flotante del admin sobre el fondo de la pantalla (para que la franja de alrededor no muestre otro color). */
+@Composable
+internal fun V4BarraDeAdmin(pestanas: List<V4Pestana>, actual: String, fondo: Color, onIr: (String) -> Unit) {
+    V4Piel {
+        Box(Modifier.fillMaxWidth().background(fondo)) {
+            V4BarraInferior(pestanas, actual, onIr)
+        }
+    }
+}
+
+// ───────────────────────── Cabecera, buscador y filtros ─────────────────────────
+
+/** Título grande de una pestaña con sus acciones a la derecha (botones redondos de 48 dp) y, debajo, una línea de contexto. */
+@Composable
+internal fun V4AdminCabecera(
+    titulo: String,
+    modifier: Modifier = Modifier,
+    subtitulo: String? = null,
+    acciones: @Composable RowScope.() -> Unit = {},
+) {
+    val c = LocalV4.current
+    Row(modifier.fillMaxWidth().heightIn(min = V4Dim.Tap), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                titulo,
+                color = c.tx,
+                style = V4Letra.Title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (subtitulo != null) {
+                Text(subtitulo, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = acciones)
+    }
+}
+
+/** El botón negro «+ Crear» de la cabecera de Eventos (48 dp de alto). */
+@Composable
+internal fun V4BotonCrear(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(50)
+    Row(
+        modifier
+            .heightIn(min = V4Dim.Tap)
+            .clip(forma)
+            .background(c.ink)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        V4Icono(V4Gl.Plus, c.onInk, tam = 16.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(texto, color = c.onInk, style = V4Letra.LabelStrong.copy(fontSize = 15.sp), maxLines = 1)
+    }
+}
+
+/** El campo de búsqueda en pastilla: lupa, texto y una equis para borrar. Alto mínimo 52 dp. */
+@Composable
+internal fun V4CampoBusqueda(
+    valor: String,
+    onCambio: (String) -> Unit,
+    pista: String,
+    modifier: Modifier = Modifier,
+    enfoque: FocusRequester? = null,
+    onBuscar: () -> Unit = {},
+) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(28.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .v4Sombra(1, forma)
+            .clip(forma)
+            .background(c.card)
+            .then(if (c.oscuro) Modifier.border(1.dp, c.line2, forma) else Modifier)
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        V4Icono(V4Gl.LupaRegular, c.tx3, tam = 20.dp)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+            if (valor.isEmpty()) {
+                Text(pista, color = c.tx3, style = V4Letra.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            BasicTextField(
+                value = valor,
+                onValueChange = onCambio,
+                singleLine = true,
+                textStyle = V4Letra.Body.copy(color = c.tx),
+                cursorBrush = SolidColor(c.tx),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onBuscar() }),
+                modifier = Modifier.fillMaxWidth().then(if (enfoque != null) Modifier.focusRequester(enfoque) else Modifier),
+            )
+        }
+        if (valor.isNotEmpty()) {
+            Box(
+                Modifier
+                    .size(V4Dim.Tap)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = "Borrar lo escrito", onClick = { onCambio("") }),
+                contentAlignment = Alignment.Center,
+            ) { V4Icono(V4Gl.X, c.tx2, tam = 16.dp) }
+        }
+    }
+}
+
+/** Chip de filtro con flechita (Estado ⌄, Canal ⌄…): apagado dice qué se puede filtrar, prendido (negro con champaña) el valor elegido. */
+@Composable
+internal fun V4ChipFiltro(
+    texto: String,
+    activo: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    desplegable: Boolean = false,
+) {
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(50)
+    val letra = if (activo) c.onInk else c.tx
+    Box(
+        modifier.heightIn(min = V4Dim.Tap).clip(forma).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier
+                .heightIn(min = 40.dp)
+                .clip(forma)
+                .background(if (activo) c.ink else c.card)
+                .then(if (!activo) Modifier.border(1.dp, c.line2, forma) else Modifier)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(texto, color = letra, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (desplegable) {
+                Spacer(Modifier.width(6.dp))
+                V4Icono(V4Gl.CaretDown, if (activo) c.onInk else c.tx3, tam = 12.dp)
+            }
+        }
+    }
+}
+
+// ───────────────────────── Anillo, dona y avatar ─────────────────────────
+
+/**
+ * Anillo de avance: pista tenue, arco del color del evento con punta redonda y, si se pasa `esperado` (0 a 1), una marca radial
+ * en el punto donde la fecha dice que debería ir. El centro lo pone quien lo usa.
+ */
+@Composable
+internal fun V4AnilloMeta(
+    progreso: Float,
+    arco: Color,
+    pista: Color,
+    marca: Color,
+    descripcion: String,
+    modifier: Modifier = Modifier,
+    tam: Dp = 70.dp,
+    grosor: Dp = 7.dp,
+    esperado: Float? = null,
+    centro: @Composable BoxScope.() -> Unit = {},
+) {
+    Box(
+        modifier.size(tam).semantics(mergeDescendants = true) { contentDescription = descripcion },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val g = grosor.toPx()
+            val lado = size.minDimension - g
+            val arriba = Offset(g / 2f, g / 2f)
+            val caja = Size(lado, lado)
+            drawArc(pista, 0f, 360f, false, arriba, caja, style = Stroke(width = g))
+            val barrido = 360f * progreso.coerceIn(0f, 1f)
+            if (barrido > 0f) {
+                drawArc(arco, -90f, barrido, false, arriba, caja, style = Stroke(width = g, cap = StrokeCap.Round))
+            }
+            if (esperado != null) {
+                val angulo = Math.toRadians(-90.0 + 360.0 * esperado.coerceIn(0f, 1f).toDouble())
+                val r = lado / 2f
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val adentro = r - g * 0.8f
+                val afuera = r + g * 0.8f
+                drawLine(
+                    marca,
+                    Offset(cx + (adentro * cos(angulo)).toFloat(), cy + (adentro * sin(angulo)).toFloat()),
+                    Offset(cx + (afuera * cos(angulo)).toFloat(), cy + (afuera * sin(angulo)).toFloat()),
+                    strokeWidth = 2.5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        centro()
+    }
+}
+
+/** Dona de reparto: una parte por color, con un hueco de 3° entre partes; el centro lo pone quien la usa. */
+@Composable
+internal fun V4Dona(
+    partes: List<Pair<Float, Color>>,
+    pista: Color,
+    descripcion: String,
+    modifier: Modifier = Modifier,
+    tam: Dp = 132.dp,
+    grosor: Dp = 18.dp,
+    centro: @Composable BoxScope.() -> Unit = {},
+) {
+    Box(
+        modifier.size(tam).semantics(mergeDescendants = true) { contentDescription = descripcion },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val g = grosor.toPx()
+            val lado = size.minDimension - g
+            val arriba = Offset(g / 2f, g / 2f)
+            val caja = Size(lado, lado)
+            drawArc(pista, 0f, 360f, false, arriba, caja, style = Stroke(width = g))
+            val total = partes.sumOf { it.first.coerceAtLeast(0f).toDouble() }.toFloat()
+            if (total > 0f) {
+                var inicio = -90f
+                val hueco = if (partes.count { it.first > 0f } > 1) 3f else 0f
+                partes.forEach { (valor, color) ->
+                    val barrido = 360f * valor.coerceAtLeast(0f) / total
+                    if (barrido > 0f) {
+                        drawArc(color, inicio + hueco / 2f, (barrido - hueco).coerceAtLeast(0.5f), false, arriba, caja, style = Stroke(width = g))
+                    }
+                    inicio += barrido
+                }
+            }
+        }
+        centro()
+    }
+}
+
+/** Círculo con las iniciales de quien compró, tintado con el color del evento. */
+@Composable
+internal fun V4AvatarIniciales(iniciales: String, matiz: Float, modifier: Modifier = Modifier, tam: Dp = 44.dp) {
+    val c = LocalV4.current
+    val t = remember(matiz, c.oscuro) { V4Tinte.de(matiz, c.oscuro) }
+    Box(modifier.size(tam).clip(CircleShape).background(t.evSoft), contentAlignment = Alignment.Center) {
+        Text(
+            iniciales,
+            color = t.evInk,
+            style = V4Letra.FigS.copy(fontSize = (tam.value * 0.36f).sp, lineHeight = (tam.value * 0.42f).sp),
+            maxLines = 1,
+        )
+    }
+}
+
+// ───────────────────────── Cartel con fecha ─────────────────────────
+
+/**
+ * El cartel del evento con su fecha en una franja negra ABAJO («25» y «FEB» en champaña): la cara del artista queda libre, nunca
+ * hay texto encima. Sin imagen, el degradado del evento con la inicial del título.
+ */
+@Composable
+internal fun V4PosterConFecha(
+    url: String?,
+    titulo: String,
+    empieza: String?,
+    modifier: Modifier = Modifier,
+    ancho: Dp = 84.dp,
+    alto: Dp = 112.dp,
+) {
+    val forma = RoundedCornerShape(14.dp)
+    val diaMes = FormatoEquipo.diaYMes(empieza)
+    Box(modifier.size(ancho, alto).clip(forma).background(Color(0xFF0B0B0F))) {
+        V4ImagenEvento(url, titulo, Modifier.fillMaxSize(), anchoPx = 360, tituloDeRespaldo = false)
+        if (url.isNullOrBlank()) {
+            Text(
+                titulo.trim().take(1).uppercase(),
+                color = V4Oro.C300,
+                style = V4Letra.FigL,
+                modifier = Modifier.align(Alignment.Center).padding(bottom = 14.dp),
+            )
+        }
+        if (diaMes != null) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.88f))
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(diaMes.first, color = Color.White, style = V4Letra.FigS.copy(fontSize = 16.sp, lineHeight = 18.sp), maxLines = 1)
+                Spacer(Modifier.width(4.dp))
+                Text(diaMes.second, color = V4Oro.C300, style = V4Letra.Tab, maxLines = 1)
+            }
+        }
+    }
+}
+
+// ───────────────────────── Tarjeta de evento (Hoy y Eventos) ─────────────────────────
+
+/** Proporciona el tinte de un evento a lo que va dentro: el matiz se lee de su cartel (38, el champaña, mientras llega o si es gris). */
+@Composable
+internal fun V4ConTinteDeEvento(imagen: String?, contenido: @Composable (V4Tinte) -> Unit) {
+    val c = LocalV4.current
+    val matiz = rememberMatizDeArte(imagen)
+    val tinte = remember(matiz, c.oscuro) { V4Tinte.de(matiz ?: V4Tinte.MATIZ_RESPALDO, c.oscuro) }
+    CompositionLocalProvider(LocalV4Tinte provides tinte) { contenido(tinte) }
+}
+
+/**
+ * Evento de la lista: cartel con fecha, título, cuándo, sede, estado en píldora y, a la derecha, el anillo de avance con la marca
+ * del ritmo esperado y «vendidos/aforo». Con letra enorme el anillo baja debajo del texto.
+ */
+@Composable
+internal fun V4TarjetaEventoAdmin(
+    e: EventoVista,
+    ahora: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    resaltada: Boolean = false,
+) {
+    val c = LocalV4.current
+    val etiqueta = etiquetaDeEvento(e)
+    val letraEnorme = LocalDensity.current.fontScale > 1.3f
+    val cuando = FormatoEquipo.fechaEvento(e.empieza)
+    val lugar = textoLugar(e.lugar)
+    V4ConTinteDeEvento(e.imagen) { t ->
+        V4Tarjeta(
+            modifier = modifier.then(if (resaltada) Modifier.border(2.dp, t.ev, RoundedCornerShape(V4Dim.RLg)) else Modifier),
+            onClick = onClick,
+            etiquetaDeToque = "Abrir ${e.titulo}",
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        drawRect(
+                            Brush.radialGradient(
+                                listOf(t.evGlow.copy(alpha = if (c.oscuro) 0.30f else 0.20f), Color.Transparent),
+                                center = Offset(size.width, 0f),
+                                radius = size.width * 0.75f,
+                            ),
+                        )
+                    }
+                    .padding(14.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                V4PosterConFecha(e.imagen, e.titulo, e.empieza)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(e.titulo, color = c.tx, style = V4Letra.Strong.copy(fontSize = 17.sp, lineHeight = 22.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (cuando.isNotBlank()) Text(cuando, color = c.tx2, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (lugar.isNotBlank()) Text(lugar, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (etiqueta != null) {
+                        Spacer(Modifier.height(2.dp))
+                        V4Insignia(etiqueta.texto, v4TonoDeEtiqueta(etiqueta))
+                    }
+                    if (letraEnorme && e.capacidad > 0) {
+                        Spacer(Modifier.height(6.dp))
+                        AnilloDeEvento(e, t)
+                    }
+                }
+                if (!letraEnorme && e.capacidad > 0) {
+                    Spacer(Modifier.width(10.dp))
+                    AnilloDeEvento(e, t)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnilloDeEvento(e: EventoVista, t: V4Tinte) {
+    val c = LocalV4.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        V4AnilloMeta(
+            progreso = e.avance,
+            arco = t.ev,
+            pista = if (c.oscuro) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f),
+            marca = c.tx,
+            descripcion = v4DescripcionDeAnillo(e.porcentaje, "vendido", e.esperadoPct),
+            tam = 70.dp,
+            grosor = 7.dp,
+            esperado = e.esperado,
+        ) {
+            Text("${e.porcentaje} %", color = c.tx, style = V4Letra.FigS.copy(fontSize = 16.sp, lineHeight = 20.sp), maxLines = 1)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "${FormatoEquipo.entero(e.vendidos)}/${FormatoEquipo.entero(e.capacidad)}",
+            color = c.tx3,
+            style = V4Letra.Meta.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+        )
+    }
+}
+
+// ───────────────────────── Estados ─────────────────────────
+
+/** Error de una lectura con su palabra y «Reintentar» (el 403 no tiene qué reintentar: solo se explica). */
+@Composable
+internal fun V4ErrorAdmin(error: ErrorEquipo, onReintentar: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val sinPermiso = error is ErrorEquipo.SinPermiso
+    val sinSenal = error is ErrorEquipo.SinSenal
+    V4Estado(
+        glifo = when {
+            sinPermiso -> V4AdminGl.Candado
+            sinSenal -> V4Gl.WifiSlash
+            else -> V4Gl.WarningCircleFill
+        },
+        titulo = when {
+            sinPermiso -> error.mensaje
+            sinSenal -> "Sin señal"
+            else -> "No se pudo cargar"
+        },
+        detalle = when {
+            sinPermiso -> "Si crees que es un error, avisa a quien administra tu cuenta."
+            sinSenal -> "Revisa tu conexión e inténtalo de nuevo."
+            else -> error.mensaje
+        },
+        modifier = modifier,
+        boton = if (!sinPermiso && onReintentar != null) "Reintentar" else null,
+        onBoton = onReintentar,
+        tono = if (sinSenal || sinPermiso) V4Tono.Atencion else V4Tono.Error,
+    )
+}
+
+/** Franja ámbar: el último refresco falló y lo que se ve es de antes. */
+@Composable
+internal fun V4AvisoDeActualizacion(error: ErrorEquipo, actualizadoMs: Long, modifier: Modifier = Modifier) {
+    val c = LocalV4.current
+    val hora = FormatoEquipo.horaLocal(actualizadoMs)
+    val texto = when (error) {
+        is ErrorEquipo.SinSenal -> "Sin señal. Mostrando lo último de las $hora."
+        is ErrorEquipo.SinPermiso, is ErrorEquipo.SinSesion -> error.mensaje
+        else -> "No se pudo actualizar. Mostrando lo último de las $hora."
+    }
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(V4Dim.RSm)).background(c.warnBg).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        V4Icono(V4Gl.WifiSlash, c.warn, tam = 18.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(texto, color = c.warn, style = V4Letra.Label)
+    }
+}
+
+/** Título de una sección con su cuenta a la derecha («6 pendientes», «3 eventos»): el mismo ritmo que `V4Seccion`. */
+@Composable
+internal fun V4SeccionConCuenta(titulo: String, cuenta: String?, modifier: Modifier = Modifier) {
+    val c = LocalV4.current
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        Text(
+            titulo,
+            color = c.tx,
+            style = V4Letra.Section,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (!cuenta.isNullOrBlank()) {
+            Spacer(Modifier.width(12.dp))
+            Text(cuenta, color = c.tx3, style = V4Letra.LabelStrong.copy(fontFeatureSettings = "tnum"), maxLines = 1, textAlign = TextAlign.End)
+        }
+    }
+}
+
+/** Glifo de un canal de venta de la orden (Web, App, Taquilla, Promotor, Cortesía). */
+@DrawableRes
+internal fun v4GlifoDeCanal(canal: String): Int = when (canal.uppercase()) {
+    "WEB" -> V4AdminGl.Web
+    "MOBILE", "APP" -> V4AdminGl.App
+    "TAQUILLA", "BOX_OFFICE", "POS" -> V4AdminGl.Taquilla
+    "PROMOTER", "PROMOTOR" -> V4AdminGl.Promotor
+    "COURTESY", "CORTESIA" -> V4AdminGl.Cortesia
+    else -> V4AdminGl.Web
+}

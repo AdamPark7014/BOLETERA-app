@@ -68,6 +68,12 @@ import mx.boletera.mobile.ui.admin.eventos.EditarEventoPantalla
 import mx.boletera.mobile.ui.admin.eventos.SeccionDeEdicion
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.v4.V4
+import mx.boletera.mobile.ui.v4.V4BarraDeAdmin
+import mx.boletera.mobile.ui.v4.V4Paleta
+import mx.boletera.mobile.ui.v4.v4PestanaDeRuta
+import mx.boletera.mobile.ui.v4.v4PestanasDeAdmin
+import mx.boletera.mobile.ui.v4.v4RutaDePestana
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -336,10 +342,21 @@ private fun AdminRaiz(
     }
 
     Box(Modifier.fillMaxSize()) {
+        // Hoy, Eventos, Órdenes y Reportes son v4 (fondo Marfil o Noche del sistema nuevo); Perfil y los flujos largos siguen con la piel de siempre.
+        val v4Oscuro = V4.oscuro()
+        val fondoV4 = (if (v4Oscuro) V4Paleta.Noche else V4Paleta.Marfil).bg
+        val fondoDeLaPestana = if (pestana == PestanaAdmin.PERFIL && detalle == null) piel.fondo else fondoV4
         Scaffold(
-            containerColor = piel.fondo,
+            containerColor = if (enFlujo) piel.fondo else fondoDeLaPestana,
             bottomBar = {
-                if (!conRiel && !enFlujo) BarraEquipo(destinos, posicion, alElegir)
+                if (!conRiel && !enFlujo) {
+                    V4BarraDeAdmin(
+                        pestanas = v4PestanasDeAdmin(pestanas),
+                        actual = v4RutaDePestana(pestana),
+                        fondo = fondoDeLaPestana,
+                        onIr = { ruta -> alElegir(pestanas.indexOf(v4PestanaDeRuta(ruta)).coerceAtLeast(0)) },
+                    )
+                }
             },
         ) { pad ->
             Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
@@ -448,6 +465,8 @@ private fun AdminRaiz(
                                         onBuscar = ::buscar,
                                         onAbrirReembolsos = if (SeccionDeOrdenes.REEMBOLSOS in seccionesOrdenes) ({ abrirReembolsos() }) else null,
                                     ),
+                                    negocio = admin.negocio,
+                                    alSinSesion = alSinSesion,
                                 )
                                 PESTANA_EVENTOS -> if (verCalendario && puedeCalendario) {
                                     CalendarioPantalla(

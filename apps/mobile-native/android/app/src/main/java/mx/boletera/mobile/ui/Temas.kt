@@ -91,8 +91,11 @@ object Pieles {
     /** ¿Este perfil admite Marfil? Todos menos la Puerta, que siempre va en Noche. */
     fun tieneVariantes(perfil: Perfil): Boolean = perfil != Perfil.PUERTA
 
-    /** Perfiles que arrancan en Marfil si la persona no eligió apariencia (la Taquilla, por el rediseño del 20-12-2026). */
-    fun claroPorOmision(perfil: Perfil): Boolean = perfil == Perfil.TAQUILLA
+    /**
+     * Perfiles que arrancan en Marfil si la persona no eligió apariencia: la Taquilla (rediseño del 20-12-2026) y el Admin
+     * (diseño v4 del 21-12-2026: sus pantallas v4 ya son Marfil por omisión y el resto no debe verse en otro tema).
+     */
+    fun claroPorOmision(perfil: Perfil): Boolean = perfil == Perfil.TAQUILLA || perfil == Perfil.ADMIN
 }
 
 val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }

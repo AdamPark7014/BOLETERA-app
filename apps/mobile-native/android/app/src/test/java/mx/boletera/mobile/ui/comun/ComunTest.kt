@@ -86,7 +86,7 @@ class ComunTest {
         assertEquals(Pieles.Noche, Pieles.de(Perfil.ADMIN))
         assertEquals(Pieles.Noche, Pieles.de(Perfil.COMPRADOR))
         assertEquals(Pieles.Marfil, Pieles.de(Perfil.TAQUILLA))
-        assertEquals(setOf(Perfil.TAQUILLA), Perfil.entries.filter { Pieles.claroPorOmision(it) }.toSet())
+        assertEquals(setOf(Perfil.TAQUILLA, Perfil.ADMIN), Perfil.entries.filter { Pieles.claroPorOmision(it) }.toSet())
         // Sin apariencia elegida a mano la Taquilla se ve clara aunque el teléfono esté en oscuro; los demás perfiles, no.
         assertFalse(Apariencia.eligioAMano)
         assertFalse(Apariencia.resolverOscuro(sistemaOscuro = true, claroPorOmision = true))
