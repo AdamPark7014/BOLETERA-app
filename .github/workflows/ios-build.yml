@@ -26,8 +26,9 @@ on:
 permissions:
   contents: read
 
+# Una corrida por commit: con un solo grupo por rama, un tercer agente que lanzaba el flujo reemplazaba la corrida en espera de otro.
 concurrency:
-  group: ios-build-${{ github.ref }}
+  group: ios-build-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

@@ -95,6 +95,7 @@ import mx.boletera.mobile.data.ReglasAlta
 import mx.boletera.mobile.data.ReglasCodigo
 import mx.boletera.mobile.data.SesionVencidaInfo
 import mx.boletera.mobile.data.textoDeSesionVencida
+import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.AvatarBT
@@ -290,7 +291,13 @@ private fun MarcoEntrada(
     val compacto = tecladoVisible()
     val grande = letraGrande()
     val forma = RoundedCornerShape(topStart = Radio.Hoja, topEnd = Radio.Hoja)
-    Box(Modifier.fillMaxSize().background(piel.fondo)) {
+    // El botón va FIJO abajo solo si, con la letra que trae el teléfono, sobra sitio para los campos (misma regla que
+    // `LoginScreen`). Con letra grande o poco alto TODA la página se desplaza: la marca, los campos y el botón; así la barra de
+    // abajo ya no se come el campo del correo.
+    val alto = LocalConfiguration.current.screenHeightDp.toFloat()
+    val escalaLetra = LocalDensity.current.fontScale
+    val botonFijo = Adaptable.botonDeFormularioFijo(alto, escalaLetra, conEnlace = true)
+    val calorDelEncabezado: @Composable () -> Unit = {
         // Calor del encabezado: un degradado dorado muy tenue que se pierde hacia el fondo.
         Box(
             Modifier
@@ -298,41 +305,71 @@ private fun MarcoEntrada(
                 .height(360.dp)
                 .background(Brush.verticalGradient(listOf(bt.goldWash.copy(alpha = if (piel.oscura) 0.42f else 0.9f), Color.Transparent))),
         )
-        Column(Modifier.fillMaxSize().barrasYTeclado(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().height(Alto.Toque), verticalAlignment = Alignment.CenterVertically) {
-                if (atras != null) {
-                    Box(
-                        Modifier
-                            .size(Alto.Toque)
-                            .clickable(role = Role.Button, onClick = atras)
-                            .semantics { contentDescription = "Atrás" },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Ph.ArrowLeft, null, tint = piel.tinta, modifier = Modifier.size(24.dp)) }
-                }
+    }
+    val cabecera: @Composable ColumnScope.() -> Unit = {
+        Row(Modifier.fillMaxWidth().height(Alto.Toque), verticalAlignment = Alignment.CenterVertically) {
+            if (atras != null) {
+                Box(
+                    Modifier
+                        .size(Alto.Toque)
+                        .clickable(role = Role.Button, onClick = atras)
+                        .semantics { contentDescription = "Atrás" },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Ph.ArrowLeft, null, tint = piel.tinta, modifier = Modifier.size(24.dp)) }
             }
-            if (progreso != null) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = Esp.L).height(3.dp).clip(CircleShape).background(piel.borde)) {
-                    Box(Modifier.fillMaxWidth(progreso).height(3.dp).background(piel.acento))
-                }
+        }
+        if (progreso != null) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = Esp.L).height(3.dp).clip(CircleShape).background(piel.borde)) {
+                Box(Modifier.fillMaxWidth(progreso).height(3.dp).background(piel.acento))
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = Esp.L), horizontalAlignment = Alignment.CenterHorizontally) {
-                marca(compacto, grande)
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .padding(top = if (compacto) Esp.S else Esp.M)
-                    .clip(forma)
-                    .background(piel.superficie.copy(alpha = if (piel.oscura) 0.6f else 0.9f))
-                    .border(1.dp, bt.gold.copy(alpha = 0.2f), forma),
-            ) {
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = Esp.L), horizontalAlignment = Alignment.CenterHorizontally) {
+            marca(compacto, grande)
+        }
+    }
+    Box(Modifier.fillMaxSize().background(piel.fondo)) {
+        calorDelEncabezado()
+        if (botonFijo) {
+            Column(Modifier.fillMaxSize().barrasYTeclado(), horizontalAlignment = Alignment.CenterHorizontally) {
+                cabecera()
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.L).padding(top = Esp.L),
-                    content = contenido,
-                )
-                Column(Modifier.fillMaxWidth().padding(horizontal = Esp.L).padding(top = Esp.S, bottom = Esp.M), content = accion)
+                    Modifier
+                        .weight(1f)
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth()
+                        .padding(top = if (compacto) Esp.S else Esp.M)
+                        .clip(forma)
+                        .background(piel.superficie.copy(alpha = if (piel.oscura) 0.6f else 0.9f))
+                        .border(1.dp, bt.gold.copy(alpha = 0.2f), forma),
+                ) {
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.L).padding(top = Esp.L),
+                        content = contenido,
+                    )
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Esp.L).padding(top = Esp.S, bottom = Esp.M), content = accion)
+                }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().barrasYTeclado().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                cabecera()
+                Column(
+                    Modifier
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth()
+                        .padding(top = if (compacto) Esp.S else Esp.M)
+                        .clip(forma)
+                        .background(piel.superficie.copy(alpha = if (piel.oscura) 0.6f else 0.9f))
+                        .border(1.dp, bt.gold.copy(alpha = 0.2f), forma)
+                        .padding(horizontal = Esp.L)
+                        .padding(top = Esp.L, bottom = Esp.XL),
+                ) {
+                    contenido()
+                    Spacer(Modifier.height(Esp.M))
+                    accion()
+                }
             }
         }
     }

@@ -23,6 +23,12 @@ struct AuthFlujoView: View {
                 }
         }
         .tint(Marca.doradoSuave)
+        // Estas pantallas son SIEMPRE oscuras (`FondoAcceso` es negro y el botón de Apple es el blanco del sistema): con la piel
+        // Marfil del comprador la tinta oscura caía sobre el negro y el título y los textos no se leían. Se fuerza la piel Noche y el
+        // esquema oscuro aquí adentro; el resto de la app sigue la apariencia que la persona eligió.
+        .environment(\.piel, Pieles.comprador)
+        .environment(\.colorScheme, .dark)
+        .preferredColorScheme(.dark)
         // Apple y Google salen solo si el servidor dice que los atiende (`app/config`). Se pregunta al abrir Entrar y cada vez que
         // la app vuelve al frente; sin señal se queda lo último que se supo (y, sin nada que saber, los botones no salen).
         .task { await DisponibilidadSocial.compartida.refrescarConReintentos(api: sesion.api) }
