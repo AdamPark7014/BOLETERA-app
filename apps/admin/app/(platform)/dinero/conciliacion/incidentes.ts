@@ -81,6 +81,23 @@ export function textoDeIncidente(
       cifras: { expected: total, settled: null, difference: null },
     };
   }
+  if (action === 'order.capture_uncertain') {
+    // El cobro lanzó un error y no se sabe si se hizo: la orden sigue pendiente y nadie devuelve a ciegas.
+    return {
+      title: 'No sabemos si se cobró',
+      detail:
+        'El cobro dio un error y no hay forma de saber si el dinero salió. La orden sigue pendiente: no se canceló ni se marcó para devolver.',
+      nextStep:
+        'Revísalo en CentumPay antes de devolver o volver a cobrar. La decisión es tuya después de ver la pasarela.',
+      group: {
+        one: 'orden con cobro incierto',
+        many: 'órdenes con cobro incierto',
+        total: 'expected',
+      },
+      urgent: true,
+      cifras: { expected: numero(meta.totalAmount), settled: null, difference: null },
+    };
+  }
   return {
     title: 'Cobro por revisar',
     detail:

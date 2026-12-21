@@ -422,6 +422,7 @@ export const INCIDENT_FILTERS: { id: string; label: string }[] = [
   { id: 'order.insufficient_inventory', label: 'Sin boletos' },
   { id: 'payment.duplicate_settlement', label: 'Cobro doble' },
   { id: 'order.settlement_failed', label: 'Cobrado sin boletos' },
+  { id: 'order.capture_uncertain', label: 'Cobro incierto' },
 ];
 
 export function readIncidents(raw: unknown): { rows: Incident[]; hasMore: boolean } {

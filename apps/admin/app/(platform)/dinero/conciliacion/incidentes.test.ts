@@ -57,6 +57,21 @@ test('un fallo pasajero de la base no se marca urgente: se completa solo', () =>
   assert.ok(!t.detail.includes('db_conflict'));
 });
 
+test('un cobro incierto manda a revisar la pasarela y no ofrece devolver a ciegas', () => {
+  const t = textoDeIncidente(
+    'order.capture_uncertain',
+    { totalAmount: 800, reason: 'ETIMEDOUT', intentId: 'abc' },
+    null
+  );
+  assert.equal(t.title, 'No sabemos si se cobró');
+  assert.match(t.nextStep, /Revísalo en CentumPay antes de devolver o volver a cobrar/);
+  assert.equal(t.urgent, true);
+  assert.deepEqual(t.cifras, { expected: 800, settled: null, difference: null });
+  // El texto del error técnico no llega a quien revisa.
+  assert.ok(!t.detail.includes('ETIMEDOUT'));
+  assert.ok(!t.nextStep.toLowerCase().includes('marca como hecho'));
+});
+
 test('una acción desconocida usa un texto general y nunca su clave técnica', () => {
   const t = textoDeIncidente('payment.algo_nuevo', {}, null);
   const todo = [t.title, t.detail, t.nextStep, t.group.one, t.group.many].join(' ');

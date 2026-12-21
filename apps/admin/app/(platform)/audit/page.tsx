@@ -60,6 +60,7 @@ const NOTABLE_ACTIONS: { value: string; label: string; severity: 'alert' | 'info
     label: 'Se cobró, pero faltan los boletos',
     severity: 'alert',
   },
+  { value: 'order.capture_uncertain', label: 'No sabemos si se cobró', severity: 'alert' },
   {
     value: 'order.insufficient_inventory',
     label: 'Pagó, pero ya no había boletos',

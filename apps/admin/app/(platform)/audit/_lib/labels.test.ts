@@ -7,6 +7,7 @@ test('los cobros con problema se rotulan en llano', () => {
   assert.equal(actionLabel('order.settlement_failed'), 'Se cobró, pero faltan los boletos');
   assert.equal(actionLabel('payment.settlement_mismatch'), 'Cobro con monto distinto');
   assert.equal(actionLabel('payment.late_settlement'), 'Pago que llegó tarde');
+  assert.equal(actionLabel('order.capture_uncertain'), 'No sabemos si se cobró');
   assert.equal(actionLabel('order.insufficient_inventory'), 'Pagó, pero ya no había boletos');
 });
 
