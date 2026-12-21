@@ -3,6 +3,22 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 20:05 (México) · claude-code · prioridad: las apps; Google y Apple diagnosticados; segunda pasada de las webs (sin publicar)
+
+Adam (19:41): «métele mucho a las apps… en diseño y en funciones son un menos 10 de 10… todo encimado, todo feo, sin mapas 3D… intenté entrar con
+google y falló bien raro»; (19:44) «iPhone pero no debe funcionar en ninguno»; (18:27) «busca llegar a 10 en las 3 y en todas sus funcionalidades».
+- **Google y Apple, causa:** producción responde 503 `SOCIAL_LOGIN_NOT_CONFIGURED`; faltan `GOOGLE_CLIENT_IDS` y `APPLE_AUDIENCES` en
+  `/opt/blackticket/.env`. **No aplicado:** se espera el sí de Adam escrito por él. Al aplicarlo: copia del `.env`, agregar las dos variables y
+  `docker compose up -d --no-deps api` (no quitar `docker-compose.override.yml`, que fija la API en `4052255e`). También van en
+  `C:\dev\secrets\boletera\servidor\.env`, o el próximo `desplegar.sh` las borra. Falta además publicar la pantalla de consentimiento de Google (está en «Prueba»).
+- **«Sin mapas 3D»:** TestFlight y Play llevan `382cad3e`; el 3D del comprador entró después. Hace falta otra versión, con su OK.
+- **En curso (apps):** acceso; comprador, taquilla, puerta y administración en iOS y en Android; capturas reales por GitHub Actions (`ios-capturas`, nuevo
+  `android-capturas`); maqueta del rediseño para visto bueno. Capturas en `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\`.
+- **Subido a main:** API de compra, taquilla y reventa (`9726ba17`, `177dcd0f`, `14453104`), tienda (`84024dfc`, `85a372dd`) y panel de equipo
+  (`a52a38a6`). Finanzas no se amplió: si ve o no las órdenes en el panel lo decide Adam.
+- **CI:** falla por `check-movil` (colores sueltos en `MapaZonas`, `BtSistema` y `Temas` de iOS); asignado.
+- Pendiente: integrar panel de dinero y de eventos, API de ventas y neto, regenerar Prisma en la demo local y pruebas completas.
+
 ## 20-12-2026, 16:45 (México) · claude-code · prueba de carga real pasada; tienda en 9.1/10; subido a main (sin publicar)
 
 Adam: «continúa con Docker y con todo… son datos de prueba» y «continúa porfa».
