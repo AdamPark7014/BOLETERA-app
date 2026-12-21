@@ -27,6 +27,14 @@ struct VecinosVisor3D: Equatable {
     let siguiente: String?
 }
 
+/// Qué hace la cámara por una orden de `ControlVisor3D.moverCamara`.
+enum EstadoCamaraVisor3D: Equatable {
+    /// Ninguna orden (la cámara de siempre).
+    case quieta
+    case volando(destino: DestinoCamaraVisor3D, id: String?)
+    case llego(destino: DestinoCamaraVisor3D, id: String?)
+}
+
 enum GestosVisor3D {
     /// El visor se queda con el arrastre y el pellizco (pantalla completa, hoja del mapa).
     case siempre
@@ -42,6 +50,8 @@ final class ControlVisor3D: ObservableObject {
     @Published private(set) var asientoId: String?
     /// Los asientos libres de al lado del de «Desde tu asiento» (lo dice la página con cada cambio); `nil` fuera de esa vista o mientras llega.
     @Published private(set) var vecinos: VecinosVisor3D?
+    /// Lo que hace la cámara por una orden de `moverCamara`: quieta (la de siempre), volando a un destino o ya llegada.
+    @Published private(set) var camara: EstadoCamaraVisor3D = .quieta
     @Published private(set) var calidad: CalidadVisor3D = .media
     @Published private(set) var capa: CapaVisor3D = .zonas
     /// Sube con cada «reintentar»: la vista web se arma de nuevo.
@@ -64,6 +74,7 @@ final class ControlVisor3D: ObservableObject {
         modo = .seat
         self.asientoId = asientoId
         vecinos = nil
+        camara = .quieta
         ejecutar(PuenteVisor3D.jsModo(.seat, asientoId: asientoId))
     }
 
@@ -72,6 +83,7 @@ final class ControlVisor3D: ObservableObject {
         modo = .orbit
         asientoId = nil
         vecinos = nil
+        camara = .quieta
         ejecutar(PuenteVisor3D.jsModo(.orbit, asientoId: nil))
     }
 
@@ -80,6 +92,32 @@ final class ControlVisor3D: ObservableObject {
     func irAlVecino(_ paso: Int) { ejecutar(PuenteVisor3D.jsIrAlVecino(paso)) }
 
     func resaltarZona(_ id: String?) { ejecutar(PuenteVisor3D.jsResaltarZona(id)) }
+
+    // MARK: Puente 1.2 (aditivo: sin usarlo, el visor se ve y se porta igual)
+
+    /// Vuela la cámara (suave) al recinto, a una zona, a un asiento o a la vista desde el asiento. La página avisa cuándo empieza y cuándo llega
+    /// (`camara`). Con «Reducir movimiento» del teléfono salta sin volar.
+    func moverCamara(_ destino: DestinoCamaraVisor3D, id: String? = nil, ms: Int? = nil, cenital: Bool = false, subir: Double? = nil) {
+        camara = .volando(destino: destino, id: id)
+        ejecutar(PuenteVisor3D.jsCamara(destino, id: id, ms: ms, cenital: cenital, subir: subir))
+    }
+
+    /// Enciende una zona (id de oferta, de sección o `zone`) y apaga las demás; `nil` quita el enfoque.
+    func enfocarZona(_ id: String?, atenuar: Double? = nil) { ejecutar(PuenteVisor3D.jsEnfocarZona(id, atenuar: atenuar)) }
+
+    /// Quita de la cancha lo que cruza la vista (poste y marcador del centro, aro cercano). Reemplaza lo anterior: sin argumentos, lo muestra todo.
+    func ocultar(mastil: Bool = false, marcador: Bool = false, aroCercano: Bool = false) {
+        ejecutar(PuenteVisor3D.jsOcultar(mastil: mastil, marcador: marcador, aroCercano: aroCercano))
+    }
+
+    /// Fondo, luz, materiales y efectos: la escena de siempre (`.noche`) o la clara (`.papel`).
+    func elegirEscena(_ escena: EscenaVisor3D) { ejecutar(PuenteVisor3D.jsEscena(escena)) }
+
+    /// Qué hace tocar el recinto: elegir la butaca (`.asiento`, como siempre) o avisar su zona (`.zona`, llega `zonaElegida`).
+    func alTocar(_ que: ToqueVisor3D) { ejecutar(PuenteVisor3D.jsAlTocar(que)) }
+
+    /// `true` salta en vez de volar y apaga las animaciones; `false` vuela aunque el sistema pida menos; `nil` lo que diga el sistema.
+    func movimientoReducido(_ valor: Bool?) { ejecutar(PuenteVisor3D.jsMovimientoReducido(valor)) }
 
     func elegirCalidad(_ nueva: CalidadVisor3D) {
         calidad = nueva
@@ -110,6 +148,7 @@ final class ControlVisor3D: ObservableObject {
         vista = nil
         hayPrimerCuadro = false
         capturaConEscena = false
+        camara = .quieta
         fase = .cargando
         generacion += 1
     }
@@ -202,7 +241,11 @@ final class ControlVisor3D: ObservableObject {
         case let .primerCuadro(ms, detalle):
             hayPrimerCuadro = true
             DiagnosticoVisor3D.compartido.anotar("[página] primer cuadro con imagen a los \(ms) ms · \(detalle)")
-        case .asientoTocado, .zonaTocada:
+        case let .camaraInicio(destino, id, _):
+            camara = .volando(destino: destino, id: id)
+        case let .camaraLlego(destino, id, _, _, _):
+            camara = .llego(destino: destino, id: id)
+        case .asientoTocado, .zonaTocada, .zonaElegida:
             break
         }
     }

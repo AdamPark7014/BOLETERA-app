@@ -35,6 +35,10 @@ export function ShotCamera({
   look,
   turnToken = 0,
   onUserInteract,
+  from,
+  reduceMotion,
+  onArrived,
+  minOrbitDistance = 4,
 }: {
   target: Point;
   lookAt?: Point;
@@ -43,6 +47,13 @@ export function ShotCamera({
   look: 'first' | 'orbit';
   turnToken?: number;
   onUserInteract?: () => void;
+  /** De dónde sale el vuelo (ver `SeatViewCamera`). Sin él, de donde esté la cámara. */
+  from?: { eye: Point; look: Point; fov: number };
+  reduceMotion?: boolean;
+  /** Avisa cuando la cámara ya llegó y el control quedó listo para mover la vista. */
+  onArrived?: () => void;
+  /** Lo más cerca que se puede acercar en `orbit` (por omisión 4). */
+  minOrbitDistance?: number;
 }) {
   const { camera, size } = useThree();
   // El encuadre del asiento se calcula para un cuadro de 1.6:1. En el teléfono (cuadro angosto) ese mismo ángulo
@@ -83,6 +94,7 @@ export function ShotCamera({
       setBaseDistance(camera.position.distanceTo(new THREE.Vector3(t.x, t.y, t.z)));
       setOrbitTarget([t.x, t.y, t.z]);
     }
+    onArrived?.();
   };
 
   // Voltear: el ojo gira 180° alrededor del punto de mira, con la misma curva que el vuelo.
@@ -122,6 +134,8 @@ export function ShotCamera({
         fov={fitFov}
         durationMs={durationMs}
         onArrive={onArrive}
+        from={from}
+        reduceMotion={reduceMotion}
       />
       {orbitTarget ? (
         look === 'first' ? (
@@ -143,7 +157,7 @@ export function ShotCamera({
             ref={ref}
             target={orbitTarget}
             enablePan={false}
-            minDistance={Math.max(4, baseDistance * 0.45)}
+            minDistance={Math.max(minOrbitDistance, baseDistance * 0.45)}
             maxDistance={baseDistance * 1.6}
             minPolarAngle={0.05}
             maxPolarAngle={Math.PI / 2.2}

@@ -10,20 +10,33 @@
 import { dibujosHechos } from './diagnostico';
 import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Venue3DViewer, findAvailableNeighbor } from '@boletera/venue-3d';
+import {
+  DEFAULT_FLIGHT_MS,
+  SCENE_THEME_NIGHT,
+  SEAT_FLIGHT_MS,
+  Venue3DViewer,
+  findAvailableNeighbor,
+  type Venue3DCameraCommand,
+  type Venue3DSceneTheme,
+} from '@boletera/venue-3d';
 import { configureTextBuilder } from 'troika-three-text';
 import fuenteRotulos from '../fuentes/Archivo-SemiBold-latin.ttf';
 import './pagina.css';
-import { preparar, type Preparado } from './datos';
+import { asientosDeZona, preparar, zonaDeAsiento, type Preparado } from './datos';
+import { escenaDesdeValores, ocultarDesdeValores } from './escena';
 import { emitir } from './nativo';
 import {
   VERSION_PUENTE,
   type Calidad,
   type Capa,
   type DatosVisor,
+  type DestinoCamara,
   type Modo,
+  type OpcionesCamara,
   type Paleta,
   type Tema,
+  type TemaEscena,
+  type ToqueVisor,
 } from './tipos';
 
 // Rótulos 3D («Escenario», «SALIDA», precios): letra propia, sin ir a la CDN que troika usa por omisión.
@@ -50,6 +63,16 @@ interface Estado {
   /** Sube con cada «recentrar»: remonta el visor y la cámara vuelve a su encuadre inicial. */
   generacion: number;
   fallo: string | null;
+  // ── v1.2 ──
+  /** Última orden de cámara (`btVisor.camara`); `null` = la cámara de siempre. */
+  camara: { orden: Venue3DCameraCommand; destino: DestinoCamara; id: string | null } | null;
+  /** Zona enfocada (`btVisor.enfocarZona`): el resto se apaga `atenuar` (0–1). */
+  enfoque: { clave: string; atenuar: number } | null;
+  escena: Venue3DSceneTheme;
+  ocultar: { mast: boolean; scoreboard: boolean; nearHoop: boolean };
+  toque: ToqueVisor;
+  /** `true`/`false` lo fija la app; `null` = lo que diga el sistema. */
+  movimientoReducido: boolean | null;
 }
 
 let estado: Estado = {
@@ -66,6 +89,12 @@ let estado: Estado = {
   moneda: 'MXN',
   generacion: 0,
   fallo: null,
+  camara: null,
+  enfoque: null,
+  escena: SCENE_THEME_NIGHT,
+  ocultar: { mast: false, scoreboard: false, nearHoop: false },
+  toque: 'asiento',
+  movimientoReducido: null,
 };
 const oyentes = new Set<() => void>();
 const suscribir = (f: () => void) => {
@@ -109,6 +138,8 @@ function cargar(datos: DatosVisor): void {
       moneda: datos.moneda ?? 'MXN',
       generacion: estado.generacion + 1,
       fallo: null,
+      camara: null,
+      enfoque: null,
     });
   } catch (e) {
     const mensaje = e instanceof Error ? e.message : String(e);
@@ -158,6 +189,47 @@ export interface BtVisor {
   vecinoDisponible(paso: number, desde?: string | null): string | null;
   /** Pasa la vista «Desde tu asiento» al vecino libre de `paso` (ver `vecinoDisponible`). `true` si se movió; con `false` no pasa nada. */
   irAlVecino(paso: number): boolean;
+
+  // ── v1.2 (todo aditivo: sin usarlo, el visor se ve y se porta igual que en la 1.1) ──
+  /**
+   * Enciende UNA zona y apaga las demás (butacas, gradas, público y pistas se funden `atenuar` hacia el color de apagado de la
+   * escena). `id`: cualquier id de zona (oferta, `zone`, sección, slug o nombre); `null` apaga el enfoque. `atenuar` 0–1 (0.78).
+   * `true` si la zona existe; con `false` emite `error` `zona` (no fatal) y no cambia nada. A diferencia de `resaltarZona` no vuelve
+   * a armar los datos: es barato y se puede llamar en cada paso.
+   */
+  enfocarZona(id: string | null, atenuar?: number): boolean;
+  /**
+   * Vuela la cámara (suave) a `destino`: `recinto` (vista general), `zona` (+ `id`), `asiento` (+ `id`: el asiento visto de fuera) o
+   * `vista` (+ `id`: desde ese asiento, mirando al escenario). Con movimiento reducido (ver `movimientoReducido`) salta sin volar.
+   * Emite el evento `camara` al empezar y al llegar. `true` si el destino existe; con `false` emite `error` (`zona`/`asiento`).
+   * `vista` también sirve con `irAlVecino` (pasa al asiento libre de al lado volando) y con `vecinoDisponible`.
+   */
+  camara(destino: DestinoCamara, id?: string | null, opciones?: OpcionesCamara): boolean;
+  /** Quita de la cancha lo que cruza la vista. Reemplaza el estado anterior: lo que no se nombra se muestra (`ocultar({})` lo muestra todo). */
+  ocultar(que: { mastil?: boolean; marcador?: boolean; aroCercano?: boolean }): void;
+  /**
+   * Fondo, luz, materiales y efectos como valores. `'noche'` (la escena de siempre), `'papel'` (clara) o un objeto `TemaEscena`
+   * sobre su `base`. Cambiar entre tonos de zona (`sobrio`/`puro`) vuelve a colocar los asientos: llámalo al abrir, no en cada paso.
+   */
+  escena(tema: 'noche' | 'papel' | TemaEscena): void;
+  /** Qué hace tocar el recinto: `asiento` (elige la butaca, como siempre) o `zona` (avisa `zonaTocada` con `origen: 'zona'` y no elige). */
+  alTocar(que: ToqueVisor): void;
+  /** `true` = las órdenes de cámara saltan, el giro automático y las animaciones se apagan; `false` = vuela aunque el sistema pida menos; `null` = lo que diga el sistema. */
+  movimientoReducido(valor: boolean | null): void;
+}
+
+let fichaCamara = 0;
+
+/** ¿Hay que saltar en vez de volar? Lo que fijó la app o, si no, lo que pide el sistema. */
+function movimientoReducidoAhora(): boolean {
+  if (estado.movimientoReducido !== null) return estado.movimientoReducido;
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+/** El asiento desde el que se mira ahora: el de «Desde tu asiento» (modo seat) o el de una cámara `vista`. */
+function asientoDeVista(): string | null {
+  if (estado.modo === 'seat') return estado.asientoId;
+  return estado.camara?.destino === 'vista' ? estado.camara.id : null;
 }
 
 /** Contesta qué asientos libres tiene al lado `id` (lo que la app necesita para encender o apagar sus dos botones). */
@@ -171,8 +243,9 @@ function vecinosDe(id: string): { anterior: string | null; siguiente: string | n
 
 /** Avisa a la app cuáles son los vecinos libres del asiento desde el que se mira (solo en «Desde tu asiento»). */
 function avisarVecinos(): void {
-  if (estado.modo !== 'seat' || !estado.asientoId) return;
-  emitir({ tipo: 'vecinos', asientoId: estado.asientoId, ...vecinosDe(estado.asientoId) });
+  const id = asientoDeVista();
+  if (!id) return;
+  emitir({ tipo: 'vecinos', asientoId: id, ...vecinosDe(id) });
 }
 
 const btVisor: BtVisor = {
@@ -193,7 +266,8 @@ const btVisor: BtVisor = {
       emitir({ tipo: 'error', codigo: 'asiento', mensaje: 'Ese asiento no está en el plano.' });
       return;
     }
-    poner({ modo, asientoId: id });
+    // Un cambio de modo remonta el visor: la orden de cámara de antes ya no vale.
+    poner({ modo, asientoId: id, camara: null });
     emitir({ tipo: 'modo', modo, asientoId: id });
     avisarVecinos();
   },
@@ -209,7 +283,7 @@ const btVisor: BtVisor = {
   capa: (capa) => poner({ capa }),
   paleta: (paleta) => reprepararConLoDeAhora({ paleta }),
   seleccion: (ids) => poner({ seleccion: ids }),
-  recentrar: () => poner({ generacion: estado.generacion + 1 }),
+  recentrar: () => poner({ generacion: estado.generacion + 1, camara: null }),
   mirarAtras() {
     // El botón «Mirar atrás» del visor sigue en el DOM aunque su barra esté oculta: se le da el mismo toque.
     const boton = document.querySelector<HTMLButtonElement>(
@@ -218,12 +292,16 @@ const btVisor: BtVisor = {
     boton?.click();
   },
   vecinoDisponible(paso, desde) {
-    const id = desde ?? estado.asientoId;
+    const id = desde ?? asientoDeVista();
     if (!id || !estado.preparado) return null;
     return findAvailableNeighbor(estado.preparado.asientos, id, paso, estado.seleccion);
   },
   irAlVecino(paso) {
     const destino = btVisor.vecinoDisponible(paso);
+    if (destino && estado.modo !== 'seat' && estado.camara?.destino === 'vista') {
+      // «Vista» pedida con `camara`: el salto al vecino es otro vuelo suave, sin remontar el visor.
+      return btVisor.camara('vista', destino, { ms: SEAT_FLIGHT_MS });
+    }
     if (!destino || estado.modo !== 'seat') {
       avisarVecinos();
       return false;
@@ -233,6 +311,74 @@ const btVisor: BtVisor = {
     avisarVecinos();
     return true;
   },
+  enfocarZona(id, atenuar) {
+    if (id === null || id === undefined || id === '') {
+      poner({ enfoque: null });
+      return true;
+    }
+    if (!estado.preparado || !asientosDeZona(estado.preparado, id)) {
+      emitir({ tipo: 'error', codigo: 'zona', mensaje: 'Esa zona no está en el plano.' });
+      return false;
+    }
+    const a =
+      typeof atenuar === 'number' && Number.isFinite(atenuar)
+        ? Math.min(1, Math.max(0, atenuar))
+        : 0.78;
+    poner({ enfoque: { clave: id, atenuar: a } });
+    return true;
+  },
+  camara(destino, id, opciones) {
+    const p = estado.preparado;
+    if (!p) {
+      emitir({ tipo: 'error', codigo: 'camara', mensaje: 'Todavía no hay recinto cargado.' });
+      return false;
+    }
+    const o = opciones ?? {};
+    const orden: Venue3DCameraCommand = { token: (fichaCamara += 1), kind: 'venue' };
+    if (typeof o.subir === 'number' && Number.isFinite(o.subir))
+      orden.lift = Math.min(0.4, Math.max(0, o.subir));
+    if (destino === 'zona') {
+      const z = id ? asientosDeZona(p, id) : null;
+      if (!id || !z) {
+        emitir({ tipo: 'error', codigo: 'zona', mensaje: 'Esa zona no está en el plano.' });
+        return false;
+      }
+      orden.kind = 'zone';
+      orden.seatIds = z.asientoIds;
+      orden.gaZoneIds = z.pistaIds;
+      orden.angle = o.vista === 'cenital' ? 'top' : 'oblique';
+    } else if (destino === 'asiento' || destino === 'vista') {
+      if (!id || !p.info.has(id)) {
+        emitir({ tipo: 'error', codigo: 'asiento', mensaje: 'Ese asiento no está en el plano.' });
+        return false;
+      }
+      orden.kind = destino === 'asiento' ? 'seat' : 'seatView';
+      orden.seatId = id;
+    } else if ((destino as string) !== 'recinto') {
+      emitir({ tipo: 'error', codigo: 'camara', mensaje: 'Destino de cámara desconocido.' });
+      return false;
+    }
+    if (typeof o.ms === 'number' && Number.isFinite(o.ms)) orden.durationMs = Math.max(0, o.ms);
+    const ms = movimientoReducidoAhora()
+      ? 0
+      : (orden.durationMs ?? (destino === 'vista' ? SEAT_FLIGHT_MS : DEFAULT_FLIGHT_MS));
+    poner({ camara: { orden, destino, id: id ?? null } });
+    emitir({ tipo: 'camara', fase: 'inicio', destino, id: id ?? null, ms });
+    if (destino === 'vista') avisarVecinos();
+    return true;
+  },
+  ocultar: (que) => poner({ ocultar: ocultarDesdeValores(que) }),
+  escena(tema) {
+    const escena = escenaDesdeValores(tema);
+    // El marco de la página sigue al fondo de la escena (el de siempre se deja al CSS).
+    if (escena.background === SCENE_THEME_NIGHT.background)
+      document.documentElement.style.removeProperty('--fondo');
+    else document.documentElement.style.setProperty('--fondo', escena.background);
+    poner({ escena });
+  },
+  alTocar: (que) => poner({ toque: que === 'zona' ? 'zona' : 'asiento' }),
+  movimientoReducido: (valor) =>
+    poner({ movimientoReducido: typeof valor === 'boolean' ? valor : null }),
 };
 
 declare global {
@@ -282,7 +428,8 @@ function useAlto(): number {
       window.addEventListener('resize', f);
       window.visualViewport?.addEventListener('resize', f);
       const raiz = document.getElementById('raiz');
-      const observador = typeof ResizeObserver === 'function' && raiz ? new ResizeObserver(f) : null;
+      const observador =
+        typeof ResizeObserver === 'function' && raiz ? new ResizeObserver(f) : null;
       if (raiz) observador?.observe(raiz);
       return () => {
         window.removeEventListener('resize', f);
@@ -322,7 +469,10 @@ function curarLienzoSinMedir(): void {
     const c = document.querySelector('canvas');
     if (!c || document.visibilityState !== 'visible') return;
     const sinMedir =
-      c.width === 300 && c.height === 150 && c.clientWidth > 0 && (c.clientWidth !== 300 || c.clientHeight !== 150);
+      c.width === 300 &&
+      c.height === 150 &&
+      c.clientWidth > 0 &&
+      (c.clientWidth !== 300 || c.clientHeight !== 150);
     if (!sinMedir) {
       sospechas = 0;
       return;
@@ -416,9 +566,35 @@ function Visor() {
     return e.seleccion;
   }, [e.modo, e.asientoId, e.seleccion]);
 
+  // Zona enfocada: los asientos y pistas que SÍ quedan encendidos (el resto se apaga en el visor).
+  const enfoque = useMemo(() => {
+    if (!p || !e.enfoque) return null;
+    const z = asientosDeZona(p, e.enfoque.clave);
+    if (!z) return null;
+    return {
+      seatIds: new Set(z.asientoIds),
+      gaZoneIds: new Set(z.pistaIds),
+      amount: e.enfoque.atenuar,
+    };
+  }, [p, e.enfoque]);
+
   if (!p) return null;
 
   const venue = p.mapa.venue;
+  const zonasPrecio = e.datos?.zonasPrecio ?? [];
+  // `alTocar('zona')`: el toque avisa la zona de la butaca más cercana al dedo y no elige nada.
+  const alZona = (asientoId: string) => {
+    const z = zonaDeAsiento(p, asientoId, zonasPrecio);
+    if (!z) return;
+    emitir({
+      tipo: 'zonaTocada',
+      id: z.id,
+      nombre: z.nombre,
+      origen: 'zona',
+      precio: z.precio,
+      libres: z.libres,
+    });
+  };
   const alAsiento = (id: string) => {
     const i = p.info.get(id);
     if (!i) return;
@@ -451,10 +627,30 @@ function Visor() {
         quality={NIVEL[e.calidad]}
         seats={p.asientos}
         selectedIds={elegidos}
-        onToggleSeat={e.modo === 'orbit' ? alAsiento : undefined}
+        onToggleSeat={e.modo === 'orbit' && e.toque === 'asiento' ? alAsiento : undefined}
+        onPickZoneSeat={e.toque === 'zona' ? alZona : undefined}
         onPickGaZone={(z) =>
           emitir({ tipo: 'zonaTocada', id: z.id, nombre: z.name, origen: 'pista' })
         }
+        cameraCommand={e.camara?.orden ?? null}
+        onCameraArrive={(info) => {
+          const c = estado.camara;
+          // Una llegada de una orden que ya no es la última (otra la reemplazó) no se avisa.
+          if (!c || c.orden.token !== info.token) return;
+          emitir({
+            tipo: 'camara',
+            fase: 'llego',
+            destino: c.destino,
+            id: c.id,
+            ojo: info.eye,
+            mira: info.lookAt,
+            fov: info.fov,
+          });
+        }}
+        focus={enfoque}
+        hide={e.ocultar}
+        sceneTheme={e.escena}
+        reducedMotion={e.movimientoReducido ?? undefined}
         stage={venue?.stage}
         aisles={venue?.aisles}
         obstacles={venue?.obstacles}

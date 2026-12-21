@@ -37,25 +37,45 @@ function isAccessibleSeat(seat: LaidOutSeat): boolean {
   return meta?.accessible === true || meta?.wheelchair === true || meta?.pmr === true;
 }
 
+/**
+ * Valores de la escena que cambian el color de las butacas (todos opcionales: sin ellos, los de siempre).
+ * `dim` es cuánto se funde esta butaca hacia `dimTo` (0 = nada, 1 = del todo): así «enciende» una zona y apaga las demás.
+ */
+export type SeatLook = { taken?: string; selected?: string; dimTo?: string };
+
+const _dimTo = new THREE.Color();
+
+/** Funde `color` hacia `look.dimTo` en `dim` (0–1). */
+function dimmed(color: THREE.Color, dim: number | undefined, look?: SeatLook): THREE.Color {
+  if (!dim || dim <= 0) return color;
+  return color.lerp(_dimTo.set(look?.dimTo ?? DIM_TO), Math.min(1, dim));
+}
+
+/** Hacia dónde se apaga lo que no es la zona enfocada (el negro del visor). */
+const DIM_TO = '#1B1B1F';
+
 /** Color de instancia según estado, zona, calor y selección. */
 export function seatInstanceColor(
   seat: LaidOutSeat,
   selected: boolean,
-  heat?: string | null
+  heat?: string | null,
+  look?: SeatLook,
+  dim?: number
 ): THREE.Color {
   const blocked = seat.visibility?.blocked || seat.status === 'blocked';
-  if (blocked) return _color.set(BT.inkOverlay);
-  if (selected) return _color.set(BT.gold);
-  if (heat) return _color.set(heat);
+  if (blocked) return dimmed(_color.set(BT.inkOverlay), dim, look);
+  if (selected) return _color.set(look?.selected ?? BT.gold);
+  if (heat) return dimmed(_color.set(heat), dim, look);
   // Regla de Adam (14-12-2026, «era al revés, grises ocupados, color libres»): lo libre lleva el color de su zona
   // y lo ocupado queda en gris.
-  if (seat.status === 'sold' || seat.status === 'held') return _color.set(TAKEN_GRAY);
-  if (isResale(seat)) return _color.set(BT.moneyOut);
-  if (isAccessibleSeat(seat)) return _color.set(BT.seatAccess);
+  if (seat.status === 'sold' || seat.status === 'held')
+    return dimmed(_color.set(look?.taken ?? TAKEN_GRAY), dim, look);
+  if (isResale(seat)) return dimmed(_color.set(BT.moneyOut), dim, look);
+  if (isAccessibleSeat(seat)) return dimmed(_color.set(BT.seatAccess), dim, look);
   const zone = zoneColor(seat);
-  if (seat.visibility?.restrictedView) return zone.offsetHSL(0, -0.1, -0.12);
-  if (seat.visibility?.premiumView) return zone.offsetHSL(0, 0.04, 0.06);
-  return zone;
+  if (seat.visibility?.restrictedView) return dimmed(zone.offsetHSL(0, -0.1, -0.12), dim, look);
+  if (seat.visibility?.premiumView) return dimmed(zone.offsetHSL(0, 0.04, 0.06), dim, look);
+  return dimmed(zone, dim, look);
 }
 
 /** Gris de butaca ocupada. */
@@ -70,13 +90,17 @@ export function personColors(
   zone: string | undefined,
   r: number,
   body: THREE.Color,
-  head: THREE.Color
+  head: THREE.Color,
+  look?: SeatLook,
+  dim?: number
 ) {
   // El público va en gris (ocupado): el color queda para lo que todavía se puede comprar.
   void zone;
   const l = (((r >>> 3) % 21) - 10) / 100;
-  body.set(TAKEN_GRAY).offsetHSL(0, 0, -0.06 + l);
-  head.set(TAKEN_GRAY).offsetHSL(0, 0, 0.1 + l * 0.5);
+  body.set(look?.taken ?? TAKEN_GRAY).offsetHSL(0, 0, -0.06 + l);
+  head.set(look?.taken ?? TAKEN_GRAY).offsetHSL(0, 0, 0.1 + l * 0.5);
+  dimmed(body, dim, look);
+  dimmed(head, dim, look);
 }
 
 function disabledSeat(seat: LaidOutSeat) {
@@ -106,6 +130,14 @@ export type InstancedSeatsProps = {
   crowd?: boolean;
   /** Teléfonos encendidos entre el público (ambiente de concierto). */
   phones?: boolean;
+  /**
+   * Zona enfocada: las butacas que NO están en este conjunto se funden `dimAmount` (0–1) hacia `look.dimTo`, junto con su grada y
+   * su público. `null`/sin él, ninguna se apaga (como siempre).
+   */
+  focusIds?: ReadonlySet<string> | null;
+  dimAmount?: number;
+  /** Colores de ocupado, elegido y «apagado» de la escena (ver `SceneTheme`). */
+  look?: SeatLook;
 };
 
 /**
@@ -122,7 +154,12 @@ export function InstancedSeats({
   risers = true,
   crowd = true,
   phones = false,
+  focusIds = null,
+  dimAmount = 0,
+  look,
 }: InstancedSeatsProps) {
+  const dimOf = (seat: LaidOutSeat): number =>
+    focusIds && dimAmount > 0 && !focusIds.has(seat.id) ? dimAmount : 0;
   const k = Math.min(1.3, Math.max(0.06, (seatSize ?? 0.3) / 0.3));
   const riserMesh = useRef<THREE.InstancedMesh>(null);
   const seatMesh = useRef<THREE.InstancedMesh>(null);
@@ -161,14 +198,25 @@ export function InstancedSeats({
       mesh.setMatrixAt(i, _dummy.matrix);
       back.setMatrixAt(i, _dummy.matrix);
       const heat = heatBySeat?.get(seat.id);
-      seatInstanceColor(seat, selected, heat);
+      seatInstanceColor(seat, selected, heat, look, dimOf(seat));
       mesh.setColorAt(i, _color);
     }
     mesh.instanceMatrix.needsUpdate = true;
     back.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     if (back.instanceColor) back.instanceColor.needsUpdate = true;
-  }, [real, selectedIds, heatBySeat, k]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    real,
+    selectedIds,
+    heatBySeat,
+    k,
+    focusIds,
+    dimAmount,
+    look?.taken,
+    look?.selected,
+    look?.dimTo,
+  ]);
 
   // Gradas: un escalón sólido del piso a cada butaca elevada, del ancho de la butaca y del
   // fondo de la fila. Juntos forman las tribunas y balcones en vez de sillas flotando.
@@ -202,11 +250,13 @@ export function InstancedSeats({
       _riserColor
         .set(seat.color || BT.inkRaised)
         .lerp(_concrete, Math.min(0.96, 0.76 + 0.2 * Math.min(1, seat.py / (2.2 * k))));
+      dimmed(_riserColor, dimOf(seat), look);
       mesh.setColorAt(i, _riserColor);
     }
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [raised, k, risers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [raised, k, risers, focusIds, dimAmount, look?.dimTo]);
 
   // Público en los lugares vendidos o apartados: el recinto se ve lleno donde de verdad lo está.
   const occupied = useMemo(
@@ -233,7 +283,7 @@ export function InstancedSeats({
       _dummy.updateMatrix();
       b.setMatrixAt(i, _dummy.matrix);
       h.setMatrixAt(i, _dummy.matrix);
-      personColors(seat.color, r, _color, _riserColor);
+      personColors(seat.color, r, _color, _riserColor, look, dimOf(seat));
       b.setColorAt(i, _color);
       h.setColorAt(i, _riserColor);
     }
@@ -241,7 +291,8 @@ export function InstancedSeats({
     h.instanceMatrix.needsUpdate = true;
     if (b.instanceColor) b.instanceColor.needsUpdate = true;
     if (h.instanceColor) h.instanceColor.needsUpdate = true;
-  }, [occupied, k]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [occupied, k, focusIds, dimAmount, look?.taken, look?.dimTo]);
 
   const phonePoints = useMemo(
     () =>

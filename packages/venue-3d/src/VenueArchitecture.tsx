@@ -237,11 +237,18 @@ export function VenueArchitecture({
   seats,
   stage,
   quality,
+  look,
 }: {
   seats: LaidOutSeat[];
   stage?: { x: number; z: number };
   quality: RenderQuality;
+  /** Colores del edificio (piso, muro, techo, luz de sala) del tema de la escena. Sin él, los de siempre. */
+  look?: { floor: string | null; wall: string | null; roof: boolean; houseLights: boolean };
 }) {
+  const floorColor = look ? look.floor : '#18171b';
+  const wallColor = look ? look.wall : '#9a96a0';
+  const showRoof = look ? look.roof : true;
+  const showHouseLights = look ? look.houseLights : true;
   const b = useMemo(() => venueBounds(seats, stage), [seats, stage]);
   const wallH = b.top + Math.max(2, (b.rx + b.rz) * 0.14);
   const roofY = wallH;
@@ -291,62 +298,68 @@ export function VenueArchitecture({
   return (
     <group>
       {/* Piso: concreto pulido con reflejo suave de las luces del escenario. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[b.cx, -0.02, b.cz]} receiveShadow>
-        <planeGeometry args={[b.rx * 4, b.rz * 4]} />
-        {quality === 'high' ? (
-          <MeshReflectorMaterial
-            resolution={512}
-            blur={[320, 90]}
-            mixBlur={1.4}
-            mixStrength={1.1}
-            mirror={0.35}
-            roughness={0.62}
-            depthScale={0.6}
-            minDepthThreshold={0.4}
-            maxDepthThreshold={1.2}
-            color="#18171b"
-            metalness={0.25}
-          />
-        ) : (
-          <meshStandardMaterial
-            color="#18171b"
-            roughness={0.5}
-            metalness={0.2}
-            transparent
-            alphaMap={floorFade ?? undefined}
-          />
-        )}
-      </mesh>
+      {floorColor ? (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[b.cx, -0.02, b.cz]} receiveShadow>
+          <planeGeometry args={[b.rx * 4, b.rz * 4]} />
+          {quality === 'high' ? (
+            <MeshReflectorMaterial
+              resolution={512}
+              blur={[320, 90]}
+              mixBlur={1.4}
+              mixStrength={1.1}
+              mirror={0.35}
+              roughness={0.62}
+              depthScale={0.6}
+              minDepthThreshold={0.4}
+              maxDepthThreshold={1.2}
+              color={floorColor}
+              metalness={0.25}
+            />
+          ) : (
+            <meshStandardMaterial
+              color={floorColor}
+              roughness={0.5}
+              metalness={0.2}
+              transparent
+              alphaMap={floorFade ?? undefined}
+            />
+          )}
+        </mesh>
+      ) : null}
 
       {/* Muro perimetral: solo se pinta la cara de dentro, así desde fuera se ve como maqueta abierta. */}
-      <mesh position={[b.cx, wallH / 2 - 0.02, b.cz]} scale={[b.rx, 1, b.rz]}>
-        <cylinderGeometry args={[1, 1, wallH, 96, 1, true]} />
-        <meshStandardMaterial
-          map={panel ?? undefined}
-          color="#9a96a0"
-          roughness={0.9}
-          metalness={0.05}
-          side={THREE.BackSide}
-        />
-      </mesh>
+      {wallColor ? (
+        <mesh position={[b.cx, wallH / 2 - 0.02, b.cz]} scale={[b.rx, 1, b.rz]}>
+          <cylinderGeometry args={[1, 1, wallH, 96, 1, true]} />
+          <meshStandardMaterial
+            map={panel ?? undefined}
+            color={wallColor}
+            roughness={0.9}
+            metalness={0.05}
+            side={THREE.BackSide}
+          />
+        </mesh>
+      ) : null}
 
       {/* Cinta LED de la marca sobre la última fila. */}
-      <mesh position={[b.cx, ribbonY, b.cz]} scale={[b.rx * 0.992, 1, b.rz * 0.992]}>
-        <cylinderGeometry args={[1, 1, ribbonH, 128, 1, true]} />
-        <meshStandardMaterial
-          map={ribbon ?? undefined}
-          emissiveMap={ribbon ?? undefined}
-          emissive="#ffffff"
-          emissiveIntensity={1.15}
-          color="#000"
-          side={THREE.BackSide}
-          toneMapped={false}
-        />
-      </mesh>
+      {wallColor ? (
+        <mesh position={[b.cx, ribbonY, b.cz]} scale={[b.rx * 0.992, 1, b.rz * 0.992]}>
+          <cylinderGeometry args={[1, 1, ribbonH, 128, 1, true]} />
+          <meshStandardMaterial
+            map={ribbon ?? undefined}
+            emissiveMap={ribbon ?? undefined}
+            emissive="#ffffff"
+            emissiveIntensity={1.15}
+            color="#000"
+            side={THREE.BackSide}
+            toneMapped={false}
+          />
+        </mesh>
+      ) : null}
 
       {/* Luz de sala: focos cálidos colgados sobre las gradas, como en un recinto antes del show.
           Hacen charcos de luz en las butacas en vez del gris parejo de una luz general. */}
-      {quality !== 'low'
+      {quality !== 'low' && showHouseLights
         ? houseLights.map((l, i) => (
             <pointLight
               key={i}
@@ -388,7 +401,7 @@ export function VenueArchitecture({
         ))}
       </InsideOnly>
 
-      <RoofRig b={b} roofY={roofY} />
+      {showRoof ? <RoofRig b={b} roofY={roofY} /> : null}
     </group>
   );
 }

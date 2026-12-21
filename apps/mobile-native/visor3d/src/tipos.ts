@@ -48,10 +48,98 @@ export interface DatosVisor {
   zonaResaltada?: string | null;
 }
 
+/** A dónde se manda la cámara (`btVisor.camara`). */
+export type DestinoCamara = 'recinto' | 'zona' | 'asiento' | 'vista';
+
+export interface OpcionesCamara {
+  /** Duración del vuelo en ms (por omisión 900; 1200 hacia `vista`). Con movimiento reducido siempre salta (0). */
+  ms?: number;
+  /** Solo `zona`: `oblicua` (por omisión, del lado del escenario) o `cenital`. */
+  vista?: 'oblicua' | 'cenital';
+  /** Cuánto subir el motivo en el cuadro, 0–0.4 del alto: deja sitio a la hoja de abajo. Por omisión 0. */
+  subir?: number;
+}
+
+/** Lo que cruza la vista y se quita de la cancha (`btVisor.ocultar`). Lo que no se nombra se muestra. */
+export interface OcultarVisor {
+  /** El poste que sube del marcador central. */
+  mastil?: boolean;
+  /** El marcador central completo (y su poste). */
+  marcador?: boolean;
+  /** El aro del lado más cercano a la cámara. */
+  aroCercano?: boolean;
+}
+
+/** Qué hace tocar el recinto (`btVisor.alTocar`): `asiento` elige la butaca (como siempre); `zona` avisa la zona y no elige nada. */
+export type ToqueVisor = 'asiento' | 'zona';
+
+/**
+ * Fondo, luz, materiales y efectos de la escena (`btVisor.escena`). Todo opcional; lo que no se dice queda como en `base`
+ * (`noche` por omisión: la escena de siempre). Los colores son `#RRGGBB`; un valor inválido se ignora.
+ */
+export interface TemaEscena {
+  base?: 'noche' | 'papel';
+  fondo?: string;
+  /** `null` quita la niebla. */
+  niebla?: { color: string; cerca: number; lejos: number } | null;
+  luz?: {
+    ambiente?: number;
+    ambienteAsiento?: number;
+    sol?: { color?: string; intensidad?: number; sombra?: boolean };
+    relleno?: { color?: string; intensidad?: number };
+    hemisferio?: {
+      cielo?: string;
+      suelo?: string;
+      sueloAsiento?: string;
+      intensidad?: number;
+      intensidadAsiento?: number;
+    };
+    /** Los focos cálidos colgados sobre las gradas. */
+    focosDeSala?: boolean;
+  };
+  materiales?: {
+    /** `null` quita el piso del edificio. */
+    piso?: string | null;
+    /** `null` quita el muro con paneles y la cinta LED. */
+    muro?: string | null;
+    techo?: boolean;
+    ocupado?: string;
+    elegido?: string;
+    /** Color hacia el que se funden las zonas que no están enfocadas. */
+    apagarHacia?: string;
+    /** `sobrio` baja cada zona a un tono legible sobre negro (como siempre); `puro` respeta su color tal cual. */
+    tonoZonas?: 'sobrio' | 'puro';
+  };
+  efectos?: { brillo?: boolean; vineta?: boolean; oclusion?: boolean; tonoFilmico?: boolean };
+}
+
 export type EventoVisor =
   | { tipo: 'puente'; version: string }
   | { tipo: 'listo'; asientos: number; zonas: number; calidad: Calidad; ms: number }
-  | { tipo: 'zonaTocada'; id: string; nombre: string; origen: 'pista' }
+  /**
+   * Tocaron una zona. `origen: 'pista'` = el piso de una pista de pie (como siempre). `origen: 'zona'` (solo con
+   * `btVisor.alTocar('zona')`) = la butaca más cercana al dedo: `id` es el de la oferta de su zona (o de la sección si no hay
+   * oferta; sirve tal cual para `enfocarZona` y `camara('zona', id)`), con su `precio` base (`null` si no hay) y los lugares `libres`.
+   */
+  | {
+      tipo: 'zonaTocada';
+      id: string;
+      nombre: string;
+      origen: 'pista' | 'zona';
+      precio?: number | null;
+      libres?: number;
+    }
+  /** Una orden de `btVisor.camara`: sale con `fase: 'inicio'` al empezar el vuelo y con `fase: 'llego'` al terminar (también si salta). */
+  | { tipo: 'camara'; fase: 'inicio'; destino: DestinoCamara; id: string | null; ms: number }
+  | {
+      tipo: 'camara';
+      fase: 'llego';
+      destino: DestinoCamara;
+      id: string | null;
+      ojo: [number, number, number];
+      mira: [number, number, number];
+      fov: number;
+    }
   | {
       tipo: 'asientoTocado';
       id: string;
@@ -76,4 +164,4 @@ export type EventoVisor =
   /** El lienzo tiene píxeles con luz por primera vez: ya se ve algo (a diferencia de `listo`, que solo dice que hay lienzo). */
   | { tipo: 'primerCuadro'; ms: number; detalle: string };
 
-export const VERSION_PUENTE = '1.1.0';
+export const VERSION_PUENTE = '1.2.0';

@@ -5,6 +5,9 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { StagePose } from './ConcertStage';
 import type { RenderQuality } from './quality';
+import { nearHoopSide, type Venue3DHide } from './sceneControl';
+
+const _local = new THREE.Vector3();
 
 /**
  * Cancha de básquetbol para los eventos deportivos (escenario `kind: 'field'`): duela de maple
@@ -129,12 +132,35 @@ export function SportsCourt({
   quality,
   animate,
   unit = 1,
+  hide,
 }: {
   pose: StagePose;
   quality: RenderQuality;
   animate: boolean;
   unit?: number;
+  /** Quita lo que cruza la vista (poste y marcador del centro, aro cercano). Sin él se dibuja todo, como siempre. */
+  hide?: Venue3DHide;
 }) {
+  const root = useRef<THREE.Group>(null);
+  const hoops = useRef<(THREE.Group | null)[]>([null, null]);
+  const nearSide = useRef<-1 | 0 | 1>(0);
+  const hideNear = Boolean(hide?.nearHoop);
+  // El aro «cercano» es el del lado donde está la cámara (en el sistema de la cancha): se actualiza con la cámara, sin re-render.
+  useFrame(({ camera }) => {
+    const [a, b] = hoops.current;
+    if (!hideNear || !root.current) {
+      if (a && !a.visible) a.visible = true;
+      if (b && !b.visible) b.visible = true;
+      nearSide.current = 0;
+      return;
+    }
+    _local.copy(camera.position);
+    root.current.worldToLocal(_local);
+    const side = nearHoopSide(_local.z, nearSide.current);
+    nearSide.current = side;
+    if (a) a.visible = side !== -1;
+    if (b) b.visible = side !== 1;
+  });
   const court = useMemo(() => courtTexture(), []);
   const board = useMemo(() => scoreboardTexture(), []);
   const last = useRef(-1);
@@ -162,7 +188,7 @@ export function SportsCourt({
   const bh = bw * 0.55;
   const hoopY = 3.05 * (w / 15);
   return (
-    <group position={[pose.x, 0, pose.z]} rotation={[0, pose.rotation, 0]}>
+    <group ref={root} position={[pose.x, 0, pose.z]} rotation={[0, pose.rotation, 0]}>
       {/* Duela con su borde de piso oscuro alrededor. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} receiveShadow>
         <planeGeometry args={[w * 1.18, d * 1.1]} />
@@ -181,7 +207,13 @@ export function SportsCourt({
       </mesh>
       {/* Aros con tablero de vidrio en los dos extremos. */}
       {[-1, 1].map((side) => (
-        <group key={side} position={[0, 0, side * (d / 2 - d * 0.045)]}>
+        <group
+          key={side}
+          ref={(g) => {
+            hoops.current[side < 0 ? 0 : 1] = g;
+          }}
+          position={[0, 0, side * (d / 2 - d * 0.045)]}
+        >
           <mesh position={[0, hoopY * 0.5, side * d * 0.03]} castShadow>
             <boxGeometry args={[w * 0.012, hoopY, w * 0.012]} />
             <meshStandardMaterial color="#1d1f24" metalness={0.7} roughness={0.35} />
@@ -207,6 +239,7 @@ export function SportsCourt({
         {[0, 1, 2, 3].map((i) => (
           <mesh
             key={i}
+            visible={!hide?.scoreboard}
             rotation={[0, (i * Math.PI) / 2, 0]}
             position={[
               Math.sin((i * Math.PI) / 2) * bw * 0.5,
@@ -224,11 +257,11 @@ export function SportsCourt({
             />
           </mesh>
         ))}
-        <mesh>
+        <mesh visible={!hide?.scoreboard}>
           <boxGeometry args={[bw * 0.98, bh * 1.04, bw * 0.98]} />
           <meshStandardMaterial color="#0b0c10" metalness={0.6} roughness={0.4} />
         </mesh>
-        <mesh position={[0, bh * 0.7, 0]}>
+        <mesh position={[0, bh * 0.7, 0]} visible={!hide?.scoreboard}>
           <cylinderGeometry args={[bw * 0.55, bw * 0.55, bh * 0.25, 24]} />
           <meshStandardMaterial
             color="#111216"
@@ -238,7 +271,7 @@ export function SportsCourt({
             roughness={0.4}
           />
         </mesh>
-        <mesh position={[0, bh * 3, 0]}>
+        <mesh position={[0, bh * 3, 0]} visible={!hide?.mast && !hide?.scoreboard}>
           <cylinderGeometry args={[bw * 0.015, bw * 0.015, bh * 4.2, 6]} />
           <meshStandardMaterial color="#202228" metalness={0.8} roughness={0.3} />
         </mesh>

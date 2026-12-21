@@ -59,6 +59,8 @@ export interface Preparado {
   /** Cada clave que identifica una zona (id de oferta, `zone`, id de sección, slug) → ids de sección. */
   zonas: Map<string, Set<string>>;
   zonasCantidad: number;
+  /** Id de asiento → id de su sección (para saber qué asientos son de una zona). */
+  seccionDeAsiento: Map<string, string>;
 }
 
 /** Color del asiento cuando hay otra zona resaltada: se apaga hacia el negro del visor, no desaparece. */
@@ -137,7 +139,9 @@ export function preparar(
   const resaltadas = zonaResaltada ? (zonas.get(zonaResaltada.toLowerCase()) ?? null) : null;
 
   const info = new Map<string, InfoAsiento>();
+  const seccionDeAsiento = new Map<string, string>();
   const asientos: Asiento3D[] = planos.map((s) => {
+    seccionDeAsiento.set(s.id, s.sectionId);
     const sec = seccionPorId.get(s.sectionId);
     const oferta = resolveOfferForSection(ofertas, sec?.slug ?? '', s.sectionName);
     const estado: EstadoAsiento = s.visibility?.blocked ? 'blocked' : estadoValido(estados[s.id]);
@@ -198,5 +202,48 @@ export function preparar(
       };
     });
 
-  return { mapa, asientos, pistas, info, zonas, zonasCantidad: mapa.sections.length };
+  return {
+    mapa,
+    asientos,
+    pistas,
+    info,
+    zonas,
+    zonasCantidad: mapa.sections.length,
+    seccionDeAsiento,
+  };
+}
+
+/** Los asientos y las pistas de pie de una zona. `clave` es cualquier id de zona (oferta, `zone`, sección, slug o nombre). */
+export function asientosDeZona(
+  p: Pick<Preparado, 'zonas' | 'asientos' | 'pistas' | 'seccionDeAsiento'>,
+  clave: string
+): { asientoIds: string[]; pistaIds: string[] } | null {
+  const secciones = p.zonas.get(clave.toLowerCase());
+  if (!secciones || secciones.size === 0) return null;
+  const asientoIds: string[] = [];
+  for (const a of p.asientos) {
+    const sec = p.seccionDeAsiento.get(a.id);
+    if (sec && secciones.has(sec)) asientoIds.push(a.id);
+  }
+  const pistaIds = p.pistas.filter((z) => secciones.has(z.id)).map((z) => z.id);
+  if (asientoIds.length === 0 && pistaIds.length === 0) return null;
+  return { asientoIds, pistaIds };
+}
+
+/**
+ * Lo que la app necesita saber de la zona del asiento tocado: su id (el de la oferta, o el de la sección si no hay), su nombre
+ * (el de la oferta si lo trae, si no el de la sección), desde cuánto y cuántos lugares libres quedan en ella.
+ */
+export function zonaDeAsiento(
+  p: Pick<Preparado, 'info'>,
+  asientoId: string,
+  zonasPrecio: readonly ZonaPrecio[] = []
+): { id: string; nombre: string; precio: number | null; libres: number } | null {
+  const i = p.info.get(asientoId);
+  if (!i) return null;
+  let libres = 0;
+  for (const otro of p.info.values())
+    if (otro.zonaId === i.zonaId && otro.estado === 'available') libres += 1;
+  const oferta = zonasPrecio.find((z) => z.id === i.zonaId);
+  return { id: i.zonaId, nombre: oferta?.nombre || i.zona, precio: i.precio, libres };
 }

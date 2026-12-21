@@ -1,7 +1,14 @@
 /// <reference path="./react-three-fiber.d.ts" />
 'use client';
 
-import { useEffect, useMemo, useState, useRef, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+  type CSSProperties,
+  type MutableRefObject,
+} from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import {
   OrbitControls,
@@ -21,6 +28,21 @@ import { SportsCourt } from './SportsCourt';
 import { SceneEffects } from './SceneEffects';
 import { detectQuality, prefersReducedMotion, type RenderQuality } from './quality';
 import { TAKEN_GRAY, InstancedSeats } from './InstancedSeats';
+import {
+  DEFAULT_FLIGHT_MS,
+  EYE_COMPENSATION,
+  SCENE_THEME_NIGHT,
+  SEAT_FLIGHT_MS,
+  liftPose,
+  mixHex,
+  nearestOnScreen,
+  seatFrame,
+  zoneFrame,
+  type CameraPose,
+  type Venue3DCameraCommand,
+  type Venue3DHide,
+  type Venue3DSceneTheme,
+} from './sceneControl';
 import { SectionNameLabels } from './SectionNameLabels';
 import {
   StandingCrowd,
@@ -173,6 +195,35 @@ export interface Venue3DViewerProps {
    * hoja de abajo no la tapen. Sin él (web) el encuadre es el de siempre.
    */
   phoneFraming?: boolean;
+  /**
+   * Orden de cámara (v1.2 del puente móvil): vuela suave al recinto, a una zona, a un asiento o a la vista desde el asiento. Cada
+   * orden lleva su `token`; sin ella la cámara es la de siempre.
+   */
+  cameraCommand?: Venue3DCameraCommand | null;
+  /** La cámara ya llegó a donde la mandó `cameraCommand` (también cuando salta por movimiento reducido). */
+  onCameraArrive?: (info: {
+    token: number;
+    kind: Venue3DCameraCommand['kind'];
+    eye: [number, number, number];
+    lookAt: [number, number, number];
+    fov: number;
+  }) => void;
+  /**
+   * Zona enfocada: las butacas (y pistas) que NO están en estos conjuntos se funden `amount` (0–1, por omisión 0.78) hacia el color
+   * de «apagado» del tema. Sin ella, nada se apaga.
+   */
+  focus?: { seatIds: ReadonlySet<string>; gaZoneIds?: ReadonlySet<string>; amount?: number } | null;
+  /** Lo que cruza la vista y se quita de la cancha (poste y marcador del centro, aro cercano). Sin él, se dibuja todo. */
+  hide?: Venue3DHide;
+  /** Fondo, luz, materiales y efectos (ver `resolveSceneTheme`). Sin él, la escena de siempre (`SCENE_THEME_NIGHT`). */
+  sceneTheme?: Venue3DSceneTheme;
+  /** `true` salta en vez de volar y apaga las animaciones; `false` las deja aunque el sistema pida menos; sin él, lo que diga el sistema. */
+  reducedMotion?: boolean;
+  /**
+   * Con él, tocar una butaca NO la elige: avisa su id (el llamador saca de ahí la zona). El toque busca la butaca más cercana al dedo
+   * en la pantalla (hasta ~36 px), así en un teléfono no hay que acertarle a una butaca de 3 px.
+   */
+  onPickZoneSeat?: (seatId: string) => void;
 }
 
 function resolveHeatDefault(heatDefault?: boolean | Venue3DHeatMode): Venue3DHeatMode {
@@ -743,6 +794,98 @@ function shotFor(
   return null;
 }
 
+/** Anota cada cuadro dónde está la cámara (ojo, hacia dónde mira, campo de visión): de ahí salen los vuelos suaves. */
+function PoseTracker({
+  data,
+}: {
+  data: MutableRefObject<{
+    ok: boolean;
+    eye: Point3;
+    look: Point3;
+    fov: number;
+  }>;
+}) {
+  useFrame(({ camera }) => {
+    const t = data.current;
+    camera.getWorldDirection(_dir);
+    t.eye.x = camera.position.x;
+    t.eye.y = camera.position.y;
+    t.eye.z = camera.position.z;
+    t.look.x = camera.position.x + _dir.x * 4;
+    t.look.y = camera.position.y + _dir.y * 4;
+    t.look.z = camera.position.z + _dir.z * 4;
+    const f = (camera as THREE.PerspectiveCamera).fov;
+    t.fov = typeof f === 'number' ? f : 40;
+    t.ok = true;
+  });
+  return null;
+}
+
+const _dir = new THREE.Vector3();
+const _pick = new THREE.Vector3();
+
+/**
+ * Tocar una butaca sin acertarle: con un toque corto (sin arrastre) se busca la butaca más cercana al dedo en la pantalla (hasta 36 px)
+ * y se avisa su id. Vive aparte de los clics de las butacas, que con miles de butacas de 3 px casi nunca aciertan.
+ */
+function SeatPicker({ seats, onPick }: { seats: LaidOutSeat[]; onPick: (seatId: string) => void }) {
+  const { camera, gl } = useThree();
+  const list = useRef(seats);
+  list.current = seats;
+  const pick = useRef(onPick);
+  pick.current = onPick;
+  useEffect(() => {
+    const el = gl.domElement;
+    let down: { x: number; y: number; t: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    };
+    const onUp = (e: PointerEvent) => {
+      const d = down;
+      down = null;
+      // Un arrastre para girar la vista o una pulsación larga no son un toque.
+      if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || performance.now() - d.t > 700)
+        return;
+      const rect = el.getBoundingClientRect();
+      const reales = list.current.filter((s) => !s.decorative);
+      const n = reales.length;
+      const xs = new Float32Array(n);
+      const ys = new Float32Array(n);
+      const ok = new Uint8Array(n);
+      camera.updateMatrixWorld();
+      for (let i = 0; i < n; i++) {
+        const s = reales[i]!;
+        _pick.set(s.px, s.py + 0.15, s.pz).project(camera);
+        ok[i] = _pick.z > -1 && _pick.z < 1 ? 1 : 0;
+        xs[i] = (_pick.x * 0.5 + 0.5) * rect.width;
+        ys[i] = (-_pick.y * 0.5 + 0.5) * rect.height;
+      }
+      const i = nearestOnScreen(xs, ys, ok, e.clientX - rect.left, e.clientY - rect.top, 36);
+      const id = i >= 0 ? reales[i]!.id : null;
+      // Un instante después: si el mismo toque acaba de elegir una pista de pie, esa ya avisó y esta no repite.
+      if (id) window.setTimeout(() => pick.current(id), 60);
+    };
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointerup', onUp);
+    return () => {
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointerup', onUp);
+    };
+  }, [camera, gl]);
+  return null;
+}
+
+/** ¿Estos efectos son los de siempre (escena nocturna)? Entonces se usa el armado de siempre, sin cambiar nada. */
+function isNightEffects(e: Venue3DSceneTheme['effects']): boolean {
+  const n = SCENE_THEME_NIGHT.effects;
+  return (
+    e.bloom === n.bloom &&
+    e.vignette === n.vignette &&
+    e.ao === n.ao &&
+    e.filmicTone === n.filmicTone
+  );
+}
+
 function Scene({
   seats,
   stageZ = -6.6,
@@ -777,7 +920,28 @@ function Scene({
   onPickGaZone,
   turnToken = 0,
   phoneFraming = false,
+  cameraCommand = null,
+  onCameraArrive,
+  focusIds = null,
+  dimAmount = 0,
+  hide,
+  theme = SCENE_THEME_NIGHT,
+  reduceMotion,
+  eyeHeight = 1.2,
+  stageLook,
+  onPickSeat,
 }: {
+  cameraCommand?: Venue3DCameraCommand | null;
+  onCameraArrive?: Venue3DViewerProps['onCameraArrive'];
+  focusIds?: ReadonlySet<string> | null;
+  dimAmount?: number;
+  hide?: Venue3DHide;
+  theme?: Venue3DSceneTheme;
+  reduceMotion?: boolean;
+  /** Altura de los ojos sentado y adónde mira la vista desde el asiento (para `cameraCommand`). */
+  eyeHeight?: number;
+  stageLook?: { x: number; y: number; z: number };
+  onPickSeat?: (seatId: string) => void;
   /** Encuadre inicial de teléfono en vertical (ver `phoneOverviewFrame`). */
   phoneFraming?: boolean;
   /** Cambia → la vista desde el asiento voltea 180°. */
@@ -866,36 +1030,177 @@ function Scene({
     [venueSeats, stagePose, stageZ, canvasAspect, phoneFraming]
   );
 
-  const fromSeat = Boolean(mode === 'seat' ? selectedSeat : cameraShot?.key.startsWith('asiento'));
+  // ── Orden de cámara (v1.2): el destino sale de la geometría ya colocada; la cámara vuela desde donde esté ahora. ──
+  const seatSizeUnit = (seatSize ?? 0.3) / 0.3;
+  const commandPose = useMemo((): {
+    shot: CameraShot;
+    pose: CameraPose;
+    flight: number;
+    unit: number;
+  } | null => {
+    const cmd = cameraCommand;
+    if (!cmd) return null;
+    const stage = stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ };
+    const b = venueBounds(venueSeats, stage);
+    let pose: CameraPose | null = null;
+    if (cmd.kind === 'venue') {
+      pose = {
+        eye: { x: overview.eye[0], y: overview.eye[1], z: overview.eye[2] },
+        lookAt: { x: overview.target[0], y: overview.target[1], z: overview.target[2] },
+        fov: 40,
+        look: 'orbit',
+      };
+    } else if (cmd.kind === 'zone') {
+      const ids = new Set(cmd.seatIds ?? []);
+      const points: { x: number; y: number; z: number }[] = [];
+      if (ids.size > 0)
+        for (const sd of venueSeats)
+          if (!sd.decorative && ids.has(sd.id)) points.push({ x: sd.px, y: sd.py, z: sd.pz });
+      const gaIds = new Set(cmd.gaZoneIds ?? []);
+      if (gaIds.size > 0 && toWorld)
+        for (const z of gaZones ?? [])
+          if (gaIds.has(z.id))
+            for (const pt of z.points)
+              points.push({
+                x: (pt[0] - toWorld.cx) * toWorld.scale,
+                y: 0,
+                z: (pt[1] - toWorld.cy) * toWorld.scale,
+              });
+      pose = zoneFrame(points, {
+        stage,
+        aspect: canvasAspect,
+        fov: 40,
+        angle: cmd.angle,
+        unit: seatSizeUnit,
+        span: Math.max(b.rx, b.rz) * 2,
+      });
+    } else if (cmd.kind === 'seat' || cmd.kind === 'seatView') {
+      const sd = cmd.seatId ? venueSeats.find((x) => x.id === cmd.seatId) : undefined;
+      if (sd && cmd.kind === 'seat') {
+        pose = seatFrame({ x: sd.px, y: sd.py, z: sd.pz }, { stage, seatSize });
+      } else if (sd) {
+        // La misma toma que «Sentarme»: ojo a la altura de una persona sentada, mirando al escenario, con su campo de visión.
+        pose = {
+          eye: { x: sd.px, y: sd.py + eyeHeight, z: sd.pz },
+          lookAt: stageLook ?? { x: 0, y: 0.8, z: stageZ },
+          fov: seatViewFov(
+            { x: sd.px, y: sd.py, z: sd.pz },
+            stagePose ?? { x: 0, z: stageZ, width: 6 }
+          ),
+          look: 'first',
+        };
+      }
+    }
+    if (!pose) return null;
+    if (pose.look === 'orbit' && cmd.lift) pose = liftPose(pose, cmd.lift);
+    const shot: CameraShot = {
+      key: `cmd-${cmd.token}`,
+      // `SeatViewCamera` sube el ojo 1.2 sobre lo que se le da: aquí se descuenta.
+      eye: { x: pose.eye.x, y: pose.eye.y - EYE_COMPENSATION, z: pose.eye.z },
+      lookAt: pose.lookAt,
+      fov: pose.fov,
+    };
+    const flight = reduceMotion
+      ? 0
+      : Math.max(
+          0,
+          cmd.durationMs ?? (cmd.kind === 'seatView' ? SEAT_FLIGHT_MS : DEFAULT_FLIGHT_MS)
+        );
+    return { shot, pose, flight, unit: seatSizeUnit };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    cameraCommand,
+    venueSeats,
+    stagePose,
+    stageZ,
+    gaZones,
+    toWorld,
+    canvasAspect,
+    overview,
+    eyeHeight,
+    stageLook,
+    seatSize,
+    reduceMotion,
+  ]);
+
+  // La cámara de donde sale cada vuelo: se mide cada cuadro y se congela al llegar una orden nueva (así el vuelo arranca del
+  // punto exacto donde estaba, aunque antes la moviera la persona con el dedo).
+  const tracked = useRef({
+    ok: false,
+    eye: { x: 0, y: 0, z: 0 },
+    look: { x: 0, y: 0, z: 0 },
+    fov: 40,
+  });
+  const frozen = useRef<{
+    token: number;
+    from?: { eye: Point3; look: Point3; fov: number };
+  } | null>(null);
+  if (cameraCommand && frozen.current?.token !== cameraCommand.token) {
+    const t = tracked.current;
+    frozen.current = {
+      token: cameraCommand.token,
+      from: t.ok ? { eye: { ...t.eye }, look: { ...t.look }, fov: t.fov } : undefined,
+    };
+  }
+  const threeCamera = useThree((st) => st.camera);
+  const arrived = () => {
+    if (!cameraCommand || !commandPose) return;
+    const c = threeCamera as THREE.PerspectiveCamera;
+    onCameraArrive?.({
+      token: cameraCommand.token,
+      kind: cameraCommand.kind,
+      eye: [c.position.x, c.position.y, c.position.z],
+      lookAt: [commandPose.pose.lookAt.x, commandPose.pose.lookAt.y, commandPose.pose.lookAt.z],
+      fov: typeof c.fov === 'number' ? c.fov : commandPose.pose.fov,
+    });
+  };
+
+  const fromSeat = Boolean(
+    commandPose
+      ? commandPose.pose.look === 'first'
+      : mode === 'seat'
+        ? selectedSeat
+        : cameraShot?.key.startsWith('asiento')
+  );
+  const L = theme.light;
 
   return (
     <>
-      <color attach="background" args={['#0a0a0d']} />
+      <PoseTracker data={tracked} />
+      <color attach="background" args={[theme.background]} />
       {/* Humo de concierto: lo lejano se funde en penumbra cálida. */}
-      <fog attach="fog" args={['#0d0c11', 26, 70]} />
+      {theme.fog ? (
+        <fog attach="fog" args={[theme.fog.color, theme.fog.near, theme.fog.far]} />
+      ) : null}
       {/* Desde un asiento el recinto se ve de adentro y de lejos: un poco más de luz de relleno (sin sumar luces, que
           recompilaría los materiales) para que los niveles altos y los bajo-balcón no se vean negros. */}
-      <ambientLight intensity={fromSeat ? 1.08 : 0.78} />
+      <ambientLight intensity={fromSeat ? L.ambientSeat : L.ambient} />
       {/* Luz de sala a media intensidad, cálida, desde el techo. */}
       <directionalLight
         position={[6, 18, 9]}
-        intensity={1.9}
-        color="#ffe9cc"
-        castShadow={quality !== 'low'}
+        intensity={L.sun.intensity}
+        color={L.sun.color}
+        castShadow={quality !== 'low' && L.sun.shadows}
         shadow-mapSize={quality === 'high' ? [2048, 2048] : [1024, 1024]}
         shadow-bias={-0.0004}
       />
-      <directionalLight position={[-8, 9, -6]} intensity={0.65} color="#9fb4ff" />
+      <directionalLight position={[-8, 9, -6]} intensity={L.fill.intensity} color={L.fill.color} />
       <hemisphereLight
-        intensity={fromSeat ? 1.2 : 0.85}
-        color="#fff4e0"
-        groundColor={fromSeat ? '#2a2730' : '#16151a'}
+        intensity={fromSeat ? L.hemisphere.intensitySeat : L.hemisphere.intensity}
+        color={L.hemisphere.sky}
+        groundColor={fromSeat ? L.hemisphere.groundSeat : L.hemisphere.ground}
       />
 
       <VenueArchitecture
         seats={venueSeats}
         stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
         quality={quality}
+        look={{
+          floor: theme.materials.floor,
+          wall: theme.materials.wall,
+          roof: theme.materials.roof,
+          houseLights: L.houseLights,
+        }}
       />
       {stageKind === 'field' && stagePose ? (
         <SportsCourt
@@ -903,6 +1208,7 @@ function Scene({
           quality={quality}
           animate={animate}
           unit={(seatSize ?? 0.3) / 0.3}
+          hide={hide}
         />
       ) : (
         <ConcertStage
@@ -933,7 +1239,15 @@ function Scene({
         onHoverSeat={onHoverSeat}
         seatSize={seatSize}
         phones={concertMood}
+        focusIds={focusIds}
+        dimAmount={dimAmount}
+        look={{
+          taken: theme.materials.taken,
+          selected: theme.materials.selected,
+          dimTo: theme.materials.dimTo,
+        }}
       />
+      {onPickSeat ? <SeatPicker seats={seats} onPick={onPickSeat} /> : null}
       <SelectedMarkers seats={seats} selectedIds={selectedIds} seatSize={seatSize} />
       {mode !== 'seat' && !cameraShot?.key.startsWith('asiento') ? (
         <SectionNameLabels seats={seats} seatSize={seatSize} />
@@ -953,7 +1267,10 @@ function Scene({
       {quality !== 'high' && (
         <ContactShadows position={[0, 0, 0]} opacity={0.5} scale={30} blur={2.6} far={14} />
       )}
-      <SceneEffects quality={quality} />
+      <SceneEffects
+        quality={quality}
+        effects={isNightEffects(theme.effects) ? undefined : theme.effects}
+      />
 
       {/* Reflejos sin descargar nada: antes el preset «city» bajaba un HDR de GitHub en cada visita
           (y si no llegaba, la escena se quedaba en blanco). Luces de estudio hechas aquí. */}
@@ -981,7 +1298,22 @@ function Scene({
         />
       </Environment>
 
-      {mode === 'seat' && selectedSeat ? (
+      {commandPose ? (
+        <ShotCamera
+          key={commandPose.shot.key}
+          target={commandPose.shot.eye}
+          lookAt={commandPose.shot.lookAt}
+          fov={commandPose.shot.fov}
+          durationMs={commandPose.flight}
+          look={commandPose.pose.look}
+          turnToken={turnToken}
+          onUserInteract={onUserInteract}
+          from={frozen.current?.from}
+          reduceMotion={reduceMotion}
+          onArrived={arrived}
+          minOrbitDistance={Math.max(1.2, 4 * commandPose.unit)}
+        />
+      ) : mode === 'seat' && selectedSeat ? (
         <ShotCamera
           key={`seat-${selectedSeat.x}-${selectedSeat.y}-${selectedSeat.z}`}
           target={selectedSeat}
@@ -1043,15 +1375,41 @@ export function Venue3DViewer({
   onPickGaZone,
   quality: qualityProp,
   phoneFraming = false,
+  cameraCommand = null,
+  onCameraArrive,
+  focus = null,
+  hide,
+  sceneTheme,
+  reducedMotion,
+  onPickZoneSeat,
 }: Venue3DViewerProps) {
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [quality, setQuality] = useState<RenderQuality>('medium');
   const [animate, setAnimate] = useState(true);
+  const theme = sceneTheme ?? SCENE_THEME_NIGHT;
+  // Movimiento reducido: lo que pide el llamador y, si no pide nada, lo que pide el sistema (como siempre).
+  const reduceMotion = reducedMotion ?? prefersReducedMotion();
   useEffect(() => {
     setQuality(qualityProp ?? detectQuality(!chrome || height < 360));
-    setAnimate(!prefersReducedMotion());
-  }, [chrome, height, qualityProp]);
+    setAnimate(!(reducedMotion ?? prefersReducedMotion()));
+  }, [chrome, height, qualityProp, reducedMotion]);
+  // Pedir menos movimiento apaga también el giro automático; y una orden de cámara es la persona (o la app) tomando el mando.
+  useEffect(() => {
+    if (reducedMotion === true || cameraCommand) setAutoOrbit(false);
+  }, [reducedMotion, cameraCommand]);
+  // Si el mismo toque eligió una pista de pie, esa ya avisó: el aviso de la butaca más cercana no se repite.
+  const gaPickedAt = useRef(0);
+  const pickGaZone = (z: GaZone3D) => {
+    gaPickedAt.current = performance.now();
+    onPickGaZone?.(z);
+  };
+  const pickZoneSeat = onPickZoneSeat
+    ? (id: string) => {
+        if (performance.now() - gaPickedAt.current < 250) return;
+        onPickZoneSeat(id);
+      }
+    : undefined;
   const [view, setView] = useState<Venue3DView>('libre');
   // Desde qué asiento se mira (no siempre el último elegido) y los anteriores, para poder regresar a ellos.
   const [viewSeatId, setViewSeatId] = useState<string | null>(null);
@@ -1110,7 +1468,10 @@ export function Venue3DViewer({
     const enriched: BowlSeat[] = seats.map((s, i) => ({
       ...s,
       // Tono sobrio sobre --ink; conserva el matiz de la zona del mapa 2D.
-      color: toneZoneColor(s.color || sectionColor(s.section || String(i))),
+      color:
+        theme.materials.zoneTone === 'pure'
+          ? s.color || sectionColor(s.section || String(i))
+          : toneZoneColor(s.color || sectionColor(s.section || String(i))),
     }));
     return layoutSeatsAuto(enriched, {
       mode: 'published',
@@ -1131,6 +1492,7 @@ export function Venue3DViewer({
     exitsProp,
     furnitureProp,
     focusPointsProp,
+    theme.materials.zoneTone,
   ]);
 
   const {
@@ -1387,6 +1749,21 @@ export function Venue3DViewer({
     selectedSeat ?? mySeat,
     stagePose ?? { x: 0, z: stageZ, width: 6 }
   );
+  // Pistas de pie: con una zona enfocada, las otras se funden hacia el color de «apagado» (igual que las butacas).
+  const gaZonesShown = useMemo(() => {
+    const base =
+      levelFilter === 'ALL'
+        ? gaZones
+        : gaZones?.filter((z) => !z.levelId || z.levelId === levelFilter);
+    if (!focus || !base) return base;
+    const amount = focus.amount ?? 0.78;
+    const enfocadas = focus.gaZoneIds;
+    return base.map((z) =>
+      enfocadas?.has(z.id) || !/^#[0-9a-f]{6}$/i.test(z.color ?? BT.gold)
+        ? z
+        : { ...z, color: mixHex(z.color ?? BT.gold, theme.materials.dimTo, amount) }
+    );
+  }, [gaZones, levelFilter, focus, theme.materials.dimTo]);
 
   return (
     <div
@@ -1604,17 +1981,23 @@ export function Venue3DViewer({
             quality={quality}
             animate={animate}
             venueSeats={laidOutAll}
-            gaZones={
-              levelFilter === 'ALL'
-                ? gaZones
-                : gaZones?.filter((z) => !z.levelId || z.levelId === levelFilter)
-            }
+            gaZones={gaZonesShown}
             toWorld={toWorld}
             occupancyMode={heatMode === 'occupancy'}
             stageKind={stage?.kind}
-            onPickGaZone={onPickGaZone}
+            onPickGaZone={pickGaZone}
             turnToken={turnToken}
             phoneFraming={phoneFraming}
+            cameraCommand={cameraCommand}
+            onCameraArrive={onCameraArrive}
+            focusIds={focus?.seatIds ?? null}
+            dimAmount={focus ? (focus.amount ?? 0.78) : 0}
+            hide={hide}
+            theme={theme}
+            reduceMotion={reduceMotion}
+            eyeHeight={eyeHeight}
+            stageLook={seatLookAt}
+            onPickSeat={pickZoneSeat}
           />
         </Canvas>
 

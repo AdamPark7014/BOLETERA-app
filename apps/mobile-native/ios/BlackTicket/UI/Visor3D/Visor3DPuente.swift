@@ -36,6 +36,32 @@ enum PaletaVisor3D: String {
     case categorias
 }
 
+/// A dónde se manda la cámara del visor (`btVisor.camara`, puente 1.2).
+enum DestinoCamaraVisor3D: String {
+    /// La vista general del recinto.
+    case recinto
+    /// Una zona (hace falta su `id`).
+    case zona
+    /// Un asiento visto de fuera (hace falta su `id`).
+    case asiento
+    /// Desde ese asiento, mirando al escenario (hace falta su `id`).
+    case vista
+}
+
+/// La escena del visor: la de siempre (oscura) o la clara «papel» (`btVisor.escena`).
+enum EscenaVisor3D: String {
+    case noche
+    case papel
+}
+
+/// Qué hace tocar el recinto (`btVisor.alTocar`).
+enum ToqueVisor3D: String {
+    /// Elige la butaca, como siempre.
+    case asiento
+    /// Avisa la zona de la butaca más cercana al dedo y no elige nada.
+    case zona
+}
+
 /// Una zona a la venta (la oferta del API). `zona` es el `zone` de la oferta: se une con el `slug` de la sección.
 struct ZonaPrecio3D: Equatable {
     var id: String
@@ -171,6 +197,13 @@ enum EventoVisor3D: Equatable {
     case listo(asientos: Int, zonas: Int, calidad: CalidadVisor3D, ms: Int)
     /// Tocaron el piso de una pista general (de pie).
     case zonaTocada(id: String, nombre: String)
+    /// Con `ControlVisor3D.alTocar(.zona)`: la zona de la butaca más cercana al dedo. `id` es el de la oferta de la zona (o de la sección si no
+    /// hay oferta) y sirve tal cual para `enfocarZona` y `moverCamara(.zona, id:)`; `precio` es el base (`nil` si no hay); `libres` los lugares que quedan.
+    case zonaElegida(id: String, nombre: String, precio: Double?, libres: Int)
+    /// Empezó un vuelo de la cámara (`ms` = 0 si salta por movimiento reducido).
+    case camaraInicio(destino: DestinoCamaraVisor3D, id: String?, ms: Int)
+    /// La cámara llegó (también cuando salta): dónde quedó el ojo, hacia dónde mira y con qué campo de visión (grados).
+    case camaraLlego(destino: DestinoCamaraVisor3D, id: String?, ojo: [Double], mira: [Double], fov: Double)
     /// `zonaId` es el id de la oferta de su zona (o de la sección si no hay oferta); `seleccionado` es cómo queda el asiento.
     case asientoTocado(id: String, etiqueta: String, fila: String, zonaId: String, zona: String, precio: Double?, seleccionado: Bool)
     case modo(ModoVisor3D, asientoId: String?)
@@ -255,6 +288,30 @@ enum PuenteVisor3D {
     /// Pasa «Desde tu asiento» al asiento LIBRE de al lado (`paso` −1 anterior, +1 siguiente): lo salta lo vendido o apartado.
     static func jsIrAlVecino(_ paso: Int) -> String { "btVisor.irAlVecino(\(paso < 0 ? -1 : 1))" }
 
+    // Puente 1.2: todo aditivo (sin usarlo, el visor se ve y se porta igual).
+
+    /// Vuela la cámara. `ms` (por omisión 900; 1200 a `.vista`), `cenital` solo para `.zona`, `subir` 0–0.4 del alto del cuadro (deja sitio a la hoja de abajo).
+    static func jsCamara(_ destino: DestinoCamaraVisor3D, id: String? = nil, ms: Int? = nil, cenital: Bool = false, subir: Double? = nil) -> String {
+        var o: [String] = []
+        if let ms { o.append("\"ms\":\(max(0, ms))") }
+        if cenital && destino == .zona { o.append("\"vista\":\"cenital\"") }
+        if let subir { o.append("\"subir\":" + numero(min(0.4, max(0, subir)))) }
+        return "btVisor.camara(\(literal(destino.rawValue)),\(opcional(id)),{\(o.joined(separator: ","))})"
+    }
+    /// Enciende una zona y apaga las demás (`nil` quita el enfoque). `atenuar` 0–1 (0.78).
+    static func jsEnfocarZona(_ id: String?, atenuar: Double? = nil) -> String {
+        guard let atenuar else { return "btVisor.enfocarZona(\(opcional(id)))" }
+        return "btVisor.enfocarZona(\(opcional(id)),\(numero(min(1, max(0, atenuar)))))"
+    }
+    /// Quita de la cancha lo que cruza la vista. Reemplaza lo anterior: `ocultar()` sin nada lo muestra todo.
+    static func jsOcultar(mastil: Bool = false, marcador: Bool = false, aroCercano: Bool = false) -> String {
+        "btVisor.ocultar({\"mastil\":\(mastil),\"marcador\":\(marcador),\"aroCercano\":\(aroCercano)})"
+    }
+    static func jsEscena(_ e: EscenaVisor3D) -> String { "btVisor.escena(\(literal(e.rawValue)))" }
+    static func jsAlTocar(_ t: ToqueVisor3D) -> String { "btVisor.alTocar(\(literal(t.rawValue)))" }
+    /// `true` salta en vez de volar; `false` vuela aunque el sistema pida menos; `nil` lo que diga el sistema.
+    static func jsMovimientoReducido(_ valor: Bool?) -> String { "btVisor.movimientoReducido(\(valor.map { $0 ? "true" : "false" } ?? "null"))" }
+
     // MARK: Eventos
 
     private static func cadena(_ o: [String: Any], _ k: String) -> String { (o[k] as? String) ?? "" }
@@ -277,7 +334,19 @@ enum PuenteVisor3D {
             )
         case "zonaTocada":
             let id = cadena(o, "id")
-            return id.isEmpty ? nil : .zonaTocada(id: id, nombre: cadena(o, "nombre"))
+            guard !id.isEmpty else { return nil }
+            if cadena(o, "origen") == "zona" {
+                return .zonaElegida(id: id, nombre: cadena(o, "nombre"), precio: (o["precio"] as? NSNumber)?.doubleValue, libres: entero(o, "libres"))
+            }
+            return .zonaTocada(id: id, nombre: cadena(o, "nombre"))
+        case "camara":
+            guard let destino = DestinoCamaraVisor3D(rawValue: cadena(o, "destino")) else { return nil }
+            let id = o["id"] as? String
+            if cadena(o, "fase") == "llego" {
+                let numeros: (String) -> [Double] = { k in ((o[k] as? [Any]) ?? []).compactMap { ($0 as? NSNumber)?.doubleValue } }
+                return .camaraLlego(destino: destino, id: id, ojo: numeros("ojo"), mira: numeros("mira"), fov: (o["fov"] as? NSNumber)?.doubleValue ?? 0)
+            }
+            return .camaraInicio(destino: destino, id: id, ms: entero(o, "ms"))
         case "asientoTocado":
             let id = cadena(o, "id")
             guard !id.isEmpty else { return nil }

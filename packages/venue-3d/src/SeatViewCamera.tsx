@@ -25,14 +25,27 @@ export function SeatViewCamera({
   durationMs = 1200,
   fov = 55,
   onArrive,
+  from,
+  reduceMotion,
 }: {
   target: Point;
   lookAt?: Point;
   durationMs?: number;
   fov?: number;
   onArrive?: () => void;
+  /**
+   * De dónde sale el vuelo (ojo, punto que miraba y campo de visión). Con él el campo de visión también se anima; sin él, como
+   * siempre: sale de donde esté la cámara y el campo de visión cambia de golpe.
+   */
+  from?: { eye: Point; look: Point; fov: number };
+  /** `true` salta sin volar; `false` vuela aunque el sistema pida menos movimiento; sin él, lo que diga el sistema. */
+  reduceMotion?: boolean;
 }) {
   const { camera } = useThree();
+  const fromRef = useRef(from);
+  fromRef.current = from;
+  const startFov = useRef(fov);
+  const endFov = useRef(fov);
   const startPos = useRef(new THREE.Vector3());
   const endPos = useRef(new THREE.Vector3());
   const startLook = useRef(new THREE.Vector3());
@@ -46,8 +59,12 @@ export function SeatViewCamera({
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
+    const salida = fromRef.current;
+    const reduced = reduceMotion ?? prefersReducedMotion();
+    endFov.current = fov;
+    startFov.current = salida && !reduced && durationMs > 0 ? salida.fov : fov;
     if (typeof persp.fov === 'number') {
-      persp.fov = fov;
+      persp.fov = startFov.current;
       persp.updateProjectionMatrix();
     }
 
@@ -58,12 +75,17 @@ export function SeatViewCamera({
       endLook.current.set(target.x, target.y + 0.5, target.z - 4);
     }
 
-    startPos.current.copy(camera.position);
-    // Dirección actual de mira (aprox. 4 u delante).
-    camera.getWorldDirection(lookScratch.current);
-    startLook.current.copy(camera.position).addScaledVector(lookScratch.current, 4);
+    if (salida) {
+      startPos.current.set(salida.eye.x, salida.eye.y, salida.eye.z);
+      startLook.current.set(salida.look.x, salida.look.y, salida.look.z);
+    } else {
+      startPos.current.copy(camera.position);
+      // Dirección actual de mira (aprox. 4 u delante).
+      camera.getWorldDirection(lookScratch.current);
+      startLook.current.copy(camera.position).addScaledVector(lookScratch.current, 4);
+    }
 
-    if (prefersReducedMotion() || durationMs <= 0) {
+    if (reduced || durationMs <= 0) {
       camera.position.copy(endPos.current);
       camera.lookAt(endLook.current);
       flying.current = false;
@@ -77,7 +99,18 @@ export function SeatViewCamera({
     startedAt.current = performance.now();
     flying.current = true;
     arrived.current = false;
-  }, [camera, target.x, target.y, target.z, lookAt?.x, lookAt?.y, lookAt?.z, durationMs, fov]);
+  }, [
+    camera,
+    target.x,
+    target.y,
+    target.z,
+    lookAt?.x,
+    lookAt?.y,
+    lookAt?.z,
+    durationMs,
+    fov,
+    reduceMotion,
+  ]);
 
   useFrame(() => {
     if (!flying.current) return;
@@ -87,6 +120,11 @@ export function SeatViewCamera({
     camera.position.lerpVectors(startPos.current, endPos.current, e);
     lookScratch.current.lerpVectors(startLook.current, endLook.current, e);
     camera.lookAt(lookScratch.current);
+    const persp = camera as THREE.PerspectiveCamera;
+    if (startFov.current !== endFov.current && typeof persp.fov === 'number') {
+      persp.fov = startFov.current + (endFov.current - startFov.current) * e;
+      persp.updateProjectionMatrix();
+    }
     if (t >= 1) {
       flying.current = false;
       camera.position.copy(endPos.current);
