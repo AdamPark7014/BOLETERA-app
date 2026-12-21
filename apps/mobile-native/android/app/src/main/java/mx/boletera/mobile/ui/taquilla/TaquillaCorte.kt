@@ -184,15 +184,21 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 Spacer(Modifier.height(12.dp))
                 V4Linea()
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ConteoConIcono("cortesia", "Cortesías", r.cortesias.toString(), c.tx, Modifier.weight(1f))
-                    ConteoConIcono(
-                        "entregar",
-                        "Por enviar",
-                        vm.pendientes.toString(),
-                        if (vm.pendientes > 0) c.warn else c.tx,
-                        Modifier.weight(1f),
-                    )
+                // En la columna angosta de la tableta vertical, «Cortesías» y «Por enviar» lado a lado partían la palabra («Cortes / ías»):
+                // con menos de 320 dp van uno sobre otro, cada uno a todo el ancho.
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val colorEnviar = if (vm.pendientes > 0) c.warn else c.tx
+                    if (maxWidth >= 320.dp) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ConteoConIcono("cortesia", "Cortesías", r.cortesias.toString(), c.tx, Modifier.weight(1f))
+                            ConteoConIcono("entregar", "Por enviar", vm.pendientes.toString(), colorEnviar, Modifier.weight(1f))
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ConteoConIcono("cortesia", "Cortesías", r.cortesias.toString(), c.tx, Modifier.fillMaxWidth())
+                            ConteoConIcono("entregar", "Por enviar", vm.pendientes.toString(), colorEnviar, Modifier.fillMaxWidth())
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
