@@ -225,7 +225,7 @@ struct TransferenciasView: View {
     @ViewBuilder
     private func seccion<Contenido: View>(_ titulo: String, @ViewBuilder _ contenido: () -> Contenido) -> some View {
         if usaV4 {
-            V4TransferenciaSeccion(titulo: titulo, contenido: contenido)
+            V4TransferenciaSeccion(titulo: titulo) { contenido() }
         } else {
             VStack(alignment: .leading, spacing: Esp.s) {
                 Text(titulo.uppercased())

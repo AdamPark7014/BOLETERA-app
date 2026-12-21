@@ -101,7 +101,12 @@ struct V4TransferenciaCodigo: View {
 struct V4TransferenciaSeccion<Contenido: View>: View {
     @Environment(\.piel) private var piel
     let titulo: String
-    @ViewBuilder var contenido: () -> Contenido
+    let contenido: Contenido
+
+    init(titulo: String, @ViewBuilder contenido: () -> Contenido) {
+        self.titulo = titulo
+        self.contenido = contenido()
+    }
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -111,7 +116,7 @@ struct V4TransferenciaSeccion<Contenido: View>: View {
                 .foregroundStyle(c.tx)
                 .padding(.top, V4Espacio.s3)
                 .accessibilityAddTraits(.isHeader)
-            contenido()
+            contenido
         }
     }
 }
