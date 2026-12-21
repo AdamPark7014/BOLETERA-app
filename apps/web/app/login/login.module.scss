@@ -71,7 +71,8 @@
   width: min(440px, 100%);
 }
 .lgIn h1 {
-  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
+  // Maqueta v5: 44 px en el teléfono, 64 px desde 1536. «Crear cuenta» a 64 px mide ≈ 431 px: cabe en los 440 del formulario.
+  font: 800 clamp(44px, 4.2vw, 64px)/0.96 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
   margin-bottom: 36px;
@@ -81,6 +82,67 @@
 .lgFm {
   display: grid;
   gap: 20px;
+}
+// «Continuar con Apple» y «Continuar con Google»: botones de la tienda con la marca de cada uno (Apple blanco con filo, en
+// Noche blanco liso; Google blanco con su gris, en Noche su negro). Mismo alto que el resto de los botones del formulario.
+.soc {
+  display: grid;
+  gap: 12px;
+}
+.soc button.socApple {
+  background: #fff;
+  color: #0a0a0a;
+  border-color: var(--bt-field-line);
+}
+.soc button.socGoogle {
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #747775;
+}
+.soc button.socGoogle:hover {
+  border-color: #1f1f1f;
+}
+:global(html[data-bt-tema='oscuro']) .soc button.socApple {
+  border-color: #fff;
+}
+:global(html[data-bt-tema='oscuro']) .soc button.socGoogle {
+  background: #131314;
+  color: #e3e3e3;
+  border-color: #8e918f;
+}
+:global(html[data-bt-tema='oscuro']) .soc button.socGoogle:hover {
+  border-color: #e3e3e3;
+}
+// El botón oficial de Google va encima, transparente: recibe el toque; el de abajo es el que se ve.
+.socG {
+  position: relative;
+}
+.socGHit {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 999px;
+  opacity: 0.01;
+  cursor: pointer;
+}
+.socG:hover .socGoogle {
+  border-color: #1f1f1f;
+}
+:global(html[data-bt-tema='oscuro']) .socG:hover .socGoogle {
+  border-color: #e3e3e3;
+}
+.socG:focus-within .socGoogle {
+  outline: 3px solid var(--bt-champ);
+  outline-offset: 2px;
+}
+.socAviso {
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--bt-t2);
 }
 .lgP {
   margin-top: 32px;
@@ -163,8 +225,10 @@
   }
 }
 @media (max-width: 720px) {
+  // Más bajo que antes (270): con el título grande y los botones de Apple y Google, el formulario ya no cabe en una pantalla,
+  // y así «Entrar» y «Entrar con un código al correo» quedan sobre la barra de abajo en un teléfono de 844 px de alto.
   .lgArt {
-    height: 270px;
+    height: 210px;
   }
   .lgn .lgArt::after {
     height: 18%;
@@ -173,19 +237,19 @@
     object-position: 50% 12%;
   }
   .lgCol .c1 {
-    width: 160px;
+    width: 130px;
     top: 9%;
   }
   .lgCol img.hor.c1 {
-    width: 220px;
+    width: 180px;
   }
   .lgCol img.hor.c2,
   .lgCol img.hor.c3 {
-    width: 150px;
+    width: 124px;
   }
   .lgCol .c2,
   .lgCol .c3 {
-    width: 118px;
+    width: 96px;
     top: 34%;
   }
   .lgCol .c2 {

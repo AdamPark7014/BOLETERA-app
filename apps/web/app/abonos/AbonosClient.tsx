@@ -62,6 +62,22 @@ function range(a: string, b: string, zona?: string | null) {
   return `${f.format(new Date(a))} al ${f.format(new Date(b))}`;
 }
 
+/**
+ * Del primer al último día de las funciones que se listan debajo. Antes ahí se imprimía la vigencia del abono, y si el
+ * organizador la guardaba distinta de las funciones (vigencia desde el 31 dic con funciones del 22 y 26 dic) la pantalla se
+ * contradecía. Las funciones llegan en orden de fecha; aun así se toma el mínimo y el máximo.
+ */
+function rangoDeFunciones(eventos: { startsAt: string }[], zona?: string | null): string | null {
+  const tiempos = eventos
+    .map((e) => new Date(e.startsAt).getTime())
+    .filter((t) => !Number.isNaN(t));
+  if (tiempos.length === 0) return null;
+  const f = formato(zona, 'dia');
+  const primero = f.format(new Date(Math.min(...tiempos)));
+  const ultimo = f.format(new Date(Math.max(...tiempos)));
+  return primero === ultimo ? primero : `${primero} al ${ultimo}`;
+}
+
 /** Elegir abono → cantidad y método → pagar. El cobro es el de las órdenes (Banorte). */
 export function AbonosClient({ passes }: { passes: PublicPass[] }) {
   const router = useRouter();
@@ -268,7 +284,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                       Funciones incluidas
                     </h2>
                     <p className={styles.abR}>
-                      {range(pass.startsAt, pass.endsAt, pass.venue?.timezone)}
+                      {rangoDeFunciones(pass.events, pass.venue?.timezone)}
                       {pass.venue ? ` · ${pass.venue.name}, ${pass.venue.city}` : ''}
                     </p>
                     <ul className={styles.fns}>

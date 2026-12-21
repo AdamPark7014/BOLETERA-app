@@ -8,6 +8,7 @@ import { Icono } from '@/components/inicio/Icono';
 import type { NombreGlifo } from '@/components/inicio/glifos';
 import { onePerEvent } from '@/lib/event-dates';
 import { cartelDe } from '@/lib/inicio/datos';
+import { sinImagenesSeguidas } from '@/lib/inicio/variedad';
 import type { EventoInicio } from '@/lib/inicio/tipos';
 import { CajaBuscar, EJEMPLOS } from './CajaBuscar';
 import { FilaResultado } from './FilaResultado';
@@ -40,6 +41,19 @@ function aHit(h: Hit & { startsAt: string | Date }): Hit {
     ...h,
     startsAt: typeof h.startsAt === 'string' ? h.startsAt : new Date(h.startsAt).toISOString(),
   };
+}
+
+/** El teléfono (≤ 720 px): ahí los resultados van en lista vertical y solo «Recomendado» corre de lado. */
+function useMovil(): boolean {
+  const [movil, setMovil] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia('(max-width: 720px)');
+    const ver = () => setMovil(q.matches);
+    ver();
+    q.addEventListener('change', ver);
+    return () => q.removeEventListener('change', ver);
+  }, []);
+  return movil;
 }
 
 function BuscarInner() {
@@ -167,7 +181,10 @@ function BuscarInner() {
     !(chips.length === 1 && chips[0]!.trim().toLowerCase() === q.trim().toLowerCase());
 
   const carteles = (lista: Hit[]) => lista.map((e) => cartelDe(e, ahora));
+  const movil = useMovil();
+  // Pocos resultados, o el teléfono: filas con la foto a la izquierda, una bajo otra. El carrusel queda para «Recomendado».
   const pocos = results.length > 0 && results.length <= 2;
+  const enFilas = pocos || movil;
 
   return (
     <div className={styles.px}>
@@ -261,7 +278,7 @@ function BuscarInner() {
             <h2 className={styles.sr} id="res">
               Resultados
             </h2>
-            {pocos ? (
+            {enFilas ? (
               <div className={`${styles.rs} ${styles.c2}`}>
                 {carteles(results).map((c) => (
                   <FilaResultado key={c.id} c={c} />
@@ -307,14 +324,24 @@ function BuscarInner() {
             <h2 className={styles.sh} id="alt">
               {results.length === 0 ? 'Quizá te interese' : 'También te puede interesar'}
             </h2>
-            <div className={styles.rs} data-scroll-x>
-              {/* Seis bastan: sin resultados exactos no se enseña el catálogo entero. */}
-              {carteles(alternatives.slice(0, results.length === 0 ? 6 : alternatives.length)).map(
-                (c) => (
+            {/* Seis bastan: sin resultados exactos no se enseña el catálogo entero. */}
+            {movil ? (
+              <div className={`${styles.rs} ${styles.c2}`}>
+                {carteles(
+                  alternatives.slice(0, results.length === 0 ? 6 : alternatives.length)
+                ).map((c) => (
+                  <FilaResultado key={c.id} c={c} />
+                ))}
+              </div>
+            ) : (
+              <div className={styles.rs} data-scroll-x>
+                {sinImagenesSeguidas(
+                  carteles(alternatives.slice(0, results.length === 0 ? 6 : alternatives.length))
+                ).map((c) => (
                   <Cartel key={c.id} c={c} />
-                )
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
         ) : null}
 
@@ -324,7 +351,8 @@ function BuscarInner() {
               Recomendado para ti
             </h2>
             <div className={styles.rs} data-scroll-x>
-              {carteles(recomendados.slice(0, 8)).map((c) => (
+              {/* Los mismos ocho, sin dos seguidos con la misma imagen (varios eventos comparten foto de respaldo). */}
+              {sinImagenesSeguidas(carteles(recomendados.slice(0, 8))).map((c) => (
                 <Cartel key={c.id} c={c} />
               ))}
             </div>

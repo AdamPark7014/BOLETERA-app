@@ -319,8 +319,13 @@
   color: #fff;
   overflow: hidden;
 }
+// En Noche el encabezado (casi negro) se fundía con el fondo: filo claro de 1 px, igual que el de Reventa.
+:global(html[data-bt-tema='oscuro']) .mh {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%);
+}
 .mh h1 {
-  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
+  // Maqueta v5: 46 px en el teléfono, 92 px desde 1536 (la misma escala en Membresías y en Abonos).
+  font: 800 clamp(46px, 6vw, 92px)/0.92 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
   text-wrap: balance;
@@ -590,6 +595,10 @@
   .mh {
     padding: 32px 24px;
     border-radius: 30px;
+  }
+  // «Membresía» a 46 px mide ≈ 269 px y a 360 px de pantalla caben 272: en pantallas más angostas baja un poco, sin partir la palabra.
+  .mh h1 {
+    font-size: clamp(32px, calc((100vw - 88px) / 6.1), 46px);
   }
   .mhL {
     font-size: 18px;

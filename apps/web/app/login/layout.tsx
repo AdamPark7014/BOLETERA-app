@@ -3,8 +3,11 @@ import type { Metadata } from 'next';
 import { FotoEvento } from '@/components/inicio/Arte';
 import { Logo } from '@/components/inicio/Logo';
 import { Marco } from '@/components/inicio/Marco';
+import { API_BASE } from '@/lib/api';
 import { cargarCartelesArte } from '@/lib/inicio/marco';
+import { SIN_SOCIAL, accesoSocial, type AccesoSocial } from '@/lib/inicio/social';
 import { pageTitleMetadata } from '@/lib/seo';
+import { ProveedorSocial } from './BotonesSocial';
 import styles from './login.module.scss';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,11 +16,34 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const POSICION = [styles.c1, styles.c2, styles.c3];
 
+/**
+ * Qué botones de «Continuar con…» salen: el servidor los dice en `GET /app/config` y esta web debe tener sus identificadores
+ * públicos (variables del servidor de la web: `GOOGLE_WEB_CLIENT_ID`, `APPLE_WEB_SERVICE_ID`, `APPLE_WEB_REDIRECT_URI`).
+ * Sin respuesta del servidor o sin identificadores, no sale ninguno: nunca un botón que no puede entrar.
+ */
+async function leerAccesoSocial(): Promise<AccesoSocial> {
+  try {
+    const res = await fetch(`${API_BASE}/app/config`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return SIN_SOCIAL;
+    const data = (await res.json()) as { social?: { google?: unknown; apple?: unknown } };
+    return accesoSocial(data.social, {
+      googleClientId: process.env.GOOGLE_WEB_CLIENT_ID,
+      appleServiceId: process.env.APPLE_WEB_SERVICE_ID,
+      appleRedirectUri: process.env.APPLE_WEB_REDIRECT_URI,
+    });
+  } catch {
+    return SIN_SOCIAL;
+  }
+}
+
 /** Entrar, crear cuenta y recuperar la contraseña: arte de tres carteles reales a un lado, el formulario al otro. */
 export default async function Layout({ children }: { children: React.ReactNode }) {
   // Con arte propio, carteles verticales; con la imagen de siempre (un banner apaisado) la ficha es apaisada, porque
   // recortada a cartel vertical se amplía y sale borrosa.
-  const carteles = await cargarCartelesArte(3);
+  const [carteles, social] = await Promise.all([cargarCartelesArte(3), leerAccesoSocial()]);
   const estilo = { '--ev-h': carteles[0]?.tono.h ?? 38 } as CSSProperties;
   return (
     <Marco sinPie activa="perfil">
@@ -44,7 +70,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
             <Logo variante="tinta" tam={carteles.length === 0 ? 64 : 40} />
           </div>
         </aside>
-        {children}
+        <ProveedorSocial valor={social}>{children}</ProveedorSocial>
       </div>
     </Marco>
   );

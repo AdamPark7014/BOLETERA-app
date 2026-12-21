@@ -9,6 +9,7 @@ import { saveSession } from '@/lib/auth';
 import { mensajeEnEspanol } from '@/lib/api-message';
 import own from './login.module.scss';
 import { CodeLogin } from './CodeLogin';
+import { BotonesSocial } from './BotonesSocial';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
@@ -197,6 +198,14 @@ export default function LoginPage() {
                   </button>
                 </>
               ) : null}
+              <BotonesSocial
+                separador={mode === 'register'}
+                alEntrar={(sesion) => {
+                  saveSession(sesion.accessToken, sesion.user);
+                  router.push(nextTarget());
+                }}
+                alFallar={setError}
+              />
             </form>
             <p className={own.lgP}>
               {mode === 'login' ? '¿No tienes cuenta? ' : ''}

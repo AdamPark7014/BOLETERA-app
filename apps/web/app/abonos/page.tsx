@@ -42,11 +42,10 @@ export default async function AbonosPage() {
               <p className={styles.mhL}>Tu lugar en todas las funciones con un solo pago.</p>
             </div>
             <div className={styles.abSt} aria-hidden="true">
+              {/* El boleto de atrás solo lleva «ABONO»: el de adelante lo tapa por abajo, y un año o un recinto a medio ver parecen un recorte. */}
               <div className={styles.abTk}>
                 <span>ABONO</span>
-                <b>{anio}</b>
                 <i />
-                <em>{state.kind === 'ok' ? (state.passes[0]?.venue?.name ?? '') : ''}</em>
               </div>
               <div className={`${styles.abTk} ${styles.b}`}>
                 <span>ABONO</span>

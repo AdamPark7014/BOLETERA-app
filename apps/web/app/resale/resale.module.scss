@@ -156,8 +156,15 @@
     radial-gradient(50% 70% at 0% 100%, rgba(216, 195, 163, 0.16), transparent 70%), #0b0b0d;
   box-shadow: 0 44px 80px -44px hsl(var(--ev-h) 80% 24% / 0.6);
 }
+// En Noche el encabezado (casi negro) se fundía con el fondo: borde claro de 1 px y el brillo azul sin pasar sobre lo de abajo.
+:global(html[data-bt-tema='oscuro']) .rvH {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 18%),
+    0 28px 56px -44px hsl(var(--ev-h) 80% 24% / 0.6);
+}
 .rvT h1 {
-  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
+  // Maqueta v5: la misma escala que Membresías y Abonos (48 px en el teléfono, 92 px desde 1536).
+  font: 800 clamp(48px, 6vw, 92px)/0.92 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
   text-wrap: balance;
@@ -335,7 +342,7 @@
   flex: 1;
 }
 .vac {
-  margin-top: 36px;
+  margin-top: 56px;
   display: grid;
   justify-items: center;
   gap: 16px;
@@ -351,6 +358,11 @@
   background: var(--bt-ink);
   border-color: var(--bt-ink);
   color: var(--bt-champ);
+}
+// En Noche la tinta es casi el fondo y el cuadro del icono desaparecía: se levanta con un fondo claro tenue y su filo.
+:global(html[data-bt-tema='oscuro']) .vacI .ib {
+  background: rgb(255 255 255 / 10%);
+  border-color: var(--bt-line2);
 }
 .vac h2 {
   font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
@@ -460,6 +472,7 @@
     padding-bottom: 40px;
   }
   .vac {
+    margin-top: 44px;
     padding: 44px 20px;
     border-radius: 30px;
   }
