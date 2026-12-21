@@ -626,6 +626,12 @@ internal fun cuerpoDeCobro(
     cambio: Double?,
     total: Double? = null,
     holdIds: List<String> = emptyList(),
+    /**
+     * Lo que el cajero tenía en pantalla (en pago mixto, el total completo). Si el total real es MAYOR el servidor no cobra ni crea la
+     * orden: contesta 409 `ORDER_TOTAL_CHANGED` y se confirma antes. Una cortesía no cobra: no lo lleva. Sin él (ventas ya guardadas
+     * por una versión anterior) el servidor no compara nada.
+     */
+    expectedTotal: Double? = null,
 ): JSONObject {
     val datos = JSONObject()
         .put("eventId", venta.eventId)
@@ -655,6 +661,7 @@ internal fun cuerpoDeCobro(
             )
         }
         if (venta.codigoPromo.isNotBlank()) datos.put("discountCode", venta.codigoPromo.trim())
+        if (expectedTotal != null && expectedTotal > 0.0) datos.put("expectedTotal", redondear2(expectedTotal))
     }
     val tipos = tiposDeCobroJson(venta.tipos)
     if (tipos.length() > 0) datos.put("buyerTypes", tipos)
@@ -717,8 +724,9 @@ class TaquillaApi(private val api: ApiClient) {
         cambio: Double?,
         total: Double? = null,
         holdIds: List<String> = emptyList(),
+        expectedTotal: Double? = null,
     ): PosCobro {
-        val cuerpo = cuerpoDeCobro(terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total, holdIds)
+        val cuerpo = cuerpoDeCobro(terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total, holdIds, expectedTotal)
         val cobro = parsePosCobro(api.post("taquilla/checkout", cuerpo))
         // Si el servidor no repite lo recibido, se conserva lo que se tecleó en pantalla. El cambio NO se rellena con el de
         // la pantalla: lo calcula el servidor con el total real de la orden y, si no lo manda, `cierreDeVenta` lo calcula.

@@ -57,6 +57,23 @@ sealed interface EstadoServidor {
 internal const val SEGUNDOS_SERVIDOR_LENTO = 6L
 
 /**
+ * El servidor no quiso cobrar la venta con el total que el cajero tenía en pantalla (409 `ORDER_TOTAL_CHANGED`: no creó la orden).
+ * Espera su confirmación; confirmar reenvía la MISMA venta (la misma `clientSaleId`) con el total nuevo.
+ */
+class TotalCambiadoPendiente(
+    val conflicto: ConflictoDeCobro.TotalCambiado,
+    /** Lo que dice la hoja y lo que hace cada botón (`hojaDeTotalCambiado`). */
+    val hoja: HojaDeTotalCambiado,
+    val venta: PosVenta,
+    val instantanea: InstantaneaDeVenta,
+    /** El efectivo con el que se había armado el cobro (null en tarjeta). */
+    val cambio: CambioEfectivo?,
+    val clientSaleId: String,
+    val firma: String,
+    val referencia: String,
+)
+
+/**
  * Estado de la taquilla en el teléfono. Vive en un ViewModel: girar la pantalla o abrir el perfil
  * no pierde la venta a medias ni el turno.
  */
@@ -202,6 +219,21 @@ class TaquillaViewModel(
     /** `clientSaleId` del cobro en curso: el mismo mientras la venta no cambie, para no cobrar doble. */
     private var intento: Pair<String, String>? = null
 
+    // ── Los tres 409 del cobro (21-12-2026): total cambiado, por devolver y venta fallida ──
+
+    private val devoluciones = DevolucionesPendientes(AlmacenPrefsDeDevoluciones(contexto))
+
+    /**
+     * Devoluciones que el cajero debe hacer, de la más vieja a la más nueva. Se leen del teléfono al crear el ViewModel: sobreviven a
+     * cerrar o a que maten la app. Mientras haya una, la pantalla «Devuelve $X al cliente» cubre toda la taquilla.
+     */
+    var devolucionesPendientes by mutableStateOf(devoluciones.leer())
+        private set
+
+    /** El servidor pidió confirmar un total mayor antes de cobrar: mientras está abierto no se cobra ni se cambia la venta. */
+    var totalCambiado by mutableStateOf<TotalCambiadoPendiente?>(null)
+        private set
+
     // ── Ola 2: comprador, lugares apartados, boleto en la mano, anular y vender sin señal ──
 
     /** T2: nombre, correo y celular del comprador (opcionales). Son de UNA venta. */
@@ -220,10 +252,25 @@ class TaquillaViewModel(
 
     /** T5: ventas en efectivo que esperan señal para llegar al servidor (persisten aunque se cierre la app). */
     private val cola = ColaOffline(AlmacenPrefsDeCola(contexto, userId))
-    var pendientes by mutableIntStateOf(cola.cantidad)
+
+    /** «Por enviar»: las que siguen en camino (esperan señal o al servidor y se reenvían solas). */
+    var pendientes by mutableIntStateOf(cola.enCamino().size)
         private set
-    /** Ventas guardadas que el servidor rechazó: hay que avisar a un supervisor, no se pierden. */
-    var rechazadas by mutableIntStateOf(cola.todas().count { it.error != null })
+
+    /**
+     * «Por revisar»: las que el servidor rechazó. El cliente ya pagó en efectivo: se quedan guardadas, con su motivo, hasta que el
+     * cajero las resuelve en el Corte. Nunca se reintentan solas ni se reenvían con otra clave.
+     */
+    var ventasPorRevisar by mutableStateOf(cola.porRevisar())
+        private set
+    val porRevisar: Int get() = ventasPorRevisar.size
+
+    /** La venta de «Por revisar» que se está reenviando con el total nuevo (una a la vez). */
+    var reenviandoPorRevisar by mutableStateOf<String?>(null)
+        private set
+
+    /** Por qué falló el último intento de una venta por revisar (sin señal, servidor ocupado): su tarjeta lo dice con «Reintentar». */
+    var errorPorRevisar by mutableStateOf<Pair<String, String>?>(null)
         private set
     var enviandoPendientes by mutableStateOf(false)
         private set
@@ -478,7 +525,7 @@ class TaquillaViewModel(
     }
 
     fun elegirZona(id: String) {
-        if (zonaId == id) return
+        if (zonaId == id || totalCambiado != null) return
         zonaId = id
         tipos = emptyMap()
         // Los asientos son de UNA zona: al cambiar de zona se sueltan y la venta vuelve a zona y cantidad.
@@ -505,6 +552,7 @@ class TaquillaViewModel(
     }
 
     fun cambiarCantidad(delta: Int) {
+        if (totalCambiado != null) return
         // Con lugar exacto la cantidad es la de asientos: para cambiarla se cambian los asientos.
         if (asientos.isNotEmpty()) return
         val nueva = (cantidad + delta).coerceIn(1, maximoDeBoletos())
@@ -537,6 +585,7 @@ class TaquillaViewModel(
     fun maximoDeBoletos(): Int = (zonaActual()?.libres ?: 99).coerceIn(1, 99)
 
     fun cambiarTipo(tipo: BuyerType, delta: Int) {
+        if (totalCambiado != null) return
         val actual = tipos[tipo.id] ?: 0
         // `maximoParaTipo` ya descuenta lo que llevan los otros tipos y el máximo por compra.
         val nuevo = if (delta > 0) minOf(actual + delta, maximoParaTipo(cantidad, tipo, tipos)) else maxOf(0, actual + delta)
@@ -546,7 +595,7 @@ class TaquillaViewModel(
     }
 
     fun elegirMetodo(m: MetodoPago) {
-        if (metodo == m) return
+        if (metodo == m || totalCambiado != null) return
         metodo = m
         if (m != MetodoPago.MIXTO) efectivoMixtoTexto = ""
         errorVerificacion = null
@@ -561,6 +610,7 @@ class TaquillaViewModel(
     }
 
     fun cambiarEfectivoMixto(texto: String) {
+        if (totalCambiado != null) return
         efectivoMixtoTexto = texto
     }
 
@@ -773,7 +823,7 @@ class TaquillaViewModel(
             while (hojaCobro) {
                 val ahora = System.currentTimeMillis()
                 relojMs = ahora
-                if (exigeTotalConfirmado(metodo, cortesia != null) && ahora >= proximoMs && !verificando && !cobrando) {
+                if (exigeTotalConfirmado(metodo, cortesia != null) && ahora >= proximoMs && !verificando && !cobrando && totalCambiado == null) {
                     val sinConfirmar = claveVerificada == null || claveVerificada != claveActual()
                     if (sinConfirmar || tocaRenovarTotal(momentoVerificadoMs, ahora)) {
                         verificarTotal(renovar = !sinConfirmar)
@@ -786,7 +836,7 @@ class TaquillaViewModel(
     }
 
     fun cerrarCobro() {
-        if (cobrando) return
+        if (cobrando || totalCambiado != null) return
         hojaCobro = false
         errorCobro = null
         errorVerificacion = null
@@ -879,11 +929,11 @@ class TaquillaViewModel(
      * devuelve la misma orden y nunca cobra dos veces.
      */
     fun confirmarCobro(recibidoTexto: String, totalVisto: Double? = null) {
-        if (cobrando) return
+        // Con el modal «El total cambió» abierto o una devolución sin hacer no se cobra: primero se resuelve eso.
+        if (cobrando || totalCambiado != null || devolucionesPendientes.isNotEmpty()) return
         val venta = ventaActual() ?: return
         val total = totalVenta() ?: return
-        val t = terminal ?: return
-        val s = turno ?: return
+        if (terminal == null || turno == null) return
         // La cifra que la persona tenía en pantalla al tocar: si una renovación la cambió justo antes del envío, no se
         // registra nada (con tarjeta ya se tecleó en la terminal del banco y eso no se deshace).
         if (totalVisto != null && exigeTotalConfirmado(venta.metodo, venta.cortesia) && Math.abs(totalVisto - total) > 0.009) {
@@ -937,10 +987,29 @@ class TaquillaViewModel(
             }
             else -> Unit
         }
+        // `expectedTotal` = lo que el cajero VIO: si el total real es mayor, el servidor no cobra y contesta 409 (ver `enviarCobro`).
+        enviarCobro(venta, total, cambio, clientSaleId, firma, referenciaTarjeta.trim(), esperado = totalVisto ?: total)
+    }
+
+    /**
+     * Manda el cobro al servidor. `esperado` es el total que el cajero tenía en pantalla; `clientSaleId` el de esta venta (el mismo en un
+     * reintento o al confirmar un total nuevo: el servidor no cobra dos veces). Un 409 con uno de los tres códigos del contrato se lee
+     * ANTES que cualquier otra clasificación de errores (`atenderConflictoDeCobro`).
+     */
+    private fun enviarCobro(
+        venta: PosVenta,
+        total: Double,
+        cambio: CambioEfectivo?,
+        clientSaleId: String,
+        firma: String,
+        referencia: String,
+        esperado: Double,
+    ) {
+        val t = terminal ?: return
+        val s = turno ?: return
         val holdIds = apartado.activo?.holdIds.orEmpty()
         cobrando = true
         errorCobro = null
-        val referencia = referenciaTarjeta.trim()
         viewModelScope.launch {
             try {
                 val cobro = api.cobrar(
@@ -953,7 +1022,9 @@ class TaquillaViewModel(
                     cambio = cambio?.cambio,
                     total = total,
                     holdIds = holdIds,
+                    expectedTotal = esperado,
                 )
+                totalCambiado = null
                 intento = null
                 firmaCobradaEnTerminal = null
                 // Los lugares apartados los consumió la orden: no hay nada que liberar.
@@ -996,6 +1067,16 @@ class TaquillaViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                // El modal «El total cambió» (si estaba abierto) ya cumplió: lo que sigue lo decide esta respuesta.
+                totalCambiado = null
+                // 409 con uno de los tres códigos: no es una falla de red ni un rechazo cualquiera, y de él depende si hay dinero
+                // cobrado sin boletos. Se lee antes que todo lo demás.
+                val conflicto = (e as? ApiException)?.let { conflictoDeApi(it) }
+                if (conflicto != null) {
+                    atenderConflictoDeCobro(conflicto, venta, esperado, cambio, clientSaleId, firma, referencia)
+                    Retroalimentacion.fallo(contexto)
+                    return@launch
+                }
                 val err = avisoDe(e, "No se pudo cobrar. Revisa la venta e inténtalo de nuevo.")
                 // Una venta en efectivo que no pudo llegar se guarda con su `clientSaleId` y se envía sola: el servidor no la
                 // cobra dos veces aunque la primera sí haya llegado (T5).
@@ -1049,6 +1130,120 @@ class TaquillaViewModel(
                 cobrando = false
             }
         }
+    }
+
+    // ───────────── Los tres 409 del cobro ─────────────
+
+    private fun instantaneaDe(venta: PosVenta, esperado: Double, cambio: CambioEfectivo?): InstantaneaDeVenta {
+        val tarjeta = when (venta.metodo) {
+            MetodoPago.TARJETA -> esperado
+            MetodoPago.MIXTO -> redondear2(maxOf(0.0, esperado - (venta.efectivoMixto ?: 0.0)))
+            MetodoPago.EFECTIVO -> null
+        }
+        return InstantaneaDeVenta(forma = venta.metodo, totalEsperado = esperado, tarjeta = tarjeta, efectivoRecibido = cambio?.recibido)
+    }
+
+    /** Qué hace la taquilla con cada 409 (el contrato está en `TaquillaConflictos.kt`; la web y el iPhone dicen lo mismo). */
+    private fun atenderConflictoDeCobro(
+        conflicto: ConflictoDeCobro,
+        venta: PosVenta,
+        esperado: Double,
+        cambio: CambioEfectivo?,
+        clientSaleId: String,
+        firma: String,
+        referencia: String,
+    ) {
+        val instantanea = instantaneaDe(venta, esperado, cambio)
+        when (val plan = planDeConflicto(conflicto, instantanea, isoDeMomento(System.currentTimeMillis()))) {
+            // El total subió: se confirma con el cliente antes de cobrar. La venta y su `clientSaleId` quedan como están.
+            is PlanDeConflicto.PreguntarTotal -> {
+                errorCobro = null
+                totalCambiado = TotalCambiadoPendiente(plan.conflicto, plan.hoja, venta, instantanea, cambio, clientSaleId, firma, referencia)
+            }
+            // El dinero entró y no hay boletos: se guarda la devolución ANTES de soltar la venta, y nada dice «vendido».
+            is PlanDeConflicto.MostrarDevolucion -> {
+                devolucionesPendientes = devoluciones.agregar(plan.devolucion)
+                intento = null
+                firmaCobradaEnTerminal = null
+                despejarVentaTrasConflicto()
+            }
+            // La venta falló sin cobro del servidor: sigue armada y el siguiente «Cobrar» es una venta NUEVA (otra `clientSaleId`).
+            is PlanDeConflicto.RearmarVenta -> {
+                intento = null
+                if (plan.terminalYaCobro) firmaCobradaEnTerminal = firma
+                errorCobro = plan.aviso
+                liberarLugares()
+            }
+        }
+    }
+
+    /** La venta ya no existe (se devuelve el dinero o se canceló): se limpia todo sin pasar por el éxito. */
+    private fun despejarVentaTrasConflicto() {
+        hojaCobro = false
+        errorCobro = null
+        errorVerificacion = null
+        avisoDeTotal = null
+        verificarJob?.cancel()
+        mantenerJob?.cancel()
+        claveVerificada = null
+        momentoVerificadoMs = 0L
+        verificando = false
+        liberarLugares()
+        lugar.cerrar()
+        exito = null
+        nuevaVenta()
+    }
+
+    /**
+     * «Cobrar $B», «Ya cobré los $D» o «Ya recibí los $D»: se reenvía la MISMA venta (la misma `clientSaleId`) con el total nuevo. En
+     * mixto la tarjeta queda igual y el efectivo sube; el efectivo recibido sube lo que haga falta. No se vuelve a pedir la terminal.
+     */
+    fun confirmarTotalNuevo() {
+        val p = totalCambiado ?: return
+        if (cobrando) return
+        val r = reenvioTrasConfirmar(p.instantanea, p.conflicto)
+        val debidoEnEfectivo = r.efectivoDebido
+        val ventaNueva = if (p.venta.metodo == MetodoPago.MIXTO && debidoEnEfectivo != null) p.venta.copy(efectivoMixto = debidoEnEfectivo) else p.venta
+        val cambioNuevo = r.efectivoRecibido?.let { recibido ->
+            val debido = debidoEnEfectivo ?: r.totalEsperado
+            CambioEfectivo(total = debido, recibido = recibido, cambio = redondear2(maxOf(0.0, recibido - debido)), falta = 0.0)
+        }
+        // El modal sigue abierto (con «cargando») hasta que el servidor conteste.
+        enviarCobro(ventaNueva, r.totalEsperado, cambioNuevo, p.clientSaleId, p.firma, p.referencia, esperado = r.totalEsperado)
+    }
+
+    /**
+     * «Cancelar» (efectivo): se cierra el aviso y la venta sigue armada, sin cobrar. «Cancelar y devolver $A» (la terminal ya cobró):
+     * la devolución queda guardada, se limpia la venta y la pantalla «Devuelve $A al cliente» no se cierra hasta «Ya lo devolví».
+     */
+    fun cancelarTotalNuevo() {
+        val p = totalCambiado ?: return
+        if (cobrando) return
+        totalCambiado = null
+        val devolver = p.hoja.devolverAlCancelar
+        if (devolver == null) {
+            errorCobro = null
+            // El total que se enseñaba quedó viejo: se vuelve a calcular.
+            cotizar()
+            return
+        }
+        val devolucion = devolucionDeCancelacion(
+            monto = devolver,
+            forma = p.venta.metodo,
+            tarjeta = p.instantanea.tarjeta,
+            moneda = p.conflicto.moneda,
+            idLocal = "local-${UUID.randomUUID()}",
+            ahoraIso = isoDeMomento(System.currentTimeMillis()),
+        )
+        devolucionesPendientes = devoluciones.agregar(devolucion)
+        intento = null
+        firmaCobradaEnTerminal = null
+        despejarVentaTrasConflicto()
+    }
+
+    /** «Ya lo devolví»: esa devolución se quita; si hay otra, la pantalla sigue con la siguiente. */
+    fun yaDevolvi(id: String) {
+        devolucionesPendientes = devoluciones.resolver(id)
     }
 
     /**
@@ -1275,7 +1470,8 @@ class TaquillaViewModel(
     private fun guardarSinSenal(venta: PosVenta, total: Double, clientSaleId: String, cambio: CambioEfectivo?) {
         val t = terminal ?: return
         val s = turno ?: return
-        val datos = cuerpoDeCobro(t.id, s.sessionId, userId, venta, clientSaleId, cambio?.recibido, cambio?.cambio, total)
+        // `expectedTotal` = el total guardado (el que el cajero vio y cobró): si el servidor pide más al enviarla, queda «por revisar».
+        val datos = cuerpoDeCobro(t.id, s.sessionId, userId, venta, clientSaleId, cambio?.recibido, cambio?.cambio, total, expectedTotal = total)
             .getJSONObject("checkoutData")
         val zona = zonaActual()
         val estimado = (cotizacion as? Cotizacion.Lista)?.estimado ?: true
@@ -1323,34 +1519,39 @@ class TaquillaViewModel(
     }
 
     private fun refrescarCola() {
-        pendientes = cola.cantidad
-        rechazadas = cola.todas().count { it.error != null }
+        val todas = cola.todas()
+        pendientes = todas.count { !it.porRevisar }
+        ventasPorRevisar = todas.filter { it.porRevisar }
     }
 
     /**
      * Manda al servidor las ventas guardadas sin señal, de una en una (así se sabe cuál aceptó). Se repite cada 15 s mientras
-     * siga sin señal; las que el servidor rechazó se quedan marcadas hasta que alguien las revise. Seguro de repetir: el
-     * servidor no registra dos veces el mismo `clientSaleId`.
+     * siga sin señal. Seguro de repetir: el servidor no registra dos veces el mismo `clientSaleId`. Solo envía las que siguen EN
+     * CAMINO: una que el servidor rechazó está «por revisar» y solo la mueve el cajero (nunca se reintenta sola).
      */
-    fun enviarPendientes(incluirRechazadas: Boolean = false) {
+    fun enviarPendientes() {
         if (enviarJob?.isActive == true) return
-        if (cola.cantidad == 0) return
+        if (cola.enCamino().isEmpty()) return
         enviarJob = viewModelScope.launch {
-            var conSenal = enviarPasada(incluirRechazadas)
-            while (!conSenal && cola.todas().any { it.error == null }) {
+            var conSenal = enviarPasada()
+            while (!conSenal && cola.enCamino().isNotEmpty()) {
                 delay(15_000)
-                conSenal = enviarPasada(false)
+                conSenal = enviarPasada()
             }
             refrescarCola()
         }
     }
 
-    /** Una pasada por la cola. Devuelve false si se cortó por falta de señal o por un error del servidor (hay que reintentar). */
-    private suspend fun enviarPasada(incluirRechazadas: Boolean): Boolean {
-        val porEnviar = cola.todas().filter { incluirRechazadas || it.error == null }
+    /**
+     * Una pasada por la cola. Devuelve false si se cortó por falta de señal, por un error del servidor o porque el servidor sigue
+     * con una venta (hay que reintentar). Una venta se quita SOLO si el servidor la subió de verdad; si la rechazó queda «por revisar».
+     */
+    private suspend fun enviarPasada(): Boolean {
+        val porEnviar = cola.enCamino()
         if (porEnviar.isEmpty()) return true
         var enviadas = 0
         var primera = true
+        var siguenEnProceso = false
         for (v in porEnviar) {
             enviandoPendientes = true
             try {
@@ -1359,11 +1560,17 @@ class TaquillaViewModel(
                     primera = false
                 }
                 val r = api.enviarVentaGuardada(v.terminalId, v)
-                if (r.aceptada) {
-                    cola.quitar(v.clientSaleId)
-                    enviadas++
-                } else {
-                    cola.marcarRechazo(v.clientSaleId, motivoDeRechazoSync(r.errores))
+                when (val destino = destinoDeEnvio(r, v.clientSaleId, System.currentTimeMillis())) {
+                    DestinoDeEnvio.Subida -> {
+                        cola.quitar(v.clientSaleId)
+                        enviadas++
+                    }
+                    // El servidor sigue con ella (o la respuesta no se entendió): se queda y se reintenta con la misma clave.
+                    DestinoDeEnvio.SigueEnProceso -> {
+                        cola.marcarIntento(v.clientSaleId)
+                        siguenEnProceso = true
+                    }
+                    is DestinoDeEnvio.PorRevisar -> cola.marcarPorRevisar(v.clientSaleId, destino.revision)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1371,7 +1578,7 @@ class TaquillaViewModel(
                 val err = avisoDe(e, "El servidor no aceptó la venta.")
                 val api = e as? ApiException
                 when {
-                    err.sinSenal || (api != null && api.code >= 500) -> {
+                    err.sinSenal || (api != null && (api.code >= 500 || api.code == 429 || api.code == 408)) -> {
                         cola.marcarIntento(v.clientSaleId)
                         enviandoPendientes = false
                         refrescarCola()
@@ -1383,7 +1590,8 @@ class TaquillaViewModel(
                         refrescarCola()
                         return true
                     }
-                    else -> cola.marcarRechazo(v.clientSaleId, err.mensaje)
+                    // Cualquier otro rechazo del servidor: queda «por revisar» con su motivo, sin perder la venta.
+                    else -> cola.marcarPorRevisar(v.clientSaleId, revisionDeRechazoHttp(api?.body, err.mensaje, System.currentTimeMillis()))
                 }
             } finally {
                 enviandoPendientes = false
@@ -1397,7 +1605,68 @@ class TaquillaViewModel(
                 cargarResumen()
             }
         }
-        return true
+        return !siguenEnProceso
+    }
+
+    /**
+     * «Ya devolví» / «Ya la resolví»: el cajero resolvió esa venta con el cliente (la pantalla ya le preguntó). Es lo único, junto
+     * con un reenvío que sí sube, que saca una venta «por revisar» de la cola.
+     */
+    fun resolverPorRevisar(clientSaleId: String) {
+        val v = cola.porRevisar().firstOrNull { it.clientSaleId == clientSaleId } ?: return
+        cola.quitar(v.clientSaleId)
+        if (errorPorRevisar?.first == clientSaleId) errorPorRevisar = null
+        refrescarCola()
+    }
+
+    /**
+     * «Confirmar $B y enviar»: el cajero confirmó el total nuevo con el cliente. Se reenvía la MISMA venta (misma `clientSaleId`) con
+     * `expectedTotal` = el total nuevo y el efectivo recibido recalculado. Se quita de la cola solo si de verdad sube; si no, sigue
+     * ahí con el motivo nuevo (o con un aviso para reintentar si no hubo señal).
+     */
+    fun confirmarYEnviarPorRevisar(clientSaleId: String) {
+        if (reenviandoPorRevisar != null) return
+        val v = cola.porRevisar().firstOrNull { it.clientSaleId == clientSaleId } ?: return
+        val conflicto = v.revisionEfectiva()?.conflicto() as? ConflictoDeCobro.TotalCambiado ?: return
+        val nueva = v.conTotalConfirmado(conflicto)
+        reenviandoPorRevisar = clientSaleId
+        errorPorRevisar = null
+        viewModelScope.launch {
+            try {
+                api.habilitarSinSenal(v.terminalId)
+                val r = api.enviarVentaGuardada(v.terminalId, nueva)
+                when (val destino = destinoDeEnvio(r, clientSaleId, System.currentTimeMillis())) {
+                    DestinoDeEnvio.Subida -> {
+                        cola.quitar(clientSaleId)
+                        if (turno != null) {
+                            cargarFunciones()
+                            cargarResumen()
+                        }
+                    }
+                    DestinoDeEnvio.SigueEnProceso -> {
+                        errorPorRevisar = clientSaleId to "El servidor sigue con esta venta. Inténtalo otra vez en un momento."
+                    }
+                    is DestinoDeEnvio.PorRevisar -> cola.marcarPorRevisar(clientSaleId, destino.revision)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val err = avisoDe(e, "No se pudo enviar la venta. Inténtalo de nuevo.")
+                val api = e as? ApiException
+                when {
+                    err.sinSenal -> {
+                        errorPorRevisar = clientSaleId to "Sin señal. La venta sigue guardada: inténtalo otra vez cuando haya señal."
+                    }
+                    api == null || api.code >= 500 || api.code == 429 || api.code == 408 || err.tipo == TipoErrorPersonal.SESION_VENCIDA -> {
+                        errorPorRevisar = clientSaleId to err.mensaje
+                    }
+                    else -> cola.marcarPorRevisar(clientSaleId, revisionDeRechazoHttp(api?.body, err.mensaje, System.currentTimeMillis()))
+                }
+            } finally {
+                reenviandoPorRevisar = null
+                refrescarCola()
+            }
+        }
     }
 
     /** La pantalla avisa si el teléfono tiene conexión. Al volver, se envía lo guardado y se recalcula un total estimado. */
@@ -1415,7 +1684,7 @@ class TaquillaViewModel(
 
     /** La señal volvió: se intenta enviar lo guardado sin esperar los 15 s y un total estimado se pide otra vez al servidor. */
     fun alVolverLaSenal() {
-        if (cola.cantidad > 0) enviarPendientes()
+        enviarPendientes()
         if ((cotizacion as? Cotizacion.Lista)?.estimado == true && !hojaCobro && exito == null) cotizar()
     }
 
@@ -1870,8 +2139,8 @@ class TaquillaViewModel(
     }
 
     fun abrirCierre() {
-        // Con ventas sin enviar el efectivo del corte no cuadra con el servidor: primero se envían (T5).
-        if (pendientes > 0) return
+        // Con ventas sin enviar o por revisar el efectivo del corte no cuadra con el servidor: primero se envían o se resuelven (T5).
+        if (pendientes > 0 || porRevisar > 0) return
         errorCierre = null
         pedirPin = false
         hojaCierre = true

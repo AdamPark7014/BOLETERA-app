@@ -60,12 +60,31 @@ internal fun CorteScreen(vm: TaquillaViewModel, enLinea: Boolean = true) {
         }
     }
     when (val r = vm.resumen) {
-        CargaPersonal.Cargando -> EstadoCargando(texto = "Calculando el corte…", onReintentar = vm::cargarResumen)
-        is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::cargarResumen)
+        CargaPersonal.Cargando -> ConPorRevisar(vm) { EstadoCargando(texto = "Calculando el corte…", onReintentar = vm::cargarResumen) }
+        is CargaPersonal.Falla -> ConPorRevisar(vm) { EstadoError(r.error.mensaje, r.error.sinSenal, vm::cargarResumen) }
         is CargaPersonal.Listo -> ResumenDelTurno(vm, r.datos, enLinea)
     }
     if (vm.hojaCierre) (vm.resumen as? CargaPersonal.Listo)?.datos?.let { HojaDeCierre(vm, it) }
     if (vm.hojaRetiro) HojaDeRetiro(vm)
+}
+
+/**
+ * Sin el resumen del turno (calculando o sin señal) las ventas «por revisar» siguen a la vista: ya están cobradas al cliente y no
+ * dependen de que el corte cargue.
+ */
+@Composable
+private fun ConPorRevisar(vm: TaquillaViewModel, estado: @Composable () -> Unit) {
+    if (vm.porRevisar == 0) {
+        estado()
+        return
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 720.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            SeccionPorRevisar(vm)
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(320.dp)) { estado() }
+        }
+    }
 }
 
 @Composable
@@ -122,6 +141,18 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
         Spacer(Modifier.height(12.dp))
 
         val cifras: @Composable ColumnScope.() -> Unit = {
+            // Lo primero que se lee: las ventas «por revisar» (el servidor no las aceptó y el cliente ya pagó) y, con ellas, el aviso de
+            // las que siguen «por enviar». Ninguna deja cerrar el turno como si todo estuviera en orden.
+            if (vm.porRevisar > 0) {
+                SeccionPorRevisar(vm)
+                Spacer(Modifier.height(16.dp))
+            }
+            if (vm.pendientes > 0) {
+                Texto(VentaSinSenal.textoNoCerrar(vm.pendientes), color = piel.aviso, peso = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                BotonContorno("Enviar ahora", onClick = { vm.enviarPendientes() }, habilitado = !vm.enviandoPendientes, color = piel.aviso, icono = Ph.ArrowsClockwise)
+                Spacer(Modifier.height(16.dp))
+            }
             // Lo más importante: cuánto efectivo debe haber en la caja (la tarjeta oscura del diseño, con la cifra en champaña).
             val oscuro = c.oscuro
             val fondoHeroe = if (oscuro) c.card2 else c.ink
@@ -195,19 +226,6 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
             Spacer(Modifier.height(14.dp))
             // Las acciones, DESPUÉS de las cifras (diseño 54): «Cerrar turno» se toca con el total a la vista; «Retirar efectivo» (pide
             // el PIN del gerente) es lo menos común y va en secundario a su izquierda.
-            if (vm.pendientes > 0) {
-                Texto(VentaSinSenal.textoNoCerrar(vm.pendientes), color = piel.aviso, peso = FontWeight.SemiBold)
-                if (vm.rechazadas > 0) {
-                    Texto(
-                        "${vm.rechazadas} ${if (vm.rechazadas == 1) "no la aceptó" else "no las aceptó"} el servidor: avisa a tu supervisor.",
-                        color = piel.peligro,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                BotonContorno("Enviar ahora", onClick = { vm.enviarPendientes(incluirRechazadas = true) }, habilitado = !vm.enviandoPendientes, color = piel.aviso, icono = Ph.ArrowsClockwise)
-                Spacer(Modifier.height(10.dp))
-            }
             val apiladas = LocalDensity.current.fontScale >= 1.3f
             val retirar: @Composable (Modifier) -> Unit = { m ->
                 BotonContorno("Retirar efectivo", onClick = vm::abrirRetiro, modifier = m, alto = AlturaBotonPrincipal, relleno = true)
@@ -216,8 +234,8 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 BotonGrande(
                     "Cerrar turno",
                     onClick = vm::abrirCierre,
-                    // Con ventas sin enviar el efectivo no cuadra con el servidor: primero se envían (T5).
-                    habilitado = vm.pendientes == 0,
+                    // Con ventas sin enviar o por revisar el efectivo no cuadra con el servidor: primero se envían o se resuelven (T5).
+                    habilitado = vm.pendientes == 0 && vm.porRevisar == 0,
                     alto = AlturaBotonPrincipal,
                     modifier = m,
                 )

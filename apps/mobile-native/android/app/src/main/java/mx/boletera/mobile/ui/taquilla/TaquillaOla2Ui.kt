@@ -416,15 +416,15 @@ private fun LineaDeEstado(icono: androidx.compose.ui.graphics.vector.ImageVector
     }
 }
 
-/** «3 por enviar» (ámbar) y, si el servidor rechazó alguna, «1 sin aceptar» (rojo): la cabecera no deja olvidar lo guardado. */
+/** «3 por enviar» (ámbar) y, si el servidor rechazó alguna, «1 por revisar» (rojo): la cabecera no deja olvidar lo guardado. */
 @Composable
-internal fun PastillasDeCola(pendientes: Int, rechazadas: Int) {
+internal fun PastillasDeCola(pendientes: Int, porRevisar: Int) {
     val piel = LocalPiel.current
     if (pendientes > 0) {
         Pastilla(VentaSinSenal.textoPendientes(pendientes), piel.aviso, conPunto = true)
     }
-    if (rechazadas > 0) {
-        Spacer(Modifier.width(6.dp))
-        Pastilla("$rechazadas sin aceptar", piel.peligro, conPunto = true)
+    if (porRevisar > 0) {
+        if (pendientes > 0) Spacer(Modifier.width(6.dp))
+        Pastilla(VentaSinSenal.textoPorRevisar(porRevisar), piel.peligro, conPunto = true)
     }
 }

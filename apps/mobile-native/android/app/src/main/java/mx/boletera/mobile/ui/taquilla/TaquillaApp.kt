@@ -188,7 +188,7 @@ private fun TaquillaContenido(
         // Teléfono acostado en Vender (diseño 94): sin cabecera, el alto es para las zonas y la venta. Si algo pide atención (sin señal,
         // ventas por enviar o rechazadas) la cabecera vuelve, porque ahí vive ese aviso.
         val sinCabecera = disp.apaisado && hayTurno && !verPerfil && pestana == PestanaTaquilla.VENDER &&
-            enLinea && vm.pendientes == 0 && vm.rechazadas == 0 && vm.avisoAnulado == null
+            enLinea && vm.pendientes == 0 && vm.porRevisar == 0 && vm.avisoAnulado == null
         Row(
             Modifier
                 .fillMaxSize()
@@ -229,7 +229,7 @@ private fun TaquillaContenido(
                         conVolver = !hayTurno && perfilSinTurno,
                         compacta = disp.apaisado,
                         pendientes = vm.pendientes,
-                        rechazadas = vm.rechazadas,
+                        porRevisar = vm.porRevisar,
                         onPerfil = { perfilSinTurno = !perfilSinTurno },
                         accion = accionDeCabecera,
                     )
@@ -320,15 +320,25 @@ private fun TaquillaContenido(
         if (vm.lugar.abierta && hayTurno && !vm.hojaCobro) PantallaDeLugar(vm)
     }
 
-    if (hayTurno && !verPerfil) {
-        vm.retomado?.let { HojaTurnoRetomado(vm, it) }
+    // Con una devolución sin hacer, «Devuelve $X al cliente» cubre TODO: ninguna otra hoja se abre debajo ni encima de ella.
+    if (vm.devolucionesPendientes.isEmpty()) {
+        if (hayTurno && !verPerfil) {
+            vm.retomado?.let { HojaTurnoRetomado(vm, it) }
+        }
+        // Ola 2: enviar boletos (T1/T4), anular (T3) y el detalle de una venta del corte, desde cualquier pestaña.
+        vm.envio?.let { HojaEnviarBoletos(vm, it) }
+        vm.anulacion?.let { HojaAnular(vm, it) }
+        vm.cambio?.let { HojaCambiarBoletos(vm, it) }
+        vm.cambioHecho?.let { HojaCambioHecho(vm, it) }
+        vm.ventaElegida?.let { HojaVentaReciente(vm, it) }
     }
-    // Ola 2: enviar boletos (T1/T4), anular (T3) y el detalle de una venta del corte, desde cualquier pestaña.
-    vm.envio?.let { HojaEnviarBoletos(vm, it) }
-    vm.anulacion?.let { HojaAnular(vm, it) }
-    vm.cambio?.let { HojaCambiarBoletos(vm, it) }
-    vm.cambioHecho?.let { HojaCambioHecho(vm, it) }
-    vm.ventaElegida?.let { HojaVentaReciente(vm, it) }
+    // El servidor pidió confirmar un total mayor antes de cobrar (409): antes y ahora, con el cliente. Sin Atrás si la terminal ya cobró.
+    vm.totalCambiado?.takeIf { vm.devolucionesPendientes.isEmpty() }?.let {
+        HojaTotalCambiado(it, enviando = vm.cobrando, onConfirmar = vm::confirmarTotalNuevo, onCancelar = vm::cancelarTotalNuevo)
+    }
+    // Lo último que se compone es lo que queda encima de todo: la devolución pendiente no se cierra con Atrás ni con un gesto, solo con
+    // «Ya lo devolví». Se lee del teléfono al crear la pantalla: sobrevive a cerrar o a que maten la app.
+    if (vm.devolucionesPendientes.isNotEmpty()) PantallaDeDevolucion(vm.devolucionesPendientes, vm::yaDevolvi)
 }
 
 /** Cifras del turno para el Perfil: desde cuándo, cuántas ventas y cuánto. */
@@ -400,7 +410,7 @@ private fun Cabecera(
     conVolver: Boolean,
     compacta: Boolean,
     pendientes: Int,
-    rechazadas: Int,
+    porRevisar: Int,
     onPerfil: () -> Unit,
     accion: (@Composable () -> Unit)? = null,
 ) {
@@ -460,9 +470,9 @@ private fun Cabecera(
             if (soloIcono) IndicadorSinSenal() else Pastilla("Sin señal", piel.aviso, conPunto = true)
         }
         // T5: lo vendido sin señal que aún no llega al servidor.
-        if (pendientes > 0 || rechazadas > 0) {
+        if (pendientes > 0 || porRevisar > 0) {
             Spacer(Modifier.width(8.dp))
-            PastillasDeCola(pendientes, rechazadas)
+            PastillasDeCola(pendientes, porRevisar)
         }
         // Un botón propio de la pantalla (hoy, «Actualizar» del Corte) al final de la fila, en el lugar del avatar.
         if (accion != null) {
