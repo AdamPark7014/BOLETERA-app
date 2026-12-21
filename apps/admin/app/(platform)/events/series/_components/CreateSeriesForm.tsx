@@ -1,6 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import {
+  PLATFORM_TIMEZONE,
+  addFieldDays,
+  dayKeyInZone,
+  resolveVenueZone,
+} from '@boletera/shared';
 import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
 import {
   ScheduleBuilder,
@@ -19,12 +25,10 @@ type Props = {
   onCreated?: (message: string) => void;
 };
 
+/** Por omisión, dentro de 14 días a las 20:00. El día se cuenta en la zona de la plataforma, no en la del navegador. */
 function defaultStartLocal(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 14);
-  date.setHours(20, 0, 0, 0);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const hoy = dayKeyInZone(new Date(), PLATFORM_TIMEZONE);
+  return addFieldDays(`${hoy}T20:00`, 14);
 }
 
 export function CreateSeriesForm({ disabled, onCreated }: Props) {
@@ -49,7 +53,8 @@ export function CreateSeriesForm({ disabled, onCreated }: Props) {
     },
   });
 
-  const timezone = 'America/Mexico_City';
+  // Las horas se leen y se envían en la zona del recinto elegido (México si aún no hay recinto).
+  const timezone = resolveVenueZone(venuesQuery.data?.find((v) => v.id === venueId)?.timezone);
   const template: SeriesTemplate = useMemo(
     () => ({
       capacity,

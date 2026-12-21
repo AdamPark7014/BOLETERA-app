@@ -7,6 +7,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { fieldIssue, zoneNote } from '@boletera/shared';
 import { V4Icon } from '@boletera/ui';
 import s from './campos.module.scss';
 
@@ -173,21 +174,41 @@ export function CampoArea({
   );
 }
 
+/** Lo que dice el campo cuando la hora tiene que ver con la zona del recinto. */
+const AVISO_HORARIO = {
+  gap: 'Esa hora no existe ese día por el cambio de horario; se guarda a la siguiente que sí existe.',
+  ambiguous: 'Esa hora ocurre dos veces por el cambio de horario; se guarda la primera.',
+} as const;
+
 export function CampoFechaHora({
   etiqueta,
   nota: notaChica,
   obligatorio,
-  pista,
+  pista: pistaProp,
   origen,
-  aviso,
+  aviso: avisoProp,
   error,
   className,
   ocultarEtiqueta,
   id: idProp,
+  zona,
   ...input
-}: BaseProps & Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+}: BaseProps &
+  Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+    /**
+     * Zona horaria del recinto en la que se lee lo que se teclea. Si no es la de Ciudad de México, el campo lo dice
+     * («Hora de Cancún») y avisa de las horas que no existen o se repiten en un cambio de horario.
+     */
+    zona?: string | null;
+  }) {
   const generado = useId();
   const id = idProp ?? generado;
+  const dicha = zona === undefined ? null : zoneNote(zona);
+  const pista = dicha
+    ? `${pistaProp ? `${pistaProp} · ` : ''}${dicha.charAt(0).toUpperCase()}${dicha.slice(1)}`
+    : pistaProp;
+  const problema = zona === undefined ? null : fieldIssue(String(input.value ?? ''), zona);
+  const aviso = avisoProp ?? (problema ? AVISO_HORARIO[problema] : undefined);
   const base = {
     etiqueta,
     nota: notaChica,

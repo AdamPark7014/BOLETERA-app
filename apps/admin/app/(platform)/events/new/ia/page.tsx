@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { resolveVenueZone } from '@boletera/shared';
 import { V4Button, V4Icon, V4Skeleton, formatTicketAmount } from '@boletera/ui';
 import { ApiError } from '@/lib/api';
 import { applyArt } from '@/lib/event-art-api';
@@ -195,6 +196,8 @@ function AiBody() {
   }
 
   const venue = venues.find((v) => v.id === draft?.venueId);
+  // Las horas que se teclean son las del recinto (el API las convierte con su zona).
+  const zona = resolveVenueZone(venue?.timezone);
   const totalCapacity = zones.reduce((sum, z) => sum + (Number(z.capacity) || 0), 0);
   const overCapacity = Boolean(venue?.capacity && totalCapacity > venue.capacity);
   const faltaCupo = zones.some((z) => !(Number(z.capacity) > 0));
@@ -467,23 +470,27 @@ function AiBody() {
               {...nota('date', true)}
               error={attempted && !draft.startDate ? 'Indica la fecha de inicio.' : undefined}
               value={draft.startDate}
+              zona={zona}
               onChange={(event) => set('startDate', event.target.value)}
             />
             <CampoFechaHora
               etiqueta="Apertura de puertas"
               {...nota('doors')}
               value={draft.doorsAt}
+              zona={zona}
               onChange={(event) => set('doorsAt', event.target.value)}
             />
             <CampoFechaHora
               etiqueta="Fin"
               value={draft.endDate}
+              zona={zona}
               onChange={(event) => set('endDate', event.target.value)}
             />
             <CampoFechaHora
               etiqueta="Inicio de venta"
               pista="Vacío: se vende al publicar."
               value={draft.salesStartAt}
+              zona={zona}
               onChange={(event) => set('salesStartAt', event.target.value)}
             />
             <CampoSeleccion
@@ -542,6 +549,7 @@ function AiBody() {
                   <CampoFechaHora
                     etiqueta={`Inicio (función ${index + 2})`}
                     value={d.startDate}
+                    zona={resolveVenueZone(venues.find((v) => v.id === d.venueId)?.timezone)}
                     onChange={(event) => setExtra(index, { startDate: event.target.value })}
                   />
                   <CampoSeleccion
@@ -678,12 +686,14 @@ function AiBody() {
                     className={s.enFila}
                     etiqueta="Abre"
                     value={phase.startsAt}
+                    zona={zona}
                     onChange={(event) => setPhase(index, { startsAt: event.target.value })}
                   />
                   <CampoFechaHora
                     className={s.enFila}
                     etiqueta="Cierra"
                     value={phase.endsAt}
+                    zona={zona}
                     onChange={(event) => setPhase(index, { endsAt: event.target.value })}
                   />
                   <button

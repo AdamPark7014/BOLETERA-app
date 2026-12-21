@@ -1,6 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import {
+  PLATFORM_TIMEZONE,
+  addFieldDays,
+  dayKeyInZone,
+  fieldToIso,
+  resolveVenueZone,
+} from '@boletera/shared';
 import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
 import {
   ScheduleBuilder,
@@ -21,12 +28,10 @@ type Props = {
 
 type Frequency = 'daily' | 'weekly' | 'biweekly' | 'monthly';
 
+/** Por omisión, dentro de 7 días a las 21:00. El día se cuenta en la zona de la plataforma, no en la del navegador. */
 function defaultStartLocal(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 7);
-  date.setHours(21, 0, 0, 0);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const hoy = dayKeyInZone(new Date(), PLATFORM_TIMEZONE);
+  return addFieldDays(`${hoy}T21:00`, 7);
 }
 
 function mapFrequency(rule: ScheduleBuilderValue['rule']): Frequency {
@@ -64,7 +69,8 @@ export function CreateResidencyForm({ disabled, onCreated }: Props) {
     },
   });
 
-  const timezone = 'America/Mexico_City';
+  // Las horas se leen y se envían en la zona del recinto elegido (México si aún no hay recinto).
+  const timezone = resolveVenueZone(venuesQuery.data?.find((v) => v.id === venueId)?.timezone);
   const frequency = mapFrequency(schedule.rule);
   const occurrenceCount = preview?.totals.occurrences ?? schedule.rule.count ?? 12;
 
@@ -93,7 +99,7 @@ export function CreateResidencyForm({ disabled, onCreated }: Props) {
       const result = await createResidency.mutateAsync({
         name: name.trim(),
         venueId,
-        startDate: schedule.rule.startLocal,
+        startDate: fieldToIso(schedule.rule.startLocal, timezone) ?? schedule.rule.startLocal,
         frequency,
         occurrenceCount,
         capacity,

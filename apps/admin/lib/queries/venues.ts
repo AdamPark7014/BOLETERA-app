@@ -11,6 +11,8 @@ export type VenueRow = {
   name: string;
   slug: string;
   city?: string;
+  /** Zona horaria IANA del recinto. */
+  timezone?: string | null;
   totalCapacity?: number;
   capacity?: number;
   _count?: { events: number };

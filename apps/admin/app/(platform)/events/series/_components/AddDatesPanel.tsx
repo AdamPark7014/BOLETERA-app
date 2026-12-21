@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { zoneCity, zoneNote } from '@boletera/shared';
 import { Field, TicketButton } from '@boletera/ui';
 import { addSeriesDates, type SeriesDate, type SeriesDetail } from '@/lib/scheduling-api';
 import { venueOptions, type VenueOption } from '@/lib/platform-api';
@@ -34,6 +35,11 @@ export function AddDatesPanel({
   onDone: (series: SeriesDetail, message: string) => void;
   onClose: () => void;
 }) {
+  // La hora de cada fila se lee en la zona de SU recinto (el API la convierte igual).
+  const horaDe = (venueId: string) => {
+    const zona = venues.find((v) => v.id === venueId)?.timezone ?? source.timezone;
+    return zoneNote(zona) ? `Hora de ${zoneCity(zona)}` : undefined;
+  };
   const [rows, setRows] = useState<Row[]>([
     { key: 1, start: firstStart(source), venueId: source.venue.id },
   ]);
@@ -101,6 +107,7 @@ export function AddDatesPanel({
             <Field
               label={rows.length > 1 ? `Día y hora ${index + 1}` : 'Día y hora'}
               type="datetime-local"
+              hint={horaDe(row.venueId)}
               autoComplete="off"
               value={row.start}
               onChange={(event) => edit(row.key, { start: event.target.value })}

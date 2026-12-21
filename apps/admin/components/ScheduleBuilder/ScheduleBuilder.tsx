@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RecurrenceRule, Weekday } from '@boletera/shared';
-import { describeRecurrence } from '@boletera/shared';
+import { describeRecurrence, zoneCity, zoneNote } from '@boletera/shared';
 import { previewSchedule, type SchedulePreview, type SeriesTemplate } from '@/lib/scheduling-api';
 import styles from './ScheduleBuilder.module.scss';
 
@@ -177,7 +177,11 @@ export function ScheduleBuilder({
             value={rule.startLocal}
             onChange={(e) => patchRule({ startLocal: e.target.value })}
           />
-          <small>Hora local del recinto ({timezone})</small>
+          <small>
+            {zoneNote(timezone)
+              ? `Hora de ${zoneCity(timezone)}, la del recinto`
+              : 'Hora local del recinto'}
+          </small>
         </label>
 
         {mode === 'recurring' && (

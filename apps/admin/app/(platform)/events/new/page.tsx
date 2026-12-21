@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
+import { addFieldDays, fieldToInstant, fieldToIso, resolveVenueZone } from '@boletera/shared';
 import { useRouter } from 'next/navigation';
 import { V4Button, V4Icon, V4Segmented, V4Skeleton, formatTicketAmount } from '@boletera/ui';
 import { countSeats } from '@boletera/venue-engine';
@@ -62,18 +63,6 @@ const EMPTY: FormState = {
 };
 
 type MapState = { status: 'idle' | 'loading' | 'ok' | 'empty' | 'missing'; seats: number };
-
-function parseLocal(value: string): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-/** Fecha y hora local en el formato del campo datetime-local. */
-function localInput(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 function asText(value: unknown, fallback = ''): string {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -195,10 +184,13 @@ function CreateBody() {
 
   const price = Number(form.basePrice);
   const capacity = Number(form.capacity);
-  const start = parseLocal(form.startDate);
-  const end = parseLocal(form.endDate);
-  const salesStart = parseLocal(form.salesStartAt);
-  const salesEnd = parseLocal(form.salesEndAt);
+  // Lo que se teclea es la hora del RECINTO (no la del navegador): al cambiar de recinto se conserva la hora
+  // tecleada y cambia el instante.
+  const zona = resolveVenueZone(venues.find((venue) => venue.id === form.venueId)?.timezone);
+  const start = fieldToInstant(form.startDate, zona);
+  const end = fieldToInstant(form.endDate, zona);
+  const salesStart = fieldToInstant(form.salesStartAt, zona);
+  const salesEnd = fieldToInstant(form.salesEndAt, zona);
   const seriesCount = Number(form.seriesCount);
   const residencyCount = Number(form.residencyCount);
 
@@ -315,10 +307,9 @@ function CreateBody() {
     try {
       if (form.type === 'series') {
         const dates = Array.from({ length: seriesCount }, (_, index) => {
-          const date = new Date(form.startDate);
-          date.setDate(date.getDate() + index * 7);
+          // Cada semana el mismo reloj del recinto (20:00 sigue siendo 20:00 con cambio de horario en medio).
           return {
-            date: date.toISOString(),
+            date: fieldToIso(addFieldDays(form.startDate, index * 7), zona) ?? start.toISOString(),
             title: `${form.title.trim()} — fecha ${index + 1}`,
             capacity,
             basePrice: price,
@@ -338,7 +329,7 @@ function CreateBody() {
         await createResidency(token, {
           name: form.title.trim(),
           venueId: form.venueId,
-          startDate: form.startDate,
+          startDate: start.toISOString(),
           frequency: form.frequency,
           occurrenceCount: residencyCount,
           capacity,
@@ -352,16 +343,16 @@ function CreateBody() {
         title: form.title.trim(),
         description: form.description,
         type: 'single',
-        startDate: form.startDate,
-        endDate: form.endDate || undefined,
+        startDate: start.toISOString(),
+        endDate: end ? end.toISOString() : undefined,
         venueId: form.venueId,
         capacity,
         basePrice: price,
         zoneName: form.zoneName.trim(),
         // Sin ventana escrita, la venta abre al publicar y cierra cuando empieza la función: así la lista
         // de publicación no se atora en «Falta la ventana de venta» por un campo que estaba escondido.
-        salesStartAt: form.salesStartAt || localInput(new Date()),
-        salesEndAt: form.salesEndAt || form.startDate,
+        salesStartAt: (salesStart ?? new Date()).toISOString(),
+        salesEndAt: (salesEnd ?? start).toISOString(),
       });
       localStorage.removeItem(DRAFT_KEY);
       // Lo siguiente es ver qué falta para publicar (imagen, canales…), no las zonas ya escritas.
@@ -472,6 +463,7 @@ function CreateBody() {
               etiqueta="Inicio"
               obligatorio
               value={form.startDate}
+              zona={zona}
               error={startError}
               onChange={(event) => set('startDate', event.target.value)}
             />
@@ -521,18 +513,21 @@ function CreateBody() {
               <CampoFechaHora
                 etiqueta="Fin"
                 value={form.endDate}
+                zona={zona}
                 error={endError}
                 onChange={(event) => set('endDate', event.target.value)}
               />
               <CampoFechaHora
                 etiqueta="Inicio de venta"
                 value={form.salesStartAt}
+                zona={zona}
                 error={salesError}
                 onChange={(event) => set('salesStartAt', event.target.value)}
               />
               <CampoFechaHora
                 etiqueta="Fin de venta"
                 value={form.salesEndAt}
+                zona={zona}
                 error={salesError}
                 onChange={(event) => set('salesEndAt', event.target.value)}
               />

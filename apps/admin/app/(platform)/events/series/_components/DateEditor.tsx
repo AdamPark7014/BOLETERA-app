@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { parseLocalDateTime, zonedTimeToUtc } from '@boletera/shared';
+import { parseLocalDateTime, zoneCity, zoneNote, zonedTimeToUtc } from '@boletera/shared';
 import { Field, TicketButton } from '@boletera/ui';
 import {
   detachSeriesDate,
@@ -106,12 +106,16 @@ export function DateEditor({
       );
     });
 
+  // Si el recinto no es de Ciudad de México, el campo lo dice junto a la hora.
+  const horaDe = zoneNote(date.timezone) ? `Hora de ${zoneCity(date.timezone)}` : undefined;
+
   return (
     <div className={styles.editor}>
       <div className={styles.fields}>
         <Field
           label="Día y hora"
           type="datetime-local"
+          hint={horaDe}
           autoComplete="off"
           value={form.start}
           onChange={(event) => set('start', event.target.value)}
@@ -152,6 +156,7 @@ export function DateEditor({
         <Field
           label="Puertas"
           type="datetime-local"
+          hint={horaDe}
           autoComplete="off"
           value={form.doors}
           onChange={(event) => set('doors', event.target.value)}
@@ -159,6 +164,7 @@ export function DateEditor({
         <Field
           label="Abre la venta"
           type="datetime-local"
+          hint={horaDe}
           autoComplete="off"
           value={form.salesStart}
           onChange={(event) => set('salesStart', event.target.value)}
@@ -166,6 +172,7 @@ export function DateEditor({
         <Field
           label="Cierra la venta"
           type="datetime-local"
+          hint={horaDe}
           autoComplete="off"
           value={form.salesEnd}
           onChange={(event) => set('salesEnd', event.target.value)}

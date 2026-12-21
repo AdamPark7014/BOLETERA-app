@@ -1,13 +1,11 @@
+import { PLATFORM_TIMEZONE, addFieldDays, dayKeyInZone } from '@boletera/shared';
 import type { RecurrenceRule } from '@boletera/shared';
 import type { EventDraft, EventDraftForm, ScheduleBuilderValue, StepId } from './types';
 import { STEP_IDS } from './types';
 
+/** Dentro de 30 días a las 20:00; el día se cuenta en la zona de la plataforma, no en la del navegador. */
 export function defaultStartLocal(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 30);
-  date.setHours(20, 0, 0, 0);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return addFieldDays(`${dayKeyInZone(new Date(), PLATFORM_TIMEZONE)}T20:00`, 30);
 }
 
 export function defaultForm(): EventDraftForm {

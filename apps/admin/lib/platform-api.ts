@@ -250,6 +250,8 @@ export function listVenues(token: string) {
 export type VenueOption = {
   id: string;
   name: string;
+  /** Zona horaria IANA del recinto: en ella se leen, se muestran y se envían las fechas de sus eventos. */
+  timezone?: string | null;
   capacity?: number;
   city?: string | null;
   layouts?: { _count?: { sections: number } }[];

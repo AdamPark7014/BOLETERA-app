@@ -3,6 +3,16 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import {
+  fieldIssue,
+  fieldToInstant,
+  fieldToIso,
+  fieldToIsoKeeping,
+  instantToField,
+  moveInstantKeepingClock,
+  resolveVenueZone,
+  zoneNote,
+} from '@boletera/shared';
 import { Field, ParameterCard, TicketButton, TicketState } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
@@ -125,12 +135,26 @@ const CATEGORIES = [
   { value: 'OTHER', label: 'Otro' },
 ];
 
-function toLocalInput(iso: string | Date | null | undefined): string {
-  if (!iso) return '';
-  const date = typeof iso === 'string' ? new Date(iso) : iso;
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+/** Zona del RECINTO del evento: ahí se leen, se muestran y se guardan sus fechas (no la del navegador). */
+function zonaDeEvento(event: Record<string, unknown>): string {
+  const venue = event.venue as { timezone?: string | null } | null | undefined;
+  return resolveVenueZone(venue?.timezone ?? (event.timezone as string | null | undefined));
+}
+
+/** Pista de un campo de fecha: la que ya tenía y, si el recinto no es de Ciudad de México, «Hora de Cancún». */
+function pistaDeHora(zona: string, pista?: string, valor?: string): string | undefined {
+  const dicha = zoneNote(zona);
+  const problema = valor ? fieldIssue(valor, zona) : null;
+  const partes = [
+    pista,
+    dicha ? `${dicha.charAt(0).toUpperCase()}${dicha.slice(1)}` : null,
+    problema === 'gap'
+      ? 'Esa hora no existe ese día por el cambio de horario; se guarda a la siguiente.'
+      : problema === 'ambiguous'
+        ? 'Esa hora ocurre dos veces por el cambio de horario; se guarda la primera.'
+        : null,
+  ].filter(Boolean);
+  return partes.length ? partes.join(' · ') : undefined;
 }
 
 function readPolicies(meta: unknown): Record<string, unknown> {
@@ -141,6 +165,8 @@ function readPolicies(meta: unknown): Record<string, unknown> {
 
 function hubToForm(hub: EventHub): FormState {
   const event = hub.event as Record<string, unknown>;
+  const zona = zonaDeEvento(event);
+  const toLocalInput = (iso: string | Date | null | undefined) => instantToField(iso, zona);
   const meta = event.metadata;
   const policies = readPolicies(meta);
   const explanation =
@@ -279,6 +305,13 @@ function EditBody() {
     setOpened((seen) => (seen[activeTab] ? seen : { ...seen, [activeTab]: true }));
   }, [activeTab]);
 
+  // Zona del recinto: la del evento al abrirlo y, si se cambia de recinto, la del nuevo. Lo que se teclea se lee en ella.
+  const evento = (hub?.event ?? {}) as Record<string, unknown>;
+  const zonaOriginal = zonaDeEvento(evento);
+  const zonaForm = resolveVenueZone(
+    venues.find((v) => v.id === form?.venueId)?.timezone ?? zonaOriginal
+  );
+
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => (current ? { ...current, [key]: value } : current));
     setFieldErrors((current) => {
@@ -307,16 +340,20 @@ function EditBody() {
     }
     if (target === 'schedule') {
       if (!form.startDate) errors.startDate = 'Indica fecha y hora de inicio.';
-      else if (Number.isNaN(new Date(form.startDate).getTime())) {
+      else if (!fieldToInstant(form.startDate, zonaForm)) {
         errors.startDate = 'Fecha de inicio inválida.';
       }
       if (form.salesStartAt && form.salesEndAt) {
-        const start = new Date(form.salesStartAt);
-        const end = new Date(form.salesEndAt);
-        if (end <= start) errors.salesEndAt = 'La venta no puede cerrar antes de abrir.';
+        const start = fieldToInstant(form.salesStartAt, zonaForm);
+        const end = fieldToInstant(form.salesEndAt, zonaForm);
+        if (start && end && end <= start) {
+          errors.salesEndAt = 'La venta no puede cerrar antes de abrir.';
+        }
       }
       if (form.salesEndAt && form.startDate) {
-        if (new Date(form.salesEndAt) > new Date(form.startDate)) {
+        const end = fieldToInstant(form.salesEndAt, zonaForm);
+        const start = fieldToInstant(form.startDate, zonaForm);
+        if (start && end && end > start) {
           errors.salesEndAt = 'La venta no puede cerrar después del inicio.';
         }
       }
@@ -363,12 +400,40 @@ function EditBody() {
           totalCapacity: Number(form.totalCapacity),
           capacityExplanation: form.capacityExplanation.trim() || null,
         };
+        // Al cambiar de recinto con otra zona se conserva la hora que se leía y cambia el instante; el API además
+        // pasa la zona del evento a la del recinto nuevo.
+        if (form.venueId !== String(evento.venueId ?? '') && zonaForm !== zonaOriginal) {
+          const mover = (valor: unknown) =>
+            moveInstantKeepingClock(valor as string, zonaOriginal, zonaForm);
+          const politicas = readPolicies(evento.metadata);
+          body = {
+            ...body,
+            ...(evento.startsAt ? { startDate: mover(evento.startsAt) } : {}),
+            ...(evento.doorsAt ? { doorsAt: mover(evento.doorsAt) } : {}),
+            ...(evento.salesStartAt ? { salesStartAt: mover(evento.salesStartAt) } : {}),
+            ...(evento.salesEndAt ? { salesEndAt: mover(evento.salesEndAt) } : {}),
+            policies: {
+              ...(politicas.resaleDeadline
+                ? { resaleDeadline: mover(politicas.resaleDeadline) }
+                : {}),
+              ...(politicas.refundDeadline
+                ? { refundDeadline: mover(politicas.refundDeadline) }
+                : {}),
+              ...(politicas.transferDeadline
+                ? { transferDeadline: mover(politicas.transferDeadline) }
+                : {}),
+            },
+          };
+        }
       } else if (target === 'schedule') {
+        // `fieldToIsoKeeping`: si no se tocó el campo se manda el instante original, sin moverlo ni un minuto.
+        const guardar = (campo: string, original: unknown) =>
+          campo ? fieldToIsoKeeping(campo, original as string | null, zonaForm) : null;
         body = {
-          startDate: new Date(form.startDate).toISOString(),
-          doorsAt: form.doorsAt ? new Date(form.doorsAt).toISOString() : null,
-          salesStartAt: form.salesStartAt ? new Date(form.salesStartAt).toISOString() : null,
-          salesEndAt: form.salesEndAt ? new Date(form.salesEndAt).toISOString() : null,
+          startDate: guardar(form.startDate, evento.startsAt),
+          doorsAt: guardar(form.doorsAt, evento.doorsAt),
+          salesStartAt: guardar(form.salesStartAt, evento.salesStartAt),
+          salesEndAt: guardar(form.salesEndAt, evento.salesEndAt),
         };
       } else if (target === 'policies') {
         body = {
@@ -378,13 +443,25 @@ function EditBody() {
           policies: {
             resaleMaxPercent: form.resaleMaxPercent === '' ? null : Number(form.resaleMaxPercent),
             resaleDeadline: form.resaleDeadline
-              ? new Date(form.resaleDeadline).toISOString()
+              ? fieldToIsoKeeping(
+                  form.resaleDeadline,
+                  readPolicies(evento.metadata).resaleDeadline as string | undefined,
+                  zonaForm
+                )
               : null,
             refundDeadline: form.refundDeadline
-              ? new Date(form.refundDeadline).toISOString()
+              ? fieldToIsoKeeping(
+                  form.refundDeadline,
+                  readPolicies(evento.metadata).refundDeadline as string | undefined,
+                  zonaForm
+                )
               : null,
             transferDeadline: form.transferDeadline
-              ? new Date(form.transferDeadline).toISOString()
+              ? fieldToIsoKeeping(
+                  form.transferDeadline,
+                  readPolicies(evento.metadata).transferDeadline as string | undefined,
+                  zonaForm
+                )
               : null,
             minAge: form.minAge.trim() === '' ? null : Number(form.minAge),
             ticketFromAge: form.ticketFromAge.trim() === '' ? null : Number(form.ticketFromAge),
@@ -479,7 +556,7 @@ function EditBody() {
       const created = await adminApi<{ id: string }>(`/events/manage/${id}/duplicate`, token, {
         method: 'POST',
         body: JSON.stringify({
-          startDate: new Date(duplicateDate).toISOString(),
+          startDate: fieldToIso(duplicateDate, zonaOriginal),
           title: duplicateTitle.trim() || undefined,
         }),
       });
@@ -558,7 +635,11 @@ function EditBody() {
             <Field
               id="edit-duplicateDate"
               label="Nueva fecha"
-              hint="La copia nace como borrador: no se vende hasta que la publiques."
+              hint={pistaDeHora(
+                zonaOriginal,
+                'La copia nace como borrador: no se vende hasta que la publiques.',
+                duplicateDate
+              )}
               type="datetime-local"
               value={duplicateDate}
               onChange={(e) => setDuplicateDate(e.target.value)}
@@ -710,6 +791,7 @@ function EditBody() {
               id="edit-startDate"
               label="Inicio"
               type="datetime-local"
+              hint={pistaDeHora(zonaForm, undefined, form.startDate)}
               value={form.startDate}
               onChange={(e) => setField('startDate', e.target.value)}
               error={fieldErrors.startDate}
@@ -720,6 +802,7 @@ function EditBody() {
               id="edit-doorsAt"
               label="Puertas"
               type="datetime-local"
+              hint={pistaDeHora(zonaForm, undefined, form.doorsAt)}
               value={form.doorsAt}
               onChange={(e) => setField('doorsAt', e.target.value)}
             />
@@ -729,6 +812,7 @@ function EditBody() {
               id="edit-salesStartAt"
               label="Venta abre"
               type="datetime-local"
+              hint={pistaDeHora(zonaForm, undefined, form.salesStartAt)}
               value={form.salesStartAt}
               onChange={(e) => setField('salesStartAt', e.target.value)}
             />
@@ -738,6 +822,7 @@ function EditBody() {
               id="edit-salesEndAt"
               label="Venta cierra"
               type="datetime-local"
+              hint={pistaDeHora(zonaForm, undefined, form.salesEndAt)}
               value={form.salesEndAt}
               onChange={(e) => setField('salesEndAt', e.target.value)}
               error={fieldErrors.salesEndAt}
@@ -789,6 +874,7 @@ function EditBody() {
               id="edit-resaleDeadline"
               label="Límite reventa"
               type="datetime-local"
+              hint={pistaDeHora(zonaForm, undefined, form.resaleDeadline)}
               value={form.resaleDeadline}
               onChange={(e) => setField('resaleDeadline', e.target.value)}
             />
@@ -798,6 +884,7 @@ function EditBody() {
               id="edit-refundDeadline"
               label="Límite reembolso"
               type="datetime-local"
+              hint={pistaDeHora(zonaForm, undefined, form.refundDeadline)}
               value={form.refundDeadline}
               onChange={(e) => setField('refundDeadline', e.target.value)}
             />
@@ -807,6 +894,7 @@ function EditBody() {
               id="edit-transferDeadline"
               label="Límite transferencia"
               type="datetime-local"
+              hint={pistaDeHora(zonaForm, undefined, form.transferDeadline)}
               value={form.transferDeadline}
               onChange={(e) => setField('transferDeadline', e.target.value)}
             />
