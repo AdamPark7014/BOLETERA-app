@@ -1160,6 +1160,25 @@ async function main() {
       facePrice: 1600,
     },
   });
+  // Un segundo aviso, ya vencido (pantalla «Tu tiempo terminó», liga `boletera://espera/ci-espera-vencida-0002`): mismo evento y
+  // otro correo de prueba, para que la captura de Android lo vea sin esperar a que se acabe el reloj del primero.
+  await prisma.waitlistEntry.upsert({
+    where: { eventId_email: { eventId: concierto.evento.id, email: `espera.vencida@${DOMINIO}` } },
+    update: {},
+    create: {
+      eventId: concierto.evento.id,
+      email: `espera.vencida@${DOMINIO}`,
+      firstName: 'Mateo',
+      lastName: 'Pruebas',
+      quantity: 1,
+      offerId: concierto.ofertas.vip.id,
+      status: 'NOTIFIED',
+      notifiedAt: enHoras(-3),
+      claimToken: 'ci-espera-vencida-0002',
+      claimExpiresAt: enHoras(-2),
+      facePrice: 1600,
+    },
+  });
 
   const eventos = await prisma.event.count();
   const ordenes = await prisma.order.count();

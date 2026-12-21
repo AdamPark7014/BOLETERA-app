@@ -69,6 +69,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.data.ArteEvento
+import mx.boletera.mobile.ui.comprador.escalaDeLetra
+import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.ui.comprador.EventoCard
 import mx.boletera.mobile.ui.comprador.lugarDeTarjeta
@@ -185,7 +187,10 @@ private fun V4HeroBoleto(
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
     val forma = RoundedCornerShape(V4Dim.RXl)
-    val modo = remember(arte, imagen) { V4InicioBoletoLogica.modoDeImagen(arte, imagen) }
+    val modoDeLaFoto = remember(arte, imagen) { V4InicioBoletoLogica.modoDeImagen(arte, imagen) }
+    // Letra grande del sistema (1,3× o más): la foto pasa a banda arriba y el texto va debajo, a todo lo ancho (entrega 9a).
+    val letraGrande = letraGrande()
+    val modo = if (letraGrande && modoDeLaFoto != V4ModoDeImagen.TILE) V4ModoDeImagen.BANDA else modoDeLaFoto
     // Teléfono acostado: el alto es poco; la tarjeta entera (con «Abrir QR») tiene que caber sin desplazar la columna.
     val compacto = v4Forma() == V4Forma.TELEFONO_H
     val altoMinimo = if (compacto) 112.dp else 224.dp
@@ -240,7 +245,16 @@ private fun V4HeroBoleto(
 
                     V4ModoDeImagen.CARTEL, V4ModoDeImagen.TILE -> {
                         val lado = if (compacto) 64.dp else if (modo == V4ModoDeImagen.CARTEL) 92.dp else 88.dp
-                        Row(
+                        if (letraGrande) {
+                            // Con letra grande y sin foto (la foto ya pasó a banda), el ícono de la categoría va arriba y el texto debajo.
+                            Column(
+                                Modifier.fillMaxWidth().padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                V4IconoCategoria(categoria, tam = lado)
+                                V4TextosDelHero(p, momento, anchoTarjeta - 40.dp)
+                            }
+                        } else Row(
                             Modifier.fillMaxWidth().heightIn(min = altoMinimo).padding(start = 20.dp, top = if (compacto) 14.dp else 20.dp, end = 20.dp, bottom = if (compacto) 8.dp else 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
@@ -307,7 +321,8 @@ private fun V4HeroBoleto(
 
                 // Abajo: cuántos boletos y dónde, y «Abrir QR» (al lado antes del día; a todo lo ancho hoy y en curso).
                 Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = if (compacto) 2.dp else 8.dp, bottom = if (compacto) 12.dp else 18.dp)) {
-                    if (momento == V4Momento.ANTES) {
+                    // Con letra grande, «Abrir QR» baja a su propio renglón a todo lo ancho (al lado no cabría).
+                    if (momento == V4Momento.ANTES && !letraGrande) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.weight(1f)) { V4PieDelBoleto(p) }
                             V4Boton("Abrir QR", onAbrirQr, estilo = V4EstiloBoton.Champana, icono = V4Gl.QrCodeFill, anchoCompleto = false, alto = if (compacto) 48.dp else 52.dp)
@@ -476,44 +491,84 @@ private fun V4CuentaEnCeldas(cuenta: V4CuentaRegresiva, modifier: Modifier = Mod
 /** Mis boletos, Cómo llegar, Agregar al calendario y Transferir: un mosaico de 64 dp con su glifo y el nombre debajo. */
 @Composable
 private fun V4Accesos(accesos: List<V4Acceso>, onAcceso: (V4Acceso) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        accesos.forEach { a ->
-            val nombre = when (a) {
-                V4Acceso.MIS_BOLETOS -> "Mis boletos"
-                V4Acceso.COMO_LLEGAR -> "Cómo llegar"
-                V4Acceso.CALENDARIO -> "Agregar al calendario"
-                V4Acceso.TRANSFERIR -> "Transferir"
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(role = Role.Button, onClickLabel = nombre) { onAcceso(a) }
-                    .padding(horizontal = 2.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // Íconos 3D de módulo (claro y oscuro): el cuadro ocupa ~83 % del lienzo, así que el lienzo de 77 dp da un cuadro de 64 dp.
-                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                    V4IconoModulo(
-                        when (a) {
-                            V4Acceso.MIS_BOLETOS -> "boletos"
-                            V4Acceso.COMO_LLEGAR -> "como_llegar"
-                            V4Acceso.CALENDARIO -> "agregar_calendario"
-                            V4Acceso.TRANSFERIR -> "transferencias"
-                        },
-                        modifier = Modifier.requiredSize(77.dp),
-                        tam = 77.dp,
-                    )
+    // Letra normal: los cuatro en un renglón (glifo arriba, nombre debajo). Con letra grande (1,3×) pasan a 2×2 con el glifo a la
+    // izquierda del nombre, y con el tope de Android (1,6× o más) a una columna: los nombres no se parten ni se cortan (entrega 9a).
+    val escala = escalaDeLetra()
+    val columnas = when {
+        escala >= 1.6f -> 1
+        letraGrande() -> 2
+        else -> accesos.size.coerceAtLeast(1)
+    }
+    if (columnas == accesos.size.coerceAtLeast(1) && !letraGrande()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            accesos.forEach { a -> V4Mosaico(a, Modifier.weight(1f), alLado = false, onAcceso) }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            accesos.chunked(columnas).forEach { renglon ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    renglon.forEach { a -> V4Mosaico(a, Modifier.weight(1f), alLado = true, onAcceso) }
+                    repeat(columnas - renglon.size) { Spacer(Modifier.weight(1f)) }
                 }
-                Text(
-                    nombre,
-                    color = LocalV4.current.tx,
-                    style = V4Letra.LabelStrong,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
             }
+        }
+    }
+}
+
+/** Un acceso: el glifo 3D del módulo y su nombre, debajo (`alLado = false`) o a su derecha (letra grande). */
+@Composable
+private fun V4Mosaico(a: V4Acceso, modifier: Modifier, alLado: Boolean, onAcceso: (V4Acceso) -> Unit) {
+    val nombre = when (a) {
+        V4Acceso.MIS_BOLETOS -> "Mis boletos"
+        V4Acceso.COMO_LLEGAR -> "Cómo llegar"
+        V4Acceso.CALENDARIO -> "Agregar al calendario"
+        V4Acceso.TRANSFERIR -> "Transferir"
+    }
+    val clave = when (a) {
+        V4Acceso.MIS_BOLETOS -> "boletos"
+        V4Acceso.COMO_LLEGAR -> "como_llegar"
+        V4Acceso.CALENDARIO -> "agregar_calendario"
+        V4Acceso.TRANSFERIR -> "transferencias"
+    }
+    // Íconos 3D de módulo (claro y oscuro): el cuadro ocupa ~83 % del lienzo, así que un lienzo de 77 dp da un cuadro de 64 dp
+    // (y uno de 63 dp, de 52 dp, el de los mosaicos de letra grande).
+    val glifo: @Composable () -> Unit = {
+        val cuadro = if (alLado) 52.dp else 64.dp
+        val lienzo = if (alLado) 63.dp else 77.dp
+        Box(Modifier.size(cuadro), contentAlignment = Alignment.Center) {
+            V4IconoModulo(clave, modifier = Modifier.requiredSize(lienzo), tam = lienzo)
+        }
+    }
+    if (alLado) {
+        Row(
+            modifier
+                .heightIn(min = 64.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(role = Role.Button, onClickLabel = nombre) { onAcceso(a) }
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            glifo()
+            Text(nombre, color = LocalV4.current.tx, style = V4Letra.LabelStrong, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
+    } else {
+        Column(
+            modifier
+                .clip(RoundedCornerShape(18.dp))
+                .clickable(role = Role.Button, onClickLabel = nombre) { onAcceso(a) }
+                .padding(horizontal = 2.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            glifo()
+            Text(
+                nombre,
+                color = LocalV4.current.tx,
+                style = V4Letra.LabelStrong,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }

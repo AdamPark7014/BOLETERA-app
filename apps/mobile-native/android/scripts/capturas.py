@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from capturas_lib import Paso, Pantalla, TelefonoMuerto, adb, ahora, log, nz, sh  # noqa: E402
+from capturas_lib import PAQUETE, Paso, Pantalla, TelefonoMuerto, adb, ahora, log, nz, sh  # noqa: E402
 
 CLAVE = os.environ.get("BT_CLAVE", "")
 DOMINIO = os.environ.get("CI_SEED_DOMINIO", "ci.example.com")
@@ -252,6 +252,26 @@ def elegir_tema(p: Pantalla, nombre: str) -> bool:
 # ---------------------------------------------------------------------------------------------------------------------
 # Comprador
 # ---------------------------------------------------------------------------------------------------------------------
+def abrir_evento_por_busqueda(p: Pantalla, consulta: str, titulo: str) -> None:
+    """Abre la ficha de un evento desde Buscar (no todos salen en Inicio: «Concierto de Prueba» y «Clásico de prueba» no)."""
+    pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
+    campos = p.campos()
+    if campos:
+        p.escribir(campos[0], consulta)
+        p.tecla(66)
+    p.esperar([titulo], t=20, ymin=0.12)
+    p.ocultar_teclado()
+    p.volcar()
+    if not p.tocar_si_hay(titulo, ymin=0.12):
+        raise RuntimeError(f"no encontré «{titulo}» en la búsqueda")
+
+
+def abrir_enlace(p: Pantalla, url: str) -> None:
+    """Abre un enlace profundo en la app (`boletera://espera/<token>`), como si llegara de un aviso."""
+    sh(f"am start -a android.intent.action.VIEW -d {url} {PAQUETE}")
+    time.sleep(2)
+
+
 def comprador(p: Pantalla) -> None:
     rec = lambda: volver_al_inicio(p, "comprador")  # noqa: E731
     entrar(p, "comprador", entrada_capturas=True)
@@ -447,25 +467,54 @@ def comprador(p: Pantalla) -> None:
         p.captura("volver-a-la-ficha", ["Elegir lugares", "Elige tu lugar", "Elegir boletos", "Ver mapa y elegir", "Elige tu lugar en el mapa"], t=15)
         p.atras()
 
+    # Maquetas 83 a 85: un evento SIN mapa («Concierto de Prueba 2026»): las zonas en lista, la cantidad con «¿Dónde te sientas?» y el desglose.
     with Paso(p, "zona-general", rec):
         volver_al_inicio(p, "comprador")
-        pestana(p, "Inicio", HOME["comprador"], t=20)
-        n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
-        if n is None:
-            raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
-        p.tocar_nodo(n)
-        p.captura("ficha-sin-mapa", ["Elige tu zona", "Este evento no tiene mapa"], t=40, extra_espera=1.5)
+        abrir_evento_por_busqueda(p, "concierto", "Concierto de Prueba 2026")
+        p.captura("ficha-sin-mapa", ["Elige tu zona", "Elige una zona"], t=40, extra_espera=1.5)
         p.volcar()
-        fila = p.buscar("General", ymin=0.2, ymax=0.95)
+        fila = p.buscar("General", ymin=0.2, ymax=0.95) or p.buscar("VIP", ymin=0.2, ymax=0.95)
         if not fila:
             p.bajar(0.4)
             p.volcar()
-            fila = p.buscar("General", ymin=0.2, ymax=0.95)
+            fila = p.buscar("General", ymin=0.2, ymax=0.95) or p.buscar("VIP", ymin=0.2, ymax=0.95)
         if fila:
             p.tocar_nodo(fila[0])
-            p.captura("zona-general-cantidad", ["Tus boletos", "Agregar un boleto"], t=15)
+            time.sleep(1)
+            p.captura("zona-general-cantidad", ["Tus boletos", "¿Dónde te sientas?", "Cantidad"], t=15)
+            p.volcar()
+            if p.tocar_si_hay("Ver desglose"):
+                time.sleep(1)
+                p.captura("zona-general-desglose", ["Ocultar desglose", "Total"], t=10)
+            else:
+                p.omitir("zona-general-desglose", "no vi «Ver desglose»", p.pantallazo())
         else:
-            p.omitir("zona-general-cantidad", "no vi la fila «General»", p.pantallazo())
+            p.omitir("zona-general-cantidad", "no vi la fila «General» ni «VIP»", p.pantallazo())
+            p.omitir("zona-general-desglose", "no se eligió zona", p.pantallazo())
+        p.atras()
+
+    # Maquetas 86 y 87: un evento AGOTADO («Clásico de prueba»): «Agotado» con «Lista de espera» y, al tocarlo, «Te apuntamos a la lista de espera».
+    with Paso(p, "agotado", rec):
+        volver_al_inicio(p, "comprador")
+        abrir_evento_por_busqueda(p, "clásico", "Clásico de prueba")
+        p.captura("ficha-agotado", ["Agotado", "Lista de espera"], t=40, extra_espera=1.5)
+        p.volcar()
+        if p.tocar_si_hay("Lista de espera", exacto=True, ymin=0.2):
+            time.sleep(2)
+            p.captura("ficha-espera-apuntada", ["Te apuntamos a la lista de espera"], t=25)
+        else:
+            p.omitir("ficha-espera-apuntada", "no vi el botón «Lista de espera»", p.pantallazo())
+        p.atras()
+
+    # Maquetas 88 y 89: el aviso «Se liberó un lugar para ti» (liga sembrada, plazo de 4 h) y el turno vencido (liga sembrada ya vencida).
+    with Paso(p, "espera-aviso", rec):
+        abrir_enlace(p, "boletera://espera/ci-espera-prueba-0001")
+        p.captura("espera-aviso", ["Tiempo para comprar", "Comprar ahora"], t=45, extra_espera=1)
+        p.al_final()
+        p.captura("espera-aviso-abajo", ["Comprar ahora", "Ver cartelera"], t=10)
+        p.atras()
+        abrir_enlace(p, "boletera://espera/ci-espera-vencida-0002")
+        p.captura("espera-vencida", ["Tu tiempo terminó"], t=45, extra_espera=1)
         p.atras()
 
     with Paso(p, "boletos", rec):
