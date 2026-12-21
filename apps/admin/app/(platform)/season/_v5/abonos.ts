@@ -1,7 +1,7 @@
 // Lógica pura de Abonos (pases de temporada). Sin React ni `@/`: las conversiones de zona horaria entran como
 // funciones para poder probarlo con `node --test`. La regla de negocio vive en la API (`/season/org/:orgId`).
 import { cuenta, importe, pesos } from '../../_listas/dinero.ts';
-import { claveDiaMx, diaMes, diaMesAnio } from '../../_listas/fechas.ts';
+import { claveDiaMx, diaMes, diaMesAnio, sumarDias } from '../../_listas/fechas.ts';
 import { lista, numero, rec, texto } from '../../_listas/leer.ts';
 
 export const MONEDAS = [
@@ -288,11 +288,9 @@ export type Alta = {
   hasta: string;
 };
 
-/** `YYYY-MM-DD` de hoy más `dias`, en hora local. */
+/** `YYYY-MM-DD` de hoy más `dias`, contado en el calendario de la plataforma (México), no en el del navegador. */
 export function fechaEn(dias: number, hoy: Date = new Date()): string {
-  const f = new Date(hoy.getTime() + dias * 24 * 60 * 60 * 1000);
-  const dos = (n: number) => String(n).padStart(2, '0');
-  return `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}`;
+  return sumarDias(claveDiaMx(hoy) ?? '', dias);
 }
 
 export function altaVacia(hoy: Date = new Date()): Alta {
@@ -328,13 +326,18 @@ export function claveDe(nombre: string): string {
     .slice(0, 64);
 }
 
-export function cuerpoDeAlta(a: Alta, sufijo: string): Record<string, unknown> {
+/** `aIso` convierte «AAAA-MM-DDTHH:mm» de la zona de la plataforma al instante (el mismo que usa el guardado). */
+export function cuerpoDeAlta(
+  a: Alta,
+  sufijo: string,
+  aIso: (local: string) => string
+): Record<string, unknown> {
   return {
     name: a.nombre.trim(),
     slug: `${claveDe(a.nombre)}-${sufijo}`,
     seasonLabel: a.temporada.trim(),
     price: Number(a.precio),
-    startsAt: new Date(`${a.desde}T00:00:00`).toISOString(),
-    endsAt: new Date(`${a.hasta}T23:59:59`).toISOString(),
+    startsAt: aIso(`${a.desde}T00:00:00`),
+    endsAt: aIso(`${a.hasta}T23:59:59`),
   };
 }

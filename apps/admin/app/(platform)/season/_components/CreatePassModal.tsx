@@ -1,6 +1,13 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import {
+  PLATFORM_TIMEZONE,
+  addFieldDays,
+  dayKeyInZone,
+  parseLocalDateTime,
+  zonedTimeToUtc,
+} from '@boletera/shared';
 import { Button, Input, Modal } from '@boletera/ui';
 import { slugify } from '../_lib/passes';
 import styles from '../season.module.scss';
@@ -31,16 +38,20 @@ type FormState = {
   slugTouched: boolean;
 };
 
+/** Un abono es de la organización: sus días son los del calendario de la plataforma, no los del navegador. */
+const aInstante = (dia: string, hora: string): string =>
+  zonedTimeToUtc(parseLocalDateTime(`${dia}T${hora}`), PLATFORM_TIMEZONE).toISOString();
+
 function defaultForm(): FormState {
-  const today = new Date();
-  const end = new Date(today.getTime() + 365 * 24 * 60 * 60 * 1000);
+  const hoy = dayKeyInZone(new Date(), PLATFORM_TIMEZONE);
+  const anio = Number(hoy.slice(0, 4));
   return {
     name: '',
     slug: '',
-    seasonLabel: `${today.getFullYear()}-${today.getFullYear() + 1}`,
+    seasonLabel: `${anio}-${anio + 1}`,
     price: '4500',
-    startsAt: today.toISOString().slice(0, 10),
-    endsAt: end.toISOString().slice(0, 10),
+    startsAt: hoy,
+    endsAt: addFieldDays(`${hoy}T00:00`, 365).slice(0, 10),
     slugTouched: false,
   };
 }
@@ -76,7 +87,7 @@ export function CreatePassModal({ open, busy, onClose, onSubmit }: CreatePassMod
       return;
     }
 
-    if (new Date(form.endsAt) <= new Date(form.startsAt)) {
+    if (form.endsAt <= form.startsAt) {
       setLocalError('La fecha de fin debe ser posterior al inicio.');
       return;
     }
@@ -93,8 +104,8 @@ export function CreatePassModal({ open, busy, onClose, onSubmit }: CreatePassMod
         slug,
         seasonLabel: form.seasonLabel.trim(),
         price,
-        startsAt: new Date(`${form.startsAt}T00:00:00`).toISOString(),
-        endsAt: new Date(`${form.endsAt}T23:59:59`).toISOString(),
+        startsAt: aInstante(form.startsAt, '00:00:00'),
+        endsAt: aInstante(form.endsAt, '23:59:59'),
       });
       reset();
     } catch (error) {

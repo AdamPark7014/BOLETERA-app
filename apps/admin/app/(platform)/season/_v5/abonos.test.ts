@@ -118,7 +118,8 @@ test('la línea de cambios dice de qué a qué', () => {
 });
 
 test('el alta pide nombre, temporada, precio y una vigencia que termine después', () => {
-  const hoy = new Date(2026, 11, 21, 12);
+  // 21-dic 12:00 en México; el resultado no depende de la zona del navegador.
+  const hoy = new Date(Date.UTC(2026, 11, 21, 18));
   const a = altaVacia(hoy);
   assert.equal(a.desde, '2026-12-21');
   assert.equal(a.hasta, '2027-12-21');
@@ -139,9 +140,14 @@ test('el alta pide nombre, temporada, precio y una vigencia que termine después
   );
   const cuerpo = cuerpoDeAlta(
     { ...a, nombre: 'Abono Gala y Ballet', temporada: '2027', precio: '1890' },
-    'x1'
+    'x1',
+    (local) => `${local.length === 16 ? `${local}:00` : local}-06:00`
   );
   assert.equal(cuerpo.slug, 'abono-gala-y-ballet-x1');
   assert.equal(cuerpo.price, 1890);
+  assert.equal(cuerpo.startsAt, '2026-12-21T00:00:00-06:00');
+  assert.equal(cuerpo.endsAt, '2027-12-21T23:59:59-06:00');
+  // A las 23:30 de México ya es el día siguiente en UTC: la vigencia sigue empezando «hoy» de México.
+  assert.equal(altaVacia(new Date(Date.UTC(2026, 11, 22, 5, 30))).desde, '2026-12-21');
   assert.equal(claveDe('Año Ñandú'), 'ano-nandu');
 });

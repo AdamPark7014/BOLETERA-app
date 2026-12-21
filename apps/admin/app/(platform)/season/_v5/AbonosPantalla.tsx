@@ -524,7 +524,7 @@ function NuevoAbono({
     try {
       const creado = await adminApi<{ id?: string }>(`/season/org/${orgId}`, token, {
         method: 'POST',
-        body: JSON.stringify(cuerpoDeAlta(alta, Date.now().toString(36))),
+        body: JSON.stringify(cuerpoDeAlta(alta, Date.now().toString(36), aIso)),
       });
       setAlta(altaVacia());
       setIntentado(false);
