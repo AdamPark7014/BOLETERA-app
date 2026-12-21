@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -849,7 +850,12 @@ private fun ColumnScope.V4HojaConZona(
                 contentAlignment = Alignment.Center,
             ) { V4Icono(V4Gl.X, c.tx2, tam = 16.dp, descripcion = "Quitar la zona elegida") }
         }
-        if (grande) {
+        // Apilado (nombre y × arriba, precio debajo) con letra grande o si la hoja es angosta (tableta horizontal: ~300 dp): lado a lado,
+        // «Mezanine» se partía en «Mezanin / e».
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val apilado = grande || maxWidth < 320.dp
+        Column(Modifier.fillMaxWidth()) {
+        if (apilado) {
             // Letra grande: el nombre arriba con su ×, y el precio debajo a todo el ancho: ya no se parten «Platea» ni «disponibles».
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 bloqueNombre(Modifier.weight(1f))
@@ -863,6 +869,8 @@ private fun ColumnScope.V4HojaConZona(
                 bloquePrecio(Alignment.End)
                 botonCerrar()
             }
+        }
+        }
         }
 
         Spacer(Modifier.height(14.dp))

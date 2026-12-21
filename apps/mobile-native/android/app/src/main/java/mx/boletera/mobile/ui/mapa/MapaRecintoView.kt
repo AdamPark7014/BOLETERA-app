@@ -488,6 +488,8 @@ private fun ColumnScope.MapaLienzo(
     Box(
         (if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxWidth().weight(1f))
             .background(Color(estilo?.fondo ?: PaletaMapa.FONDO))
+            // Con una zona acercada el lienzo dibuja fuera de su caja: sin recorte pasaba por encima de la franja de controles de arriba.
+            .clipToBounds()
             .semantics {
                 contentDescription = textoDelMapa(mapa)
                 testTag = "mapa-recinto"
