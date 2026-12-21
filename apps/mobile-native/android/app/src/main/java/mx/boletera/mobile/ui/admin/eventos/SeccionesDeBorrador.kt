@@ -388,6 +388,12 @@ private fun ZonaAbierta(
     val forma = RoundedCornerShape(V4Dim.RLg)
     var precio by remember { mutableStateOf(if (zona.precio > 0) FormatoNumero.sinCerosDeMas(zona.precio) else "") }
     var cupo by remember { mutableStateOf(zona.cupo?.toString().orEmpty()) }
+    // El aviso va debajo del campo del que habla (el servidor y el borrador lo dicen con la palabra «precio» o «cupo»).
+    val delPrecio = error?.contains("precio", ignoreCase = true) == true
+    val delCupo = error?.contains("cupo", ignoreCase = true) == true && !delPrecio
+    val errorPrecio = error.takeIf { delPrecio }
+    val errorCupo = error.takeIf { delCupo }
+    val errorNombre = error.takeIf { !delPrecio && !delCupo }
     Column(
         Modifier
             .fillMaxWidth()
@@ -397,7 +403,7 @@ private fun ZonaAbierta(
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = V4Dim.Tap), verticalAlignment = Alignment.CenterVertically) {
             Text("Zona $posicion", color = c.tx2, style = V4Letra.LabelStrong, modifier = Modifier.weight(1f))
             if (puedeQuitar) {
                 Box(
@@ -414,7 +420,7 @@ private fun ZonaAbierta(
             valor = zona.nombre,
             onCambio = { onCambio(zona.copy(nombre = it)) },
             etiqueta = "Nombre (General, VIP, Palco…)",
-            error = error,
+            error = errorNombre,
             sobreHueco = true,
             teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         )
@@ -427,6 +433,7 @@ private fun ZonaAbierta(
                 },
                 etiqueta = "Precio (MXN)",
                 modifier = Modifier.weight(1f),
+                error = errorPrecio,
                 sobreHueco = true,
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
             )
@@ -439,6 +446,7 @@ private fun ZonaAbierta(
                 },
                 etiqueta = "Cupo",
                 modifier = Modifier.weight(1f),
+                error = errorCupo,
                 sobreHueco = true,
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             )
@@ -461,8 +469,8 @@ private fun EditorDeArtistas(b: BorradorDeEvento, onCambio: (BorradorDeEvento) -
         nuevoArtista = ""
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Artistas", color = c.tx2, style = V4Letra.LabelStrong)
         if (b.artistas.isNotEmpty()) {
+            Text("Artistas", color = c.tx2, style = V4Letra.LabelStrong)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 b.artistas.forEach { a -> V4FichaConQuitar(a, { onCambio(b.copy(artistas = b.artistas - a)) }) }
             }

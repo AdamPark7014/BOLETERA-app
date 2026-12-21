@@ -1,6 +1,7 @@
 package mx.boletera.mobile.ui.recintos
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,17 +43,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import mx.boletera.mobile.ui.LocalBt
-import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comprador.rememberDictado
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.Radio
-import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.tecladoVisible
 import mx.boletera.mobile.ui.comun.ventana
-import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraAdmin
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Oro
 
 /** Ejemplos de lo que se le puede pedir a la IA: coinciden con lo que sabe hacer el motor (nombres, filas, lugares, colores, zonas). */
 private val SUGERENCIAS = listOf(
@@ -97,7 +97,7 @@ internal fun EditorIA(vm: EditorVM, onAtras: () -> Unit) {
         Conversacion(vm, texto, onTexto = { texto = it.take(MAX_MENSAJE) }, onEnviar = ::enviar, onDictar = dictar, sinDictado = sinDictado, ocupado = ocupado, modifier = m)
     }
 
-    Column(Modifier.fillMaxSize().background(LocalPiel.current.fondo)) {
+    Column(Modifier.fillMaxSize().background(LocalV4.current.bg)) {
         V4BarraAdmin("Editar con IA", subtitulo = vm.nombre, onAtras = onAtras)
         if (v.dosPaneles || v.altoBajo) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -123,7 +123,7 @@ private fun Conversacion(
     ocupado: Boolean,
     modifier: Modifier,
 ) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val lista = rememberLazyListState()
     val propuesta = vm.propuesta
     val pensando = vm.pensando
@@ -142,14 +142,14 @@ private fun Conversacion(
                     Column(verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp)) {
                         Text(
                             "Dime qué quieres cambiar y lo preparo. Nada se toca hasta que tú lo apliques, y puedes deshacerlo.",
-                            style = Tipo.Cuerpo, color = piel.tintaSuave,
+                            style = V4Letra.Body, color = c.tx2,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                             SUGERENCIAS.forEach { s -> Sugerencia(s) { onTexto(s) } }
                         }
                         Text(
                             "La IA no toca las zonas protegidas ni las que tienen boletos vendidos; te dirá qué no pudo hacer.",
-                            style = Tipo.Secundario, color = piel.tintaSuave,
+                            style = V4Letra.Label, color = c.tx2,
                         )
                     }
                 }
@@ -166,28 +166,33 @@ private fun Conversacion(
 
 @Composable
 private fun Sugerencia(texto: String, onClick: () -> Unit) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
+    val forma = RoundedCornerShape(V4Dim.RMd)
     Box(
         Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(Radio.Chip))
-            .background(bt.surface3)
+            .clip(forma)
+            .background(c.card)
+            .border(1.dp, c.line2, forma)
             .clickable(onClickLabel = "Usar este ejemplo", onClick = onClick)
-            .padding(horizontal = Esp.M, vertical = Esp.S),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
-    ) { Text(texto, style = Tipo.Secundario, color = LocalPiel.current.tinta) }
+    ) { Text(texto, style = V4Letra.Label, color = c.tx) }
 }
 
 @Composable
 private fun Burbuja(m: MensajeChat) {
-    val piel = LocalPiel.current
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val fondo = when {
-        m.delUsuario -> piel.acento
-        m.error -> bt.dangerWash
-        else -> bt.surface3
+        m.delUsuario -> c.ink
+        m.error -> c.badBg
+        else -> c.card
     }
-    val tinta = if (m.delUsuario) piel.sobreAcento else piel.tinta
+    val tinta = when {
+        m.delUsuario -> c.onInk
+        m.error -> c.bad
+        else -> c.tx
+    }
     val quien = if (m.delUsuario) "Tú" else "Asistente"
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$quien: ${m.texto}" },
@@ -196,14 +201,15 @@ private fun Burbuja(m: MensajeChat) {
         Row(
             Modifier
                 .widthIn(max = 340.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(fondo)
-                .padding(horizontal = Esp.M, vertical = Esp.S + 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(Esp.S),
+                .then(if (m.delUsuario || m.error) Modifier else Modifier.border(1.dp, c.line, RoundedCornerShape(20.dp)))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            if (m.error) Icon(Ph.WarningCircle, null, tint = bt.danger, modifier = Modifier.size(20.dp).padding(top = 2.dp))
-            Text(m.texto, style = Tipo.Cuerpo, color = tinta)
+            if (m.error) Icon(Ph.WarningCircle, null, tint = c.bad, modifier = Modifier.size(20.dp).padding(top = 2.dp))
+            Text(m.texto, style = V4Letra.Body, color = tinta)
         }
     }
 }
@@ -211,48 +217,49 @@ private fun Burbuja(m: MensajeChat) {
 /** La caja para escribir: texto de hasta 4 renglones, micrófono (dictado del sistema) y enviar, los dos de 48 dp. */
 @Composable
 private fun Redactor(valor: String, onCambio: (String) -> Unit, onEnviar: () -> Unit, onDictar: () -> Unit, ocupado: Boolean) {
-    val piel = LocalPiel.current
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val puedeEnviar = valor.isNotBlank() && !ocupado
+    val forma = RoundedCornerShape(26.dp)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(top = Esp.S, bottom = Esp.M),
-        horizontalArrangement = Arrangement.spacedBy(Esp.S),
+        Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Box(
             Modifier
                 .weight(1f)
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(bt.surface3)
-                .padding(horizontal = Esp.M, vertical = 12.dp),
+                .heightIn(min = 52.dp)
+                .clip(forma)
+                .background(c.card)
+                .border(1.dp, c.line2, forma)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             BasicTextField(
                 value = valor,
                 onValueChange = onCambio,
-                textStyle = Tipo.Cuerpo.copy(color = piel.tinta),
-                cursorBrush = SolidColor(piel.acento),
+                textStyle = V4Letra.Body.copy(color = c.tx),
+                cursorBrush = SolidColor(if (c.oscuro) V4Oro.C300 else V4Oro.C600),
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { onEnviar() }),
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Escribe qué quieres cambiar en el mapa" },
                 decorationBox = { campo ->
-                    if (valor.isEmpty()) Text("Pídele un cambio al mapa", style = Tipo.Cuerpo, color = piel.tintaSuave)
+                    if (valor.isEmpty()) Text("Pídele un cambio al mapa", style = V4Letra.Body, color = c.tx3)
                     campo()
                 },
             )
         }
-        BotonIcono(Ph.Microphone, "Dictar con la voz", habilitado = !ocupado, onClick = onDictar)
+        BotonRedondoRec(Ph.Microphone, "Dictar con la voz", onDictar, habilitado = !ocupado, tam = 52.dp, plano = false)
         Box(
             Modifier
-                .size(48.dp)
+                .size(52.dp)
                 .alpha(if (puedeEnviar) 1f else 0.4f)
                 .clip(CircleShape)
-                .background(piel.acento)
+                .background(c.ink)
                 .clickable(enabled = puedeEnviar, onClickLabel = "Enviar", role = Role.Button, onClick = onEnviar)
                 .semantics { contentDescription = "Enviar" },
             contentAlignment = Alignment.Center,
-        ) { Icon(Ph.PaperPlaneTilt, null, tint = piel.sobreAcento, modifier = Modifier.size(22.dp)) }
+        ) { Icon(Ph.PaperPlaneTilt, null, tint = c.onInk, modifier = Modifier.size(22.dp)) }
     }
 }

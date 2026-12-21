@@ -32,17 +32,13 @@ import mx.boletera.mobile.data.PasoFlujo
 import mx.boletera.mobile.data.ReglasFlujo
 import mx.boletera.mobile.data.VersionMapa
 import mx.boletera.mobile.data.fechaDeVersion
-import mx.boletera.mobile.ui.LocalBt
-import mx.boletera.mobile.ui.LocalPiel
-import mx.boletera.mobile.ui.comun.BotonBT
-import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.seminegrita
-import mx.boletera.mobile.ui.comun.tnum
-import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraAdmin
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Oro
 
 private val ORDEN = listOf(EstadoMapa.BORRADOR, EstadoMapa.REVISION, EstadoMapa.PUBLICADO, EstadoMapa.ARCHIVO)
 
@@ -52,23 +48,23 @@ private val ORDEN = listOf(EstadoMapa.BORRADOR, EstadoMapa.REVISION, EstadoMapa.
  */
 @Composable
 internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val f = vm.flujo
     LaunchedEffect(Unit) { if (vm.flujo == null && vm.flujoFalla == null) vm.recargarFlujo() }
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    Column(Modifier.fillMaxSize().background(c.bg)) {
         V4BarraAdmin("Publicación", subtitulo = f?.let { ReglasFlujo.resumen(it) } ?: vm.nombre, onAtras = onAtras)
         if (f == null) {
             val falla = vm.flujoFalla
             if (falla != null) ErrorRec(falla, alReintentar = vm::recargarFlujo, alSalirDeSesion = onSesionVencida)
-            else CargandoRec("Revisando el estado del mapa…", modifier = Modifier.padding(top = Esp.XL))
+            else CargandoRec("Revisando el estado del mapa…", modifier = Modifier.padding(top = 32.dp))
             return@Column
         }
         val pasos = ReglasFlujo.pasos(f)
         val ocupado = vm.ocupado != null
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             LineaDeEstados(f.estado)
             TarjetaEstado(f)
@@ -80,13 +76,16 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
             Versiones(f, habilitado = !ocupado, onRestaurar = { vm.pendiente = Pendiente.Restaurar(it) })
         }
         if (pasos.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 pasos.forEachIndexed { i, paso ->
-                    BotonBT(
-                        ReglasFlujo.textoDelBoton(paso), { vm.pendiente = Pendiente.Paso(paso) },
-                        estilo = if (i == 0) EstiloBoton.Primario else EstiloBoton.Secundario,
-                        cargando = ocupado && i == 0, habilitado = !ocupado,
-                        peligro = paso == PasoFlujo.ARCHIVAR,
+                    BotonRec(
+                        if (ocupado && i == 0) "Un momento…" else ReglasFlujo.textoDelBoton(paso), { vm.pendiente = Pendiente.Paso(paso) },
+                        estilo = when {
+                            paso == PasoFlujo.ARCHIVAR -> V4EstiloBoton.Peligro
+                            i == 0 -> V4EstiloBoton.Primario
+                            else -> V4EstiloBoton.Secundario
+                        },
+                        habilitado = !ocupado,
                     )
                 }
             }
@@ -97,10 +96,10 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
 /** Los cuatro estados en fila; lo ya recorrido lleva palomita, el actual un punto lleno. No depende solo del color. */
 @Composable
 private fun LineaDeEstados(actual: EstadoMapa) {
-    val piel = LocalPiel.current
-    val bt = LocalBt.current
+    val c = LocalV4.current
+    val acento = if (c.oscuro) V4Oro.C300 else V4Oro.C500
     val indice = ORDEN.indexOf(actual)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         ORDEN.forEachIndexed { i, e ->
             val hecho = i < indice
             val vigente = i == indice
@@ -108,22 +107,22 @@ private fun LineaDeEstados(actual: EstadoMapa) {
             Column(
                 Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${e.etiqueta}, $estado" },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Esp.Mini + 2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(
                     Modifier
                         .size(28.dp)
                         .clip(CircleShape)
-                        .background(if (hecho || vigente) piel.acento else bt.surface3)
-                        .border(BorderStroke(2.dp, if (hecho || vigente) piel.acento else bt.controlLine), CircleShape),
+                        .background(if (hecho || vigente) acento else c.bg2)
+                        .border(BorderStroke(2.dp, if (hecho || vigente) acento else c.line2), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (hecho) Icon(Ph.Check, null, tint = piel.sobreAcento, modifier = Modifier.size(16.dp))
-                    else if (vigente) Box(Modifier.size(8.dp).clip(CircleShape).background(piel.sobreAcento))
+                    if (hecho) Icon(Ph.Check, null, tint = c.ink, modifier = Modifier.size(16.dp))
+                    else if (vigente) Box(Modifier.size(8.dp).clip(CircleShape).background(c.ink))
                 }
                 Text(
-                    e.etiqueta, style = Tipo.Etiqueta, textAlign = TextAlign.Center,
-                    color = if (vigente) piel.tinta else piel.tintaSuave,
+                    e.etiqueta, style = if (vigente) V4Letra.LabelStrong else V4Letra.Label, textAlign = TextAlign.Center,
+                    color = if (vigente) c.tx else c.tx2,
                 )
             }
         }
@@ -132,12 +131,12 @@ private fun LineaDeEstados(actual: EstadoMapa) {
 
 @Composable
 private fun TarjetaEstado(f: FlujoMapa) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     TarjetaRec {
-        Column(Modifier.padding(Esp.M), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChipEstado(f.estado, f.version)
-                if (f.ventasBloqueadas) Text("Ventas activas", style = Tipo.Secundario.seminegrita(), color = piel.aviso)
+                if (f.ventasBloqueadas) Text("Ventas activas", style = V4Letra.LabelStrong, color = c.warn)
             }
             val datos = listOfNotNull(
                 if (f.eventosVinculados > 0) (if (f.eventosVinculados == 1) "1 evento usa este mapa" else "${f.eventosVinculados} eventos usan este mapa") else null,
@@ -145,37 +144,37 @@ private fun TarjetaEstado(f: FlujoMapa) {
                 fechaDeVersion(f.publicado)?.let { "Publicado: $it" },
                 fechaDeVersion(f.enRevisionDesde)?.takeIf { f.estado == EstadoMapa.REVISION }?.let { "En revisión desde: $it" },
             )
-            datos.forEach { Text(it, style = Tipo.Secundario.tnum(), color = piel.tintaSuave) }
-            ReglasFlujo.explicacion(f)?.let { Text(it, style = Tipo.Cuerpo, color = piel.tinta) }
+            datos.forEach { Text(it, style = V4Letra.Label, color = c.tx2) }
+            ReglasFlujo.explicacion(f)?.let { Text(it, style = V4Letra.Body, color = c.tx) }
         }
     }
 }
 
 @Composable
 private fun Versiones(f: FlujoMapa, habilitado: Boolean, onRestaurar: (VersionMapa) -> Unit) {
-    val piel = LocalPiel.current
-    Text("Versiones anteriores", style = Tipo.Subtitulo, color = piel.tinta)
+    val c = LocalV4.current
+    Text("Versiones anteriores", style = V4Letra.Section, color = c.tx)
     if (f.versiones.isEmpty()) {
-        Text("Todavía no hay versiones. Se guarda una cada vez que publicas el mapa.", style = Tipo.Cuerpo, color = piel.tintaSuave)
+        Text("Todavía no hay versiones. Se guarda una cada vez que publicas el mapa.", style = V4Letra.Body, color = c.tx2)
         return
     }
     val puede = ReglasFlujo.puedeRestaurar(f)
     f.versiones.sortedByDescending { it.version }.forEach { v ->
         TarjetaRec {
-            Row(Modifier.padding(Esp.M), horizontalArrangement = Arrangement.spacedBy(Esp.M), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         listOfNotNull("Versión ${v.version}", v.estado?.etiqueta).joinToString(" · "),
-                        style = Tipo.Cuerpo.seminegrita(), color = piel.tinta,
+                        style = V4Letra.Strong, color = c.tx,
                     )
-                    fechaDeVersion(v.creada)?.let { Text(it, style = Tipo.Secundario.tnum(), color = piel.tintaSuave) }
-                    v.etiqueta?.let { Text(it, style = Tipo.Secundario, color = piel.tintaSuave) }
+                    fechaDeVersion(v.creada)?.let { Text(it, style = V4Letra.Label, color = c.tx2) }
+                    v.etiqueta?.let { Text(it, style = V4Letra.Label, color = c.tx2) }
                 }
-                if (puede) BotonBT("Restaurar", { onRestaurar(v) }, estilo = EstiloBoton.Secundario, habilitado = habilitado, anchoCompleto = false)
+                if (puede) BotonRec("Restaurar", { onRestaurar(v) }, estilo = V4EstiloBoton.Secundario, habilitado = habilitado, anchoCompleto = false, alto = 44.dp)
             }
         }
     }
     if (!puede) {
-        Text("No se puede restaurar una versión mientras haya boletos vendidos con este mapa.", style = Tipo.Secundario, color = piel.tintaSuave)
+        Text("No se puede restaurar una versión mientras haya boletos vendidos con este mapa.", style = V4Letra.Label, color = c.tx2)
     }
 }
