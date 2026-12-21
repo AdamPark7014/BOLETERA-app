@@ -1,10 +1,10 @@
 {
   "_nota": "Línea base del candado de colores sueltos (scripts/tokens/lint-movil.mjs): colores escritos a mano por archivo. SOLO puede bajar. Al migrar una pantalla a BtTokens, corre `pnpm lint:movil -- --sellar` para fijar el nuevo piso. No la edites a mano para subirla.",
   "totales": {
-    "kotlinColor": 171,
-    "kotlinHex": 15,
-    "swiftColor": 143,
-    "swiftHex": 144
+    "kotlinColor": 71,
+    "kotlinHex": 10,
+    "swiftColor": 139,
+    "swiftHex": 132
   },
   "archivos": {
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/admin/AdminApp.kt": {
@@ -22,19 +22,7 @@
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comprador/Cartelera.kt": {
       "kotlinColor": 12
     },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comprador/Componentes.kt": {
-      "kotlinColor": 7
-    },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comprador/InicioScreen.kt": {
-      "kotlinColor": 2
-    },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comprador/Piezas.kt": {
-      "kotlinColor": 2
-    },
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comun/Avatar.kt": {
-      "kotlinColor": 1
-    },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comun/BotonBT.kt": {
       "kotlinColor": 1
     },
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/comun/Google.kt": {
@@ -46,14 +34,8 @@
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/mapa/MapaPintura.kt": {
       "kotlinColor": 20
     },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/mapa/MapaRecintoView.kt": {
-      "kotlinColor": 2
-    },
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/mapa/MapaZonas.kt": {
-      "kotlinHex": 15
-    },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/PerfilEquipo.kt": {
-      "kotlinColor": 6
+      "kotlinHex": 10
     },
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/promotor/PromotorApp.kt": {
       "kotlinColor": 2
@@ -64,20 +46,8 @@
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/taquilla/MarcaBT.kt": {
       "kotlinColor": 3
     },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/taquilla/TaquillaApp.kt": {
-      "kotlinColor": 3
-    },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/Temas.kt": {
-      "kotlinColor": 55
-    },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/Theme.kt": {
-      "kotlinColor": 12
-    },
     "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/TicketScreen.kt": {
-      "kotlinColor": 12
-    },
-    "apps/mobile-native/android/app/src/main/java/mx/boletera/mobile/ui/WalletScreen.kt": {
-      "kotlinColor": 1
+      "kotlinColor": 3
     },
     "apps/mobile-native/ios/BlackTicket/App/BlackTicketApp.swift": {
       "swiftColor": 5
@@ -117,9 +87,6 @@
       "swiftColor": 2,
       "swiftHex": 2
     },
-    "apps/mobile-native/ios/BlackTicket/UI/Admin/AdminHoyView.swift": {
-      "swiftColor": 2
-    },
     "apps/mobile-native/ios/BlackTicket/UI/Admin/AdminVentasPorDiaView.swift": {
       "swiftColor": 3
     },
@@ -154,7 +121,7 @@
       "swiftColor": 2
     },
     "apps/mobile-native/ios/BlackTicket/UI/Comprador/Mapa/MapaPiezas.swift": {
-      "swiftColor": 15
+      "swiftColor": 13
     },
     "apps/mobile-native/ios/BlackTicket/UI/Comprador/Mapa/MapaPintura.swift": {
       "swiftColor": 29

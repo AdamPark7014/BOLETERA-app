@@ -125,6 +125,7 @@ import mx.boletera.mobile.data.ReglasZoom
 import mx.boletera.mobile.data.TonoVeredicto
 import mx.boletera.mobile.data.interpretarFotograma
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.BtVeredicto
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
@@ -302,7 +303,7 @@ internal fun EscanerScreen(
         val centro: @Composable BoxScope.() -> Unit = {
             Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (vm.validando) Pastilla("Validando…", Color.White, conPunto = true)
-                vm.avisoDeCamara?.let { Pastilla(it, Color(0xFFFFC857), conPunto = true, maxLineas = 3) }
+                vm.avisoDeCamara?.let { Pastilla(it, BtVeredicto.PideId.fondo, conPunto = true, maxLineas = 3) }
                 if (zoom > 1.05f) Pastilla("Zoom ${ReglasZoom.rotulo(zoom)}", Color.White)
             }
             Texto(
