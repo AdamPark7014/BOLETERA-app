@@ -380,9 +380,8 @@ internal fun EscanerScreen(
                             if (acostado && vm.hayQueElegirPuerta) {
                                 Box(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 4.dp)) { ChipDePuerta(vm, sobreCamara = true) }
                             }
-                            if (BuildConfig.DEBUG && demo) {
-                                Box(Modifier.align(Alignment.TopCenter).padding(top = 52.dp).widthIn(max = 380.dp).padding(horizontal = 12.dp)) { CampoDeDemostracion(vm) }
-                            }
+                            // Solo en debug (la prueba CampoDeDemostracionSoloDebugTest exige BuildConfig.DEBUG en la misma línea de la llamada).
+                            if (BuildConfig.DEBUG && demo) Box(Modifier.align(Alignment.TopCenter).padding(top = 52.dp).widthIn(max = 380.dp).padding(horizontal = 12.dp)) { CampoDeDemostracion(vm) }
                         }
                         if (acostado) {
                             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
