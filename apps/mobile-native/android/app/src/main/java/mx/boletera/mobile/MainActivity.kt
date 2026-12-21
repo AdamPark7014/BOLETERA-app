@@ -17,7 +17,7 @@ import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
-import mx.boletera.mobile.ui.comprador.GuardadosScreen
+import mx.boletera.mobile.ui.v4.V4GuardadosScreen
 import mx.boletera.mobile.ui.comprador.DatosYSeguridadScreen
 import mx.boletera.mobile.ui.comprador.MisComprasScreen
 import mx.boletera.mobile.ui.comprador.BloqueoDeBoletoScreen
@@ -903,7 +903,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val lista by vm.listaGuardados.collectAsState()
                 // Al abrir se pone al día con la cuenta (lo pendiente sale y llega lo guardado en otro teléfono).
                 LaunchedEffect(Unit) { vm.sincronizarGuardados() }
-                GuardadosScreen(
+                V4GuardadosScreen(
                     estado = lista,
                     ahora = ahora,
                     onVolver = { nav.popBackStack() },
