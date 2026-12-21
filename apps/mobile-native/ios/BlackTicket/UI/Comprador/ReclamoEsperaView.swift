@@ -312,7 +312,7 @@ struct ReclamoContenido: View {
                         .foregroundStyle(piel.tinta)
                         .lineLimit(4)
                         .accessibilityAddTraits(.isHeader)
-                    let cuando = Formato.fechaEvento(reclamo.inicioEvento)
+                    let cuando = Formato.fechaEvento(reclamo.inicioEvento, zona: Formato.zonaDelEvento(reclamo.zonaHorariaId))
                     if !cuando.isEmpty {
                         Text(cuando)
                             .font(apoyo)

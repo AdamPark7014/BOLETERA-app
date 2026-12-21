@@ -132,7 +132,7 @@ struct V4EsperaEncabezado: View {
     var body: some View {
         let c: V4Colores = piel.v4
         let cantidad: Int = EsperaComprador.cantidad(reclamo.cantidad)
-        let cuando: String = Formato.fechaEvento(reclamo.inicioEvento)
+        let cuando: String = Formato.fechaEvento(reclamo.inicioEvento, zona: Formato.zonaDelEvento(reclamo.zonaHorariaId))
         V4Tarjeta(relleno: V4Espacio.s3) {
             HStack(alignment: .top, spacing: V4Espacio.s3) {
                 CarteleraCartel(

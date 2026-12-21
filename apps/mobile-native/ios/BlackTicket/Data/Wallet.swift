@@ -91,8 +91,11 @@ struct WalletEvent: Hashable, Decodable {
     let cancellationReason: String?
     /// La fecha anterior, si el evento se reprogramó.
     let rescheduledFrom: String?
+    /// Zona horaria IANA del evento (`timezone`, o la de su recinto): la hora se lee en ella. `nil` si el API todavía no la manda
+    /// en la cartera: entonces la de México, como hasta ahora.
+    let timezone: String?
 
-    enum CodingKeys: String, CodingKey { case id, title, startsAt, venue, status, notice, cancellationReason, rescheduledFrom }
+    enum CodingKeys: String, CodingKey { case id, title, startsAt, venue, status, notice, cancellationReason, rescheduledFrom, timezone }
 
     /// El evento se canceló: el QR ya no sirve para entrar. Sale de `notice` y, en copias viejas, del estado.
     var cancelado: Bool {
@@ -102,7 +105,16 @@ struct WalletEvent: Hashable, Decodable {
     /// Cambió de fecha y sigue en pie: el boleto vale para la nueva.
     var reprogramado: Bool { !cancelado && notice?.uppercased() == "RESCHEDULED" }
 
-    private struct Recinto: Decodable { let name: String? }
+    private struct Recinto: Decodable {
+        let name: String?
+        let timezone: String?
+        enum CodingKeys: String, CodingKey { case name, timezone }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            name = c.texto(.name)
+            timezone = c.texto(.timezone)
+        }
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -112,7 +124,9 @@ struct WalletEvent: Hashable, Decodable {
         self.id = id
         self.title = titulo
         self.startsAt = c.texto(.startsAt)
-        self.venue = c.texto(.venue) ?? c.objeto(.venue, de: Recinto.self)?.name
+        let recinto: Recinto? = c.objeto(.venue, de: Recinto.self)
+        self.venue = c.texto(.venue) ?? recinto?.name
+        self.timezone = c.texto(.timezone) ?? recinto?.timezone
         self.status = c.texto(.status)
         self.notice = c.texto(.notice)
         self.cancellationReason = c.texto(.cancellationReason)

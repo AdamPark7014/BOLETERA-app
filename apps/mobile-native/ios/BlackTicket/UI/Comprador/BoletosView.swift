@@ -350,10 +350,10 @@ struct BoletosTarjetaEvento: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     IconoBT("calendar", tam: 22).foregroundStyle(BtAccion.marca)
-                    Text(Formato.fechaHora(cartera.event.startsAt))
+                    Text(Formato.fechaHoraDelEvento(cartera.event.startsAt, zonaId: cartera.event.timezone))
                         .font(Tipografia.cifra(TabletaRonda8.fecha(ancho: medidas.ancho), .regular))
                         .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(Adaptable.esLetraGrande(tamano) || amplio ? nil : 1)
+                        .lineLimit(Adaptable.esLetraGrande(tamano) || amplio ? nil : (Formato.notaDeZona(id: cartera.event.timezone) == nil ? 1 : 2))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let recinto = cartera.event.venue, !recinto.isEmpty {
@@ -371,7 +371,7 @@ struct BoletosTarjetaEvento: View {
                         Insignia(texto: "Cancelado", color: piel.peligro)
                     } else if cartera.event.reprogramado {
                         Insignia(texto: "Nueva fecha", color: piel.aviso)
-                    } else if !pasado, let dia = CompradorLogica.etiquetaDia(cartera.event.startsAt, ahora: Date()) {
+                    } else if !pasado, let dia = CompradorLogica.etiquetaDia(cartera.event.startsAt, ahora: Date(), zona: Formato.zonaDelEvento(cartera.event.timezone)) {
                         Insignia(texto: dia, color: BtAccion.marca)
                     }
                     Insignia(
@@ -398,7 +398,7 @@ struct BoletosTarjetaEvento: View {
     /// El cartel del evento (o su tinta si la cartelera no trae imagen) con la fecha en una franja oscura abajo: el texto
     /// blanco queda a más de 4.5:1 sobre cualquier foto. Mide más en un panel ancho (iPad), donde la tarjeta es más ancha.
     private var cartel: some View {
-        let fecha: (dia: String, mes: String)? = CompradorBoletosLogica.diaYMes(cartera.event.startsAt)
+        let fecha: (dia: String, mes: String)? = CompradorBoletosLogica.diaYMes(cartera.event.startsAt, zonaId: cartera.event.timezone)
         let medidasCartel: (ancho: CGFloat, alto: CGFloat) = BoletosCartelLogica.medidasCartel(anchoPanel: medidas.ancho)
         // Cada evento lleva su propia tinta, siempre la misma por título (no por id: el id cambia entre ambientes).
         let claveTinta: String = BoletosCartelLogica.claveDeTinta(titulo: cartera.event.title, id: cartera.event.id)

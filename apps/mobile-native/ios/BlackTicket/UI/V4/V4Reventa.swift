@@ -116,7 +116,7 @@ struct V4ReventaAnuncio: View {
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                             if Formato.fecha(anuncio.empiezaEn) != nil {
-                                linea(glifo: "calendar-dots", texto: Formato.fechaHora(anuncio.empiezaEn), c)
+                                linea(glifo: "calendar-dots", texto: Formato.fechaHoraDelEvento(anuncio.empiezaEn, zonaId: anuncio.zonaHorariaId), c)
                             }
                             if let lugar = anuncio.lugar, !lugar.isEmpty {
                                 linea(glifo: "map-pin", texto: lugar, c)
@@ -170,7 +170,9 @@ struct V4ReventaAnuncio: View {
             Text(texto)
                 .font(V4Rol.cuerpo.font)
                 .foregroundStyle(c.tx2)
-                .lineLimit(1)
+                // Dos renglones: «sáb 12 dic · 9:00 p. m. · hora de Cancún» no se corta con puntos suspensivos.
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -217,7 +219,7 @@ struct V4ReventaVendible: View {
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                         if Formato.fecha(vendible.empiezaEn) != nil {
-                            Text(Formato.fechaHora(vendible.empiezaEn))
+                            Text(Formato.fechaHoraDelEvento(vendible.empiezaEn, zonaId: vendible.zonaHorariaId))
                                 .font(V4Rol.cuerpo.font)
                                 .foregroundStyle(c.tx2)
                         }
@@ -290,7 +292,7 @@ struct V4ReventaVenta: View {
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                         if Formato.fecha(venta.empiezaEn) != nil {
-                            Text(Formato.fechaHora(venta.empiezaEn))
+                            Text(Formato.fechaHoraDelEvento(venta.empiezaEn, zonaId: venta.zonaHorariaId))
                                 .font(V4Rol.cuerpo.font)
                                 .foregroundStyle(c.tx2)
                         }

@@ -254,7 +254,7 @@ struct BotonAgregarAlCalendario: View {
             .joined(separator: " · ")
         let texto = ArchivoCalendario.contenido(
             titulo: apartado.evento.title, inicio: inicio, lugar: resumen.donde, notas: notas,
-            identificador: folio ?? apartado.evento.id
+            identificador: folio ?? apartado.evento.id, zona: Formato.zonaDelEvento(apartado.evento.timezone)
         )
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(ArchivoCalendario.nombreDeArchivo(apartado.evento.title))
         do {

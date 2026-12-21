@@ -282,8 +282,8 @@ struct V4EventoInfo: View {
     var body: some View {
         let c: V4Colores = piel.v4
         let ahora: Date = Date()
-        let fecha: String = V4EventoLogica.fechaLarga(evento.startsAt)
-        let hora: String = V4EventoLogica.lineaDeHora(evento.startsAt, ahora: ahora)
+        let fecha: String = V4EventoLogica.fechaLarga(evento.startsAt, zonaId: evento.timezone)
+        let hora: String = V4EventoLogica.lineaDeHora(evento.startsAt, ahora: ahora, zonaId: evento.timezone)
         V4Tarjeta(relleno: 0) {
             VStack(spacing: 0) {
                 filaDeFecha(fecha.isEmpty ? "Fecha por confirmar" : fecha, hora, c)
@@ -743,7 +743,8 @@ struct V4EventoBarraAccion: View {
         } else if CompraZonas.ventaAunNoAbre(evento) {
             AvisoDeVentaAccion(
                 eventId: evento.id,
-                cuando: CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: Date()) ?? "La venta abre el " + Formato.fechaHora(evento.salesStartAt)
+                cuando: CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: Date(), zona: Formato.zonaDelEvento(evento.timezone))
+                    ?? "La venta abre el " + Formato.fechaHoraDelEvento(evento.salesStartAt, zonaId: evento.timezone)
             )
         } else if let oferta = modelo.ofertaElegida {
             barraDeCompra(oferta, c)

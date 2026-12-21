@@ -390,7 +390,9 @@ struct V4BoletoTarjeta: View {
                         Text(datos.fecha)
                             .font(V4Rol.fuerte.font)
                             .foregroundStyle(Color.white)
-                            .lineLimit(1)
+                            // Dos renglones: con «· hora de Cancún» detrás la fecha no se corta con puntos suspensivos.
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if let recinto = datos.recinto, !recinto.isEmpty {
                         Text(recinto)

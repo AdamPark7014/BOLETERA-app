@@ -265,8 +265,8 @@ enum CompradorBoletosLogica {
     }
 
     /// Día y mes para el cartel de la tarjeta: «12» y «DIC». `nil` si el evento no trae fecha.
-    static func diaYMes(_ iso: String?) -> (dia: String, mes: String)? {
-        let partes = Formato.diaMes(iso).split(separator: " ")
+    static func diaYMes(_ iso: String?, zonaId: String? = nil) -> (dia: String, mes: String)? {
+        let partes = Formato.diaMes(iso, zona: Formato.zonaDelEvento(zonaId)).split(separator: " ")
         guard partes.count >= 2 else { return nil }
         return (String(partes[0]), String(partes[1]).uppercased())
     }
@@ -274,7 +274,9 @@ enum CompradorBoletosLogica {
     /// «sáb 12 dic · 9:00 p. m. · Foro Sol», saltando lo que falte.
     static func lineaFechaYRecinto(_ evento: WalletEvent) -> String {
         var partes: [String] = []
-        if Formato.fecha(evento.startsAt) != nil { partes.append(Formato.fechaHora(evento.startsAt)) }
+        if Formato.fecha(evento.startsAt) != nil {
+            partes.append(Formato.fechaHoraDelEvento(evento.startsAt, zonaId: evento.timezone))
+        }
         if let recinto = evento.venue, !recinto.isEmpty { partes.append(recinto) }
         return partes.joined(separator: " · ")
     }

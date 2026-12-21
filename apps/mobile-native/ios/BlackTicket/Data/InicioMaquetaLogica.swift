@@ -22,13 +22,15 @@ enum InicioMaquetaLogica {
     }
 
     static func subtitulo(_ evento: EventoCatalogo) -> String {
-        subtitulo(dia: CompradorLogica.diaLargo(evento.startsAt), recinto: evento.venueName)
+        subtitulo(dia: CompradorLogica.diaLargo(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone)), recinto: evento.venueName)
     }
 
     /// El sobretítulo dorado de la tarjeta principal: «HOY · 20:00», «MAÑANA · 20:00» o «SÁB 20 DIC · 20:00». Si la venta
     /// todavía no abre, «VENTA ABRE HOY 11:00» (lo que de verdad importa para comprar).
     static func sobretitulo(_ evento: EventoCatalogo, ahora: Date) -> String {
-        if let venta = CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: ahora) { return venta.uppercased() }
+        if let venta = CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: ahora, zona: Formato.zonaDelEvento(evento.timezone)) {
+            return venta.uppercased()
+        }
         if let urgencia = CompradorLogica.etiquetaUrgencia(evento, ahora: ahora) {
             // «Hoy 20:00» → «HOY · 20:00»: el punto medio separa el día de la hora, como en la fecha larga.
             for dia in ["Hoy ", "Mañana "] where urgencia.hasPrefix(dia) {
@@ -36,11 +38,11 @@ enum InicioMaquetaLogica {
                 return (dia.trimmingCharacters(in: .whitespaces) + " · " + hora).uppercased()
             }
         }
-        return CompradorLogica.diaYHora(evento.startsAt).uppercased()
+        return CompradorLogica.diaYHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone)).uppercased()
     }
 
     /// «Venta abre vie 19 · 11:00» para las filas de una preventa; `nil` si la venta ya abrió.
     static func avisoDeVenta(_ evento: EventoCatalogo, ahora: Date) -> String? {
-        CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: ahora)
+        CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: ahora, zona: Formato.zonaDelEvento(evento.timezone))
     }
 }

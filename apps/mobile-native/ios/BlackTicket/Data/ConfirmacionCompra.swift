@@ -47,7 +47,7 @@ struct ResumenDeConfirmacion: Equatable {
         }()
         return ResumenDeConfirmacion(
             evento: evento.title,
-            cuando: Formato.fechaHora(evento.startsAt),
+            cuando: Formato.fechaHoraDelEvento(evento.startsAt, zonaId: evento.timezone),
             donde: ubicacion,
             boletos: apartado.resumen,
             lugares: resumirLugares(apartado.etiquetasLugares),
@@ -90,7 +90,9 @@ enum ArchivoCalendario {
     /// Duración que se le pone al evento cuando el API no dice cuándo termina.
     static let duracionPorOmision: TimeInterval = 3 * 3600
 
-    /// El contenido (RFC 5545) de un evento de calendario. Las fechas van en UTC; los saltos de renglón son `\r\n`.
+    /// El contenido (RFC 5545) de un evento de calendario. Las fechas van en UTC (el instante exacto: el calendario del teléfono lo
+    /// pone en SU hora, sea cual sea la zona del recinto); los saltos de renglón son `\r\n`. Con la `zona` de un recinto que no es de la
+    /// Ciudad de México, la descripción dice además la hora en la que empieza allá: «Empieza a las 8:00 p. m. (hora de Cancún)».
     static func contenido(
         titulo: String,
         inicio: Date,
@@ -98,9 +100,11 @@ enum ArchivoCalendario {
         lugar: String? = nil,
         notas: String? = nil,
         identificador: String,
-        creado: Date = Date()
+        creado: Date = Date(),
+        zona: TimeZone? = nil
     ) -> String {
         let termina = fin ?? inicio.addingTimeInterval(duracionPorOmision)
+        let notas: String? = notasConHoraDelRecinto(notas, inicio: inicio, zona: zona)
         var lineas: [String] = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
@@ -124,6 +128,14 @@ enum ArchivoCalendario {
         lineas += ["BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", "DESCRIPTION:" + escapar(titulo), "END:VALARM"]
         lineas += ["END:VEVENT", "END:VCALENDAR"]
         return lineas.map(plegar).joined(separator: "\r\n") + "\r\n"
+    }
+
+    /// Las notas del calendario más la hora de reloj del recinto cuando éste no es de la Ciudad de México.
+    static func notasConHoraDelRecinto(_ notas: String?, inicio: Date, zona: TimeZone?) -> String? {
+        guard let zona, let nota = Formato.notaDeZona(zona) else { return notas }
+        let linea: String = "Empieza a las " + Formato.hora(inicio, zona: zona) + " (" + nota + ")"
+        let base: String = (notas ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return base.isEmpty ? linea : base + " · " + linea
     }
 
     /// El nombre del archivo: sin barras ni caracteres que el sistema de archivos no acepte, y con tope de largo.

@@ -363,7 +363,7 @@ struct V4TarjetaCartel: View {
     }
 
     private func fecha(_ c: V4Colores) -> some View {
-        Text(CompradorLogica.diaLargo(evento.startsAt))
+        Text(CompradorLogica.diaLargo(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone)))
             .font(V4Rol.etiqueta.font)
             .foregroundStyle(c.tx)
             .lineLimit(1)
@@ -374,7 +374,7 @@ struct V4TarjetaCartel: View {
                     .fill(.ultraThinMaterial)
                     .overlay(Capsule(style: .continuous).fill(c.glass))
             }
-            .opacity(CompradorLogica.diaLargo(evento.startsAt).isEmpty ? 0 : 1)
+            .opacity(CompradorLogica.diaLargo(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone)).isEmpty ? 0 : 1)
     }
 
     private var textos: some View {
@@ -878,7 +878,7 @@ struct V4InicioContenido: View {
             V4TarjetaDeEvento(
                 sobretitulo: "Destacado",
                 titulo: destacado.title,
-                fecha: V4InicioLogica.fechaDelEvento(destacado.startsAt),
+                fecha: V4InicioLogica.fechaDelEvento(destacado.startsAt, zonaId: destacado.timezone),
                 recinto: CompradorLogica.recintoCorto(destacado.venueName),
                 fuente: V4Imagen.fuente(destacado, variante: "poster", ancho: 112, escala: escala),
                 glifo: V4Imagen.glifo(destacado),

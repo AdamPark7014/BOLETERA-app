@@ -117,10 +117,10 @@ enum Formato {
         return f
     }
 
-    /// «12 dic».
-    static func diaMes(_ iso: String?) -> String {
+    /// «12 dic» (en hora de México, o en la `zona` que se pida: la del recinto de un evento).
+    static func diaMes(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "" }
-        return formateador("d MMM").string(from: d).replacingOccurrences(of: ".", with: "")
+        return formateador("d MMM", zona: z).string(from: d).replacingOccurrences(of: ".", with: "")
     }
 
     /// «sáb 12 dic · 9:00 p. m.» (en hora de México, o en la `zona` que se pida: la del recinto de un evento).
@@ -131,21 +131,21 @@ enum Formato {
         return "\(dia) · \(hora)"
     }
 
-    /// «sábado 12 de diciembre de 2026».
-    static func fechaLarga(_ iso: String?) -> String {
+    /// «sábado 12 de diciembre de 2026» (en hora de México, o en la `zona` del recinto de un evento).
+    static func fechaLarga(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "" }
-        return formateador("EEEE d MMMM yyyy").string(from: d)
+        return formateador("EEEE d MMMM yyyy", zona: z).string(from: d)
     }
 
-    /// «9:41 p. m.»
-    static func hora(_ d: Date) -> String {
-        formateador("h:mm a").string(from: d)
+    /// «9:41 p. m.» (en hora de México, o en la `zona` que se pida).
+    static func hora(_ d: Date, zona z: TimeZone? = nil) -> String {
+        formateador("h:mm a", zona: z).string(from: d)
     }
 
     /// «9:41 p. m.» a partir de un texto ISO.
-    static func hora(iso: String?) -> String {
+    static func hora(iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "" }
-        return hora(d)
+        return hora(d, zona: z)
     }
 
     /// Inicio del día de hoy en México, para pedir «ventas de hoy» al API.

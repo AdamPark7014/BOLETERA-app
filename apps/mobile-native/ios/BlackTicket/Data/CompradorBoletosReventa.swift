@@ -12,14 +12,17 @@ fileprivate struct EventoDeAnuncioMin: Decodable {
     let id: String?
     let title: String?
     let startsAt: String?
+    /// Zona horaria IANA del evento (`event.timezone`): la hora se lee en ella.
+    let timezone: String?
 
-    enum CodingKeys: String, CodingKey { case id, title, startsAt }
+    enum CodingKeys: String, CodingKey { case id, title, startsAt, timezone }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = c.texto(.id)
         title = c.texto(.title)
         startsAt = c.texto(.startsAt)
+        timezone = c.texto(.timezone)
     }
 }
 
@@ -68,6 +71,8 @@ struct ReventaAnuncio: Identifiable, Hashable {
     let empiezaEn: String?
     let lugar: String?
     let vendedorId: String?
+    /// Zona horaria IANA del evento: `empiezaEn` se lee en ella. `nil`: la de México.
+    var zonaHorariaId: String? = nil
 }
 
 extension ReventaAnuncio: Decodable {
@@ -98,7 +103,8 @@ extension ReventaAnuncio: Decodable {
             eventoId: evento?.id ?? boleto?.eventId,
             empiezaEn: evento?.startsAt,
             lugar: lugar,
-            vendedorId: c.texto(.sellerId)
+            vendedorId: c.texto(.sellerId),
+            zonaHorariaId: evento?.timezone
         )
     }
 }
@@ -213,6 +219,8 @@ struct ReventaMiVenta: Identifiable, Hashable {
     let estadoDeposito: String?
     let publicadoEn: String?
     let vendidoEn: String?
+    /// Zona horaria IANA del evento: `empiezaEn` se lee en ella. `nil`: la de México.
+    var zonaHorariaId: String? = nil
 
     var estaActiva: Bool { estado.uppercased() == "ACTIVE" }
 }
@@ -239,7 +247,8 @@ extension ReventaMiVenta: Decodable {
             neto: deposito?.amount,
             estadoDeposito: deposito?.status ?? c.texto(.payoutStatus),
             publicadoEn: c.texto(.listedAt),
-            vendidoEn: c.texto(.soldAt) ?? deposito?.soldAt
+            vendidoEn: c.texto(.soldAt) ?? deposito?.soldAt,
+            zonaHorariaId: evento?.timezone
         )
     }
 }

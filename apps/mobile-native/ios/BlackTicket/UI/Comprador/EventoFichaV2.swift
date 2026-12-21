@@ -20,7 +20,7 @@ struct EventoHeroeV2: View {
         var partes: [String] = []
         let categoria: String = CategoriaEvento.nombre(evento.category)
         if !categoria.isEmpty { partes.append(categoria) }
-        let cuando: String = CompradorLogica.diaYHora(evento.startsAt)
+        let cuando: String = CompradorLogica.diaYHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
         if !cuando.isEmpty { partes.append(cuando) }
         return partes.joined(separator: " · ").uppercased()
     }

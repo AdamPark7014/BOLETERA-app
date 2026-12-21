@@ -82,6 +82,8 @@ struct CompraReclamo: Decodable, Equatable {
     let eventoId: String?
     /// Cuándo empieza el evento (`event.startsAt`), para decir el día y la hora en el aviso.
     let inicioEvento: String?
+    /// Zona horaria IANA del evento (`event.timezone`): `inicioEvento` se lee en ella. `nil`: la de México.
+    let zonaHorariaId: String?
     /// Cuánto dura el turno de compra en segundos (`claimWindowSeconds`), para dibujar el reloj contra la ventana real. `nil` si el
     /// API no lo manda (versiones viejas): el reloj usa lo que quedaba al abrir la pantalla.
     let ventanaSegundos: Int?
@@ -96,8 +98,9 @@ struct CompraReclamo: Decodable, Equatable {
         let slug: String?
         let image: String?
         let startsAt: String?
+        let timezone: String?
 
-        enum CodingKeys: String, CodingKey { case id, title, slug, image, startsAt }
+        enum CodingKeys: String, CodingKey { case id, title, slug, image, startsAt, timezone }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -106,13 +109,14 @@ struct CompraReclamo: Decodable, Equatable {
             slug = c.texto(.slug)
             image = c.texto(.image)
             startsAt = c.texto(.startsAt)
+            timezone = c.texto(.timezone)
         }
     }
 
     init(
         tituloEvento: String, slugEvento: String?, imagenEvento: String?, cantidad: Int,
         precio: Double?, correoOculto: String?, venceEn: String?, ofertaId: String?, estado: String?,
-        eventoId: String? = nil, inicioEvento: String? = nil, ventanaSegundos: Int? = nil
+        eventoId: String? = nil, inicioEvento: String? = nil, ventanaSegundos: Int? = nil, zonaHorariaId: String? = nil
     ) {
         self.tituloEvento = tituloEvento
         self.slugEvento = slugEvento
@@ -125,6 +129,7 @@ struct CompraReclamo: Decodable, Equatable {
         self.estado = estado
         self.eventoId = eventoId
         self.inicioEvento = inicioEvento
+        self.zonaHorariaId = zonaHorariaId
         self.ventanaSegundos = ventanaSegundos
     }
 
@@ -145,7 +150,8 @@ struct CompraReclamo: Decodable, Equatable {
             estado: c.texto(.status),
             eventoId: c.texto(.eventId) ?? evento?.id,
             inicioEvento: evento?.startsAt,
-            ventanaSegundos: c.entero(.claimWindowSeconds).flatMap { (n: Int) -> Int? in n > 0 ? n : nil }
+            ventanaSegundos: c.entero(.claimWindowSeconds).flatMap { (n: Int) -> Int? in n > 0 ? n : nil },
+            zonaHorariaId: evento?.timezone
         )
     }
 }

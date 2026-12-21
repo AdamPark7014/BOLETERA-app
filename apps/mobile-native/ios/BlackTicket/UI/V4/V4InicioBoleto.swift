@@ -37,7 +37,8 @@ struct V4InicioBoleto: View {
         let funciones: [V4FuncionConBoleto] = V4InicioBoletoLogica.funciones(carteras: carteras, ahora: ahora)
         if let primera = funciones.first {
             let fichaPrimera: EventoCatalogo? = V4InicioLogica.evento(id: primera.eventoId, en: eventos)
-            let zona: TimeZone = V4InicioBoletoLogica.zona(fichaPrimera?.timezone)
+            let zonaDeLaCartera: String? = carteras.first(where: { (w: Wallet) -> Bool in w.event.id == primera.eventoId })?.event.timezone
+            let zona: TimeZone = V4InicioBoletoLogica.zona(fichaPrimera?.timezone ?? zonaDeLaCartera)
             if let seleccion = V4InicioBoletoLogica.seleccionar(funciones, intercambiado: intercambiado, zona: zona) {
                 bloque(seleccion, ahora: ahora)
             }
@@ -47,7 +48,8 @@ struct V4InicioBoleto: View {
     private func bloque(_ seleccion: V4SeleccionDeInicio, ahora: Date) -> some View {
         let f: V4FuncionConBoleto = seleccion.principal
         let ficha: EventoCatalogo? = V4InicioLogica.evento(id: f.eventoId, en: eventos)
-        let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone)
+        let zonaDeLaCartera: String? = carteras.first(where: { (w: Wallet) -> Bool in w.event.id == f.eventoId })?.event.timezone
+        let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone ?? zonaDeLaCartera)
         let cuenta: V4CuentaRegresiva? = f.inicio.map { (d: Date) -> V4CuentaRegresiva in V4CuentaRegresiva.calcular(inicio: d, ahora: ahora) }
         let dias: Int? = f.inicio.map { (d: Date) -> Int in V4InicioBoletoLogica.dias(inicio: d, ahora: ahora, zona: zona) }
         let esHoy: Bool = (dias ?? 1) <= 0

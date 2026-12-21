@@ -133,7 +133,8 @@ struct EventoBarraAccion: View {
             // Aún no se vende: en lugar de un botón apagado, «Avísame cuando abra la venta» (me/sale-alerts).
             AvisoDeVentaAccion(
                 eventId: evento.id,
-                cuando: CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: Date()) ?? "La venta abre el " + Formato.fechaHora(evento.salesStartAt)
+                cuando: CompradorLogica.etiquetaVenta(evento.salesStartAt, ahora: Date(), zona: Formato.zonaDelEvento(evento.timezone))
+                    ?? "La venta abre el " + Formato.fechaHoraDelEvento(evento.salesStartAt, zonaId: evento.timezone)
             )
         } else if let oferta = modelo.ofertaElegida {
             barraDeCompra(oferta)

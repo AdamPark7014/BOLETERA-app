@@ -27,7 +27,7 @@ struct CheckoutResumen: View {
                         .foregroundStyle(piel.tinta)
                         .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(Formato.fechaHora(modelo.apartado.evento.startsAt))
+                    Text(Formato.fechaHoraDelEvento(modelo.apartado.evento.startsAt, zonaId: modelo.apartado.evento.timezone))
                         .font(Tipografia.cifra(13, .regular))
                         .foregroundStyle(piel.tintaSuave)
                         .fixedSize(horizontal: false, vertical: true)

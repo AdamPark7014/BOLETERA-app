@@ -45,9 +45,9 @@ extension CompradorLogica {
 
     /// «Sáb 20 dic · 20:30 · Foro Central»: lo que dice la ficha en UNA línea bajo el cartel compacto. Las piezas vacías
     /// no dejan un «·» colgado. Sin fecha ni recinto devuelve `nil`.
-    static func lineaCuandoYDonde(inicio: String?, recinto: String?, ciudad: String? = nil) -> String? {
+    static func lineaCuandoYDonde(inicio: String?, recinto: String?, ciudad: String? = nil, zonaId: String? = nil) -> String? {
         var piezas: [String] = []
-        let cuando: String = diaYHora(inicio).trimmingCharacters(in: .whitespacesAndNewlines)
+        let cuando: String = diaYHora(inicio, zona: Formato.zonaDelEvento(zonaId)).trimmingCharacters(in: .whitespacesAndNewlines)
         if !cuando.isEmpty { piezas.append(cuando) }
         let lugar: String = (recintoCorto(recinto) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !lugar.isEmpty {

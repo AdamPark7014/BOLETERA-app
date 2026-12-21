@@ -40,6 +40,8 @@ struct Transferencia: Equatable, Identifiable {
     let evento: String?
     let inicio: String?
     let zona: String?
+    /// Zona horaria IANA del evento (`ticket.event.timezone`): la hora se lee en ella. `nil`: la de México.
+    var zonaHorariaId: String? = nil
 }
 
 struct Transferencias: Equatable {
@@ -84,7 +86,8 @@ enum TransferenciasListaParser {
             creadaEn: texto(o, "createdAt"),
             evento: texto(evento, "title"),
             inicio: texto(evento, "startsAt"),
-            zona: texto(boleto, "section")
+            zona: texto(boleto, "section"),
+            zonaHorariaId: texto(evento, "timezone")
         )
     }
 }

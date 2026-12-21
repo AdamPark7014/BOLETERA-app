@@ -19,6 +19,8 @@ struct Guardado: Equatable, Identifiable {
     let recinto: String?
     let ciudad: String?
     let guardadoEn: String?
+    /// Zona horaria IANA del evento (`event.timezone`): la hora se lee en ella. `nil`: la de México.
+    var zonaHorariaId: String? = nil
 
     var id: String { eventId }
     var cancelado: Bool { estado?.uppercased() == "CANCELLED" }
@@ -50,7 +52,8 @@ enum ReglasDeGuardados {
                 estado: texto(e, "status"),
                 recinto: texto(e, "venue"),
                 ciudad: texto(e, "city"),
-                guardadoEn: texto(item, "savedAt")
+                guardadoEn: texto(item, "savedAt"),
+                zonaHorariaId: texto(e, "timezone")
             )
         }
     }

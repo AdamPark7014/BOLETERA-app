@@ -94,7 +94,7 @@ struct CompraDetalleView: View {
 
     private func cabecera(_ compra: Compra, estado: EstadoDeCompra, ahora: Date) -> some View {
         let color: Color = estado.color(piel)
-        let inicio: String = compra.evento?.inicio.map { Formato.fechaHora($0) } ?? ""
+        let inicio: String = compra.evento?.inicio.map { Formato.fechaHoraDelEvento($0, zonaId: compra.evento?.zonaHorariaId) } ?? ""
         let cuando: String = [inicio, compra.evento?.recinto ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
         let titulo: String = compra.evento?.titulo ?? ""
         return VStack(alignment: .leading, spacing: Esp.s) {

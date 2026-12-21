@@ -214,8 +214,8 @@ struct CarteleraTarjeta: View {
 
     /// «Sáb 20 dic · 20:30»; si la fecha no se puede leer, lo que mande el API.
     private var fechaTexto: String {
-        let texto: String = CompradorLogica.diaYHora(evento.startsAt)
-        return texto.isEmpty ? Formato.fechaHora(evento.startsAt) : texto
+        let texto: String = CompradorLogica.diaYHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
+        return texto.isEmpty ? Formato.fechaHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone)) : texto
     }
 
     @ViewBuilder
@@ -249,7 +249,7 @@ struct CarteleraTarjetaCompacta: View {
 
     /// «SÁB 20 DIC» sacado de «Sáb 20 dic · 20:30».
     private var fechaCorta: String {
-        let completa: String = CompradorLogica.diaYHora(evento.startsAt)
+        let completa: String = CompradorLogica.diaYHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
         let dia: String = completa.components(separatedBy: " · ").first ?? completa
         return dia.uppercased()
     }
@@ -409,9 +409,10 @@ struct CarteleraDestacado: View {
 
     /// «SÁB 20 DIC · 20:30» (la fecha del evento) para la línea de oro; si hay una urgencia («Hoy 20:00») va esa.
     private var sobreTitulo: String {
-        let fecha: String = CompradorLogica.diaYHora(evento.startsAt).isEmpty
-            ? Formato.fechaHora(evento.startsAt)
-            : CompradorLogica.diaYHora(evento.startsAt)
+        let zona: TimeZone = Formato.zonaDelEvento(evento.timezone)
+        let fecha: String = CompradorLogica.diaYHora(evento.startsAt, zona: zona).isEmpty
+            ? Formato.fechaHora(evento.startsAt, zona: zona)
+            : CompradorLogica.diaYHora(evento.startsAt, zona: zona)
         return fecha.uppercased()
     }
 
@@ -563,8 +564,8 @@ struct CarteleraDestacado: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             Text(CompradorLogica.diaYHora(evento.startsAt).isEmpty
-                 ? Formato.fechaHora(evento.startsAt)
-                 : CompradorLogica.diaYHora(evento.startsAt))
+                 ? Formato.fechaHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
+                 : CompradorLogica.diaYHoraDelEvento(evento.startsAt, zonaId: evento.timezone))
                 .font(Tipografia.cifra(16, .semibold))
                 .foregroundStyle(piel.tinta)
                 .fixedSize(horizontal: false, vertical: true)

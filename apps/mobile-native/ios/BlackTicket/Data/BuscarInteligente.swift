@@ -133,8 +133,10 @@ struct HitBusqueda: Decodable, Equatable {
     let city: String?
     /// El API lo calcula; ausente se toma como «hay boletos».
     let available: Bool
+    /// Zona horaria IANA del evento (`timezone`): la hora se lee en ella. `nil`: la de México.
+    let timezone: String?
 
-    enum CodingKeys: String, CodingKey { case id, slug, title, startsAt, category, genre, image, minPrice, venue, available }
+    enum CodingKeys: String, CodingKey { case id, slug, title, startsAt, category, genre, image, minPrice, venue, available, timezone }
 
     private struct Recinto: Decodable {
         let name: String?
@@ -164,6 +166,7 @@ struct HitBusqueda: Decodable, Equatable {
         self.venueName = recinto?.name
         self.city = recinto?.city
         self.available = c.booleano(.available) ?? true
+        self.timezone = c.texto(.timezone)
     }
 
     /// El evento en el modelo de la cartelera. Si la cartelera ya lo trajo (`catalogo`, por id), se usa ESE: trae el
@@ -179,7 +182,7 @@ struct HitBusqueda: Decodable, Equatable {
             id: id, slug: slug, title: title, startsAt: startsAt, venueName: venueName, city: city, image: image,
             minPriceAllIn: 0, currency: "MXN", offers: available ? [zona] : [], venueAddress: nil, ageSummary: nil,
             eventMinAge: nil, supportWhatsapp: nil, boxOfficeHours: nil, artists: [], buyerTypes: [],
-            category: category, genre: genre, salesStartAt: nil, allowResale: true
+            category: category, genre: genre, salesStartAt: nil, allowResale: true, timezone: timezone
         )
     }
 }

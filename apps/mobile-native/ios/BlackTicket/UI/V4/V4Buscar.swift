@@ -386,7 +386,7 @@ struct V4TarjetaResultado: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                             .padding(.top, V4Espacio.s1)
-                        Text(CompradorLogica.diaYHora(evento.startsAt))
+                        Text(CompradorLogica.diaYHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone)))
                             .font(V4Rol.fuerte.font)
                             .foregroundStyle(c.tx)
                             .lineLimit(1)

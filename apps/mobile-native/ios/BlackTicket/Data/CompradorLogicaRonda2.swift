@@ -166,18 +166,20 @@ enum CompradorLogica {
     private static let cerrojo = NSLock()
     private static var formateadores: [String: DateFormatter] = [:]
 
-    private static func formatear(_ patron: String, _ fecha: Date) -> String {
+    /// En hora de México o, si se pide, en la `zona` del recinto del evento (la del teléfono nunca cuenta).
+    private static func formatear(_ patron: String, _ fecha: Date, zona z: TimeZone? = nil) -> String {
         cerrojo.lock()
         defer { cerrojo.unlock() }
         let f: DateFormatter
-        if let guardado = formateadores[patron] {
+        let clave: String = patron + "|" + (z?.identifier ?? "mx")
+        if let guardado = formateadores[clave] {
             f = guardado
         } else {
             f = DateFormatter()
             f.locale = Formato.idioma
-            f.timeZone = Formato.zona
+            f.timeZone = z ?? Formato.zona
             f.dateFormat = patron
-            formateadores[patron] = f
+            formateadores[clave] = f
         }
         return f.string(from: fecha).replacingOccurrences(of: ".", with: "")
     }
@@ -192,28 +194,36 @@ enum CompradorLogica {
         return t.isEmpty ? nil : t
     }
 
-    /// «Vie 19».
-    static func diaCorto(_ iso: String?) -> String {
+    /// «Vie 19» (en hora de México, o en la `zona` del recinto del evento).
+    static func diaCorto(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let fecha = Formato.fecha(iso) else { return "" }
-        return conMayuscula(formatear("EEE d", fecha))
+        return conMayuscula(formatear("EEE d", fecha, zona: z))
     }
 
     /// «Sáb 20 dic».
-    static func diaLargo(_ iso: String?) -> String {
+    static func diaLargo(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let fecha = Formato.fecha(iso) else { return "" }
-        return conMayuscula(formatear("EEE d MMM", fecha))
+        return conMayuscula(formatear("EEE d MMM", fecha, zona: z))
     }
 
     /// «20:30».
-    static func horaDe(_ iso: String?) -> String {
+    static func horaDe(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let fecha = Formato.fecha(iso) else { return "" }
-        return formatear("HH:mm", fecha)
+        return formatear("HH:mm", fecha, zona: z)
     }
 
     /// «Sáb 20 dic · 20:30».
-    static func diaYHora(_ iso: String?) -> String {
-        let dia = diaLargo(iso)
-        return dia.isEmpty ? "" : dia + " · " + horaDe(iso)
+    static func diaYHora(_ iso: String?, zona z: TimeZone? = nil) -> String {
+        let dia = diaLargo(iso, zona: z)
+        return dia.isEmpty ? "" : dia + " · " + horaDe(iso, zona: z)
+    }
+
+    /// «Sáb 20 dic · 20:30» en la hora del recinto del evento, con «· hora de Cancún» detrás si no es la de México.
+    static func diaYHoraDelEvento(_ iso: String?, zonaId: String?, conNota: Bool = true) -> String {
+        let z: TimeZone = Formato.zonaDelEvento(zonaId)
+        let texto: String = diaYHora(iso, zona: z)
+        guard conNota, !texto.isEmpty, let nota = Formato.notaDeZona(z) else { return texto }
+        return texto + " · " + nota
     }
 
     // MARK: Lugar
@@ -241,7 +251,7 @@ enum CompradorLogica {
     /// «Vie 19 · Arena CDMX».
     static func lineaTarjeta(_ evento: EventoCatalogo) -> String {
         var partes: [String] = []
-        let dia = diaCorto(evento.startsAt)
+        let dia = diaCorto(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
         if !dia.isEmpty { partes.append(dia) }
         if let lugar = CarteleraFechas.fechas(evento) ?? recintoCorto(evento.venueName) { partes.append(lugar) }
         return partes.joined(separator: " · ")
@@ -282,34 +292,36 @@ enum CompradorLogica {
     }
 
     /// «Venta abre hoy 11:00», «Venta abre mañana 11:00» o «Venta abre vie 19 · 11:00»; `nil` si ya abrió.
-    static func etiquetaVenta(_ ventaAbre: String?, ahora: Date) -> String? {
+    static func etiquetaVenta(_ ventaAbre: String?, ahora: Date, zona z: TimeZone? = nil) -> String? {
         guard let abre = Formato.fecha(ventaAbre), abre > ahora else { return nil }
-        let dias: Int = Formato.diaDelCalendarioMx(abre) - Formato.diaDelCalendarioMx(ahora)
-        let hora: String = formatear("HH:mm", abre)
+        let dias: Int = Formato.diaDelCalendarioMx(abre, zona: z) - Formato.diaDelCalendarioMx(ahora, zona: z)
+        let hora: String = formatear("HH:mm", abre, zona: z)
         switch dias {
         case 0: return "Venta abre hoy " + hora
         case 1: return "Venta abre mañana " + hora
-        default: return "Venta abre " + diaCorto(ventaAbre).lowercased() + " · " + hora
+        default: return "Venta abre " + diaCorto(ventaAbre, zona: z).lowercased() + " · " + hora
         }
     }
 
     /// Lo que apura al comprador: la venta que abre pronto, que ya se agotó, que es hoy, mañana o esta semana.
     /// `nil` cuando no hay nada que apurar (el evento está lejos).
     static func etiquetaUrgencia(_ evento: EventoCatalogo, ahora: Date) -> String? {
-        if let venta = etiquetaVenta(evento.salesStartAt, ahora: ahora) { return venta }
+        // Todo en la hora del recinto del evento: «Hoy 20:00» es hoy y a las 20:00 allá, no en el teléfono.
+        let zona: TimeZone = Formato.zonaDelEvento(evento.timezone)
+        if let venta = etiquetaVenta(evento.salesStartAt, ahora: ahora, zona: zona) { return venta }
         if CarteleraLogica.estaAgotado(evento) { return "Agotado" }
         guard let inicio = Formato.fecha(evento.startsAt) else { return nil }
         if CompradorBoletosLogica.eventoYaPaso(evento.startsAt, ahora: ahora) { return nil }
-        let dias: Int = Formato.diaDelCalendarioMx(inicio) - Formato.diaDelCalendarioMx(ahora)
-        if dias == 0 { return "Hoy " + horaDe(evento.startsAt) }
-        if dias == 1 { return "Mañana " + horaDe(evento.startsAt) }
+        let dias: Int = Formato.diaDelCalendarioMx(inicio, zona: zona) - Formato.diaDelCalendarioMx(ahora, zona: zona)
+        if dias == 0 { return "Hoy " + horaDe(evento.startsAt, zona: zona) }
+        if dias == 1 { return "Mañana " + horaDe(evento.startsAt, zona: zona) }
         if esDeEstaSemana(evento.startsAt, ahora: ahora) { return "Esta semana" }
         return nil
     }
 
     /// «Hoy» o «Mañana» para un evento que todavía no pasó (los boletos de esos días se enseñan primero).
-    static func etiquetaDia(_ inicio: String?, ahora: Date) -> String? {
-        guard let dias = Formato.diasDeCalendarioHasta(inicio, ahora: ahora) else { return nil }
+    static func etiquetaDia(_ inicio: String?, ahora: Date, zona z: TimeZone? = nil) -> String? {
+        guard let dias = Formato.diasDeCalendarioHasta(inicio, ahora: ahora, zona: z) else { return nil }
         if CompradorBoletosLogica.eventoYaPaso(inicio, ahora: ahora) { return nil }
         if dias == 0 { return "Hoy" }
         if dias == 1 { return "Mañana" }
@@ -408,8 +420,8 @@ enum CompradorLogica {
     // MARK: Buscar: filtros de fecha, precio y ciudad
 
     /// Domingo es 1 y sábado 7 en el calendario gregoriano.
-    private static func esFinDeSemanaMx(_ fecha: Date) -> Bool {
-        let dia: Int = Formato.calendarioMx.component(.weekday, from: fecha)
+    private static func esFinDeSemanaMx(_ fecha: Date, zona z: TimeZone? = nil) -> Bool {
+        let dia: Int = Formato.calendario(z).component(.weekday, from: fecha)
         return dia == 6 || dia == 7 || dia == 1
     }
 
@@ -417,13 +429,15 @@ enum CompradorLogica {
         eventos.filter { (e: EventoCatalogo) -> Bool in
             let inicio: Date? = Formato.fecha(e.startsAt)
             let yaPaso: Bool = CompradorBoletosLogica.eventoYaPaso(e.startsAt, ahora: ahora)
+            // «Hoy», «fin de semana» y «este mes» se cuentan con el calendario del recinto, el mismo que dice la tarjeta.
+            let zona: TimeZone = Formato.zonaDelEvento(e.timezone)
             var fechaOk = true
             switch filtros.fecha {
             case .cualquiera:
                 fechaOk = true
             case .hoy:
                 if let inicio {
-                    fechaOk = !yaPaso && Formato.fechaIsoDelDiaMx(inicio) == Formato.fechaIsoDelDiaMx(ahora)
+                    fechaOk = !yaPaso && Formato.fechaIsoDelDiaMx(inicio, zona: zona) == Formato.fechaIsoDelDiaMx(ahora, zona: zona)
                 } else {
                     fechaOk = false
                 }
@@ -431,14 +445,14 @@ enum CompradorLogica {
                 fechaOk = esDeEstaSemana(e.startsAt, ahora: ahora)
             case .finDeSemana:
                 if let inicio {
-                    fechaOk = esDeEstaSemana(e.startsAt, ahora: ahora) && esFinDeSemanaMx(inicio)
+                    fechaOk = esDeEstaSemana(e.startsAt, ahora: ahora) && esFinDeSemanaMx(inicio, zona: zona)
                 } else {
                     fechaOk = false
                 }
             case .mes:
                 if let inicio {
-                    let mesEvento: String = String(Formato.fechaIsoDelDiaMx(inicio).prefix(7))
-                    let mesHoy: String = String(Formato.fechaIsoDelDiaMx(ahora).prefix(7))
+                    let mesEvento: String = String(Formato.fechaIsoDelDiaMx(inicio, zona: zona).prefix(7))
+                    let mesHoy: String = String(Formato.fechaIsoDelDiaMx(ahora, zona: zona).prefix(7))
                     fechaOk = !yaPaso && mesEvento == mesHoy
                 } else {
                     fechaOk = false
@@ -661,12 +675,14 @@ enum CompradorLogica {
         return (proximos + anteriores).map { (i: Int) -> CompradorGrupoBoletos in grupos[i] }
     }
 
-    /// Boletos vigentes cuyo evento es hoy (día de México) y todavía no termina: el atajo de Inicio.
+    /// Boletos vigentes cuyo evento es hoy (día del recinto del evento; en México si el API no dice la zona) y todavía no
+    /// termina: el atajo de Inicio.
     static func boletosDeHoy(_ carteras: [Wallet], ahora: Date) -> [CompradorBoletoDeEvento] {
-        let hoy: String = Formato.fechaIsoDelDiaMx(ahora)
         var salida: [CompradorBoletoDeEvento] = []
         for grupo in agruparBoletos(carteras, ahora: ahora) where !grupo.pasado {
-            guard let inicio = Formato.fecha(grupo.evento.startsAt), Formato.fechaIsoDelDiaMx(inicio) == hoy else { continue }
+            let zona: TimeZone = Formato.zonaDelEvento(grupo.evento.timezone)
+            guard let inicio = Formato.fecha(grupo.evento.startsAt),
+                  Formato.fechaIsoDelDiaMx(inicio, zona: zona) == Formato.fechaIsoDelDiaMx(ahora, zona: zona) else { continue }
             salida.append(contentsOf: grupo.boletos.filter { (b: CompradorBoletoDeEvento) -> Bool in b.boleto.esUtilizable })
         }
         return salida

@@ -965,7 +965,7 @@ extension BoletoDetalleView {
         let ancho: CGFloat = max(280, medidas.ancho - 2 * V4Espacio.margen)
         let evento: WalletEvent = cartera.event
         let ficha: EventoCatalogo? = V4InicioLogica.evento(id: evento.id, en: modelo.catalogo)
-        let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone)
+        let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone ?? evento.timezone)
         let respaldo: String? = ficha?.image ?? modelo.imagen(de: evento)
         let modo: V4PortadaModo = V4InicioBoletoLogica.modoDePortada(artwork: ficha?.artwork, imagen: respaldo)
         let fuente: V4ArteFuente = fuenteDeLaPortadaV4(ficha, respaldo: respaldo, modo: modo)
@@ -1191,7 +1191,7 @@ extension BoletoDetalleView {
     private func tarjetaV4(_ boleto: WalletTicket, _ cartera: Wallet, ancho: CGFloat) -> some View {
         let evento: WalletEvent = cartera.event
         let ficha: EventoCatalogo? = V4InicioLogica.evento(id: evento.id, en: modelo.catalogo)
-        let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone)
+        let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone ?? evento.timezone)
         let respaldo: String? = ficha?.image ?? modelo.imagen(de: evento)
         let modo: V4PortadaModo = V4InicioBoletoLogica.modoDePortada(artwork: ficha?.artwork, imagen: respaldo)
         let fuente: V4ArteFuente = fuenteDeLaPortadaV4(ficha, respaldo: respaldo, modo: modo)

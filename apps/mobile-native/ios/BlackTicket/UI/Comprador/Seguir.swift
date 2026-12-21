@@ -282,7 +282,7 @@ struct SiguiendoView: View {
     }
 
     private func filaDeFecha(_ f: FechaDeSeguido) -> some View {
-        let cuando: String = [CompradorLogica.diaYHora(f.inicio), f.recinto ?? ""]
+        let cuando: String = [CompradorLogica.diaYHora(f.inicio, zona: Formato.zonaDelEvento(f.zonaHorariaId)), f.recinto ?? ""]
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
         return Button { abierto = f.slug } label: {

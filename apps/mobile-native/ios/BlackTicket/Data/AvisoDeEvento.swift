@@ -22,8 +22,8 @@ enum AvisoDeEventoLogica {
             return AvisoDeEvento(titulo: "Evento cancelado", detalle: partes.joined(separator: " "), cancelado: true)
         }
         if evento.reprogramado {
-            let ahora: String = CompradorLogica.diaYHora(evento.startsAt)
-            let antes: String = CompradorLogica.diaYHora(evento.rescheduledFrom)
+            let ahora: String = CompradorLogica.diaYHoraDelEvento(evento.startsAt, zonaId: evento.timezone)
+            let antes: String = CompradorLogica.diaYHoraDelEvento(evento.rescheduledFrom, zonaId: evento.timezone, conNota: false)
             let partes: [String] = [
                 ahora.isEmpty ? nil : conPunto("Ahora: " + ahora),
                 antes.isEmpty ? nil : conPunto("Antes: " + antes),
@@ -44,8 +44,8 @@ enum AvisoDeEventoLogica {
             return AvisoDeEvento(titulo: "Evento cancelado", detalle: partes.joined(separator: " "), cancelado: true)
         }
         if evento.reprogramado {
-            let ahora: String = CompradorLogica.diaYHora(evento.startsAt)
-            let antes: String = CompradorLogica.diaYHora(evento.rescheduledFrom)
+            let ahora: String = CompradorLogica.diaYHoraDelEvento(evento.startsAt, zonaId: evento.timezone)
+            let antes: String = CompradorLogica.diaYHoraDelEvento(evento.rescheduledFrom, zonaId: evento.timezone, conNota: false)
             let partes: [String] = [
                 ahora.isEmpty ? nil : conPunto("Ahora: " + ahora),
                 antes.isEmpty ? nil : conPunto("Antes: " + antes),

@@ -45,6 +45,8 @@ struct FechaDeSeguido: Identifiable, Equatable {
     let recinto: String?
     let ciudad: String?
     let porque: String?
+    /// Zona horaria IANA del evento (`timezone`): la hora se lee en ella. `nil`: la de México.
+    var zonaHorariaId: String? = nil
 }
 
 /// Un «Avísame cuando abra la venta» de la persona (`GET me/sale-alerts`).
@@ -115,7 +117,8 @@ enum ReglasDeSeguir {
             guard let o = crudo as? [String: Any], let id = texto(o["id"]), let titulo = texto(o["title"]) else { return nil }
             return FechaDeSeguido(
                 id: id, slug: texto(o["slug"]) ?? id, titulo: titulo, inicio: texto(o["startsAt"]),
-                recinto: texto(o["venue"]), ciudad: texto(o["city"]), porque: texto(o["because"])
+                recinto: texto(o["venue"]), ciudad: texto(o["city"]), porque: texto(o["because"]),
+                zonaHorariaId: texto(o["timezone"])
             )
         }
     }

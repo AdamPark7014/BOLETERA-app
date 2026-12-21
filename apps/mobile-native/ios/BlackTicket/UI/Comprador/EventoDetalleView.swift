@@ -974,7 +974,7 @@ struct EventoEncabezadoCompacto: View {
     let evento: EventoCatalogo
 
     private var linea: String? {
-        CompradorLogica.lineaCuandoYDonde(inicio: evento.startsAt, recinto: evento.venueName, ciudad: evento.city)
+        CompradorLogica.lineaCuandoYDonde(inicio: evento.startsAt, recinto: evento.venueName, ciudad: evento.city, zonaId: evento.timezone)
     }
 
     var body: some View {
@@ -1133,17 +1133,18 @@ struct EventoDatos: View {
     private var hayResto: Bool {
         let horario: Bool = !(evento.boxOfficeHours ?? "").isEmpty
         let edad: Bool = !(evento.ageSummary ?? "").isEmpty
-        let wa: Bool = CompraEnlaces.urlWhatsapp(numero: evento.supportWhatsapp, titulo: evento.title, inicio: evento.startsAt) != nil
+        let wa: Bool = CompraEnlaces.urlWhatsapp(numero: evento.supportWhatsapp, titulo: evento.title, inicio: evento.startsAt, zonaId: evento.timezone) != nil
         return horario || edad || wa
     }
 
     private var fecha: String {
-        let larga = CompraTextos.primeraMayuscula(Formato.fechaLarga(evento.startsAt))
+        let larga = CompraTextos.primeraMayuscula(Formato.fechaLarga(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone)))
         return larga.isEmpty ? "Fecha por confirmar" : larga
     }
 
     private var hora: String? {
-        let texto = Formato.hora(iso: evento.startsAt)
+        // La hora del recinto, con «· hora de Cancún» detrás si no es la de la Ciudad de México.
+        let texto = Formato.horaDelEvento(evento.startsAt, zonaId: evento.timezone, conNota: true)
         return texto.isEmpty ? nil : texto
     }
 
@@ -1212,7 +1213,7 @@ struct EventoDatos: View {
 
     @ViewBuilder
     private var whatsapp: some View {
-        if let url = CompraEnlaces.urlWhatsapp(numero: evento.supportWhatsapp, titulo: evento.title, inicio: evento.startsAt) {
+        if let url = CompraEnlaces.urlWhatsapp(numero: evento.supportWhatsapp, titulo: evento.title, inicio: evento.startsAt, zonaId: evento.timezone) {
             Link(destination: url) {
                 EventoInfoFila(
                     icono: "message.fill",

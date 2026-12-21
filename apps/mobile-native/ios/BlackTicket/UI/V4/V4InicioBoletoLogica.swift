@@ -259,17 +259,19 @@ enum V4InicioBoletoLogica {
         return "Tu próximo evento"
     }
 
-    /// «sáb 27 feb · 21:00» en la zona del recinto, en minúsculas como en el diseño.
+    /// «sáb 27 feb · 21:00» en la zona del recinto, en minúsculas como en el diseño. Si el recinto no es de la Ciudad de México, detrás
+    /// va «· hora de Cancún».
     static func fechaYHora(_ inicio: Date?, zona: TimeZone) -> String {
         guard let inicio else { return "" }
-        return V4InicioLogica.formatear("EEE d MMM", inicio, zona: zona).lowercased()
+        let base: String = V4InicioLogica.formatear("EEE d MMM", inicio, zona: zona).lowercased()
             + " · " + V4InicioLogica.formatear("HH:mm", inicio, zona: zona)
+        guard let nota = Formato.notaDeZona(zona) else { return base }
+        return base + " · " + nota
     }
 
     /// Un recinto de la zona horaria que el API dice; sin ella (o con una que no existe), la de la Ciudad de México.
     static func zona(_ id: String?) -> TimeZone {
-        if let limpio = id?.trimmingCharacters(in: .whitespaces), !limpio.isEmpty, let z = TimeZone(identifier: limpio) { return z }
-        return Formato.calendarioMx.timeZone
+        Formato.zonaDelEvento(id)
     }
 
     // MARK: Accesos

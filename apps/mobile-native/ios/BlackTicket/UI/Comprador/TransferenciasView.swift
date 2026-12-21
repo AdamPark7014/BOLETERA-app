@@ -306,7 +306,9 @@ private struct FilaDeTransferencia: View {
 
     private var detalle: String {
         var partes: [String] = []
-        if transferencia.inicio != nil { partes.append(Formato.fechaHora(transferencia.inicio)) }
+        if transferencia.inicio != nil {
+            partes.append(Formato.fechaHoraDelEvento(transferencia.inicio, zonaId: transferencia.zonaHorariaId))
+        }
         if let zona = transferencia.zona, !zona.isEmpty { partes.append(zona) }
         return partes.joined(separator: " · ")
     }

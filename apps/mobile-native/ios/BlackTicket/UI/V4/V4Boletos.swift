@@ -19,8 +19,8 @@ enum V4BoletosLogica {
     static let maximoDeDias = 60
 
     /// «Hoy», «Mañana», «En 7 días»; `nil` si el evento ya pasó, no trae fecha o falta mucho.
-    static func etiquetaDeDias(_ inicio: String?, ahora: Date) -> String? {
-        guard let dias = Formato.diasDeCalendarioHasta(inicio, ahora: ahora) else { return nil }
+    static func etiquetaDeDias(_ inicio: String?, ahora: Date, zonaId: String? = nil) -> String? {
+        guard let dias = Formato.diasDeCalendarioHasta(inicio, ahora: ahora, zona: Formato.zonaDelEvento(zonaId)) else { return nil }
         if CompradorBoletosLogica.eventoYaPaso(inicio, ahora: ahora) { return nil }
         if dias < 0 || dias > maximoDeDias { return nil }
         if dias == 0 { return "Hoy" }
@@ -33,14 +33,16 @@ enum V4BoletosLogica {
         if evento.cancelado { return V4ChipDeEvento(texto: "Cancelado", tono: .malo) }
         if evento.reprogramado { return V4ChipDeEvento(texto: "Nueva fecha", tono: .aviso) }
         if pasado { return nil }
-        guard let texto = etiquetaDeDias(evento.startsAt, ahora: ahora) else { return nil }
+        guard let texto = etiquetaDeDias(evento.startsAt, ahora: ahora, zonaId: evento.timezone) else { return nil }
         return V4ChipDeEvento(texto: texto, tono: .dias)
     }
 
     /// Lo que lee VoiceOver de una tarjeta: título, cuándo, dónde, el chip y cuántos boletos.
     static func etiquetaAccesible(_ cartera: Wallet, chip: V4ChipDeEvento?) -> String {
         var partes: [String] = [cartera.event.title]
-        if Formato.fecha(cartera.event.startsAt) != nil { partes.append(Formato.fechaHora(cartera.event.startsAt)) }
+        if Formato.fecha(cartera.event.startsAt) != nil {
+            partes.append(Formato.fechaHoraDelEvento(cartera.event.startsAt, zonaId: cartera.event.timezone))
+        }
         if let recinto = cartera.event.venue, !recinto.isEmpty { partes.append(recinto) }
         if let chip { partes.append(chip.texto) }
         partes.append(CompradorBoletosLogica.resumenCantidad(cartera))
@@ -135,10 +137,11 @@ struct V4TarjetaBoletos: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if Formato.fecha(cartera.event.startsAt) != nil {
-                    Text(Formato.fechaHora(cartera.event.startsAt))
+                    // En la hora del recinto; con «hora de Cancún» detrás cabe en dos renglones, no se corta.
+                    Text(Formato.fechaHoraDelEvento(cartera.event.startsAt, zonaId: cartera.event.timezone))
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
-                        .lineLimit(letraGrande ? nil : 1)
+                        .lineLimit(letraGrande ? nil : (Formato.notaDeZona(id: cartera.event.timezone) == nil ? 1 : 2))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let recinto = cartera.event.venue, !recinto.isEmpty {
@@ -221,7 +224,7 @@ struct V4TarjetaBoletos: View {
 
     /// El cartel con el día y el mes en una franja negra abajo (gris en los pasados): el texto claro queda a más de 4.5:1 sobre cualquier foto.
     private func cartel(_ c: V4Colores) -> some View {
-        let fecha: (dia: String, mes: String)? = CompradorBoletosLogica.diaYMes(cartera.event.startsAt)
+        let fecha: (dia: String, mes: String)? = CompradorBoletosLogica.diaYMes(cartera.event.startsAt, zonaId: cartera.event.timezone)
         return V4Arte(url: Configuracion.urlImagen(imagen), glifo: "ticket")
             .frame(width: 82, height: 108)
             .overlay(alignment: .bottom) { franja(fecha) }

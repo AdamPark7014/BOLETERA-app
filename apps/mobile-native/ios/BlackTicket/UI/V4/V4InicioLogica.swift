@@ -62,7 +62,7 @@ enum V4InicioLogica {
                 recinto: CompradorLogica.recintoCorto(grupo.evento.venue),
                 boletos: vigentes.count,
                 ubicacion: ubicacion(vigentes),
-                dias: Formato.diasDeCalendarioHasta(grupo.evento.startsAt, ahora: ahora))
+                dias: Formato.diasDeCalendarioHasta(grupo.evento.startsAt, ahora: ahora, zona: Formato.zonaDelEvento(grupo.evento.timezone)))
         }
         return nil
     }
@@ -130,8 +130,8 @@ enum V4InicioLogica {
     }
 
     /// «sáb 27 feb · 21:00», en minúsculas como en el diseño.
-    static func fechaDelEvento(_ inicio: String?) -> String {
-        let texto: String = CompradorLogica.diaYHora(inicio)
+    static func fechaDelEvento(_ inicio: String?, zonaId: String? = nil) -> String {
+        let texto: String = CompradorLogica.diaYHora(inicio, zona: Formato.zonaDelEvento(zonaId))
         return texto.lowercased()
     }
 

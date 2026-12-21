@@ -41,6 +41,14 @@ extension Formato {
         return c
     }
 
+    /// Calendario gregoriano en la zona que se pida (la del recinto de un evento); sin zona, el de la Ciudad de México.
+    static func calendario(_ z: TimeZone?) -> Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = z ?? zona
+        c.locale = idioma
+        return c
+    }
+
     /// Las 00:00 en la Ciudad de México de hace `diasAtras` días (0 = hoy).
     static func inicioDelDiaMx(_ ahora: Date, diasAtras: Int = 0) -> Date {
         let c = calendarioMx
@@ -53,27 +61,29 @@ extension Formato {
         calendarioMx.date(byAdding: .day, value: -diasAtras, to: ahora) ?? ahora
     }
 
-    /// Número de día del calendario de México: dos instantes del mismo día dan el mismo número.
-    static func diaDelCalendarioMx(_ d: Date) -> Int {
-        Int(((d.timeIntervalSince1970 + Double(zona.secondsFromGMT(for: d))) / 86_400).rounded(.down))
+    /// Número de día del calendario de México (o de la `zona` que se pida, la del recinto): dos instantes del mismo día dan el
+    /// mismo número.
+    static func diaDelCalendarioMx(_ d: Date, zona z: TimeZone? = nil) -> Int {
+        let tz: TimeZone = z ?? zona
+        return Int(((d.timeIntervalSince1970 + Double(tz.secondsFromGMT(for: d))) / 86_400).rounded(.down))
     }
 
-    /// «2026-12-12»: el día en la Ciudad de México (no el de UTC).
-    static func fechaIsoDelDiaMx(_ d: Date) -> String {
-        let c = calendarioMx.dateComponents([.year, .month, .day], from: d)
+    /// «2026-12-12»: el día en la Ciudad de México o en la `zona` que se pida (no el de UTC).
+    static func fechaIsoDelDiaMx(_ d: Date, zona z: TimeZone? = nil) -> String {
+        let c = calendario(z).dateComponents([.year, .month, .day], from: d)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    /// Hora (0 a 23) en la Ciudad de México.
-    static func horaDelDiaMx(_ d: Date) -> Int {
-        calendarioMx.component(.hour, from: d)
+    /// Hora (0 a 23) en la Ciudad de México o en la `zona` que se pida.
+    static func horaDelDiaMx(_ d: Date, zona z: TimeZone? = nil) -> Int {
+        calendario(z).component(.hour, from: d)
     }
 
-    /// Días de calendario de México entre `ahora` y el inicio del evento (0 = hoy, 1 = mañana). Se restan fechas,
-    /// no bloques de 24 h: un evento de hoy a las 20:00 es «hoy» desde las 00:01.
-    static func diasDeCalendarioHasta(_ iso: String?, ahora: Date) -> Int? {
+    /// Días de calendario de México (o de la `zona` del recinto) entre `ahora` y el inicio del evento (0 = hoy, 1 = mañana).
+    /// Se restan fechas, no bloques de 24 h: un evento de hoy a las 20:00 es «hoy» desde las 00:01.
+    static func diasDeCalendarioHasta(_ iso: String?, ahora: Date, zona z: TimeZone? = nil) -> Int? {
         guard let d = fecha(iso) else { return nil }
-        return diaDelCalendarioMx(d) - diaDelCalendarioMx(ahora)
+        return diaDelCalendarioMx(d, zona: z) - diaDelCalendarioMx(ahora, zona: z)
     }
 
     /// «hoy», «mañana» o «en 3 días» a partir de días de calendario ya contados.
@@ -115,17 +125,17 @@ extension Formato {
     /// «14:32» en hora de México.
     static func horaMx(_ d: Date) -> String { fmt("HH:mm").string(from: d) }
 
-    /// «sáb 14 dic · 20:00» en hora de México; vacío si no hay fecha.
-    static func fechaEvento(_ iso: String?) -> String {
+    /// «sáb 14 dic · 20:00» en hora de México (o en la `zona` del recinto del evento); vacío si no hay fecha.
+    static func fechaEvento(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "" }
-        return sinPuntos(fmt("EEE d MMM '·' HH:mm").string(from: d))
+        return sinPuntos(fmt("EEE d MMM '·' HH:mm", zona: z).string(from: d))
     }
 
-    /// Día y mes por separado para el cuadrito de fecha: «14» y «DIC».
-    static func diaYMes(_ iso: String?) -> (dia: String, mes: String)? {
+    /// Día y mes por separado para el cuadrito de fecha: «14» y «DIC» (en México o en la `zona` del recinto).
+    static func diaYMes(_ iso: String?, zona z: TimeZone? = nil) -> (dia: String, mes: String)? {
         guard let d = fecha(iso) else { return nil }
-        let dia = fmt("d").string(from: d)
-        let mes = sinPuntos(fmt("MMM").string(from: d)).uppercased(with: idioma)
+        let dia = fmt("d", zona: z).string(from: d)
+        let mes = sinPuntos(fmt("MMM", zona: z).string(from: d)).uppercased(with: idioma)
         return (dia, mes)
     }
 

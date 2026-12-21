@@ -419,9 +419,9 @@ enum CompraFila {
     }
 
     /// «La fila abre el sáb 12 dic · 9:00 p. m.»; `nil` si ya abrió o no hay fecha.
-    static func textoApertura(_ opensAt: String?, ahora: Date = Date()) -> String? {
+    static func textoApertura(_ opensAt: String?, ahora: Date = Date(), zonaId: String? = nil) -> String? {
         guard let abre = Formato.fecha(opensAt), abre > ahora else { return nil }
-        return "La fila abre el " + Formato.fechaHora(opensAt)
+        return "La fila abre el " + Formato.fechaHoraDelEvento(opensAt, zonaId: zonaId)
     }
 }
 
@@ -458,25 +458,27 @@ enum CompraEnlaces {
     }
 
     /// Mensaje de partida de WhatsApp: «Hola, tengo una duda sobre «Título» (sáb 12 dic · 9:00 p. m.).»
-    static func textoWhatsapp(titulo: String, inicio: String?) -> String {
+    static func textoWhatsapp(titulo: String, inicio: String?, zonaId: String? = nil) -> String {
         var texto = "Hola, tengo una duda sobre «\(titulo)»"
         if Formato.fecha(inicio) != nil {
-            texto += " (\(Formato.fechaHora(inicio)))"
+            texto += " (\(Formato.fechaHoraDelEvento(inicio, zonaId: zonaId)))"
         }
         return texto + "."
     }
 
     /// `https://wa.me/<dígitos>?text=…`; `nil` si no hay número.
-    static func urlWhatsapp(numero: String?, titulo: String, inicio: String?) -> URL? {
+    static func urlWhatsapp(numero: String?, titulo: String, inicio: String?, zonaId: String? = nil) -> URL? {
         let digitos = soloDigitos(numero)
         guard !digitos.isEmpty else { return nil }
-        return URL(string: "https://wa.me/\(digitos)?text=" + codificar(textoWhatsapp(titulo: titulo, inicio: inicio)))
+        return URL(string: "https://wa.me/\(digitos)?text=" + codificar(textoWhatsapp(titulo: titulo, inicio: inicio, zonaId: zonaId)))
     }
 
     /// Texto que acompaña a la liga al compartir: «Título · sáb 12 dic · 9:00 p. m. · Recinto».
     static func textoCompartir(_ evento: EventoCatalogo) -> String {
         var partes: [String] = [evento.title]
-        if Formato.fecha(evento.startsAt) != nil { partes.append(Formato.fechaHora(evento.startsAt)) }
+        if Formato.fecha(evento.startsAt) != nil {
+            partes.append(Formato.fechaHoraDelEvento(evento.startsAt, zonaId: evento.timezone))
+        }
         if let recinto = evento.venueName, !recinto.isEmpty { partes.append(recinto) }
         return partes.joined(separator: " · ")
     }

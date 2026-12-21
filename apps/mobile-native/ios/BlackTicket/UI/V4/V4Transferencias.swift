@@ -32,9 +32,9 @@ enum V4TransferenciasLogica {
     }
 
     /// Evento y lugar en una línea: «sáb 27 feb · 21:00 · Platea baja».
-    static func detalle(inicio: String?, zona: String?) -> String {
+    static func detalle(inicio: String?, zona: String?, zonaHorariaId: String? = nil) -> String {
         var partes: [String] = []
-        if inicio != nil { partes.append(Formato.fechaHora(inicio)) }
+        if inicio != nil { partes.append(Formato.fechaHoraDelEvento(inicio, zonaId: zonaHorariaId)) }
         if let zona, !zona.isEmpty { partes.append(zona) }
         return partes.joined(separator: " · ")
     }
@@ -136,7 +136,7 @@ struct V4TransferenciaFila: View {
         let tono: V4TransferenciaTono = V4TransferenciasLogica.tono(estado: transferencia.estado, enviada: enviada)
         let par: (fondo: Color, letra: Color) = colores(tono, c)
         let nombre: String = (transferencia.evento?.isEmpty == false ? transferencia.evento : nil) ?? "Boleto"
-        let detalle: String = V4TransferenciasLogica.detalle(inicio: transferencia.inicio, zona: transferencia.zona)
+        let detalle: String = V4TransferenciasLogica.detalle(inicio: transferencia.inicio, zona: transferencia.zona, zonaHorariaId: transferencia.zonaHorariaId)
         V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
             VStack(alignment: .leading, spacing: V4Espacio.s4) {
                 HStack(alignment: .top, spacing: V4Espacio.s4) {

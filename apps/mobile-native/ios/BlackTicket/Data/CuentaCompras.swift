@@ -38,6 +38,8 @@ struct EventoDeCompra: Equatable {
     let motivoDeCancelacion: String?
     let recinto: String?
     let ciudad: String?
+    /// Zona horaria IANA del evento (`event.timezone`, y si falta la de su recinto): la hora se lee en ella. `nil`: la de México.
+    var zonaHorariaId: String? = nil
 
     var cancelado: Bool { estado?.uppercased() == "CANCELLED" }
 }
@@ -329,7 +331,8 @@ enum ComprasParser {
                 estado: e.texto("status"),
                 motivoDeCancelacion: e.texto("cancellationReason"),
                 recinto: sede?.texto("name"),
-                ciudad: sede?.texto("city")
+                ciudad: sede?.texto("city"),
+                zonaHorariaId: e.texto("timezone") ?? sede?.texto("timezone")
             )
         }
         let boletos: Int = o.lista("items").reduce(0) { (suma: Int, item: [String: Any]) -> Int in

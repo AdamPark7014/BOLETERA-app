@@ -437,7 +437,7 @@ struct CompradorBoletoDeHoyTarjeta: View {
     private var detalle: String {
         guard let evento else { return "" }
         var partes: [String] = []
-        let hora: String = CompradorLogica.horaDe(evento.startsAt)
+        let hora: String = CompradorLogica.horaDe(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
         if !hora.isEmpty { partes.append("Hoy " + hora) }
         if let lugar = CompradorLogica.recintoCorto(evento.venue) { partes.append(lugar) }
         partes.append(Formato.boletos(cuantos))

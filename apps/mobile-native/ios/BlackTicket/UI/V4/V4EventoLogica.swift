@@ -45,10 +45,10 @@ enum V4EventoLogica {
         return (limpio, nil)
     }
 
-    /// «sábado 27 de febrero 2027» (día de la Ciudad de México); vacío si la fecha no llegó.
-    static func fechaLarga(_ iso: String?) -> String {
+    /// «sábado 27 de febrero 2027» (día en la zona del recinto; en la de la Ciudad de México si no se sabe); vacío si la fecha no llegó.
+    static func fechaLarga(_ iso: String?, zonaId: String? = nil) -> String {
         guard let fecha = Formato.fecha(iso) else { return "" }
-        return V4InicioLogica.formatear("EEEE d 'de' MMMM yyyy", fecha)
+        return V4InicioLogica.formatear("EEEE d 'de' MMMM yyyy", fecha, zona: Formato.zonaDelEvento(zonaId))
     }
 
     /// «hoy», «mañana», «en 7 días»; `nil` si el evento ya pasó o no hay fecha.
@@ -59,12 +59,17 @@ enum V4EventoLogica {
         return "en \(dias) días"
     }
 
-    /// «21:00 h · en 7 días»; sin hora, solo lo que haya.
-    static func lineaDeHora(_ iso: String?, ahora: Date) -> String {
+    /// «21:00 h · en 7 días»; sin hora, solo lo que haya. Con un recinto que no es de la Ciudad de México: «21:00 h · hora de Cancún ·
+    /// en 7 días», todo en la hora y el calendario del recinto.
+    static func lineaDeHora(_ iso: String?, ahora: Date, zonaId: String? = nil) -> String {
         var partes: [String] = []
-        let hora: String = CompradorLogica.horaDe(iso)
-        if !hora.isEmpty { partes.append(hora + " h") }
-        if let cuando = cuando(dias: Formato.diasDeCalendarioHasta(iso, ahora: ahora)) { partes.append(cuando) }
+        let zona: TimeZone = Formato.zonaDelEvento(zonaId)
+        let hora: String = CompradorLogica.horaDe(iso, zona: zona)
+        if !hora.isEmpty {
+            partes.append(hora + " h")
+            if let nota = Formato.notaDeZona(zona) { partes.append(nota) }
+        }
+        if let cuando = cuando(dias: Formato.diasDeCalendarioHasta(iso, ahora: ahora, zona: zona)) { partes.append(cuando) }
         return partes.joined(separator: " · ")
     }
 

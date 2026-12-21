@@ -8,6 +8,8 @@ struct ReventaVendible: Identifiable, Hashable {
     let eventoId: String
     let empiezaEn: String?
     let ubicacion: String
+    /// Zona horaria IANA del evento (la cartera la trae si el API la manda): `empiezaEn` se lee en ella. `nil`: la de México.
+    var zonaHorariaId: String? = nil
 
     var resumen: BoletoResumen {
         BoletoResumen(id: id, evento: evento, ubicacion: ubicacion)
@@ -83,7 +85,8 @@ final class ReventaModelo {
                     evento: par.evento.title,
                     eventoId: par.evento.id,
                     empiezaEn: par.evento.startsAt,
-                    ubicacion: par.boleto.ubicacion
+                    ubicacion: par.boleto.ubicacion,
+                    zonaHorariaId: par.evento.timezone
                 )
             }
             if let eventId, !eventId.isEmpty {

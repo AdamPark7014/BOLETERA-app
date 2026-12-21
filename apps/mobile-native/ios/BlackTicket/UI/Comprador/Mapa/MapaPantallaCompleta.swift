@@ -224,7 +224,7 @@ struct MapaPantallaCompleta: View {
             } else {
                 V4MapaCabecera(
                     titulo: "Elegir lugares",
-                    subtitulo: V4MapaLogica.subtitulo(titulo: actual.title, detalle: CompradorLogica.diaYHora(actual.startsAt)),
+                    subtitulo: V4MapaLogica.subtitulo(titulo: actual.title, detalle: CompradorLogica.diaYHora(actual.startsAt, zona: Formato.zonaDelEvento(actual.timezone))),
                     conSelector: modelo.puedeVer3D, en3D: en3D,
                     alVolver: {
                         Haptica.toque(.light)

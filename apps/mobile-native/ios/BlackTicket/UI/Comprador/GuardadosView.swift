@@ -124,7 +124,7 @@ struct GuardadosView: View {
     }
 
     private func fila(_ g: Guardado) -> some View {
-        let cuando: String = CompradorLogica.diaYHora(g.inicio)
+        let cuando: String = CompradorLogica.diaYHora(g.inicio, zona: Formato.zonaDelEvento(g.zonaHorariaId))
         let lugar: String = [g.recinto, g.ciudad].compactMap { (t: String?) -> String? in
             guard let t, !t.isEmpty else { return nil }
             return t

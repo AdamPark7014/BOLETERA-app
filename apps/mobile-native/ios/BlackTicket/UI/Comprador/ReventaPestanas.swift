@@ -32,7 +32,7 @@ struct ReventaTarjetaAnuncio: View {
                             .lineLimit(grande ? nil : 2)
                             .fixedSize(horizontal: false, vertical: true)
                         if Formato.fecha(anuncio.empiezaEn) != nil {
-                            linea(icono: "calendar", color: BtAccion.marca, texto: Formato.fechaHora(anuncio.empiezaEn), cifras: true)
+                            linea(icono: "calendar", color: BtAccion.marca, texto: Formato.fechaHoraDelEvento(anuncio.empiezaEn, zonaId: anuncio.zonaHorariaId), cifras: true)
                         }
                         if let lugar = anuncio.lugar, !lugar.isEmpty {
                             linea(icono: "mappin.and.ellipse", color: BtAccion.marca, texto: lugar, cifras: false)
@@ -72,7 +72,8 @@ struct ReventaTarjetaAnuncio: View {
             Text(texto)
                 .font(cifras ? Tipografia.cifra(13, .regular) : Tipografia.texto(13))
                 .foregroundStyle(piel.tintaSuave)
-                .lineLimit(grande ? nil : 1)
+                // Dos renglones: «sáb 12 dic · 9:00 p. m. · hora de Cancún» no se corta con puntos suspensivos.
+                .lineLimit(grande ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -99,7 +100,7 @@ struct ReventaFilaVendible: View {
                         .lineLimit(Adaptable.esLetraGrande(tamano) ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                     if Formato.fecha(vendible.empiezaEn) != nil {
-                        Text(Formato.fechaHora(vendible.empiezaEn))
+                        Text(Formato.fechaHoraDelEvento(vendible.empiezaEn, zonaId: vendible.zonaHorariaId))
                             .font(Tipografia.cifra(13, .regular))
                             .foregroundStyle(piel.tintaSuave)
                             .fixedSize(horizontal: false, vertical: true)
@@ -381,7 +382,7 @@ struct ReventaTarjetaVenta: View {
                         .lineLimit(grande ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                     if Formato.fecha(venta.empiezaEn) != nil {
-                        Text(Formato.fechaHora(venta.empiezaEn))
+                        Text(Formato.fechaHoraDelEvento(venta.empiezaEn, zonaId: venta.zonaHorariaId))
                             .font(Tipografia.cifra(13, .regular))
                             .foregroundStyle(piel.tintaSuave)
                             .fixedSize(horizontal: false, vertical: true)
