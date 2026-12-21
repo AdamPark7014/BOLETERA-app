@@ -157,6 +157,14 @@ enum AuthDisposicion {
         !(accionesAncladas(forma: forma) && tecladoVisible)
     }
 
+    /// Apple y Google en el lugar `lateral` (columna de la marca) o en el del formulario. En un teléfono de pie, con el teclado
+    /// abierto, se apartan —igual que el enlace de alta y la cabecera—: con ellos arriba el formulario no cabía sobre el teclado
+    /// y el botón fijo tapaba «¿Olvidaste tu contraseña?» (Adam, 20-12-2026). En cuanto se cierra el teclado vuelven.
+    static func mostrarSocial(forma: FormaAuth, lateral: Bool, tecladoVisible: Bool) -> Bool {
+        guard socialLateral(forma: forma) == lateral else { return false }
+        return !(forma == .telefono && tecladoVisible)
+    }
+
     /// El foco dorado gana al rojo del error: mientras se escribe en un campo con error, el borde es el de foco; el mensaje
     /// de error sigue debajo hasta que se corrige el dato.
     static func borde(enfocado: Bool, hayError: Bool) -> BordeCampo {

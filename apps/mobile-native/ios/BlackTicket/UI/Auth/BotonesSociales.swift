@@ -150,6 +150,7 @@ struct BloqueSocialView: View {
 @MainActor
 struct BloqueSocialAcceso: View {
     @Environment(\.formaAuth) private var forma
+    @Environment(\.tecladoAuth) private var teclado
 
     let modelo: AuthModelo
     /// `true` en la columna de la marca; `false` en la del formulario.
@@ -158,7 +159,8 @@ struct BloqueSocialAcceso: View {
 
     var body: some View {
         // Sin proveedores no se dibuja nada, tampoco el margen de arriba: así no queda un hueco donde estaban los botones.
-        if AuthDisposicion.socialLateral(forma: forma) == lateral && !DisponibilidadSocial.compartida.visibles(solo: solo).isEmpty {
+        if AuthDisposicion.mostrarSocial(forma: forma, lateral: lateral, tecladoVisible: teclado)
+            && !DisponibilidadSocial.compartida.visibles(solo: solo).isEmpty {
             BloqueSocialView(modelo: modelo, conSeparador: !lateral, solo: solo)
                 .padding(.top, lateral ? Esp.m : 0)
         }

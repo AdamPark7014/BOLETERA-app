@@ -33,6 +33,18 @@ extension EnvironmentValues {
     }
 }
 
+private struct TecladoAuthClave: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// El teclado está abierto sobre la pantalla de acceso (lo pone `MarcoAcceso`). Con él, lo que no es un campo cede su sitio.
+    var tecladoAuth: Bool {
+        get { self[TecladoAuthClave.self] }
+        set { self[TecladoAuthClave.self] = newValue }
+    }
+}
+
 /// Dibuja su contenido según la forma que eligió `MarcoAcceso`. El marco la pone en el entorno de lo que dibuja, no en el de
 /// la pantalla que lo usa; por eso una pantalla que quiere acomodar sus campos según la forma lo hace con esta vista.
 struct SegunForma<Contenido: View>: View {
@@ -345,6 +357,7 @@ struct MarcoAcceso<Marca: View, Formulario: View, Acciones: View>: View {
                         centrar(campo, con: proxy, ancla: AuthDisposicion.ancla(forma: forma, letraGrande: letraGrande))
                     })
                     .environment(\.formaAuth, forma)
+                    .environment(\.tecladoAuth, teclado)
                     // AUTH-R7-03: al fallar el envío, el primer campo con error se ancla arriba del área visible (con el aire
                     // de su etiqueta) y queda por encima del pie fijo: «Escribe tu correo.» se lee completo.
                     .onChange(of: peticion) { (_: AuthRonda8.PeticionDesplazo?, nueva: AuthRonda8.PeticionDesplazo?) in
