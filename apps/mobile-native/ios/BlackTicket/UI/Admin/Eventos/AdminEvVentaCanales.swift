@@ -16,6 +16,8 @@ struct AdminEvCanalesHoja: View {
     @State private var web: String
     @State private var taquilla: String
     @State private var socios: String
+    /// El reparto que había al abrir: con algo cambiado y sin guardar, arrastrar la hoja hacia abajo ya no la cierra de golpe.
+    @State private var original: AdminEvCanales
     @State private var trabajando = false
     @State private var problema: String?
 
@@ -27,6 +29,7 @@ struct AdminEvCanalesHoja: View {
         _web = State(initialValue: String(inicial.web))
         _taquilla = State(initialValue: String(inicial.taquilla))
         _socios = State(initialValue: String(inicial.api))
+        _original = State(initialValue: inicial)
     }
 
     /// El reparto que dicen las tres cajas.
@@ -42,7 +45,7 @@ struct AdminEvCanalesHoja: View {
             total(actual)
         }
         .scrollDismissesKeyboard(.interactively)
-        .interactiveDismissDisabled(trabajando)
+        .interactiveDismissDisabled(trabajando || canales != original)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             AdminEvVentaPie(
                 textoDelBoton: "Guardar cambios", problema: problema, trabajando: trabajando, habilitado: actual.suma100

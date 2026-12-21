@@ -97,6 +97,8 @@ struct AdminEvVentaTipoEditor: View {
     let alGuardado: () -> Void
 
     @State private var t: AdminEvTipoParaGuardar
+    /// Lo que había al abrir: con algo escrito y sin guardar, arrastrar la hoja hacia abajo ya no la cierra de golpe.
+    @State private var original: AdminEvTipoParaGuardar
     @State private var intento = false
     @State private var trabajando = false
     @State private var problema: String?
@@ -115,6 +117,7 @@ struct AdminEvVentaTipoEditor: View {
                 nombre: "", descuentoPct: "10", zonas: [], maximoPorCompra: "", soloConGeneral: false, notaDePuerta: "", activo: true)
         }
         _t = State(initialValue: inicial)
+        _original = State(initialValue: inicial)
     }
 
     private var esNuevo: Bool { tipo == nil }
@@ -169,7 +172,7 @@ struct AdminEvVentaTipoEditor: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .interactiveDismissDisabled(trabajando)
+        .interactiveDismissDisabled(trabajando || t != original)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             AdminEvVentaPie(textoDelBoton: esNuevo ? "Crear tipo" : "Guardar cambios", problema: problema, trabajando: trabajando) {
                 guardar()

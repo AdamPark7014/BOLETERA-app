@@ -100,6 +100,8 @@ struct AdminEvVentaFaseEditor: View {
     let alGuardado: () -> Void
 
     @State private var f: AdminEvFaseParaGuardar
+    /// Lo que había al abrir: con algo escrito y sin guardar, arrastrar la hoja hacia abajo ya no la cierra de golpe.
+    @State private var original: AdminEvFaseParaGuardar
     @State private var intento = false
     @State private var trabajando = false
     @State private var problema: String?
@@ -117,6 +119,7 @@ struct AdminEvVentaFaseEditor: View {
             inicial = AdminEvVentaReglas.faseNueva(ahora: Date(), zonaId: evento.zonaHoraria, inicioLocal: evento.inicioLocal)
         }
         _f = State(initialValue: inicial)
+        _original = State(initialValue: inicial)
     }
 
     private var esNueva: Bool { fase == nil }
@@ -165,7 +168,7 @@ struct AdminEvVentaFaseEditor: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .interactiveDismissDisabled(trabajando)
+        .interactiveDismissDisabled(trabajando || f != original)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             AdminEvVentaPie(textoDelBoton: esNueva ? "Crear fase" : "Guardar cambios", problema: problema, trabajando: trabajando) {
                 guardar()
